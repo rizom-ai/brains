@@ -285,6 +285,572 @@ describe("rich dialogue in Studio Chat", () => {
     };
   }
 
+  it("batches only explicitly selected approvals after a separate confirmation", async () => {
+    const transport = chatFetch;
+    const sends: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input).startsWith("/api/chat/messages?"))
+        return Response.json({
+          messages: [
+            {
+              id: "m",
+              role: "assistant",
+              content: "Proposals",
+              cards: ["first", "second", "third"].map((id) => ({
+                id,
+                kind: "tool-approval",
+                state: "approval-requested",
+                toolName: "system_create",
+                summary: `Create ${id}`,
+                ...(id === "first"
+                  ? { playbookLabel: "Save for “Meeting handoff”" }
+                  : {}),
+              })),
+            },
+          ],
+        });
+      if (String(input) === "/api/chat") {
+        sends.push(String(init?.body));
+        return new Response('data: {"type":"finish"}\n\n');
+      }
+      return transport(input, init);
+    };
+    await mountChat(new StudioChatDraftStore());
+    const choose = (text: string): void =>
+      click(
+        [...document.querySelectorAll("button")].find(
+          (button) => button.textContent === text,
+        ),
+        text,
+      );
+    choose("Review together");
+    await settle();
+    const options = document.querySelectorAll(
+      '[role="dialog"] input[type="checkbox"]',
+    );
+    expect(options).toHaveLength(3);
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      "Batch approval saves without advancing a guide.",
+    );
+    click(options[0], "first");
+    click(options[2], "third");
+    choose("Approve selected");
+    await settle();
+    expect(sends).toEqual([]);
+    choose("Confirm approval · 2");
+    await settle();
+    expect(sends).toHaveLength(1);
+    expect(sends[0]).toContain("first");
+    expect(sends[0]).toContain("third");
+    expect(sends[0]).not.toContain("second");
+    expect(sends[0]).not.toContain("forPlaybook");
+  });
+
+  it("restores a personal draft and saves edits against the remote revision", async () => {
+    const host = document.createElement("div");
+    host.setAttribute("data-studio-root", "");
+    host.setAttribute("data-studio-principal-id", "account");
+    document.body.append(host);
+    const transport = chatFetch;
+    const writes: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input) !== "/api/chat/continuity")
+        return transport(input, init);
+      const body = String(init?.body);
+      const writing = body.includes('"draft"');
+      if (writing) writes.push(body);
+      return Response.json({
+        since: 1,
+        pins: [],
+        read: [],
+        conflict: false,
+        draft: {
+          revision: writing ? "2" : "1",
+          text: writing ? "Edited" : "Remote draft",
+        },
+      });
+    };
+    const store = new StudioChatDraftStore();
+    await mountChat(store);
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    expect(store.read(key).text).toBe("Remote draft");
+    await act(async () => {
+      store.update(key, { text: "Edited" });
+      window.dispatchEvent(new window.Event("focus"));
+    });
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toContain('"expectedUserId":"account"');
+    expect(writes[0]).toContain('"revision":"1"');
+    expect(writes[0]).toContain("Edited");
+  });
+
+  it("asks before restoring local text over a draft cleared elsewhere", async () => {
+    const host = document.createElement("div");
+    host.setAttribute("data-studio-root", "");
+    host.setAttribute("data-studio-principal-id", "account");
+    document.body.append(host);
+    const transport = chatFetch;
+    const writes: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input) !== "/api/chat/continuity")
+        return transport(input, init);
+      const body = String(init?.body);
+      if (body.includes('"draft"')) writes.push(body);
+      return Response.json({
+        since: 1,
+        pins: [],
+        read: [],
+        conflict: false,
+        draft: { revision: "cleared", text: "" },
+      });
+    };
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    store.update(key, { text: "Still on this device" });
+    await mountChat(store);
+    expect(document.body.textContent).toContain(
+      "Draft changed on another device",
+    );
+    expect(store.read(key).text).toBe("Still on this device");
+    click(
+      [...document.querySelectorAll("button")].find(
+        (button) => button.textContent === "Use other version",
+      ),
+      "Use cleared draft",
+    );
+    await settle();
+    expect(store.read(key).text).toBe("");
+    expect(writes).toEqual([]);
+  });
+
+  it("shows concrete publish impact and requires a separate decision before replacing a proposal", async () => {
+    serveCard({
+      kind: "tool-approval",
+      id: "pending",
+      toolName: "content-pipeline_act",
+      summary: "Publish it?",
+      state: "approval-requested",
+      input: {
+        action: "publish",
+        items: [{ platform: "Newsletter", audience: "Members" }],
+      },
+    });
+    const store = new StudioChatDraftStore();
+    store.update(studioChatDraftKey("/api/chat", "conversation-1"), {
+      text: "Make it shorter",
+    });
+    const transport = chatFetch;
+    const requests: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input) === "/api/chat") {
+        requests.push(String(init?.body));
+        return new Response('data: {"type":"finish"}\n\n');
+      }
+      return transport(input, init);
+    };
+    await mountChat(store);
+    expect(
+      document.querySelector(".studio-chat-approval")?.textContent,
+    ).toContain("Destination: Newsletter · Audience: Members");
+    click(
+      document.querySelector('[aria-label="Send message"]'),
+      "Request revision",
+    );
+    await settle();
+    expect(requests).toHaveLength(0);
+    click(
+      [...document.querySelectorAll('[role="dialog"] button')].find(
+        (button) => button.textContent === "Decline and send",
+      ),
+      "Decline and send",
+    );
+    await settle();
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toContain("Make it shorter");
+    expect(requests[0]).not.toContain("approval-responded");
+  });
+
+  it("does not pass a typed yes to an agent awaiting confirmation", async () => {
+    serveCard({
+      kind: "tool-approval",
+      id: "pending",
+      toolName: "system_delete",
+      summary: "Delete?",
+      state: "approval-requested",
+    });
+    const store = new StudioChatDraftStore();
+    store.update(studioChatDraftKey("/api/chat", "conversation-1"), {
+      text: "yes",
+    });
+    await mountChat(store);
+    click(document.querySelector('[aria-label="Send message"]'), "Send");
+    await settle();
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      "Use the approval card",
+    );
+    expect(document.querySelector("textarea")?.value).toBe("yes");
+  });
+
+  it("restores recorded tool outcomes, stages edits and branches only through the selected message", async () => {
+    const transport = chatFetch;
+    const branches: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input).startsWith("/api/chat/messages?"))
+        return Response.json({
+          messages: [
+            { id: "q", role: "user", content: "Find the pilot notes" },
+            {
+              id: "a",
+              role: "assistant",
+              content: "Here they are",
+              toolCalls: [{ toolName: "system_search", ok: true }],
+            },
+          ],
+        });
+      if (
+        String(input) === "/api/chat/sessions?id=conversation-1" &&
+        init?.method === "POST"
+      ) {
+        branches.push(String(init.body));
+        return Response.json({ conversationId: "web-branch" });
+      }
+      return transport(input, init);
+    };
+    await mountChat(new StudioChatDraftStore());
+    expect(
+      document.querySelector(".studio-chat-progress li")?.textContent,
+    ).toContain("Completed · search");
+    click(
+      document.querySelector('[aria-label="Message options"]'),
+      "Message options",
+    );
+    await settle();
+    click(
+      [...document.querySelectorAll('[role="dialog"] button')].find(
+        (button) => button.textContent === "Edit and resend",
+      ),
+      "Edit",
+    );
+    await settle();
+    expect(document.querySelector("textarea")?.value).toBe(
+      "Find the pilot notes",
+    );
+    click(
+      document.querySelector('[aria-label="Reply options"]'),
+      "Reply options",
+    );
+    await settle();
+    click(
+      [...document.querySelectorAll('[role="dialog"] button')].find(
+        (button) => button.textContent === "Branch from here",
+      ),
+      "Branch",
+    );
+    await settle();
+    expect(branches).toEqual([JSON.stringify({ messageId: "a" })]);
+    expect(navigations.at(-1)).toContain("web-branch");
+  });
+
+  it("reconnects to a stored job and dismisses tracking without resubmitting a prompt", async () => {
+    const host = document.createElement("div");
+    host.setAttribute("data-studio-root", "");
+    host.setAttribute("data-studio-principal-id", "account");
+    document.body.append(host);
+    const key =
+      "studio.chat.jobs:" +
+      JSON.stringify(["/api/chat", "account", "conversation-1"]);
+    window.localStorage.setItem(key, JSON.stringify(["job-1"]));
+    const transport = chatFetch;
+    const requests: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      const url = String(input);
+      if (url === "/api/chat/continuity")
+        return Response.json({
+          since: 1,
+          pins: [],
+          read: [],
+          draft: { text: "", revision: "" },
+          conflict: false,
+        });
+      if (url === "/api/chat" || url.startsWith("/api/chat/jobs/status"))
+        requests.push(url);
+      if (url === "/api/chat/jobs/status?id=job-1")
+        return Response.json({ id: "job-1", status: "processing" });
+      return transport(input, init);
+    };
+    await mountChat(new StudioChatDraftStore());
+    const tasks = [...document.querySelectorAll("summary")].find((item) =>
+      item.textContent.includes("Background tasks"),
+    );
+    click(tasks, "Background tasks");
+    await settle();
+    const choose = (name: string): void =>
+      click(
+        [...document.querySelectorAll("button")].find(
+          (item) => item.textContent === name,
+        ),
+        name,
+      );
+    choose("Pause tracking");
+    await settle();
+    expect(document.body.textContent).toContain("Tracking paused");
+    choose("Resume tracking");
+    await settle();
+    choose("Dismiss");
+    await settle();
+    expect(requests[0]).toBe("/api/chat/jobs/status?id=job-1");
+    expect(requests).not.toContain("/api/chat");
+    expect(window.localStorage.getItem(key)).toBeNull();
+  });
+
+  it("bookmarks an answer, shows the recap and jumps to the saved message", async () => {
+    const transport = chatFetch;
+    chatFetch = async (input, init): Promise<Response> =>
+      String(input).startsWith("/api/chat/messages?")
+        ? Response.json({
+            messages: [
+              { id: "q", role: "user", content: "What changed?" },
+              {
+                id: "a",
+                role: "assistant",
+                content: "The new deadline is Friday.",
+              },
+            ],
+          })
+        : transport(input, init);
+    await mountChat(new StudioChatDraftStore());
+    click(
+      document.querySelector('[aria-label="Reply options"]'),
+      "Reply options",
+    );
+    await settle();
+    click(
+      [...document.querySelectorAll("button")].find(
+        (button) => button.textContent === "Bookmark message",
+      ),
+      "Bookmark message",
+    );
+    await settle();
+    click(
+      document.querySelector('[aria-label="Conversation details and options"]'),
+      "Details",
+    );
+    await settle();
+    const summary = [...document.querySelectorAll("summary")].find((el) =>
+      el.textContent.includes("1 bookmarked"),
+    );
+    click(summary, "Summary");
+    await settle();
+    const index = summary?.parentElement;
+    expect(index?.textContent).toContain(
+      "Latest reply · The new deadline is Friday.",
+    );
+    click(index?.querySelector('input[type="checkbox"]'), "Bookmarks only");
+    await settle();
+    const jumps = [...(index?.querySelectorAll("button") ?? [])].filter(
+      (button) => button.textContent === "Go to message",
+    );
+    expect(jumps).toHaveLength(1);
+    click(jumps[0], "Go to saved answer");
+    await settle();
+    expect(document.activeElement?.getAttribute("data-chat-turn")).toBe("a");
+  });
+
+  it("pins a conversation and filters for pending approvals without opening other threads", async () => {
+    const transport = chatFetch;
+    let reads = 0;
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input) === "/api/chat/sessions")
+        return Response.json({
+          sessions: [
+            {
+              id: "conversation-1",
+              title: "First",
+              lastActiveAt: "2026-09-02T09:48:00.000Z",
+            },
+            {
+              id: "conversation-2",
+              title: "Second",
+              pendingApprovals: 1,
+              lastActiveAt: "2026-09-02T08:12:00.000Z",
+            },
+          ],
+        });
+      if (String(input).startsWith("/api/chat/messages?")) reads++;
+      return transport(input, init);
+    };
+    await mountChat(new StudioChatDraftStore());
+    await waitForSessions();
+    click(document.querySelector('[aria-label="Pin Second"]'), "Pin");
+    await settle();
+    expect(
+      document.querySelector(".studio-chat-session-title")?.textContent,
+    ).toBe("Second");
+    const filter = document.querySelector<HTMLSelectElement>(
+      '[aria-label="Filter conversations by status"]',
+    );
+    if (!filter) throw Error("Missing status filter");
+    await act(async () => {
+      filter.value = "pending";
+      filter.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+    expect(document.querySelectorAll(".studio-chat-session")).toHaveLength(1);
+    expect(
+      document.querySelector(".studio-chat-session")?.textContent,
+    ).toContain("Needs approval");
+    expect(reads).toBe(1);
+  });
+
+  it("stages a revision without sending an approval or losing the draft", async () => {
+    serveCard({
+      kind: "tool-approval",
+      id: "publish",
+      toolName: "content-pipeline_act",
+      summary: "Publish June notes?",
+      state: "approval-requested",
+      input: { action: "publish" },
+      preview: "Draft text",
+    });
+    const store = new StudioChatDraftStore();
+    store.update(studioChatDraftKey("/api/chat", "conversation-1"), {
+      text: "Change the ending",
+    });
+    await mountChat(store);
+    const field = document.querySelector("textarea");
+    if (!field) throw new Error("Missing composer");
+    const actions = [
+      ...document.querySelectorAll(".studio-chat-approval-action"),
+    ];
+    expect(actions.map((action) => action.textContent)).toEqual([
+      "Decline",
+      "Ask for changes",
+      "Publish",
+    ]);
+    click(actions[1], "Ask for changes");
+    await settle();
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toContain("Publish June notes?");
+    expect(field.value).toContain("Change the ending");
+    expect(document.querySelector(".studio-chat-approval")).not.toBeNull();
+  });
+
+  for (const preview of [
+    "- Review: monthly.\n+ Review: weekly.\n+ ",
+    'projects: ["May"] → ["June"]',
+  ]) {
+    it(`preserves the exact text when highlighting and enlarging an edit: ${preview}`, async () => {
+      serveCard({
+        kind: "tool-approval",
+        id: "update",
+        toolName: "system_update",
+        summary: "Update garden log?",
+        state: "approval-requested",
+        preview,
+      });
+      await mountChat(new StudioChatDraftStore());
+      const inline = document.querySelector(".studio-chat-card-preview");
+      expect(inline?.textContent).toBe(preview);
+      expect(inline?.querySelector("del")).not.toBeNull();
+      expect(inline?.querySelector("ins")).not.toBeNull();
+      const expand = document.querySelector(
+        '.studio-chat-approval [aria-haspopup="dialog"]',
+      );
+      click(expand, "Expand preview");
+      await settle();
+      const dialog = document.querySelector('[role="dialog"]');
+      expect(dialog?.querySelector("pre")?.textContent).toBe(preview);
+      expect(dialog?.querySelector(".studio-chat-approval-action")).toBeNull();
+      click(
+        dialog?.querySelector('[data-slot="dialog-close"]'),
+        "Close preview",
+      );
+      await settle();
+      expect(document.activeElement).toBe(expand);
+    });
+  }
+
+  it("does not interpret a draft list as a diff", async () => {
+    serveCard({
+      kind: "tool-approval",
+      id: "create",
+      toolName: "system_create",
+      summary: "Create list?",
+      state: "approval-requested",
+      preview: "- First\n- Second",
+    });
+    await mountChat(new StudioChatDraftStore());
+    expect(document.querySelector(".studio-chat-card-preview del")).toBeNull();
+  });
+
+  it("shows the deletion target and a safe alternative before approval", async () => {
+    serveCard({
+      kind: "tool-approval",
+      id: "delete",
+      toolName: "system_delete",
+      summary: "Delete draft?",
+      state: "approval-requested",
+      input: { entityType: "post", id: "draft-7" },
+    });
+    await mountChat(new StudioChatDraftStore());
+    const card = document.querySelector(".studio-chat-approval");
+    expect(card?.textContent).toContain("post · draft-7");
+    expect(card?.textContent).toContain("can’t undo");
+    expect(card?.querySelector("button")?.textContent).toBe("Keep");
+    expect(card?.querySelector("[data-primary]")?.textContent).toBe("Delete");
+  });
+
+  it("inserts a local reference into the current draft without sending or navigating", async () => {
+    serveCard({
+      kind: "sources",
+      id: "local",
+      sources: [
+        {
+          id: "note:pilot",
+          source: "note",
+          title: "Garden log",
+          entityType: "note",
+          entityId: "pilot",
+        },
+        {
+          id: "peer",
+          source: "note",
+          title: "Remote log",
+          entityType: "note",
+          entityId: "other",
+          address: "@peer.test/note/other",
+        },
+      ],
+    });
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    store.update(key, { text: "Compare these" });
+    await mountChat(store, "conversation-1", "/api/chat", null, true);
+    const field = document.querySelector("textarea");
+    field?.setSelectionRange(7, 7);
+    click(
+      document.querySelector('[aria-label="Reference a saved entry"]'),
+      "Reference",
+    );
+    await settle();
+    const dialog = document.querySelector('[role="dialog"]');
+    if (!dialog) throw new Error("Reference picker did not open");
+    expect(dialog.textContent).toContain("Garden log");
+    expect(dialog.textContent).not.toContain("Remote log");
+    click(
+      [...document.querySelectorAll('[role="dialog"] button')].find((button) =>
+        button.textContent.includes("Garden log"),
+      ),
+      "Choose entry",
+    );
+    await settle();
+    expect(store.read(key).text).toBe(
+      "Compare [[note/pilot|Garden log]] these",
+    );
+    expect(document.activeElement).toBe(field);
+    expect(navigations).toHaveLength(0);
+  });
+
   it("omits old playbook instructions from citations", async () => {
     serveCard({
       kind: "sources",
@@ -385,6 +951,70 @@ describe("rich dialogue in Studio Chat", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  for (const [choice, approved, forPlaybook] of [
+    ["Cancel", false, false],
+    ["Save only", true, false],
+    ["Save for “Meeting handoff”", true, true],
+  ] as const) {
+    it(`submits one decision for a restored guide approval: ${choice}`, async () => {
+      const transport = chatFetch;
+      const requests: string[] = [];
+      chatFetch = async (input, init): Promise<Response> => {
+        if (String(input).startsWith("/api/chat/messages?id="))
+          return Response.json({
+            messages: [
+              {
+                id: "turn-1",
+                role: "assistant",
+                content: "Confirmation required.",
+                cards: [
+                  {
+                    kind: "tool-approval",
+                    id: "approval:choice",
+                    toolName: "system_create",
+                    summary: "Save meeting minutes?",
+                    state: "approval-requested",
+                    playbookLabel: "Save for “Meeting handoff”",
+                  },
+                ],
+              },
+            ],
+          });
+        if (String(input) === "/api/chat" && init?.method === "POST") {
+          requests.push(String(init.body));
+          return new Response('data: {"type":"finish"}\n\n', {
+            headers: { "Content-Type": "text/event-stream" },
+          });
+        }
+        return transport(input, init);
+      };
+      await mountChat(new StudioChatDraftStore());
+      const decisions = [
+        ...document.querySelectorAll(".studio-chat-approval-actions button"),
+      ];
+      expect(decisions.map((item) => item.textContent)).toEqual([
+        "Cancel",
+        "Ask for changes",
+        "Save for “Meeting handoff”",
+        "Save only",
+      ]);
+      expect(
+        decisions
+          .filter((item) => item.hasAttribute("data-primary"))
+          .map((item) => item.textContent),
+      ).toEqual(["Save only"]);
+      click(
+        decisions.find((item) => item.textContent === choice),
+        choice,
+      );
+      await settle();
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toContain(`"approved":${String(approved)}`);
+      expect(requests[0]?.includes('"forPlaybook":true')).toBe(forPlaybook);
+      expect(requests[0]).not.toContain("playbookStep");
+    });
+  }
+
   for (const [state, label] of [
     ["output-denied", "Declined"],
     ["output-available", "Completed"],
@@ -424,6 +1054,16 @@ describe("rich dialogue in Studio Chat", () => {
       expect(turns[0]?.querySelector("button")).toBeNull();
       expect(turns[1]?.textContent).toContain("Approval required");
       expect(turns[2]?.textContent).toContain(label);
+      const jump = document.querySelector(".studio-chat-review-jump");
+      expect(jump?.textContent).toContain("2 pending approvals");
+      click(jump, "Review first pending approval");
+      expect(document.activeElement).toBe(
+        turns.item(1).querySelector(".studio-chat-approval"),
+      );
+      click(jump, "Review next pending approval");
+      expect(document.activeElement).toBe(
+        turns.item(3).querySelector(".studio-chat-approval"),
+      );
       expect(turns[3]?.textContent).toContain("Second proposal");
       expect(turns[3]?.textContent).toContain("Approval required");
     });
@@ -542,6 +1182,84 @@ describe("rich dialogue in Studio Chat", () => {
     expect(reads).toBe(2);
     expect(document.querySelector(".studio-chat-card img")).not.toBeNull();
   });
+
+  it("does not poll after an expired session or expose a stale attachment", async () => {
+    environmentManager.setIsServer(() => false);
+    let calls = 0;
+    serveCard({ ...image, jobId: "job-image" }, () =>
+      ++calls === 1
+        ? Response.json({ id: "job-image", status: "processing" })
+        : new Response("Sign in", { status: 401 }),
+    );
+    await mountChat(new StudioChatDraftStore());
+    await waitForAttachmentStatus("generating");
+    await act(async () => {
+      await queryClient.refetchQueries({
+        queryKey: ["studio", "chat", "attachment-job"],
+      });
+    });
+    await waitForAttachmentStatus("Status unavailable");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2200));
+    });
+    expect(calls).toBe(2);
+    expect(document.querySelector(".studio-chat-card img")).toBeNull();
+    expect(document.querySelectorAll(".studio-chat-card button")).toHaveLength(
+      1,
+    );
+  });
+
+  it("does not reuse a completed task result when the signed-in account changes", async () => {
+    const host = document.createElement("div");
+    host.setAttribute("data-studio-root", "");
+    host.setAttribute("data-studio-principal-id", "one");
+    document.body.append(host);
+    serveCard({ ...image, jobId: "job-image" });
+    const store = new StudioChatDraftStore();
+    await mountChat(store);
+    await waitForAttachmentStatus("ready");
+    const transport = chatFetch;
+    chatFetch = async (input, init): Promise<Response> =>
+      String(input).includes("/jobs/status")
+        ? new Response("Forbidden", { status: 403 })
+        : transport(input, init);
+    host.setAttribute("data-studio-principal-id", "two");
+    await mountChat(store);
+    await waitForAttachmentStatus("Status unavailable");
+    expect(document.querySelector(".studio-chat-card img")).toBeNull();
+    expect(
+      queryClient.getQueryData([
+        "studio",
+        "chat",
+        "attachment-job",
+        "one",
+        "/api/chat/jobs/status",
+        "job-image",
+      ]),
+    ).toMatchObject({ status: "completed" });
+  });
+
+  for (const url of [
+    "/api/chat/attachments/video?id=launch",
+    "https://example.org/external.mp4",
+  ])
+    it(`only embeds an authorized video route: ${url}`, async () => {
+      serveCard({ ...image, attachment: { mediaType: "video/mp4", url } });
+      await mountChat(new StudioChatDraftStore());
+      const video = document.querySelector(".studio-chat-card video");
+      if (url.startsWith("/")) {
+        expect(video?.getAttribute("src")).toBe(url);
+        expect(video?.getAttribute("preload")).toBe("none");
+        await act(async () => video?.dispatchEvent(new Event("error")));
+        expect(document.body.textContent).toContain(
+          "Video preview unavailable",
+        );
+      }
+      expect(document.querySelector(".studio-chat-card video")).toBeNull();
+      expect(
+        document.querySelector(".studio-chat-card a")?.getAttribute("href"),
+      ).toBe(url);
+    });
 
   it("keeps non-image attachments downloadable without an image element", async () => {
     serveCard({
@@ -702,6 +1420,24 @@ describe("native Studio Chat workspace", () => {
                     delta: "Confirmation required.",
                   },
                   {
+                    type: "data-status",
+                    data: {
+                      status: "tool-running",
+                      toolName: "system_generate",
+                      label: "image generation",
+                    },
+                  },
+                  {
+                    type: "data-progress",
+                    data: {
+                      type: "job",
+                      status: "processing",
+                      operationType: "content_operations",
+                      message: "Preparing image",
+                      progress: { current: 1, total: 3, percentage: 33 },
+                    },
+                  },
+                  {
                     type: "tool-input-available",
                     toolCallId: "call-car",
                     toolName: "system_generate",
@@ -732,6 +1468,9 @@ describe("native Studio Chat workspace", () => {
       click(document.querySelector('[aria-label="Send message"]'), "Send");
       for (let i = 0; i < 100 && approvals().length === 0; i++) await settle();
       expect(approvals()).toHaveLength(1);
+      expect(
+        document.querySelector(".studio-chat-progress summary")?.textContent,
+      ).toContain("Preparing image · 1 of 3");
       expect(reads).toBe(1);
       await act(async () => {
         transport.controller?.enqueue(
@@ -748,6 +1487,12 @@ describe("native Studio Chat workspace", () => {
         await settle();
       await settle();
       expect(reads).toBeGreaterThanOrEqual(2);
+      expect(
+        document.querySelector(".studio-chat-progress summary")?.textContent,
+      ).toContain("2 updates");
+      expect(
+        document.querySelector(".studio-chat-progress li")?.textContent,
+      ).toContain("Running · image generation");
       expect(approvals()).toHaveLength(1);
       expect(sends).toBe(1);
     });
@@ -1148,6 +1893,177 @@ describe("native Studio Chat workspace", () => {
     });
   }
 
+  it("only adds reviewed speech to the draft and ignores results after cancellation", async () => {
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    store.update(key, { text: "Already typed" });
+    let finish = (): void => {
+      throw new Error("Not listening");
+    };
+    let cancelled = 0;
+    window.SpeechRecognition = class {
+      onresult = (_event: {
+        results: ArrayLike<ArrayLike<{ transcript: string }>>;
+      }): void => {};
+      onend = (): void => {};
+      onerror = (): void => {};
+      start(): void {
+        finish = (): void => {
+          this.onresult({ results: [[{ transcript: "voice text" }]] });
+          this.onend();
+        };
+      }
+      abort(): void {
+        cancelled++;
+      }
+    };
+    await mountChat(store);
+    const choose = (name: string): void =>
+      click(
+        [...document.querySelectorAll("button")].find(
+          (el) => el.textContent.trim() === name,
+        ),
+        name,
+      );
+    click(document.querySelector('[aria-label="Dictate message"]'), "Dictate");
+    await settle();
+    choose("Start listening");
+    await settle();
+    choose("Cancel listening");
+    await act(async () => finish());
+    expect(cancelled).toBe(1);
+    expect(
+      document.querySelector<HTMLTextAreaElement>('[aria-label="Transcript"]')
+        ?.value,
+    ).toBe("");
+    choose("Start listening");
+    await act(async () => finish());
+    expect(store.read(key).text).toBe("Already typed");
+    choose("Add to draft");
+    await settle();
+    expect(store.read(key).text).toBe("Already typed voice text");
+  });
+
+  it("keeps typed text when microphone access is denied and never sends a message", async () => {
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    store.update(key, { text: "Keep me" });
+    window.SpeechRecognition = class {
+      onresult = (): void => {};
+      onend = (): void => {};
+      onerror = (): void => {};
+      start(): void {
+        throw new Error("Denied");
+      }
+      abort(): void {}
+    };
+    await mountChat(store);
+    click(document.querySelector('[aria-label="Dictate message"]'), "Dictate");
+    await settle();
+    click(
+      [...document.querySelectorAll("button")].find(
+        (b) => b.textContent === "Start listening",
+      ),
+      "Start",
+    );
+    await settle();
+    expect(document.body.textContent).toContain("Voice input is unavailable");
+    expect(store.read(key).text).toBe("Keep me");
+    expect(document.querySelector('[data-role="user"]')).toBeNull();
+  });
+
+  it("keeps an unresolved file with its original draft when reviewing a memory", async () => {
+    const transport = chatFetch;
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input).startsWith("/api/chat/messages?"))
+        return Response.json({
+          messages: [
+            { role: "user", id: "one", content: "We agreed to plant trees." },
+          ],
+        });
+      if (String(input) === "/api/chat/uploads")
+        return new Response("Offline", { status: 503 });
+      return transport(input, init);
+    };
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    store.update(key, { text: "Private draft" });
+    await mountChat(store);
+    const picker = document.querySelector("input[type=file]");
+    if (!picker) throw Error("Missing file picker");
+    Object.defineProperty(picker, "files", {
+      value: [new File(["private"], "private.txt")],
+    });
+    await act(async () => {
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+    await openDetails();
+    const section = [...document.querySelectorAll("details")].find(
+      (el) =>
+        el.querySelector("summary")?.textContent === "Conversation memory",
+    );
+    if (!section) throw Error("Missing memory section");
+    await act(async () => {
+      section.open = true;
+      section.dispatchEvent(new Event("toggle"));
+    });
+    await settle();
+    const buttons = [...section.querySelectorAll("button")];
+    click(
+      buttons.find((b) => b.textContent === "Use quote"),
+      "Use quote",
+    );
+    await settle();
+    expect(section.querySelector("textarea")?.value).toBe(
+      "We agreed to plant trees.",
+    );
+    expect(
+      buttons.find((b) => b.textContent === "Draft restricted memory request")
+        ?.disabled,
+    ).toBe(true);
+    expect(section.textContent).not.toContain("Turn this chat into a playbook");
+    expect(store.read(key).text).toBe("Private draft");
+    expect(store.hasOtherDrafts(key)).toBe(false);
+  });
+
+  it("passes dropped files and clipboard images through upload without sending", async () => {
+    const transport = chatFetch;
+    const names: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input) !== "/api/chat/uploads") return transport(input, init);
+      const file =
+        init?.body instanceof FormData ? init.body.get("file") : null;
+      if (!(file instanceof File)) throw new Error("No file");
+      names.push(file.name);
+      return Response.json({ error: "Upload refused" }, { status: 400 });
+    };
+    await mountChat(new StudioChatDraftStore());
+    const field = document.querySelector("textarea");
+    if (!field) throw new Error("No composer");
+    for (const type of ["drop", "paste"]) {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(
+        event,
+        type === "drop" ? "dataTransfer" : "clipboardData",
+        {
+          value: {
+            files: [new File(["file"], `${type}.png`, { type: "image/png" })],
+          },
+        },
+      );
+      await act(async () => {
+        field.dispatchEvent(event);
+      });
+      await settle();
+      expect(event.defaultPrevented).toBe(true);
+    }
+    expect(names).toEqual(["drop.png", "paste.png"]);
+    expect(
+      document.querySelector('[aria-label="Retry uploading paste.png"]'),
+    ).not.toBeNull();
+  });
+
   it("keeps successful uploads when another file fails and retries only that file", async () => {
     const store = new StudioChatDraftStore();
     const key = studioChatDraftKey("/api/chat", "conversation-1");
@@ -1197,6 +2113,7 @@ describe("native Studio Chat workspace", () => {
     expect(store.read(key).uploads.map((upload) => upload.filename)).toEqual([
       "ready.txt",
     ]);
+    expect(document.body.textContent).toContain("1 of 2 ready · 1 failed");
     expect(document.body.textContent).toContain(
       "Chat API could not upload file (503)",
     );

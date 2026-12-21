@@ -1,9 +1,14 @@
 import {
   type InterfaceRuntime,
+  coerceConversationMetadata,
   getStoredMessageAttachments as getSharedStoredMessageAttachments,
   getStoredMessageCards,
 } from "@brains/sdk/internal/interface-runtime";
-import { playbookProgressContract } from "@brains/contracts";
+import {
+  ASSISTANT_TURN_METADATA_KEY,
+  assistantTurnSchema,
+  playbookProgressContract,
+} from "@brains/contracts";
 import { chatMessagesResponseSchema } from "@brains/contracts/chat";
 import { stripInternalEntityMemoryNote } from "./display-content";
 import type { WebChatConversationAccess } from "./conversation-access";
@@ -53,7 +58,19 @@ export async function handleMessagesRequest(
           message.timestamp,
         );
         const cards = getStoredMessageCards(message.metadata);
+        // Only host-recorded names, outcomes and public error codes. Never
+        // expose retrieval facts, tool inputs, or results as activity history.
+        const turn =
+          message.role === "assistant"
+            ? assistantTurnSchema.safeParse(
+                coerceConversationMetadata(message.metadata)[
+                  ASSISTANT_TURN_METADATA_KEY
+                ],
+              )
+            : undefined;
+        const toolCalls = turn?.success ? turn.data.toolCalls : undefined;
         return {
+          ...(toolCalls?.length ? { toolCalls } : {}),
           id: message.id,
           role: message.role,
           content: stripInternalEntityMemoryNote(message.content),

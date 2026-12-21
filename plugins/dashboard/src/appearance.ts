@@ -3,6 +3,7 @@ import {
   dashboardAppearanceSchema,
   defaultDashboardAppearance,
   type DashboardAppearance,
+  type DashboardChoice,
 } from "@brains/contracts/dashboard-appearance";
 import {
   createArtifactResponse,
@@ -33,7 +34,15 @@ export class DashboardAppearanceService {
   private readonly store: Store;
   private readonly path: string;
 
-  constructor(runtime: ServiceRuntime, store: Store, path: string) {
+  private readonly choices: (signal: AbortSignal) => Promise<DashboardChoice[]>;
+
+  constructor(
+    runtime: ServiceRuntime,
+    store: Store,
+    path: string,
+    choices: (signal: AbortSignal) => Promise<DashboardChoice[]>,
+  ) {
+    this.choices = choices;
     this.runtime = runtime;
     this.store = store;
     this.path = path;
@@ -58,8 +67,8 @@ export class DashboardAppearanceService {
     const src = (slot: string): string =>
       `${imagePath}?slot=${slot}&revision=${saved.revision}`;
     return {
-      accent: saved.accent,
       introduction: saved.introduction,
+      featured: saved.featured,
       ...(logo ? { logo: src("logo") } : {}),
       ...(cover ? { cover: src("cover") } : {}),
     };
@@ -92,11 +101,16 @@ export class DashboardAppearanceService {
     const principal = await this.runtime.auth()?.resolveSession(request);
     if (principal?.permissionLevel !== "admin")
       return json({ error: "Admin access required" }, principal ? 403 : 401);
-    const current = await this.store.get(key);
-    let appearance = current ?? defaultDashboardAppearance;
     if (request.method === "POST") {
       const denied = requireSameOriginJson(request);
       if (denied) return denied;
+    }
+    const [current, choices] = await Promise.all([
+      this.store.get(key),
+      this.choices(request.signal),
+    ]);
+    let appearance = current ?? defaultDashboardAppearance;
+    if (request.method === "POST") {
       const result = dashboardAppearanceSchema.safeParse(
         await request.json().catch(() => null),
       );
@@ -112,6 +126,10 @@ export class DashboardAppearanceService {
           409,
         );
       if (draft.revision !== appearance.revision) return conflict();
+      for (const [kind, id] of Object.entries(draft.featured ?? {})) {
+        if (!choices.some((option) => option.kind === kind && option.id === id))
+          return json({ error: "Choose a record that is still public." }, 400);
+      }
       for (const id of [draft.logoId, draft.coverId]) {
         if (id && !(await this.image(id)))
           return json(
@@ -132,6 +150,7 @@ export class DashboardAppearanceService {
     const profile = this.runtime.identity.getProfile();
     return json({
       appearance,
+      choices,
       title: profile.name || "Public Brain",
       description: profile.description ?? "",
       href: `${this.path}?view=public`,

@@ -1,5 +1,118 @@
 # @brains/ai-evaluation
 
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1130
+  - @brains/contracts@0.2.0-alpha.1130
+  - @brains/utils@0.2.0-alpha.1130
+  - @brains/ai-service@0.2.0-alpha.1130
+  - @brains/app@0.2.0-alpha.1130
+  - @brains/mcp-service@0.2.0-alpha.1130
+  - @brains/plugins@0.2.0-alpha.1130
+  - @brains/templates@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- [#1751](https://github.com/rizom-ai/brains/pull/1751) [`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose **Save only** to keep a side note separate, or **Save for** the named guide to check the saved record against its requirements. If the record falls short, it stays saved and the guide stays open. Authors can opt in by adding outcome bullets after a write condition. A write condition on its own still advances without an AI check.
+- Updated dependencies [[`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d)]:
+  - @brains/contracts@0.2.0-alpha.1129
+  - @brains/ai-service@0.2.0-alpha.1129
+  - @brains/plugins@0.2.0-alpha.1129
+  - @brains/mcp-service@0.2.0-alpha.1129
+  - @brains/content-formatters@0.2.0-alpha.1129
+  - @brains/app@0.2.0-alpha.1129
+  - @brains/templates@0.2.0-alpha.1129
+  - @brains/utils@0.2.0-alpha.1129
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1128
+  - @brains/contracts@0.2.0-alpha.1128
+  - @brains/utils@0.2.0-alpha.1128
+  - @brains/ai-service@0.2.0-alpha.1128
+  - @brains/app@0.2.0-alpha.1128
+  - @brains/mcp-service@0.2.0-alpha.1128
+  - @brains/plugins@0.2.0-alpha.1128
+  - @brains/templates@0.2.0-alpha.1128
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- Updated dependencies [[`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7)]:
+  - @brains/plugins@0.2.0-alpha.1127
+  - @brains/ai-service@0.2.0-alpha.1127
+  - @brains/app@0.2.0-alpha.1127
+  - @brains/content-formatters@0.2.0-alpha.1127
+  - @brains/contracts@0.2.0-alpha.1127
+  - @brains/utils@0.2.0-alpha.1127
+  - @brains/mcp-service@0.2.0-alpha.1127
+  - @brains/templates@0.2.0-alpha.1127
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- Updated dependencies [[`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201)]:
+  - @brains/contracts@0.2.0-alpha.1126
+  - @brains/content-formatters@0.2.0-alpha.1126
+  - @brains/ai-service@0.2.0-alpha.1126
+  - @brains/app@0.2.0-alpha.1126
+  - @brains/mcp-service@0.2.0-alpha.1126
+  - @brains/plugins@0.2.0-alpha.1126
+  - @brains/templates@0.2.0-alpha.1126
+  - @brains/utils@0.2.0-alpha.1126
+
+## 0.2.0-alpha.1125
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1125
+  - @brains/contracts@0.2.0-alpha.1125
+  - @brains/utils@0.2.0-alpha.1125
+  - @brains/ai-service@0.2.0-alpha.1125
+  - @brains/app@0.2.0-alpha.1125
+  - @brains/mcp-service@0.2.0-alpha.1125
+  - @brains/plugins@0.2.0-alpha.1125
+  - @brains/templates@0.2.0-alpha.1125
+
+## 0.2.0-alpha.1124
+
+### Patch Changes
+
+- Updated dependencies [[`bd301a3`](https://github.com/rizom-ai/brains/commit/bd301a3972aceadedcbd3199222e8019c200555b)]:
+  - @brains/contracts@0.2.0-alpha.1124
+  - @brains/content-formatters@0.2.0-alpha.1124
+  - @brains/ai-service@0.2.0-alpha.1124
+  - @brains/app@0.2.0-alpha.1124
+  - @brains/mcp-service@0.2.0-alpha.1124
+  - @brains/plugins@0.2.0-alpha.1124
+  - @brains/templates@0.2.0-alpha.1124
+  - @brains/utils@0.2.0-alpha.1124
+
+## 0.2.0-alpha.1123
+
+### Patch Changes
+
+- Updated dependencies [[`040b21f`](https://github.com/rizom-ai/brains/commit/040b21f4a609c1513a5e55ceb37b23b522d54549)]:
+  - @brains/contracts@0.2.0-alpha.1123
+  - @brains/content-formatters@0.2.0-alpha.1123
+  - @brains/ai-service@0.2.0-alpha.1123
+  - @brains/app@0.2.0-alpha.1123
+  - @brains/mcp-service@0.2.0-alpha.1123
+  - @brains/plugins@0.2.0-alpha.1123
+  - @brains/templates@0.2.0-alpha.1123
+  - @brains/utils@0.2.0-alpha.1123
+
 ## 0.2.0-alpha.1122
 
 ### Patch Changes

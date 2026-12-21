@@ -32,7 +32,10 @@ export function Colophon(props: {
   const docsUrl = findDocsUrl(appInfo, baseUrl);
 
   return (
-    <OperatorFooter className="colophon" mark={<>{title} · dashboard</>}>
+    <OperatorFooter
+      className="colophon"
+      mark={<OperatorFooterLink href="#overview">{title} ↑</OperatorFooterLink>}
+    >
       <span>Runs on Brains {appInfo.version}</span>
       {docsUrl && (
         <OperatorFooterLink

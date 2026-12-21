@@ -1,5 +1,62 @@
 # @brains/http-signatures
 
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1129
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1128
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1127
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1126
+
+## 0.2.0-alpha.1125
+
+### Patch Changes
+
+- [#1753](https://github.com/rizom-ai/brains/pull/1753) [`78a2bf8`](https://github.com/rizom-ai/brains/commit/78a2bf8b5ab8f1ebe81ca9938043d3ff0166326b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A signed A2A request is now checked against the brain's own origin: its domain, or its auth issuer when it has no domain. A request a peer signed for another brain is refused, even when it arrives with that brain's Host. The same signed request is also answered only once: sending it again inside the signature's 60-second window is refused.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1125
+
+## 0.2.0-alpha.1124
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1124
+
+## 0.2.0-alpha.1123
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1123
+
 ## 0.2.0-alpha.1122
 
 ### Patch Changes

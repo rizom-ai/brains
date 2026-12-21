@@ -1,5 +1,71 @@
 # @brains/operator-view-react
 
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1130
+  - @brains/app-ui-react@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1129
+  - @brains/app-ui-react@0.2.0-alpha.1129
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1128
+  - @brains/app-ui-react@0.2.0-alpha.1128
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- Updated dependencies [[`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7)]:
+  - @brains/sdk@0.2.0-alpha.1127
+  - @brains/app-ui-react@0.2.0-alpha.1127
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- [#1758](https://github.com/rizom-ai/brains/pull/1758) [`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now follows the site’s colors and typography across Canopy, Threads and both maps. Brains without a site theme keep the Rizom design. Studio keeps its own styling and removes the separate accent picker without changing saved introductions, images or featured records.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1126
+  - @brains/app-ui-react@0.2.0-alpha.1126
+
+## 0.2.0-alpha.1125
+
+### Patch Changes
+
+- [#1744](https://github.com/rizom-ai/brains/pull/1744) [`6188cd5`](https://github.com/rizom-ai/brains/commit/6188cd52294372ad4808deffd07f5edb6a945f77) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio’s Site preview now loads protected styles, fonts and images. The embedded preview is script-free. Use Open preview to interact with the site.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1125
+  - @brains/app-ui-react@0.2.0-alpha.1125
+
+## 0.2.0-alpha.1124
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1124
+  - @brains/app-ui-react@0.2.0-alpha.1124
+
+## 0.2.0-alpha.1123
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1123
+  - @brains/app-ui-react@0.2.0-alpha.1123
+
 ## 0.2.0-alpha.1122
 
 ### Patch Changes

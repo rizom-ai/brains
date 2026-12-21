@@ -1,5 +1,6 @@
 import { z } from "@brains/utils/zod";
 import { defineBusContract, type BusContract } from "./bus-contract";
+import { httpUrlSchema } from "@brains/utils/http-url";
 
 type SiteEntryLinksRequestSchema = z.ZodObject<
   Record<string, never>,
@@ -13,7 +14,7 @@ type SiteEntryLinksResponseSchema = z.ZodRecord<z.ZodString, z.ZodURL>;
  * as a link writes it (`@yeehaa.io/post/x`), each to its page's URL.
  */
 export const siteEntryLinksResponseSchema: SiteEntryLinksResponseSchema =
-  z.record(z.string(), z.url());
+  z.record(z.string(), httpUrlSchema);
 
 /**
  * Collected when a site builds, so a link to another brain's entry becomes

@@ -1,11 +1,79 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- [#1749](https://github.com/rizom-ai/brains/pull/1749) [`b3e1258`](https://github.com/rizom-ai/brains/commit/b3e1258e7909f202fe856d213cf92e0877331290) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A link to another brain's entry now opens only a web page (`http:` or `https:`). When that brain names any other kind of address, such as a `javascript:` or `data:` one, Studio, the site and the editor plugins refuse it and treat the brain as not answering. Before, Studio opened such an address in a tab that ran with your Studio session.
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- [#1751](https://github.com/rizom-ai/brains/pull/1751) [`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose **Save only** to keep a side note separate, or **Save for** the named guide to check the saved record against its requirements. If the record falls short, it stays saved and the guide stays open. Authors can opt in by adding outcome bullets after a write condition. A write condition on its own still advances without an AI check.
+
+- [#1768](https://github.com/rizom-ai/brains/pull/1768) [`7b7d651`](https://github.com/rizom-ai/brains/commit/7b7d6516c49002ebde9b91ccebe0e86198584ac6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep an entry open while chatting, compare edits with the original, and review tracked jobs and approvals across conversations. Studio can suggest unfinished conversations, prepare a memory request from a quote and turn recent requests into a restricted draft playbook. You can also dictate a draft in supported browsers, drop files, paste images and play MP4 results.
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- [#1754](https://github.com/rizom-ai/brains/pull/1754) [`bf964cd`](https://github.com/rizom-ai/brains/commit/bf964cd8116a1485ac04c77e2199d435df78f1f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The OAuth approval page can no longer be shown inside another site's frame, so no page can trick a signed-in user into approving a client with a hidden click. Every sign-in, setup and approval page now refuses framing and restricts which scripts and styles can run.
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- [#1757](https://github.com/rizom-ai/brains/pull/1757) [`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now shows visitors only what the production site publishes. Drafts and other unpublished records no longer appear on the knowledge map or in the record counts, and the Agent Network and proximity map name approved contacts only. Contacts under review, archived contacts and sightings stay out. Top Wishes still lists every public wish except declined ones, by title, request count, priority and status, never what was asked in full. Signed-in operators see the same as before in Studio. The production site's knowledge map and topic neighbours also leave out unpublished records.
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- [#1762](https://github.com/rizom-ai/brains/pull/1762) [`d49c3e9`](https://github.com/rizom-ai/brains/commit/d49c3e9b28c5990711e622731937b35d4d6a97ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note that shows a whole Git conflict example, such as a tutorial with `<<<<<<<`, `=======` and `>>>>>>>` lines, no longer stops every later Git commit, push and pull. Git's own record of unmerged files now decides what is in conflict. A merge the brain did not get to settle, for instance across a restart, is settled at the next commit the way a pull settles it: the brain's version is kept and the remote's text becomes a conflict in the Inbox, instead of being dropped or stopping the commit.
+
+- [#1758](https://github.com/rizom-ai/brains/pull/1758) [`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now follows the site’s colors and typography across Canopy, Threads and both maps. Brains without a site theme keep the Rizom design. Studio keeps its own styling and removes the separate accent picker without changing saved introductions, images or featured records.
+
+- [#1760](https://github.com/rizom-ai/brains/pull/1760) [`7e772de`](https://github.com/rizom-ai/brains/commit/7e772dee52e04d01c01fecf829cce62135bec6ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry is no longer sent twice when two publishes of it overlap, as with a double "Publish now" or a direct publish that lands on the queue's turn. The second is told a publish is already under way and sends nothing, and an entry published another way while its media was being prepared is not sent again.
+
+- [#1759](https://github.com/rizom-ai/brains/pull/1759) [`a3279dc`](https://github.com/rizom-ai/brains/commit/a3279dcc8057c86cdcd436f704a5ba2d2e0246a0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init --recipe team` now puts a sample business brief and brand book for a fictional company (`Quillfern Business Brief.md`, `Quillfern Brand Book.md`) in `examples/`. They replace two internal documents of a real organization that earlier versions copied into every new team brain.
+
+- [#1752](https://github.com/rizom-ai/brains/pull/1752) [`4e97425`](https://github.com/rizom-ai/brains/commit/4e97425d636c13c5254aa0b031d01fe621b7c6a9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A page on another site can no longer start a chat turn, upload a file or change a conversation as the person signed in to the brain. The chat endpoints now refuse a signed-in browser request that does not come from the brain's own address.
+
+## 0.2.0-alpha.1125
+
+### Patch Changes
+
+- [#1753](https://github.com/rizom-ai/brains/pull/1753) [`78a2bf8`](https://github.com/rizom-ai/brains/commit/78a2bf8b5ab8f1ebe81ca9938043d3ff0166326b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A signed A2A request is now checked against the brain's own origin: its domain, or its auth issuer when it has no domain. A request a peer signed for another brain is refused, even when it arrives with that brain's Host. The same signed request is also answered only once: sending it again inside the signature's 60-second window is refused.
+
+- [#1748](https://github.com/rizom-ai/brains/pull/1748) [`39d9976`](https://github.com/rizom-ai/brains/commit/39d9976bb6a2ed63d2c4874b744c5afea29081c5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain backup --stopped` now backs up a brain scaffolded by `brain init`: its `seedContentPath: ./seed-content` setting no longer refuses the backup. A brain without a domain in `brain.yaml` backs up, restores and is approved without `--domain`; its `BRAIN_ENCRYPTION_KEY` fingerprint identifies it, and a snapshot of a brain with a domain still needs that domain. A brain that has received uploads no longer refuses the backup: the temporary upload store in `data/upload/` is left out, the command says how many files it left out, and a restore creates no upload store. Inputs of unfinished jobs are not kept either. After a crash, `--ignore-stale-heartbeat` continues past the dead brain lease, as for the `assets:*` commands; a fresh lease still refuses, and the snapshot leaves the dead lease out. Refusals now name the setting, variable or path at fault.
+
+- [#1750](https://github.com/rizom-ai/brains/pull/1750) [`a2aa055`](https://github.com/rizom-ai/brains/commit/a2aa055267e7f485265e1c80d064bf3985d49e99) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connecting a Git repository that already has commits to a brain that already has content no longer replaces the brain's files and then deletes its entries. The connection is refused with nothing changed: the brain starts and runs on its own content without Git, and the startup log, `directory-sync_status`, Studio's Content sync and `/health/operate` say so. Connect an empty repository, or choose with `plugins.directory-sync.git.whenBothHaveContent`: `keep-brain` commits the brain's content over the repository's history and pushes it, `keep-repository` replaces the brain's content with the repository's as before.
+
+- [#1755](https://github.com/rizom-ai/brains/pull/1755) [`e1e94fe`](https://github.com/rizom-ai/brains/commit/e1e94fed6228c6db06c8f5154cf5d7cef7ff71fe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Public A2A questions asked at the same time can no longer spend past the day's answer tokens. Each question now holds `a2a.publicAsks.tokensPerAsk` (150000) of the caller's and the brain's token allowances while it is answered, and the answer settles the hold to the tokens it used. Holds are not kept across a restart, so a brain restarted with answers in flight does not keep refusing questions for the rest of the day. A caller whose answers in progress hold the rest of its allowance is asked to try again once they are answered.
+
+- [#1745](https://github.com/rizom-ai/brains/pull/1745) [`94ee058`](https://github.com/rizom-ai/brains/commit/94ee058231e92005ebaf20d9603afc57936f9e68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Your account to see your name, role and Brain alongside the settings available to you. Phones show a settings list with a way back from each screen. Larger screens keep it alongside the forms. Check notification status and theme at a glance, and find installation, Drive and AI tools under Apps & devices.
+
+- [#1744](https://github.com/rizom-ai/brains/pull/1744) [`6188cd5`](https://github.com/rizom-ai/brains/commit/6188cd52294372ad4808deffd07f5edb6a945f77) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio’s Site preview now loads protected styles, fonts and images. The embedded preview is script-free. Use Open preview to interact with the site.
+
+## 0.2.0-alpha.1124
+
+### Patch Changes
+
+- [#1742](https://github.com/rizom-ai/brains/pull/1742) [`bd301a3`](https://github.com/rizom-ai/brains/commit/bd301a3972aceadedcbd3199222e8019c200555b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review proposed chat actions together or individually, inspect recorded tool outcomes, and preview cited entries and documents. Search and bookmark messages, check the conversation recap, edit entries beside a reply, or reconnect to background jobs. Copy, edit, resend, or branch from a message. Studio now syncs bookmarks, pins, reading position, and draft text across devices for the signed-in account. Uploads stay on the originating device.
+
+## 0.2.0-alpha.1123
+
+### Patch Changes
+
+- [#1740](https://github.com/rizom-ai/brains/pull/1740) [`040b21f`](https://github.com/rizom-ai/brains/commit/040b21f4a609c1513a5e55ceb37b23b522d54549) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now introduces a Brain through its own words, public topics, skills, connections and published work. Visitors can follow shared words in Threads, explore the Knowledge terrain and Network branches, and open Ask without starting a guest session just to browse. Admins can choose featured records in Studio → Brain → Appearance. Only approved Brains count as connections.
+
 ## 0.2.0-alpha.1122
 
 ### Patch Changes
 
 - [#1738](https://github.com/rizom-ai/brains/pull/1738) [`143a1f9`](https://github.com/rizom-ai/brains/commit/143a1f9712905c54aa6e147626777ff6cbc6033b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Write playbooks as short Markdown guides, track confirmed saves, and let people skip optional steps or leave a guide. New onboarding guides start with a real idea and make personalization optional. Existing saved guides are not overwritten.
-  
+
   Studio shows progress above the composer and presents sources as footnotes. Discord, Slack and Matrix report step changes. Confirmation replies offer the next task without asking for the saved content again.
 
 - [#1738](https://github.com/rizom-ai/brains/pull/1738) [`a504826`](https://github.com/rizom-ai/brains/commit/a504826da681bfc38d39d5b0f6f03960c1e7600f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When several brains share localhost, the sign-in prompt now asks only for passkeys registered with the current brain. Hosted sign-in stays unchanged.

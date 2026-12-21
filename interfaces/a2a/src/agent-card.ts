@@ -49,11 +49,15 @@ function buildDescription(
   return `${character.name} is ${profile.name}'s ${character.role}. Its purpose is: ${character.purpose}.`;
 }
 
+/** The origin the card names as this brain's: its domain, else local dev. */
+export function agentCardBaseUrl(domain?: string): string {
+  return domain ? `https://${domain}` : "http://localhost:8080";
+}
+
 export function buildAgentCard(options: AgentCardOptions): AgentCard {
   const { character, profile, version, domain, organization, tools } = options;
 
-  const baseUrl =
-    options.baseUrl ?? (domain ? `https://${domain}` : "http://localhost:8080");
+  const baseUrl = options.baseUrl ?? agentCardBaseUrl(domain);
   const url = `${baseUrl}/a2a`;
 
   // Runtime card publishers supply the canonical extraction. Keep the tool

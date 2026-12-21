@@ -93,6 +93,32 @@ const data: ProximityMapData = {
   pendingCount: 1,
 };
 
+describe("Dashboard Ask network", () => {
+  test("draws approved and pending Brains, leaving sightings and archives in the text list", () => {
+    const html = render(<AgentProximityWidget data={data} />);
+    expect(html).toBe(render(<AgentProximityWidget data={data} />));
+    expect(html).toContain('class="proximity-count-number">2</span>');
+    expect(html).toContain("1 pending review");
+    expect(html).toContain('aria-label="Beta · Pending review"');
+    expect(html).toContain('aria-label="Alpha · Approved"');
+    expect(html.match(/data-route=/g)).toHaveLength(3);
+    expect(html).not.toContain('data-route="old"');
+    expect(html).not.toContain('data-route="vale"');
+    expect(html.match(/data-map-list-item=/g)).toHaveLength(5);
+    expect(html).toContain("via Alpha, Gamma");
+  });
+  test("does not invent a network while awaiting placements", () => {
+    const html = render(
+      <AgentProximityWidget
+        data={{ ...data, nodes: [], clusters: [], sightings: [] }}
+      />,
+    );
+    expect(html).toContain("No public Brains are mapped yet.");
+    expect(html).toContain("1 awaiting placement");
+    expect(html).not.toContain("net-art");
+  });
+});
+
 describe("ProximityMap", () => {
   test("keeps exact invalid-data and empty/pending conditions with compiled paragraphs", () => {
     const invalid = render(<AgentProximityWidget data={{ invalid: true }} />);
@@ -123,6 +149,21 @@ describe("ProximityMap", () => {
         expect(html).not.toContain('class="muted"');
       }
   });
+  test("counts only approved connections, not pending agents, sightings or archived entries", () => {
+    const html = render(<ProximityMap data={data} />);
+    expect(html).toContain('class="proximity-count-number">2</div>');
+    const pending = render(
+      <ProximityMap
+        data={{
+          ...data,
+          nodes: data.nodes.filter((node) => node.status !== "approved"),
+        }}
+      />,
+    );
+    expect(pending).toContain('class="proximity-count-number">0</div>');
+    expect(pending).toContain('data-proximity-node="beta"');
+  });
+
   test("renders rings, center, nodes, clusters, and indexing state", () => {
     const html = render(<ProximityMap data={data} />);
 

@@ -37,7 +37,34 @@ export const agentContextRequestSchema: AgentContextRequestSchema = z.object({
 
 export type AgentContextRequest = z.output<typeof agentContextRequestSchema>;
 
+/** A host-provided choice for a particular visit to a guide step. Not model input. */
+const writeApprovalSchema: z.ZodObject<{
+  step: z.ZodString;
+  label: z.ZodString;
+  targets: z.ZodArray<
+    z.ZodObject<{
+      toolName: z.ZodEnum<{
+        system_create: "system_create";
+        system_update: "system_update";
+      }>;
+      entityType: z.ZodString;
+      id: z.ZodOptional<z.ZodString>;
+    }>
+  >;
+}> = z.object({
+  step: z.string().min(1),
+  label: z.string().min(1),
+  targets: z.array(
+    z.object({
+      toolName: z.enum(["system_create", "system_update"]),
+      entityType: z.string(),
+      id: z.string().optional(),
+    }),
+  ),
+});
+
 type AgentContextItemSchema = z.ZodObject<{
+  writeApproval: z.ZodOptional<typeof writeApprovalSchema>;
   id: z.ZodString;
   source: z.ZodString;
   title: z.ZodOptional<z.ZodString>;
@@ -46,6 +73,7 @@ type AgentContextItemSchema = z.ZodObject<{
 }>;
 
 export const agentContextItemSchema: AgentContextItemSchema = z.object({
+  writeApproval: writeApprovalSchema.optional(),
   id: z.string().min(1),
   source: z.string().min(1),
   title: z.string().optional(),

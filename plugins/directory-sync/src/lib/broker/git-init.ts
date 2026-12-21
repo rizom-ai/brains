@@ -5,6 +5,9 @@ import { ATOMIC_WRITE_EXCLUDE_PATTERN } from "../atomic-write";
 import type { Logger } from "@brains/utils/logger";
 import { checkoutGitBranch } from "../git-branch";
 import { prepareGitRepository } from "./git-repository";
+import { commitGitChanges, pushGitChanges } from "./git-commit";
+import type { GitConnectRefusal } from "../../types/results";
+import type { WhenBothHaveContent } from "../../types/config";
 import type { OwnerGitTarget } from "../owner-git-policy";
 
 export interface GitInitializeOptions {
@@ -16,16 +19,22 @@ export interface GitInitializeOptions {
   credentialEnv: Record<string, string>;
   branch: string;
   timeoutMs: number;
+  /** See `git.whenBothHaveContent`; refuses when absent. */
+  whenBothHaveContent?: WhenBothHaveContent | undefined;
   onProgress?: (() => void) | undefined;
   signal?: AbortSignal | undefined;
   authorName?: string | undefined;
   authorEmail?: string | undefined;
 }
 
-/** Initialize git repository — clone, init, or update remote. */
+/**
+ * Initialize git repository — clone, init, or update remote. A first
+ * connection between a content directory and a repository that both hold
+ * content is refused, with nothing changed, unless a choice is configured.
+ */
 export async function initializeGitRepository(
   options: GitInitializeOptions,
-): Promise<SimpleGit> {
+): Promise<{ git: SimpleGit } | GitConnectRefusal> {
   const {
     logger,
     dataDir,
@@ -41,7 +50,7 @@ export async function initializeGitRepository(
 
   logger.debug("Initializing git repository", { gitUrl: remoteUrl });
 
-  const git = await prepareGitRepository({
+  const prepared = await prepareGitRepository({
     ownerTarget: options.ownerTarget,
     logger,
     dataDir,
@@ -49,9 +58,14 @@ export async function initializeGitRepository(
     credentialEnv,
     branch,
     timeoutMs,
+    ...(options.whenBothHaveContent
+      ? { whenBothHaveContent: options.whenBothHaveContent }
+      : {}),
     ...(onProgress ? { onProgress } : {}),
     ...(signal ? { signal } : {}),
   });
+  if ("refused" in prepared) return prepared;
+  const { git } = prepared;
 
   await excludeAtomicWrites(git, dataDir);
   await configureIdentity(git, authorName, authorEmail);
@@ -70,8 +84,35 @@ export async function initializeGitRepository(
     }
   } else await checkoutGitBranch(git, dataDir, branch);
 
-  return git;
+  if (prepared.adopted) {
+    await commitGitChanges(git, logger, KEEP_BRAIN_COMMIT);
+    // The commit is what keeps the brain's content; a push that fails now is
+    // made again by the next commit-and-push, and shows as commits ahead.
+    try {
+      await pushGitChanges(
+        logger,
+        branch,
+        {
+          baseDir: dataDir,
+          timeoutMs,
+          credentialEnv,
+          ...(onProgress ? { onProgress } : {}),
+        },
+        signal,
+      );
+    } catch (error) {
+      if (signal?.aborted) throw signal.reason;
+      logger.warn("Pushing the brain's content to the repository failed", {
+        gitUrl: remoteUrl,
+        error,
+      });
+    }
+  }
+
+  return { git };
 }
+
+const KEEP_BRAIN_COMMIT = "Keep the brain's content over the repository's";
 
 /**
  * Keep in-flight atomic writes out of every Git operation on this checkout,

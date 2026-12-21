@@ -1,5 +1,17 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.329
+
+### Patch Changes
+
+- [#1764](https://github.com/rizom-ai/brains/pull/1764) [`f05da15`](https://github.com/rizom-ai/brains/commit/f05da15a33eced1736e7aa9e3e85c7e7a7192fb7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add the Rizom method at `/method` with an interactive research map, a browser-only team memory check, a downloadable worksheet and a separate opt-in request for a Knowledge Audit introduction.
+
+## 0.2.0-alpha.328
+
+### Patch Changes
+
+- [#1739](https://github.com/rizom-ai/brains/pull/1739) [`0fb3cc2`](https://github.com/rizom-ai/brains/commit/0fb3cc25697cd7c313e62d6c74b6d1f52e94a6e5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Center the question in an animated network on rizom.ai/ask. The network moves beside the first answer, or folds into a compact header on phones. Readers can explore Brain profiles and trace listed sources back to contributing Brains with a pointer or keyboard. The animation can be paused and respects reduced motion.
+
 ## 0.2.0-alpha.327
 
 ### Patch Changes

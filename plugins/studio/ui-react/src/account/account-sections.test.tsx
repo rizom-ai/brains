@@ -249,7 +249,8 @@ it("switches panels from the index without losing or submitting draft edits", as
     await act(async () => {
       link.click();
     });
-    expect(scrolled).toEqual(["account-identities"]);
+    expect(scrolled).toEqual(["account-page"]);
+    expect(document.activeElement?.id).toBe("account-identities-title");
     expect(
       document.getElementById("account-profile")?.parentElement?.hidden,
     ).toBe(true);
@@ -264,7 +265,7 @@ it("switches panels from the index without losing or submitting draft edits", as
     await act(async () => {
       profile?.click();
     });
-    expect(scrolled).toEqual(["account-identities", "account-page"]);
+    expect(scrolled).toEqual(["account-page", "account-page"]);
     expect(
       document.querySelector<HTMLInputElement>("#display-name")?.value,
     ).toBe("Unsubmitted name");
@@ -286,7 +287,8 @@ it("opens at the section a link asked for", async () => {
   };
   try {
     await mountAccount(snapshot, [], { initialSection: "security" });
-    expect(scrolled).toEqual(["account-sign-in"]);
+    expect(scrolled).toEqual(["account-page"]);
+    expect(document.activeElement?.id).toBe("account-sign-in-title");
   } finally {
     windowInstance.HTMLElement.prototype.scrollIntoView = original;
   }
@@ -308,7 +310,7 @@ async function mountAccount(
       return Response.json({ account });
     },
   });
-  await act(async () =>
+  function open(initialSection?: string): void {
     root.render(
       createElement(AccountApp, {
         bootstrap: {
@@ -316,14 +318,44 @@ async function mountAccount(
           role: "trusted",
           routePath: "/studio/workspaces/studio%3Aaccount",
           studioPath: "/studio",
-          ...bootstrap,
+          initialSection,
         },
+        onSectionChange: open,
         initialAccount: account,
         client,
       }),
-    ),
-  );
+    );
+  }
+  await act(async () => open(bootstrap.initialSection));
 }
+
+it("returns to the phone index with focus and unsubmitted profile edits intact", async () => {
+  windowInstance.happyDOM.setInnerWidth(390);
+  const sent: Array<{ path: string; body: unknown }> = [];
+  await mountAccount(snapshot, sent);
+  const profile = (): HTMLAnchorElement | null =>
+    document.querySelector('[aria-controls="account-profile"]');
+  expect(
+    document.querySelector(".account-sections > div:not([hidden])"),
+  ).toBeNull();
+  await act(async () => {
+    profile()?.click();
+  });
+  const input = document.querySelector<HTMLInputElement>("#display-name");
+  if (!input) throw Error("Missing profile name");
+  await type(input, "My unfinished edit");
+  expect(profile()).toBeNull();
+  await press("Account");
+  expect(document.activeElement).toBe(profile());
+  await act(async () => {
+    profile()?.click();
+  });
+  expect(document.querySelector<HTMLInputElement>("#display-name")?.value).toBe(
+    "My unfinished edit",
+  );
+  expect(sent).toEqual([]);
+});
+
 async function press(label: string): Promise<void> {
   const button = [...document.querySelectorAll<HTMLButtonElement>("button")]
     .reverse()

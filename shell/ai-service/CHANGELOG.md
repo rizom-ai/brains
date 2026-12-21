@@ -1,12 +1,134 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1130
+  - @brains/document@0.2.0-alpha.1130
+  - @brains/utils@0.2.0-alpha.1130
+  - @brains/conversation-service@0.2.0-alpha.1130
+  - @brains/entity-service@0.2.0-alpha.1130
+  - @brains/identity-service@0.2.0-alpha.1130
+  - @brains/mcp-service@0.2.0-alpha.1130
+  - @brains/messaging-service@0.2.0-alpha.1130
+  - @brains/templates@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- [#1751](https://github.com/rizom-ai/brains/pull/1751) [`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose **Save only** to keep a side note separate, or **Save for** the named guide to check the saved record against its requirements. If the record falls short, it stays saved and the guide stays open. Authors can opt in by adding outcome bullets after a write condition. A write condition on its own still advances without an AI check.
+- Updated dependencies [[`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d)]:
+  - @brains/contracts@0.2.0-alpha.1129
+  - @brains/mcp-service@0.2.0-alpha.1129
+  - @brains/entity-service@0.2.0-alpha.1129
+  - @brains/document@0.2.0-alpha.1129
+  - @brains/conversation-service@0.2.0-alpha.1129
+  - @brains/identity-service@0.2.0-alpha.1129
+  - @brains/messaging-service@0.2.0-alpha.1129
+  - @brains/templates@0.2.0-alpha.1129
+  - @brains/utils@0.2.0-alpha.1129
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1128
+  - @brains/document@0.2.0-alpha.1128
+  - @brains/utils@0.2.0-alpha.1128
+  - @brains/conversation-service@0.2.0-alpha.1128
+  - @brains/entity-service@0.2.0-alpha.1128
+  - @brains/identity-service@0.2.0-alpha.1128
+  - @brains/mcp-service@0.2.0-alpha.1128
+  - @brains/messaging-service@0.2.0-alpha.1128
+  - @brains/templates@0.2.0-alpha.1128
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- Updated dependencies [[`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7)]:
+  - @brains/entity-service@0.2.0-alpha.1127
+  - @brains/document@0.2.0-alpha.1127
+  - @brains/identity-service@0.2.0-alpha.1127
+  - @brains/contracts@0.2.0-alpha.1127
+  - @brains/utils@0.2.0-alpha.1127
+  - @brains/conversation-service@0.2.0-alpha.1127
+  - @brains/mcp-service@0.2.0-alpha.1127
+  - @brains/messaging-service@0.2.0-alpha.1127
+  - @brains/templates@0.2.0-alpha.1127
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- Updated dependencies [[`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201)]:
+  - @brains/contracts@0.2.0-alpha.1126
+  - @brains/document@0.2.0-alpha.1126
+  - @brains/conversation-service@0.2.0-alpha.1126
+  - @brains/entity-service@0.2.0-alpha.1126
+  - @brains/identity-service@0.2.0-alpha.1126
+  - @brains/mcp-service@0.2.0-alpha.1126
+  - @brains/messaging-service@0.2.0-alpha.1126
+  - @brains/templates@0.2.0-alpha.1126
+  - @brains/utils@0.2.0-alpha.1126
+
+## 0.2.0-alpha.1125
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1125
+  - @brains/document@0.2.0-alpha.1125
+  - @brains/utils@0.2.0-alpha.1125
+  - @brains/conversation-service@0.2.0-alpha.1125
+  - @brains/entity-service@0.2.0-alpha.1125
+  - @brains/identity-service@0.2.0-alpha.1125
+  - @brains/mcp-service@0.2.0-alpha.1125
+  - @brains/messaging-service@0.2.0-alpha.1125
+  - @brains/templates@0.2.0-alpha.1125
+
+## 0.2.0-alpha.1124
+
+### Patch Changes
+
+- Updated dependencies [[`bd301a3`](https://github.com/rizom-ai/brains/commit/bd301a3972aceadedcbd3199222e8019c200555b)]:
+  - @brains/contracts@0.2.0-alpha.1124
+  - @brains/document@0.2.0-alpha.1124
+  - @brains/conversation-service@0.2.0-alpha.1124
+  - @brains/entity-service@0.2.0-alpha.1124
+  - @brains/identity-service@0.2.0-alpha.1124
+  - @brains/mcp-service@0.2.0-alpha.1124
+  - @brains/messaging-service@0.2.0-alpha.1124
+  - @brains/templates@0.2.0-alpha.1124
+  - @brains/utils@0.2.0-alpha.1124
+
+## 0.2.0-alpha.1123
+
+### Patch Changes
+
+- Updated dependencies [[`040b21f`](https://github.com/rizom-ai/brains/commit/040b21f4a609c1513a5e55ceb37b23b522d54549)]:
+  - @brains/contracts@0.2.0-alpha.1123
+  - @brains/document@0.2.0-alpha.1123
+  - @brains/conversation-service@0.2.0-alpha.1123
+  - @brains/entity-service@0.2.0-alpha.1123
+  - @brains/identity-service@0.2.0-alpha.1123
+  - @brains/mcp-service@0.2.0-alpha.1123
+  - @brains/messaging-service@0.2.0-alpha.1123
+  - @brains/templates@0.2.0-alpha.1123
+  - @brains/utils@0.2.0-alpha.1123
+
 ## 0.2.0-alpha.1122
 
 ### Patch Changes
 
 - [#1738](https://github.com/rizom-ai/brains/pull/1738) [`143a1f9`](https://github.com/rizom-ai/brains/commit/143a1f9712905c54aa6e147626777ff6cbc6033b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Write playbooks as short Markdown guides, track confirmed saves, and let people skip optional steps or leave a guide. New onboarding guides start with a real idea and make personalization optional. Existing saved guides are not overwritten.
-  
+
   Studio shows progress above the composer and presents sources as footnotes. Discord, Slack and Matrix report step changes. Confirmation replies offer the next task without asking for the saved content again.
+
 - Updated dependencies [[`143a1f9`](https://github.com/rizom-ai/brains/commit/143a1f9712905c54aa6e147626777ff6cbc6033b)]:
   - @brains/contracts@0.2.0-alpha.1122
   - @brains/document@0.2.0-alpha.1122

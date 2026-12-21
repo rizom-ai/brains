@@ -1,7 +1,7 @@
 {
   "name": "@brains/dashboard",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1122",
+  "version": "0.2.0-alpha.1130",
   "description": "Public brain card with declarative contributions and semantic maps",
   "dependencies": {
     "@brains/brand-rizom": "workspace:*",
@@ -9,7 +9,10 @@
     "@brains/contracts": "workspace:*",
     "@brains/operator-view-react": "workspace:*",
     "@brains/sdk": "workspace:*",
+    "@brains/site-atlas": "workspace:*",
+    "@brains/site-composition": "workspace:*",
     "@brains/utils": "workspace:*",
+    "postcss": "^8.5.29",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },

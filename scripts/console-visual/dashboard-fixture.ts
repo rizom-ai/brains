@@ -24,6 +24,36 @@ function dashboardInput(
     baseUrl: "http://127.0.0.1",
     dashboardPath: "/dashboard",
     askHref: "/ask",
+    questions: [
+      {
+        id: "travelling-trust",
+        question: "How does trust travel between agents?",
+        answer:
+          "A credential carries a claim. Its recipient decides which issuers to trust.",
+        sources: [
+          {
+            title: "Credential chains",
+            url: "https://rover.example/chains",
+            brain: { name: "Atlas" },
+          },
+          { title: "Portable trust", url: null, brain: { name: "Moss" } },
+          { title: "Trust propagation", url: null, brain: { name: "Atlas" } },
+        ],
+      },
+      {
+        id: "handoff",
+        question: "What changes when a team hands work to an agent?",
+        answer:
+          "The team needs to make the context and limits of the task explicit.",
+        sources: [],
+      },
+      {
+        id: "shared-context",
+        question: "Where does a team keep its shared context?",
+        answer: "In notes and decisions its members can revisit.",
+        sources: [],
+      },
+    ],
     character: {
       role: "A professional brain for the agentic web",
       purpose: "It captures, connects, and publishes what the network learns.",
@@ -32,7 +62,7 @@ function dashboardInput(
     profile: {
       name: "Rover Collective",
       description:
-        "The shared brain of a cooperative agent network — public by choice, private by default.",
+        "We help small teams remember how they work together. The shared brain of a cooperative agent network — public by choice, private by default.",
     },
     appInfo: dashboardAppInfo(),
     readiness: {
@@ -142,6 +172,10 @@ function skillsWidget(): DashboardWidget {
                 id: "shared-context",
                 title: "Shared context",
                 description: "Human–AI collaboration",
+                metadata: [
+                  "Help me plan a handoff between a team and an agent.",
+                ],
+                tags: ["collaboration", "agents"],
               },
               {
                 id: "ecosystem-roles",
@@ -580,6 +614,7 @@ export function dashboardFixtureInput(
   }
   if (fixtureState === "waiting") {
     input.widgets = {};
+    input.questions = [];
     input.appInfo.interactions = input.appInfo.interactions.map(
       (interaction) =>
         interaction.id === "public-ask"

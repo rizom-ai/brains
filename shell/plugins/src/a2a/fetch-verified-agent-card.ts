@@ -1,8 +1,17 @@
 import type { FetchLike } from "@brains/utils/fetch-like";
+import {
+  createSafePublicFetch,
+  UnsafePublicResourceError,
+  type ResolveHostname,
+} from "@brains/utils/safe-public-fetch";
 import { parseAgentCard, type ParsedAgentCard } from "./agent-card-schema";
 
 /** How long one Agent Card fetch may take, response and body together. */
 export const DEFAULT_AGENT_CARD_TIMEOUT_MS = 30_000;
+
+/** A card is a few kilobytes; this is the cap a refreshed card is read under. */
+const AGENT_CARD_MAX_BYTES = 256 * 1024;
+const AGENT_CARD_MAX_REDIRECTS = 3;
 
 /** Why a host's Agent Card was not accepted. */
 export type AgentCardRefusalReason =
@@ -32,7 +41,13 @@ export function isEndpointRefusal(reason: AgentCardRefusalReason): boolean {
 }
 
 export interface FetchVerifiedAgentCardOptions {
+  /**
+   * The transport. A host anyone can name is only ever asked on a public
+   * address: each hop is checked before it is requested.
+   */
   fetch: FetchLike;
+  /** How a host name becomes addresses for that check; DNS when unset. */
+  resolveHostname?: ResolveHostname | undefined;
   /** Defaults to {@link DEFAULT_AGENT_CARD_TIMEOUT_MS}. */
   timeoutMs?: number | undefined;
   /** Caller cancellation: aborting rejects with the signal's reason. */
@@ -131,19 +146,32 @@ export async function fetchVerifiedAgentCard(
     ? AbortSignal.any([callerSignal, timeout])
     : timeout;
   const source = origin.origin;
+  const publicFetch = createSafePublicFetch({
+    fetchFn: options.fetch,
+    resolveHostname: options.resolveHostname,
+    timeoutMs: Math.max(0, timeoutMs),
+    maxResponseBytes: AGENT_CARD_MAX_BYTES,
+    maxRedirects: AGENT_CARD_MAX_REDIRECTS,
+  });
 
   let read: CardRead;
   try {
     read = await settleOnAbort(
-      readCard(options.fetch, `${source}/.well-known/agent-card.json`, signal),
+      readCard(publicFetch, `${source}/.well-known/agent-card.json`, signal),
       signal,
     );
-  } catch {
+  } catch (error) {
     if (callerSignal?.aborted) throw callerSignal.reason;
     if (timeout.aborted) {
       return refuse(
         "timeout",
         `Agent Card from ${source} did not arrive within ${timeoutMs} ms.`,
+      );
+    }
+    if (error instanceof UnsafePublicResourceError) {
+      return refuse(
+        "unavailable",
+        `Refused to fetch an Agent Card from ${source}: ${error.message}.`,
       );
     }
     return refuse(

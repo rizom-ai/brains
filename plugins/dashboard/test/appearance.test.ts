@@ -10,6 +10,11 @@ import {
   createTestEntityAdapter,
 } from "@brains/plugins/test";
 import { createTempDir } from "@brains/test-utils";
+import { z } from "@brains/utils/zod";
+import {
+  DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
+  dashboardWidgetRegisterContract,
+} from "@brains/plugins";
 import { dashboardPlugin, type DashboardPlugin } from "./dashboard-plugins";
 
 const origin = "http://brain";
@@ -17,7 +22,6 @@ const imagePath = `${dashboardAppearancePath}/image`;
 const draft = {
   ...defaultDashboardAppearance,
   introduction: "The public garden",
-  accent: "pine",
 };
 
 describe("public Dashboard appearance", () => {
@@ -95,16 +99,79 @@ describe("public Dashboard appearance", () => {
       ).status,
     ).toBe(403);
     for (const patch of [
-      { accent: "url(https://other.test)" },
+      { accent: "pine" },
       { css: "body{display:none}" },
       { introduction: "a".repeat(281) },
       { logoId: "https://other.test/a.png" },
+      { featured: { skills: "not-public" } },
+      { featured: { private: "not-allowed" } },
     ]) {
       expect(
         (await request(dashboardAppearancePath, admin, { ...draft, ...patch }))
           .status,
       ).toBe(400);
     }
+  });
+  it("keeps the editorial content and revision of a card saved with an accent", async () => {
+    const store = harness.getMockShell().getRuntimeState().scoped({
+      namespace: "brains.dashboard.appearance",
+      schema: z.unknown(),
+    });
+    const saved = {
+      ...draft,
+      revision: 7,
+      logoId: "garden",
+      featured: { topics: "soil" },
+    };
+    await store.set("public-card", { ...saved, accent: "pine" });
+    const view = await (await request(dashboardAppearancePath, admin)).json();
+    expect(view.appearance).toEqual(saved);
+    const html = await (await request("/")).text();
+    expect(html).toContain(draft.introduction);
+    expect(html).not.toContain("data-profile-accent");
+    const edit = { ...draft, revision: 7 };
+    expect((await request(dashboardAppearancePath, admin, edit)).status).toBe(
+      200,
+    );
+    expect(await store.get("public-card")).toEqual({ ...edit, revision: 8 });
+  });
+  it("features only current public choices and falls back when one is withdrawn", async () => {
+    const items = [
+      { id: "plan", title: "Plan a meeting" },
+      { id: "host", title: "Host a reading group" },
+    ];
+    await harness.sendMessage(dashboardWidgetRegisterContract.name, {
+      id: "skills",
+      pluginId: "agent-discovery",
+      title: "Skills",
+      group: "network",
+      visibility: "public",
+      rendererName: DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
+      dataProvider: async () => ({
+        view: {
+          blocks: [{ type: "list", id: "skills", empty: "No skills", items }],
+        },
+      }),
+    });
+    expect(
+      await (await request(dashboardAppearancePath, admin)).json(),
+    ).toMatchObject({
+      choices: items.map((item) => ({ ...item, kind: "skills" })),
+    });
+    const save = await request(dashboardAppearancePath, admin, {
+      ...draft,
+      featured: { skills: "host" },
+    });
+    expect(save.status).toBe(200);
+    expect(await (await request("/")).text()).toContain(
+      'class="brain-quote" href="#skills-1">Host a reading group',
+    );
+    items.pop();
+    const html = await (await request("/")).text();
+    expect(html).not.toContain("Host a reading group");
+    expect(html).toContain(
+      'class="brain-quote" href="#skills-0">Plan a meeting',
+    );
   });
   it("persists on this brain, rejects competing first and subsequent saves, and restores defaults", async () => {
     const get = async (): Promise<unknown> =>
@@ -125,7 +192,7 @@ describe("public Dashboard appearance", () => {
       });
     }
     const html = await (await request("/")).text();
-    expect(html).toContain('data-profile-accent="pine"');
+    expect(html).not.toContain("data-profile-accent");
     expect(html).toContain(draft.introduction);
     expect(
       (

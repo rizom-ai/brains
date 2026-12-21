@@ -43,14 +43,8 @@ export type MapMarkSpec =
     }
   | {
       shape: "territory";
-      layers: readonly {
-        scale: number;
-        emphasis: "middle" | "inner" | undefined;
-      }[];
       anchorRadius: number;
-      /** The legend's ring and anchor; a territory's real size comes from its members. */
-      legendRadius: number;
-      legendAnchorRadius: number;
+      ringRadius: number;
     }
   | { shape: "constellation"; legendRadius: number };
 
@@ -77,14 +71,8 @@ const KNOWLEDGE_MARKS: Readonly<Record<KnowledgeMapCategoryId, MapMarkSpec>> = {
   background: { shape: "point", tone: "neutral", hollow: false, radius: 1.7 },
   zone: {
     shape: "territory",
-    layers: [
-      { scale: 1, emphasis: undefined },
-      { scale: 0.74, emphasis: "middle" },
-      { scale: 0.46, emphasis: "inner" },
-    ],
-    anchorRadius: 3,
-    legendRadius: 6,
-    legendAnchorRadius: 1.2,
+    anchorRadius: 2.5,
+    ringRadius: 6,
   },
 };
 
@@ -213,16 +201,14 @@ function circlePath(x: number, y: number, radius: number): string {
 }
 
 /**
- * One category's mark at a place. The map passes its geometry (a territory's
- * contour, a constellation's reach); the legend leaves it out and gets the
- * spec's legend size. Paint, shape, dash and size class always come from the spec.
+ * Terrain belongs to the whole field. Each topic gets the same ring on
+ * the map and in its key; only the constellation needs a variable radius.
  */
 export function MapMark({
   category,
   x,
   y,
   className,
-  contour,
   radius,
 }: {
   category: MapCategory;
@@ -230,9 +216,7 @@ export function MapMark({
   y: number;
   /** Map-only hooks for motion and focus; the legend leaves them off. */
   className?: { mark?: string; anchor?: string } | undefined;
-  /** A territory's contour at a scale; a circle when absent. */
-  contour?: ((scale: number, layer: number) => string) | undefined;
-  /** A constellation's or territory's drawn radius. */
+  /** A constellation's drawn radius. */
   radius?: number | undefined;
 }): JSX.Element {
   const { mark } = category;
@@ -273,32 +257,19 @@ export function MapMark({
         />
       );
     case "territory": {
-      const ring = radius ?? mark.legendRadius;
       return (
         <>
-          {mark.layers.map((layer, index) => (
-            <OperatorMapPath
-              key={layer.scale}
-              presentation="contour"
-              emphasis={layer.emphasis}
-              className={className?.mark}
-              data-map-mark={category.id}
-              d={
-                contour
-                  ? contour(layer.scale, index)
-                  : circlePath(x, y, ring * layer.scale)
-              }
-            />
-          ))}
-          <OperatorMapCircle
-            presentation="anchor"
+          <path
+            className={className?.mark}
+            data-map-mark={category.id}
+            d={circlePath(x, y, mark.ringRadius)}
+          />
+          <circle
             className={className?.anchor}
             data-map-mark={category.id}
             cx={x}
             cy={y}
-            r={
-              radius === undefined ? mark.legendAnchorRadius : mark.anchorRadius
-            }
+            r={mark.anchorRadius}
           />
         </>
       );

@@ -26,8 +26,10 @@ export function formatPendingConfirmationsFallback(
 ): string {
   return [
     "Approvals pending:",
-    ...pendingConfirmations.map(
-      (confirmation) => `${confirmation.id}: ${confirmation.summary}`,
+    ...pendingConfirmations.map(({ id, summary, playbookLabel }) =>
+      playbookLabel
+        ? `${id}: ${summary}\n${playbookLabel}: reply “yes for guide ${id}”.`
+        : `${id}: ${summary}`,
     ),
     "Reply yes <approval-id> to confirm one item, or no <approval-id> to abort it.",
   ].join("\n");
@@ -44,7 +46,9 @@ export function formatPendingConfirmationHelp(
     if (!confirmation) return undefined;
     return [
       `Approval required: ${confirmation.summary}`,
-      "Reply yes to confirm or no/cancel to abort.",
+      confirmation.playbookLabel
+        ? `Reply “yes” to save only or “no” to cancel.\n${confirmation.playbookLabel}: reply “yes for guide”.`
+        : "Reply yes to confirm or no/cancel to abort.",
     ].join("\n");
   }
 

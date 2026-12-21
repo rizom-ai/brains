@@ -1,5 +1,110 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1130
+  - @brains/content-formatters@0.2.0-alpha.1130
+  - @brains/contracts@0.2.0-alpha.1130
+  - @brains/document@0.2.0-alpha.1130
+  - @brains/entity-placement@0.2.0-alpha.1130
+  - @brains/image@0.2.0-alpha.1130
+  - @brains/utils@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- Updated dependencies [[`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d)]:
+  - @brains/contracts@0.2.0-alpha.1129
+  - @brains/sdk@0.2.0-alpha.1129
+  - @brains/content-formatters@0.2.0-alpha.1129
+  - @brains/document@0.2.0-alpha.1129
+  - @brains/image@0.2.0-alpha.1129
+  - @brains/entity-placement@0.2.0-alpha.1129
+  - @brains/utils@0.2.0-alpha.1129
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1128
+  - @brains/content-formatters@0.2.0-alpha.1128
+  - @brains/contracts@0.2.0-alpha.1128
+  - @brains/document@0.2.0-alpha.1128
+  - @brains/entity-placement@0.2.0-alpha.1128
+  - @brains/image@0.2.0-alpha.1128
+  - @brains/utils@0.2.0-alpha.1128
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- Updated dependencies [[`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7)]:
+  - @brains/sdk@0.2.0-alpha.1127
+  - @brains/document@0.2.0-alpha.1127
+  - @brains/image@0.2.0-alpha.1127
+  - @brains/entity-placement@0.2.0-alpha.1127
+  - @brains/content-formatters@0.2.0-alpha.1127
+  - @brains/contracts@0.2.0-alpha.1127
+  - @brains/utils@0.2.0-alpha.1127
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- [#1762](https://github.com/rizom-ai/brains/pull/1762) [`d49c3e9`](https://github.com/rizom-ai/brains/commit/d49c3e9b28c5990711e622731937b35d4d6a97ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note that shows a whole Git conflict example, such as a tutorial with `<<<<<<<`, `=======` and `>>>>>>>` lines, no longer stops every later Git commit, push and pull. Git's own record of unmerged files now decides what is in conflict. A merge the brain did not get to settle, for instance across a restart, is settled at the next commit the way a pull settles it: the brain's version is kept and the remote's text becomes a conflict in the Inbox, instead of being dropped or stopping the commit.
+- Updated dependencies [[`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201)]:
+  - @brains/contracts@0.2.0-alpha.1126
+  - @brains/sdk@0.2.0-alpha.1126
+  - @brains/content-formatters@0.2.0-alpha.1126
+  - @brains/document@0.2.0-alpha.1126
+  - @brains/entity-placement@0.2.0-alpha.1126
+  - @brains/image@0.2.0-alpha.1126
+  - @brains/utils@0.2.0-alpha.1126
+
+## 0.2.0-alpha.1125
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1125
+  - @brains/content-formatters@0.2.0-alpha.1125
+  - @brains/contracts@0.2.0-alpha.1125
+  - @brains/document@0.2.0-alpha.1125
+  - @brains/entity-placement@0.2.0-alpha.1125
+  - @brains/image@0.2.0-alpha.1125
+  - @brains/utils@0.2.0-alpha.1125
+
+## 0.2.0-alpha.1124
+
+### Patch Changes
+
+- Updated dependencies [[`bd301a3`](https://github.com/rizom-ai/brains/commit/bd301a3972aceadedcbd3199222e8019c200555b)]:
+  - @brains/contracts@0.2.0-alpha.1124
+  - @brains/sdk@0.2.0-alpha.1124
+  - @brains/content-formatters@0.2.0-alpha.1124
+  - @brains/document@0.2.0-alpha.1124
+  - @brains/entity-placement@0.2.0-alpha.1124
+  - @brains/image@0.2.0-alpha.1124
+  - @brains/utils@0.2.0-alpha.1124
+
+## 0.2.0-alpha.1123
+
+### Patch Changes
+
+- Updated dependencies [[`040b21f`](https://github.com/rizom-ai/brains/commit/040b21f4a609c1513a5e55ceb37b23b522d54549)]:
+  - @brains/contracts@0.2.0-alpha.1123
+  - @brains/sdk@0.2.0-alpha.1123
+  - @brains/content-formatters@0.2.0-alpha.1123
+  - @brains/document@0.2.0-alpha.1123
+  - @brains/entity-placement@0.2.0-alpha.1123
+  - @brains/image@0.2.0-alpha.1123
+  - @brains/utils@0.2.0-alpha.1123
+
 ## 0.2.0-alpha.1122
 
 ### Patch Changes

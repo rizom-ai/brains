@@ -137,8 +137,8 @@ test.skipIf(!chrome || !built)(
       await tab.setViewportSize({ width: 390, height: 844 });
       await tab.goto(`${manifestId}/workspaces/studio%3Aaccount`);
       await tab
-        .getByLabel("Account section", { exact: true })
-        .selectOption("account-preferences");
+        .getByRole("link", { name: /Apps & devices/ })
+        .click({ timeout: 8000 });
       const install = tab.getByRole("button", { name: "Install", exact: true });
       await install.waitFor({ timeout: 8000 });
       const title = tab.getByText("Install Studio", { exact: true });
@@ -196,7 +196,10 @@ test.skipIf(!chrome || !built)(
             ".studio-editor-head-save-status",
           ],
           ["/chat?session=responsive", ".studio-chat-message"],
-          ["/studio/workspaces/studio%3Aaccount", "#account-profile"],
+          [
+            "/studio/workspaces/studio%3Aaccount?section=profile",
+            "#account-profile",
+          ],
         ] as const) {
           await page.goto(`${server.origin}${path}`, {
             waitUntil: "domcontentloaded",

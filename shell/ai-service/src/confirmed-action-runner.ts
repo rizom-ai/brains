@@ -8,6 +8,7 @@
 import { guestInterfaceType, isPeerMessageTool } from "@brains/contracts/chat";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
+import { emptyUsage } from "./agent-machine";
 import type { IMCPService, ToolContext } from "@brains/mcp-service";
 import type {
   AgentConfig,
@@ -46,6 +47,7 @@ export interface ConfirmedActionRunnerDeps {
 }
 
 interface PostConfirmationFollowUpParams {
+  playbookStep?: string | undefined;
   conversationId: string;
   resultText: string;
   interfaceType: string;
@@ -135,6 +137,9 @@ export class ConfirmedActionRunner {
         ...(channelId ? { channelId } : {}),
         channelName,
         userPermissionLevel,
+        ...(pendingConfirmation.playbookStep
+          ? { playbookStep: pendingConfirmation.playbookStep }
+          : {}),
         // The confirmed run acts for the same caller the request did.
         isAnchor,
         ...(signal ? { signal } : {}),
@@ -160,12 +165,15 @@ export class ConfirmedActionRunner {
     );
     // A peer reply is already an answer. Don't interpolate it into a
     // follow-up prompt or invite the model to send a second message.
+    const saveOnly =
+      pendingConfirmation.playbookLabel && !pendingConfirmation.playbookStep;
     const response =
-      failed || peer || signal?.aborted
+      failed || peer || saveOnly || signal?.aborted
         ? undefined
         : await this.followUpAfterConfirmedAction({
             conversationId,
             toolName: pendingConfirmation.toolName,
+            playbookStep: pendingConfirmation.playbookStep,
             resultText: outcome.resultText,
             interfaceType,
             channelId,
@@ -178,8 +186,9 @@ export class ConfirmedActionRunner {
       pendingConfirmation.toolName,
       result,
     );
-    const responseText = response?.text.trim()
-      ? `${outcome.resultText}\n\n${response.text}`
+    const confirmationFollowUp = response?.text.trim();
+    const responseText = confirmationFollowUp
+      ? `${outcome.resultText}\n\n${confirmationFollowUp}`
       : fallbackText
         ? `${outcome.resultText}\n\n${fallbackText}`
         : outcome.resultText;
@@ -209,6 +218,7 @@ export class ConfirmedActionRunner {
 
     return {
       text: responseText,
+      ...(confirmationFollowUp ? { confirmationFollowUp } : {}),
       toolResults,
       cards,
       ...(response?.pendingConfirmations
@@ -253,7 +263,7 @@ export class ConfirmedActionRunner {
     // The receipt is already shown. This is a handoff, not a new user turn:
     // the next user message gets the ordinary tools and execution context.
     const followUpPrompt = `The approved action succeeded. The user will see this receipt: ${params.resultText}
-Do not repeat the receipt. If a guide is active, write just one short question offering concrete options for its immediate next step. Otherwise ask a relevant next question only if it helps, or leave the reply empty. Leave all further work for the user's next message.
+Do not repeat the receipt. Write just one short question offering concrete options for the guide's immediate next step. Leave all further work for the user's next message.
 For a successful save, use the saved item as the starting point. Never ask the user to paste, upload, save or confirm it again. Do not discuss tools or access, or claim that an unattempted action succeeded or failed.`;
     const contextItems = await fetchAgentContext(this.deps, {
       phase: "confirmation",
@@ -265,7 +275,17 @@ For a successful save, use the saved item as the starting point. Never ask the u
       userPermissionLevel: params.userPermissionLevel,
     });
     params.signal?.throwIfAborted();
-    if (!contextItems || contextItems.length === 0) return undefined;
+    const receipt = contextItems?.find(
+      (item) =>
+        item.source === "playbook-receipt" && item.id === params.playbookStep,
+    );
+    if (receipt) return { text: receipt.content, usage: emptyUsage };
+    // A memory match is not a request for another turn. Without an explicit
+    // handoff, the successful action's receipt is the complete reply.
+    const handoff = contextItems?.filter(
+      (item) => item.source === "active-playbook",
+    );
+    if (!handoff?.length) return undefined;
 
     const storedHistoryMessages =
       await this.deps.conversationService.getMessages(params.conversationId, {
@@ -276,8 +296,7 @@ For a successful save, use the saved item as the starting point. Never ask the u
       params.userPermissionLevel,
     );
     const messages = buildModelMessages(historyMessages, followUpPrompt);
-    const agentContextInstructions =
-      buildAgentContextInstructions(contextItems);
+    const agentContextInstructions = buildAgentContextInstructions(handoff);
     const result = await this.deps.getAgent(params.interfaceType).generate({
       messages,
       options: {

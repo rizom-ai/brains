@@ -27,6 +27,7 @@ import {
   requireGuestExecutionPolicy,
 } from "./guest-execution";
 import { getErrorMessage } from "@brains/utils/error";
+import { isRecord } from "@brains/utils/is-record";
 import { type Logger } from "@brains/utils/logger";
 import type { IMCPService } from "@brains/mcp-service";
 import type { ConversationMessageActor } from "@brains/conversation-service";
@@ -127,6 +128,40 @@ interface PreparedTurn {
 
 type GenerateResult = Awaited<ReturnType<BrainAgent["generate"]>>;
 type ExtractedToolResults = ReturnType<typeof extractToolResults>;
+
+/** Bind the choice to the server's pending action, not the model's input or a later client response. */
+function offerPlaybookSave(
+  pending: ExtractedToolResults["pendingConfirmations"],
+  cards: StructuredChatCard[],
+  items: AgentContextItem[] | undefined,
+): void {
+  const offer = items?.find(
+    (item) => item.source === "active-playbook",
+  )?.writeApproval;
+  if (!offer) return;
+  for (const action of pending) {
+    const args = action.args;
+    if (
+      !isRecord(args) ||
+      !offer.targets.some(
+        (target) =>
+          target.toolName === action.toolName &&
+          target.entityType === args["entityType"] &&
+          (!target.id || target.id === args["id"]),
+      )
+    )
+      continue;
+    const card = cards.find(
+      (item) => item.kind === "tool-approval" && item.id === action.id,
+    );
+    if (card?.kind !== "tool-approval" || card.state !== "approval-requested")
+      continue;
+    // A provider can reuse tool-call ids. A stale button must never approve a new write.
+    action.id = card.id = `approval:${crypto.randomUUID()}`;
+    action.playbookStep = offer.step;
+    action.playbookLabel = card.playbookLabel = offer.label;
+  }
+}
 
 /** A visitor's reply also reports what the turn cost and how it was screened. */
 function withGuestOutcome(
@@ -611,6 +646,22 @@ export class TurnProcessor {
     const { conversationId, channelId, channelName, userPermissionLevel } =
       turn.input;
     const awaitingConfirmation = pendingConfirmations.length > 0;
+    if (awaitingConfirmation && userPermissionLevel === "admin") {
+      // A guide may have started or advanced in this very turn.
+      const items = toolResults.some(
+        (result) => result.toolName === "playbook_manage",
+      )
+        ? await fetchAgentContext(this.deps, {
+            conversationId,
+            channelId,
+            channelName,
+            userPermissionLevel,
+            interfaceType: turn.input.interfaceType,
+            message: turn.input.message,
+          })
+        : prepared.contextItems;
+      offerPlaybookSave(pendingConfirmations, cards, items);
+    }
     const sourcesCard = buildSourcesCardFromContextItems(prepared.contextItems);
     const responseCards = sourcesCard ? [...cards, sourcesCard] : cards;
 

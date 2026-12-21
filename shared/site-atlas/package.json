@@ -1,7 +1,7 @@
 {
   "name": "@brains/site-atlas",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1122",
+  "version": "0.2.0-alpha.1130",
   "description": "Shared atlas site kit: the atlas homepage, its terrain, labels, styles and script, the authored opening and Ask box checks, and the site layout",
   "dependencies": {
     "@brains/contracts": "workspace:*",
@@ -26,7 +26,8 @@
     "typescript": "^7.1.2"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./terrain": "./src/lib/atlas-terrain.ts"
   },
   "files": [
     "src"

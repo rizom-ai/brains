@@ -2,14 +2,15 @@
 import { messageUploadAccept } from "@brains/sdk/internal/message-display";
 import { Button } from "@brains/app-ui-react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { Dictation } from "./studio-chat-dictation";
 import { StudioPhoneIcon } from "./studio-phone-icon";
+import { ChatReference, type ReferenceContext } from "./studio-chat-reference";
 import { usePhoneLayout } from "./use-phone-layout";
 import { type ChatUploadResponse } from "@brains/contracts/chat";
 import {
   useLayoutEffect,
   useRef,
   useState,
-  type ChangeEvent,
   type FormEvent,
   type KeyboardEvent,
   type ReactElement,
@@ -31,16 +32,19 @@ function fitMessage(input: HTMLTextAreaElement): void {
 
 export function Composer(props: {
   locked: boolean;
+  awaitingApproval?: boolean;
+  referenceContext?: ReferenceContext | undefined;
   onRemoveUpload: (id: string) => void;
   draft: string;
   uploads: ChatUploadResponse[];
   uploadAttempts: ChatUploadAttempt[];
-  onRetryUpload: (attempt: ChatUploadAttempt) => void;
+  onRetryUpload: (attempts: ChatUploadAttempt[]) => void;
   onDismissUpload: (id: string) => void;
   sending: boolean;
   uploading: boolean;
   onDraft: (value: string) => void;
-  onFiles: (event: ChangeEvent<HTMLInputElement>) => Promise<void>;
+  voiceKey?: string;
+  onFiles: (files: File[]) => Promise<void>;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onStop?: (() => void) | undefined;
   onJumpToLatest?: (() => void) | undefined;
@@ -71,7 +75,7 @@ export function Composer(props: {
     };
   }, [phone]);
   useLayoutEffect(() => {
-    if (phone && field.current) fitMessage(field.current);
+    if (field.current) fitMessage(field.current);
   }, [phone, props.draft]);
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (
@@ -83,6 +87,12 @@ export function Composer(props: {
       event.currentTarget.form?.requestSubmit();
     }
   };
+  const canUpload =
+    props.allowFiles !== false &&
+    !props.locked &&
+    !props.sending &&
+    !props.uploading;
+  const [dragging, setDragging] = useState(false);
   const attach = props.allowFiles !== false && (
     <label
       className={chatClass(
@@ -105,10 +115,17 @@ export function Composer(props: {
         type="file"
         accept={messageUploadAccept}
         multiple
-        disabled={props.locked || props.sending || props.uploading}
-        onChange={(event) => void props.onFiles(event)}
+        disabled={!canUpload}
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = "";
+          void props.onFiles(files);
+        }}
       />
     </label>
+  );
+  const failed = props.uploadAttempts.filter(
+    (attempt) => attempt.status === "failed",
   );
   const uploadHint = props.uploadAttempts.length > 0 && (
     <span
@@ -118,13 +135,51 @@ export function Composer(props: {
         phone && chatLayout.uploadHint,
       )}
     >
-      Resolve uploads before sending
+      <span
+        role="status"
+        className={chatClass("", failed.length > 0 && chatLayout.error)}
+      >
+        {props.uploads.length} of{" "}
+        {props.uploads.length + props.uploadAttempts.length} ready ·{" "}
+        {failed.length ? `${failed.length} failed` : "Uploading…"}
+      </span>
+      {failed.length > 1 && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={props.uploading || props.sending || props.locked}
+          onClick={() => props.onRetryUpload(failed)}
+        >
+          Retry {failed.length} failed files
+        </Button>
+      )}
     </span>
   );
   return (
     <footer className={chatClass("studio-chat-composer", chatLayout.composer)}>
       {props.above}
       <form
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = canUpload ? "copy" : "none";
+          setDragging(canUpload);
+        }}
+        onDragLeave={(event) => {
+          if (!(
+            event.relatedTarget instanceof Node &&
+            event.currentTarget.contains(event.relatedTarget)
+          ))
+            setDragging(false);
+        }}
+        onDrop={(event) => {
+          setDragging(false);
+          if (!event.dataTransfer.files.length) return;
+          event.preventDefault();
+          if (canUpload)
+            void props.onFiles(Array.from(event.dataTransfer.files));
+        }}
         className={chatClass(
           "studio-chat-composer-form",
           chatLayout.form,
@@ -133,6 +188,11 @@ export function Composer(props: {
         )}
         onSubmit={props.onSubmit}
       >
+        {dragging && canUpload && (
+          <span role="status" className={chatClass("", chatLayout.uploadStrip)}>
+            Drop to attach files
+          </span>
+        )}
         {(props.uploadAttempts.length > 0 || props.uploads.length > 0) && (
           <div
             className={chatClass(
@@ -183,7 +243,7 @@ export function Composer(props: {
                         disabled={
                           props.uploading || props.sending || props.locked
                         }
-                        onClick={() => props.onRetryUpload(attempt)}
+                        onClick={() => props.onRetryUpload([attempt])}
                       >
                         Retry
                       </Button>
@@ -195,7 +255,7 @@ export function Composer(props: {
                         aria-label={`Dismiss failed upload ${attempt.file.name}`}
                         onClick={() => props.onDismissUpload(attempt.id)}
                       >
-                        ×
+                        Skip
                       </Button>
                     </>
                   )}
@@ -241,10 +301,24 @@ export function Composer(props: {
           className={chatClass("studio-chat-message", chatLayout.input)}
           aria-label="Message"
           aria-describedby="studio-chat-composer-hint"
-          placeholder={props.placeholder ?? "Message…"}
+          placeholder={
+            props.placeholder ??
+            (props.awaitingApproval && !phone
+              ? "Ask a question or suggest a change…"
+              : "Message…")
+          }
           value={props.draft}
           disabled={props.locked}
           onChange={(event) => props.onDraft(event.target.value)}
+          onPaste={(event) => {
+            if (!canUpload) return;
+            const files = Array.from(event.clipboardData.files).filter((file) =>
+              file.type.startsWith("image/"),
+            );
+            if (!files.length) return;
+            event.preventDefault();
+            void props.onFiles(files);
+          }}
           onKeyDown={keyDown}
         />
         <div
@@ -275,6 +349,46 @@ export function Composer(props: {
             </Button>
           )}
           {!phone && attach}
+          {props.referenceContext && (
+            <ChatReference
+              key={props.referenceContext.draftKey}
+              context={props.referenceContext}
+              phone={phone}
+              disabled={props.locked || props.sending}
+              onInsert={(link) => {
+                const input = field.current;
+                if (!input) return;
+                const at = input.selectionEnd;
+                const before = props.draft.slice(0, at);
+                const after = props.draft.slice(at);
+                const prefix = `${before}${before && !/\s$/.test(before) ? " " : ""}${link}${/^\s/.test(after) ? "" : " "}`;
+                props.onDraft(prefix + after);
+                input.focus();
+                requestAnimationFrame(() => {
+                  if (field.current === input && input.value === prefix + after)
+                    input.setSelectionRange(prefix.length, prefix.length);
+                });
+              }}
+            />
+          )}
+          {props.voiceKey && (
+            <Dictation
+              key={`voice:${props.voiceKey}`}
+              disabled={props.locked || props.sending}
+              insert={(text) => {
+                props.onDraft(
+                  `${props.draft}${props.draft && !/\s$/.test(props.draft) ? " " : ""}${text}`,
+                );
+                requestAnimationFrame(() => field.current?.focus());
+              }}
+            />
+          )}
+          {!phone && attach && (
+            <span
+              aria-hidden="true"
+              className={chatClass("", chatLayout.composerSpace)}
+            />
+          )}
           {!phone && uploadHint}
           {props.locked ? (
             <Button type="button" disabled>
@@ -323,7 +437,9 @@ export function Composer(props: {
           chatLayout.composerHint,
         )}
       >
-        Enter to send · Shift+Enter for a new line
+        {props.awaitingApproval
+          ? "Use the approval card to confirm. Enter sends a message."
+          : "Enter to send · Shift+Enter for a new line"}
       </small>
     </footer>
   );

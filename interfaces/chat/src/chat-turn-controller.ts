@@ -21,6 +21,7 @@ import { postBudgetRefusal, withPublicChatBudget } from "./public-chat-budget";
 import {
   APPROVAL_CANCEL_ACTION,
   APPROVAL_CONFIRM_ACTION,
+  APPROVAL_PLAYBOOK_ACTION,
   PROMPT_ACTION,
   SPACE_NOTICE_ACTION,
 } from "./chat-cards";
@@ -168,7 +169,11 @@ export class ChatTurnController {
     });
 
     app.onAction(
-      [APPROVAL_CONFIRM_ACTION, APPROVAL_CANCEL_ACTION],
+      [
+        APPROVAL_CONFIRM_ACTION,
+        APPROVAL_PLAYBOOK_ACTION,
+        APPROVAL_CANCEL_ACTION,
+      ],
       async (event) => {
         await this.handleApprovalAction(event);
       },
@@ -332,7 +337,12 @@ export class ChatTurnController {
       thread,
       conversationId,
       approvalId: event.value,
-      confirmed: event.actionId === APPROVAL_CONFIRM_ACTION,
+      confirmed:
+        event.actionId === APPROVAL_CONFIRM_ACTION ||
+        event.actionId === APPROVAL_PLAYBOOK_ACTION,
+      ...(event.actionId === APPROVAL_PLAYBOOK_ACTION
+        ? { forPlaybook: true }
+        : {}),
       userPermissionLevel: identity.permissionLevel,
       isAnchor: identity.isAnchor,
       metadata: buildChatActionEventMetadata(

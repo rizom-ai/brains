@@ -205,6 +205,9 @@ export async function handleStreamedConfirmations(
             trigger: "approval-response",
             approvalId: approvalResponse.id,
           }),
+          ...(approvalResponse.approved && approvalResponse.forPlaybook
+            ? { forPlaybook: true }
+            : {}),
         },
         input.signal,
       );

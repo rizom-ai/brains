@@ -32,6 +32,7 @@ export interface EntityMutationEventContext {
   conversationId?: string;
   channelId?: string;
   runId?: string;
+  playbookStep?: string;
   toolCallId?: string;
   actor?: ActorRef;
   interfaceType?: string;

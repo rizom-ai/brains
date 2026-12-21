@@ -1,4 +1,5 @@
 import type {
+  GitConnectRefusal,
   GitLogEntry,
   GitReconciliationCheckpoint,
   GitReconciliationDelta,
@@ -169,7 +170,7 @@ export class BrokerGitSync {
     return this.#options.remoteUrl.length > 0;
   }
 
-  initialize(): Promise<void> {
+  initialize(): Promise<GitConnectRefusal | undefined> {
     return this.#run({ name: "initialize" });
   }
 

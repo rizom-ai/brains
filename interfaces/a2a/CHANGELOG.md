@@ -1,5 +1,88 @@
 # @brains/a2a
 
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1130
+  - @brains/contracts@0.2.0-alpha.1130
+  - @brains/http-signatures@0.2.0-alpha.1130
+  - @brains/utils@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- Updated dependencies [[`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d)]:
+  - @brains/contracts@0.2.0-alpha.1129
+  - @brains/sdk@0.2.0-alpha.1129
+  - @brains/http-signatures@0.2.0-alpha.1129
+  - @brains/utils@0.2.0-alpha.1129
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1128
+  - @brains/contracts@0.2.0-alpha.1128
+  - @brains/http-signatures@0.2.0-alpha.1128
+  - @brains/utils@0.2.0-alpha.1128
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- Updated dependencies [[`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7)]:
+  - @brains/sdk@0.2.0-alpha.1127
+  - @brains/contracts@0.2.0-alpha.1127
+  - @brains/http-signatures@0.2.0-alpha.1127
+  - @brains/utils@0.2.0-alpha.1127
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- Updated dependencies [[`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201)]:
+  - @brains/contracts@0.2.0-alpha.1126
+  - @brains/sdk@0.2.0-alpha.1126
+  - @brains/http-signatures@0.2.0-alpha.1126
+  - @brains/utils@0.2.0-alpha.1126
+
+## 0.2.0-alpha.1125
+
+### Patch Changes
+
+- [#1753](https://github.com/rizom-ai/brains/pull/1753) [`78a2bf8`](https://github.com/rizom-ai/brains/commit/78a2bf8b5ab8f1ebe81ca9938043d3ff0166326b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A signed A2A request is now checked against the brain's own origin: its domain, or its auth issuer when it has no domain. A request a peer signed for another brain is refused, even when it arrives with that brain's Host. The same signed request is also answered only once: sending it again inside the signature's 60-second window is refused.
+
+- [#1755](https://github.com/rizom-ai/brains/pull/1755) [`e1e94fe`](https://github.com/rizom-ai/brains/commit/e1e94fed6228c6db06c8f5154cf5d7cef7ff71fe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Public A2A questions asked at the same time can no longer spend past the day's answer tokens. Each question now holds `a2a.publicAsks.tokensPerAsk` (150000) of the caller's and the brain's token allowances while it is answered, and the answer settles the hold to the tokens it used. Holds are not kept across a restart, so a brain restarted with answers in flight does not keep refusing questions for the rest of the day. A caller whose answers in progress hold the rest of its allowance is asked to try again once they are answered.
+- Updated dependencies [[`78a2bf8`](https://github.com/rizom-ai/brains/commit/78a2bf8b5ab8f1ebe81ca9938043d3ff0166326b)]:
+  - @brains/http-signatures@0.2.0-alpha.1125
+  - @brains/sdk@0.2.0-alpha.1125
+  - @brains/contracts@0.2.0-alpha.1125
+  - @brains/utils@0.2.0-alpha.1125
+
+## 0.2.0-alpha.1124
+
+### Patch Changes
+
+- Updated dependencies [[`bd301a3`](https://github.com/rizom-ai/brains/commit/bd301a3972aceadedcbd3199222e8019c200555b)]:
+  - @brains/contracts@0.2.0-alpha.1124
+  - @brains/sdk@0.2.0-alpha.1124
+  - @brains/http-signatures@0.2.0-alpha.1124
+  - @brains/utils@0.2.0-alpha.1124
+
+## 0.2.0-alpha.1123
+
+### Patch Changes
+
+- Updated dependencies [[`040b21f`](https://github.com/rizom-ai/brains/commit/040b21f4a609c1513a5e55ceb37b23b522d54549)]:
+  - @brains/contracts@0.2.0-alpha.1123
+  - @brains/sdk@0.2.0-alpha.1123
+  - @brains/http-signatures@0.2.0-alpha.1123
+  - @brains/utils@0.2.0-alpha.1123
+
 ## 0.2.0-alpha.1122
 
 ### Patch Changes

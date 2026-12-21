@@ -3,7 +3,8 @@ id: A46
 theme: Find answers and ask questions
 title: Let visitors ask on the site
 canDo: Let visitors ask the brain on its site, answered from public content only, screened against the site's topics and kept under a monthly budget; reusable answers become FAQs the owner can publish
-feature: "`web-chat` guest Ask (`/ask`), `faq` entity; Brain → Spending sets the shared budget; Brain → Access & visitors → Visitor questions monitors activity separately from personal Chat"
+feature: "`web-chat` guest Ask (`/ask` or embedded in Dashboard), published `faq` answers; Brain → Spending sets the shared budget; Brain → Access & visitors → Visitor questions monitors activity separately from personal Chat"
+# Guide review: visitors are not offered admin guide submissions.
 packages:
   - "@brains/web-chat"
   - "@brains/faq"
@@ -12,6 +13,6 @@ packages:
 bundles: [chat, web]
 docs: [docs/studio]
 maturity: Shipped
-note: off by default
-checkedAt: 0.2.0-alpha.1121
+note: Off by default. The task center, memory review and draft playbooks are only in signed-in Studio Chat.
+checkedAt: 0.2.0-alpha.1129 # Dashboard theme selection does not change the site's public Ask policy.
 ---

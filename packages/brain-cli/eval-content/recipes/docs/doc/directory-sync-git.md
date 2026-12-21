@@ -58,7 +58,21 @@ With a git remote configured and no checkout yet, directory-sync first asks the 
 git ls-remote --heads <remote>
 ```
 
-If the remote has history, the checkout is built in place rather than cloned, because a deployed data directory is a mount point that can be written into but not replaced:
+What happens next depends on which side already holds content:
+
+```text
+remote has no branches, or ls-remote fails
+  -> git init in the directory; its files stay and the first sync pushes them
+remote has history, directory holds no files
+  -> the remote is checked out in place
+remote has history, directory holds files
+  -> refused: nothing is checked out, cleaned or deleted;
+     the brain starts and runs on its own content without Git
+```
+
+Any file in the directory counts as content, whatever its name, including seed content a first start copied in. Empty folders do not. A repository with a single README has history.
+
+If the remote has history and the directory holds no files, the checkout is built in place rather than cloned, because a deployed data directory is a mount point that can be written into but not replaced:
 
 ```bash
 cd brain-data
@@ -69,7 +83,7 @@ git checkout -f -B main --track origin/main
 git clean -fd
 ```
 
-The remote's content replaces whatever the directory held before. If the fetch fails, startup fails with it; the next start builds the checkout again, since an unfinished checkout is marked as such. Only when `ls-remote` fails or the remote has no branches does directory-sync initialize locally instead:
+If the fetch fails, startup fails with it; the next start builds the checkout again, since an unfinished checkout is marked as such. When `ls-remote` fails or the remote has no branches, directory-sync initializes locally instead:
 
 ```bash
 cd brain-data
@@ -86,6 +100,25 @@ git config pull.rebase false
 ```
 
 The remote URL is stored without credentials; the token is supplied to each git command and never written to `.git/config`. Git hooks and automatic maintenance never run in the checkout.
+
+### When the brain and the repository both have content
+
+A brain that ran without Git has files in its content directory and an entry for each. Given a repository that already has commits, directory-sync refuses to connect, because either side's content would have to give way. The refusal is logged as an error at startup, shown under **Content sync** in Studio, reported by `directory-sync_status` (`git.refused`) and degrades the `directory-sync:git-connection` check of `/health/operate`. Every start refuses again until you choose one of three ways forward, then restart:
+
+- **Connect an empty repository.** Nothing gives way: the brain's files are committed and pushed.
+- **Keep the brain's content**, with `whenBothHaveContent: keep-brain`. The brain's files are committed on top of the repository's history and pushed, so the repository's branch then holds exactly the brain's files. What the repository held before stays in its history. The brain's files and entries are untouched.
+- **Keep the repository's content**, with `whenBothHaveContent: keep-repository`. The repository is checked out over the directory: every file the brain had there is deleted, and the startup import then deletes each entry whose file is gone (with `deleteOnFileRemoval`, the default) and imports the repository's files. Make a [full backup](/guides/self-hosting#back-up-and-recover-a-local-brain) first.
+
+```yaml
+plugins:
+  directory-sync:
+    git:
+      repo: your-org/brain-data
+      authToken: ${GIT_SYNC_TOKEN}
+      whenBothHaveContent: keep-brain
+```
+
+The setting is read only while the directory is not a checkout yet. Remove it once the brain has connected.
 
 If seed content is enabled and the sync directory is effectively empty, seed files are copied into the directory before import.
 
@@ -290,19 +323,14 @@ After the merge, the final file state is imported into the Brain DB.
 
 ### Auto-commit conflicts: local wins
 
-If the working tree is already conflicted during a local auto-commit, directory-sync resolves using the local side:
+If a merge stopped before directory-sync settled it, for instance because the brain restarted in between, the next local auto-commit settles the files git left unmerged by the same rules as a pull: the brain's version stays, and the remote's text of the same lines is kept as a conflict in the Inbox. Then it commits:
 
 ```bash
-git checkout --ours <conflicted-file>
 git add -A
 git commit -m "Auto-sync: <timestamp>"
 ```
 
-Before committing, it checks staged text files for conflict markers:
-
-`<<<<<<<`, `=======`, or `>>>>>>>`
-
-If conflict markers are found, the commit fails and manual intervention is required.
+Git's own index decides what is in conflict, never a file's text. A note that shows `<<<<<<<`, `=======` and `>>>>>>>` lines, such as a Git tutorial, commits like any other note.
 
 ## Short version
 
@@ -319,5 +347,5 @@ git push
 Its default conflict policy is:
 
 - **the brain's version stays during pull**, and the remote's text of the same lines is kept as a conflict in the Inbox;
-- **local wins during auto-commit cleanup**;
-- **manual intervention is required if conflict markers would be committed**.
+- **the brain's version stays during auto-commit cleanup**, by the same rules;
+- **a file git left unmerged is never committed with conflict markers**.

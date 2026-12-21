@@ -114,6 +114,8 @@ async function sendChat(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        // A signed-in browser's write names the brain's own origin.
+        Origin: "http://brain.example.com",
         cookie: sessionCookie,
       },
       body: JSON.stringify({

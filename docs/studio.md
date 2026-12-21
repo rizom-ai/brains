@@ -33,13 +33,13 @@ If you already have Chat access and the brain supports encrypted conversations, 
 
 ## Install Studio as an app
 
-Open `/studio` in your browser and sign in. On desktop or Android, open **Account → Preferences** and select **Install** if your browser offers it. On iPhone or iPad, open Studio in Safari and choose **Share → Add to Home Screen**.
+Open `/studio` in your browser and sign in. On desktop or Android, open **Your account → Apps & devices** and select **Install** if your browser offers it. On iPhone or iPad, open Studio in Safari and choose **Share → Add to Home Screen**.
 
 Studio opens in its own window and uses the same passkey sign-in. It needs a connection to read or edit content. If the brain is unreachable, reconnect and select **Try again**.
 
 ### Notifications on this device
 
-In **Account → Preferences → Notifications**, select **Turn on** and allow notifications in your browser. On iPhone or iPad, open Studio from the Home Screen first. The control appears only when the browser and the brain support notifications.
+In **Your account → Notifications**, select **Turn on** and allow notifications in your browser. On iPhone or iPad, open Studio from the Home Screen first. The control appears only when the browser and the brain support notifications.
 
 You can get reminders for your own Chat approval requests. Admins also get reminders for new Inbox items. The first Inbox reminder covers the next ten minutes of arrivals on that device. Studio doesn’t send a catch-up alert when the ten minutes end. Chat approval requests don’t wait for this window.
 
@@ -148,9 +148,21 @@ Build details, routes and automation follow under **Technical**.
 
 - On a phone, tap the speech bubble with a plus to start a new conversation. Use Back to return to the list. If the conversation is about an entry, open it from **•••**.
 - The phone composer grows as you write. Tap **+** to attach files. Swipe across the attachments to review them, retry a failed upload or remove a file. Scroll up to read earlier messages; **Jump to latest** resumes following replies.
+- Drop files on the composer or paste an image into **Message**. Uploaded files stay attached to the draft until you send or remove them. MP4 results have playback controls. **Dictate message** uses browser speech recognition where available. The browser may send audio to its speech service. Choose **Start listening**, then review the transcript and choose **Add to draft**. This does not send the message.
 - Ask from Home or search opens the question in the composer. If you already had an unsent message, choose **Switch draft** to go back to it. Its attachments stay with it.
 - A new conversation offers up to four ways to start, drawn from what the brain has: its inbox, its publishing, its posts and notes. Choosing one fills the composer; nothing is sent until you send it.
-- An answer that names an entry it drew on links that name to the entry in Studio, and its sources are chips that open each entry. A source from another brain opens on that brain.
+- Use **@** to reference a saved entry. **Reply context** distinguishes references and files you supplied from sources cited in the answer. Preview a local entry to see its current text, which may have changed since the reply. A source from another brain opens on that brain.
+- Open a message’s **•••** menu to bookmark it, copy text, edit a question, regenerate an answer or branch at that message. A branch copies text, not attachments or pending approvals.
+- Search conversations by title or message text. A matching excerpt opens at the message when it’s in the loaded history. In **Conversation details → Summary & find messages**, review the opening question and latest reply, search the messages in view or jump to a bookmark. Use **Has bookmarks** to find conversations with saved messages.
+- Expand **Preview current entry** on a local source or saved result. Choose **Reference in draft** to add a link, or **Edit beside reply** to change the entry’s body if you have permission. **Save entry** checks that the original hasn’t changed.
+- Choose **Keep beside chat** to write in the canvas while you continue talking. **Ask for edits** copies the draft into a message for review. Like other message drafts, that text can sync before you send. **Compare & save** shows the original alongside your changes. Unsaved canvas edits stay in the current Chat workspace, not across reloads.
+- **Background tasks** reconnects to recent jobs on this browser when you reopen the conversation. In **••• → Task center**, see tracked jobs and pending approvals across active conversations. Pausing or dismissing tracking doesn’t cancel or repeat the job. Open the conversation to decide on a request.
+- Open **••• → Conversation memory** (or **Memory & playbooks**) to review possible decisions, commitments and insights quoted from messages. Edit a quote or write your own. **Draft restricted memory request** prepares a message; it does not save a memory. Send it and review the proposed action and visibility before approving.
+- If you can create playbooks, choose **Turn this chat into a playbook**. Review the steps generated from your last eight requests, replace private details, and name the playbook. **Save draft playbook** creates a restricted admin draft, not an active run.
+- When no conversation is open, the conversation list can suggest a pending review, an unfinished draft in this workspace or an unread conversation. **Not now** hides the suggestion without changing that conversation.
+- Choose **Review together** to select proposed actions, then confirm your selection. Unselected actions stay pending. Review messages to other Brains individually. **Stop** ends the response, not background jobs or actions already completed.
+- Pin conversations or filter by unread messages and pending approvals. Press `/` to search, `Alt+N` to start a conversation or `Alt+A` to jump to a pending approval.
+- Studio saves pins, reading position and the active draft’s text to your account on the brain, even before you send the message. Attachments do not sync with drafts. If two devices edit the draft, choose which version to keep.
 - Actions the brain proposes, such as saving or changing an entry, wait for your approval in the conversation. Each request expires after 15 minutes. Ask again if you still want the action. If you disconnect after approving, check the conversation for the result before trying again.
 - **History** lists past conversations. A conversation can be renamed, archived or deleted.
 
@@ -186,16 +198,18 @@ Pages in Brain:
 
 ### <a name="account"></a>Account
 
-Open your initial → **Your account**. On a phone, use the **Section** picker below the top bar. Switching panels keeps unfinished edits in the other forms.
+Tap your initial → **Your account**. Check your name, role and Brain before making changes. Phones and tablets show the settings list first. Select a row, then use Back to return to the list. On larger screens the list stays beside the form. Switching sections keeps unfinished edits while Account stays open.
 
-- **My profile**: your name and role. On a brain whose Anchor profile names you, the name follows that profile, with **Edit Anchor Profile →**.
+- **Profile**: your name and role. On a brain whose Anchor profile names you, the name follows that profile, with **Edit Anchor Profile →**.
+- **Notifications**: see whether reminders are on for this Brain on this device. Only shown when supported.
+- **Appearance**: choose System, Light or Dark for Studio and Dashboard on this device. This does not change the public website.
 - **Security**: your passkeys and active sessions.
-- **Connected accounts**: linked identities and personal plugin settings, such as your mailbox. **AI tools** shows the MCP address when available to your role. **Drive** lets Trusted and Admin users create app passwords when the drive is on; see [The Drive and Obsidian](./drive-and-obsidian.md).
-- **Preferences**: the Studio theme for this device, installation and notifications when supported.
+- **Connected accounts**: linked identities and personal plugin settings, such as your mailbox.
+- **Apps & devices**: installation, **AI tools** for the MCP address, and **Drive** for app passwords. Only available options appear. See [The Drive and Obsidian](./drive-and-obsidian.md).
 
 ### <a name="connect-an-assistant"></a>Connect Claude or ChatGPT
 
-1. Open your name → **Your account → Connected accounts → AI tools** on the Brain you want to use. If the section is absent, ask the operator whether your role and the Brain's [MCP setup](./interface-setup.md#mcp) allow it.
+1. Open your name → **Your account → Apps & devices → AI tools** on the Brain you want to use. If the section is absent, ask the operator whether your role and the Brain's [MCP setup](./interface-setup.md#mcp) allow it.
 2. Follow the instructions for your assistant there. Use the address that page gives you, not the handbook URL. Check the destination and the account before approving access. Do not paste a passkey or setup link into chat.
 3. Ask the assistant to find a harmless note you can already open in Studio. Ask for its title and a quote. Compare both with the original before using real material. The assistant is a separate service; review what it will receive.
 
@@ -235,15 +249,19 @@ Visitors use `/ask` or a site's Ask box. **Setting a budget in Brain → Spendin
 
 ## <a name="the-public-dashboard"></a>The public dashboard
 
-Studio and Dashboard use the same Rizom type, controls and light and dark palettes on every brain. Changing a public website theme does not restyle either one.
+The public Dashboard uses your website’s colors and fonts across Canopy, Threads and both maps. Without a site theme, it uses Rizom’s design. Studio always uses Rizom’s design.
 
-On a brain with a Dashboard, admins can open **Brain → Appearance** to preview its public heading. Choose an accent, write an introduction of up to 280 characters, and optionally choose a logo or avatar and cover from public Library images. A blank introduction uses the profile description. The name still comes from the profile. Covers crop to fit, so keep important details near the centre.
+On a brain with a Dashboard, admins can open **Brain → Appearance** to preview its content. Write an introduction of up to 280 characters and optionally choose a logo or avatar and cover from public Library images. A blank introduction uses the profile description. The name still comes from the profile. Covers crop to fit, so keep important details near the centre.
+
+Under **Featured on Canopy**, choose a published work, published answer, topic, skill or connected Brain to feature, or leave the selection on **Automatic**. The picker only offers records available to visitors. If a selection stops being public, the dashboard falls back to an available record.
 
 **Save appearance** publishes the changes to this brain’s Dashboard only. **Discard changes** restores the saved settings. Leaving with edits asks for confirmation. The preview shows your draft; **View published Dashboard** shows what visitors see. Making an image non-public removes it from the public card without changing its visibility elsewhere.
 
 The dashboard is the brain's public card, at `/` on a brain without a site and at `/dashboard` on one with the `site` bundle. It shows only public data. A signed-in person who opens it goes to Studio instead; **?view=public** shows the public card from Studio's identity menu.
 
-Its tabs are **Overview** (identity, contact points, holdings, skills), **Ask** (when `plugins.dashboard.ask` is on and Ask is served), **Knowledge**, **Network** and **System**. The **Knowledge** tab is a map of the brain's public topics: each source is a point, related sources form territories, and the largest territories are listed by source count. The map comes from the `topics` capability and shows only public entries. **Network** is a map of the agent directory.
+**Canopy** introduces the Brain through its public topics, skills, connections and publications. **Threads** shows where the same words appear across different kinds of records. Visitors can read published answers and try editing example questions without starting a conversation. When `plugins.dashboard.ask` is on and Ask is served, opening **Ask a question** starts the embedded guest chat.
+
+In **Knowledge**, choose a topic to highlight its entries on the terrain map. **Network** shows nearby Brains and distinguishes pending review from approved connections. The list below the map also identifies sightings through peers. **Connect** lists ways to get in touch. **System** opens to show public health and runtime details.
 
 ## Related docs
 

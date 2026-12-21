@@ -38,19 +38,44 @@ after publish.
 Changesets prerelease state spans the whole repository, so `pre exit` cannot be
 versioned independently by lane. Commit the reviewed `.changeset/pre.json` exit
 state to `main`; Core CI and Core Release own the single global version pass.
-That commit includes both lanes but each release workflow still publishes only
-its own packages under the shared `npm-release-main` concurrency lock.
+Its one version commit covers both lanes, and each release workflow still
+publishes only its own packages. Do not run raw `changeset version` or bypass
+the lane-scoped publish commands.
 
-Site Release defers while the exit state is present. After core publication,
-Core Release explicitly dispatches Site CI because version commits pushed with
-`GITHUB_TOKEN` do not trigger push workflows. Site Release then resumes from the
-global version commit only after Site CI passes and the exact stable
-`@rizom/brain` version is available on npm. Do not run raw `changeset version`
-or bypass the lane-scoped publish commands.
+Freeze merges to `main` from the commit that carries the exit state until the
+stable `@rizom/brain` (0.2.0) is on npm. The release recovers when a commit
+lands in between, but a commit that lands while Core Release versions makes
+that run fail, the retries then run the workflow files of the new `main`
+against the version commit, and a site change that lands cannot release until
+the stable Brain is published.
 
-If Core Release fails after pushing the global version commit and further
-commits land before the retry, mode detection reports `standard` and the
-automatic Site CI dispatch is skipped. Re-run Core Release (publishing is
-idempotent), then dispatch Site CI manually. This is safe in any mode: Site
-Release always verifies the checked-out core version is on npm before
-publishing site packages.
+The stable exit publishes the site lane first, then core:
+
+1. Core Release versions every package in one commit, pushes it to `main`, and
+   keeps the `npm-release-main` lock. Site Release defers while the exit state
+   is present.
+2. Core Release dispatches Site CI on `main`, pinned to the version commit with
+   the `sha` input. Version commits pushed with `GITHUB_TOKEN` do not trigger
+   push workflows, and a dispatch can only name a branch, so the commit travels
+   as an input. Site CI checks that commit, not the tip of `main`.
+3. Site Release follows the Site CI run. It proves that `main` contains the
+   pinned commit and that it is the unfinished graduation, verifies that the
+   final `@rizom/brain` alpha (the version before the exit) is on npm, and
+   publishes the site lane from that commit under its own
+   `npm-stable-site-release` lock.
+4. Core Release waits for both runs, confirms every site-lane package on npm,
+   runs the exact stable-site registry matrix, and publishes core.
+
+If a step fails, fix the cause and run Core Release again: re-run the failed
+run, or dispatch Release on `main`. Publishing is idempotent.
+
+- The version commit was not pushed (`main` moved while versioning): the retry
+  versions the new `main`.
+- The version commit was pushed: every Core Release run resumes at that commit
+  until its `@rizom/brain` version is on npm, also after `main` has moved. It
+  skips steps 2 and 3 when the whole site lane is on npm already and repeats
+  them, pinned to the same commit, otherwise.
+
+Do not dispatch Site CI by hand to finish a graduation. A dispatch without the
+pin checks the tip of `main`, and Site Release then treats that tip as a
+standard release that needs the stable Brain core has not published yet.

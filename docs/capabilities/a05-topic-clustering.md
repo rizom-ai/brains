@@ -10,5 +10,5 @@ bundles: [core]
 docs: [docs/entity-types-reference]
 maturity: Shipped
 note: still being refined
-checkedAt: 0.2.0-alpha.1109
+checkedAt: 0.2.0-alpha.1122
 ---

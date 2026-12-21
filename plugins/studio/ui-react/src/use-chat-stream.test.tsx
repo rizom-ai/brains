@@ -174,6 +174,65 @@ describe("useChatStream", () => {
     });
   });
 
+  it("retains distinct job handles even when progress and finish arrive together", async () => {
+    const harness = await renderStream(() =>
+      sse(
+        ...["one", "two", "one"].map((id) =>
+          JSON.stringify({
+            type: "data-progress",
+            id: `progress:${id}`,
+            data: {
+              type: "job",
+              status: "processing",
+              operationType: "file_operations",
+            },
+          }),
+        ),
+        '{"type":"finish"}',
+      ),
+    );
+    await act(async () => {
+      await harness.stream().runStream("c1", userTurn);
+    });
+    expect(harness.stream().trackedJobs).toEqual({
+      session: "c1",
+      ids: ["one", "two"],
+    });
+    await act(async () => harness.stream().reset());
+    expect(harness.stream().trackedJobs).toBeNull();
+  });
+
+  it("keeps tool activity on its own reply across turns, clearing it when leaving the conversation", async () => {
+    const harness = await renderStream(() =>
+      sse(
+        '{"type":"data-status","data":{"toolName":"system_search","status":"tool-completed"}}',
+        '{"type":"finish"}',
+      ),
+    );
+    await act(async () => {
+      await harness.stream().runStream("c1", userTurn);
+    });
+    harness.history = [
+      ...harness.history,
+      { id: "m2", role: "assistant", content: "Second answer" },
+    ];
+    await act(async () => {
+      await harness.stream().runStream("c1", userTurn);
+    });
+    expect([...harness.stream().activityByMessage.keys()]).toEqual([
+      "m1",
+      "m2",
+    ]);
+    const second = harness.stream().activityByMessage.get("m2");
+    // A delayed history read returning only old messages must not relabel them.
+    await act(async () => {
+      await harness.stream().runStream("c1", userTurn);
+    });
+    expect(harness.stream().activityByMessage.get("m2")).toBe(second);
+    await act(async () => harness.stream().reset());
+    expect(harness.stream().activityByMessage.size).toBe(0);
+  });
+
   it("records an interrupted response with its retry when the server stops", async () => {
     const harness = await renderStream(() =>
       sse(

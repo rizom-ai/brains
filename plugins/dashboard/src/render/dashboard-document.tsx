@@ -4,22 +4,18 @@ import {
   CONSOLE_CLIMATE_SCRIPT,
   CONSOLE_PALETTE_SCRIPT,
 } from "@brains/console-theme";
-import { RIZOM_CONSOLE_CSS } from "@brains/brand-rizom/console";
+import { dashboardThemeCSS } from "./dashboard-theme";
 import type { JSX } from "react";
 import {
   OperatorDocumentBody,
-  OperatorPage,
-  OperatorFrame,
-  OperatorCanvas,
   OperatorSections,
 } from "@brains/operator-view-react";
 import { Colophon } from "./colophon";
-import { AskPanel } from "./ask-panel";
 import { openAskHref } from "./doors";
-import { TabBar } from "./dashboard-tabs";
+import { publicCollections } from "./explorer-data";
 import { KnowledgeMapPanel } from "./knowledge-map";
 import { Masthead } from "./masthead";
-import { OverviewPanel } from "./overview-panel";
+import { OverviewPanel, Holdings } from "./overview-panel";
 import { PublicHeader } from "./public-header";
 import { ProximityMapPanel } from "./proximity-map";
 import { SystemPanel } from "./system-panel";
@@ -45,18 +41,14 @@ export function DashboardDocument({
     "agent-proximity",
   );
   const dashboardPath = input.dashboardPath ?? "/dashboard";
+  const askHref = openAskHref(input);
+  const collections = publicCollections(input, knowledgeMap, proximityMap);
   const networkCount =
-    proximityMap?.points.filter((point) => point.status !== "archived")
-      .length ?? 0;
+    collections.find((group) => group.id === "peers")?.items.length ?? 0;
   const now = new Date();
 
   return (
-    <html
-      lang="en"
-      data-climate="instrument"
-      data-theme="dark"
-      data-profile-accent={input.artwork?.accent}
-    >
+    <html lang="en" data-climate="instrument" data-theme="dark">
       <head>
         <meta charSet="utf-8" />
         <meta
@@ -76,7 +68,7 @@ export function DashboardDocument({
           <style
             data-dashboard-theme
             dangerouslySetInnerHTML={{
-              __html: RIZOM_CONSOLE_CSS,
+              __html: dashboardThemeCSS(),
             }}
           />
         )}
@@ -104,56 +96,40 @@ export function DashboardDocument({
       <OperatorDocumentBody>
         <PublicHeader
           title={input.title}
+          collections={collections}
           homeHref={dashboardPath}
-          askHref={openAskHref(input)}
+          askHref={askHref}
           loginHref={input.authAccess?.loginUrl ?? "/login"}
         />
-        <OperatorPage className="console" data-component="dashboard:dashboard">
-          <OperatorFrame
-            className="frame"
-            data-ui-tabs
-            data-ui-tabs-default="overview"
-            data-ui-tabs-hash="true"
-          >
-            <Masthead
-              title={input.title}
-              tagline={input.profile.description}
-              artwork={input.artwork}
+        <main className="brain-page" data-component="dashboard:dashboard">
+          <Masthead
+            input={input}
+            askHref={askHref}
+            collections={collections}
+            networkCount={networkCount}
+          />
+          <OperatorSections className="brain-chapters">
+            <KnowledgeMapPanel
+              block={knowledgeMap}
+              entityTotal={input.appInfo.entities}
             />
-            <TabBar
-              knowledgeCount={input.appInfo.entities}
-              networkCount={networkCount}
-              askEnabled={input.askEnabled ?? false}
+            <Holdings input={input} />
+            <ProximityMapPanel block={proximityMap} widget={proximityWidget} />
+            <OverviewPanel input={input} />
+            <SystemPanel
+              input={input}
+              now={now}
+              hasKnowledgeMap={knowledgeMap !== undefined}
+              knowledgeMapZones={knowledgeMap?.zones.length ?? 0}
+              hasNetworkMap={proximityMap !== undefined && networkCount > 0}
             />
-
-            <OperatorCanvas className="canvas">
-              <OperatorSections className="dashboard-tab-panels">
-                <OverviewPanel input={input} />
-                {input.askEnabled && <AskPanel />}
-                <KnowledgeMapPanel
-                  block={knowledgeMap}
-                  entityTotal={input.appInfo.entities}
-                />
-                <ProximityMapPanel
-                  block={proximityMap}
-                  widget={proximityWidget}
-                />
-                <SystemPanel
-                  input={input}
-                  now={now}
-                  hasKnowledgeMap={knowledgeMap !== undefined}
-                  knowledgeMapZones={knowledgeMap?.zones.length ?? 0}
-                  hasNetworkMap={proximityMap !== undefined && networkCount > 0}
-                />
-              </OperatorSections>
-              <Colophon
-                title={input.title}
-                appInfo={input.appInfo}
-                baseUrl={input.baseUrl}
-              />
-            </OperatorCanvas>
-          </OperatorFrame>
-        </OperatorPage>
+          </OperatorSections>
+          <Colophon
+            title={input.title}
+            appInfo={input.appInfo}
+            baseUrl={input.baseUrl}
+          />
+        </main>
 
         {input.assetUrls ? (
           <script data-dashboard-script src={input.assetUrls.dashboardScript} />

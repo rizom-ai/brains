@@ -12,8 +12,8 @@ import {
 } from "./proximity-map-schema";
 import {
   AgentProximityWidget,
-  proximityMapScript,
-  proximityMapWidgetStyles,
+  askNetworkScript,
+  askNetworkStyles,
 } from "../widgets/proximity-map";
 import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
 import {
@@ -74,9 +74,9 @@ const agentNetworkWidget = defineDashboardWidget({
                   filterValues: [agent.kind],
                   ...(agent.status === "discovered"
                     ? { badges: [{ label: "review", tone: "warn" }] }
-                    : agent.status === "archived"
-                      ? { badges: [{ label: "archived", tone: "neutral" }] }
-                      : {}),
+                    : agent.status === "approved"
+                      ? { badges: [{ label: "approved", tone: "good" }] }
+                      : { badges: [{ label: "archived", tone: "neutral" }] }),
                   ...(data.canInvite && agent.status === "approved"
                     ? {
                         links: [
@@ -305,17 +305,21 @@ const agentProximityWidget = defineDashboardWidget({
 /**
  * The agent network and its proximity map on the Dashboard, as the
  * agent-discovery class's built-in widgets drew them: the invite offered to
- * an admin only, and the map drawn by its own component.
+ * an admin only, and the map drawn by its own component. Both read the
+ * viewer's corpus, so a viewer nobody signed in sees approved contacts only.
  */
 export function registerAgentNetworkDashboardWidget(
   runtime: Pick<ServiceRuntime, "dashboardWidget">,
-  context: Pick<AgentContext, "entityService" | "semantic" | "runtimeState">,
+  context: Pick<AgentContext, "runtimeState">,
 ): void {
   runtime.dashboardWidget({
     definition: agentNetworkWidget,
-    load: async ({ caller, visibilityScope, signal }) => {
+    load: async ({ caller, corpus, visibilityScope, signal }) => {
       signal.throwIfAborted();
-      const data = await buildAgentNetworkWidgetData(context, visibilityScope);
+      const data = await buildAgentNetworkWidgetData(
+        { entityService: corpus, runtimeState: context.runtimeState },
+        visibilityScope,
+      );
       signal.throwIfAborted();
       return { ...data, canInvite: caller?.permission === "admin" };
     },
@@ -327,12 +331,20 @@ export function registerAgentNetworkDashboardWidget(
     // view above stays as the map's text detail and digest.
     render: {
       component: AgentProximityWidget,
-      clientStyles: proximityMapWidgetStyles,
-      clientScript: proximityMapScript,
+      clientStyles: askNetworkStyles,
+      clientScript: askNetworkScript,
     },
-    load: async ({ visibilityScope, signal }) => {
+    load: async ({ corpus, visibilityScope, signal }) => {
       signal.throwIfAborted();
-      const data = await buildProximityMapData(context, visibilityScope);
+      const data = await buildProximityMapData(
+        {
+          entityService: corpus,
+          semantic: {
+            project: (request) => corpus.projectSemanticSpace(request),
+          },
+        },
+        visibilityScope,
+      );
       signal.throwIfAborted();
       return data;
     },

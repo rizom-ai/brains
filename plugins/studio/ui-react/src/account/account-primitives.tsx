@@ -96,6 +96,7 @@ export function AccountSection(props: {
     >
       <h2
         id={`${props.id}-title`}
+        tabIndex={-1}
         className={cx(
           "account-section-title",
           s.sectionTitle,

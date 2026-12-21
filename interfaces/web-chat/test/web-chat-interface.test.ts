@@ -814,13 +814,106 @@ describe("WebChatPlugin", () => {
     expect(await response.text()).toBe("Source context is unavailable");
   });
 
+  it("shares reading position, pins and draft text without overwriting another device's changes", async () => {
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/continuity", "POST");
+    if (!route) throw new Error("No continuity route");
+    const sync = async (body: object): Promise<Response> =>
+      route.handler(
+        new Request("http://brain/api/chat/continuity", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            expectedUserId: trustedPrincipal().userId,
+            session: "web-a",
+            ...body,
+          }),
+        }),
+      );
+    const at = "2026-09-19T00:00:00.000Z";
+    expect(
+      (
+        await sync({
+          pin: { id: "web-a", pinned: true },
+          bookmark: {
+            conversationId: "web-a",
+            messageId: "answer",
+            saved: true,
+          },
+          read: { id: "web-a", at },
+          draft: { text: "Private", revision: "" },
+        })
+      ).status,
+    ).toBe(200);
+    const stale = await sync({ draft: { text: "Other", revision: "" } });
+    expect(await stale.json()).toMatchObject({
+      pins: ["web-a"],
+      read: [["web-a", at]],
+      conflict: true,
+      bookmarks: [["web-a", "answer"]],
+      draft: { text: "Private" },
+    });
+    expect(await (await sync({ session: "web-b" })).json()).toMatchObject({
+      draft: { text: "" },
+    });
+    expect((await sync({ userId: "other" })).status).toBe(400);
+    expect(
+      (
+        await sync({
+          expectedUserId: "different-account",
+          pin: { id: "other", pinned: true },
+        })
+      ).status,
+    ).toBe(403);
+    const newDraft = await sync({
+      session: null,
+      draft: { revision: "", text: "Unsent new conversation" },
+    });
+    expect(await newDraft.json()).toMatchObject({
+      draft: { text: "Unsent new conversation" },
+    });
+    const marks = await sync({
+      session: undefined,
+      read: { id: "web-a", at: "2026-09-18T00:00:00.000Z" },
+    });
+    expect(await marks.json()).toMatchObject({
+      pins: ["web-a"],
+      read: [["web-a", at]],
+      draft: { text: "" },
+    });
+    const { draft } = await (await sync({})).json();
+    const cleared = await sync({
+      draft: { revision: draft.revision, text: "" },
+    });
+    expect(await cleared.json()).toMatchObject({
+      conflict: false,
+      draft: { text: "" },
+    });
+    const delayed = await sync({
+      draft: { revision: "", text: "Stale autosave" },
+    });
+    expect(await delayed.json()).toMatchObject({
+      conflict: true,
+      draft: { text: "" },
+    });
+  });
+
   it("exposes chat page, AI SDK endpoint, and UI asset routes", async () => {
     const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
 
-    const routes = plugin.getWebRoutes();
-
-    expect(routes).toHaveLength(21);
+    const registered = plugin.getWebRoutes();
+    expect(registered).toHaveLength(23);
+    expect(registered[3]).toMatchObject({
+      path: "/api/chat/continuity",
+      method: "POST",
+      public: true,
+    });
+    const routes = registered.filter(
+      (route) => route.path !== "/api/chat/continuity",
+    );
+    expect(routes).toHaveLength(22);
     expect(routes[0]).toMatchObject({
       path: "/ask",
       method: "GET",
@@ -843,65 +936,70 @@ describe("WebChatPlugin", () => {
     });
     expect(routes[4]).toMatchObject({
       path: "/api/chat/sessions",
-      method: "DELETE",
+      method: "POST",
       public: true,
     });
     expect(routes[5]).toMatchObject({
       path: "/api/chat/sessions",
-      method: "PUT",
+      method: "DELETE",
       public: true,
     });
     expect(routes[6]).toMatchObject({
-      path: "/api/chat/sessions/archive",
+      path: "/api/chat/sessions",
       method: "PUT",
       public: true,
     });
     expect(routes[7]).toMatchObject({
+      path: "/api/chat/sessions/archive",
+      method: "PUT",
+      public: true,
+    });
+    expect(routes[8]).toMatchObject({
       path: "/api/chat/messages",
       method: "GET",
       public: true,
     });
-    expect(routes[8]).toMatchObject({
+    expect(routes[9]).toMatchObject({
       path: "/api/chat/context-sessions",
       method: "POST",
       public: true,
     });
-    expect(routes[9]).toMatchObject({
+    expect(routes[10]).toMatchObject({
       path: "/api/chat/attachments/document",
       method: "GET",
       public: true,
     });
-    expect(routes[10]).toMatchObject({
+    expect(routes[11]).toMatchObject({
       path: "/api/chat/attachments/image",
       method: "GET",
       public: true,
     });
-    expect(routes[11]).toMatchObject({
+    expect(routes[12]).toMatchObject({
       path: "/api/chat/attachments/video",
       method: "GET",
       public: true,
     });
-    expect(routes[12]).toMatchObject({
+    expect(routes[13]).toMatchObject({
       path: "/api/chat/jobs/status",
       method: "GET",
       public: true,
     });
-    expect(routes[13]).toMatchObject({
+    expect(routes[14]).toMatchObject({
       path: "/api/chat/uploads",
       method: "POST",
       public: true,
     });
-    expect(routes[14]).toMatchObject({
+    expect(routes[15]).toMatchObject({
       path: "/api/chat/uploads",
       method: "GET",
       public: true,
     });
-    expect(routes[15]).toMatchObject({
+    expect(routes[16]).toMatchObject({
       path: "/api/agent/chat",
       method: "POST",
       public: true,
     });
-    expect(routes[16]).toMatchObject({
+    expect(routes[17]).toMatchObject({
       path: "/api/agent/chat/confirm",
       method: "POST",
       public: true,
@@ -1063,6 +1161,164 @@ describe("WebChatPlugin", () => {
         },
       },
     ]);
+  });
+
+  describe("a signed-in browser's requests from another origin", () => {
+    const sessionCookie = "brains_auth_session=session-token";
+    const chatBody = JSON.stringify({
+      id: "attacker-chosen",
+      messages: [
+        {
+          role: "user",
+          parts: [{ type: "text", text: "attacker instruction" }],
+        },
+      ],
+    });
+    const agentBody = JSON.stringify({
+      message: "attacker instruction",
+      conversationId: "attacker-chosen",
+    });
+
+    /** Signed in by the session cookie alone, as auth-service resolves it. */
+    function cookieSessionPlugin(): WebChatPlugin {
+      return createWebChatPlugin(
+        {},
+        {
+          resolveAuthPrincipal: async (request) =>
+            request.headers.get("cookie")?.includes(sessionCookie)
+              ? trustedPrincipal({ role: "admin", permissionLevel: "admin" })
+              : undefined,
+        },
+      );
+    }
+
+    /** What a page on a sibling subdomain can send without a preflight. */
+    function siblingSubdomainPost(path: string, body: string): Request {
+      return new Request(`https://brain.example.com${path}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/plain",
+          Origin: "https://evil.example.com",
+          Host: "brain.example.com",
+          Cookie: sessionCookie,
+        },
+        body,
+      });
+    }
+
+    it("refuses a chat turn posted from a sibling subdomain", async () => {
+      const plugin = cookieSessionPlugin();
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+
+      const response = await requireRoute(plugin, "/api/chat", "POST").handler(
+        siblingSubdomainPost("/api/chat", chatBody),
+      );
+      await response.text();
+
+      expect(response.status).toBe(403);
+      expect(agent.chatCalls).toEqual([]);
+    });
+
+    it("refuses a remote-agent turn posted from a sibling subdomain", async () => {
+      const plugin = cookieSessionPlugin();
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+
+      const response = await requireRoute(
+        plugin,
+        "/api/agent/chat",
+        "POST",
+      ).handler(siblingSubdomainPost("/api/agent/chat", agentBody));
+
+      expect(response.status).toBe(403);
+      expect(agent.chatCalls).toEqual([]);
+    });
+
+    it("refuses a same-origin chat turn whose body is not declared JSON", async () => {
+      const plugin = cookieSessionPlugin();
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+
+      const response = await requireRoute(plugin, "/api/chat", "POST").handler(
+        new Request("https://brain.example.com/api/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "text/plain",
+            Origin: "https://brain.example.com",
+            Host: "brain.example.com",
+            Cookie: sessionCookie,
+          },
+          body: chatBody,
+        }),
+      );
+
+      expect(response.status).toBe(415);
+      expect(agent.chatCalls).toEqual([]);
+    });
+
+    it("runs the turn the brain's own page posts", async () => {
+      const plugin = cookieSessionPlugin();
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+
+      const response = await requireRoute(plugin, "/api/chat", "POST").handler(
+        new Request("http://brain.internal:8080/api/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: "https://brain.example.com",
+            "X-Forwarded-Host": "brain.example.com",
+            "X-Forwarded-Proto": "https",
+            Cookie: sessionCookie,
+          },
+          body: chatBody,
+        }),
+      );
+      await response.text();
+
+      expect(response.status).toBe(200);
+      expect(agent.chatCalls.map((call) => call.message)).toEqual([
+        "attacker instruction",
+      ]);
+    });
+
+    it("leaves a client that sends no cookie to the handler's own check", async () => {
+      const plugin = createWebChatPlugin(
+        {},
+        {
+          resolvePermissionLevel: async (request) =>
+            request.headers.get("authorization") === "Bearer eval-token"
+              ? "admin"
+              : "public",
+        },
+      );
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+      const route = requireRoute(plugin, "/api/agent/chat", "POST");
+      const post = (authorization?: string): Promise<Response> =>
+        Promise.resolve(
+          route.handler(
+            new Request("http://brain/api/agent/chat", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                ...(authorization ? { Authorization: authorization } : {}),
+              },
+              body: agentBody,
+            }),
+          ),
+        );
+
+      expect((await post("Bearer eval-token")).status).toBe(200);
+      expect((await post()).status).toBe(403);
+      expect(agent.chatCalls).toHaveLength(1);
+    });
   });
 
   it("creates remote-agent conversations with the server-derived person owner", async () => {
@@ -4145,6 +4401,100 @@ describe("WebChatPlugin", () => {
     });
   });
 
+  it("restores only public tool outcomes and branches authorized text without replaying cards", async () => {
+    const owner = "prsn_collaborator";
+    const conversations = [
+      makeConversation("source", "web-chat", { personId: owner }),
+      makeConversation("foreign", "web-chat", { personId: "other" }),
+    ];
+    const writes: unknown[] = [];
+    const toolCalls = [{ toolName: "system_search", ok: true }];
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations,
+        messagesByConversation: {
+          source: [
+            makeMessage(
+              "m1",
+              "source",
+              "user",
+              "Question",
+              JSON.stringify({ userPermissionLevel: "trusted" }),
+            ),
+            makeMessage(
+              "m2",
+              "source",
+              "assistant",
+              "Answer",
+              JSON.stringify({
+                userPermissionLevel: "trusted",
+                assistantTurn: {
+                  startedAt: "2026-05-24T00:00:00.000Z",
+                  retrieved: [{ entityType: "note", entityId: "private-id" }],
+                  toolCalls,
+                },
+                cards: [
+                  {
+                    kind: "tool-approval",
+                    id: "approval",
+                    toolName: "system_delete",
+                    summary: "Delete?",
+                    state: "approval-requested",
+                  },
+                ],
+              }),
+            ),
+            makeMessage(
+              "m3",
+              "source",
+              "assistant",
+              "Later",
+              JSON.stringify({ userPermissionLevel: "admin" }),
+            ),
+          ],
+        },
+        startConversation: async (input) => {
+          conversations.push(
+            makeConversation(input.sessionId, "web-chat", { personId: owner }),
+          );
+          return input.sessionId;
+        },
+        addMessage: async (input) => {
+          writes.push(input);
+        },
+      }),
+    );
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const read = await requireRoute(
+      plugin,
+      "/api/chat/messages",
+      "GET",
+    ).handler(new Request("http://brain/api/chat/messages?id=source"));
+    const text = await read.text();
+    expect(text).toContain(JSON.stringify(toolCalls));
+    expect(text).not.toContain("private-id");
+    const list = await requireRoute(
+      plugin,
+      "/api/chat/sessions",
+      "GET",
+    ).handler(new Request("http://brain/api/chat/sessions"));
+    expect(await list.text()).toContain('"pendingApprovals":1');
+    const branch = async (id: string, messageId: string): Promise<Response> =>
+      requireRoute(plugin, "/api/chat/sessions", "POST").handler(
+        new Request(`http://brain/api/chat/sessions?id=${id}`, {
+          method: "POST",
+          body: JSON.stringify({ messageId }),
+        }),
+      );
+    expect((await branch("foreign", "m1")).status).toBe(404);
+    expect((await branch("source", "unknown")).status).toBe(404);
+    expect((await branch("source", "m3")).status).toBe(403);
+    expect((await branch("source", "m2")).status).toBe(200);
+    expect(writes).toHaveLength(2);
+    expect(JSON.stringify(writes)).not.toContain("approval");
+  });
+
   it("lists web chat sessions for a Trusted user", async () => {
     const shell = harness.getMockShell();
     shell.setConversationService(
@@ -4186,6 +4536,56 @@ describe("WebChatPlugin", () => {
           id: "web-session",
           title: "What did Rover do today?",
           lastActiveAt: "2026-05-24T00:01:00.000Z",
+        },
+      ],
+    });
+  });
+
+  it("keeps the opening topic as the automatic title and returns a matching message excerpt", async () => {
+    const messages = [
+      makeMessage(
+        "opening",
+        "web-session",
+        "user",
+        "Could you please review [[note/launch|Launch notes]]?",
+      ),
+      ...Array.from({ length: 8 }, (_, index) =>
+        makeMessage(
+          `next-${index}`,
+          "web-session",
+          "user",
+          `Follow up ${index}`,
+        ),
+      ),
+      makeMessage(
+        "match",
+        "web-session",
+        "assistant",
+        "The deadline is Tuesday.",
+      ),
+    ];
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation("web-session", "web-chat", {
+            personId: "prsn_collaborator",
+          }),
+        ],
+        messagesByConversation: { "web-session": messages },
+      }),
+    );
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const response = await getRoute(
+      plugin,
+      "/api/chat/sessions",
+      "GET",
+    )?.handler(new Request("http://brain/api/chat/sessions?q=DEADLINE"));
+    expect(await response?.json()).toMatchObject({
+      sessions: [
+        {
+          title: "Review Launch notes?",
+          match: { messageId: "match", excerpt: "The deadline is Tuesday." },
         },
       ],
     });

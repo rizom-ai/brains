@@ -255,8 +255,39 @@ describe("dashboard spatial behavior", () => {
 });
 
 describe("dashboard knowledge atlas behavior", () => {
+  it("retains the full reading and selection when the map scrolls under the pointer", () => {
+    window.document.body.innerHTML = `
+      <article class="brain-reading" id="topics-14">
+        <h2>Knowledge &amp; memory</h2>
+        <a href="#knowledge" data-topic-link="memory">Show on map</a>
+      </article>
+      <a data-selected-topic hidden></a>
+      <div data-knowledge-atlas>
+        <div data-knowledge-zone="governance"></div>
+        <div data-knowledge-zone="memory"></div>
+        <button data-knowledge-zone-ref="governance">Governance</button>
+      </div>`;
+    runScript();
+    click("[data-topic-link]");
+    const back = element("[data-selected-topic]");
+    expect(back.hidden).toBe(false);
+    expect(back.getAttribute("href")).toBe("#topics-14");
+    expect(back.textContent).toContain("Knowledge & memory");
+    const control = element("[data-knowledge-zone-ref]");
+    const selected = element('[data-knowledge-zone="memory"]');
+    control.dispatchEvent(new window.Event("pointerover", { bubbles: true }));
+    expect(selected.getAttribute("data-map-active")).toBe("true");
+    control.dispatchEvent(new window.Event("pointermove", { bubbles: true }));
+    expect(selected.getAttribute("data-map-active")).toBe("false");
+    element("[data-knowledge-atlas]").dispatchEvent(
+      new window.Event("pointerleave"),
+    );
+    expect(selected.getAttribute("data-map-active")).toBe("true");
+  });
+
   it("links territory focus to its map contour and restores the leading territory", () => {
     window.document.body.innerHTML = `
+      <a href="#knowledge" data-topic-link="learning">Learning</a>
       <div data-knowledge-atlas>
         <div data-knowledge-zone="governance" class="knowledge-zone"></div>
         <div data-knowledge-zone="learning" class="knowledge-zone"></div>
@@ -311,6 +342,21 @@ describe("dashboard knowledge atlas behavior", () => {
     ).toBe(false);
 
     focus("#outside");
+    expect(
+      element('[data-knowledge-zone="governance"]').getAttribute(
+        "data-map-active",
+      ),
+    ).toBe("true");
+
+    click('[data-topic-link="learning"]');
+    focus('[data-knowledge-zone-ref="governance"]');
+    focus("#outside");
+    expect(
+      element('[data-knowledge-zone="learning"]').getAttribute(
+        "data-map-active",
+      ),
+    ).toBe("true");
+    click('[data-knowledge-zone-ref="governance"]');
     expect(
       element('[data-knowledge-zone="governance"]').getAttribute(
         "data-map-active",

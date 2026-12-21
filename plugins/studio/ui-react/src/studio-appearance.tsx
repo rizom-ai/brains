@@ -1,7 +1,12 @@
 /** @jsxImportSource react */
-import { Button, ConfirmDialog, Textarea } from "@brains/app-ui-react";
 import {
-  dashboardAccents,
+  Button,
+  ConfirmDialog,
+  NativeSelect,
+  Textarea,
+} from "@brains/app-ui-react";
+import {
+  dashboardFeatureKinds as features,
   dashboardAppearancePath,
   dashboardAppearanceViewSchema,
   dashboardIntroductionLimit,
@@ -29,6 +34,13 @@ const transport = {
 const fields = { logoId: "Logo or avatar", coverId: "Cover image" };
 type ImageField = keyof typeof fields;
 const limit = 12;
+const labels = {
+  works: "Published work",
+  questions: "Published answer",
+  topics: "Topic",
+  skills: "Skill",
+  peers: "Connected Brain",
+};
 
 function PublicImages({
   choose,
@@ -102,10 +114,12 @@ function AppearanceEditor({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const dirty =
-    draft.accent !== view.appearance.accent ||
     draft.introduction !== view.appearance.introduction ||
     draft.logoId !== view.appearance.logoId ||
-    draft.coverId !== view.appearance.coverId;
+    draft.coverId !== view.appearance.coverId ||
+    features.some(
+      (kind) => draft.featured?.[kind] !== view.appearance.featured?.[kind],
+    );
   const blocker = useBlocker({
     shouldBlockFn: () => dirty,
     enableBeforeUnload: dirty,
@@ -132,7 +146,9 @@ function AppearanceEditor({
         return;
       }
       if (response.status === 400) {
-        setError("Choose images that are still public, or remove them.");
+        setError(
+          "Choose images and records that are still public, or remove them.",
+        );
         return;
       }
       if (!response.ok) throw new Error("Save failed");
@@ -197,11 +213,11 @@ function AppearanceEditor({
     <div {...stylex.props(s.layout)}>
       <section
         {...stylex.props(s.preview)}
-        aria-label="Live Dashboard preview"
+        aria-label="Dashboard content preview"
         id="appearance-preview"
       >
         <div {...stylex.props(s.bar)}>
-          <span {...stylex.props(s.caption)}>Live preview</span>
+          <span {...stylex.props(s.caption)}>Content preview</span>
           <a
             {...stylex.props(base.portal)}
             href={view.href}
@@ -211,7 +227,7 @@ function AppearanceEditor({
             View published Dashboard ↗
           </a>
         </div>
-        <div {...stylex.props(s.card)} data-profile-accent={draft.accent}>
+        <div {...stylex.props(s.card)}>
           <OperatorMasthead
             heading="h2"
             title={view.title}
@@ -223,34 +239,6 @@ function AppearanceEditor({
       </section>
       <div {...stylex.props(base.stack)}>
         <fieldset disabled={busy} {...stylex.props(s.group, base.stack)}>
-          <fieldset {...stylex.props(s.group)}>
-            <legend>
-              <strong>Accent</strong> · {draft.accent}
-            </legend>
-            <div {...stylex.props(s.choices)}>
-              {dashboardAccents.map((accent) => (
-                <label
-                  key={accent}
-                  title={accent}
-                  data-profile-accent={accent}
-                  {...stylex.props(s.option)}
-                >
-                  <input
-                    type="radio"
-                    {...stylex.props(s.radio)}
-                    name="accent"
-                    value={accent}
-                    aria-label={accent}
-                    checked={draft.accent === accent}
-                    onChange={() => change({ accent })}
-                  />
-                  <span {...stylex.props(s.pigment)} aria-hidden="true">
-                    {draft.accent === accent ? "✓" : ""}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
           <div {...stylex.props(base.field)}>
             <div {...stylex.props(s.bar)}>
               <label htmlFor="appearance-intro">
@@ -277,6 +265,52 @@ function AppearanceEditor({
               Leave blank to use the description from your profile.
             </span>
           </div>
+          {features.some(
+            (kind) => view.choices.length || draft.featured?.[kind],
+          ) && (
+            <div {...stylex.props(s.line, base.stack)}>
+              <strong>Featured on Canopy</strong>
+              <span {...stylex.props(base.rowDetail)}>
+                Choose what visitors see first. Automatic selections follow your
+                public content.
+              </span>
+              {features.map((kind) => {
+                const options = view.choices.filter(
+                  (choice) => choice.kind === kind,
+                );
+                const value = draft.featured?.[kind];
+                if (!options.length && !value) return null;
+                return (
+                  <label key={kind} {...stylex.props(base.stack)}>
+                    {labels[kind]}
+                    <NativeSelect
+                      value={value ?? ""}
+                      onChange={(event) => {
+                        const featured = { ...draft.featured };
+                        if (event.currentTarget.value)
+                          featured[kind] = event.currentTarget.value;
+                        else delete featured[kind];
+                        change({ featured });
+                      }}
+                    >
+                      <option value="">Automatic</option>
+                      {value &&
+                        !options.some((choice) => choice.id === value) && (
+                          <option value={value} disabled>
+                            Unavailable — choose another
+                          </option>
+                        )}
+                      {options.map((choice) => (
+                        <option value={choice.id} key={choice.id}>
+                          {choice.title}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </label>
+                );
+              })}
+            </div>
+          )}
           {imageField("logoId")}
           {imageField("coverId")}
           <span {...stylex.props(base.rowDetail)}>
@@ -364,7 +398,7 @@ export default function StudioAppearance(): ReactElement {
           title: "Appearance",
           totals: [],
         }}
-        intro="Personalise your public Dashboard. Your website and Studio stay the same."
+        intro="Choose what visitors see on your Dashboard. Colors and fonts follow your site theme, or Rizom’s if you don’t have one."
       />
       {view ? (
         <AppearanceEditor initial={view} />

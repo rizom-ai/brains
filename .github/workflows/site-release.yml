@@ -1,5 +1,10 @@
 name: Site Release
 
+# Core Release waits for the run that follows the Site CI run it dispatched,
+# and finds it by this title. Blank for every other run, which keeps GitHub's
+# own title.
+run-name: ${{ github.event.workflow_run.event == 'workflow_dispatch' && format('Site Release after {0}', github.event.workflow_run.display_title) || '' }}
+
 on:
   # Site/theme publishing has an independent CI gate and trigger. Core Release
   # can dispatch Site CI for stable graduation, but only this workflow publishes
@@ -22,6 +27,13 @@ jobs:
     # run that main itself started in this repository: a push to main, or the
     # dispatch on main that Core Release sends for stable graduation. Every job
     # repeats the guard so none depends on another job's condition.
+    #
+    # A dispatched Site CI run starts on main's tip, but Core Release pins it
+    # to the stable version commit, which main may have moved past. Site CI
+    # checks that commit and names its run after it; this job reads the commit
+    # back, proves main contains it and that it is the one unfinished
+    # graduation, and the release job publishes it. Without a pin, the commit
+    # is the one the Site CI run started on.
     if: >
       github.repository == 'rizom-ai/brains' &&
       (github.event_name == 'workflow_dispatch' ||
@@ -38,10 +50,31 @@ jobs:
       mode: ${{ steps.release_mode.outputs.mode }}
       release: ${{ steps.source.outputs.release }}
       sha: ${{ steps.source.outputs.sha }}
+      graduation: ${{ steps.pin.outputs.sha }}
     steps:
+      # Only a dispatched run's title is the workflow's own: a push run's is
+      # its commit message. Site CI refuses a pin that is not a full commit
+      # id, so any other pinned title is a defect, not a run to release from.
+      - name: Read the graduation commit Site CI checked
+        id: pin
+        env:
+          CI_EVENT: ${{ github.event.workflow_run.event }}
+          CI_TITLE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          set -euo pipefail
+          prefix="Site CI at "
+          if [ "$CI_EVENT" != "workflow_dispatch" ] || [[ "$CI_TITLE" != "$prefix"* ]]; then
+            exit 0
+          fi
+          sha="${CI_TITLE#"$prefix"}"
+          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=Invalid pin::Site CI named a pin that is not a full commit id: $CI_TITLE" >&2
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          ref: ${{ steps.pin.outputs.sha || github.event.workflow_run.head_sha || 'main' }}
           fetch-depth: 0
       # The checked-out revision is about to run with release rights. Fail
       # before any of its code runs unless main already contains it.
@@ -66,10 +99,12 @@ jobs:
       # when everything after it is version commits or changes Site CI never
       # runs for. A newer commit Site CI does run for releases both from its
       # own run, once it passes. Stable publication stays on its version commit.
+      # A pinned commit is released only while it is the unfinished graduation.
       - name: Choose the commit Site CI verified
         id: source
         env:
           VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+          GRADUATION_SHA: ${{ steps.pin.outputs.sha }}
         run: bun scripts/release-source.ts site-ci.yml
       - name: Require a passing Site CI run for a manual release
         if: github.event_name == 'workflow_dispatch' && steps.source.outputs.release == 'true'
@@ -109,10 +144,11 @@ jobs:
       # Standard releases publish the commit classify chose, never main's tip;
       # if main moves meanwhile, the version push merges into it. Coordinated
       # stable publication stays pinned to the generated version commit that
-      # passed Site CI.
+      # passed Site CI: the one Core Release pinned it to, or the one the run
+      # started on.
       - uses: actions/checkout@v5
         with:
-          ref: ${{ needs.classify.outputs.mode == 'stable-version' && github.event.workflow_run.head_sha || needs.classify.outputs.sha }}
+          ref: ${{ needs.classify.outputs.mode == 'stable-version' && (needs.classify.outputs.graduation || github.event.workflow_run.head_sha) || needs.classify.outputs.sha }}
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
       # The checked-out revision is about to run with release rights. Fail

@@ -187,6 +187,7 @@ function accountBootstrap(
   return {
     displayName,
     role,
+    brandName: root?.getAttribute("data-studio-brand-name") ?? "Brain",
     routePath,
     studioPath,
     ...(mcpUrl ? { mcpUrl } : {}),
@@ -279,6 +280,12 @@ export function App(): ReactElement {
   );
   const [chatNavigation, setChatNavigation] =
     useState<StudioChatNavigationState>({ hasDraft: false, busy: false });
+  // The store also covers parked drafts. The workspace additionally reports
+  // unsaved canvas edits and failed uploads that aren't in the store.
+  const chatWork = {
+    ...chatNavigation,
+    hasDraft: hasChatDrafts || chatNavigation.hasDraft,
+  };
   // Consume Back before the unsaved-work guard: closing a picker isn't leaving.
   useBlocker({
     shouldBlockFn: ({ action }) => action === "BACK" && dismissStudioPicker(),
@@ -288,12 +295,9 @@ export function App(): ReactElement {
     shouldBlockFn: ({ next }) =>
       hasUnsavedChanges ||
       (routePathname === STUDIO_CHAT_ROUTE_PATH &&
-        shouldBlockChatNavigation(
-          { ...chatNavigation, hasDraft: hasChatDrafts },
-          next.pathname,
-        )),
+        shouldBlockChatNavigation(chatWork, next.pathname)),
     enableBeforeUnload:
-      hasUnsavedChanges || hasChatDrafts || hasNotes || chatNavigation.busy,
+      hasUnsavedChanges || chatWork.hasDraft || hasNotes || chatWork.busy,
     withResolver: true,
   });
   const [fieldAssistState, setFieldAssistState] = useState<FieldAssistState>({
@@ -725,6 +729,19 @@ export function App(): ReactElement {
               <LazyConnections types={activeWorkspace.connections ?? []} />
             ) : (
               <LazyAccountApp
+                onSectionChange={(section, fromIndex) => {
+                  if (section) {
+                    router.history.push(`${accountPath}?section=${section}`, {
+                      accountIndex: fromIndex,
+                    });
+                  } else if (
+                    "accountIndex" in routeState &&
+                    routeState.accountIndex &&
+                    router.history.canGoBack()
+                  )
+                    router.history.back();
+                  else router.history.replace(accountPath);
+                }}
                 bootstrap={accountBootstrap(
                   accountPath,
                   studioBasePath,
@@ -781,7 +798,10 @@ export function App(): ReactElement {
             onConfirm={() => navigationBlocker.proceed()}
           >
             <p>
-              Your draft stays in this tab. Leaving stops receiving the
+              {chatNavigation.dirtyCanvas && (
+                <strong>Leaving discards your unsaved canvas edits. </strong>
+              )}
+              Your message draft stays in this tab. Leaving stops receiving the
               response, but does not undo completed actions or background jobs.
             </p>
           </ConfirmDialog>

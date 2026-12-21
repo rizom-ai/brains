@@ -39,6 +39,8 @@ import {
   type OperatorRuntimeIdentity,
 } from "./operator-runtime-errors";
 import { meetsPermission } from "./contract-assertions";
+import { createEntityReader } from "../entity/entity-reader";
+import { viewerEntityReads } from "./viewer-entity-reads";
 import type { BasePluginContext } from "../base/context";
 import type { OperatorCaller } from "./operator-context-contract";
 
@@ -112,6 +114,12 @@ export function createDeclarativeDashboardWidgetRegistration<
     AccountSettingsReader<NonNullable<TAccountSettings>> | undefined;
   /** Runs the loader as its caller, in the declaring package's context. */
   readonly runAs?: OperatorRunAs | undefined;
+  /**
+   * What a viewer nobody signed in reads with, in place of what the
+   * production site publishes: set only for a type marked
+   * `withUnpublishedDashboardReads`.
+   */
+  readonly anonymousEntities?: EntityReader | undefined;
 }): DashboardWidgetRegistration {
   const definition = input.binding.definition;
   const identity: OperatorRuntimeIdentity = {
@@ -192,7 +200,15 @@ export function createDeclarativeDashboardWidgetRegistration<
         : {}),
       provider: runtimeProvider,
       context: input.context,
-      entities: input.entities,
+      // A viewer nobody signed in reads what the production site publishes,
+      // whatever reader the widget's package brings.
+      entities: runtimeProvider.caller
+        ? input.entities
+        : (input.anonymousEntities ??
+          createEntityReader(
+            viewerEntityReads(input.context.entityService, null),
+            "public",
+          )),
       accountSettings: input.accountSettings,
     });
     runtimeProvider.signal.throwIfAborted();

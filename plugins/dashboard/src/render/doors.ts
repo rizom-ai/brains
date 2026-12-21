@@ -25,9 +25,9 @@ export function endpointsWithoutInteraction(
  * promise; with chat off it turns visitors away.
  */
 export function openAskHref(input: DashboardRenderInput): string | undefined {
+  if (input.askEnabled) return "#ask";
   const { askHref } = input;
   if (!askHref) return undefined;
-  if (input.askEnabled) return askHref;
   const target = resolveUrl(askHref, input.baseUrl);
   return input.appInfo.interactions.some(
     (interaction) =>

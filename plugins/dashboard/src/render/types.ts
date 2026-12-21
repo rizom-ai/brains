@@ -1,4 +1,4 @@
-import type { SocialLinkPlatform } from "@brains/contracts";
+import type { PublishedQuestion, SocialLinkPlatform } from "@brains/contracts";
 import type { DashboardAppearance } from "@brains/contracts/dashboard-appearance";
 import type {
   AppInfo,
@@ -10,6 +10,7 @@ import type { WidgetData } from "../widget-schema";
 export type { EntityCount };
 
 export interface CharacterInput {
+  name?: string;
   role: string;
   purpose: string;
   values: string[];
@@ -64,16 +65,26 @@ export interface DashboardReadiness {
 
 export interface DashboardArtwork extends Pick<
   DashboardAppearance,
-  "accent" | "introduction"
+  "introduction" | "featured"
 > {
   logo?: string;
   cover?: string;
+}
+
+export interface PublishedWork {
+  id: string;
+  title: string;
+  type: string;
+  url: string;
+  year?: number;
 }
 
 export interface DashboardRenderInput {
   title: string;
   baseUrl: string | undefined;
   widgets: Record<string, RenderableWidgetData>;
+  questions?: readonly PublishedQuestion[];
+  works?: readonly PublishedWork[];
   /** Client styles and scripts collected from first-party widget renderers. */
   widgetStyles?: string[];
   widgetScripts?: string[];

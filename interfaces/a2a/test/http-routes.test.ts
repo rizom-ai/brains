@@ -292,7 +292,10 @@ describe("A2A HTTP routes", () => {
       );
     };
 
-    const plugin = createA2APlugin({}, { fetch: fetchFn });
+    const plugin = createA2APlugin(
+      {},
+      { fetch: fetchFn, resolveHostname: resolvePublicHost },
+    );
     const capabilities = await harness.installPlugin(plugin);
     const tool = capabilities.tools.find(
       (candidate) => candidate.name === "agent_call",
@@ -354,7 +357,10 @@ describe("A2A HTTP routes", () => {
       );
     };
 
-    const plugin = createA2APlugin({}, { fetch: fetchFn });
+    const plugin = createA2APlugin(
+      {},
+      { fetch: fetchFn, resolveHostname: resolvePublicHost },
+    );
     const capabilities = await harness.installPlugin(plugin);
     const tool = capabilities.tools.find(
       (candidate) => candidate.name === "agent_call",
@@ -449,10 +455,10 @@ describe("A2A HTTP routes", () => {
         },
         remoteAuth,
         {
-          signingUrl: "https://brain.example.com/a2a",
+          signingUrl: "https://local.example/a2a",
           requestUrl: "http://localhost:8080/a2a",
           headers: {
-            host: "brain.example.com",
+            host: "local.example",
             "x-forwarded-proto": "https",
           },
         },

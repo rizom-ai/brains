@@ -1,4 +1,4 @@
-import { lookup } from "node:dns/promises";
+import { promises as dns } from "node:dns";
 import { isIP } from "node:net";
 import type { FetchLike } from "./fetch-like";
 
@@ -18,7 +18,9 @@ const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 const credentialHeaders = ["authorization", "cookie", "proxy-authorization"];
 
 const defaultResolveHostname: ResolveHostname = async (hostname) => {
-  const results = await lookup(hostname, { all: true, verbatim: true });
+  // Looked up on the module when asked, so a process that answers some hosts
+  // itself, as an eval answers its peers, can answer their names too.
+  const results = await dns.lookup(hostname, { all: true, verbatim: true });
   return results.map((result) => result.address);
 };
 

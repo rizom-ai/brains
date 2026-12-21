@@ -22,7 +22,7 @@ export interface MapLabelPlacement {
 }
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const ADVANCE = 6.8; // Conservative 10px mono glyph plus tracking, including phone labels.
+const ADVANCE = 8; // Approximate the 16px atlas face; the browser checks actual bounds.
 const HEIGHT = 16;
 const GAP = 12;
 const EDGE = 12;
@@ -66,7 +66,7 @@ export function layoutMapLabels(
   const placed = new Map<string, MapLabelPlacement>();
   for (const item of items) {
     const reserve = (String(item.count).length + 1) * ADVANCE + 6;
-    const maximum = Math.min(180, width - EDGE * 2);
+    const maximum = Math.min(300, width - EDGE * 2);
     const text = compactLabel(
       item.label,
       Math.floor((maximum - reserve) / ADVANCE),

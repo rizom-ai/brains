@@ -8,10 +8,6 @@ export const appearanceStyles: Record<
   | "bar"
   | "caption"
   | "group"
-  | "choices"
-  | "option"
-  | "radio"
-  | "pigment"
   | "field"
   | "line"
   | "buttons"
@@ -60,38 +56,6 @@ export const appearanceStyles: Record<
     textTransform: "uppercase",
   },
   group: { minWidth: 0, padding: 0, margin: 0, borderWidth: 0 },
-  choices: { display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 },
-  option: {
-    display: "inline-grid",
-    placeItems: "center",
-    width: 46,
-    height: 46,
-    cursor: "pointer",
-    position: "relative",
-    borderRadius: "50%",
-    boxShadow: {
-      default: null,
-      ":focus-within": "0 0 0 2px var(--console-text)",
-    },
-  },
-  radio: {
-    position: "absolute",
-    inset: 0,
-    margin: 0,
-    opacity: 0,
-    cursor: "pointer",
-  },
-  pigment: {
-    display: "grid",
-    placeItems: "center",
-    height: 36,
-    width: 36,
-    borderRadius: "50%",
-    backgroundColor: "var(--color-accent)",
-    color: "var(--color-on-accent)",
-    fontSize: 21,
-    fontWeight: 700,
-  },
   field: {
     fontSize: 16,
     lineHeight: 1.45,
