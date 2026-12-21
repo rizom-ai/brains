@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Window } from "happy-dom";
 import { createMockAppInfo } from "@brains/plugins/test";
-import { OverviewPanel } from "../src/render/overview-panel";
+import { Holdings, OverviewPanel } from "../src/render/overview-panel";
 import type { DashboardRenderInput } from "../src/render/types";
 
 function input(): DashboardRenderInput {
@@ -128,10 +128,10 @@ test("overview retains sorted positive counts, singular labels, and adds up the 
   const window = new Window();
   try {
     window.document.body.innerHTML = renderToStaticMarkup(
-      <OverviewPanel input={data} />,
+      <Holdings input={data} />,
     );
     const ledger = window.document.querySelector(
-      '.public-holdings-card [data-stats-presentation="ledger"]',
+      '.brain-holdings [data-stats-presentation="ledger"]',
     );
     if (!ledger) throw new Error("Missing public holdings ledger");
     expect(
@@ -141,10 +141,9 @@ test("overview retains sorted positive counts, singular labels, and adds up the 
       [...ledger.querySelectorAll("dd")].map((item) => item.textContent),
     ).toEqual(["5", "5", "2", "2"]);
     expect(ledger.textContent).not.toContain("Zero");
-    expect(window.document.querySelector(".public-skills-card li")).toBeNull();
-    expect(
-      window.document.querySelector(".public-skills-card")?.textContent,
-    ).toContain("No public skills advertised yet.");
+    expect(renderToStaticMarkup(<OverviewPanel input={data} />)).not.toContain(
+      "public-skills-card",
+    );
   } finally {
     await window.happyDOM.abort();
   }
@@ -160,10 +159,12 @@ test("overview empty states and authored identity remain readable without script
   };
   const html = renderToStaticMarkup(<OverviewPanel input={data} />);
   expect(html).toContain("No ways to connect yet.");
-  expect(html).toContain("Nothing public yet.");
+  expect(renderToStaticMarkup(<Holdings input={data} />)).toContain(
+    "Nothing public yet.",
+  );
   expect(html).toContain("Owner &lt;script&gt;");
   expect(html).not.toContain("<script>");
-  expect(html).not.toContain("href=");
+  expect(html).not.toMatch(/href="(?!#system)/);
   expect(html).not.toContain(" hidden");
 });
 
@@ -173,9 +174,7 @@ test("the identity card's status follows the readiness the brain reports", async
     window.document.body.innerHTML = renderToStaticMarkup(
       <OverviewPanel input={data} />,
     );
-    const element = window.document.querySelector(
-      ".public-identity-card [data-tone]",
-    );
+    const element = window.document.querySelector(".brain-about [data-tone]");
     return element
       ? `${element.getAttribute("data-tone")}: ${element.textContent}`
       : null;

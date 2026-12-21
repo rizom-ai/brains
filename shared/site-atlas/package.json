@@ -26,7 +26,8 @@
     "typescript": "^7.1.2"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./terrain": "./src/lib/atlas-terrain.ts"
   },
   "files": [
     "src"

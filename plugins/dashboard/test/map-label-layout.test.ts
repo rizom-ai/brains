@@ -6,7 +6,7 @@ test("keeps fitting map labels, counts and authored positions", () => {
     [
       {
         id: "exact:topic/id",
-        label: "Ecosystem architecture",
+        label: "Plugin based runtime architecture",
         count: 0,
         x: 300,
         y: 40,
@@ -18,8 +18,8 @@ test("keeps fitting map labels, counts and authored positions", () => {
   expect(labels.size).toBe(1);
   const label = labels.get("exact:topic/id");
   if (!label) throw Error("Missing label");
-  expect(label.text).toBe("Ecosystem architecture");
-  expect(label.fullText).toBe("Ecosystem architecture");
+  expect(label.text).toBe("Plugin based runtime architecture");
+  expect(label.fullText).toBe(label.text);
   expect(label.x).toBe(300);
   expect(label.y).toBe(40);
 });
@@ -33,7 +33,7 @@ test("budgets the displayed uppercase form without changing source text", () => 
   ).get("case");
   if (!label) throw Error("Missing case-sensitive source label");
   expect(label.fullText).toBe(fullText);
-  expect(label.text.toUpperCase().length).toBeLessThanOrEqual(23);
+  expect(label.text.toUpperCase().length).toBeLessThanOrEqual(34);
   expect(label.text.endsWith("…")).toBe(true);
 });
 

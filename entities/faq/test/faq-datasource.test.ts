@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "bun:test";
+import { publishedQuestionsContract } from "@brains/contracts";
 import { randomUUID } from "node:crypto";
 import type { ContentVisibility, EntityPluginContext } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
@@ -15,6 +16,7 @@ import { createFaqPlugins } from "./faq-plugins";
 
 describe("FaqDataSource", () => {
   let context: EntityPluginContext;
+  let harness: ReturnType<typeof createPluginHarness>;
 
   async function seed(
     id: string,
@@ -43,7 +45,7 @@ describe("FaqDataSource", () => {
   }
 
   beforeEach(async () => {
-    const harness = createPluginHarness({
+    harness = createPluginHarness({
       dataDir: `/tmp/test-faq-datasource-${randomUUID()}`,
     });
     for (const plugin of createFaqPlugins())
@@ -53,6 +55,33 @@ describe("FaqDataSource", () => {
     await seed("thrice", "published", "public", 3);
     await seed("draft", "draft", "public", 2);
     await seed("private", "published", "restricted", 4);
+  });
+
+  it("answers the dashboard with ranked published questions, never drafts or private entries", async () => {
+    const reply = await harness.getMockShell().getMessageBus().send({
+      type: publishedQuestionsContract.name,
+      sender: "dashboard",
+      payload: {},
+    });
+    expect(reply).toEqual({
+      success: true,
+      data: {
+        faqs: [
+          {
+            id: "thrice",
+            question: "Question thrice?",
+            answer: "Answer **thrice**.",
+            sources: [],
+          },
+          {
+            id: "once",
+            question: "Question once?",
+            answer: "Answer **once**.",
+            sources: [],
+          },
+        ],
+      },
+    });
   });
 
   function fetch(publishedOnly: boolean): Promise<unknown> {

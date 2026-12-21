@@ -11,7 +11,27 @@ export const dashboardAccents = [
 export const dashboardIntroductionLimit = 280;
 const image = z.string().min(1).max(512).nullable();
 
-/** Only IDs from the public image library. Never CSS, HTML or remote URLs. */
+export const dashboardFeatureKinds = [
+  "works",
+  "questions",
+  "topics",
+  "skills",
+  "peers",
+] as const;
+export type DashboardFeatureKind = (typeof dashboardFeatureKinds)[number];
+const featureKind: z.ZodEnum<{ [K in DashboardFeatureKind]: K }> = z.enum(
+  dashboardFeatureKinds,
+);
+const featured: z.ZodRecord<typeof featureKind & z.core.$partial, z.ZodString> =
+  z.partialRecord(featureKind, z.string().min(1).max(512));
+const choice: z.ZodObject<{
+  kind: typeof featureKind;
+  id: z.ZodString;
+  title: z.ZodString;
+}> = z.object({ kind: featureKind, id: z.string(), title: z.string() });
+export type DashboardChoice = z.output<typeof choice>;
+
+/** Only references to public records. Never CSS, HTML or remote URLs. */
 export const dashboardAppearanceSchema: z.ZodObject<
   {
     revision: z.ZodNumber;
@@ -19,6 +39,7 @@ export const dashboardAppearanceSchema: z.ZodObject<
     introduction: z.ZodString;
     logoId: z.ZodNullable<z.ZodString>;
     coverId: z.ZodNullable<z.ZodString>;
+    featured: z.ZodOptional<typeof featured>;
   },
   z.core.$strict
 > = z.strictObject({
@@ -27,6 +48,7 @@ export const dashboardAppearanceSchema: z.ZodObject<
   introduction: z.string().max(dashboardIntroductionLimit),
   logoId: image,
   coverId: image,
+  featured: featured.optional(),
 });
 export type DashboardAppearance = z.output<typeof dashboardAppearanceSchema>;
 export const defaultDashboardAppearance: DashboardAppearance = {
@@ -39,11 +61,13 @@ export const defaultDashboardAppearance: DashboardAppearance = {
 
 export const dashboardAppearanceViewSchema: z.ZodObject<{
   appearance: typeof dashboardAppearanceSchema;
+  choices: z.ZodArray<typeof choice>;
   title: z.ZodString;
   description: z.ZodString;
   href: z.ZodString;
 }> = z.object({
   appearance: dashboardAppearanceSchema,
+  choices: z.array(choice),
   title: z.string(),
   description: z.string(),
   href: z.string().regex(/^\/(?![/\\])/),

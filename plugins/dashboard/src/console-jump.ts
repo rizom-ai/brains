@@ -71,8 +71,8 @@ export function jumpEntityHit(
 
 /**
  * Grouped doors for the cross-surface ⌘K palette. Entities open at canonical
- * Studio detail paths, so the group exists only when a Studio is registered; tabs
- * land on this dashboard's in-document group anchors.
+ * Studio detail paths, so the group exists only when a Studio is registered.
+ * Dashboard destinations use the public page's section anchors.
  */
 export function buildConsoleJumpGroups(options: {
   query: string;
@@ -136,11 +136,12 @@ export function buildConsoleJumpGroups(options: {
     });
   }
 
-  const tabs = [
+  const sections = [
     { id: "overview", label: "Overview" },
     { id: "knowledge", label: "Knowledge" },
     { id: "network", label: "Network" },
-    { id: "system", label: "System" },
+    { id: "connect", label: "Connect" },
+    { id: "system", label: "System status" },
   ]
     .filter(
       ({ id, label }) =>
@@ -149,14 +150,14 @@ export function buildConsoleJumpGroups(options: {
         id.includes(query),
     )
     .map(({ id, label }) => ({
-      id: `tab/${id}`,
+      id: `section/${id}`,
       title: label,
-      sub: "tab",
+      sub: "section",
       href: `${options.dashboardPath}#${id}`,
       tag: "dashboard",
     }));
-  if (tabs.length > 0) {
-    result.push({ id: "tabs", label: "Dashboard", items: tabs });
+  if (sections.length > 0) {
+    result.push({ id: "sections", label: "Dashboard", items: sections });
   }
 
   return result;

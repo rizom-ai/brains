@@ -20,7 +20,8 @@ import { DashboardAssetRegistry } from "./dashboard-assets";
 import { dashboardAppearanceSchema } from "@brains/contracts/dashboard-appearance";
 import { DashboardAppearanceService } from "./appearance";
 import { DashboardDataSource } from "./dashboard-datasource";
-import { resolveWidgetsForRender } from "./render/resolve-widgets";
+import { loadPortrait } from "./portrait-data";
+import { portraitChoices } from "./render/explorer-data";
 import {
   renderDashboardPageHtml,
   type DashboardRenderInput,
@@ -102,6 +103,8 @@ export function createDashboardPackage(
       const { logger } = runtime;
       const assetRegistry = new DashboardAssetRegistry(config.routePath);
       const assetUrls = assetRegistry.createRenderUrls();
+      const widgetRegistry = new DashboardWidgetRegistry(logger);
+      const datasource = new DashboardDataSource(widgetRegistry, logger);
       const appearance = new DashboardAppearanceService(
         runtime,
         context.runtimeState({
@@ -109,9 +112,11 @@ export function createDashboardPackage(
           schema: dashboardAppearanceSchema,
         }),
         config.routePath,
+        async (signal) =>
+          portraitChoices(
+            await loadPortrait(runtime, widgetRegistry, datasource, signal),
+          ),
       );
-      const widgetRegistry = new DashboardWidgetRegistry(logger);
-      const datasource = new DashboardDataSource(widgetRegistry, logger);
       runtime.endpoint({
         label: "Dashboard",
         url: config.routePath,
@@ -216,22 +221,10 @@ function dashboardRoutes(
           });
         }
         const askHref = runtime.routeByRole("ask")?.fullPath;
-        // The card is invariant across sessions. Public providers always see
-        // an anonymous Public caller, and non-public providers never run.
-        const visibleWidgets = widgetRegistry.list({
-          permissionLevel: "public",
-        });
-        const [artwork, dashboardData, appInfo, publicEntityCounts, readiness] =
+        const [artwork, portrait, appInfo, publicEntityCounts, readiness] =
           await Promise.all([
             appearance.artwork(),
-            datasource.getDashboardData({
-              permissionLevel: "public",
-              widgets: visibleWidgets,
-              providerContext: {
-                caller: null,
-                signal: request.signal,
-              },
-            }),
+            loadPortrait(runtime, widgetRegistry, datasource, request.signal),
             runtime.identity.getAppInfo(),
             runtime.entityReads.getEntityCounts("public"),
             // What /health/ready says publicly, without its checks. Unread,
@@ -283,17 +276,10 @@ function dashboardRoutes(
         const returnTo =
           studioPath ?? `${requestUrl.pathname}${requestUrl.search}`;
         const encodedReturnTo = encodeURIComponent(returnTo);
-        const resolved = resolveWidgetsForRender(
-          dashboardData.widgets,
-          widgetRegistry,
-        );
-
         const input: DashboardRenderInput = {
           title,
           baseUrl,
-          widgets: resolved.widgets,
-          widgetStyles: resolved.widgetStyles,
-          widgetScripts: resolved.widgetScripts,
+          ...portrait,
           assetUrls,
           dashboardPath: config.routePath,
           askEnabled: config.ask && askHref !== undefined,

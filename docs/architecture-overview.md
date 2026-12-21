@@ -359,7 +359,7 @@ Interfaces are how users or other agents interact with a brain:
 
 Dashboard, Studio, and web-chat are separate applications with separate lifecycles. They do not share a mutable browser store:
 
-- Dashboard stays server-rendered. Addressable tabs use the URL hash, request data stays request-owned, and transient enhancement state stays in the DOM.
+- Dashboard stays server-rendered. Sections and readings use URL fragments, request data stays request-owned, and transient enhancement state stays in the DOM.
 - Studio and web-chat each own an unpersisted package-local TanStack Query client. Keys come from typed package-local factories, and mutations update or invalidate only related entries.
 - The Studio query cache owns server snapshots while `editorWorkflowReducer` owns coordinated editor transitions. Cached snapshots and mutable drafts are separate; a background refresh cannot silently replace a dirty draft.
 - The AI SDK `Chat`/`useChat` instance exclusively owns active and streamed chat messages. A history query may load an immutable snapshot, but reopening copies that snapshot into the AI SDK owner rather than sharing it.

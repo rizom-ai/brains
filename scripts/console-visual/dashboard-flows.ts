@@ -16,11 +16,12 @@ import {
   evaluatePage,
   evaluatePageWith,
   navigateToNetworkIdle,
+  waitForPage,
 } from "./page";
 
 /**
  * Verifies the Dashboard chrome and Overview, keeps System evidence for the
- * default surface, and opens the tab a section surface captures.
+ * default surface, and follows the links to the map chapters.
  */
 export async function exerciseDashboard({
   page,
@@ -33,12 +34,11 @@ export async function exerciseDashboard({
   const context = `${surface} ${viewport.width}x${viewport.height} ${climate}`;
   if (surface === "dashboard") {
     await verifyDashboardTextFloor(page, `${context} overview`);
-    const previousHash = await evaluatePage(page, () => window.location.hash);
-    await clickSelector(page, '[data-dashboard-tab-link="system"]');
-    await evaluatePage(page, async () => {
-      await document.fonts.ready;
-      window.scrollTo(0, 0);
-    });
+    await verifyExplorer(page, context);
+    await clickSelector(page, ".brain-health summary");
+    await evaluatePage(page, () =>
+      document.getElementById("system")?.scrollIntoView(),
+    );
     await verifyDashboardTextFloor(page, `${context} system`);
     await auditAccessibility(
       page,
@@ -70,28 +70,104 @@ export async function exerciseDashboard({
         `dashboard-system-reference-${viewport.width}x${viewport.height}-${climate}.png`,
       );
     }
-    await clickSelector(page, '[data-dashboard-tab-link="overview"]');
-    await evaluatePageWith(
-      page,
-      (hash) => {
-        window.history.replaceState(
-          null,
-          "",
-          window.location.pathname + window.location.search + hash,
-        );
-        window.scrollTo(0, 0);
-      },
-      previousHash,
-    );
+    await clickSelector(page, ".brain-health summary");
+    await evaluatePage(page, () => window.scrollTo(0, 0));
   }
   if (surface === "dashboard-knowledge" || surface === "dashboard-network") {
     const tab = surface === "dashboard-knowledge" ? "knowledge" : "network";
-    await clickSelector(page, `[data-dashboard-tab-link="${tab}"]`);
-    await evaluatePage(page, () => window.scrollTo(0, 0));
+    await clickSelector(page, `.brain-index a[href="#${tab}"]`);
     await verifyDashboardTextFloor(page, context);
     await verifyMapLabels(page, context);
     await verifyMapAccessibility(page, context, tab);
   }
+}
+
+async function verifyExplorer(
+  page: Bun.WebView,
+  context: string,
+): Promise<void> {
+  await clickSelector(page, '.brain-lead a[href="#questions-0"]');
+  await waitForPage("published answer and its two source groups", () =>
+    evaluatePage(
+      page,
+      () =>
+        document.querySelectorAll(".brain-reading:target select option")
+          .length === 3,
+    ),
+  );
+  await verifyDashboardTextFloor(page, `${context} published answer`);
+  await evaluatePage(page, () => {
+    const select = document.querySelector<HTMLSelectElement>(
+      ".brain-reading:target select",
+    );
+    if (!select) throw new Error("Missing source filter");
+    select.value = "Atlas";
+    select.dispatchEvent(new Event("change"));
+    const rows = document.querySelectorAll(
+      ".brain-reading:target [data-source]:not([hidden])",
+    );
+    if (
+      rows.length !== 2 ||
+      [...rows].some((row) => row.getAttribute("data-source") !== "Atlas")
+    )
+      throw new Error("A source branch must select exactly its own citations");
+  });
+  await clickSelector(page, ".brain-reading:target .brain-back");
+  await clickSelector(page, '.brain-tab[href="#threads"]');
+  await waitForPage("trace shared words", () =>
+    evaluatePage(
+      page,
+      () =>
+        document.querySelectorAll("#threads:target .thread-pack").length >= 2,
+    ),
+  );
+  await evaluatePage(page, () => {
+    for (const button of document.querySelectorAll<HTMLButtonElement>(
+      ".thread-words button",
+    )) {
+      button.click();
+      const highlights = document.querySelectorAll(".thread-pack mark");
+      if (
+        highlights.length < 2 ||
+        [...highlights].some(
+          (mark) =>
+            mark.textContent.toLowerCase().replace(/s$/, "") !==
+            button.textContent.toLowerCase().replace(/s$/, ""),
+        )
+      )
+        throw new Error("Threads must show matching excerpts");
+    }
+  });
+  await clickSelector(page, '.brain-tab[href="#overview"]');
+  await clickSelector(page, '.branch-heading[href="#topics"]');
+  await waitForPage("open topic index", () =>
+    evaluatePage(
+      page,
+      () => document.querySelector("#topics:target input") !== null,
+    ),
+  );
+  await evaluatePage(page, () => {
+    const filter = document.querySelector<HTMLInputElement>("#topics input");
+    if (!filter) throw new Error("Missing topic filter");
+    filter.value = "collaboration";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    const pins = document.querySelectorAll(
+      "#topics .brain-results a:not([hidden])",
+    );
+    if (pins.length !== 1 || pins[0]?.textContent !== "Human–AI collaboration")
+      throw new Error("Topic filter lost its branch");
+    filter.value = "";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await clickSelector(page, "#topics .brain-back");
+  await waitForPage("return to profile", () =>
+    evaluatePage(
+      page,
+      () =>
+        location.hash === "#overview" &&
+        document.querySelector(".brain-voice")?.checkVisibility() === true,
+    ),
+  );
 }
 
 /**
@@ -123,7 +199,7 @@ async function verifyWaitingSystem({
     const panel = document.getElementById("system");
     if (
       !panel ||
-      panel.hidden ||
+      !panel.closest("details")?.open ||
       !panel.querySelector('[data-status-summary="warn"]') ||
       // Degraded readiness warns; empty maps are a state, not a fault.
       panel.querySelectorAll('tbody tr[data-tone="warn"]').length !== 1 ||
@@ -137,7 +213,7 @@ async function verifyWaitingSystem({
     // Guest chat is off: its door is listed as off, never as an outage.
     if (!panel.querySelector('.system-surfaces-card li[data-tone="neutral"]'))
       throw new Error("A switched-off door lost its off state");
-    window.scrollTo(0, 0);
+    panel.scrollIntoView();
   });
   await verifyDashboardTextFloor(
     page,
@@ -159,7 +235,7 @@ async function verifyEmptyMaps({
   climate,
 }: VisualCase): Promise<void> {
   for (const tab of ["knowledge", "network"] as const) {
-    await clickSelector(page, `[data-dashboard-tab-link="${tab}"]`);
+    await clickSelector(page, `.brain-index a[href="#${tab}"]`);
     await evaluatePageWith(
       page,
       (section) => {
@@ -178,7 +254,7 @@ async function verifyEmptyMaps({
             (window.innerWidth <= 720 ? "260px" : "360px")
         )
           throw new Error("Empty map lost its full-width reading state");
-        window.scrollTo(0, 0);
+        panel.scrollIntoView();
       },
       tab,
     );
@@ -224,7 +300,7 @@ async function verifyDeclarativeNetwork({
       !getComputedStyle(frame).backgroundImage.includes("radial-gradient")
     )
       throw new Error("Declarative network lost its compiled projection frame");
-    window.scrollTo(0, 0);
+    document.getElementById("network")?.scrollIntoView();
   });
   await verifyMapMotion(page);
   await verifyDashboardTextFloor(

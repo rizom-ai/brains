@@ -9,6 +9,10 @@ import {
   WidgetEmptyState,
 } from "@rizom/brain-ui/internal";
 import proximityMapWidgetStyles from "./proximity-map-widget.css" with { type: "text" };
+import { AskNetwork } from "./ask-network";
+import askNetworkStyles from "./ask-network.css" with { type: "text" };
+export { askNetworkStyles };
+export { askNetworkScript } from "./ask-network-script";
 import {
   proximityCenterLabel,
   proximityMapDataSchema,
@@ -353,9 +357,9 @@ export function ProximityMap({
       },
     ];
   });
-  const pulseLayouts = layouts
-    .filter(({ node }) => node.status === "approved")
-    .slice(0, MAX_PULSES);
+  // Pending nodes take label space but are not connections.
+  const connected = layouts.filter(({ node }) => node.status === "approved");
+  const pulseLayouts = connected.slice(0, MAX_PULSES);
   const dense = activeNodes.length > LABEL_BUDGET;
   const siteLabels =
     surface === "site"
@@ -868,11 +872,9 @@ export function ProximityMap({
       {surface === "dashboard" && (
         <>
           <div className="proximity-hud proximity-hud-count" aria-hidden="true">
-            <div className="proximity-count-number">{activeNodes.length}</div>
+            <div className="proximity-count-number">{connected.length}</div>
             <div className="proximity-count-label">
-              {activeNodes.length === 1
-                ? "connected agent"
-                : "connected agents"}
+              {connected.length === 1 ? "connected agent" : "connected agents"}
             </div>
           </div>
 
@@ -968,7 +970,7 @@ export function AgentProximityWidget({ data }: { data: unknown }): JSX.Element {
     return <WidgetEmptyState>Nothing to show yet.</WidgetEmptyState>;
   return (
     <>
-      <ProximityMap data={parsed.data} />
+      <AskNetwork data={parsed.data} />
       <ProximityAgentList data={parsed.data} />
     </>
   );

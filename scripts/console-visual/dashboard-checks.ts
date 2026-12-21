@@ -11,9 +11,7 @@ export async function verifyMapMotion(page: Bun.WebView): Promise<void> {
   });
   try {
     await evaluatePage(page, () => {
-      const marks = document.querySelectorAll(
-        ".knowledge-weave,.knowledge-zone-contour,.knowledge-point,.proximity-spore,.proximity-center-halo,.proximity-node-glow",
-      );
+      const marks = document.querySelectorAll(".atlas-terrain path");
       if (marks.length < 5) throw Error("Missing animated map marks");
       for (const mark of marks)
         if (getComputedStyle(mark).animationName === "none")
@@ -26,7 +24,7 @@ export async function verifyMapMotion(page: Bun.WebView): Promise<void> {
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
         throw Error("Reduced-motion emulation failed");
       const marks = document.querySelectorAll(
-        ".knowledge-weave,.knowledge-zone-contour,.knowledge-point,.proximity-spore,.proximity-center-halo,.proximity-node-glow",
+        ".atlas-terrain path, .net-reply",
       );
       for (const mark of marks) {
         const style = getComputedStyle(mark);
@@ -37,9 +35,7 @@ export async function verifyMapMotion(page: Bun.WebView): Promise<void> {
         )
           throw Error("Reduced-motion map marks are animated or hidden");
       }
-      for (const path of document.querySelectorAll(
-        ".knowledge-weave,.knowledge-zone-contour",
-      ))
+      for (const path of document.querySelectorAll(".atlas-terrain path"))
         if (Number.parseFloat(getComputedStyle(path).strokeDashoffset) !== 0)
           throw Error("Reduced-motion contours did not finish drawing");
     });
@@ -52,38 +48,29 @@ export async function verifyMapMotion(page: Bun.WebView): Promise<void> {
 /** Elements and values the chrome checks hand to the checks after them. */
 interface DashboardChromeState {
   header?: Element;
-  frame?: HTMLElement;
-  overview?: HTMLElement;
   knowledge?: HTMLElement;
-  previousHash?: string;
   atlas?: HTMLElement;
   atlasSummary?: HTMLElement;
   firstTerritory?: HTMLButtonElement;
-  systemTab?: HTMLElement;
+  disclosure?: HTMLDetailsElement;
   systemPanel?: HTMLElement;
   checks?: HTMLTableElement;
 }
 
 /**
- * The compiled Dashboard chrome: climate, framing, panels, tabs, the
- * knowledge map, the network, and the System section. The checks run in one
- * evaluation, in order — later ones read the tab and map state earlier ones
- * leave — and the last restores Overview, the hash, and every scroll offset.
+ * Check the public portrait and chapters in reading order, then restore the
+ * opening view after exercising the map and health disclosure.
  */
 export async function verifyDashboardChrome(page: Bun.WebView): Promise<void> {
-  await waitForPage("Dashboard tabs initialized", () =>
-    evaluatePage(page, () =>
-      document.documentElement.classList.contains("dashboard-tabs-ready"),
-    ),
-  );
+  await evaluatePage(page, async () => {
+    await document.fonts.ready;
+  });
   await runPageChecks<DashboardChromeState>(page, [
     documentFoundation,
     headerDestinations,
-    frameGeometry,
-    panelInsets,
-    sectionHeadings,
+    portraitGeometry,
     climateToggle,
-    keyboardTabs,
+    chapterNavigation,
     knowledgeMapFraming,
     knowledgeMapSummary,
     territorySelection,
@@ -93,12 +80,13 @@ export async function verifyDashboardChrome(page: Bun.WebView): Promise<void> {
     networkVisualization,
     networkLegend,
     systemActivation,
+    panelInsets,
     systemPanelLayout,
     systemStatus,
     systemCheckMetadata,
     referenceFacts,
     runtimeMetadata,
-    homeKeyRestoresOverview,
+    restorePortrait,
   ]);
 }
 
@@ -147,59 +135,60 @@ function headerDestinations(state: DashboardChromeState): void {
   )
     throw new Error("Dashboard changed its guest or sign-in destinations");
   if (window.innerWidth <= 640) {
+    const menu = header.querySelector<HTMLDetailsElement>(".brain-menu");
+    if (!menu) throw new Error("Missing mobile index");
+    menu.open = true;
     for (const link of header.querySelectorAll("a"))
       if (link.getBoundingClientRect().height < 44)
         throw new Error("Public header lost a phone touch target");
-    const description = document.querySelector(".masthead p");
+    menu.open = false;
+    const description = document.querySelector(".brain-voice > p");
     if (!description || getComputedStyle(description).paddingBottom !== "0px")
       throw new Error("Phone masthead retained desktop description spacing");
   }
   state.header = header;
 }
 
-function frameGeometry(state: DashboardChromeState): void {
-  const frame = document.querySelector<HTMLElement>(".frame");
-  const canvas = document.querySelector(".canvas");
-  const sections = document.querySelector(".dashboard-tab-panels");
+function portraitGeometry(): void {
+  const intro = document.querySelector(".brain-intro");
+  const voice = document.querySelector(".brain-voice")?.getBoundingClientRect();
+  const art = document
+    .querySelector(".brain-branches")
+    ?.getBoundingClientRect();
+  const invite = document.querySelector(".brain-invite");
   const footer = document.querySelector(".colophon");
-  if (!frame || !canvas || !sections || !footer)
-    throw new Error("Missing shared Dashboard framing");
-  const phone = window.innerWidth <= 640;
-  const frameStyle = getComputedStyle(frame);
   if (
-    Math.abs(
-      frame.getBoundingClientRect().width -
-        // A phone runs the frame the full width, at Studio's 16px gutter.
-        (phone ? window.innerWidth : Math.min(1280, window.innerWidth * 0.96)),
-    ) > 1 ||
-    frameStyle.borderLeftWidth !== (phone ? "0px" : "1px") ||
-    getComputedStyle(canvas).paddingLeft !== (phone ? "16px" : "26px") ||
-    getComputedStyle(sections).gap !== (phone ? "24px" : "42px") ||
-    getComputedStyle(footer).marginTop !== "32px"
+    !intro ||
+    !voice ||
+    !art ||
+    !footer ||
+    invite?.getAttribute("href") !== "/ask"
   )
-    throw new Error("Compiled frame changed its responsive geometry");
-  if (phone) {
-    if (frameStyle.boxShadow !== "none")
-      throw new Error("Phone frame retained a desktop shadow");
-    for (const link of footer.querySelectorAll("a"))
-      if (link.getBoundingClientRect().height < 44)
-        throw new Error("Footer lost a phone touch target");
+    throw new Error("Missing identity, portrait, invitation or footer");
+  if (
+    (window.innerWidth <= 970
+      ? voice.bottom > art.top
+      : voice.right > art.left) ||
+    intro.scrollWidth > intro.clientWidth + 1
+  )
+    throw new Error("Portrait overlaps the identity or exceeds page bounds");
+  if (window.innerWidth <= 640) {
+    for (const link of document.querySelectorAll(
+      ".brain-intro a:not(.canopy-mark,.branch-samples a), .colophon a, .brain-branches button",
+    ))
+      if (
+        link.getClientRects().length &&
+        link.getBoundingClientRect().height < 44
+      )
+        throw new Error("Public link lost its phone touch target");
   }
-  if (!phone) {
-    const expectedShadowOffset =
-      document.documentElement.getAttribute("data-climate") === "paper"
-        ? "22px"
-        : "30px";
-    if (!frameStyle.boxShadow.includes(expectedShadowOffset))
-      throw new Error("Frame lost its climate shadow");
-  }
-  state.frame = frame;
 }
 
 function panelInsets(): void {
   const phone = window.innerWidth <= 640;
   const cards = [...document.querySelectorAll<HTMLElement>(".card")];
-  if (cards.length < 11) throw new Error("Missing public Dashboard panels");
+  if (cards.length !== 5 || cards.some((card) => !card.closest("#system")))
+    throw new Error("Only the five System panels should have card framing");
   for (const card of cards) {
     const style = getComputedStyle(card);
     const edgeAligned = card.classList.contains("system-health-card");
@@ -223,26 +212,6 @@ function panelInsets(): void {
   }
 }
 
-function sectionHeadings(state: DashboardChromeState): void {
-  const { frame } = state;
-  if (!frame) throw new Error("Missing shared Dashboard framing");
-  const sectionHead = document.querySelector("#knowledge > header");
-  const activeSection = frame.getAttribute("data-ui-tabs-active");
-  if (
-    !sectionHead ||
-    activeSection === null ||
-    getComputedStyle(sectionHead).display !== "none"
-  )
-    throw new Error("Enhanced sections retained duplicate headings");
-  frame.removeAttribute("data-ui-tabs-active");
-  try {
-    if (getComputedStyle(sectionHead).display === "none")
-      throw new Error("Unenhanced sections lost their native headings");
-  } finally {
-    frame.setAttribute("data-ui-tabs-active", activeSection);
-  }
-}
-
 function climateToggle(state: DashboardChromeState): void {
   const { header } = state;
   if (!header) throw new Error("Dashboard lost its home link");
@@ -259,43 +228,42 @@ function climateToggle(state: DashboardChromeState): void {
   }
 }
 
-function keyboardTabs(state: DashboardChromeState): void {
-  const overview = document.querySelector<HTMLElement>(
-    '[data-dashboard-tab-link="overview"]',
-  );
-  const knowledge = document.querySelector<HTMLElement>(
-    '[data-dashboard-tab-link="knowledge"]',
-  );
-  if (!overview || !knowledge)
-    throw new Error("Missing Dashboard section links");
-  state.overview = overview;
-  state.knowledge = knowledge;
-  state.previousHash = window.location.hash;
-  overview.focus();
-  overview.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
-  );
-  const overviewPanel = document.getElementById("overview");
+function chapterNavigation(state: DashboardChromeState): void {
+  for (const id of ["knowledge", "network", "connect"]) {
+    const link = document.querySelector<HTMLElement>(
+      `.brain-index a[href="#${id}"]`,
+    );
+    const heading = document.querySelector(`#${id} > h2`);
+    if (!link || !heading?.getBoundingClientRect().height)
+      throw new Error(`Missing visible ${id} chapter`);
+    link.focus();
+    if (document.activeElement !== link)
+      throw new Error(`Cannot focus ${id} link`);
+    if (id === "knowledge") state.knowledge = link;
+  }
+  const marks = [...document.querySelectorAll(".canopy-mark")];
+  const links = [
+    ...document.querySelectorAll(
+      "#topics .brain-results a,#skills .brain-results a,#peers .brain-results a",
+    ),
+  ];
   if (
-    document.activeElement !== knowledge ||
-    knowledge.getAttribute("aria-selected") !== "true" ||
-    window.location.hash !== "#knowledge" ||
-    document.getElementById("knowledge")?.hasAttribute("hidden") ||
-    !overviewPanel ||
-    getComputedStyle(overviewPanel).display !== "none"
+    links.length !== 12 ||
+    marks.length !== links.length ||
+    marks.some(
+      (mark, i) =>
+        mark.getAttribute("href") !== links[i]?.getAttribute("href") ||
+        mark.getAttribute("aria-label") !== links[i].textContent,
+    )
   )
     throw new Error(
-      "Dashboard keyboard tabs lost state, focus, or hash navigation",
+      "Canopy marks must match all seven topics, three skills and two approved peers",
     );
-  const selected = getComputedStyle(knowledge),
-    other = getComputedStyle(overview);
   if (
-    selected.borderBottomWidth !== "2px" ||
-    selected.borderBottomColor === other.borderBottomColor
+    document.querySelectorAll(".brain-branch").length !== 3 ||
+    document.querySelectorAll(".canopy-mark.featured").length !== 3
   )
-    throw new Error(
-      `Compiled tabs did not reflect selected ARIA state: ${selected.borderBottomWidth}, ${selected.borderBottomColor} / ${other.borderBottomColor}`,
-    );
+    throw new Error("Expected three branches with one featured record each");
 }
 
 function knowledgeMapFraming(state: DashboardChromeState): void {
@@ -309,37 +277,17 @@ function knowledgeMapFraming(state: DashboardChromeState): void {
   );
   if (!atlas || !atlasCanvas || !atlasGraphic || !atlasSummary)
     throw new Error("Missing shared map framing");
-  const phoneMap = window.innerWidth <= 720;
+  const box = atlasGraphic.getBoundingClientRect();
   if (
-    // On a tablet the index sits under the map, which keeps its size.
     getComputedStyle(atlas).gridTemplateColumns.split(" ").length !==
       (window.innerWidth <= 900 ? 1 : 2) ||
-    getComputedStyle(atlasGraphic).minHeight !==
-      (phoneMap ? "320px" : "480px") ||
-    Math.abs(
-      atlasGraphic.getBoundingClientRect().width / atlasCanvas.clientWidth -
-        (phoneMap ? 2 : 1),
-    ) > 0.01
-  )
-    throw new Error("Map framing lost its responsive projection geometry");
-  // On a phone the map pans, opening on its centre rather than cropped.
-  const pan = atlasCanvas.querySelector<HTMLElement>("[data-map-pan]");
-  if (
-    phoneMap &&
-    (!pan ||
-      Math.abs(pan.scrollLeft - (pan.scrollWidth - pan.clientWidth) / 2) > 2)
+    Math.abs(box.width - atlasCanvas.clientWidth) > 1 ||
+    Math.abs(box.height - (box.width * 480) / 820) > 1 ||
+    !atlasGraphic.querySelector(".atlas-terrain path[d]")
   )
     throw new Error(
-      `The knowledge map did not open on its centre: ${pan?.scrollLeft} of ${pan ? pan.scrollWidth - pan.clientWidth : "none"}`,
+      "The terrain must fit the entire knowledge projection, even on phones",
     );
-  const paperMap =
-    document.documentElement.getAttribute("data-climate") === "paper";
-  if (
-    !getComputedStyle(atlas).boxShadow.includes(
-      paperMap ? "90, 60, 20" : "0, 0, 0",
-    )
-  )
-    throw new Error("Map inset shadow lost its climate");
   state.atlas = atlas;
   state.atlasSummary = atlasSummary;
 }
@@ -347,7 +295,6 @@ function knowledgeMapFraming(state: DashboardChromeState): void {
 function knowledgeMapSummary(state: DashboardChromeState): void {
   const { atlasSummary } = state;
   if (!atlasSummary) throw new Error("Missing shared map framing");
-  const phoneMap = window.innerWidth <= 720;
   const values = atlasSummary.querySelectorAll("dd strong");
   const labels = atlasSummary.querySelectorAll("dt");
   if (
@@ -356,21 +303,16 @@ function knowledgeMapSummary(state: DashboardChromeState): void {
     labels.length !== 2 ||
     !values[0] ||
     !labels[0] ||
-    getComputedStyle(values[0]).fontSize !== (phoneMap ? "20px" : "23px") ||
-    getComputedStyle(labels[0]).fontSize !== "11px"
+    parseFloat(getComputedStyle(values[0]).fontSize) <=
+      parseFloat(getComputedStyle(labels[0]).fontSize)
   )
     throw new Error("Map summary lost its numeric hierarchy");
-  const mapStatus = atlasSummary.querySelector("p");
-  if (!mapStatus) throw new Error("Missing map summary status");
-  const originalStatusChildren = Array.from(mapStatus.childNodes);
   const originalValue = values[0].textContent;
   try {
-    mapStatus.textContent = "long-source-status".repeat(20);
     values[0].textContent = "1234567890".repeat(30);
     if (atlasSummary.scrollWidth > atlasSummary.clientWidth + 1)
       throw new Error("Long map summary data escaped its frame");
   } finally {
-    mapStatus.replaceChildren(...originalStatusChildren);
     values[0].textContent = originalValue;
   }
 }
@@ -415,24 +357,25 @@ function territorySelection(state: DashboardChromeState): void {
       secondTerritory.getAttribute("data-knowledge-zone-ref")
   )
     throw new Error("Map focus no longer traces its source territory");
-  const activeContours = activeZone.querySelectorAll(".knowledge-zone-contour");
-  const inactiveContours = atlas.querySelectorAll(
-    '.knowledge-zone[data-map-active="false"] .knowledge-zone-contour',
+  const ring = activeZone.querySelector(".knowledge-zone-ring");
+  const other = atlas.querySelector(
+    '[data-map-active="false"] .knowledge-zone-ring',
   );
+  const members = atlas.querySelectorAll("[data-in-topic]");
   if (
-    activeContours.length !== 3 ||
-    inactiveContours.length < 3 ||
-    Array.from(activeContours).some(
-      (path) =>
-        Number.parseFloat(getComputedStyle(path).strokeOpacity) !== 0.58,
-    ) ||
-    Array.from(inactiveContours).some(
-      (path, index) =>
-        getComputedStyle(path).strokeOpacity !==
-        ["0.23", "0.34", "0.22"][index % 3],
+    !ring ||
+    !other ||
+    getComputedStyle(ring).stroke === getComputedStyle(other).stroke ||
+    members.length !== 2 ||
+    [...members].some(
+      (m) =>
+        m.getAttribute("data-member-of") !==
+        activeZone.getAttribute("data-knowledge-zone"),
     )
   )
-    throw new Error("Region paint no longer follows explicit map selection");
+    throw new Error(
+      "The selected ring and its actual entries must light together",
+    );
   state.firstTerritory = firstTerritory;
 }
 
@@ -526,112 +469,85 @@ function leadingTerritoryRestored(state: DashboardChromeState): void {
 }
 
 function networkVisualization(): void {
-  const networkTab = document.querySelector<HTMLElement>(
-    '[data-ui-tab="network"]',
-  );
-  if (!networkTab) throw new Error("Missing Network section");
-  networkTab.click();
-  const field = document.querySelector(".proximity-field");
-  const plot = field?.querySelector(":scope > .proximity-pan > svg");
-  if (!field || !plot)
-    throw new Error("Missing registered proximity visualization");
-  const fieldWidth = field.getBoundingClientRect().width;
-  // A narrow card draws the map at the dashboard maps' phone scale and pans.
-  const narrow = fieldWidth <= 700;
-  const expectedPlotWidth = fieldWidth * (narrow ? 2 : 1);
-  if (Math.abs(plot.getBoundingClientRect().width - expectedPlotWidth) > 1)
-    throw new Error(
-      "Registered visualization lost its shared panel container query",
-    );
-  const pan = field.querySelector<HTMLElement>(":scope > .proximity-pan");
+  const art = document.querySelector(".net-art");
+  const marks = art?.querySelectorAll<HTMLButtonElement>(".net-mark");
   if (
-    narrow &&
-    pan &&
-    Math.abs(pan.scrollLeft - (pan.scrollWidth - pan.clientWidth) / 2) > 2
+    !art ||
+    marks?.length !== 2 ||
+    art.querySelectorAll(".net-strands").length !== marks.length ||
+    !art.querySelector(".net-origin")
   )
-    throw new Error(
-      `A narrow network map did not open on its centre: ${pan.scrollLeft} of ${pan.scrollWidth - pan.clientWidth}`,
-    );
+    throw new Error("Missing registered Ask network or etched routes");
+  const frame = art.getBoundingClientRect();
+  const labels = [...art.querySelectorAll(".net-name:not([hidden])")].map(
+    (el) => el.getBoundingClientRect(),
+  );
+  if (
+    labels.length !== marks.length ||
+    labels.some(
+      (a, i) =>
+        a.left < frame.left - 1 ||
+        a.right > frame.right + 1 ||
+        labels
+          .slice(i + 1)
+          .some(
+            (b) =>
+              a.left < b.right &&
+              a.right > b.left &&
+              a.top < b.bottom &&
+              a.bottom > b.top,
+          ),
+    )
+  )
+    throw new Error("Network names overlap or escape the map");
+  for (const mark of marks) {
+    mark.click();
+    if (
+      mark.getAttribute("aria-pressed") !== "true" ||
+      art.querySelector(".net-reply.is-hot")?.getAttribute("data-route") !==
+        mark.dataset["proximityNode"] ||
+      document.querySelector(".net-reading strong")?.textContent !==
+        mark.textContent ||
+      !document.querySelector('.net-reading a[href^="#peers-"]:not([hidden])')
+    )
+      throw new Error(
+        "Inspecting a Brain lost its route, name or public profile",
+      );
+    mark.click();
+  }
 }
 
-/**
- * The registered network map's key: each entry draws the map's own marks for
- * its category (same elements, paint, dash, opacity and size), hidden from
- * assistive technology, with its name as text.
- */
 function networkLegend(): void {
-  const items = document.querySelectorAll(
-    "#network .proximity-legend [data-proximity-legend]",
-  );
-  const map = document.querySelector("#network .proximity-pan > svg");
-  if (items.length === 0 || !map)
-    throw new Error("Missing registered network legend");
-  let compared = 0;
-  for (const item of items) {
-    const category = item.getAttribute("data-proximity-legend") ?? "";
-    const frame = item.querySelector(":scope > svg");
-    if (
-      frame?.getAttribute("aria-hidden") !== "true" ||
-      getComputedStyle(frame).width !== "18px" ||
-      item.textContent.trim() === ""
-    )
-      throw new Error(`Network legend entry ${category} lost its mark or name`);
-    const legendMarks = [
-      ...frame.querySelectorAll(`[data-proximity-mark="${category}"]`),
-    ];
-    if (legendMarks.length === 0)
-      throw new Error(`Network legend entry ${category} draws no mark`);
-    const drawn = [
-      ...map.querySelectorAll(`[data-proximity-mark="${category}"]`),
-    ].slice(0, legendMarks.length);
-    if (drawn.length === 0) continue;
-    for (const [index, legendMark] of legendMarks.entries()) {
-      const mark = drawn[index];
-      if (mark?.tagName !== legendMark.tagName)
-        throw new Error(
-          `Network legend mark for ${category} has another shape`,
-        );
-      const legendStyle = getComputedStyle(legendMark),
-        drawnStyle = getComputedStyle(mark);
-      for (const property of [
-        "fill",
-        "stroke",
-        "stroke-width",
-        "stroke-dasharray",
-        "stroke-opacity",
-        "opacity",
-        "filter",
-      ])
-        if (
-          legendStyle.getPropertyValue(property) !==
-          drawnStyle.getPropertyValue(property)
-        )
-          throw new Error(
-            `Network legend mark for ${category} differs from the map in ${property}`,
-          );
+  for (const node of document.querySelectorAll<HTMLElement>(".net-mark")) {
+    const key = document.querySelector(
+      `.net-key [data-kind="${node.dataset["kind"]}"]`,
+    );
+    const legend = key?.querySelector('i[aria-hidden="true"]');
+    const mark = node.querySelector("i");
+    if (!key?.textContent.trim() || !legend || !mark)
+      throw new Error("Missing network key");
+    for (const property of [
+      "width",
+      "height",
+      "border-radius",
+      "rotate",
+      "background-color",
+    ])
       if (
-        category !== "constellation" &&
-        legendMark.getAttribute("r") !== mark.getAttribute("r")
+        getComputedStyle(mark).getPropertyValue(property) !==
+        getComputedStyle(legend).getPropertyValue(property)
       )
-        throw new Error(`Network legend mark for ${category} has another size`);
-    }
-    compared++;
+        throw new Error("Network key differs from the drawing in " + property);
   }
-  if (compared < 3)
-    throw new Error("Network legend marks were not compared with the map's");
 }
 
 function systemActivation(state: DashboardChromeState): void {
-  const systemTab = document.querySelector<HTMLElement>(
-    '[data-ui-tab="system"]',
-  );
   const systemPanel = document.getElementById("system");
-  if (!systemTab || !systemPanel) throw new Error("Missing System section");
-  systemTab.click();
-  if (
-    systemPanel.hasAttribute("hidden") ||
-    systemTab.getAttribute("aria-selected") !== "true"
-  )
+  const disclosure = systemPanel?.closest("details");
+  if (!systemPanel || !disclosure || disclosure.open)
+    throw new Error("Expected a closed System disclosure");
+  disclosure.querySelector("summary")?.click();
+  if (!disclosure.hasAttribute("open"))
     throw new Error("System section did not activate");
   for (const card of systemPanel.querySelectorAll<HTMLElement>(".card")) {
     if (
@@ -640,7 +556,7 @@ function systemActivation(state: DashboardChromeState): void {
     )
       throw new Error("System panel content is hidden or overflowing");
   }
-  state.systemTab = systemTab;
+  state.disclosure = disclosure;
   state.systemPanel = systemPanel;
 }
 
@@ -797,41 +713,19 @@ function runtimeMetadata(state: DashboardChromeState): void {
     );
 }
 
-function homeKeyRestoresOverview(state: DashboardChromeState): void {
-  const { systemTab, overview, previousHash } = state;
-  if (!systemTab) throw new Error("Missing System section");
-  if (!overview || previousHash === undefined)
-    throw new Error("Missing Dashboard section links");
-  systemTab.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Home", bubbles: true }),
-  );
-  if (
-    document.activeElement !== overview ||
-    overview.getAttribute("aria-selected") !== "true"
-  )
-    throw new Error("Dashboard Home key did not restore Overview");
-  overview.blur();
-  for (
-    let node: HTMLElement | null = overview;
-    node;
-    node = node.parentElement
-  ) {
-    node.scrollTop = 0;
-    node.scrollLeft = 0;
-  }
-  window.history.replaceState(
-    null,
-    "",
-    window.location.pathname + window.location.search + previousHash,
-  );
+function restorePortrait(state: DashboardChromeState): void {
+  if (!state.disclosure) throw new Error("Missing System disclosure");
+  state.disclosure.open = false;
+  state.knowledge?.blur();
+  window.scrollTo(0, 0);
 }
 
 export async function verifyDashboardSummary(page: Bun.WebView): Promise<void> {
   const target = await evaluatePage(page, () => {
     const phone = window.innerWidth <= 640;
-    const paragraph = document.querySelector(".public-identity-card p");
+    const paragraph = document.querySelector(".brain-about p");
     const ledger = document.querySelector(
-      '.public-holdings-card [data-stats-presentation="ledger"]',
+      '.brain-holdings [data-stats-presentation="ledger"]',
     );
     const links = [
       ...document.querySelectorAll<HTMLAnchorElement>(
@@ -844,7 +738,7 @@ export async function verifyDashboardSummary(page: Bun.WebView): Promise<void> {
         "Overview lost its public copy, totals, or contact sources",
       );
     if (
-      getComputedStyle(paragraph).fontSize !== (phone ? "13px" : "14px") ||
+      getComputedStyle(paragraph).fontSize !== "16px" ||
       getComputedStyle(ledger).gridTemplateColumns.split(" ").length !==
         (phone ? 2 : 4)
     )
@@ -922,7 +816,7 @@ export async function verifyDashboardSummary(page: Bun.WebView): Promise<void> {
         const label = document.querySelector(
           ".public-contact-card li > a strong",
         );
-        const primary = document.querySelector(".public-header-ask");
+        const primary = document.querySelector(".brain-invite");
         return (
           !!label &&
           !!primary &&
@@ -936,7 +830,7 @@ export async function verifyDashboardSummary(page: Bun.WebView): Promise<void> {
       (href) => {
         const link = document.querySelector(".public-contact-card li > a");
         const label = link?.querySelector("strong");
-        const primary = document.querySelector(".public-header-ask");
+        const primary = document.querySelector(".brain-invite");
         if (
           !link ||
           !label ||
@@ -1157,8 +1051,14 @@ export async function verifyMapAccessibility(
         else {
           if (!summary.checkVisibility())
             found.push("the agent list is not visible");
-          if (items.length !== drawn)
-            found.push(`the agent list names ${items.length} of ${drawn}`);
+          // The Ask drawing leaves sightings and archived records in the list only.
+          const listed = panel.querySelector("[data-ask-network]")
+            ? [...items].filter(
+                (item) => !/(sighting|archived)/i.test(item.textContent),
+              ).length
+            : items.length;
+          if (listed !== drawn)
+            found.push(`the agent list names ${listed} of ${drawn}`);
           for (const item of items)
             if (!/approved|pending|archived|sighting/i.test(item.textContent))
               found.push(`"${item.textContent.trim()}" has no status`);
