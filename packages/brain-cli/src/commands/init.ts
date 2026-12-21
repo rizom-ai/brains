@@ -27,6 +27,10 @@ import {
   type DeployScriptName,
 } from "@brains/deploy-support";
 import { parseEnvSchema } from "@brains/deploy-support";
+import {
+  resolveBrainPackageName,
+  resolveHostDefaults,
+} from "@brains/app/instance-overrides";
 import { parseBrainYaml } from "../lib/brain-yaml";
 import {
   BITWARDEN_BOOTSTRAP_TOKEN_NAMES,
@@ -34,6 +38,7 @@ import {
   hasBitwardenPlugin,
 } from "../lib/env-schema";
 import { expandBrainRecipe, type BrainRecipeName } from "../lib/brain-recipes";
+import { canonicalBundles } from "../model/canonical-bundles";
 
 /**
  * Pinned versions written into scaffolded package.json files.
@@ -131,6 +136,37 @@ export function scaffold(dir: string, options: ScaffoldOptions): void {
     writeDeployWorkflow(dir, options.regen);
     writeSharedDeployScripts(dir, options.regen);
   }
+}
+
+/**
+ * Why `--deploy` cannot work for this brain, or undefined when it can.
+ *
+ * A deployed container is reached over HTTP: Kamal routes to it and waits
+ * for `/health/ready`. A brain whose bundles start no HTTP listener serves
+ * MCP over stdio and exits when stdin closes, so its container would restart
+ * forever. An existing `brain.yaml` decides; otherwise the recipe does. A
+ * brain package other than the canonical model decides its own listeners,
+ * which init cannot see.
+ */
+export function deployRefusal(
+  dir: string,
+  recipe: BrainRecipeName,
+): string | undefined {
+  const config = existsSync(join(dir, "brain.yaml"))
+    ? parseBrainYaml(dir)
+    : { brain: "brain", ...expandBrainRecipe(recipe) };
+  if (resolveBrainPackageName(config.brain) !== "@rizom/brain/model") {
+    return undefined;
+  }
+  if (resolveHostDefaults({ bundles: canonicalBundles }, config).httpEnabled) {
+    return undefined;
+  }
+  const bundles = (config.bundles ?? []).join(", ") || "none";
+  return [
+    `This brain cannot be deployed: its bundles (${bundles}) start no HTTP listener, so it serves MCP over stdio and exits as soon as stdin closes.`,
+    "In a container it would restart forever and never pass Kamal's /health/ready check.",
+    "To deploy, choose --recipe personal (or professional or team), or add the web bundle to brain.yaml. Run a headless brain locally, without --deploy.",
+  ].join("\n");
 }
 
 /**
