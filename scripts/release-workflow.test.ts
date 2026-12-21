@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { resolveReleaseWorkflowMode } from "@brains/build-tools";
 import { escapeRegExp } from "@brains/utils/string-utils";
 import { parseYamlDocument } from "@brains/utils/yaml";
 import { z } from "@brains/utils/zod";
@@ -272,6 +273,55 @@ describe("packed and publication gates", () => {
     expect(step).toContain("bun scripts/verify-published-core.ts");
     expect(step).not.toContain("continue-on-error");
     expect(step).not.toContain("if:");
+  });
+});
+
+describe("a prerelease exit releases only the nominated candidate", () => {
+  const verification = "Verify the stable payload is the nominated candidate";
+
+  test.each([
+    [
+      "release.yml",
+      "steps.release_mode.outputs.mode != 'standard'",
+      "Detect release mode",
+      ["Version core packages or coordinated stable plan", "Publish to npm"],
+    ],
+    [
+      "site-release.yml",
+      "needs.classify.outputs.mode == 'stable-version'",
+      "Verify release revision is on main",
+      ["Publish site and theme packages to npm"],
+    ],
+  ])(
+    "%s verifies it on exit runs only, before it versions or publishes",
+    (fileName, condition, after, before) => {
+      const workflow = readWorkflow(fileName);
+      const step = parseWorkflow(fileName).jobs["release"]?.steps.find(
+        ({ name }) => name === verification,
+      );
+      expect(step).toMatchObject({
+        if: condition,
+        run: "bun scripts/verify-stable-candidate.ts",
+      });
+      expect(step).not.toHaveProperty("continue-on-error");
+      const at = workflow.indexOf(`- name: ${verification}`);
+      expect(at).toBeGreaterThan(workflow.indexOf(`- name: ${after}`));
+      before.forEach((later) =>
+        expect(at).toBeLessThan(workflow.indexOf(`- name: ${later}`)),
+      );
+    },
+  );
+
+  // The condition skips the step for every mode but an exit: an alpha
+  // release in prerelease mode, and a stable patch once pre.json is gone.
+  test.each([
+    ["an alpha release", "pre", "pre", "standard"],
+    ["the first alpha release", "pre", undefined, "standard"],
+    ["a stable patch release", undefined, undefined, "standard"],
+    ["the exit state", "exit", "pre", "stable-exit"],
+    ["the stable version commit", undefined, "exit", "stable-version"],
+  ])("%s runs in %s mode", (_label, current, previous, mode) => {
+    expect<string>(resolveReleaseWorkflowMode(current, previous)).toBe(mode);
   });
 });
 

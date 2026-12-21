@@ -1,34 +1,40 @@
 #!/usr/bin/env bun
 /**
- * Fails unless the release commit is the nominated alpha's source plus only
- * what the prerelease exit writes; see verifyStableCandidate.
+ * Fails unless a prerelease exit releases exactly the nominated alphas'
+ * source plus what the exit writes; see verifyStableCandidate. The
+ * nomination is `.changeset/stable-candidate.json` in the exit state.
  *
- * Usage: bun scripts/verify-stable-candidate.ts <nominated alpha version | commit> [<release commit>]
+ * Usage: bun scripts/verify-stable-candidate.ts [<release commit>]
  *
- * The release commit defaults to HEAD. Needs the full history (the candidate
- * commit must be in this clone) and, for a version, read access to npm.
+ * The release commit defaults to HEAD: the exit-state commit itself, or the
+ * stable version commit that follows it. Run from that checkout, with the
+ * full history and read access to npm.
  */
+import { relative } from "node:path";
+import { packageMatchesReleaseLane } from "@brains/build-tools";
 import { getErrorMessage } from "@brains/utils/error";
+import { getPackages } from "@manypkg/get-packages";
 import {
+  siteLaneScope,
   verifyStableCandidate,
   type RegistryGitHead,
 } from "./lib/stable-candidate";
 import { gitIn } from "./lib/version-commit";
 
-const [nominated, release = "HEAD", ...rest] = process.argv.slice(2);
-if (nominated === undefined || rest.length > 0) {
+const [release = "HEAD", ...rest] = process.argv.slice(2);
+if (rest.length > 0) {
   console.error(
-    "Usage: bun scripts/verify-stable-candidate.ts <nominated alpha version | commit> [<release commit>]",
+    "Usage: bun scripts/verify-stable-candidate.ts [<release commit>]",
   );
   process.exit(2);
 }
 
 /** npm answers E404 for a version it never published. */
-const registryGitHead: RegistryGitHead = async (version) => {
-  const child = Bun.spawn(
-    ["npm", "view", `@rizom/brain@${version}`, "gitHead"],
-    { stdout: "pipe", stderr: "pipe" },
-  );
+const registryGitHead: RegistryGitHead = async (name, version) => {
+  const child = Bun.spawn(["npm", "view", `${name}@${version}`, "gitHead"], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   const [exitCode, stdout, stderr] = await Promise.all([
     child.exited,
     new Response(child.stdout).text(),
@@ -36,23 +42,44 @@ const registryGitHead: RegistryGitHead = async (version) => {
   ]);
   if (exitCode !== 0) {
     if (`${stdout}${stderr}`.includes("E404")) return undefined;
-    throw new Error(
-      `npm view @rizom/brain@${version} failed: ${stderr.trim()}`,
-    );
+    throw new Error(`npm view ${name}@${version} failed: ${stderr.trim()}`);
   }
   const gitHead = stdout.trim();
   return gitHead === "" ? undefined : gitHead;
 };
 
+const rootDir = process.cwd();
+const { packages } = await getPackages(rootDir);
+const siteScope = siteLaneScope(
+  packages.map(({ packageJson, dir }) => ({
+    name: packageJson.name,
+    dir: relative(rootDir, dir).split("\\").join("/"),
+    dependencies: [
+      ...Object.keys(packageJson.dependencies ?? {}),
+      ...Object.keys(packageJson.devDependencies ?? {}),
+    ],
+  })),
+  packages
+    .filter(
+      ({ packageJson }) =>
+        packageJson.private !== true &&
+        packageMatchesReleaseLane(packageJson.name, "site"),
+    )
+    .map(({ packageJson }) => packageJson.name),
+);
+
 try {
   const verified = await verifyStableCandidate({
-    git: gitIn(process.cwd()),
-    nominated,
+    git: gitIn(rootDir),
     release,
     registryGitHead,
+    siteScope,
   });
+  const pair = Object.entries(verified.nomination)
+    .map(([name, { version }]) => `${name}@${version}`)
+    .join(" and ");
   console.log(
-    `${verified.release} is the nominated candidate ${verified.candidate} plus the prerelease exit.`,
+    `${verified.release} releases the nominated ${pair}, plus the prerelease exit.`,
   );
 } catch (error) {
   console.error(

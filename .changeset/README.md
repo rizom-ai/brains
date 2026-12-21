@@ -47,20 +47,45 @@ Its one version commit covers both lanes, and each release workflow still
 publishes only its own packages. Do not run raw `changeset version` or bypass
 the lane-scoped publish commands.
 
-The stable release must be the nominated alpha's source and nothing else.
-Before the commit that carries the exit state lands, check it against the
-nominated `@rizom/brain` alpha (or that alpha's version commit):
+The stable release must be the nominated pair's source and nothing else. The
+commit that sets `.changeset/pre.json` to exit mode also adds
+`.changeset/stable-candidate.json`, naming the nominated alphas and the
+version commits npm records for them:
 
-```sh
-bun scripts/verify-stable-candidate.ts 0.2.0-alpha.<N> <exit commit>
+```json
+{
+  "@rizom/brain": {
+    "version": "0.2.0-alpha.<N>",
+    "commit": "<40-character id>"
+  },
+  "@rizom/site": { "version": "0.2.0-alpha.<M>", "commit": "<40-character id>" }
+}
 ```
 
-It resolves the alpha to the commit npm records as its source and fails,
-listing every path, unless the two trees differ only in what the exit writes:
-package versions and the internal pins between them, changelogs, the
-prerelease state and the changesets it consumes, and the nomination record in
-`docs/public-release/evidence/`. Any other change since the nomination needs a
-new alpha and a new nomination. The release workflows do not run this check.
+Take each commit from `npm view @rizom/brain@0.2.0-alpha.<N> gitHead` (and the
+same for `@rizom/site`). Then check the exit commit before it lands:
+
+```sh
+bun scripts/verify-stable-candidate.ts <exit commit>
+```
+
+Core Release runs the same check before it versions an exit, and Site Release
+runs it before it publishes the stable site. Ordinary alpha releases skip it.
+It fails closed, listing every path, when:
+
+- the file is missing or invalid;
+- npm records another commit, or none, for a nominated version;
+- the exit state declares a later alpha than the one nominated; or
+- the release differs from the Brain alpha anywhere, or from the Site alpha in
+  what the site lane builds from (its packages, the workspace packages they
+  bundle, and the root files), beyond what the exit writes: package versions
+  and the internal pins between them, changelogs, the prerelease state, the
+  changesets and the nomination file it consumes, and the nomination record in
+  `docs/public-release/evidence/`.
+
+Any other change since the nomination needs new alphas and a new nomination.
+The stable version commit removes `stable-candidate.json` with `pre.json`, so
+later stable releases neither need nor read it.
 
 Freeze merges to `main` from the commit that carries the exit state until the
 stable `@rizom/brain` (0.2.0) is on npm. The release recovers when a commit

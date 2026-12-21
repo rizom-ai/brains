@@ -159,6 +159,14 @@ jobs:
           fi
           echo "brain_candidate_version=$candidate" >> "$GITHUB_OUTPUT"
 
+      # A prerelease exit releases only the nominated alphas' source. The
+      # reviewed exit state names them in .changeset/stable-candidate.json, and
+      # this fails closed before anything is versioned or published. Ordinary
+      # alpha and later stable releases run in standard mode and skip it.
+      - name: Verify the stable payload is the nominated candidate
+        if: steps.release_mode.outputs.mode != 'standard'
+        run: bun scripts/verify-stable-candidate.ts
+
       - name: Validate release queues
         run: bun run changeset:check
 

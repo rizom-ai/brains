@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { getErrorMessage } from "@brains/utils/error";
 import {
   BRAIN_MANIFEST,
+  NOMINATION_FILE,
+  SITE_MANIFEST,
+  siteLaneScope,
   verifyStableCandidate,
+  type Nomination,
   type RegistryGitHead,
 } from "./stable-candidate";
 import { gitIn } from "./version-commit";
@@ -21,12 +25,24 @@ const env = {
   GIT_COMMITTER_EMAIL: "release@test.invalid",
 };
 
-const alpha = "0.2.0-alpha.7";
+const brainAlpha = "0.2.0-alpha.7";
 const siteAlpha = "0.2.0-alpha.3";
 
+/** The site lane bundles shared/engine; packages/core-only is not its input. */
+const siteScope = siteLaneScope(
+  [
+    { name: "@rizom/site", dir: "packages/site", dependencies: ["@x/engine"] },
+    { name: "@x/engine", dir: "shared/engine", dependencies: [] },
+    { name: "@x/core-only", dir: "packages/core-only", dependencies: [] },
+  ],
+  ["@rizom/site"],
+);
+
 let repo: string;
-/** The nominated alpha's version commit. */
-let candidate: string;
+/** The nominated Site alpha's version commit. */
+let siteCommit: string;
+/** The nominated Brain alpha's version commit, after the Site alpha. */
+let brainCommit: string;
 
 async function git(...args: string[]): Promise<string> {
   const result = await gitIn(repo, env)(args);
@@ -45,34 +61,43 @@ async function commit(message: string): Promise<string> {
   return git("rev-parse", "HEAD");
 }
 
-function manifest(fields: Record<string, unknown>): string {
+function json(fields: unknown): string {
   return `${JSON.stringify(fields, null, 2)}\n`;
 }
 
 async function writeVersions(brain: string, site: string): Promise<void> {
   await write(
     BRAIN_MANIFEST,
-    manifest({
+    json({
       name: "@rizom/brain",
       version: brain,
       dependencies: { zod: "^4.0.0" },
       peerDependencies: { "@rizom/site": site },
     }),
   );
-  await write(
-    "packages/site/package.json",
-    manifest({ name: "@rizom/site", version: site }),
-  );
+  await write(SITE_MANIFEST, json({ name: "@rizom/site", version: site }));
 }
 
-/** The prerelease exit: the reviewed exit state, then the version commit. */
-async function exitPrerelease(): Promise<string> {
+function nomination(): Nomination {
+  return {
+    "@rizom/brain": { version: brainAlpha, commit: brainCommit },
+    "@rizom/site": { version: siteAlpha, commit: siteCommit },
+  };
+}
+
+/** The reviewed exit state: pre.json in exit mode and the nomination. */
+async function exitState(nominated: unknown = nomination()): Promise<string> {
   await write(".changeset/pre.json", '{ "mode": "exit" }\n');
+  if (nominated !== null) await write(NOMINATION_FILE, json(nominated));
   await write(
     "docs/public-release/evidence/AUTHORING_0.2.md",
-    `Nominated ${alpha}.\n`,
+    `Nominated ${brainAlpha}.\n`,
   );
-  await commit("chore: exit prerelease");
+  return commit("chore: exit prerelease");
+}
+
+/** The stable version commit Core Release writes on the exit state. */
+async function versionCommit(): Promise<string> {
   await writeVersions("0.2.0", "0.2.0");
   await write(
     "packages/brain-cli/CHANGELOG.md",
@@ -81,26 +106,31 @@ async function exitPrerelease(): Promise<string> {
   await rm(join(repo, ".changeset/pre.json"));
   await rm(join(repo, ".changeset/pre"), { recursive: true });
   await rm(join(repo, ".changeset/core--late.md"));
+  await rm(join(repo, ".changeset/core--pending.md"), { force: true });
+  await rm(join(repo, NOMINATION_FILE), { force: true });
   return commit("chore(release): version packages");
 }
 
-const registry =
-  (versions: Record<string, string>): RegistryGitHead =>
-  async (version) =>
-    versions[version];
+function registry(
+  sources: Record<string, string> = {
+    [`@rizom/brain@${brainAlpha}`]: brainCommit,
+    [`@rizom/site@${siteAlpha}`]: siteCommit,
+  },
+): RegistryGitHead {
+  return async (name, version) => sources[`${name}@${version}`];
+}
 
 function verify(
   release: string,
-  nominated: string = candidate,
-  registryGitHead: RegistryGitHead = registry({ [alpha]: candidate }),
+  registryGitHead: RegistryGitHead = registry(),
 ): Promise<string> {
   return verifyStableCandidate({
     git: gitIn(repo, env),
-    nominated,
     release,
     registryGitHead,
+    siteScope,
   }).then(
-    ({ candidate: verified }) => `verified ${verified}`,
+    ({ exitState: carried }) => `verified from ${carried}`,
     (error: unknown) => getErrorMessage(error),
   );
 }
@@ -108,14 +138,19 @@ function verify(
 beforeEach(async () => {
   repo = await mkdtemp(join(tmpdir(), "stable-candidate-"));
   await git("init", "--quiet", "--initial-branch=main");
-  await writeVersions(alpha, siteAlpha);
-  await write("packages/brain-cli/src/index.ts", "export const a = 1;\n");
+  await writeVersions("0.2.0-alpha.6", siteAlpha);
+  await write("shared/engine/src.ts", "export const engine = 1;\n");
+  await write("packages/core-only/src.ts", "export const core = 1;\n");
   await write("packages/brain-cli/CHANGELOG.md", "# @rizom/brain\n");
   await write(".changeset/pre.json", '{ "mode": "pre" }\n');
   await write(".changeset/pre/early.md", "---\n---\n\nEarly.\n");
   await write(".changeset/README.md", "# Changesets\n");
   await write("README.md", "# Repository\n");
-  candidate = await commit("chore(release): version packages");
+  siteCommit = await commit("chore(release): version site and theme packages");
+  // A core change after the Site alpha, released as the Brain alpha.
+  await write("packages/core-only/src.ts", "export const core = 2;\n");
+  await writeVersions(brainAlpha, siteAlpha);
+  brainCommit = await commit("chore(release): version packages");
   // A changeset that lands with no code after the nomination; the exit
   // consumes it.
   await write(".changeset/core--late.md", "---\n---\n\nLate.\n");
@@ -127,85 +162,178 @@ afterEach(async () => {
 });
 
 describe("verifyStableCandidate", () => {
-  test("accepts the candidate's source plus what the exit writes", async () => {
-    const release = await exitPrerelease();
+  test("accepts the exit state and its stable version commit", async () => {
+    const carried = await exitState();
+    const release = await versionCommit();
 
-    expect(await verify(release)).toBe(`verified ${candidate}`);
+    expect(await verify(carried)).toBe(`verified from ${carried}`);
+    expect(await verify(release)).toBe(`verified from ${carried}`);
   });
 
-  test("resolves the nominated alpha version to the commit npm records", async () => {
-    const release = await exitPrerelease();
+  test("is no check for an ordinary alpha or a later stable release", async () => {
+    const alpha = await git("rev-parse", "HEAD");
+    expect(await verify(alpha)).toBe(
+      `${alpha} is not a prerelease exit: neither it nor its parent carries .changeset/pre.json in exit mode.`,
+    );
 
-    expect(await verify(release, alpha)).toBe(`verified ${candidate}`);
+    await exitState();
+    await versionCommit();
+    await write("packages/core-only/src.ts", "export const core = 3;\n");
+    const patch = await commit("fix: after 0.2.0");
+    expect(await verify(patch)).toContain(`${patch} is not a prerelease exit`);
   });
 
-  test("lists every path that changed after the candidate", async () => {
-    await write("packages/brain-cli/src/index.ts", "export const a = 2;\n");
-    await write("packages/brain-cli/src/added.ts", "export const b = 1;\n");
+  test("refuses an exit state without a nomination", async () => {
+    const carried = await exitState(null);
+
+    expect(await verify(carried)).toBe(
+      `The exit state ${carried} carries no ${NOMINATION_FILE}; commit the nominated alphas with it.`,
+    );
+  });
+
+  test("refuses a nomination its schema rejects", async () => {
+    const carried = await exitState({
+      "@rizom/brain": { version: brainAlpha, commit: "HEAD" },
+    });
+
+    const refusal = await verify(carried);
+    expect(refusal).toContain(`${NOMINATION_FILE} at ${carried} is invalid`);
+    expect(refusal).toContain("must be a full 40-character commit id");
+    expect(refusal).toContain("@rizom/site");
+  });
+
+  test("refuses a nominated version npm records no source for", async () => {
+    const carried = await exitState();
+
+    expect(
+      await verify(
+        carried,
+        registry({ [`@rizom/brain@${brainAlpha}`]: brainCommit }),
+      ),
+    ).toBe(`npm records no source commit for @rizom/site@${siteAlpha}.`);
+  });
+
+  test("refuses a nominated commit npm does not record for that version", async () => {
+    const carried = await exitState();
+
+    expect(
+      await verify(
+        carried,
+        registry({ [`@rizom/brain@${brainAlpha}`]: siteCommit }),
+      ),
+    ).toBe(
+      `npm records @rizom/brain@${brainAlpha} as published from ${siteCommit}, not the nominated ${brainCommit}.`,
+    );
+  });
+
+  test("refuses an exit state that declares a later alpha", async () => {
+    await writeVersions("0.2.0-alpha.8", siteAlpha);
+    await commit("chore(release): version packages");
+    const carried = await exitState();
+
+    expect(await verify(carried)).toBe(
+      `The exit state ${carried} declares @rizom/brain@0.2.0-alpha.8, not the nominated ${brainAlpha}. Nominate the alpha it declares.`,
+    );
+  });
+
+  test("lists every path that changed after the Brain alpha", async () => {
+    await write("packages/core-only/src.ts", "export const core = 4;\n");
+    await write("packages/core-only/added.ts", "export const b = 1;\n");
     await rm(join(repo, "README.md"));
     await write(".changeset/core--pending.md", "---\n---\n\nPending.\n");
     await commit("feat: after the nomination");
-    const release = await exitPrerelease();
+    await exitState();
+    const release = await versionCommit();
 
     expect(await verify(release)).toBe(
-      `${release} differs from the nominated candidate ${candidate} beyond what the prerelease exit writes:\n` +
+      `${release} differs from the nominated @rizom/brain@${brainAlpha} (${brainCommit}) beyond what the prerelease exit writes:\n` +
         [
-          "- A .changeset/core--pending.md",
           "- D README.md",
-          "- A packages/brain-cli/src/added.ts",
-          "- M packages/brain-cli/src/index.ts",
+          "- A packages/core-only/added.ts",
+          "- M packages/core-only/src.ts",
         ].join("\n"),
     );
   });
 
   test("refuses a manifest change beyond versions and internal pins", async () => {
-    const release = await exitPrerelease();
+    await exitState();
+    await versionCommit();
     await write(
       BRAIN_MANIFEST,
-      manifest({
+      json({
         name: "@rizom/brain",
         version: "0.2.0",
         dependencies: { zod: "^4.1.0" },
         peerDependencies: { "@rizom/site": "0.2.0" },
       }),
     );
-    const edited = await commit("fix: a dependency after the exit");
+    await git("add", "-A");
+    await git("commit", "--quiet", "--amend", "--no-edit");
+    const release = await git("rev-parse", "HEAD");
 
-    expect(await verify(edited)).toContain(`\n- M ${BRAIN_MANIFEST}`);
-    expect(await verify(release)).toBe(`verified ${candidate}`);
+    expect(await verify(release)).toContain(`\n- M ${BRAIN_MANIFEST}`);
   });
 
-  test("refuses a nominated version npm records no source for", async () => {
-    const release = await exitPrerelease();
+  test("refuses a change to what the site lane bundles after the Site alpha", async () => {
+    // Rewrite history so the Brain alpha carries an engine change that no
+    // Site alpha released.
+    await git("reset", "--quiet", "--hard", siteCommit);
+    await write("shared/engine/src.ts", "export const engine = 2;\n");
+    await writeVersions(brainAlpha, siteAlpha);
+    brainCommit = await commit("chore(release): version packages");
+    await write(".changeset/core--late.md", "---\n---\n\nLate.\n");
+    await commit("docs: a late changeset");
+    await exitState();
+    const release = await versionCommit();
 
-    expect(await verify(release, alpha, registry({}))).toBe(
-      `npm records no source commit for @rizom/brain@${alpha}.`,
+    expect(await verify(release)).toBe(
+      `${release} differs from the nominated @rizom/site@${siteAlpha} (${siteCommit}) beyond what the prerelease exit writes:\n- M shared/engine/src.ts`,
     );
   });
 
-  test("refuses a gitHead that declares another version", async () => {
-    const release = await exitPrerelease();
-    const other = "0.2.0-alpha.6";
-
-    expect(await verify(release, other, registry({ [other]: candidate }))).toBe(
-      `@rizom/brain@${other} names ${candidate} as its source, but that commit declares ${alpha} version.`,
-    );
-  });
-
-  test("refuses a release that does not descend from the candidate", async () => {
+  test("refuses a release that does not descend from the nominated alphas", async () => {
+    const nominated = nomination();
     await git("checkout", "--quiet", "--orphan", "unrelated");
-    const unrelated = await commit("unrelated history");
+    await writeVersions(brainAlpha, siteAlpha);
+    const carried = await exitState(nominated);
 
-    expect(await verify(unrelated)).toBe(
-      `${unrelated} does not descend from the nominated candidate ${candidate}.`,
+    expect(await verify(carried)).toBe(
+      `${carried} does not descend from the nominated @rizom/brain@${brainAlpha} (${brainCommit}).`,
     );
   });
+});
 
-  test("refuses a nomination that is neither an alpha nor a commit", async () => {
-    const release = await exitPrerelease();
-
-    expect(await verify(release, "latest")).toContain(
-      "must be an @rizom/brain alpha version",
+describe("siteLaneScope", () => {
+  test("covers the lane, what it bundles transitively, and root files, but not peers", () => {
+    const scope = siteLaneScope(
+      [
+        {
+          name: "@rizom/site",
+          dir: "packages/site",
+          dependencies: ["@x/engine"],
+        },
+        { name: "@x/engine", dir: "shared/engine", dependencies: ["@x/util"] },
+        { name: "@x/util", dir: "shared/util", dependencies: ["zod"] },
+        { name: "@rizom/brain", dir: "packages/brain-cli", dependencies: [] },
+      ],
+      ["@rizom/site"],
     );
+
+    expect(
+      [
+        "packages/site/src/index.ts",
+        "shared/engine/src.ts",
+        "shared/util/src.ts",
+        "bun.lock",
+        "packages/brain-cli/src/index.ts",
+        "packages/site-extra/src.ts",
+        "docs/guide.md",
+      ].filter(scope),
+    ).toEqual([
+      "packages/site/src/index.ts",
+      "shared/engine/src.ts",
+      "shared/util/src.ts",
+      "bun.lock",
+    ]);
   });
 });

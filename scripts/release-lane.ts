@@ -28,6 +28,7 @@ import {
 } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { NOMINATION_FILE } from "./lib/stable-candidate";
 
 const repositoryRoot = process.cwd();
 const changesetDir = join(repositoryRoot, ".changeset");
@@ -147,6 +148,9 @@ async function versionLane(lane: ReleaseLane): Promise<void> {
     await rmdir(join(changesetDir, "pre")).catch((error: unknown) => {
       if (!isNotFoundError(error)) throw error;
     });
+    // The nomination belongs to this exit, which its version commit ends:
+    // consumed like pre.json, so no later release reads a stale one.
+    await rm(join(repositoryRoot, NOMINATION_FILE), { force: true });
     return;
   }
 

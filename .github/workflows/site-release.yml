@@ -172,6 +172,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+      # Core Release checked the exit state before versioning it; the site
+      # lane checks the version commit it publishes against the same
+      # nomination. Standard site releases skip it.
+      - name: Verify the stable payload is the nominated candidate
+        if: needs.classify.outputs.mode == 'stable-version'
+        run: bun scripts/verify-stable-candidate.ts
+
       - name: Validate release queues
         run: bun run changeset:check
 
