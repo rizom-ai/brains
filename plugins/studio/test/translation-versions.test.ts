@@ -344,6 +344,8 @@ describe("an entry's language versions in Studio", () => {
     const cleared = await saveVersion(context, {
       language: "zh-TW",
       texts: {},
+      baseContentHash: (await storedVersion(context.shell, "zh-TW"))
+        ?.contentHash,
     });
     expect(await cleared.json()).toMatchObject({ deleted: true });
     expect(await storedVersion(context.shell, "zh-TW")).toBeNull();
@@ -372,6 +374,25 @@ describe("an entry's language versions in Studio", () => {
       baseContentHash: "a-version-long-gone",
     });
     expect(response.status).toBe(409);
+    expect(textsOf(await storedVersion(context.shell, "zh-TW"))).toEqual({
+      title: "品牌測驗",
+    });
+  });
+
+  it("refuses to clear a version changed since it was opened", async () => {
+    const context = await setup();
+    const response = await saveVersion(context, {
+      language: "zh-TW",
+      texts: {},
+      baseContentHash: "a-version-long-gone",
+    });
+    expect(response.status).toBe(409);
+    // One written after the entry was opened was never seen either.
+    const unseen = await saveVersion(context, {
+      language: "zh-TW",
+      texts: {},
+    });
+    expect(unseen.status).toBe(409);
     expect(textsOf(await storedVersion(context.shell, "zh-TW"))).toEqual({
       title: "品牌測驗",
     });

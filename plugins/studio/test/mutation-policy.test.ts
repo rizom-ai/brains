@@ -785,6 +785,7 @@ describe("Studio entity mutation policy", () => {
         "DELETE",
         {
           confirmed: true,
+          baseContentHash: "shared-draft-hash",
         },
       ),
     );
@@ -864,6 +865,7 @@ describe("Studio entity mutation policy", () => {
         "DELETE",
         {
           confirmed: true,
+          baseContentHash: "shared-draft-hash",
         },
       ),
     );
@@ -871,7 +873,7 @@ describe("Studio entity mutation policy", () => {
       mutationRequest(
         "/studio/api/entities?type=never-note&id=never-note",
         "DELETE",
-        { confirmed: true },
+        { confirmed: true, baseContentHash: "never-note-hash" },
       ),
     );
 

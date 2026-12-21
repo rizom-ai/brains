@@ -258,7 +258,7 @@ describe("editorWorkflowReducer", () => {
 
     const failed = editorWorkflowReducer(requested, {
       type: "deleteFailed",
-      message: "Delete unavailable",
+      save: { kind: "error", message: "Delete unavailable" },
     });
     expect(failed.deleteOpen).toBe(false);
     expect(failed.save).toEqual({
