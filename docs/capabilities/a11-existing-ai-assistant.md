@@ -12,5 +12,5 @@ packages:
 bundles: [core, web]
 docs: [docs/interface-setup]
 maturity: Production
-checkedAt: 0.2.0-alpha.1129 # Dashboard navigation and the Appearance label do not change MCP access or connection instructions.
+checkedAt: 0.2.0-alpha.1130 # Drafts are not MCP context. Dashboard navigation and the Appearance label do not change MCP access or connection instructions.
 ---

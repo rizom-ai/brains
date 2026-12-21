@@ -11,5 +11,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Pilot
-checkedAt: 0.2.0-alpha.1129 # Follow a word reads public records, not Studio Memory.
+checkedAt: 0.2.0-alpha.1130 # Private drafts are not team memories. Follow a word reads public records, not Studio Memory.
 ---

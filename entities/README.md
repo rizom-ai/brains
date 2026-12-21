@@ -48,6 +48,7 @@ There is no event-owned projection job or manual derive/rebuild tool. Command-ow
 | faq                 | `faq`                                |            | Draft Q&A captured from chats at the turn's visibility   |
 | image               | `image`                              |            | AI image generation                                      |
 | link                | `link`                               |            | Web links with AI-powered content extraction             |
+| method              | `method`                             |            | Versioned instructions with ordered steps in Markdown    |
 | note                | `note`                               |            | Personal notes with markdown-first workflow              |
 | refined-note        | `refined-note`                       |            | Worked-out notes written from notes, which they replace  |
 | portfolio           | `project`                            |            | Portfolio projects with structured case studies          |

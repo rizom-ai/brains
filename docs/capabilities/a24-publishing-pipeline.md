@@ -12,5 +12,5 @@ bundles: [publishing, web]
 docs: [docs/studio]
 maturity: Shipped
 note: scheduled publication verified locally; external delivery and retries tested with simulated providers
-checkedAt: 0.2.0-alpha.1131 # The overview reads published work without changing publication or scheduling.
+checkedAt: 0.2.0-alpha.1131 # Canvas sync cannot publish. The overview reads published work without changing publication or scheduling.
 ---
