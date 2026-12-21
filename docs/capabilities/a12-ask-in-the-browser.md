@@ -11,5 +11,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Production
-checkedAt: 0.2.0-alpha.1131 # Ask labels profile links separately from peer bylines; admission and session checks are unchanged. Agent card review: Studio keeps read-only fields on save.
+checkedAt: 0.2.0-alpha.1131 # Ask distinguishes profile links from peer bylines. Dashboard Ask still delegates admission and sessions to Web Chat. Agent card review: read-only fields keep their stored value on save.
 ---

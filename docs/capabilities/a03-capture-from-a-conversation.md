@@ -17,5 +17,5 @@ maturity:
     tag: Production
   - part: several people, with a who-added-what record
     tag: Pilot
-checkedAt: 0.2.0-alpha.1131 # Agent card review: Studio keeps read-only fields on save; editing other fields is unchanged.
+checkedAt: 0.2.0-alpha.1131 # The public overview does not change how Studio saves conversations. Agent card review: read-only fields keep their stored value on save.
 ---

@@ -7,7 +7,7 @@ import {
   requireGuestExecutionPolicy,
 } from "./guest-execution";
 import { aiProviderDeclinedMessage } from "./errors";
-import type { AgentConversationStore } from "./turn-processor";
+import type { AgentConversationStore } from "./turn-message-recorder";
 import { parseConfirmationResponse } from "@brains/utils/confirmation-response";
 import type { IMCPService, Tool } from "@brains/mcp-service";
 import type {

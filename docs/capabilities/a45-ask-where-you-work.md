@@ -17,5 +17,5 @@ maturity:
   - part: Obsidian and Neovim
     tag: Pilot
     note: installed by hand
-checkedAt: 0.2.0-alpha.1131 # Agent card review: Studio keeps read-only fields on save; editing other fields is unchanged.
+checkedAt: 0.2.0-alpha.1131 # Public Ask navigation is separate from the signed-in Ask panel. Agent card review: read-only fields keep their stored value on save.
 ---

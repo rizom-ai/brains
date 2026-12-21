@@ -12,5 +12,5 @@ packages:
 bundles: [core, web]
 docs: [docs/interface-setup]
 maturity: Production
-checkedAt: 0.2.0-alpha.1131 # Agent card review: Studio keeps read-only fields on save; editing other fields is unchanged.
+checkedAt: 0.2.0-alpha.1131 # Dashboard navigation and the Appearance label do not change MCP access or connection instructions. Agent card review: read-only fields keep their stored value on save.
 ---
