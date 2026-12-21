@@ -5,7 +5,8 @@ import {
   DialogContent,
   DialogTitle,
 } from "@brains/app-ui-react";
-import type { ChatCard } from "@brains/contracts/chat";
+import { ConversationIndex } from "./studio-chat-index";
+import type { ChatCard, ChatHistoryMessage } from "@brains/contracts/chat";
 import { useId, useRef, useState, type ReactElement } from "react";
 import { usePublishPhoneBar } from "./phone-bar";
 import { StudioPhoneIcon } from "./studio-phone-icon";
@@ -36,6 +37,9 @@ export function StudioChatThreadHead(props: {
   onArchive: () => void;
   deletion: ChatDelete;
   contextCards: ChatCard[];
+  messages: ChatHistoryMessage[];
+  bookmarks: string[];
+  jump: (id: string) => void;
   /** The files sent in the conversation. */
   uploads: readonly { filename: string }[];
   progress: StudioChatStreamState["progress"];
@@ -204,6 +208,11 @@ export function StudioChatThreadHead(props: {
           <DialogTitle>Conversation details</DialogTitle>
           <div className={chatClass("studio-chat-details", chatLayout.details)}>
             <p>{currentSession?.title ?? "New conversation"}</p>
+            <ConversationIndex
+              messages={props.messages}
+              bookmarks={props.bookmarks}
+              jump={(id) => leaveDetails(() => props.jump(id))}
+            />
             <div className={chatClass("", chatLayout.phoneCommands)}>
               {entryHref && (
                 <a

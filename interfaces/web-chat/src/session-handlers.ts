@@ -1,9 +1,12 @@
 import {
   type InterfaceRuntime,
   coerceConversationMetadata,
+  getStoredMessageCards,
 } from "@brains/sdk/internal/interface-runtime";
 import {
   archiveChatSessionResponseSchema,
+  branchChatSessionRequestSchema,
+  chatContextHandoffResponseSchema,
   chatContextHandoffRequestSchema,
   chatSessionsResponseSchema,
   chatSessionListQuerySchema,
@@ -16,6 +19,8 @@ import {
   type WebChatConversation,
   type WebChatConversationAccess,
 } from "./conversation-access";
+
+import { stripInternalEntityMemoryNote } from "./display-content";
 
 const webChatTitleMessageLimit = 6;
 const webChatTitleMaxLength = 48;
@@ -71,9 +76,48 @@ export async function handleSessionsRequest(
       const contextHandoff = chatContextHandoffRequestSchema.safeParse(
         coerceConversationMetadata(conversation.metadata)["contextHandoff"],
       );
+      const messages = await deps.conversations.getMessages(conversation.id, {
+        limit: 100,
+      });
+      const opening =
+        messages.length === 100
+          ? await deps.conversations.getMessages(conversation.id, {
+              range: { start: 1, end: webChatTitleMessageLimit },
+            })
+          : messages;
+      const needle = query.query.trim().toLowerCase();
+      let match: { messageId: string; excerpt: string } | undefined;
+      if (needle) {
+        for (const message of messages) {
+          const text = stripInternalEntityMemoryNote(message.content);
+          const at = text.toLowerCase().indexOf(needle);
+          if (at < 0) continue;
+          const start = Math.max(0, at - 36);
+          const snippet = text
+            .slice(start, start + 160)
+            .replace(/\s+/g, " ")
+            .trim();
+          match = {
+            messageId: message.id,
+            excerpt: `${start ? "…" : ""}${snippet}${text.length > start + 160 ? "…" : ""}`,
+          };
+        }
+      }
+      const pending = new Set<string>();
+      for (const message of messages) {
+        if (message.role !== "assistant") continue;
+        for (const card of getStoredMessageCards(message.metadata)) {
+          if (card.kind !== "tool-approval") continue;
+          const key = JSON.stringify([card.toolName, card.id]);
+          if (card.state === "approval-requested") pending.add(key);
+          if (card.state.startsWith("output-")) pending.delete(key);
+        }
+      }
       return {
         id: conversation.id,
-        title: await getConversationTitle(conversation, deps.conversations),
+        ...(pending.size ? { pendingApprovals: pending.size } : {}),
+        title: getConversationTitle(conversation, opening),
+        ...(match ? { match } : {}),
         lastActiveAt: conversation.lastActiveAt,
         ...(query.archived ? { archived: true } : {}),
         ...(contextHandoff.success
@@ -84,6 +128,84 @@ export async function handleSessionsRequest(
   );
 
   return Response.json(chatSessionsResponseSchema.parse({ sessions }));
+}
+
+// Branch only the visible text. Never clone an approval, an upload capability,
+// a playbook run or the source conversation's access/context metadata.
+export async function handleBranchSessionRequest(
+  request: Request,
+  deps: SessionHandlerDeps,
+): Promise<Response> {
+  const access = await deps.resolveAccess(request);
+  if (access.permissionLevel === "public")
+    return new Response("Forbidden", { status: 403 });
+  const source = await resolveWebChatSession(request, deps, access);
+  if (source instanceof Response) return source;
+  const body = branchChatSessionRequestSchema.safeParse(
+    await request.json().catch(() => null),
+  );
+  if (!body.success)
+    return new Response("Invalid branch request", { status: 400 });
+  const history = await deps.conversations.getMessages(source.id, {
+    limit: 100,
+  });
+  const index = history.findIndex(
+    (message) => message.id === body.data.messageId,
+  );
+  if (index < 0) return new Response("Message not found", { status: 404 });
+  const messages = history.slice(0, index + 1);
+  if (
+    access.permissionLevel !== "admin" &&
+    messages.some((message) => {
+      const level = coerceConversationMetadata(message.metadata)[
+        "userPermissionLevel"
+      ];
+      return level !== "trusted" && level !== "public";
+    })
+  )
+    return new Response("Conversation cannot be branched", { status: 403 });
+  const id = `web-${crypto.randomUUID()}`;
+  await deps.conversations.start({
+    sessionId: id,
+    channelId: id,
+    interfaceType: deps.interfaceType,
+    ...(access.personId ? { personId: access.personId } : {}),
+    metadata: {
+      channelName: "Web Chat",
+      channelId: id,
+      interfaceType: deps.interfaceType,
+    },
+  });
+  const created = await deps.conversations.get(id);
+  if (!canAccessBrowserConversation(created, access, deps.interfaceType))
+    return new Response("Branch unavailable", { status: 409 });
+  try {
+    await deps.conversations.updateMetadata({
+      conversationId: id,
+      metadata: {
+        title: `Branch · ${getConversationTitle(source, messages)}`.slice(
+          0,
+          webChatTitleMaxLength,
+        ),
+      },
+    });
+    for (const message of messages) {
+      const content = stripInternalEntityMemoryNote(message.content);
+      if (!content.trim()) continue;
+      await deps.conversations.addMessage({
+        conversationId: id,
+        role: message.role,
+        content,
+        metadata: { userPermissionLevel: access.permissionLevel },
+      });
+    }
+  } catch (error) {
+    await deps.conversations.delete(id);
+    throw error;
+  }
+  return Response.json(
+    chatContextHandoffResponseSchema.parse({ conversationId: id }),
+  );
 }
 
 export async function handleDeleteSessionRequest(
@@ -175,22 +297,33 @@ export async function resolveWebChatSession(
   return conversation;
 }
 
-async function getConversationTitle(
+function getConversationTitle(
   conversation: WebChatConversation,
-  conversations: ConversationService,
-): Promise<string> {
+  history: readonly { role: string; content: string }[],
+): string {
   const renamedTitle = getMetadataTitle(conversation.metadata);
   if (renamedTitle) return renamedTitle;
 
-  const messages = await conversations.getMessages(conversation.id, {
-    limit: webChatTitleMessageLimit,
-  });
+  const messages = history.slice(0, webChatTitleMessageLimit);
   const firstUserMessage = messages.find(
     (message) => message.role === "user" && message.content.trim().length > 0,
   );
   if (!firstUserMessage) return "New conversation";
 
-  const firstLine = firstUserMessage.content.trim().split(/\r?\n/, 1)[0] ?? "";
+  const line = firstUserMessage.content.trim().split(/\r?\n/, 1)[0] ?? "";
+  const topic = line
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/^(?:please\s+)?(?:can|could|would) you (?:please )?/i, "")
+    .replace(
+      /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,
+      (_whole: string, target: string, label: string | undefined): string =>
+        label ?? target,
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+  const firstLine = topic
+    ? topic.charAt(0).toUpperCase() + topic.slice(1)
+    : line;
   if (firstLine.length <= webChatTitleMaxLength) return firstLine;
   return `${firstLine.slice(0, webChatTitleMaxLength - 1).trimEnd()}…`;
 }

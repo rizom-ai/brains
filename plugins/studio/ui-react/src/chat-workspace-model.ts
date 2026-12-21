@@ -5,7 +5,6 @@ import {
   type ChatMessage,
   type ChatProgressEvent,
   type ChatProtocolEvent,
-  type ChatToolStatusEvent,
 } from "@brains/contracts/chat";
 import { isRecord } from "@brains/utils/is-record";
 
@@ -24,13 +23,18 @@ export interface StudioChatApproval {
   title?: string | undefined;
 }
 
+export type ChatActivityEvent = Extract<
+  ChatProtocolEvent,
+  { type: "data-status" | "data-progress" }
+>;
+
 export interface StudioChatStreamState {
   messageId: string;
   text: string;
   cards: ChatCard[];
   approvals: StudioChatApproval[];
   progress: ChatProgressEvent[];
-  statuses: ChatToolStatusEvent[];
+  activity: ChatActivityEvent[];
   toolInputs: Readonly<Record<string, StudioChatToolInput>>;
   finished: boolean;
   error: string | null;
@@ -58,6 +62,24 @@ export function resolvedApprovalRequests(
   return resolved;
 }
 
+export function pendingApprovalCount(
+  messages: readonly ChatHistoryMessage[],
+  resolved: ReadonlySet<ChatCard> = resolvedApprovalRequests(messages),
+): number {
+  let count = 0;
+  for (const message of messages) {
+    for (const card of message.cards ?? []) {
+      if (
+        card.kind === "tool-approval" &&
+        card.state === "approval-requested" &&
+        !resolved.has(card)
+      )
+        count++;
+    }
+  }
+  return count;
+}
+
 export function createStudioChatStreamState(): StudioChatStreamState {
   return {
     messageId: "assistant-stream",
@@ -65,7 +87,7 @@ export function createStudioChatStreamState(): StudioChatStreamState {
     cards: [],
     approvals: [],
     progress: [],
-    statuses: [],
+    activity: [],
     toolInputs: {},
     finished: false,
     error: null,
@@ -124,9 +146,15 @@ export function reduceStudioChatStream(
         ),
       };
     case "data-progress":
-      return { ...state, progress: [...state.progress, event.data] };
     case "data-status":
-      return { ...state, statuses: [...state.statuses, event.data] };
+      return {
+        ...state,
+        activity: [...state.activity, event],
+        progress:
+          event.type === "data-progress"
+            ? [...state.progress, event.data]
+            : state.progress,
+      };
     case "data-actions":
     case "data-sources":
     case "data-attachment":

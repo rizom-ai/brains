@@ -1,5 +1,14 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1124
+
+### Patch Changes
+
+- [#1742](https://github.com/rizom-ai/brains/pull/1742) [`bd301a3`](https://github.com/rizom-ai/brains/commit/bd301a3972aceadedcbd3199222e8019c200555b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review proposed chat actions together or individually, inspect recorded tool outcomes, and preview cited entries and documents. Search and bookmark messages, check the conversation recap, edit entries beside a reply, or reconnect to background jobs. Copy, edit, resend, or branch from a message. Studio now syncs bookmarks, pins, reading position, and draft text across devices for the signed-in account. Uploads stay on the originating device.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1124
+  - @brains/utils@0.2.0-alpha.1124
+
 ## 0.2.0-alpha.1123
 
 ### Patch Changes
