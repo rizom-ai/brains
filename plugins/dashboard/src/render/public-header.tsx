@@ -1,9 +1,5 @@
 /** @jsxImportSource react */
-import {
-  RIZOM_BRAND_ASSETS,
-  RIZOM_GLYPHS,
-  type RizomGlyph,
-} from "@brains/brand-rizom";
+import { RIZOM_GLYPHS, type RizomGlyph } from "@brains/brand-rizom";
 import type { JSX } from "react";
 import type { Collection } from "./explorer-data";
 
@@ -25,6 +21,7 @@ export function Glyph({ name }: { name: RizomGlyph }): JSX.Element {
 }
 
 export function PublicHeader(props: {
+  title: string;
   homeHref: string;
   askHref?: string | undefined;
   loginHref: string;
@@ -35,18 +32,9 @@ export function PublicHeader(props: {
       <a
         className="brain-home"
         href={props.homeHref}
-        aria-label="Rizom · Public brain home"
+        aria-label={`${props.title} · Public brain home`}
       >
-        <img
-          className="brain-day"
-          alt=""
-          src={`data:image/svg+xml,${encodeURIComponent(RIZOM_BRAND_ASSETS.wordmark)}`}
-        />
-        <img
-          className="brain-night"
-          alt=""
-          src={`data:image/svg+xml,${encodeURIComponent(RIZOM_BRAND_ASSETS.wordmarkInverse)}`}
-        />
+        <span>{props.title}</span>
       </a>
       <a className="brain-tab" href="#overview">
         Canopy

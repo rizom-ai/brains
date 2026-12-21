@@ -170,7 +170,7 @@
   stroke: var(--color-secondary);
 }
 .ask-network .net-mark.is-hot {
-  color: var(--color-secondary);
+  color: var(--console-secondary-text, var(--color-secondary));
   z-index: 1;
 }
 .ask-network .net-mark.is-hot i {
