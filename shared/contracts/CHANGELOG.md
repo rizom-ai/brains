@@ -1,5 +1,14 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- [#1778](https://github.com/rizom-ai/brains/pull/1778) [`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can sign in to a brain through another brain they have an account on, with no passkey there. On the Account page they link their brain by its domain: that brain asks "Sign in to <host> as <name>?", and the link records their account there. Afterwards, the login page's "Sign in with your brain" signs them in, and Studio and Claude continue from that sign-in. The brain they sign in through remembers each approval and lists it on their Account page, where they can remove it. A sign-in starts only toward a brain someone here has linked, every request goes to a public address only, and the ID token's issuer, audience, nonce, signature and expiry are verified.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1135
+  - @brains/utils@0.2.0-alpha.1135
+
 ## 0.2.0-alpha.1134
 
 ### Patch Changes

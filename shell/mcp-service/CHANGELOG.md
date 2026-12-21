@@ -1,5 +1,15 @@
 # @brains/mcp-service
 
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- Updated dependencies [[`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357)]:
+  - @brains/contracts@0.2.0-alpha.1135
+  - @brains/messaging-service@0.2.0-alpha.1135
+  - @brains/templates@0.2.0-alpha.1135
+  - @brains/utils@0.2.0-alpha.1135
+
 ## 0.2.0-alpha.1134
 
 ### Patch Changes
