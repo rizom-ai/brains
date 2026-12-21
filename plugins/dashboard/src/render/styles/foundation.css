@@ -1,3 +1,15 @@
+/* Site themes can declare these aliases in Tailwind's @theme, which the
+   dashboard doesn't compile. Explicit theme roles always win. */
+@layer theme {
+  :where(:root) {
+    --font-display: var(--font-heading, var(--font-sans, system-ui));
+    --font-body: var(--font-sans, system-ui);
+    --font-label: var(--font-mono, monospace);
+    --color-secondary: var(--color-accent);
+    --brand-mark: radial-gradient(circle, var(--color-artwork) 38%, transparent 40%);
+  }
+}
+
 /* Document reset; component presentation is compiled in shared StyleX. */
 * {
   margin: 0;

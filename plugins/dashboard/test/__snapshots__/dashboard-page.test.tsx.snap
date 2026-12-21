@@ -12,10 +12,6 @@ exports[`renderDashboardPageHtml renders the anonymous card without restricted-a
     {
       "attributes": [
         [
-          "data-brand",
-          "rizom",
-        ],
-        [
           "data-climate",
           "instrument",
         ],
@@ -537,6 +533,18 @@ exports[`renderDashboardPageHtml renders the anonymous card without restricted-a
   }
 }
 
+
+/* Site themes can declare these aliases in Tailwind's @theme, which the
+   dashboard doesn't compile. Explicit theme roles always win. */
+@layer theme {
+  :where(:root) {
+    --font-display: var(--font-heading, var(--font-sans, system-ui));
+    --font-body: var(--font-sans, system-ui);
+    --font-label: var(--font-mono, monospace);
+    --color-secondary: var(--color-accent);
+    --brand-mark: radial-gradient(circle, var(--color-artwork) 38%, transparent 40%);
+  }
+}
 
 /* Document reset; component presentation is compiled in shared StyleX. */
 * {
@@ -1925,8 +1933,6 @@ html {
   color: var(--color-text);
 }
 :is(.brain-bar, .brain-visit) [hidden],
-[data-climate="paper"] .brain-night,
-[data-climate="instrument"] .brain-day,
 .brain-menu {
   display: none !important;
 }
@@ -1994,9 +2000,15 @@ html {
   padding-right: 20px;
   border-right: 1px solid var(--color-border);
 }
-.brain-home img {
+.brain-home span {
+  content: var(--brand-wordmark, normal);
   width: 106px;
-  height: auto;
+  max-height: 40px;
+  object-fit: contain;
+  font: 600 19px/1.2 var(--font-display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .brain-tab {
   height: 100%;
@@ -2005,7 +2017,7 @@ html {
 }
 html:not(:has(#threads:target)) .brain-tab[href="#overview"],
 html:has(#threads:target) .brain-tab[href="#threads"] {
-  border-bottom-color: var(--rizom-artwork);
+  border-bottom-color: var(--color-artwork);
   color: var(--color-text);
 }
 .brain-mode,
@@ -2144,7 +2156,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
   background: var(--console-accent);
   color: var(--console-on-accent);
   padding: 9px 16px;
-  border-radius: var(--rizom-radius-control);
+  border-radius: var(--rizom-radius-control, 3px);
 }
 .brain-invite:hover {
   background: var(--color-brand-hover);
@@ -2227,7 +2239,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
   overflow: visible;
 }
 .fibres {
-  stroke: var(--rizom-artwork);
+  stroke: var(--color-artwork);
   fill: none;
   pointer-events: none;
 }
@@ -2274,7 +2286,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
   bottom: -34px;
   left: 10%;
   font-size: 15px;
-  color: var(--color-secondary);
+  color: var(--console-secondary-text);
   background: var(--color-bg);
   pointer-events: none;
   z-index: 1;
@@ -2458,7 +2470,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
   margin: 6px auto 0;
 }
 .thread-pack mark {
-  color: var(--color-secondary);
+  color: var(--console-secondary-text);
   background: none;
   font-weight: 600;
 }
@@ -2509,7 +2521,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
   font: inherit;
   min-height: 44px;
   border: 1px solid var(--color-rule-strong);
-  border-radius: var(--rizom-radius-control);
+  border-radius: var(--rizom-radius-control, 3px);
   padding: 10px 12px;
   margin-top: 16px;
 }
@@ -2713,8 +2725,9 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
     padding-right: 0;
     border: 0;
   }
-  .brain-home img {
+  .brain-home span {
     width: clamp(68px, 20vw, 98px);
+    font-size: 16px;
   }
   .brain-voice h1 {
     font-size: clamp(24px, 6.5vw, 32px);
@@ -2823,7 +2836,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
   .brain-tab {
     min-width: 44px;
   }
-  .brain-home img {
+  .brain-home span {
     width: 62px;
   }
 }
@@ -2906,7 +2919,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
 }
 .atlas-topics button:is([aria-pressed="true"], :hover, :focus-visible) {
   background: color-mix(in srgb, var(--color-secondary) 8%, transparent);
-  color: var(--color-secondary);
+  color: var(--console-secondary-text);
 }
 .atlas-topics button:focus-visible {
   outline: 2px solid var(--color-accent-text);
@@ -3029,9 +3042,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
     display: none;
   }
 }
-
-#network {--brand-mark:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22120%22%20height%3D%22120%22%20viewBox%3D%220%200%20120%20120%22%20role%3D%22img%22%20aria-label%3D%22Rizom%22%3E%0A%20%20%3Ctitle%3ERizom%20%E2%80%94%20open%20joint%2C%20dark%20ground%3C%2Ftitle%3E%0A%20%20%3Cpath%20d%3D%22M58%2020H32A12%2012%200%200%200%2020%2032V64A12%2012%200%200%200%2032%2076H58%22%20fill%3D%22none%22%20stroke%3D%22%23ef4627%22%20stroke-width%3D%2218%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M62%2044H88A12%2012%200%200%201%20100%2056V88A12%2012%200%200%201%2088%20100H62%22%20fill%3D%22none%22%20stroke%3D%22%23daed73%22%20stroke-width%3D%2218%22%2F%3E%0A%3C%2Fsvg%3E%0A")}
-[data-climate="paper"] #network {--brand-mark:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22120%22%20height%3D%22120%22%20viewBox%3D%220%200%20120%20120%22%20role%3D%22img%22%20aria-label%3D%22Rizom%22%3E%0A%20%20%3Ctitle%3ERizom%20%E2%80%94%20open%20joint%2C%20light%20ground%3C%2Ftitle%3E%0A%20%20%3Cpath%20d%3D%22M58%2020H32A12%2012%200%200%200%2020%2032V64A12%2012%200%200%200%2032%2076H58%22%20fill%3D%22none%22%20stroke%3D%22%2320231f%22%20stroke-width%3D%2218%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M62%2044H88A12%2012%200%200%201%20100%2056V88A12%2012%200%200%201%2088%20100H62%22%20fill%3D%22none%22%20stroke%3D%22%23ef4627%22%20stroke-width%3D%2218%22%2F%3E%0A%3C%2Fsvg%3E%0A")}"
+"
 ,
                 },
               ],
@@ -3064,7 +3075,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
                   "attributes": [
                     [
                       "aria-label",
-                      "Rizom · Public brain home",
+                      "Test Owner · Public brain home",
                     ],
                     [
                       "class",
@@ -3077,42 +3088,14 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
                   ],
                   "children": [
                     {
-                      "attributes": [
-                        [
-                          "alt",
-                          "",
-                        ],
-                        [
-                          "class",
-                          "brain-day",
-                        ],
-                        [
-                          "src",
-                          "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22170%22%20height%3D%2248%22%20viewBox%3D%220%200%20170%2048%22%20role%3D%22img%22%20aria-label%3D%22Rizom%22%3E%0A%20%20%3Ctitle%3ERizom%3C%2Ftitle%3E%0A%20%20%3Cg%20fill%3D%22%2320231f%22%3E%0A%20%20%20%20%3Cg%20transform%3D%22scale(.4)%22%20fill%3D%22none%22%20stroke%3D%22%2320231f%22%20stroke-width%3D%2218%22%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22M58%2020H32A12%2012%200%200%200%2020%2032V64A12%2012%200%200%200%2032%2076H58%22%2F%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22M62%2044H88A12%2012%200%200%201%20100%2056V88A12%2012%200%200%201%2088%20100H62%22%2F%3E%0A%20%20%20%20%3C%2Fg%3E%0A%20%20%20%20%3Cpath%20d%3D%22M53%2036V12h6.5v4.6Q61%2012%2066.5%2012H69v6.4h-3.4Q60%2018.4%2060%2024v12Z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M72%203h7v6h-7zM72%2012h7v24h-7z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M82%2012h21v5L91%2030.4h12V36H82v-5l12-13.4H82Z%22%2F%3E%0A%20%20%20%20%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M115%2011.5h4q10.5%200%2010.5%2010.5v4q0%2010.5-10.5%2010.5h-4q-10.5%200-10.5-10.5v-4q0-10.5%2010.5-10.5Zm1.5%205.8q-5%200-5%205v3.4q0%205%205%205h1q5%200%205-5v-3.4q0-5-5-5Z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M132%2036V12h6.5v3.4Q141%2011.5%20146%2011.5q5%200%207%204.3%202.5-4.3%208-4.3%208%200%208%209.6V36h-7V22q0-4.5-3.6-4.5-4.4%200-4.4%205.5v13h-7V22q0-4.5-3.6-4.5Q139%2017.5%20139%2023v13Z%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%3C%2Fsvg%3E%0A",
-                        ],
+                      "attributes": [],
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "Test Owner",
+                        },
                       ],
-                      "children": [],
-                      "name": "img",
-                      "namespace": "http://www.w3.org/1999/xhtml",
-                      "type": "element",
-                    },
-                    {
-                      "attributes": [
-                        [
-                          "alt",
-                          "",
-                        ],
-                        [
-                          "class",
-                          "brain-night",
-                        ],
-                        [
-                          "src",
-                          "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22170%22%20height%3D%2248%22%20viewBox%3D%220%200%20170%2048%22%20role%3D%22img%22%20aria-label%3D%22Rizom%22%3E%0A%20%20%3Ctitle%3ERizom%3C%2Ftitle%3E%0A%20%20%3Cg%20fill%3D%22%23f5f3eb%22%3E%0A%20%20%20%20%3Cg%20transform%3D%22scale(.4)%22%20fill%3D%22none%22%20stroke%3D%22%23f5f3eb%22%20stroke-width%3D%2218%22%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22M58%2020H32A12%2012%200%200%200%2020%2032V64A12%2012%200%200%200%2032%2076H58%22%2F%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22M62%2044H88A12%2012%200%200%201%20100%2056V88A12%2012%200%200%201%2088%20100H62%22%2F%3E%0A%20%20%20%20%3C%2Fg%3E%0A%20%20%20%20%3Cpath%20d%3D%22M53%2036V12h6.5v4.6Q61%2012%2066.5%2012H69v6.4h-3.4Q60%2018.4%2060%2024v12Z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M72%203h7v6h-7zM72%2012h7v24h-7z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M82%2012h21v5L91%2030.4h12V36H82v-5l12-13.4H82Z%22%2F%3E%0A%20%20%20%20%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M115%2011.5h4q10.5%200%2010.5%2010.5v4q0%2010.5-10.5%2010.5h-4q-10.5%200-10.5-10.5v-4q0-10.5%2010.5-10.5Zm1.5%205.8q-5%200-5%205v3.4q0%205%205%205h1q5%200%205-5v-3.4q0-5-5-5Z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M132%2036V12h6.5v3.4Q141%2011.5%20146%2011.5q5%200%207%204.3%202.5-4.3%208-4.3%208%200%208%209.6V36h-7V22q0-4.5-3.6-4.5-4.4%200-4.4%205.5v13h-7V22q0-4.5-3.6-4.5Q139%2017.5%20139%2023v13Z%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%3C%2Fsvg%3E%0A",
-                        ],
-                      ],
-                      "children": [],
-                      "name": "img",
+                      "name": "span",
                       "namespace": "http://www.w3.org/1999/xhtml",
                       "type": "element",
                     },
