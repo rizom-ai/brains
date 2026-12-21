@@ -5,7 +5,7 @@ import {
   withFrontmatterSchema,
   withPublishedStatuses,
 } from "@brains/sdk/internal/entity-runtime";
-import type { FetchLike } from "@brains/utils/fetch-like";
+import type { AgentNetwork } from "./lib/agent-context";
 import { agentMetadataOf } from "./lib/agent-content";
 import { agentGeneration } from "./lib/agent-generation";
 import { AGENT_ENTITY_TYPE } from "./lib/constants";
@@ -37,7 +37,7 @@ const storedAgent = storedDocumentCodec<
  * directory lists and looks it up by.
  */
 export function agentEntity(
-  fetch: FetchLike | undefined,
+  network: AgentNetwork = {},
   // A brain that installs the type without its directory approves no one.
   approvals: ContactApprovals = new BoundContactApprovals(),
   // Nor trusts anyone, so its Inbox revokes nothing.
@@ -71,7 +71,7 @@ export function agentEntity(
             "cardStaleAfter",
           ],
         },
-        generation: agentGeneration(fetch),
+        generation: agentGeneration(network),
       }),
       // The header the agent adapter declared: Studio's editor, the vault
       // and frontmatter extensions read it as the type's frontmatter.

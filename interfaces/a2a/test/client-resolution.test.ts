@@ -10,6 +10,9 @@ import type {
   BaseEntity,
 } from "@brains/plugins";
 
+/** A test's peers are in no DNS; each resolves to a public address. */
+const resolvePublicHost = async (): Promise<string[]> => ["93.184.216.34"];
+
 function isError(
   result: ToolResponse,
 ): result is { success: false; error: string; code?: string } {
@@ -151,6 +154,7 @@ describe("agent_call agent resolution", () => {
 
     const fetchFn = createMockFetch();
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       ...directoryOf(entities),
     });
@@ -182,6 +186,7 @@ describe("agent_call agent resolution", () => {
     ]);
     const fetchFn = createMockFetch();
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       ...directoryOf(entities),
     });
@@ -192,7 +197,7 @@ describe("agent_call agent resolution", () => {
     );
 
     expect(isError(result)).toBe(false);
-    expect(fetchFn.mock.calls[0]?.[0]).toBe(
+    expect(String(fetchFn.mock.calls[0]?.[0])).toBe(
       "https://yeehaa.example/.well-known/agent-card.json",
     );
   });
@@ -214,6 +219,7 @@ describe("agent_call agent resolution", () => {
     ]);
     const fetchFn = createMockFetch();
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       ...directoryOf(entities),
     });
@@ -248,6 +254,7 @@ describe("agent_call agent resolution", () => {
 
     const fetchFn = createMockFetch();
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       ...directoryOf(entities),
     });
@@ -258,10 +265,10 @@ describe("agent_call agent resolution", () => {
     );
 
     expect(isError(result)).toBe(false);
-    expect(fetchFn.mock.calls[0]?.[0]).toBe(
+    expect(String(fetchFn.mock.calls[0]?.[0])).toBe(
       "https://yeehaa.io/.well-known/agent-card.json",
     );
-    expect(fetchFn.mock.calls[1]?.[0]).toBe("https://yeehaa.io/a2a");
+    expect(String(fetchFn.mock.calls[1]?.[0])).toBe("https://yeehaa.io/a2a");
   });
 
   it("refuses a peer whose entry says approved when no admin approved it", async () => {
@@ -283,6 +290,7 @@ describe("agent_call agent resolution", () => {
     );
     const fetchFn = createMockFetch();
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       entityService: createEntityServiceFrom(entities),
       isContactApproved: async () => false,
@@ -315,6 +323,7 @@ describe("agent_call agent resolution", () => {
     );
     const fetchFn = createMockFetch();
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       entityService: createEntityServiceFrom(entities),
     });
@@ -343,6 +352,7 @@ describe("agent_call agent resolution", () => {
 
     const fetchFn = createMockFetch();
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       ...directoryOf(entities),
     });
@@ -372,6 +382,7 @@ describe("agent_call agent resolution", () => {
 
     const fetchFn = createMockFetch();
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       ...directoryOf(entities),
     });
@@ -390,6 +401,7 @@ describe("agent_call agent resolution", () => {
   it("should verify and one-shot call an unsaved exact domain", async () => {
     const fetchFn = createMockFetch();
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       entityService: createEntityServiceFrom(new Map()),
     });
@@ -402,10 +414,10 @@ describe("agent_call agent resolution", () => {
     expect(isError(result)).toBe(false);
     expect("success" in result && result.success).toBe(true);
     expect(fetchFn).toHaveBeenCalledTimes(2);
-    expect(fetchFn.mock.calls[0]?.[0]).toBe(
+    expect(String(fetchFn.mock.calls[0]?.[0])).toBe(
       "https://unknown.io/.well-known/agent-card.json",
     );
-    expect(fetchFn.mock.calls[1]?.[0]).toBe("https://unknown.io/a2a");
+    expect(String(fetchFn.mock.calls[1]?.[0])).toBe("https://unknown.io/a2a");
     if (!("success" in result) || result.success !== true) {
       throw new Error("Expected successful tool response");
     }
@@ -422,6 +434,7 @@ describe("agent_call agent resolution", () => {
   it("should refuse unsaved ambiguous names before network contact", async () => {
     const fetchFn = createMockFetch();
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       entityService: createEntityServiceFrom(new Map()),
     });
@@ -442,6 +455,7 @@ describe("agent_call agent resolution", () => {
   it("should normalize an HTTPS URL for an unknown agent to a one-shot hostname call", async () => {
     const fetchFn = createMockFetch();
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       entityService: createEntityServiceFrom(new Map()),
     });
@@ -452,10 +466,10 @@ describe("agent_call agent resolution", () => {
     );
 
     expect(isError(result)).toBe(false);
-    expect(fetchFn.mock.calls[0]?.[0]).toBe(
+    expect(String(fetchFn.mock.calls[0]?.[0])).toBe(
       "https://unknown.io/.well-known/agent-card.json",
     );
-    expect(fetchFn.mock.calls[1]?.[0]).toBe("https://unknown.io/a2a");
+    expect(String(fetchFn.mock.calls[1]?.[0])).toBe("https://unknown.io/a2a");
     if (!("success" in result) || result.success !== true) {
       throw new Error("Expected successful tool response");
     }
@@ -470,6 +484,7 @@ describe("agent_call agent resolution", () => {
   it("should reject a one-shot card whose url points at a non-HTTPS endpoint", async () => {
     const fetchFn = createCardFetch("http://localhost:8080/a2a");
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       entityService: createEntityServiceFrom(new Map()),
     });
@@ -488,6 +503,7 @@ describe("agent_call agent resolution", () => {
   it("should reject a one-shot card whose url points at an unrelated host", async () => {
     const fetchFn = createCardFetch("https://attacker.example/a2a");
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       entityService: createEntityServiceFrom(new Map()),
     });
@@ -520,6 +536,7 @@ describe("agent_call agent resolution", () => {
 
     const fetchFn = createCardFetch("http://localhost:8080/a2a");
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       ...directoryOf(entities),
     });
@@ -552,6 +569,7 @@ describe("agent_call agent resolution", () => {
 
     const fetchFn = createCardFetch("https://attacker.example/a2a");
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       ...directoryOf(entities),
     });
@@ -569,6 +587,7 @@ describe("agent_call agent resolution", () => {
   it("should reject non-HTTPS agent URLs before network contact", async () => {
     const fetchFn = createMockFetch();
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       entityService: createEntityServiceFrom(new Map()),
     });
@@ -667,6 +686,7 @@ describe("agent_call reads saved agents at the caller's access", () => {
       savedAgent("restricted.example", "approved", "restricted"),
     ]);
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: createMockFetch(),
       entityService,
       isContactApproved: async () => true,
@@ -694,6 +714,7 @@ describe("agent_call reads saved agents at the caller's access", () => {
       savedAgent("shared.example", "archived", "shared"),
     ]);
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: unreachableFetch(),
       entityService,
     });
@@ -724,6 +745,7 @@ describe("agent_call Agent Card verification", () => {
         ),
     );
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       entityService: createEntityServiceFrom(new Map()),
       requestTimeoutMs: 10,
@@ -744,6 +766,7 @@ describe("agent_call Agent Card verification", () => {
   it("names both hosts when a card points at another host", async () => {
     const fetchFn = createCardFetch("https://attacker.example/a2a");
     const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
       fetch: fetchFn,
       entityService: createEntityServiceFrom(new Map()),
     });

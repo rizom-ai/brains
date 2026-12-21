@@ -3,11 +3,36 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Window } from "happy-dom";
 import { installGlobals } from "@brains/test-utils";
-import { etchNetwork, fanNetwork } from "../../src/story/mycelium";
+import {
+  etchNetwork,
+  fanNetwork,
+  spaceNetwork,
+} from "../../src/story/mycelium";
 
 const css = readFileSync(join(import.meta.dir, "../../src/story.css"), "utf8");
 
 describe("the Ask room's mycelium", () => {
+  test("separates crowded touch targets without moving isolated Brains or accumulating drift", () => {
+    const points = [
+      { x: 20, y: 45 },
+      { x: 20, y: 45 },
+      { x: 21, y: 49 },
+      { x: 90, y: 60 },
+    ];
+    const original = structuredClone(points);
+    const pins = spaceNetwork(points, 320, 180, 28);
+    expect(points).toEqual(original);
+    expect(spaceNetwork(points, 320, 180, 28)).toEqual(pins);
+    expect(pins[3]).toEqual(points[3]);
+    for (const [i, pin] of pins.entries()) {
+      for (const other of pins.slice(i + 1)) {
+        expect(
+          Math.hypot((other.x - pin.x) * 3.2, (other.y - pin.y) * 1.8),
+        ).toBeGreaterThan(27.98);
+      }
+    }
+  });
+
   test("fans the real routes around the field without reordering Brain identities", () => {
     const field = { left: 30, right: 70, top: 40, bottom: 60 };
     const points = [

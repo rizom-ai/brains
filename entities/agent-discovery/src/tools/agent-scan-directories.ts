@@ -4,7 +4,7 @@ import {
   parseAgentEntity,
   rewriteAgentContent,
 } from "../lib/agent-content";
-import type { FetchLike } from "@brains/utils/fetch-like";
+import { createSafePublicFetch } from "@brains/utils/safe-public-fetch";
 import { z } from "@brains/utils/zod";
 import { AGENT_ENTITY_TYPE } from "../lib/constants";
 import { buildAgentFromCard } from "../lib/build-agent-content";
@@ -18,7 +18,7 @@ import {
   type Tool,
   type ToolResponse,
 } from "@brains/sdk/internal/service-runtime";
-import type { AgentContext } from "../lib/agent-context";
+import type { AgentContext, AgentNetwork } from "../lib/agent-context";
 
 const agentScanDirectoriesInputSchema = z.object({});
 
@@ -39,20 +39,43 @@ export interface AgentScanDirectoriesResult {
   observedAt: string;
 }
 
+/**
+ * What one scan takes from what peers list, so no directory can make an
+ * unbounded number of sightings: the first entries of each peer's
+ * directory, and as many new agents, their cards checked and saved, as the
+ * sightings Inbox lists. New agents past that wait for a later scan.
+ */
+const MAX_DIRECTORY_ENTRIES = 100;
+const MAX_NEW_SIGHTINGS_PER_SCAN = 100;
+
+/** A directory names agents by name and URL; a few hundred fit in this. */
+const DIRECTORY_MAX_BYTES = 256 * 1024;
+const DIRECTORY_MAX_REDIRECTS = 3;
+
 const remoteDirectorySchema = z.object({
   agents: z.array(z.object({ name: z.string(), url: z.string() })),
 });
 
-/** A peer whose directory takes longer than an Agent Card would is unreachable. */
+/**
+ * A peer whose directory takes longer than an Agent Card would is
+ * unreachable, and so is one on a private address, or redirecting to one.
+ */
 async function fetchAgentDirectory(
   domain: string,
-  fetchFn: FetchLike,
+  network: AgentNetwork,
   signal?: AbortSignal,
 ): Promise<z.infer<typeof remoteDirectorySchema> | null> {
   const url = `https://${domain}/.well-known/agent-directory.json`;
   const timeout = AbortSignal.timeout(DEFAULT_AGENT_CARD_TIMEOUT_MS);
+  const publicFetch = createSafePublicFetch({
+    fetchFn: network.fetch,
+    resolveHostname: network.resolveHostname,
+    timeoutMs: DEFAULT_AGENT_CARD_TIMEOUT_MS,
+    maxResponseBytes: DIRECTORY_MAX_BYTES,
+    maxRedirects: DIRECTORY_MAX_REDIRECTS,
+  });
   try {
-    const response = await fetchFn(url, {
+    const response = await publicFetch(url, {
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     if (!response.ok) return null;
@@ -67,7 +90,7 @@ async function fetchAgentDirectory(
 
 export async function scanAgentDirectories(
   context: AgentScanContext,
-  fetchFn: FetchLike = globalThis.fetch,
+  network: AgentNetwork = {},
   signal?: AbortSignal,
 ): Promise<AgentScanDirectoriesResult> {
   // Every saved agent, so a sighting already saved at any visibility is
@@ -99,12 +122,12 @@ export async function scanAgentDirectories(
   let unreachablePeers = 0;
   for (const peer of peers) {
     signal?.throwIfAborted();
-    const directory = await fetchAgentDirectory(peer.id, fetchFn, signal);
+    const directory = await fetchAgentDirectory(peer.id, network, signal);
     if (!directory) {
       unreachablePeers += 1;
       continue;
     }
-    for (const entry of directory.agents) {
+    for (const entry of directory.agents.slice(0, MAX_DIRECTORY_ENTRIES)) {
       const domain = extractDomain(entry.url).toLowerCase();
       if (!domain || domain === selfDomain || domain === peer.id) continue;
       const introducers = introducersByDomain.get(domain) ?? new Set();
@@ -191,10 +214,13 @@ export async function scanAgentDirectories(
       continue;
     }
 
+    if (created + unverified >= MAX_NEW_SIGHTINGS_PER_SCAN) continue;
+
     // The pointee's own card is the source of truth — the peer only
     // vouches that it exists. A card naming another host is no proof.
     const verified = await fetchVerifiedAgentCard(domain, {
-      fetch: fetchFn,
+      fetch: network.fetch ?? globalThis.fetch,
+      resolveHostname: network.resolveHostname,
       signal,
     });
     if (!verified.ok) {
@@ -238,7 +264,7 @@ export async function scanAgentDirectories(
 
 export function createAgentScanDirectoriesTool(
   context: AgentScanContext,
-  fetchFn: FetchLike = globalThis.fetch,
+  network: AgentNetwork = {},
 ): Tool {
   return {
     name: "agent_scan_directories",
@@ -271,7 +297,7 @@ export function createAgentScanDirectoriesTool(
 
       const result = await scanAgentDirectories(
         context,
-        fetchFn,
+        network,
         toolContext.signal,
       );
       return {
