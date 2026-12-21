@@ -17,6 +17,7 @@ import {
 } from "./openai-guest-pricing";
 import type { AgentContextItem } from "@brains/contracts";
 import {
+  getGuestSourceCards,
   guestInterfaceType,
   type GuestExecutionPolicy,
   type GuestTurnSettlement,
