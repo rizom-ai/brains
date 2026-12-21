@@ -24,6 +24,10 @@ import { publicationHolds, QUEUE_STATE_NAMESPACE, recordKey } from "./restore";
 
 const RANK_STEP = 1024;
 
+/** Why a queued entry with no record of its place is held, not sent. */
+const UNRECORDED_QUEUE_ENTRY =
+  "Its place in the queue, and any time it was scheduled for, was lost. Retry to queue it, then set its time again if it had one.";
+
 const publishAuthContextSchema: z.ZodObject<{
   interfaceType: z.ZodOptional<z.ZodString>;
   actor: z.ZodOptional<typeof actorRefSchema>;
@@ -273,6 +277,59 @@ export class PublicationQueueService {
     });
   }
 
+  /**
+   * Give a record to an entity that became queued outside the queue's own
+   * requests (an edit, a form, its file, a generation filling its stub), so
+   * none is left for the next start to hold. One moved to queued joins in
+   * turn; one that arrived queued cannot be told from a rebuilt brain's
+   * import of an entry whose record was lost, so it is held now.
+   */
+  async admitQueued(
+    entityType: string,
+    entityId: string,
+    { arrivedQueued }: { arrivedQueued: boolean },
+  ): Promise<void> {
+    // Takes its turn later, as a release does: the queue's own status
+    // writes raise the change from inside their turn.
+    await this.runExclusive(async () => {
+      const key = recordKey(entityType, entityId);
+      if (await this.store.get(key)) return;
+      if (await this.holds.get(key)) return;
+      const queue = await this.queueManager.list(entityType);
+      if (queue.some((entry) => entry.entityId === entityId)) return;
+      if (
+        (await new PublishAttempts(this.context).get(entityType, entityId))
+          ?.result
+      )
+        return;
+      const entity = await this.context.entityService.getEntity({
+        entityType,
+        id: entityId,
+        visibilityScope: internalFullScope("publication queue bookkeeping"),
+      });
+      if (entity?.metadata["status"] !== "queued") return;
+      if (arrivedQueued) {
+        await this.persistStatus(entity, "failed", {
+          onlyIfQueued: true,
+          error: UNRECORDED_QUEUE_ENTRY,
+        });
+        return;
+      }
+      // The record before the queue, as a schedule does: an entry the
+      // scheduler can take always has one.
+      await this.store.set(key, {
+        entityType,
+        entityId,
+        rank: (queue.length + 1) * RANK_STEP,
+        queuedAt: new Date().toISOString(),
+        contentHashAtEnqueue: entity.contentHash,
+        authContext: { ...SYSTEM_PUBLISH_AUTH_CONTEXT },
+        revision: 1,
+      });
+      await this.queueManager.add(entityType, entityId);
+    });
+  }
+
   async fail(
     entityType: string,
     entityId: string,
@@ -335,7 +392,7 @@ export class PublicationQueueService {
               onlyIfQueued: true,
               error: held.has(key)
                 ? "Delivery is unconfirmed after restore. Check the provider before retrying."
-                : "Its place in the queue, and any time it was scheduled for, was lost. Retry to queue it, then set its time again if it had one.",
+                : UNRECORDED_QUEUE_ENTRY,
             });
           } else queuedEntities.set(key, entity);
         }
