@@ -34,20 +34,21 @@ export {
   type PlaybookValidationResult,
 } from "./entity";
 export {
-  PLAYBOOKS_LIFECYCLE_STARTERS,
   createPlaybooksPackage,
-  lifecycleStartersContract,
   type GoalCheck,
   type GoalCheckInput,
   type GoalCheckResult,
   type LifecyclePlaybookConfig,
   type LifecycleStartersResponse,
-  type PlaybooksConfig,
-  type PlaybooksConfigInput,
   type PlaybooksPackageDeps,
   type PlaybookStarter,
   type PlaybookStatusResponse,
 } from "./plugin";
+export {
+  PLAYBOOKS_LIFECYCLE_STARTERS,
+  lifecycleStartersContract,
+} from "./lifecycle-starters-contract";
+export type { PlaybooksConfig, PlaybooksConfigInput } from "./playbooks-config";
 export {
   playbookManageOutputSchema,
   playbookStatusResponseSchema,
