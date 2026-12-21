@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1141
+
+### Patch Changes
+
+- [#1804](https://github.com/rizom-ai/brains/pull/1804) [`1cf4a28`](https://github.com/rizom-ai/brains/commit/1cf4a2817b1f9553ebc9c3b7168af0047cd17d9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A search hit whose recorded address is not a web page no longer fails the answer. Before, a hit with a `url`, `permalink` or `canonicalUrl` such as `example.com/a` or `/posts/a` stopped the whole turn after the model had answered. Now an address that is not an absolute `http` or `https` URL is not used as the source's link: the source is listed linked to the site's page for it, or without a link when the site does not show that type.
+
+- [#1807](https://github.com/rizom-ai/brains/pull/1807) [`0a942cd`](https://github.com/rizom-ai/brains/commit/0a942cd089b3b98f3554386a2bc07c49be6526d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Git repository that cannot be reached when a brain first connects to it (network down, wrong token, repository not created yet) is no longer taken for an empty one. The brain keeps working on its own content and is not connected yet: `directory-sync_status` reports `git.connected: false`, each failed sync records why, and every sync tries again. The first sync that reaches the repository applies the same rule as a first connection, before anything is merged: if the repository and the brain both hold content, the connection is refused, or follows `plugins.directory-sync.git.whenBothHaveContent`. Before, that sync merged the two histories with the repository's version winning on every file both had. A connection that has been made once and then goes offline syncs as before when the repository comes back.
+
+- [#1804](https://github.com/rizom-ai/brains/pull/1804) [`6b1cc70`](https://github.com/rizom-ai/brains/commit/6b1cc700006e64ddc0b16456d98daaed363725b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Studio Inbox notification no longer waits behind a source that cannot be read or delivered. Before, while one Inbox source waited for its retry (up to five minutes), a new item in any other source was held until that retry ran. Now each source backs off on its own: a healthy source's new item is pushed within a second, and a failing source is read again on its own retry schedule.
+
+- [#1804](https://github.com/rizom-ai/brains/pull/1804) [`c036206`](https://github.com/rizom-ai/brains/commit/c03620658bbe190cc79be72d94ac5dfda12305be) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A source in an answer is linked only to a web page. Before, a tool's own sources, a peer's sources and retrieved context could carry a `javascript:`, `data:` or relative address as the source's link, and Studio and the member web chat put it in the link as it stood. Now a source citation keeps its `url` only when it is an absolute `http` or `https` URL; any other address is dropped and the source is listed without a link. This applies to new answers and to sources in chat history when they are shown again.
+
 ## 0.2.0-alpha.1140
 
 ### Patch Changes

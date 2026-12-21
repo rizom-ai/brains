@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1141
+
+### Patch Changes
+
+- [#1804](https://github.com/rizom-ai/brains/pull/1804) [`6b1cc70`](https://github.com/rizom-ai/brains/commit/6b1cc700006e64ddc0b16456d98daaed363725b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Studio Inbox notification no longer waits behind a source that cannot be read or delivered. Before, while one Inbox source waited for its retry (up to five minutes), a new item in any other source was held until that retry ran. Now each source backs off on its own: a healthy source's new item is pushed within a second, and a failing source is read again on its own retry schedule.
+- Updated dependencies [[`c036206`](https://github.com/rizom-ai/brains/commit/c03620658bbe190cc79be72d94ac5dfda12305be)]:
+  - @brains/contracts@0.2.0-alpha.1141
+  - @brains/sdk@0.2.0-alpha.1141
+  - @brains/document@0.2.0-alpha.1141
+  - @brains/operator-view-react@0.2.0-alpha.1141
+  - @brains/app-ui-react@0.2.0-alpha.1141
+  - @brains/brand-rizom@0.2.0-alpha.1141
+  - @brains/console-theme@0.2.0-alpha.1141
+  - @brains/installable@0.2.0-alpha.1141
+  - @brains/utils@0.2.0-alpha.1141
+
 ## 0.2.0-alpha.1140
 
 ### Patch Changes
