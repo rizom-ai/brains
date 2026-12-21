@@ -1,0 +1,173 @@
+/** @jsxImportSource react */
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@brains/app-ui-react";
+import type { ChatHistoryMessage } from "@brains/contracts/chat";
+import { useRef, useState, type ReactElement } from "react";
+import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+
+export function MessageActions(props: {
+  message: ChatHistoryMessage;
+  previous: ChatHistoryMessage | undefined;
+  disabled: boolean;
+  onDraft: (text: string) => void;
+  bookmarked: boolean;
+  toggleBookmark: () => void;
+  onBranch: () => Promise<void>;
+  onRegenerate?: ((text: string) => void) | undefined;
+}): ReactElement {
+  const { message, previous } = props;
+  const user = message.role === "user";
+  const prompt = user
+    ? message
+    : previous?.role === "user"
+      ? previous
+      : undefined;
+  const trigger = useRef<HTMLButtonElement>(null);
+  const draft = useRef<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState("");
+  const [branching, setBranching] = useState(false);
+  const [repeat, setRepeat] = useState(false);
+  const canRepeat =
+    !user &&
+    props.onRegenerate &&
+    !prompt?.attachments?.length &&
+    !prompt?.cards?.some((card) => card.kind === "attachment");
+  async function copy(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setStatus("Copied to clipboard.");
+    } catch {
+      setStatus("Couldn’t copy. Select the message text to copy it manually.");
+    }
+  }
+  async function branch(): Promise<void> {
+    setBranching(true);
+    try {
+      await props.onBranch();
+      setOpen(false);
+    } catch {
+      setStatus(
+        "Couldn’t create a branch. Check the conversation and try again.",
+      );
+    } finally {
+      setBranching(false);
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={user ? "Message options" : "Reply options"}
+        ref={trigger}
+        className={chatClass("", chatLayout.turnMenu)}
+        onClick={() => {
+          setStatus("");
+          setRepeat(false);
+          setOpen(true);
+        }}
+      >
+        {props.bookmarked ? "★" : "•••"}
+      </button>
+      <Dialog
+        open={open}
+        onOpenChange={(value) => {
+          if (!branching) setOpen(value);
+        }}
+      >
+        <DialogContent
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const text = draft.current;
+            draft.current = null;
+            if (text) props.onDraft(text);
+            else trigger.current?.focus();
+          }}
+        >
+          <DialogTitle>
+            {user ? "Message options" : "Reply options"}
+          </DialogTitle>
+          <div className={chatClass("", chatLayout.cards)}>
+            <Button type="button" variant="outline" onClick={() => void copy()}>
+              Copy text
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                props.toggleBookmark();
+                setOpen(false);
+              }}
+            >
+              {props.bookmarked ? "Remove bookmark" : "Bookmark message"}
+            </Button>
+            {prompt?.content.trim() && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={props.disabled || branching}
+                  onClick={() => {
+                    if (canRepeat) {
+                      setRepeat(true);
+                      return;
+                    }
+                    draft.current = prompt.content;
+                    setOpen(false);
+                  }}
+                >
+                  {user
+                    ? "Edit and resend"
+                    : canRepeat
+                      ? "Regenerate reply"
+                      : "Edit original request"}
+                </Button>
+                {repeat && canRepeat && (
+                  <pre className={chatClass("", chatLayout.source)}>
+                    {prompt.content}
+                  </pre>
+                )}
+                <p className={chatClass("", chatLayout.cardText)}>
+                  {canRepeat
+                    ? "Get another answer in this conversation. Sending the request again can repeat its actions."
+                    : "Review the text in the composer before sending. Files aren’t reattached."}
+                </p>
+                {repeat && canRepeat && (
+                  <Button
+                    type="button"
+                    disabled={props.disabled || branching}
+                    onClick={() => {
+                      setOpen(false);
+                      props.onRegenerate?.(prompt.content);
+                    }}
+                  >
+                    Send again
+                  </Button>
+                )}
+              </>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={props.disabled || branching}
+              onClick={() => void branch()}
+            >
+              {branching ? "Creating branch…" : "Branch from here"}
+            </Button>
+            <p className={chatClass("", chatLayout.cardText)}>
+              Start a separate conversation with the visible text through this
+              message. Files, tools and pending approvals stay in the original.
+            </p>
+            <span role="status">{status}</span>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
