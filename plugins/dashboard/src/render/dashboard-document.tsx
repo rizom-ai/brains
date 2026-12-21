@@ -4,7 +4,7 @@ import {
   CONSOLE_CLIMATE_SCRIPT,
   CONSOLE_PALETTE_SCRIPT,
 } from "@brains/console-theme";
-import { RIZOM_CONSOLE_CSS } from "@brains/brand-rizom/console";
+import { dashboardThemeCSS } from "./dashboard-theme";
 import type { JSX } from "react";
 import {
   OperatorDocumentBody,
@@ -48,13 +48,7 @@ export function DashboardDocument({
   const now = new Date();
 
   return (
-    <html
-      lang="en"
-      data-brand="rizom"
-      data-climate="instrument"
-      data-theme="dark"
-      data-profile-accent={input.artwork?.accent}
-    >
+    <html lang="en" data-climate="instrument" data-theme="dark">
       <head>
         <meta charSet="utf-8" />
         <meta
@@ -74,7 +68,7 @@ export function DashboardDocument({
           <style
             data-dashboard-theme
             dangerouslySetInnerHTML={{
-              __html: RIZOM_CONSOLE_CSS,
+              __html: dashboardThemeCSS(),
             }}
           />
         )}
@@ -101,6 +95,7 @@ export function DashboardDocument({
       </head>
       <OperatorDocumentBody>
         <PublicHeader
+          title={input.title}
           collections={collections}
           homeHref={dashboardPath}
           askHref={askHref}

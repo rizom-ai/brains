@@ -65,7 +65,7 @@ export interface DashboardReadiness {
 
 export interface DashboardArtwork extends Pick<
   DashboardAppearance,
-  "accent" | "introduction" | "featured"
+  "introduction" | "featured"
 > {
   logo?: string;
   cover?: string;

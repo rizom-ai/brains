@@ -67,7 +67,6 @@ export class DashboardAppearanceService {
     const src = (slot: string): string =>
       `${imagePath}?slot=${slot}&revision=${saved.revision}`;
     return {
-      accent: saved.accent,
       introduction: saved.introduction,
       featured: saved.featured,
       ...(logo ? { logo: src("logo") } : {}),

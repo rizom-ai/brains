@@ -1,6 +1,6 @@
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { CONSOLE_PALETTE_SCRIPT } from "@brains/console-theme";
-import { RIZOM_CONSOLE_CSS } from "@brains/brand-rizom/console";
+import { dashboardThemeCSS } from "./render/dashboard-theme";
 import { computeContentHash } from "@brains/utils/hash";
 import { DASHBOARD_STYLES } from "./render/styles";
 import { DASHBOARD_UI_SCRIPT } from "./render/ui-script";
@@ -47,7 +47,7 @@ export class DashboardAssetRegistry {
     );
   }
 
-  createRenderUrls(): DashboardAssetUrls {
+  createRenderUrls(themeCSS?: string): DashboardAssetUrls {
     return {
       dashboardStyles: this.dashboardStylesUrl,
       dashboardScript: this.dashboardScriptUrl,
@@ -55,7 +55,7 @@ export class DashboardAssetRegistry {
         "theme",
         "css",
         "text/css; charset=utf-8",
-        RIZOM_CONSOLE_CSS,
+        dashboardThemeCSS(themeCSS),
       ),
     };
   }

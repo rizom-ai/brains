@@ -2,7 +2,7 @@
 
 > **Complete guide to the Brains theming system using Tailwind v4**
 
-This guide covers **website themes**. To change a Brain's public Dashboard heading, images or accent, see [Dashboard appearance](./studio.md#the-public-dashboard). Changing a website theme does not change Studio.
+This guide covers **website themes**. The public Dashboard follows the site’s colors and fonts. To change the introduction, images or featured records, see [Dashboard appearance](./studio.md#the-public-dashboard). Changing a website theme does not change Studio.
 
 ## Table of Contents
 
@@ -431,11 +431,11 @@ shared base before the chosen theme:
 
 Sites and authenticated applications are separate styling products. Public sites and Dashboard keep their site-facing CSS/component contracts; Studio and Web Chat compile `@brains/app-ui-react` StyleX controls into static app CSS. They share semantic tokens, not components.
 
-Console climates alias the active theme's `--color-*` values. `instrument` selects `data-theme="dark"`; `paper` selects `data-theme="light"`. The app contract additionally guarantees `--color-bg-card`, `--color-success`, `--color-warning`, `--color-error`, and `--color-on-accent` from `theme-base`, and for print and media pages `--color-highlight`, `--color-on-highlight`, `--color-artwork` and `--color-on-artwork`, derived from the accent unless a theme names its own. A theme that draws its brand may also state image roles as `url()` values: `--brand-wordmark`, `--brand-mark` and `--brand-glyph-<name>`; pages that find none type the brand instead. A Brain without a configured site theme receives the neutral fallback owned by `@brains/console-theme`, so core packages do not depend on a separately released public theme.
+Console climates alias the active theme's `--color-*` values. `instrument` selects `data-theme="dark"`; `paper` selects `data-theme="light"`. The app contract additionally guarantees `--color-bg-card`, `--color-success`, `--color-warning`, `--color-error`, and `--color-on-accent` from `theme-base`, and for print and media pages `--color-highlight`, `--color-on-highlight`, `--color-artwork` and `--color-on-artwork`, derived from the accent unless a theme names its own. A theme that draws its brand may also state image roles as `url()` values: `--brand-wordmark`, `--brand-mark` and `--brand-glyph-<name>`; pages that find none type the brand instead. The Dashboard uses the site’s theme tokens and font faces, not its page layout. With no site theme it uses the self-contained Rizom design, as Studio does on every Brain.
 
-The two climates must look different, or Studio's climate toggle does nothing. A theme whose site keeps one look in both modes, such as The Fourth, gives `[data-climate="instrument"]` its own dark values. Public pages never carry a climate, so the site is unchanged. The Studio accessibility suite (`scripts/accessibility/studio-themes.test.ts`) fails any theme whose climates resolve to the same background.
+The two climates must look different for the Dashboard’s climate toggle to work. A theme whose site keeps one look in both modes, such as The Fourth, gives `[data-climate="instrument"]` its own dark values. Generated site pages don’t carry a climate, so the site is unchanged. The accessibility suite (`scripts/accessibility/studio-themes.test.ts`) fails any theme whose climates resolve to the same background.
 
-`resolveConsoleThemeCSS()` hoists configured theme `@import` rules for Studio and Dashboard. Web Chat removes those imports to preserve its no-third-party-request policy.
+`resolveConsoleThemeCSS()` hoists configured theme `@import` rules for the Dashboard. Web Chat removes those imports to preserve its no-third-party-request policy.
 
 ---
 
