@@ -70,6 +70,9 @@ import type { LibraryNavigation } from "./grouping-url-query";
 import { ChatDraftSync } from "./studio-chat-sync";
 import { ReplyContext } from "./studio-chat-result";
 import { BatchReview, reviewQueue } from "./studio-chat-batch";
+import { ChatEntryTools } from "./studio-chat-document";
+import { wikiLinkMarkdown } from "@brains/utils/wiki-link";
+import { ChatTasks } from "./studio-chat-tasks";
 import { SessionRail } from "./studio-chat-rail";
 
 /** Studio's address for an entry, under its base path. */
@@ -142,12 +145,17 @@ export function StudioChatWorkspace(
     navigate: props.navigate,
   });
   const { navigateToSession, closeDisclosures } = chatSessions;
+  const marks = chatSessions.sessionControls.marks;
+  const bookmarks = marks.bookmarks
+    .filter(([thread]) => thread === props.sessionId)
+    .map(([, id]) => id);
   const mountedRef = useRef(false);
   const adoptedSessionRef = useRef<string | null>(null);
   const {
     pendingMessages,
     stream,
     activityByMessage,
+    trackedJobs,
     sending,
     error,
     interrupted,
@@ -293,6 +301,37 @@ export function StudioChatWorkspace(
     contentKey: `${visibleMessages.length}:${stream?.text.length ?? -1}:${lookup.length}:${stream?.activity.length ?? 0}:${stream?.approvals.length ?? 0}`,
   });
 
+  const jumpTarget = useRef<{ session: string; id: string } | null>(null);
+  const jump = (id: string): void => {
+    const turn = Array.from(
+      threadScrollRef.current?.querySelectorAll<HTMLElement>(
+        "[data-chat-turn]",
+      ) ?? [],
+    ).find((node) => node.dataset["chatTurn"] === id);
+    if (!turn) return;
+    turn.focus({ preventScroll: true });
+    turn.scrollIntoView({ block: "center" });
+  };
+  useEffect(() => {
+    const target = jumpTarget.current;
+    if (
+      props.sessionId !== target?.session ||
+      historyOpening ||
+      chatSessions.conversationsOpen ||
+      !visibleMessages.some((message) => message.id === target.id)
+    )
+      return;
+    const frame = requestAnimationFrame(() => {
+      jump(target.id);
+      jumpTarget.current = null;
+    });
+    return (): void => cancelAnimationFrame(frame);
+  }, [
+    props.sessionId,
+    historyOpening,
+    visibleMessages,
+    chatSessions.conversationsOpen,
+  ]);
   const lastReviewed = useRef<HTMLElement | null>(null);
   const [reviewPrompt, setReviewPrompt] = useState<string | null>(null);
   useEffect(() => {
@@ -438,7 +477,7 @@ export function StudioChatWorkspace(
         })
       : [];
 
-  return (
+  const workspace = (
     <StudioLinkNavigationProvider value={(href) => props.navigate(href)}>
       <div
         className={chatClass(
@@ -506,7 +545,23 @@ export function StudioChatWorkspace(
                 loading={chatSessions.sessionsLoading}
                 sessions={chatSessions.sessions}
                 onNew={() => navigateToSession()}
-                onSelect={navigateToSession}
+                onSelect={(session) => {
+                  const match = chatSessions.sessions.find(
+                    (item) => item.id === session,
+                  )?.match;
+                  jumpTarget.current = match
+                    ? { session, id: match.messageId }
+                    : null;
+                  if (
+                    match &&
+                    props.sessionId === session &&
+                    !chatSessions.conversationsOpen
+                  ) {
+                    jump(match.messageId);
+                    jumpTarget.current = null;
+                  }
+                  navigateToSession(session);
+                }}
                 phoneHidden={!chatSessions.conversationsOpen}
               />
               <section
@@ -526,6 +581,9 @@ export function StudioChatWorkspace(
                   onArchive={() => void archiveCurrent()}
                   deletion={deletion}
                   contextCards={contextCards}
+                  messages={visibleMessages}
+                  bookmarks={bookmarks}
+                  jump={jump}
                   uploads={sentFiles}
                   progress={stream?.progress ?? []}
                   entryHref={(entityType, entityId) =>
@@ -622,6 +680,14 @@ export function StudioChatWorkspace(
                                 uploadAttempts.length > 0
                               }
                               onDraft={stagePrompt}
+                              bookmarked={bookmarks.includes(message.id)}
+                              toggleBookmark={() => {
+                                if (props.sessionId)
+                                  marks.toggleBookmark(
+                                    props.sessionId,
+                                    message.id,
+                                  );
+                              }}
                               onRegenerate={
                                 needsApproval ||
                                 draftPending ||
@@ -675,6 +741,18 @@ export function StudioChatWorkspace(
                       <ChatRunStatus
                         events={stream.activity}
                         writing={!!stream.text}
+                      />
+                    )}
+                    {props.sessionId && !historyFailed && !historyOpening && (
+                      <ChatTasks
+                        key={props.sessionId}
+                        session={props.sessionId}
+                        client={chatClient}
+                        jobs={
+                          trackedJobs?.session === props.sessionId
+                            ? trackedJobs.ids
+                            : []
+                        }
                       />
                     )}
                     {interrupted && (
@@ -886,5 +964,20 @@ export function StudioChatWorkspace(
         </div>
       </div>
     </StudioLinkNavigationProvider>
+  );
+  return (
+    <ChatEntryTools.Provider
+      value={{
+        types: props.types,
+        reference: (type, id, words) => {
+          setDraft(
+            `${draft}${draft && !/\s$/.test(draft) ? " " : ""}${wikiLinkMarkdown({ type, id, words })} `,
+          );
+          focusComposer();
+        },
+      }}
+    >
+      {workspace}
+    </ChatEntryTools.Provider>
   );
 }

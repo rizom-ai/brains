@@ -193,6 +193,7 @@ export function SessionRail(props: {
                   focus:
                     value === "pending" ||
                     value === "pinned" ||
+                    value === "bookmarked" ||
                     value === "unread"
                       ? value
                       : undefined,
@@ -203,6 +204,7 @@ export function SessionRail(props: {
               <option value="pending">Needs approval</option>
               <option value="pinned">Pinned</option>
               <option value="unread">Unread</option>
+              <option value="bookmarked">Has bookmarks</option>
             </NativeSelect>
             <small className={chatClass("", chatLayout.kicker)}>
               / Search · Alt+N New · Alt+A Review
@@ -291,6 +293,11 @@ export function SessionRail(props: {
                       )}
                       {session.title}
                     </strong>
+                    {session.match && (
+                      <small className={chatClass("", chatLayout.sessionNote)}>
+                        {session.match.excerpt}
+                      </small>
+                    )}
                     {status && (
                       <small
                         className={chatClass(

@@ -90,6 +90,7 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
       ...studioChatKeys.sessions,
       sessionView,
       ...(focus === "pinned" ? [marks.pins] : []),
+      ...(focus === "bookmarked" ? [marks.bookmarks] : []),
     ],
     queryFn: async ({ signal }): Promise<ChatSession[]> => {
       if (!focus) return chatClient.listSessions({ query, archived, offset });
@@ -109,9 +110,11 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
           if (
             focus === "pinned"
               ? marks.pins.includes(session.id)
-              : focus === "unread"
-                ? marks.isUnread(session)
-                : session.pendingApprovals
+              : focus === "bookmarked"
+                ? marks.bookmarks.some(([thread]) => thread === session.id)
+                : focus === "unread"
+                  ? marks.isUnread(session)
+                  : session.pendingApprovals
           )
             found.push(session);
         }

@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import { Button } from "@brains/app-ui-react";
+import { ChatAnswer } from "./studio-chat-document";
 import { StudioChatAttachment } from "./studio-chat-attachment";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import {
@@ -122,7 +123,7 @@ export function ChatTurn(props: {
     props.proposals && props.message.role === "assistant"
       ? splitProposals(props.message.content, props.proposals.fields)
       : { prose: props.message.content, proposals: [] };
-  return (
+  const turn = (
     <article
       className={chatClass(
         "studio-chat-turn",
@@ -130,6 +131,8 @@ export function ChatTurn(props: {
         props.message.role === "user" && chatLayout.userTurn,
       )}
       data-role={props.message.role}
+      data-chat-turn={props.message.id}
+      tabIndex={-1}
     >
       <span className={chatClass("studio-chat-turn-label", chatLayout.speaker)}>
         {props.message.role === "assistant" &&
@@ -250,6 +253,13 @@ export function ChatTurn(props: {
         ) : null}
       </div>
     </article>
+  );
+  return (
+    <ChatAnswer.Provider
+      value={props.message.role === "assistant" ? props.message.content : ""}
+    >
+      {turn}
+    </ChatAnswer.Provider>
   );
 }
 

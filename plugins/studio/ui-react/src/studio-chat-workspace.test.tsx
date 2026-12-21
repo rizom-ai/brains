@@ -544,6 +544,111 @@ describe("rich dialogue in Studio Chat", () => {
     expect(navigations.at(-1)).toContain("web-branch");
   });
 
+  it("reconnects to a stored job and dismisses tracking without resubmitting a prompt", async () => {
+    const host = document.createElement("div");
+    host.setAttribute("data-studio-root", "");
+    host.setAttribute("data-studio-principal-id", "account");
+    document.body.append(host);
+    const key =
+      "studio.chat.jobs:" +
+      JSON.stringify(["/api/chat", "account", "conversation-1"]);
+    window.localStorage.setItem(key, JSON.stringify(["job-1"]));
+    const transport = chatFetch;
+    const requests: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      const url = String(input);
+      if (url === "/api/chat/continuity")
+        return Response.json({
+          since: 1,
+          pins: [],
+          read: [],
+          draft: { text: "", revision: "" },
+          conflict: false,
+        });
+      if (url === "/api/chat" || url.startsWith("/api/chat/jobs/status"))
+        requests.push(url);
+      if (url === "/api/chat/jobs/status?id=job-1")
+        return Response.json({ id: "job-1", status: "processing" });
+      return transport(input, init);
+    };
+    await mountChat(new StudioChatDraftStore());
+    const tasks = [...document.querySelectorAll("summary")].find((item) =>
+      item.textContent.includes("Background tasks"),
+    );
+    click(tasks, "Background tasks");
+    await settle();
+    const choose = (name: string): void =>
+      click(
+        [...document.querySelectorAll("button")].find(
+          (item) => item.textContent === name,
+        ),
+        name,
+      );
+    choose("Pause tracking");
+    await settle();
+    expect(document.body.textContent).toContain("Tracking paused");
+    choose("Resume tracking");
+    await settle();
+    choose("Dismiss");
+    await settle();
+    expect(requests[0]).toBe("/api/chat/jobs/status?id=job-1");
+    expect(requests).not.toContain("/api/chat");
+    expect(window.localStorage.getItem(key)).toBeNull();
+  });
+
+  it("bookmarks an answer, shows the recap and jumps to the saved message", async () => {
+    const transport = chatFetch;
+    chatFetch = async (input, init): Promise<Response> =>
+      String(input).startsWith("/api/chat/messages?")
+        ? Response.json({
+            messages: [
+              { id: "q", role: "user", content: "What changed?" },
+              {
+                id: "a",
+                role: "assistant",
+                content: "The new deadline is Friday.",
+              },
+            ],
+          })
+        : transport(input, init);
+    await mountChat(new StudioChatDraftStore());
+    click(
+      document.querySelector('[aria-label="Reply options"]'),
+      "Reply options",
+    );
+    await settle();
+    click(
+      [...document.querySelectorAll("button")].find(
+        (button) => button.textContent === "Bookmark message",
+      ),
+      "Bookmark message",
+    );
+    await settle();
+    click(
+      document.querySelector('[aria-label="Conversation details and options"]'),
+      "Details",
+    );
+    await settle();
+    const summary = [...document.querySelectorAll("summary")].find((el) =>
+      el.textContent.includes("1 bookmarked"),
+    );
+    click(summary, "Summary");
+    await settle();
+    const index = summary?.parentElement;
+    expect(index?.textContent).toContain(
+      "Latest reply · The new deadline is Friday.",
+    );
+    click(index?.querySelector('input[type="checkbox"]'), "Bookmarks only");
+    await settle();
+    const jumps = [...(index?.querySelectorAll("button") ?? [])].filter(
+      (button) => button.textContent === "Go to message",
+    );
+    expect(jumps).toHaveLength(1);
+    click(jumps[0], "Go to saved answer");
+    await settle();
+    expect(document.activeElement?.getAttribute("data-chat-turn")).toBe("a");
+  });
+
   it("pins a conversation and filters for pending approvals without opening other threads", async () => {
     const transport = chatFetch;
     let reads = 0;

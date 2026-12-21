@@ -172,6 +172,34 @@ describe("useChatStream", () => {
     );
   });
 
+  it("retains distinct job handles even when progress and finish arrive together", async () => {
+    const harness = await renderStream(() =>
+      sse(
+        ...["one", "two", "one"].map((id) =>
+          JSON.stringify({
+            type: "data-progress",
+            id: `progress:${id}`,
+            data: {
+              type: "job",
+              status: "processing",
+              operationType: "file_operations",
+            },
+          }),
+        ),
+        '{"type":"finish"}',
+      ),
+    );
+    await act(async () => {
+      await harness.stream().runStream("c1", userTurn);
+    });
+    expect(harness.stream().trackedJobs).toEqual({
+      session: "c1",
+      ids: ["one", "two"],
+    });
+    await act(async () => harness.stream().reset());
+    expect(harness.stream().trackedJobs).toBeNull();
+  });
+
   it("keeps tool activity on its own reply across turns, clearing it when leaving the conversation", async () => {
     const harness = await renderStream(() =>
       sse(

@@ -26,6 +26,11 @@ export const chatLayout: Record<
   | "root"
   | "contextNote"
   | "batchList"
+  | "findField"
+  | "editRoom"
+  | "split"
+  | "readPane"
+  | "editBody"
   | "pick"
   | "documentFrame"
   | "shell"
@@ -733,6 +738,13 @@ export const chatLayout: Record<
     },
   },
   turn: {
+    scrollMarginBlock: 20,
+    ":focus": {
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
+      outlineWidth: 2,
+      outlineOffset: 5,
+    },
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",
     gap: { default: 8, "@media (max-width: 640px)": 6 },
@@ -791,6 +803,52 @@ export const chatLayout: Record<
     borderInlineStartStyle: "solid",
     borderInlineStartColor: "var(--console-rule-strong)",
     paddingInlineStart: 12,
+  },
+  findField: {
+    width: "100%",
+    minWidth: 0,
+    boxSizing: "border-box",
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "var(--console-rule-strong)",
+    borderStyle: "solid",
+    backgroundColor: "var(--console-card)",
+    color: "var(--console-text)",
+    fontSize: 16,
+    fontFamily: "var(--console-ui)",
+  },
+  editRoom: { maxWidth: 1440 },
+  split: {
+    display: "grid",
+    width: "100%",
+    flex: 1,
+    minHeight: 0,
+    gap: 18,
+    gridTemplateColumns: {
+      default: "repeat(2,minmax(0,1fr))",
+      "@media (max-width: 720px)": "minmax(0,1fr)",
+    },
+    gridTemplateRows: {
+      default: "minmax(0,1fr)",
+      "@media (max-width: 720px)": "minmax(0,2fr) minmax(0,3fr)",
+    },
+  },
+  readPane: {
+    overflowY: "auto",
+    fontSize: 16,
+    lineHeight: 1.7,
+    padding: 16,
+    backgroundColor: "var(--console-card-soft)",
+    borderRadius: 10,
+    overflowWrap: "anywhere",
+  },
+  editBody: {
+    resize: "none",
+    minHeight: 0,
+    height: "100%",
+    lineHeight: 1.7,
+    padding: 16,
   },
   batchList: {
     display: "grid",

@@ -4,6 +4,7 @@ import { findWikiLinks } from "@brains/utils/wiki-link";
 import { isRecord } from "@brains/utils/is-record";
 import { useState, type ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { EntryActions } from "./studio-chat-document";
 import { useStudioApi } from "./studio-api-context";
 import { studioEntityPath } from "../../src/studio-paths";
 import { getStudioRouterBasePath } from "./studio-router";
@@ -21,10 +22,12 @@ function CurrentEntry({
     queryKey: ["chat-entry-preview", type, id],
     queryFn: () => api.fetchEntity(type, id),
     retry: false,
+    // Keep the version being edited stable when the browser regains focus.
+    refetchOnWindowFocus: false,
     gcTime: 0,
   });
   if (entry.isPending) return <p role="status">Loading entry…</p>;
-  if (entry.isError) return <p role="status">Entry preview unavailable.</p>;
+  if (!entry.data) return <p role="status">Entry preview unavailable.</p>;
   const { body, displayTitle } = entry.data;
   return (
     <div className={chatClass("", chatLayout.impact)}>
@@ -33,6 +36,7 @@ function CurrentEntry({
         {body.slice(0, 1200)}
         {body.length > 1200 ? "…" : ""}
       </p>
+      <EntryActions entry={entry.data} />
       <a href={studioEntityPath(getStudioRouterBasePath(), type, id)}>
         Open current entry
       </a>

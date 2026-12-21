@@ -836,6 +836,11 @@ describe("WebChatPlugin", () => {
       (
         await sync({
           pin: { id: "web-a", pinned: true },
+          bookmark: {
+            conversationId: "web-a",
+            messageId: "answer",
+            saved: true,
+          },
           read: { id: "web-a", at },
           draft: { text: "Private", revision: "" },
         })
@@ -846,6 +851,7 @@ describe("WebChatPlugin", () => {
       pins: ["web-a"],
       read: [["web-a", at]],
       conflict: true,
+      bookmarks: [["web-a", "answer"]],
       draft: { text: "Private" },
     });
     expect(await (await sync({ session: "web-b" })).json()).toMatchObject({
@@ -4372,6 +4378,56 @@ describe("WebChatPlugin", () => {
           id: "web-session",
           title: "What did Rover do today?",
           lastActiveAt: "2026-05-24T00:01:00.000Z",
+        },
+      ],
+    });
+  });
+
+  it("keeps the opening topic as the automatic title and returns a matching message excerpt", async () => {
+    const messages = [
+      makeMessage(
+        "opening",
+        "web-session",
+        "user",
+        "Could you please review [[note/launch|Launch notes]]?",
+      ),
+      ...Array.from({ length: 8 }, (_, index) =>
+        makeMessage(
+          `next-${index}`,
+          "web-session",
+          "user",
+          `Follow up ${index}`,
+        ),
+      ),
+      makeMessage(
+        "match",
+        "web-session",
+        "assistant",
+        "The deadline is Tuesday.",
+      ),
+    ];
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation("web-session", "web-chat", {
+            personId: "prsn_collaborator",
+          }),
+        ],
+        messagesByConversation: { "web-session": messages },
+      }),
+    );
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const response = await getRoute(
+      plugin,
+      "/api/chat/sessions",
+      "GET",
+    )?.handler(new Request("http://brain/api/chat/sessions?q=DEADLINE"));
+    expect(await response?.json()).toMatchObject({
+      sessions: [
+        {
+          title: "Review Launch notes?",
+          match: { messageId: "match", excerpt: "The deadline is Tuesday." },
         },
       ],
     });

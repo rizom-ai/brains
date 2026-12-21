@@ -600,6 +600,9 @@ export const chatSessionSchema: Loose<{
   title: z.ZodString;
   lastActiveAt: z.ZodString;
   pendingApprovals: z.ZodOptional<z.ZodNumber>;
+  match: z.ZodOptional<
+    Strict<{ messageId: z.ZodString; excerpt: z.ZodString }>
+  >;
   archived: z.ZodOptional<z.ZodBoolean>;
   contextHandoff: z.ZodOptional<typeof chatContextHandoffRequestSchema>;
 }> = z.looseObject({
@@ -607,6 +610,9 @@ export const chatSessionSchema: Loose<{
   title: chatTitleSchema,
   lastActiveAt: chatTimestampSchema,
   pendingApprovals: z.number().int().nonnegative().optional(),
+  match: z
+    .strictObject({ messageId: chatIdSchema, excerpt: z.string().max(200) })
+    .optional(),
   archived: z.boolean().optional(),
   contextHandoff: chatContextHandoffRequestSchema.optional(),
 });
@@ -1238,6 +1244,13 @@ export const chatContinuityRequestSchema: Strict<{
   expectedUserId: z.ZodString;
   session: z.ZodOptional<z.ZodNullable<z.ZodString>>;
   pin: z.ZodOptional<Strict<{ id: z.ZodString; pinned: z.ZodBoolean }>>;
+  bookmark: z.ZodOptional<
+    Strict<{
+      conversationId: z.ZodString;
+      messageId: z.ZodString;
+      saved: z.ZodBoolean;
+    }>
+  >;
   read: z.ZodOptional<Strict<{ id: z.ZodString; at: z.ZodString }>>;
   draft: z.ZodOptional<DraftSchema>;
 }> = z.strictObject({
@@ -1245,6 +1258,13 @@ export const chatContinuityRequestSchema: Strict<{
   // Omit for marks only; null explicitly selects the new-conversation draft.
   session: chatIdSchema.nullable().optional(),
   pin: z.strictObject({ id: chatIdSchema, pinned: z.boolean() }).optional(),
+  bookmark: z
+    .strictObject({
+      conversationId: chatIdSchema,
+      messageId: chatIdSchema,
+      saved: z.boolean(),
+    })
+    .optional(),
   read: z
     .strictObject({
       id: chatIdSchema,
@@ -1258,12 +1278,19 @@ export const chatContinuityRequestSchema: Strict<{
 export const chatContinuitySchema: Strict<{
   since: z.ZodNumber;
   pins: z.ZodArray<z.ZodString>;
+  bookmarks: z.ZodOptional<
+    z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>
+  >;
   read: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>;
   draft: DraftSchema;
   conflict: z.ZodBoolean;
 }> = z.strictObject({
   since: z.number(),
   pins: z.array(chatIdSchema).max(500),
+  bookmarks: z
+    .array(z.tuple([chatIdSchema, chatIdSchema]))
+    .max(500)
+    .optional(),
   read: z.array(z.tuple([chatIdSchema, z.string()])).max(500),
   draft: z.strictObject({ text: draftText, revision: z.string() }),
   conflict: z.boolean(),

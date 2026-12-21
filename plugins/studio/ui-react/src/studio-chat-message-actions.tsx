@@ -14,6 +14,8 @@ export function MessageActions(props: {
   previous: ChatHistoryMessage | undefined;
   disabled: boolean;
   onDraft: (text: string) => void;
+  bookmarked: boolean;
+  toggleBookmark: () => void;
   onBranch: () => Promise<void>;
   onRegenerate?: ((text: string) => void) | undefined;
 }): ReactElement {
@@ -70,7 +72,7 @@ export function MessageActions(props: {
           setOpen(true);
         }}
       >
-        •••
+        {props.bookmarked ? "★" : "•••"}
       </button>
       <Dialog
         open={open}
@@ -94,6 +96,16 @@ export function MessageActions(props: {
           <div className={chatClass("", chatLayout.cards)}>
             <Button type="button" variant="outline" onClick={() => void copy()}>
               Copy text
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                props.toggleBookmark();
+                setOpen(false);
+              }}
+            >
+              {props.bookmarked ? "Remove bookmark" : "Bookmark message"}
             </Button>
             {prompt?.content.trim() && (
               <>

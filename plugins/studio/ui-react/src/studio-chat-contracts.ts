@@ -24,7 +24,7 @@ type ChatActionCard = Extract<ChatCard, { kind: "actions" }>;
 export type ChatSuggestedAction = ChatActionCard["actions"][number];
 
 export interface SessionView {
-  focus?: "pending" | "pinned" | "unread" | undefined;
+  focus?: "pending" | "pinned" | "unread" | "bookmarked" | undefined;
   query: string;
   archived: boolean;
   offset: number;

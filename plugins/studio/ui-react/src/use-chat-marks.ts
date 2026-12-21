@@ -11,6 +11,7 @@ import { studioPrincipalId } from "./ui-utils";
 const marksSchema = z.object({
   since: z.number(),
   pins: z.array(z.string()),
+  bookmarks: z.array(z.tuple([z.string(), z.string()])).default([]),
   read: z.array(z.tuple([z.string(), z.string()])),
 });
 type Marks = z.output<typeof marksSchema>;
@@ -24,10 +25,12 @@ function load(key: string | null): Marks {
     } catch {
       /* Private browsing may disable storage. */
     }
-  return { since: Date.now(), pins: [], read: [] };
+  return { since: Date.now(), pins: [], read: [], bookmarks: [] };
 }
 export interface ChatMarks {
   pins: readonly string[];
+  bookmarks: readonly [string, string][];
+  toggleBookmark: (conversationId: string, messageId: string) => void;
   isUnread: (session: ChatSession) => boolean;
   togglePin: (id: string) => void;
   markRead: (session: ChatSession) => void;
@@ -62,12 +65,17 @@ export function useChatMarks(
       try {
         do {
           const first = queue.current[0];
-          const { since, pins, read } = await sync({
+          const {
+            since,
+            pins,
+            read,
+            bookmarks = [],
+          } = await sync({
             ...first,
             expectedUserId: principal,
           });
           if (first) queue.current.shift();
-          if (!queue.current.length) setMarks({ since, pins, read });
+          if (!queue.current.length) setMarks({ since, pins, read, bookmarks });
         } while (queue.current.length);
       } catch {
         /* Local marks remain usable. Retry pending changes on focus. */
@@ -89,6 +97,16 @@ export function useChatMarks(
   const read = new Map(marks.read);
   return {
     pins: marks.pins,
+    bookmarks: marks.bookmarks,
+    toggleBookmark: (conversationId, messageId): void => {
+      const rest = marks.bookmarks.filter(
+        ([thread, id]) => thread !== conversationId || id !== messageId,
+      );
+      const saved = rest.length === marks.bookmarks.length;
+      if (saved) rest.unshift([conversationId, messageId]);
+      setMarks((previous) => ({ ...previous, bookmarks: rest.slice(0, 500) }));
+      void refresh({ bookmark: { conversationId, messageId, saved } });
+    },
     isUnread: (session): boolean => {
       const seen = read.get(session.id);
       return (

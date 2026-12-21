@@ -54,6 +54,7 @@ export interface ChatStream {
   pendingMessages: ChatHistoryMessage[];
   stream: StudioChatStreamState | null;
   activityByMessage: ReadonlyMap<string, readonly ChatActivityEvent[]>;
+  trackedJobs: { session: string; ids: string[] } | null;
   sending: boolean;
   error: string | null;
   interrupted: InterruptedResponse | null;
@@ -116,6 +117,8 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
   const [activityByMessage, setActivityByMessage] = useState<
     ChatStream["activityByMessage"]
   >(() => new Map());
+  const [trackedJobs, setTrackedJobs] =
+    useState<ChatStream["trackedJobs"]>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [interrupted, setInterrupted] = useState<InterruptedResponse | null>(
@@ -144,6 +147,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     setPendingMessages([]);
     setStream(null);
     setActivityByMessage(new Map());
+    setTrackedJobs(null);
     setError(null);
     setInterrupted(null);
   }, [abortActiveStream]);
@@ -199,6 +203,22 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         for await (const event of readChatProtocolEvents(response)) {
           if (activeStreamRef.current !== controller) return accepted;
           if (event.type === "abort") stoppedByServer = true;
+          // Capture every job before React coalesces consecutive stream events.
+          if (
+            event.type === "data-progress" &&
+            event.data.type === "job" &&
+            event.id?.startsWith("progress:")
+          ) {
+            const id = event.id.slice("progress:".length);
+            if (id)
+              setTrackedJobs((previous) => {
+                const ids =
+                  previous?.session === conversationId ? previous.ids : [];
+                return ids.includes(id)
+                  ? previous
+                  : { session: conversationId, ids: [...ids, id].slice(-12) };
+              });
+          }
           next = reduceStudioChatStream(next, event);
           if (
             event.type === "text-delta" &&
@@ -476,6 +496,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     pendingMessages,
     stream,
     activityByMessage,
+    trackedJobs,
     sending,
     error,
     interrupted,

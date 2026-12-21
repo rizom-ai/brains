@@ -79,6 +79,30 @@ export async function handleSessionsRequest(
       const messages = await deps.conversations.getMessages(conversation.id, {
         limit: 100,
       });
+      const opening =
+        messages.length === 100
+          ? await deps.conversations.getMessages(conversation.id, {
+              range: { start: 1, end: webChatTitleMessageLimit },
+            })
+          : messages;
+      const needle = query.query.trim().toLowerCase();
+      let match: { messageId: string; excerpt: string } | undefined;
+      if (needle) {
+        for (const message of messages) {
+          const text = stripInternalEntityMemoryNote(message.content);
+          const at = text.toLowerCase().indexOf(needle);
+          if (at < 0) continue;
+          const start = Math.max(0, at - 36);
+          const snippet = text
+            .slice(start, start + 160)
+            .replace(/\s+/g, " ")
+            .trim();
+          match = {
+            messageId: message.id,
+            excerpt: `${start ? "…" : ""}${snippet}${text.length > start + 160 ? "…" : ""}`,
+          };
+        }
+      }
       const pending = new Set<string>();
       for (const message of messages) {
         if (message.role !== "assistant") continue;
@@ -92,7 +116,8 @@ export async function handleSessionsRequest(
       return {
         id: conversation.id,
         ...(pending.size ? { pendingApprovals: pending.size } : {}),
-        title: getConversationTitle(conversation, messages),
+        title: getConversationTitle(conversation, opening),
+        ...(match ? { match } : {}),
         lastActiveAt: conversation.lastActiveAt,
         ...(query.archived ? { archived: true } : {}),
         ...(contextHandoff.success
@@ -279,13 +304,26 @@ function getConversationTitle(
   const renamedTitle = getMetadataTitle(conversation.metadata);
   if (renamedTitle) return renamedTitle;
 
-  const messages = history.slice(-webChatTitleMessageLimit);
+  const messages = history.slice(0, webChatTitleMessageLimit);
   const firstUserMessage = messages.find(
     (message) => message.role === "user" && message.content.trim().length > 0,
   );
   if (!firstUserMessage) return "New conversation";
 
-  const firstLine = firstUserMessage.content.trim().split(/\r?\n/, 1)[0] ?? "";
+  const line = firstUserMessage.content.trim().split(/\r?\n/, 1)[0] ?? "";
+  const topic = line
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/^(?:please\s+)?(?:can|could|would) you (?:please )?/i, "")
+    .replace(
+      /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,
+      (_whole: string, target: string, label: string | undefined): string =>
+        label ?? target,
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+  const firstLine = topic
+    ? topic.charAt(0).toUpperCase() + topic.slice(1)
+    : line;
   if (firstLine.length <= webChatTitleMaxLength) return firstLine;
   return `${firstLine.slice(0, webChatTitleMaxLength - 1).trimEnd()}…`;
 }

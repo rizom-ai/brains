@@ -6,7 +6,7 @@ import type { ClassRuntimeState } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 
 const stateSchema = chatContinuitySchema
-  .pick({ since: true, pins: true, read: true })
+  .pick({ since: true, pins: true, read: true, bookmarks: true })
   .extend({
     drafts: z
       .array(
@@ -41,7 +41,7 @@ export async function syncChatState(
   );
   if (!parsed.success)
     return new Response("Invalid sync request", { status: 400 });
-  const { expectedUserId, session, pin, read, draft } = parsed.data;
+  const { expectedUserId, session, pin, read, draft, bookmark } = parsed.data;
   // An old Studio tab can outlive a sign-out and a different user's sign-in.
   // The authenticated principal alone determines the storage key.
   if (expectedUserId !== userId)
@@ -69,6 +69,15 @@ export async function syncChatState(
       draft.revision !== (previous?.revision ?? cleared?.revision ?? "") &&
       draft.text !== (previous?.text ?? ""),
     );
+    if (bookmark) {
+      const { conversationId, messageId, saved } = bookmark;
+      const rest = (state.bookmarks ?? []).filter(
+        ([thread, message]) =>
+          thread !== conversationId || message !== messageId,
+      );
+      if (saved) rest.unshift([conversationId, messageId]);
+      state.bookmarks = rest.slice(0, 500);
+    }
     if (pin) {
       state.pins = state.pins.filter((id) => id !== pin.id);
       if (pin.pinned) state.pins.unshift(pin.id);
@@ -109,7 +118,7 @@ export async function syncChatState(
     if (
       !current
         ? !(await store.setIfNotExists(userId, state))
-        : (pin || read || (draft && !conflict)) &&
+        : (pin || bookmark || read || (draft && !conflict)) &&
           !(await store.compareAndSet(userId, current, state))
     )
       continue;
@@ -122,6 +131,7 @@ export async function syncChatState(
       chatContinuitySchema.parse({
         since: state.since,
         pins: state.pins,
+        bookmarks: state.bookmarks ?? [],
         read: state.read,
         draft: { text: saved?.text ?? "", revision },
         conflict,

@@ -83,6 +83,17 @@ export function StudioChatAttachment(props: {
       >
         {label}
       </span>
+      {statusUnavailable && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={job.isFetching}
+          onClick={() => void job.refetch()}
+        >
+          Reconnect to task
+        </Button>
+      )}
       {card.description ? (
         <p
           className={chatClass(
