@@ -32,49 +32,129 @@ describe("isPrivatePeer", () => {
 });
 
 describe("visitorAddress", () => {
-  it("is the address Cloudflare saw, behind the brain's own proxy", () => {
-    expect(
-      visitorAddress(proxy, headers({ "cf-connecting-ip": visitor })),
-    ).toBe(visitor);
+  const spoofed = "198.51.100.1";
+
+  describe("with Cloudflare in front, through the deployment's proxy", () => {
+    it("is the address Cloudflare saw", () => {
+      expect(
+        visitorAddress(
+          proxy,
+          headers({ "cf-connecting-ip": visitor }),
+          "cloudflare",
+        ),
+      ).toBe(visitor);
+    });
+
+    it("never reads X-Forwarded-For, which names a Cloudflare edge or the client's own claim", () => {
+      expect(
+        visitorAddress(
+          proxy,
+          headers({ "cf-connecting-ip": visitor, "x-forwarded-for": spoofed }),
+          "cloudflare",
+        ),
+      ).toBe(visitor);
+      expect(
+        visitorAddress(
+          proxy,
+          headers({ "x-forwarded-for": spoofed }),
+          "cloudflare",
+        ),
+      ).toBe(proxy);
+    });
+
+    it("ignores a header that is not an address", () => {
+      expect(
+        visitorAddress(
+          proxy,
+          headers({ "cf-connecting-ip": "evil" }),
+          "cloudflare",
+        ),
+      ).toBe(proxy);
+    });
+
+    it("ignores a public peer's spoofed header: that peer reached the brain past Cloudflare", () => {
+      expect(
+        visitorAddress(
+          visitor,
+          headers({ "cf-connecting-ip": spoofed }),
+          "cloudflare",
+        ),
+      ).toBe(visitor);
+    });
   });
 
-  it("is the last forwarded address, the one the proxy added, without Cloudflare", () => {
-    expect(
-      visitorAddress(
-        proxy,
-        headers({ "x-forwarded-for": `198.51.100.1, ${visitor}` }),
-      ),
-    ).toBe(visitor);
+  describe("with a plain reverse proxy in front", () => {
+    // Kamal's proxy, terminating TLS, replaces X-Forwarded-For with the
+    // address it saw; other proxies append it. Either way it is the last.
+    it("is the last forwarded address, the one the proxy added", () => {
+      expect(
+        visitorAddress(
+          proxy,
+          headers({ "x-forwarded-for": `${spoofed}, ${visitor}` }),
+          "reverse-proxy",
+        ),
+      ).toBe(visitor);
+    });
+
+    it("ignores a spoofed Cloudflare header, which the proxy passes through", () => {
+      expect(
+        visitorAddress(
+          proxy,
+          headers({ "cf-connecting-ip": spoofed, "x-forwarded-for": visitor }),
+          "reverse-proxy",
+        ),
+      ).toBe(visitor);
+      expect(
+        visitorAddress(
+          proxy,
+          headers({ "cf-connecting-ip": spoofed }),
+          "reverse-proxy",
+        ),
+      ).toBe(proxy);
+    });
+
+    it("ignores a forwarded entry that is not an address, and a public peer's headers", () => {
+      expect(
+        visitorAddress(
+          proxy,
+          headers({ "x-forwarded-for": "evil" }),
+          "reverse-proxy",
+        ),
+      ).toBe(proxy);
+      expect(
+        visitorAddress(
+          visitor,
+          headers({ "x-forwarded-for": spoofed }),
+          "reverse-proxy",
+        ),
+      ).toBe(visitor);
+    });
   });
 
-  it("skips a header that is not an address", () => {
-    expect(
-      visitorAddress(
-        proxy,
-        headers({ "cf-connecting-ip": "evil", "x-forwarded-for": visitor }),
-      ),
-    ).toBe(visitor);
-    expect(visitorAddress(proxy, headers({ "x-forwarded-for": "evil" }))).toBe(
-      proxy,
-    );
+  describe("with no proxy in front", () => {
+    it("is the socket's own address, even from a private network, whatever the headers say", () => {
+      for (const peer of [visitor, "192.168.1.20", "127.0.0.1"])
+        expect(
+          visitorAddress(
+            peer,
+            headers({
+              "cf-connecting-ip": spoofed,
+              "x-forwarded-for": spoofed,
+            }),
+            "none",
+          ),
+        ).toBe(peer);
+    });
   });
 
-  it("is the socket's own address when a public peer sends headers", () => {
-    expect(
-      visitorAddress(
-        visitor,
-        headers({
-          "cf-connecting-ip": "198.51.100.1",
-          "x-forwarded-for": "198.51.100.1",
-        }),
-      ),
-    ).toBe(visitor);
-  });
-
-  it("is the peer when there is no header, and nothing without a peer", () => {
-    expect(visitorAddress(proxy, headers({}))).toBe(proxy);
-    expect(
-      visitorAddress(undefined, headers({ "cf-connecting-ip": visitor })),
-    ).toBeUndefined();
+  it("is nothing without a peer, in every setting", () => {
+    for (const setting of ["cloudflare", "reverse-proxy", "none"] as const)
+      expect(
+        visitorAddress(
+          undefined,
+          headers({ "cf-connecting-ip": visitor }),
+          setting,
+        ),
+      ).toBeUndefined();
   });
 });

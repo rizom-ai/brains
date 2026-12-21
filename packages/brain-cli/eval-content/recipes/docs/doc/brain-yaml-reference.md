@@ -163,9 +163,12 @@ http:
   previewDistDir: ./dist/site-preview
   sharedImagesDir: ./dist/images
   edgeCacheSeconds: 300 # let a CDN keep production pages; default: off
+  proxy: cloudflare # what is in front: cloudflare (default), reverse-proxy or none
 ```
 
 With `edgeCacheSeconds`, production site pages send `CDN-Cache-Control: max-age=<seconds>` and browsers keep them a minute. A route's own response never carries it, so forms and sign-in pages stay uncached. On Cloudflare, pair it with one cache rule for the host ("eligible for cache", respecting origin headers, no path list) and the `cloudflare-cache` plugin, which empties the zone after each production build.
+
+`proxy` says which header names a visitor, for the per-visitor limits on sign-in, forms and other public routes. See [Proxy in front](/docs/deployment-guide#proxy-in-front).
 
 A site builder's own output directories are the ones served; an `http` directory that names another one is refused at start. `plugins.webserver` and `add`/`remove: [webserver]` are retired and refused.
 

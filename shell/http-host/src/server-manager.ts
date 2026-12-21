@@ -9,9 +9,17 @@ import {
 } from "@brains/utils/drain-server";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
-import { visitorAddress } from "@brains/utils/network";
+import {
+  DEFAULT_TRUSTED_PROXY,
+  visitorAddress,
+  type TrustedProxy,
+} from "@brains/utils/network";
 import type { RouteToolExecutor } from "./route-tool-executor";
-import type { PublicHealthInfo, RuntimeReadiness } from "@brains/plugins";
+import {
+  toPublicRuntimeReadiness,
+  type PublicHealthInfo,
+  type RuntimeReadiness,
+} from "@brains/plugins";
 import {
   findHandlerRoute,
   type RegisteredHttpRoute,
@@ -44,6 +52,11 @@ export interface ServerManagerOptions {
   productionDistDir: string;
   sharedImagesDir: string;
   productionPort: number;
+  /**
+   * What is in front of the brain, so which header names the visitor.
+   * Defaults to {@link DEFAULT_TRUSTED_PROXY}.
+   */
+  proxy?: TrustedProxy;
   /** Returns app metadata for operational diagnostics. */
   getOperationalInfo?: () => Promise<PublicHealthInfo>;
   /** Returns dependency and resource state for readiness checks. */
@@ -168,6 +181,8 @@ export class ServerManager {
   private productionServer: RunningServer | null = null;
   private stopping = false;
   private readonly transport = new WeakMap<Request, WebRouteTransportContext>();
+  /** Each health endpoint's last logged problems, so a probe logs a change. */
+  private readonly loggedHealthProblems = new Map<string, string>();
 
   /**
    * The route's site page at its path with the slot filled, keeping the
@@ -268,9 +283,13 @@ export class ServerManager {
             });
           }
           // Capture Bun's socket peer before routing. Headers are not peer
-          // identity; behind a private proxy they name the visitor.
+          // identity; behind the configured proxy one of them names the visitor.
           const remoteAddress = server?.requestIP(req)?.address;
-          const visitor = visitorAddress(remoteAddress, req.headers);
+          const visitor = visitorAddress(
+            remoteAddress,
+            req.headers,
+            this.options.proxy ?? DEFAULT_TRUSTED_PROXY,
+          );
           this.transport.set(
             req,
             Object.freeze({
@@ -390,7 +409,11 @@ export class ServerManager {
       );
       app.get("/health/ready", async (c) => {
         const readiness = await this.getReadinessData();
-        return c.json(readiness, readiness.status === "ready" ? 200 : 503);
+        this.logHealthProblems("/health/ready", readiness);
+        return c.json(
+          toPublicRuntimeReadiness(readiness),
+          readiness.status === "ready" ? 200 : 503,
+        );
       });
       app.get("/health/operate", async (c) => {
         let readiness = await this.getReadinessData();
@@ -413,8 +436,12 @@ export class ServerManager {
             };
           }
         }
+        this.logHealthProblems("/health/operate", readiness);
         return c.json(
-          { ...readiness, ...(info && { app: info }) },
+          {
+            ...toPublicRuntimeReadiness(readiness),
+            ...(info && { app: info }),
+          },
           readiness.operationalStatus === "operational" ? 200 : 503,
         );
       });
@@ -485,6 +512,38 @@ export class ServerManager {
   }
 
   // ─── Helpers ─────────────────────────────────────────────────────────────
+
+  /**
+   * The health endpoints answer without a session, so they carry statuses
+   * only; the messages, details and circuit reasons they leave out go to the
+   * log. Logged when an endpoint's problems change, not on every probe.
+   */
+  private logHealthProblems(
+    endpoint: string,
+    readiness: RuntimeReadiness,
+  ): void {
+    const checks = readiness.checks.filter(
+      (check) => check.status !== "healthy",
+    );
+    const openCircuits = readiness.resources.projection.openCircuits;
+    const signature = JSON.stringify([
+      checks.map(({ name, status, message }) => [name, status, message]),
+      openCircuits.map(({ projectionId, reason }) => [projectionId, reason]),
+    ]);
+    const previous = this.loggedHealthProblems.get(endpoint);
+    if (signature === previous) return;
+    this.loggedHealthProblems.set(endpoint, signature);
+    if (checks.length > 0 || openCircuits.length > 0) {
+      this.logger.warn(`${endpoint} reports problems`, {
+        status: readiness.status,
+        operationalStatus: readiness.operationalStatus,
+        checks,
+        openCircuits,
+      });
+    } else if (previous !== undefined) {
+      this.logger.info(`${endpoint} reports no problems`);
+    }
+  }
 
   private async getReadinessData(): Promise<RuntimeReadiness> {
     if (!this.options.getReadinessData) {

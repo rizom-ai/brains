@@ -396,6 +396,20 @@ The generated workflow uses `bunx varlock@1.1.0`, not `npx -y varlock`, because 
 
 The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthchecks need the hostnames to resolve during rollout.
 
+## Proxy in front
+
+Sign-in, forms and other public routes limit each visitor. The brain tells visitors apart by address, and `http.proxy` in `brain.yaml` says which proxy is in front and so which one header to read:
+
+| `http.proxy`           | In front of the brain                                                                                     | Visitor address                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `cloudflare` (default) | Cloudflare, then the server's Kamal proxy: the generated deployment                                       | `CF-Connecting-IP`               |
+| `reverse-proxy`        | A proxy that sets or appends `X-Forwarded-For` (Kamal's proxy, nginx, Caddy, Traefik), without Cloudflare | the last `X-Forwarded-For` entry |
+| `none`                 | Nothing: the brain's port is reachable directly                                                           | the connection's own address     |
+
+A header is read only from a connection on a loopback or private network, where the proxy connects from. A connection from a public address is the visitor itself, whatever its headers say.
+
+The generated deployment needs no setting: its firewall admits only Cloudflare to the web ports, Cloudflare sets `CF-Connecting-IP`, and Kamal's proxy passes it on. Set `reverse-proxy` when another proxy replaces Cloudflare: Kamal's proxy passes a client's own `CF-Connecting-IP` through unchanged, so the default would let a visitor choose their address. Set `none` when the brain is reachable without a proxy from a private network or through Docker Desktop's port forwarding, which makes every connection come from a private address.
+
 ## CI/CD
 
 `brain init --deploy` scaffolds three workflows: manual **Provision new server** (see [enrollment](#enroll-the-server)), **Publish Image** and **Deploy**.
@@ -524,6 +538,8 @@ The brain's HTTP host exposes three health surfaces:
 - `/health/ready` checks web-critical database and routing readiness;
 - `/health/operate` checks worker sessions, queue leases, projection circuits,
   daemons, and operational app metadata in addition to routing dependencies.
+
+These answer without a session, so each check shows only its name and status (`healthy`, `degraded` or `unhealthy`). The reason a check failed is in the brain's log (`kamal app logs`), written when an endpoint's problems change.
 
 Kamal uses `/health/ready` for zero-downtime rollout, so worker-only degradation
 does not replace a web-serving container. Configure the deployment's external
