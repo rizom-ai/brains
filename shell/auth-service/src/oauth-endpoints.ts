@@ -37,6 +37,7 @@ import { htmlResponse, redirectTargetSource } from "./http-responses";
 import { OAuthClientMaintenanceSupervisor } from "./oauth-client-maintenance-supervisor";
 import { renderAuthorizePage, unauthorizedHtmlResponse } from "./pages";
 import type { ValidAuthorizationRequest } from "./types";
+import type { SignInApprovalStore } from "./sign-in-approval-store";
 
 const AUTHORIZATION_APPROVAL_TOKEN_TTL_SECONDS = 10 * 60;
 const CLIENT_REGISTRATION_RATE_LIMIT = 30;
@@ -76,6 +77,11 @@ export interface OAuthEndpointsOptions {
    * active user. Called only for `openid` requests.
    */
   resolveProfile: (subject: string) => Promise<OpenIdProfile | undefined>;
+  /**
+   * Sign-ins this brain approved for another brain, remembered per person
+   * and client. Without it every sign-in asks.
+   */
+  signInApprovals?: Pick<SignInApprovalStore, "remember" | "isRemembered">;
   /** Told when a client redeems a sign-in code for a subject. */
   onCodeRedeemed?: (input: {
     clientId: string;
@@ -94,6 +100,21 @@ export interface OAuthEndpointsOptions {
 export interface OpenIdProfile {
   name: string;
   preferredUsername: string;
+}
+
+/**
+ * A request from another brain that only signs a person in: a client named
+ * by its metadata document, asking for openid and at most their profile.
+ */
+export function isSignInOnlyRequest(
+  params: ValidAuthorizationRequest,
+): boolean {
+  const scopes = params.scope?.split(/\s+/).filter(Boolean) ?? [];
+  return (
+    isClientMetadataDocumentId(params.clientId) &&
+    scopes.includes("openid") &&
+    scopes.every((scope) => scope === "openid" || scope === "profile")
+  );
 }
 
 function hasScope(scope: string | undefined, name: string): boolean {
@@ -145,6 +166,8 @@ export class OAuthEndpoints {
   private readonly onCodeRedeemed:
     | ((input: { clientId: string; subject: string }) => Promise<void>)
     | undefined;
+  private readonly signInApprovals:
+    Pick<SignInApprovalStore, "remember" | "isRemembered"> | undefined;
   private readonly clientMetadataDocumentResolver: ClientMetadataDocumentResolver;
   private readonly clientMaintenanceIntervalMs: number;
   private readonly clientMaintenanceClock: Clock.Clock | undefined;
@@ -171,6 +194,7 @@ export class OAuthEndpoints {
     this.getJwks = options.getJwks;
     this.resolveProfile = options.resolveProfile;
     this.onCodeRedeemed = options.onCodeRedeemed;
+    this.signInApprovals = options.signInApprovals;
     this.clientMetadataDocumentResolver =
       options.clientMetadataDocumentResolver ??
       new ClientMetadataDocumentResolver();
@@ -205,15 +229,44 @@ export class OAuthEndpoints {
       return new Response(validation.error, { status: 400 });
     }
 
+    const signIn = isSignInOnlyRequest(validation.params);
+    if (
+      signIn &&
+      (await this.signInApprovals?.isRemembered(
+        session.subject,
+        validation.params.clientId,
+      ))
+    ) {
+      return Response.redirect(
+        await this.issueCodeRedirect(validation.params, session.subject),
+        302,
+      );
+    }
+
     const approvalToken = this.createAuthorizationApprovalToken(
       session,
       validation.params,
     );
+    const signInPrompt = signIn
+      ? {
+          // The host the client id names, never the name it declares.
+          host: new URL(validation.params.clientId).host,
+          name:
+            (await this.resolveProfile(session.subject))?.name ??
+            "your account",
+        }
+      : undefined;
     // The approval post redirects to the client, and Chrome checks that hop
     // against form-action too.
     const redirectSource = redirectTargetSource(validation.params.redirectUri);
     return htmlResponse(
-      (nonce) => renderAuthorizePage(validation.params, approvalToken, nonce),
+      (nonce) =>
+        renderAuthorizePage(
+          validation.params,
+          approvalToken,
+          nonce,
+          signInPrompt,
+        ),
       200,
       { formActionSources: redirectSource ? [redirectSource] : [] },
     );
@@ -251,6 +304,12 @@ export class OAuthEndpoints {
       return new Response("Invalid authorization approval token", {
         status: 400,
       });
+    }
+    if (isSignInOnlyRequest(validation.params)) {
+      await this.signInApprovals?.remember(
+        session.subject,
+        validation.params.clientId,
+      );
     }
 
     return Response.redirect(

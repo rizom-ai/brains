@@ -12,5 +12,5 @@ bundles: [publishing, web]
 docs: [docs/studio]
 maturity: Shipped
 note: scheduled publication verified locally; external delivery and retries tested with simulated providers
-checkedAt: 0.2.0-alpha.1130
+checkedAt: 0.2.0-alpha.1133 # Rewrite reviews never publish. Canvas sync cannot publish. The overview reads published work without changing publication or scheduling. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save. Brain sign-in review: Studio's Account → Security gains linked brains; publishing is unchanged.
 ---

@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -160,5 +161,38 @@ export const oauthSigningKeys: OauthSigningKeysTable = sqliteTable(
       "oauth_signing_keys_status_check",
       sql`${table.status} IN ('active', 'retired')`,
     ),
+  }),
+);
+
+/**
+ * Sign-ins a person approved for another brain: their approval of a client
+ * that asked only to sign them in, remembered so the next sign-in through
+ * this brain needs none. They see and remove each on their Account page.
+ */
+export type OauthSignInApprovalsTable = AuthTable<
+  "oauth_sign_in_approvals",
+  {
+    userId: AuthTextColumn<"oauth_sign_in_approvals", "user_id", true>;
+    clientId: AuthTextColumn<"oauth_sign_in_approvals", "client_id", true>;
+    approvedAt: AuthIntegerColumn<
+      "oauth_sign_in_approvals",
+      "approved_at",
+      true
+    >;
+  }
+>;
+
+export const oauthSignInApprovals: OauthSignInApprovalsTable = sqliteTable(
+  "oauth_sign_in_approvals",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    // Not a reference: the client's row may be pruned and fetched again.
+    clientId: text("client_id").notNull(),
+    approvedAt: integer("approved_at").notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.clientId] }),
   }),
 );

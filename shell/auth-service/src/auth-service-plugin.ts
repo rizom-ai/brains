@@ -26,6 +26,11 @@ import { z } from "@brains/utils/zod";
 import { AUTH_BRAIN_ANCHOR_CONFIG_KINDS } from "@brains/contracts";
 import { AuthService } from "./auth-service";
 import { PREVIEW_LOGIN_PATH } from "./preview-login";
+import {
+  BRAIN_SIGN_IN_CALLBACK_PATH,
+  BRAIN_SIGN_IN_CLIENT_PATH,
+  BRAIN_SIGN_IN_START_PATH,
+} from "./brain-sign-in";
 import type { AuthRuntimeReplicaOptions } from "./runtime-db";
 import { DEFAULT_SETUP_TOKEN_TTL_SECONDS } from "./setup-flow";
 import {
@@ -487,6 +492,24 @@ export const authServicePackage: ServicePackageDefinition<
       {
         path: "/.well-known/oauth-protected-resource",
         method: "OPTIONS",
+        public: true,
+        handler,
+      },
+      {
+        path: BRAIN_SIGN_IN_CLIENT_PATH,
+        method: "GET",
+        public: true,
+        handler,
+      },
+      {
+        path: BRAIN_SIGN_IN_START_PATH,
+        method: "POST",
+        public: true,
+        handler,
+      },
+      {
+        path: BRAIN_SIGN_IN_CALLBACK_PATH,
+        method: "GET",
         public: true,
         handler,
       },

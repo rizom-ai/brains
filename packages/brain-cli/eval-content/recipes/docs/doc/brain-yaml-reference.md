@@ -117,7 +117,7 @@ add:
 
 Adjust individual catalog members after bundle composition. `remove` closes that member's config, permissions, instructions, and eval contributions.
 
-These catalog members belong to no bundle and are selected only with `add`: `action-board`, `assessment`, `atproto-registry`, `book`, `contact`, `docs`, `email-workflows`, `guides`, `linkedin-import`, `oauth-broker`, `quiz`, `seminar`, and `wishlist`.
+These catalog members belong to no bundle and are selected only with `add`: `action-board`, `assessment`, `atproto-registry`, `book`, `contact`, `docs`, `email-workflows`, `guides`, `linkedin-import`, `method`, `oauth-broker`, `quiz`, `seminar`, and `wishlist`.
 
 ```yaml
 add:

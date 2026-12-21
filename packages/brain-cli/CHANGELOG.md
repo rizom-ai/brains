@@ -1,5 +1,51 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- [#1763](https://github.com/rizom-ai/brains/pull/1763) [`63f5069`](https://github.com/rizom-ai/brains/commit/63f506925767745c48d45d25c50724f1965fc70d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A post scheduled for a later time no longer publishes at once when the brain loses its queue records, as when it is rebuilt from its content repo or loses its runtime state. The brain cannot tell when such a post was meant to go out, so on startup it marks it failed with a note that its place in the queue and any scheduled time were lost. It shows under failures in Publishing, where Retry queues it again and a time can be set once more.
+
+  An entry set to queued while the brain runs, by an edit, a form, its file or a generation, now joins the queue at once and publishes in turn, instead of waiting for the next restart. A new entry that arrives already queued, such as a new file with `status: queued`, is shown as failed with the same note, because it cannot be told from a rebuilt brain's entry.
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1777](https://github.com/rizom-ai/brains/pull/1777) [`4f2b27d`](https://github.com/rizom-ai/brains/commit/4f2b27de12ee90c7ace0ac7580d3c8d19d0f06c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain whose Matrix keys were stored before it encrypted them, as on releases from alpha.875 to alpha.888, works again. Its Matrix page and account lookup failed, its people got no "your brain" device, and its bot ran without encryption, because the brain refused every row that wasn't encrypted. matrix-server now reads such a row once and saves it back encrypted straight away. The shell's sealer gains `isSealed`, so the owner of stored data can find rows written before encryption. Opening a value that isn't sealed still fails.
+
+- [#1766](https://github.com/rizom-ai/brains/pull/1766) [`d233195`](https://github.com/rizom-ai/brains/commit/d23319576bc4e8ab420add5fdc2b91ae4a92088e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The pre-deploy snapshot now keeps the five most recent verified snapshots by capture time. Before, it sorted them by name, which starts with the target commit hash, so it could delete the newest snapshots and keep older ones. A capture that fails or is interrupted now removes its own `.incomplete` copy, and the next capture removes any copy left by a run that crashed. A second capture started on a server while one is running now stops with "another capture is running on this server".
+
+- [#1792](https://github.com/rizom-ai/brains/pull/1792) [`4e39f9d`](https://github.com/rizom-ai/brains/commit/4e39f9dadfc2c34692109613f9954759ac7353d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Select a passage in the Studio Chat canvas and ask for a rewrite. Review each change and apply only the ones you accept to the working draft. Saving the library entry remains a separate step.
+
+- [#1790](https://github.com/rizom-ai/brains/pull/1790) [`0a740b1`](https://github.com/rizom-ai/brains/commit/0a740b14fb70cdc63250a2a1ab050757c90c4c61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_update` now leaves the fields the brain owns as stored in every operation. A fields operation already refused one; an `edits`, `content`, `document` or `source` operation is now refused too when the text it would store changes a field a schema marks as provenance or hidden, in the frontmatter or in a body read as fields, such as an agent's about and skills. The refusal names the fields and nothing is written. An update that leaves them as stored, such as a rewrite of an agent's notes, is saved as before.
+
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- [#1786](https://github.com/rizom-ai/brains/pull/1786) [`1c08192`](https://github.com/rizom-ai/brains/commit/1c08192d9e5f5352ed79292cda8455b145042a3a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A saved agent's about and skills now come only from that brain's verified card. Studio edits an agent's body as three fields instead of markdown text: it shows about and skills read-only, keeps their stored values on save whatever the request carries, and leaves your notes yours to edit.
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1756](https://github.com/rizom-ai/brains/pull/1756) [`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Your Brain now fetches another brain's Agent Card, signing key and directory only from a public address. A host on a private, loopback or link-local address is refused, and so is a name that resolves to one or a redirect that points to one. A link to another brain's entry is checked when it is saved, and again each day, only when you are connected with that brain, so text a visitor sends through a form no longer makes your Brain contact anyone. A directory scan checks and saves at most 100 new agents, and reads at most 100 entries from each peer's directory.
+
+- [#1767](https://github.com/rizom-ai/brains/pull/1767) [`9362e48`](https://github.com/rizom-ai/brains/commit/9362e48da46239fd88c9c5ca9a391205f70cb434) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A saved agent's name, kind, organization, brain name and endpoint now come only from that brain's verified card. Studio shows them read-only and `system_update` refuses to set them; the name you show the agent under, its status and your notes stay yours to edit. A Studio save also keeps the stored value of every read-only field, whatever the request carries.
+
+- [#1771](https://github.com/rizom-ai/brains/pull/1771) [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Link guest citations to public directory profiles instead of messaging endpoints. Label profiles separately from Brains that answered, and preserve peer credits when a lookup and reply share an ID.
+
+- [#1780](https://github.com/rizom-ai/brains/pull/1780) [`47cd4e2`](https://github.com/rizom-ai/brains/commit/47cd4e2f6740ebc68c034e816afe92c76c873fb8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `method` to a Brain to keep reusable instructions in Studio and chat. Numbered Markdown headings define the steps. Each method has a version and maturity, separate from who can read it. Completed work stays outside the method.
+
+- [#1772](https://github.com/rizom-ai/brains/pull/1772) [`7935bb5`](https://github.com/rizom-ai/brains/commit/7935bb50888ac201c1da9b8c88d88290670865f7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open the public Dashboard on a mobile-first overview with direct paths to Knowledge, Network and Skills. Ask stays within reach when available, and Knowledge shows where public records share a word. Studio’s existing featured choices carry over to the overview.
+
+- [#1783](https://github.com/rizom-ai/brains/pull/1783) [`14db51c`](https://github.com/rizom-ai/brains/commit/14db51cb1d8fd170ab3f1f0a525fd1b25806e92b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Playbook steps that finish with a chat reply now check only the outcomes under “Done when”. Advice about how to help no longer adds hidden requirements, and the assistant no longer sees an automatic step change as an action to take. When a guide calls for a choice after the result, the assistant is prompted to offer it once, separately from the work.
+
+- [#1782](https://github.com/rizom-ai/brains/pull/1782) [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reopen a private document draft alongside its Studio Chat conversation after a reload or on another device. Review conflicting drafts before choosing one. The library entry changes only when you save it.
+
+- [#1779](https://github.com/rizom-ai/brains/pull/1779) [`b41d892`](https://github.com/rizom-ai/brains/commit/b41d892e28b59fab2adb503557a0e216b6cfab7e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Restore the `getGuestSourceCards` import in the turn processor, which the merge of the turn-processor split dropped, so `@brains/ai-service` typechecks again.
+
 ## 0.2.0-alpha.1130
 
 ### Patch Changes

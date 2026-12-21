@@ -1,5 +1,46 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1134
+  - @brains/content-formatters@0.2.0-alpha.1134
+  - @brains/contracts@0.2.0-alpha.1134
+  - @brains/utils@0.2.0-alpha.1134
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1133
+  - @brains/content-formatters@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1132
+  - @brains/content-formatters@0.2.0-alpha.1132
+  - @brains/contracts@0.2.0-alpha.1132
+  - @brains/utils@0.2.0-alpha.1132
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1783](https://github.com/rizom-ai/brains/pull/1783) [`14db51c`](https://github.com/rizom-ai/brains/commit/14db51cb1d8fd170ab3f1f0a525fd1b25806e92b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Playbook steps that finish with a chat reply now check only the outcomes under “Done when”. Advice about how to help no longer adds hidden requirements, and the assistant no longer sees an automatic step change as an action to take. When a guide calls for a choice after the result, the assistant is prompted to offer it once, separately from the work.
+- Updated dependencies [[`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54), [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe), [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49)]:
+  - @brains/utils@0.2.0-alpha.1131
+  - @brains/contracts@0.2.0-alpha.1131
+  - @brains/sdk@0.2.0-alpha.1131
+  - @brains/content-formatters@0.2.0-alpha.1131
+
 ## 0.2.0-alpha.1130
 
 ### Patch Changes

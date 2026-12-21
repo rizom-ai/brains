@@ -10,6 +10,7 @@ export const AUTH_ACCOUNT_MUTATION_ACTIONS = {
   revokeAllSessions: "revokeAllSessions",
   createAppPassword: "createAppPassword",
   revokeAppPassword: "revokeAppPassword",
+  forgetSignInApproval: "forgetSignInApproval",
 } as const;
 
 export type AuthAccountRole = "admin" | "trusted" | "public";
@@ -56,6 +57,11 @@ export type AuthAccountMutation =
       action: typeof AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAppPassword;
       confirmation: typeof AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAppPassword;
       appPasswordId: string;
+    }
+  | {
+      action: typeof AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval;
+      confirmation: typeof AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval;
+      clientId: string;
     };
 
 /** An app password as its owner sees it afterwards: never the password. */
@@ -90,6 +96,23 @@ export interface AuthAccountConnectedChannel {
   type: string;
   label: string;
   verifiedAt: number;
+}
+
+/** A brain the person signs in through, linked to their account here. */
+export interface AuthAccountLinkedBrain {
+  issuer: string;
+  host: string;
+  /** Their account there, e.g. ada@a.example. */
+  label: string;
+  linkedAt: number;
+}
+
+/** Another brain this brain signs the person in to without asking again. */
+export interface AuthAccountSignInApproval {
+  clientId: string;
+  /** The other brain's host, from its client id. */
+  host: string;
+  approvedAt: number;
 }
 
 export interface AuthAccountSessionSummary {
@@ -146,6 +169,8 @@ export interface AuthAccountSnapshot {
   /** Not revoked, newest first; an expired one stays listed until revoked. */
   appPasswords: AuthAccountAppPassword[];
   connectedChannels: AuthAccountConnectedChannel[];
+  linkedBrains: AuthAccountLinkedBrain[];
+  signInApprovals: AuthAccountSignInApproval[];
   pluginSettings: readonly AuthAccountPluginSettingsForm[];
   sessions: AuthAccountSessionSummary[];
 }

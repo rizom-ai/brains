@@ -457,7 +457,7 @@ export const DASHBOARD_UI_SCRIPT: string = `${EXPLORER_SCRIPT}
       root.querySelectorAll("[data-knowledge-zone]"),
     );
     if (!controls.length || !zones.length) return;
-    var fallback = controls[0].getAttribute("data-knowledge-zone-ref") || "";
+    var fallback = root.getAttribute('data-featured-zone') || controls[0].getAttribute("data-knowledge-zone-ref") || "";
 
     var members = root.querySelectorAll('[data-member-of]');
     var current;
@@ -487,8 +487,9 @@ export const DASHBOARD_UI_SCRIPT: string = `${EXPLORER_SCRIPT}
     }
 
     // Some zones have neither a label nor a place in the short map index.
-    // Keep the full name and a way back to the selected reading above the map.
+    // Keep the full name and a way back to the selected reading beside the map.
     var selectedTopic = document.querySelector('[data-selected-topic]');
+    var description = root.querySelector('[data-selected-description]');
     var readings = new Map();
     function select(id) {
       if (!id) return;
@@ -496,11 +497,12 @@ export const DASHBOARD_UI_SCRIPT: string = `${EXPLORER_SCRIPT}
       activate(id);
       var reading = readings.get(id);
       if (selectedTopic && reading) {
-        selectedTopic.textContent = '← ' + reading.querySelector('h2').textContent;
+        selectedTopic.textContent = reading.querySelector('h2').textContent;
         selectedTopic.href = '#' + reading.id;
         selectedTopic.hidden = false;
       }
       if (selectedTopic && !reading) selectedTopic.hidden = true;
+      if (description) description.textContent = reading?.querySelector('p')?.textContent || '';
     }
     document.querySelectorAll("[data-topic-link]").forEach(function (link) {
       var id = link.getAttribute("data-topic-link");
@@ -511,7 +513,19 @@ export const DASHBOARD_UI_SCRIPT: string = `${EXPLORER_SCRIPT}
       });
     });
     root.addEventListener("click", function (event) {
-      select(topicFrom(event));
+      var id = topicFrom(event);
+      // A phone tap near a small ring selects the nearest topic. The same
+      // readings and keyboard controls remain available outside the SVG.
+      if (!id && event.target.closest('svg[role="img"]')) {
+        var distance = 24;
+        zones.forEach(function (zone) {
+          var box = zone.querySelector('circle')?.getBoundingClientRect();
+          if (!box) return;
+          var gap = Math.hypot(event.clientX-box.left-box.width/2, event.clientY-box.top-box.height/2);
+          if (gap < distance) {distance=gap;id=zone.getAttribute('data-knowledge-zone');}
+        });
+      }
+      select(id);
     });
     // A fragment jump can move the index under a stationary pointer. Only
     // preview when the visitor moves across it, not when the page scrolls.
@@ -528,7 +542,7 @@ export const DASHBOARD_UI_SCRIPT: string = `${EXPLORER_SCRIPT}
       if (!root.contains(event.relatedTarget)) activate(fallback);
     });
 
-    activate(fallback);
+    select(fallback);
   }
 
   // The public page uses native section links. Widgets may still own tab sets.
@@ -548,6 +562,19 @@ export const DASHBOARD_UI_SCRIPT: string = `${EXPLORER_SCRIPT}
   centreMaps(document);
   syncPans(document);
   watchPans(document);
+  // A direct fragment may become :target only after scripts and fonts have
+  // loaded. Measure the map when it actually acquires a layout box.
+  if (typeof ResizeObserver === 'function') {
+    var mapObserver = new ResizeObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.contentRect.width) floorMapText(entry.target);
+      });
+      centreMaps(document);
+    });
+    document.querySelectorAll('svg[viewBox]:has(text)').forEach(function (svg) {
+      mapObserver.observe(svg);
+    });
+  }
   window.addEventListener("resize", function () {
     floorMaps(document);
     syncPans(document);

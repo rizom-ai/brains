@@ -9,7 +9,10 @@ import {
   updateFrontmatterField,
 } from "@brains/utils/markdown-frontmatter";
 import {
+  bodyFieldsOfAdapter,
+  changedBrainOwnedFields,
   contentVisibilitySchema,
+  editableFieldsOf,
   extractVisibilityFromMarkdown,
   changesBesideStatus,
   getPublishBoundaryState,
@@ -22,6 +25,7 @@ import { z } from "@brains/utils/zod";
 import { getErrorMessage } from "@brains/utils/error";
 import type { SystemServices } from "./types";
 import type { UpdateOperationInput } from "./schemas";
+import { notSettableError } from "./field-changes";
 
 /**
  * What an update asks for once edits are applied and a source is resolved: a
@@ -266,6 +270,85 @@ export function applyFieldUpdates(
   return nextEntity;
 }
 
+/**
+ * Text as the file it is stored as. A declared type is read back as its
+ * body alone, which states none of the metadata its schema may require,
+ * such as a refined note's title and summary: its body goes under the
+ * stored metadata, as its adapter writes it. Any other text is the file.
+ */
+function asStored(
+  entity: BaseEntity,
+  text: string,
+  held: EntityContentForm,
+  registry: SystemServices["entityRegistry"],
+): string {
+  const adapter = registry.getAdapter(entity.entityType);
+  return adapter.metadataFromFrontmatter === true && held === "body"
+    ? adapter.toMarkdown({ ...entity, content: headerlessDocument(text) })
+    : text;
+}
+
+/** Whether a type has a header or body field only the brain sets. */
+export function hasBrainOwnedFields(
+  entityType: string,
+  registry: SystemServices["entityRegistry"],
+): boolean {
+  const owned = (schema: z.ZodObject | undefined): boolean =>
+    schema !== undefined &&
+    Object.keys(editableFieldsOf(schema).shape).length <
+      Object.keys(schema.shape).length;
+  return (
+    owned(registry.getEffectiveFrontmatterSchema(entityType)) ||
+    owned(registry.getAdapter(entityType).bodyFieldsSchema)
+  );
+}
+
+/**
+ * Why a replacement cannot be stored: the fields the brain owns that it
+ * would change, of the header or of the body, with those a caller can set.
+ * A replacement leaves them as the stored document holds them, as a fields
+ * change does by naming none. `storedDocument` is the stored file, for a
+ * type read as its body alone; without it the file is written from the
+ * entity. Undefined when the operation changes none, or sets fields.
+ */
+export function brainOwnedChangeError(
+  entity: BaseEntity,
+  operation: UpdateOperation,
+  registry: SystemServices["entityRegistry"],
+  form: EntityContentForm,
+  storedDocument?: string,
+): UpdateError | undefined {
+  if (operation.kind !== "content") return undefined;
+  const { entityType } = entity;
+  const bodyFields = bodyFieldsOfAdapter(
+    registry.getAdapter(entityType),
+    entityType,
+  );
+  let changed: string[];
+  try {
+    changed = changedBrainOwnedFields({
+      frontmatterSchema: registry.getEffectiveFrontmatterSchema(entityType),
+      bodyFields,
+      stored:
+        storedDocument ?? asStored(entity, entity.content, form, registry),
+      next: asStored(entity, operation.content, operation.form, registry),
+    });
+  } catch {
+    // A file the type cannot write holds nothing to compare.
+    return undefined;
+  }
+  if (changed.length === 0) return undefined;
+  const settable = [
+    ...Object.keys(registry.getEditableFieldsSchema(entityType)?.shape ?? {}),
+    ...Object.keys(bodyFields ? editableFieldsOf(bodyFields.schema).shape : {}),
+  ];
+  const several = changed.length > 1;
+  return {
+    success: false,
+    error: `${notSettableError(entityType, changed, settable)} This update would change ${several ? "them" : "it"}: send the text with ${several ? "those fields" : "that field"} as stored.`,
+  };
+}
+
 function applyContentUpdate(
   entity: BaseEntity,
   { content, form }: Extract<UpdateOperation, { kind: "content" }>,
@@ -273,16 +356,14 @@ function applyContentUpdate(
   entityForm: EntityContentForm,
 ): BaseEntity {
   const adapter = registry.getAdapter(entity.entityType);
-  // A declared type is read back as its body alone, which states none of the
-  // metadata its schema may require, such as a refined note's title and
-  // summary: a body is decoded as the file it is stored as, under the stored
+  // A body is decoded as the file it is stored as, under the stored
   // metadata, so only what the body changes is refreshed.
-  const asStored = (text: string, held: EntityContentForm): string =>
-    adapter.metadataFromFrontmatter === true && held === "body"
-      ? adapter.toMarkdown({ ...entity, content: headerlessDocument(text) })
-      : text;
-  const previous = adapter.fromMarkdown(asStored(entity.content, entityForm));
-  const parsed = adapter.fromMarkdown(asStored(content, form));
+  const previous = adapter.fromMarkdown(
+    asStored(entity, entity.content, entityForm, registry),
+  );
+  const parsed = adapter.fromMarkdown(
+    asStored(entity, content, form, registry),
+  );
   const metadata = { ...entity.metadata };
   // Refresh changed source-derived values, but keep curated metadata when its
   // source did not change (for example a custom title during a body-only edit).

@@ -142,6 +142,7 @@ export class AuthService implements AuthBackend {
       setupFlow: this.runtime.setupFlow,
       oauthEndpoints: this.runtime.oauthEndpoints,
       webauthnEndpoints: this.runtime.webauthnEndpoints,
+      brainSignIn: this.runtime.brainSignIn,
       handleAdminRequest: (request): Promise<Response> =>
         this.handleAdminRequest(request),
       handleAccountRequest: (request): Promise<Response> =>

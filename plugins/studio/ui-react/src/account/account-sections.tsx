@@ -518,6 +518,113 @@ function PasskeyRow(props: {
   );
 }
 
+/**
+ * The brains this person signs in to this brain through, and linking one:
+ * linking sends them to that brain to sign in there and approve.
+ */
+export function AccountLinkedBrainsSection(
+  props: AccountSectionProps,
+): ReactElement {
+  const { account, actions } = props;
+  const [domain, setDomain] = useState("");
+  return (
+    <AccountSection id="account-linked-brains" title="Linked brains">
+      {account.linkedBrains.length === 0 ? (
+        <p className={accountClass("people-empty", accountLayout.empty)}>
+          No linked brains.
+        </p>
+      ) : (
+        <AccountRows>
+          {account.linkedBrains.map((brain) => (
+            <AccountRow
+              key={brain.issuer}
+              name={brain.host}
+              detail={`${brain.label} · linked ${accountDate(brain.linkedAt, true)}`}
+            />
+          ))}
+        </AccountRows>
+      )}
+      <form
+        className={accountClass("account-link-brain", accountLayout.form)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (domain.trim()) actions.linkBrain(domain.trim());
+        }}
+      >
+        <label
+          htmlFor="account-link-brain-domain"
+          className={accountClass("", accountLayout.field)}
+        >
+          <span className={accountClass("", accountLayout.formLabel)}>
+            Your brain's domain
+          </span>
+          <Input
+            id="account-link-brain-domain"
+            name="domain"
+            inputMode="url"
+            autoComplete="url"
+            placeholder="yourbrain.example"
+            xstyle={accountLayout.textInput}
+            value={domain}
+            onChange={(event) => setDomain(event.target.value)}
+          />
+        </label>
+        <div className={accountClass("", accountLayout.actions)}>
+          <AccountButton
+            type="submit"
+            disabled={actions.busy || !domain.trim()}
+          >
+            Link a brain
+          </AccountButton>
+        </div>
+      </form>
+      <AccountNote>
+        Sign in to this brain through a brain you already use: you approve
+        there, and need no passkey here.
+      </AccountNote>
+    </AccountSection>
+  );
+}
+
+/** Other brains this brain signs you in to without asking again. */
+export function AccountSignInApprovalsSection(
+  props: AccountSectionProps,
+): ReactElement | null {
+  const { account, actions } = props;
+  if (account.signInApprovals.length === 0) return null;
+  return (
+    <AccountSection
+      id="account-sign-in-approvals"
+      title="Brains you sign in to"
+    >
+      <AccountRows>
+        {account.signInApprovals.map((approval) => (
+          <AccountRow
+            key={approval.clientId}
+            name={approval.host}
+            detail={`approved ${accountDate(approval.approvedAt, true)}`}
+            action={
+              <Button
+                variant="link"
+                xstyle={accountLayout.quietDanger}
+                disabled={actions.busy}
+                type="button"
+                onClick={() => actions.forgetSignInApproval(approval.clientId)}
+              >
+                Remove
+              </Button>
+            }
+          />
+        ))}
+      </AccountRows>
+      <AccountNote>
+        This brain signs you in to these without asking. Remove one to be asked
+        again.
+      </AccountNote>
+    </AccountSection>
+  );
+}
+
 /** Passkeys and browser sessions, and ending them. */
 export function AccountSignInSection(props: AccountSectionProps): ReactElement {
   const { account, actions } = props;

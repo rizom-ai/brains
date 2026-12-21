@@ -9,6 +9,7 @@ import type { AuthBrainAnchorConfigKind } from "@brains/contracts";
 import type { Logger } from "@brains/utils/logger";
 import type { AuthRuntimeOptions } from "./auth-runtime";
 import type { ClientMetadataDocumentResolver } from "./client-metadata-document";
+import type { BrainSignInNetwork } from "./brain-sign-in";
 import type { OnboardingDetails } from "./onboarding-emails";
 import type { AuthRuntimeReplicaOptions } from "./runtime-db";
 
@@ -63,6 +64,8 @@ export interface AuthServiceOptions {
   oauthClientMaintenanceIntervalMs?: number;
   /** Package-private resolver override for deterministic CIMD tests. */
   clientMetadataDocumentResolver?: ClientMetadataDocumentResolver;
+  /** Package-private network override for deterministic brain sign-in tests. */
+  brainSignInNetwork?: BrainSignInNetwork;
   /** The shell's sealer for per-account plugin settings at rest. */
   accountSettingsSealer?: Sealer;
   /** Notify the app-scoped registry after an account is permanently removed. */
@@ -146,6 +149,9 @@ export function authRuntimeOptions(
           oauthClientMaintenanceIntervalMs:
             options.oauthClientMaintenanceIntervalMs,
         }
+      : {}),
+    ...(options.brainSignInNetwork
+      ? { brainSignInNetwork: options.brainSignInNetwork }
       : {}),
     ...(options.clientMetadataDocumentResolver
       ? {

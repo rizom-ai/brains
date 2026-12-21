@@ -74,6 +74,7 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 | `swot`                                          | `assessment` (`@brains/assessment`)              | add-only      | Assessment output from capability evidence.                                        |
 | `doc`                                           | `docs` (`@brains/doc`)                           | add-only      | Documentation pages. The `team` recipe adds it.                                    |
 | `guide`                                         | `guides` (`@brains/guide`)                       | add-only      | Moving-in guides for one kind of user.                                             |
+| `method`                                        | `method` (`@brains/method`)                      | add-only      | Reusable instructions with a version and ordered steps.                            |
 | `book`, `book-section`                          | `book` (`@brains/book`)                          | add-only      | Imported books and their sections, read-only.                                      |
 | `seminar`                                       | `seminar` (`@brains/seminar`)                    | add-only      | One question put to approved peers, with their answers.                            |
 | `contact-request`                               | `contact` (`@brains/contact`)                    | add-only      | Contact form submissions, restricted.                                              |
@@ -93,6 +94,8 @@ You can create and update entities through several paths:
 - the generated Studio when the Studio plugin is active
 - direct edits to markdown files in `brain-data/` when `directory-sync` is active
 - generation jobs owned by entity plugins, for example link capture, image generation, newsletter generation, and social-post generation
+
+Some fields are the brain's own record, such as where an entry came from or the state of its processing. A schema marks them `studioWidget: "provenance"` or `"hidden"`. Studio shows them read-only or leaves them off its form, and `system_create` and `system_update` do not set them. `system_update` refuses a `fields` operation that names one, and refuses an `edits`, `content`, `document` or `source` operation whose result would change one, naming the fields. Values are compared as the fields read them, so restating a field in another order or quoting changes nothing.
 
 ## Identity entities
 
@@ -194,6 +197,42 @@ Key frontmatter:
 An upload kept as a note (`system_create` with the upload and `transform: "extract-markdown"`) can be a text, JSON, or PDF file. Its title is the title the request gives, else the upload's first level-1 `#` heading, else its file name. A PDF's text is extracted, one paragraph per page, with no heading, list, or table detection; a PDF over 5 MB or 50 pages is refused. To keep a PDF as a file instead, create a `document`.
 
 Use notes for general knowledge, imported markdown, scratch material, and content that does not need a specialized workflow.
+
+### `method` — reusable instructions
+
+Include `method` in `add` in `brain.yaml`. Keep one Markdown file per method, such as `method/decision-tracing.md`. The same entry is editable in Studio and readable in chat. Keep individual responses and completed worksheets separate from these reusable instructions.
+
+```markdown
+---
+title: Decision tracing
+purpose: Find out how advice reached a decision.
+version: "0.10"
+maturity: pilot
+visibility: restricted
+---
+
+## Before starting
+
+Agree who can see the map.
+
+## 1. Trace a question
+
+Ask each person who they consulted first.
+
+## 2. Compare routes
+
+Mark where the accounts differ.
+
+## Limits
+
+A referral is not necessarily an endorsement.
+```
+
+- Required: `title`, `purpose`, `version` (quote the major and minor numbers together so `"0.10"` stays distinct from `"0.1"`) and `maturity` (`draft`, `pilot`, `ready` or `retired`).
+- Optional: `steward` and `timeRequired` as text, `audience` and `outputs` as lists of text. `audience` says who the method is for. Only `visibility` controls who can read it. A draft is not automatically private.
+- Use one or more consecutive `## 1. Title` headings starting at 1. Give each step instructions. Use `###` for subsections within a step. Keep preparation before the first step and supporting sections after the last.
+
+A method is not a playbook. Reading one does not start a run or publish anything.
 
 ### `refined-note` — refined notes
 
@@ -860,25 +899,36 @@ A `form` entity (`@brains/form`, in the `site` bundle) defines a public form on 
 
 Agent entities are saved peer-brain contacts in the local agent directory. They are created from A2A agent cards.
 
-Key frontmatter:
+Frontmatter from the peer's card, read-only and refreshed from the card:
 
 - `name`
 - `kind`: `person`, `team`, or `organization`
 - `organization`
 - `brainName`
 - `url`
+
+Frontmatter the owner of this brain sets:
+
+- `shownAs`: the name this brain shows the agent under, in place of its own name
+- `status`: `discovered`, `approved`, or `archived`
+
+Frontmatter the brain records about where the agent came from, read-only:
+
 - `repoDid`: the peer's ATProto repo DID
 - `brainDid`: the peer's ATProto brain DID
 - `cardUri`: the peer's ATProto brain card
-- `status`: `discovered`, `approved`, or `archived`
 - `discoveredAt`
 - `introducedBy`, `hops`: on an agent sighted through a connected peer's directory
 
-Parsed body sections include:
+Studio shows the read-only fields as facts, and `system_update` refuses any operation that would change one.
 
-- `about`
-- `skills`
-- `notes`
+The body has three sections, which Studio edits as fields rather than as markdown text:
+
+- `about`: from the peer's card, read-only
+- `skills`: from the peer's card, read-only
+- `notes`: the owner's own, editable
+
+A Studio save keeps the stored `about` and `skills` and writes only `notes`. A `system_update` that replaces or edits the document is stored only when `about` and `skills` read as they are stored, so it can change `notes` and nothing else of the body.
 
 `did` is retired; `repoDid` and `brainDid` replace it.
 
