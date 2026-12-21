@@ -515,6 +515,8 @@ The brain's HTTP host exposes three health surfaces:
 - `/health/operate` checks worker sessions, queue leases, projection circuits,
   daemons, and operational app metadata in addition to routing dependencies.
 
+These answer without a session, so each check shows only its name and status (`healthy`, `degraded` or `unhealthy`). The reason a check failed is in the brain's log (`kamal app logs`), written when an endpoint's problems change.
+
 Kamal uses `/health/ready` for zero-downtime rollout, so worker-only degradation
 does not replace a web-serving container. Configure the deployment's external
 uptime monitor to alert an operator when `/health/operate` returns 503. The

@@ -60,70 +60,43 @@
       "checks": [
         {
           "name": "entity-database",
-          "status": "healthy",
-          "message": "Entity database is accessible"
+          "status": "healthy"
         },
         {
           "name": "job-queue-database",
-          "status": "healthy",
-          "message": "Job queue database is accessible"
+          "status": "healthy"
         },
         {
           "name": "job-worker",
-          "status": "healthy",
-          "message": "1 live worker session(s)",
-          "details": {
-            "sessions": {
-              "total": 1,
-              "active": 1,
-              "stale": 0,
-              "latestHeartbeatAgeMs": "<number>"
-            }
-          }
+          "status": "healthy"
         },
         {
           "name": "job-queue-progress",
-          "status": "healthy",
-          "message": "Due jobs are being claimed",
-          "details": {
-            "queue": {
-              "duePending": 0,
-              "processing": 1,
-              "oldestDuePendingAgeMs": "<object>",
-              "latestClaimAgeMs": "<number>",
-              "stalled": false
-            }
-          }
+          "status": "healthy"
         },
         {
           "name": "job-execution-inventory",
-          "status": "healthy",
-          "message": "Every active job type has a declared executor"
+          "status": "healthy"
         },
         {
           "name": "attempt-leases",
-          "status": "healthy",
-          "message": "No stale processing leases"
+          "status": "healthy"
         },
         {
           "name": "projection-circuits",
-          "status": "healthy",
-          "message": "No projection circuits are open"
+          "status": "healthy"
         },
         {
           "name": "projection-waves",
-          "status": "healthy",
-          "message": "No active projection wave"
+          "status": "healthy"
         },
         {
           "name": "daemons",
-          "status": "healthy",
-          "message": "6 daemon(s) healthy"
+          "status": "healthy"
         },
         {
           "name": "directory-sync:git-progress",
-          "status": "healthy",
-          "message": "No stale directory Git pull"
+          "status": "healthy"
         }
       ],
       "resources": "<object>"
@@ -144,70 +117,43 @@
       "checks": [
         {
           "name": "entity-database",
-          "status": "healthy",
-          "message": "Entity database is accessible"
+          "status": "healthy"
         },
         {
           "name": "job-queue-database",
-          "status": "healthy",
-          "message": "Job queue database is accessible"
+          "status": "healthy"
         },
         {
           "name": "job-worker",
-          "status": "healthy",
-          "message": "1 live worker session(s)",
-          "details": {
-            "sessions": {
-              "total": 1,
-              "active": 1,
-              "stale": 0,
-              "latestHeartbeatAgeMs": "<number>"
-            }
-          }
+          "status": "healthy"
         },
         {
           "name": "job-queue-progress",
-          "status": "healthy",
-          "message": "Due jobs are being claimed",
-          "details": {
-            "queue": {
-              "duePending": 0,
-              "processing": 1,
-              "oldestDuePendingAgeMs": "<object>",
-              "latestClaimAgeMs": "<number>",
-              "stalled": false
-            }
-          }
+          "status": "healthy"
         },
         {
           "name": "job-execution-inventory",
-          "status": "healthy",
-          "message": "Every active job type has a declared executor"
+          "status": "healthy"
         },
         {
           "name": "attempt-leases",
-          "status": "healthy",
-          "message": "No stale processing leases"
+          "status": "healthy"
         },
         {
           "name": "projection-circuits",
-          "status": "healthy",
-          "message": "No projection circuits are open"
+          "status": "healthy"
         },
         {
           "name": "projection-waves",
-          "status": "healthy",
-          "message": "No active projection wave"
+          "status": "healthy"
         },
         {
           "name": "daemons",
-          "status": "healthy",
-          "message": "6 daemon(s) healthy"
+          "status": "healthy"
         },
         {
           "name": "directory-sync:git-progress",
-          "status": "healthy",
-          "message": "No stale directory Git pull"
+          "status": "healthy"
         }
       ],
       "resources": "<object>",

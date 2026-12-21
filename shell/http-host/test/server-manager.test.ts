@@ -129,6 +129,7 @@ describe("ServerManager (in-process)", () => {
     getOperationalInfo?: ServerManagerOptions["getOperationalInfo"];
     getReadinessData?: () => Promise<RuntimeReadiness>;
     edgeCacheSeconds?: number;
+    logger?: ServerManagerOptions["logger"];
   }): ServerManager {
     testDir = mkdtempSync(join(tmpdir(), "webserver-test-"));
     const prodDir = join(testDir, "dist", "production");
@@ -138,7 +139,7 @@ describe("ServerManager (in-process)", () => {
     writeFileSync(join(prodDir, "index.html"), "<h1>Hello</h1>");
 
     const opts: ConstructorParameters<typeof ServerManager>[0] = {
-      logger: createSilentLogger("test"),
+      logger: options?.logger ?? createSilentLogger("test"),
       productionDistDir: prodDir,
       sharedImagesDir: imagesDir,
       productionPort: 0, // random port
@@ -747,7 +748,7 @@ describe("ServerManager (in-process)", () => {
     expect(readinessCalls).toBe(0);
   });
 
-  it("returns 503 readiness details when routing dependencies are unhealthy", async () => {
+  it("returns 503 readiness statuses when routing dependencies are unhealthy", async () => {
     const report: RuntimeReadiness = {
       status: "not_ready",
       operationalStatus: "degraded",
@@ -769,7 +770,10 @@ describe("ServerManager (in-process)", () => {
     const res = await fetch(`${url}/health/ready`);
 
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual(report);
+    expect(await res.json()).toEqual({
+      ...report,
+      checks: [{ name: "entity-database", status: "unhealthy" }],
+    });
   });
 
   it("keeps routing ready while operational health reports worker degradation", async () => {
@@ -794,10 +798,14 @@ describe("ServerManager (in-process)", () => {
     const ready = await fetch(`${url}/health/ready`);
     const operate = await fetch(`${url}/health/operate`);
 
+    const publicReport = {
+      ...report,
+      checks: [{ name: "job-worker", status: "degraded" }],
+    };
     expect(ready.status).toBe(200);
-    expect(await ready.json()).toEqual(report);
+    expect(await ready.json()).toEqual(publicReport);
     expect(operate.status).toBe(503);
-    expect(await operate.json()).toEqual(report);
+    expect(await operate.json()).toEqual(publicReport);
   });
 
   it("returns 200 operational health when every check is healthy", async () => {
@@ -846,7 +854,6 @@ describe("ServerManager (in-process)", () => {
         {
           name: "app-info",
           status: "unhealthy",
-          message: "entity summary failed",
         },
       ],
     });
@@ -889,6 +896,120 @@ describe("ServerManager (in-process)", () => {
         uptime: 10,
         daemons: [{ name: "webserver:webserver", status: "running" }],
       },
+    });
+  });
+
+  it("keeps raw error text out of health responses and logs it instead", async () => {
+    const secrets = [
+      "SQLITE_CORRUPT: database disk image is malformed at /opt/brain-data/brain.db",
+      "SELECT * FROM entities WHERE id = 'private-draft'",
+      "at Shell.getRuntimeReadiness (/app/shell/core/src/runtime-health.ts:516:9)",
+      "upstream 401 from https://preview.example.com/hook",
+      "Projection p1 repeatedly mutated note:private-draft",
+    ];
+    const report: RuntimeReadiness = {
+      status: "not_ready",
+      operationalStatus: "degraded",
+      checkedAt: "2026-07-30T12:00:00.000Z",
+      checks: [
+        { name: "entity-database", status: "unhealthy", message: secrets[0] },
+        {
+          name: "projection-waves",
+          status: "degraded",
+          message: "1 unresolved terminal projection incident(s)",
+          details: { incidents: [{ failureReason: secrets[1] }] },
+        },
+        { name: "daemons", status: "degraded", message: secrets[2] },
+        {
+          name: "directory-sync:git-connection",
+          status: "degraded",
+          message: secrets[3],
+        },
+      ],
+      resources: {
+        ...testResourceSignals(),
+        projection: {
+          initialized: true,
+          trackedRoots: 1,
+          openCircuits: [
+            {
+              projectionId: "p1",
+              reason: secrets[4] ?? "",
+              openedAt: 1,
+              expiresAt: 2,
+            },
+          ],
+        },
+      },
+    };
+    const logger = createSilentLogger("test");
+    const warn = spyOn(logger, "warn");
+    const m = setup({
+      logger,
+      getReadinessData: async () => report,
+      getOperationalInfo: async () => {
+        throw new Error("app info failed reading /opt/brain-state/brain.db");
+      },
+    });
+    await m.start();
+
+    const url = m.getStatus().productionUrl;
+    if (!url) return;
+    const ready = await fetch(`${url}/health/ready`);
+    const operate = await fetch(`${url}/health/operate`);
+
+    expect(ready.status).toBe(503);
+    expect(operate.status).toBe(503);
+    const bodies = [await ready.text(), await operate.text()];
+    for (const body of bodies) {
+      for (const secret of [...secrets, "/opt/brain-state/brain.db"]) {
+        expect(body).not.toContain(secret);
+      }
+    }
+    const operateBody: unknown = JSON.parse(bodies[1] ?? "null");
+    expect(operateBody).toMatchObject({
+      status: "not_ready",
+      operationalStatus: "degraded",
+      checks: [
+        { name: "entity-database", status: "unhealthy" },
+        { name: "projection-waves", status: "degraded" },
+        { name: "daemons", status: "degraded" },
+        { name: "directory-sync:git-connection", status: "degraded" },
+        { name: "app-info", status: "unhealthy" },
+      ],
+      resources: {
+        projection: { openCircuits: [{ projectionId: "p1" }] },
+      },
+    });
+    const logged = JSON.stringify(warn.mock.calls);
+    for (const secret of [...secrets, "/opt/brain-state/brain.db"]) {
+      expect(logged).toContain(JSON.stringify(secret).slice(1, -1));
+    }
+
+    // The same problems on the next probe are not logged again.
+    const warnings = warn.mock.calls.length;
+    await (await fetch(`${url}/health/ready`)).text();
+    expect(warn.mock.calls.length).toBe(warnings);
+  });
+
+  it("keeps raw error text out when readiness itself fails", async () => {
+    const m = setup({
+      getReadinessData: async () => {
+        throw new Error("ENOENT: no such file, open '/opt/brain-data/x.db'");
+      },
+    });
+    await m.start();
+
+    const url = m.getStatus().productionUrl;
+    if (!url) return;
+    const res = await fetch(`${url}/health/ready`);
+
+    expect(res.status).toBe(503);
+    const body = await res.text();
+    expect(body).not.toContain("/opt/brain-data");
+    expect(JSON.parse(body)).toMatchObject({
+      status: "not_ready",
+      checks: [{ name: "runtime-readiness", status: "unhealthy" }],
     });
   });
 
