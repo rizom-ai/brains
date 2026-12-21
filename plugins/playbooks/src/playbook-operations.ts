@@ -19,7 +19,7 @@ import {
   playbookStepKey,
 } from "./lib/run-machine";
 import { runProgress } from "./lib/progress";
-import { renderAgentContextItem } from "./lib/render";
+import { renderAgentContextItem, stateForAgent } from "./lib/render";
 import { LifecycleStarterRegistry } from "./lib/lifecycle-starters";
 import {
   playbookStatusResponseSchema,
@@ -528,10 +528,11 @@ export class PlaybookOperations {
     const parsedPlaybook = playbookId
       ? await this.getPlaybook(playbookId)
       : undefined;
-    const currentState =
+    const state =
       parsedPlaybook && activeRun
         ? getState(parsedPlaybook.body, activeRun.currentState)
         : undefined;
+    const currentState = state && stateForAgent(state);
     const allValidTransitions =
       currentState && activeRun && parsedPlaybook
         ? getValidTransitions(activeRun, parsedPlaybook.body, currentState)
