@@ -1,5 +1,6 @@
 import { sha256Hex } from "@brains/utils/hash";
 import type { Logger } from "@brains/utils/logger";
+import type { WhenBothHaveContent } from "../types/config";
 
 /**
  * Stall timeout for network git operations (pull/push): if git produces no
@@ -18,6 +19,8 @@ export interface GitSyncOptions {
   authToken?: string | undefined;
   authorName?: string | undefined;
   authorEmail?: string | undefined;
+  /** See `git.whenBothHaveContent`; refuses when absent. */
+  whenBothHaveContent?: WhenBothHaveContent | undefined;
   /** Stall timeout for git operations in ms (defaults to DEFAULT_GIT_TIMEOUT_MS). */
   timeoutMs?: number | undefined;
 }

@@ -176,7 +176,7 @@ See [brain.yaml Reference](/docs/brain-yaml-reference) for all fields.
 
 ## Common next steps
 
-- add a content repository with `plugins.directory-sync.git`;
+- add a content repository with `plugins.directory-sync.git`: an empty one, since a brain that already has content refuses to connect a repository with commits until you [choose which content to keep](/docs/directory-sync-git#when-the-brain-and-the-repository-both-have-content);
 - configure Discord or another interface;
 - customize local site and theme files;
 - run `brain cert:bootstrap` and `brain secrets:push` before deployment;

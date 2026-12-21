@@ -14,9 +14,9 @@ type WebpageBlockData = Extract<
 
 /**
  * A web page shown as it renders: drawn at a desktop width and scaled into its
- * frame, as a picture of the page. It runs apart from the host, with no
- * cookies or storage of the host's, and stays out of the tab order; the page's
- * own link is where it is browsed.
+ * frame, as a picture of the page. Preserve its origin so requests for CSS,
+ * fonts and images carry the preview's SameSite cookie. Never pair this with
+ * allow-scripts: the page may share Studio's origin. Open its link to interact.
  */
 export function WebpageBlock(props: { block: WebpageBlockData }): ReactElement {
   const viewport = useRef<HTMLDivElement | null>(null);
@@ -50,7 +50,7 @@ export function WebpageBlock(props: { block: WebpageBlockData }): ReactElement {
           style={{ transform: `scale(${scale})` }}
           src={block.url}
           title={block.title}
-          sandbox="allow-scripts"
+          sandbox="allow-same-origin"
           referrerPolicy="no-referrer"
           loading="lazy"
           tabIndex={-1}

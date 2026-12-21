@@ -16,6 +16,7 @@ export type {
   DirectoryDeleteJobResult,
   DirectorySyncStatus,
   ExportResult,
+  GitConnectRefusal,
   GitLogEntry,
   GitReconciliationCheckpoint,
   GitReconciliationDelta,

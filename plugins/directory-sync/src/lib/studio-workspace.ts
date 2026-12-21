@@ -286,7 +286,9 @@ const directorySyncWorkspace = defineStudioWorkspace({
                   ? "Content placement"
                   : kind === "source"
                     ? "Content folder"
-                    : kind;
+                    : kind === "connection"
+                      ? "Repository connection"
+                      : kind;
         return [
           {
             type: "notice" as const,
