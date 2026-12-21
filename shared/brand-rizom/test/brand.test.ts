@@ -220,31 +220,9 @@ describe("opt-in Rizom primitives", () => {
   });
 });
 
-describe("console accents", () => {
-  const sheet = postcss.parse(RIZOM_CONSOLE_CSS);
-  for (const mode of ["dark", "light"]) {
-    it(`${mode}: all profile inks contrast with text and surfaces`, () => {
-      for (const accent of ["vermilion", "pine", "ocean", "plum", "ochre"]) {
-        const values = declarations(sheet, [
-          ":root",
-          `:root[data-theme="${mode}"]`,
-          `[data-profile-accent="${accent}"]`,
-        ]);
-        expect(values.get("--color-accent")).toBe(`var(--profile-${accent})`);
-        const ink = resolve(values, "--color-accent");
-        for (const token of [
-          "--color-on-accent",
-          "--color-bg",
-          "--color-bg-subtle",
-          "--color-bg-muted",
-        ]) {
-          expect(contrast(ink, resolve(values, token))).toBeGreaterThanOrEqual(
-            4.5,
-          );
-        }
-      }
-    });
-  }
+it("keeps the console palette independent of profile settings", () => {
+  expect(RIZOM_CONSOLE_CSS).not.toContain("data-profile-accent");
+  expect(RIZOM_CONSOLE_CSS).toContain("Bricolage Grotesque");
 });
 
 describe("readable semantic pairs", () => {

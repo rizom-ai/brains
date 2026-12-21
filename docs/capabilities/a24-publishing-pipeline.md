@@ -11,5 +11,5 @@ bundles: [publishing, web]
 docs: [docs/studio]
 maturity: Shipped
 note: scheduled publication verified locally; external delivery and retries tested with simulated providers
-checkedAt: 0.2.0-alpha.1124 # Account review: publishing permissions and confirmation steps are unchanged.
+checkedAt: 0.2.0-alpha.1124
 ---
