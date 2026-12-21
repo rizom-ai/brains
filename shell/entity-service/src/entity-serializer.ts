@@ -708,7 +708,9 @@ export class EntitySerializer {
 
   /**
    * The entity with its type's retired fields left out of its content, so
-   * validators and storage see only the fields the type still owns.
+   * validators and storage see only the fields the type still owns. Its
+   * content is a document (`asDocument`): a body handed in here would have
+   * the block of fields it opens with read as its header.
    */
   public withoutRetiredFields<
     T extends { entityType: string; content: string },

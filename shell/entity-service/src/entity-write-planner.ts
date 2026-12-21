@@ -170,9 +170,11 @@ export class EntityWritePlanner {
       this.entityRegistry.captureGroupingWriteGuard(entity.entityType);
     // A missing ID or timestamp is filled; the content hash is always recomputed.
     const now = new Date().toISOString();
-    const current = this.entitySerializer.asDocument(
-      this.entitySerializer.withoutRetiredFields(entity),
-      options?.contentForm,
+    // The document is framed first: a body is never read for a header, so
+    // a retired key is dropped from a header the writer stated, never from
+    // a block of fields its body opens with.
+    const current = this.entitySerializer.withoutRetiredFields(
+      this.entitySerializer.asDocument(entity, options?.contentForm),
     );
     const entityWithDefaults = {
       ...current,
@@ -273,9 +275,9 @@ export class EntityWritePlanner {
       this.entityRegistry.captureGroupingWriteGuard(entity.entityType);
     // Validate and serialize first to compute the new content hash
     const form = options?.contentForm;
-    const written = this.entitySerializer.asDocument(
-      this.entitySerializer.withoutRetiredFields(entity),
-      form,
+    // Framed first, as a create is: a body is never read for a header.
+    const written = this.entitySerializer.withoutRetiredFields(
+      this.entitySerializer.asDocument(entity, form),
     );
     const current = this.entitySerializer.withFrontmatterWrites(
       written,

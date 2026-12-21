@@ -3,6 +3,7 @@ import { publishVideoMediaTypes, recordFields } from "@brains/contracts";
 import { assetRefSchema } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import type {
+  EntityContentForm,
   PublishImageData,
   PublishMediaData,
   PublishVideoData,
@@ -47,7 +48,10 @@ export async function preparePublishContent(
     documents,
     sourceEntityType,
     sourceEntityId,
-  } = parsePublishContent(entity);
+  } = parsePublishContent(
+    entity,
+    context.entityService.getEntityReadForm(entity.entityType),
+  );
   // A post goes out with one kind of media: a video is the post, so it
   // wins over documents and a cover image, and one that cannot be read
   // fails the publish rather than send the text alone.
@@ -88,7 +92,10 @@ export async function preparePublishContent(
   return prepared;
 }
 
-function parsePublishContent(entity: PublishableEntity): ParsedPublishContent {
+function parsePublishContent(
+  entity: PublishableEntity,
+  form: EntityContentForm,
+): ParsedPublishContent {
   const { content } = entity;
   // Only the frontmatter parse is tolerated, and only because gray-matter
   // raises on malformed YAML: a body whose frontmatter block will not parse
@@ -98,9 +105,10 @@ function parsePublishContent(entity: PublishableEntity): ParsedPublishContent {
   // its cover image and attachments dropped.
   let parsed;
   try {
-    // A record's fields are its metadata, whatever form its file is in;
-    // its body is its content without the header a stored read carries.
-    parsed = recordFields(entity);
+    // A record's fields are its metadata, whatever form its file is in. Its
+    // body is its content: all of it when the type reads back as a body,
+    // whatever that body opens with, and without its header otherwise.
+    parsed = recordFields(entity, form);
   } catch {
     return { bodyContent: content };
   }

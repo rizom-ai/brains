@@ -96,6 +96,62 @@ This is the body.`;
     expect(result.imageData).toBeUndefined();
   });
 
+  describe("a type whose reads hand back the body", () => {
+    const bodies: Record<string, string> = {
+      "a block of fields":
+        "---\nTL;DR: we shipped\nAudience: builders\n---\n\nThe actual post text.",
+      "a block naming a field the publish reads":
+        "---\ncoverImageId: not-this-posts-cover\n---\n\nThe actual post text.",
+      "a rule, with a later rule and no YAML between":
+        "---\n\nKey: value\nthen a line of prose\n\n- a list\n\n---\n\nThe end.",
+      "a block labeled js": "---js\nfoo\n---\n\nText under a code label.",
+      "an empty block": "---\n---\n\nText under two rules.",
+    };
+
+    beforeEach(() => {
+      mockShell
+        .getEntityRegistry()
+        .registerEntityType("social-post", baseEntitySchema, {
+          ...createStubAdapter("social-post"),
+          metadataFromFrontmatter: true,
+        });
+    });
+
+    for (const [name, body] of Object.entries(bodies)) {
+      it(`publishes a body that opens with ${name} whole`, async () => {
+        const result = await preparePublishContent(context, {
+          ...createPublishableEntity("", { status: "queued" }),
+          content: body,
+        });
+
+        expect(result.bodyContent).toBe(body);
+        expect(result.imageData).toBeUndefined();
+      });
+    }
+
+    it("reads the publish fields from the record's metadata", async () => {
+      await context.entityService.createEntity({
+        entity: {
+          id: "cover",
+          entityType: "image",
+          content: `data:image/png;base64,${Buffer.from("png").toString("base64")}`,
+          metadata: {},
+        },
+      });
+
+      const result = await preparePublishContent(context, {
+        ...createPublishableEntity("", { status: "queued" }),
+        content: "---\nkey: value\n---\n\nThe actual post text.",
+        metadata: { status: "queued", coverImageId: "cover" },
+      });
+
+      expect(result.bodyContent).toBe(
+        "---\nkey: value\n---\n\nThe actual post text.",
+      );
+      expect(result.imageData?.mimeType).toBe("image/png");
+    });
+  });
+
   it("publishes verbatim when the frontmatter block will not parse", async () => {
     // gray-matter raises on malformed YAML. There is no usable frontmatter to
     // strip, so the post goes out as written rather than failing to publish.
