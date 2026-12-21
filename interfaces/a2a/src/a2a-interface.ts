@@ -33,6 +33,7 @@ import {
 import type { PluginPackageDefinition } from "@brains/sdk";
 import {
   JwksResolver,
+  SignatureReplayGuard,
   signRequest,
   signStatement,
   verifyRequest,
@@ -40,7 +41,7 @@ import {
 import type { AgentCard } from "@a2a-js/sdk";
 import { Hono } from "hono";
 import { a2aConfigSchema, type A2AConfig } from "./config";
-import { buildAgentCard } from "./agent-card";
+import { agentCardBaseUrl, buildAgentCard } from "./agent-card";
 import { buildAgentDirectory } from "./agent-directory";
 import { TaskManager } from "./task-manager";
 import { A2ATurnSupervisor } from "./turn-supervisor";
@@ -114,6 +115,8 @@ interface A2AState {
   readonly turnSupervisor: A2ATurnSupervisor;
   /** Resolves a peer's keys to verify its HTTP signature. */
   readonly jwksResolver: JwksResolver;
+  /** The peer signatures already answered, so none is answered twice. */
+  readonly replayGuard: SignatureReplayGuard;
   /** How the outbound client and the a2a contracts reach peers. */
   readonly clientDeps: A2AClientDeps;
   /** The public callers' daily allowance, kept in this brain's runtime state. */
@@ -253,6 +256,34 @@ async function extendedCardOf(
 }
 
 /**
+ * The origin a signed request must have been signed for: one of this brain's
+ * own, never one a request names. Its own are the domain its Agent Card
+ * gives peers and its auth issuer, the origin it serves and signs as; a brain
+ * without a domain (local development) is at its issuer or the card's local
+ * origin. The request's Host only picks among them; any other Host gets the
+ * first, which a request signed for another brain does not verify against.
+ */
+function signatureAudience(
+  runtime: InterfaceRuntime,
+  request: Request,
+): string {
+  const issuer = runtime.auth()?.getIssuer();
+  const issuerOrigin = issuer ? [new URL(issuer).origin] : [];
+  const own = runtime.domain
+    ? [agentCardBaseUrl(runtime.domain), ...issuerOrigin]
+    : [...issuerOrigin, agentCardBaseUrl()];
+  let requested: string | undefined;
+  try {
+    requested = issuerFromRequest(request);
+  } catch {
+    requested = undefined;
+  }
+  return (
+    own.find((origin) => origin === requested) ?? own[0] ?? agentCardBaseUrl()
+  );
+}
+
+/**
  * Resolve caller permission from a verified HTTP signature when present.
  * Unsigned requests remain public.
  */
@@ -269,16 +300,21 @@ async function resolveCaller(
   const internalUrl = new URL(request.url);
   const externalUrl = new URL(
     `${internalUrl.pathname}${internalUrl.search}`,
-    issuerFromRequest(request),
+    signatureAudience(runtime, request),
   );
+  // The signature covers the target and its Host; both are this brain's own
+  // origin, so a request signed for another brain never verifies here.
+  const headers = new Headers(request.headers);
+  headers.set("host", externalUrl.host);
   const verified = await verifyRequest(
     {
       method: request.method,
       url: externalUrl.toString(),
-      headers: request.headers,
+      headers,
       body,
     },
     state.jwksResolver,
+    { replayGuard: state.replayGuard },
   );
 
   if (verified) {
@@ -561,6 +597,9 @@ export function createA2AInterface(
           fetch: deps.fetch,
           resolveHostname: deps.resolveHostname,
         }),
+        // In memory: a restart forgets, but a signature older than the
+        // freshness window is refused anyway.
+        replayGuard: new SignatureReplayGuard(),
         clientDeps,
         publicAsks,
         searches: new RuntimeSearchAllowance(

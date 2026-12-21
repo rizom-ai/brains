@@ -175,7 +175,12 @@ describe("the entity-sharing extension", () => {
     if (options.signed !== false) {
       const key = await brain.peer.getA2ASigningKey();
       await signRequest(
-        { method: "POST", url: "http://brain/a2a", headers, body: bodyText },
+        {
+          method: "POST",
+          url: "https://local.example/a2a",
+          headers,
+          body: bodyText,
+        },
         key.privateJwk,
         key.keyId,
       );
