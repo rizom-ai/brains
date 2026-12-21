@@ -249,9 +249,9 @@ Visitors use `/ask` or a site's Ask box. **Setting a budget in Brain → Spendin
 
 ## <a name="the-public-dashboard"></a>The public dashboard
 
-Studio and Dashboard use the same Rizom type, controls and light and dark palettes on every brain. Changing a public website theme does not restyle either one.
+The public Dashboard uses your website’s colors and fonts across Canopy, Threads and both maps. Without a site theme, it uses Rizom’s design. Studio always uses Rizom’s design.
 
-On a brain with a Dashboard, admins can open **Brain → Appearance** to preview its public heading. Choose an accent, write an introduction of up to 280 characters, and optionally choose a logo or avatar and cover from public Library images. A blank introduction uses the profile description. The name still comes from the profile. Covers crop to fit, so keep important details near the centre.
+On a brain with a Dashboard, admins can open **Brain → Appearance** to preview its content. Write an introduction of up to 280 characters and optionally choose a logo or avatar and cover from public Library images. A blank introduction uses the profile description. The name still comes from the profile. Covers crop to fit, so keep important details near the centre.
 
 Under **Featured on Canopy**, choose a published work, published answer, topic, skill or connected Brain to feature, or leave the selection on **Automatic**. The picker only offers records available to visitors. If a selection stops being public, the dashboard falls back to an available record.
 

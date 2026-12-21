@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   existsSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -311,8 +312,8 @@ describe("brain init", () => {
         "project/sample-project.md",
       ],
       team: [
-        "RizomBrandBook.md",
-        "RizomBusinessBrief.md",
+        "Quillfern Brand Book.md",
+        "Quillfern Business Brief.md",
         "The Future of Work is Play.md",
       ],
     };
@@ -326,11 +327,32 @@ describe("brain init", () => {
         expect(existsSync(join(dir, "examples", path))).toBe(true);
         expect(existsSync(join(dir, "seed-content", path))).toBe(false);
       }
-      const chosen = join(dir, "seed-content", "RizomBusinessBrief.md");
+      const chosen = join(dir, "seed-content", "Quillfern Business Brief.md");
       writeFileSync(chosen, "Our own work");
       scaffold(dir, { recipe });
       expect(readFileSync(chosen, "utf8")).toBe("Our own work");
     }
+  });
+
+  it("ships only fictional sample documents in recipe templates", () => {
+    const recipesDir = join(import.meta.dir, "..", "templates", "recipes");
+    const files = readdirSync(recipesDir, { recursive: true })
+      .map(String)
+      .filter((path) => path.endsWith(".md"));
+    const teamExamples = files.filter((path) =>
+      path.startsWith(join("team", "examples")),
+    );
+
+    expect(teamExamples.length).toBeGreaterThan(0);
+    expect(teamExamples.filter((path) => /rizom/i.test(path))).toEqual([]);
+    // Notion exports carry the author and edit history as body lines.
+    const exportByline =
+      /^(Created by|Last edited by|Last edited time|Created time):/m;
+    expect(
+      files.filter((path) =>
+        exportByline.test(readFileSync(join(recipesDir, path), "utf8")),
+      ),
+    ).toEqual([]);
   });
 
   describe("base scaffold (default personal recipe)", () => {

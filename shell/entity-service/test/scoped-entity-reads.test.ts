@@ -35,6 +35,27 @@ describe("scopeEntityReads", () => {
     }
   });
 
+  it("scopes a frozen read view, as a runtime hands one out", async () => {
+    const base = createMockEntityService();
+    const list = spyOn(base, "listEntities").mockResolvedValue([]);
+    const frozen = Object.freeze({
+      listEntities: base.listEntities.bind(base),
+      countEntities: base.countEntities.bind(base),
+      getEntity: base.getEntity.bind(base),
+      search: base.search.bind(base),
+      getEntityCounts: base.getEntityCounts.bind(base),
+      getEntityTypes: base.getEntityTypes.bind(base),
+    });
+    await scopeEntityReads(frozen, {
+      publishedOnly: true,
+      visibilityScope: "public",
+    }).listEntities({ entityType: "post" });
+    expect(list.mock.calls[0]?.[0].options).toMatchObject({
+      publishedOnly: true,
+      filter: { visibilityScope: "public" },
+    });
+  });
+
   it("counts by the configured scope when only visibility is scoped", async () => {
     const base = createMockEntityService();
     const counts = spyOn(base, "getEntityCounts").mockResolvedValue([]);

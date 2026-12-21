@@ -110,9 +110,9 @@ const memoryService = withJobHandlers<
         });
 
         registerActionItemsWidget(runtime, context);
-        registerDecisionsWidget(runtime, context);
-        registerInsightsWidget(runtime, context);
-        registerRecentConversationMemoryWidget(runtime, context);
+        registerDecisionsWidget(runtime);
+        registerInsightsWidget(runtime);
+        registerRecentConversationMemoryWidget(runtime);
 
         registerConversationMemoryAgentContext(runtime, context);
 

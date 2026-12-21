@@ -44,6 +44,7 @@ export {
   type ServiceRuntime,
   classEntityServiceOf,
   type ServiceClassEntityService,
+  viewerEntityReads,
   type ServiceEntityMirror,
   type ServiceEntityMirrorClient,
 } from "@brains/plugins";

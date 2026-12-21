@@ -20,6 +20,7 @@ import type {
 } from "../interface/route-definition-contract";
 import { onEvent } from "../internal/on-event";
 import { corpusReadsOf } from "./service-data-sources";
+import { viewerEntityReads } from "../operator/viewer-entity-reads";
 import type { ServiceOperatorHost } from "./service-operator-host";
 import type { ServiceDashboardWidget } from "./service-runtime-namespaces";
 
@@ -295,7 +296,9 @@ export class ServiceOperatorSurfaces<
           render: widget.render,
           load: ({ caller, visibilityScope, signal }) =>
             widget.load({
-              corpus: corpusReadsOf(context.entityService),
+              corpus: corpusReadsOf(
+                viewerEntityReads(context.entityService, caller),
+              ),
               visibilityScope,
               caller,
               signal,
