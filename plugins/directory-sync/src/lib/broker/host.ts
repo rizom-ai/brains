@@ -92,6 +92,7 @@ export async function startGitBrokerHost(
           remoteFingerprint: getGitRemoteFingerprint(remoteUrl),
           authorName: git.authorName,
           authorEmail: git.authorEmail,
+          whenBothHaveContent: git.whenBothHaveContent,
         }
       : undefined;
 

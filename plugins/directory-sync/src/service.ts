@@ -14,6 +14,7 @@ import {
   probeBrokerActivity,
 } from "./lib/broker/health";
 import { resolveGitRemoteUrl } from "./lib/git-options";
+import { GIT_CONNECT_REFUSED } from "./lib/git-connect-refusal";
 import {
   createOwnerRecoveryReplay,
   createOwnerReplacementHandler,
@@ -110,6 +111,8 @@ export class DirectorySyncService {
   private gitBackgroundStarted = false;
   private entityExportDispatcher: DurableEntityExportDispatcher | undefined;
   private readonly pendingDeletes = new PendingDeleteRegistry();
+  /** Set when this start refused to connect the configured repository. */
+  private gitConnectRefusal: string | undefined;
 
   private readonly delegatedGit: boolean;
 
@@ -236,6 +239,10 @@ export class DirectorySyncService {
       await this.registerGit(context, syncPath, recovery);
     } else {
       await recovery.requiresRepository();
+      // No repository is configured any more, so none is refused.
+      if (!context.executionOnly) {
+        await this.requireOperationStatus().clearIssues(["connection"]);
+      }
     }
 
     if (context.executionOnly) {
@@ -341,6 +348,13 @@ export class DirectorySyncService {
     context.runtime.operationalHealth("git-progress", () =>
       this.requireOperationStatus().getOperationalHealth(),
     );
+    if (this.isGitConfigured()) {
+      context.runtime.operationalHealth("git-connection", async () =>
+        this.gitConnectRefusal
+          ? { status: "degraded", message: this.gitConnectRefusal }
+          : { status: "healthy" },
+      );
+    }
     // Two different questions. The first is what this role believes about
     // its own sync run; the second is whether a checkout owner answers at
     // all, and whether it is still carrying work a previous owner left.
@@ -392,9 +406,21 @@ export class DirectorySyncService {
       // intentionally after inherited-work replay: a replacement starts with
       // mutation admission closed, so doing this first would prevent the role
       // from ever reaching the reconciliation that opens it.
-      await connected.initialize();
+      const refusal = await connected.initialize();
+      if (refusal) {
+        this.gitSync = undefined;
+        await connected.cleanup();
+        return undefined;
+      }
       return connected;
     });
+    if (!gitSync) {
+      await this.refuseGitConnection(context, recovery);
+      return;
+    }
+    if (!context.executionOnly) {
+      await this.requireOperationStatus().clearIssues(["connection"]);
+    }
     this.logger.info("Git integration enabled", {
       repo: this.config.git?.repo,
     });
@@ -402,6 +428,28 @@ export class DirectorySyncService {
     if (!context.executionOnly && !this.config.initialSync) {
       await this.replayAtStartup(context, gitSync, recovery);
     }
+  }
+
+  /**
+   * The content directory and the repository both hold content and nobody
+   * said which to keep. Nothing was checked out, cleaned or deleted; this
+   * start runs on the brain's own content as a brain without Git does, and
+   * says so wherever an operator looks.
+   */
+  private async refuseGitConnection(
+    context: DirectorySyncContext,
+    recovery: InterruptedPullRecovery,
+  ): Promise<void> {
+    this.gitConnectRefusal = GIT_CONNECT_REFUSED;
+    this.logger.error(GIT_CONNECT_REFUSED, {
+      repo: this.config.git?.repo,
+    });
+    await recovery.requiresRepository();
+    if (context.executionOnly) return;
+    await this.requireOperationStatus().recordIssue({
+      kind: "connection",
+      message: GIT_CONNECT_REFUSED,
+    });
   }
 
   /**
@@ -522,6 +570,7 @@ export class DirectorySyncService {
       context: this.getContext(),
       pluginId: this.context.pluginId,
       gitSync: this.gitSync ? this.gitSyncFacade : undefined,
+      gitConnectRefusal: (): string | undefined => this.gitConnectRefusal,
       operationStatus: this.operationStatus,
     };
   }

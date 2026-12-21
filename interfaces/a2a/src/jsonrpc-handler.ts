@@ -12,7 +12,7 @@ import {
   type TaskRecord,
 } from "./task-manager";
 import type { A2ATurnSupervisor } from "./turn-supervisor";
-import type { PublicAskAllowance } from "./public-asks";
+import type { PublicAskAllowance, PublicAskHold } from "./public-asks";
 import { getErrorMessage } from "@brains/utils/error";
 
 const SSE_HEARTBEAT_INTERVAL_MS = 15_000;
@@ -185,24 +185,31 @@ export interface JsonRpcHandlerContext {
   publicAsks?: PublicAskAllowance;
 }
 
-/** A public caller's admission for this turn; trusted callers are not counted. */
+/**
+ * A public caller's admission for this turn, with the tokens it holds until
+ * settled; trusted callers are not counted and hold nothing.
+ */
 async function admitPublicCaller(
   context: JsonRpcHandlerContext,
-): Promise<{ ok: true } | { ok: false; reason: string }> {
+): Promise<
+  { ok: true; hold: PublicAskHold | undefined } | { ok: false; reason: string }
+> {
   if (context.callerPermissionLevel !== "public" || !context.publicAsks)
-    return { ok: true };
+    return { ok: true, hold: undefined };
   return context.publicAsks.admit(context.callerDomain ?? null);
 }
 
+/**
+ * Settle an admitted turn's hold to the tokens its answer used, or release
+ * it when the turn ended without an answer.
+ */
 async function settlePublicCaller(
   context: JsonRpcHandlerContext,
-  agentResponse: AgentResponse,
+  hold: PublicAskHold | undefined,
+  agentResponse: AgentResponse | undefined,
 ): Promise<void> {
-  if (context.callerPermissionLevel !== "public" || !context.publicAsks) return;
-  await context.publicAsks.settle(
-    context.callerDomain ?? null,
-    agentResponse.usage.totalTokens,
-  );
+  if (!hold || !context.publicAsks) return;
+  await context.publicAsks.settle(hold, agentResponse?.usage.totalTokens ?? 0);
 }
 
 const BUSY_MESSAGE =
@@ -304,13 +311,22 @@ async function handleSendMessage(
 
   // Create task and move to working
   const record = openTask(context, messageText, contextId, messageId);
-  if (!record) return jsonRpcError(id, -32000, BUSY_MESSAGE);
+  if (!record) {
+    await settlePublicCaller(context, admission.hold, undefined);
+    return jsonRpcError(id, -32000, BUSY_MESSAGE);
+  }
   const taskId = record.task.id;
   context.taskManager.updateState(taskId, "working");
 
   // Fire agent processing in background, return "working" immediately.
   // Caller polls tasks/get until completion.
-  processInBackground(taskId, messageText, record.conversationId, context);
+  processInBackground(
+    taskId,
+    messageText,
+    record.conversationId,
+    admission.hold,
+    context,
+  );
 
   const workingRecord = context.taskManager.getTask(taskId);
   if (!workingRecord) {
@@ -325,11 +341,13 @@ function processInBackground(
   taskId: string,
   messageText: string,
   conversationId: string,
+  hold: PublicAskHold | undefined,
   context: JsonRpcHandlerContext,
 ): void {
   context.turnSupervisor.start(
     taskId,
     async (signal) => {
+      let settled = false;
       try {
         const agentResponse = await context.agentService.chat(
           messageText,
@@ -341,11 +359,11 @@ function processInBackground(
           },
           signal,
         );
-        if (signal.aborted || isTaskCanceled(taskId, context.taskManager)) {
-          return;
-        }
-        endTask(taskId, agentResponse, context);
-        await settlePublicCaller(context, agentResponse);
+        const stopped =
+          signal.aborted || isTaskCanceled(taskId, context.taskManager);
+        if (!stopped) endTask(taskId, agentResponse, context);
+        settled = true;
+        await settlePublicCaller(context, hold, agentResponse);
       } catch (error) {
         if (signal.aborted) return;
         context.taskManager.updateState(
@@ -356,6 +374,9 @@ function processInBackground(
             getErrorMessage(error, "Unknown error"),
           ),
         );
+      } finally {
+        // A turn that ends without an answer releases what it held.
+        if (!settled) await settlePublicCaller(context, hold, undefined);
       }
     },
     {
@@ -465,7 +486,11 @@ export async function handleStreamMessage(
   }
 
   const record = openTask(context, messageText, message.contextId, messageId);
-  if (!record) return jsonRpcError(requestId, -32000, BUSY_MESSAGE);
+  if (!record) {
+    await settlePublicCaller(context, admission.hold, undefined);
+    return jsonRpcError(requestId, -32000, BUSY_MESSAGE);
+  }
+  const hold = admission.hold;
   const taskId = record.task.id;
 
   context.taskManager.updateState(taskId, "working");
@@ -538,6 +563,7 @@ export async function handleStreamMessage(
       context.turnSupervisor.start(
         taskId,
         async (signal) => {
+          let settled = false;
           try {
             const agentResponse = await context.agentService.chat(
               messageText,
@@ -550,6 +576,8 @@ export async function handleStreamMessage(
               signal,
             );
             if (signal.aborted || isTaskCanceled(taskId, context.taskManager)) {
+              settled = true;
+              await settlePublicCaller(context, hold, agentResponse);
               return;
             }
             const artifact = endTask(taskId, agentResponse, context);
@@ -560,7 +588,8 @@ export async function handleStreamMessage(
               }
               send(statusEvent(ended.task, true));
             }
-            await settlePublicCaller(context, agentResponse);
+            settled = true;
+            await settlePublicCaller(context, hold, agentResponse);
           } catch (error) {
             if (signal.aborted) return;
             context.taskManager.updateState(
@@ -577,6 +606,8 @@ export async function handleStreamMessage(
             }
           } finally {
             finish();
+            // A turn that ends without an answer releases what it held.
+            if (!settled) await settlePublicCaller(context, hold, undefined);
           }
         },
         {

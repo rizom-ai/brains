@@ -1,5 +1,6 @@
 import { z } from "@brains/utils/zod";
 import {
+  gitConnectRefusalSchema,
   gitLogEntrySchema,
   gitReconciliationCheckpointSchema,
   gitReconciliationDeltaSchema,
@@ -197,6 +198,19 @@ const nothing: z.ZodPipe<
   z.ZodTransform<void, null | undefined>
 > = z.union([z.null(), z.undefined()]).transform((): void => undefined);
 
+/** Prepared, or refused with nothing changed. */
+const initializeResultSchema: z.ZodPipe<
+  z.ZodUnion<
+    readonly [z.ZodNull, z.ZodUndefined, typeof gitConnectRefusalSchema]
+  >,
+  z.ZodTransform<
+    z.output<typeof gitConnectRefusalSchema> | undefined,
+    z.output<typeof gitConnectRefusalSchema> | null | undefined
+  >
+> = z
+  .union([z.null(), z.undefined(), gitConnectRefusalSchema])
+  .transform((refusal) => refusal ?? undefined);
+
 const commitAndPushResultSchema: z.ZodObject<
   {
     pushed: z.ZodBoolean;
@@ -210,7 +224,7 @@ const commitAndPushResultSchema: z.ZodObject<
 
 /** The schema each operation's answer is checked by. */
 interface GitOperationResultSchemas {
-  initialize: typeof nothing;
+  initialize: typeof initializeResultSchema;
   "get-status": typeof gitSyncStatusSchema;
   "has-local-changes": z.ZodBoolean;
   commit: typeof nothing;
@@ -226,7 +240,7 @@ interface GitOperationResultSchemas {
 }
 
 const resultSchemas: GitOperationResultSchemas = {
-  initialize: nothing,
+  initialize: initializeResultSchema,
   commit: nothing,
   push: nothing,
   "has-local-changes": z.boolean(),

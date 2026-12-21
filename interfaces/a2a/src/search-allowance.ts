@@ -68,7 +68,7 @@ export class RuntimeSearchAllowance implements SearchAllowance {
     if (!(await this.countHour(caller ?? ANONYMOUS, Math.floor(now / HOUR)))) {
       return { ok: false, retryAfterSeconds: secondsLeft(now, HOUR) };
     }
-    const daily = await this.daily.admit(caller);
+    const daily = await this.daily.count(caller);
     return daily.ok
       ? { ok: true }
       : { ok: false, retryAfterSeconds: secondsLeft(now, DAY) };

@@ -74,6 +74,18 @@ export const gitSyncStatusSchema: z.ZodObject<
 export type GitSyncStatus = z.output<typeof gitSyncStatusSchema>;
 
 /**
+ * A first connection that was not made: the content directory and the
+ * repository both hold content, and nobody said which to keep. Nothing was
+ * checked out, cleaned or deleted.
+ */
+export const gitConnectRefusalSchema: z.ZodObject<
+  { refused: z.ZodLiteral<"both-have-content"> },
+  z.core.$strict
+> = z.strictObject({ refused: z.literal("both-have-content") });
+
+export type GitConnectRefusal = z.output<typeof gitConnectRefusalSchema>;
+
+/**
  * Pull result — files changed by the pull operation.
  */
 export const pullConflictSchema: z.ZodObject<
