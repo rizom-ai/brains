@@ -507,7 +507,7 @@ describe("guest runtime boundary", () => {
       source: "post",
       entityType: "post",
       entityId: "hiding-in-plain-sight",
-      url: "/essays/hiding-in-plain-sight",
+      url: "https://brain.example/essays/hiding-in-plain-sight",
     };
     function sourceIds(cards: unknown): string[] {
       return (Array.isArray(cards) ? cards : []).flatMap((card: unknown) =>

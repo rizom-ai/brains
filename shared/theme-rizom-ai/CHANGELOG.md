@@ -1,5 +1,13 @@
 # @brains/theme-rizom-ai
 
+## 0.2.0-alpha.248
+
+### Patch Changes
+
+- [#1805](https://github.com/rizom-ai/brains/pull/1805) [`4e06991`](https://github.com/rizom-ai/brains/commit/4e0699134bf2eab78637ae9deeeb85dda00f9c76) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each of these packages now ships a README: what it is, the `brain.yaml` that uses it and its license. Before, their npm pages were empty. `@rizom/theme-books` also links its own README as its homepage instead of the default theme's.
+- Updated dependencies [[`4e06991`](https://github.com/rizom-ai/brains/commit/4e0699134bf2eab78637ae9deeeb85dda00f9c76)]:
+  - @rizom/theme-default@0.2.0-alpha.241
+
 ## 0.2.0-alpha.247
 
 ### Patch Changes

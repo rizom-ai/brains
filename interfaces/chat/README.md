@@ -180,7 +180,7 @@ Discord parity coverage includes:
 - self-message filtering, plus bot-message filtering unless mentioned, including passive URL capture
 - trusted/admin-only text, image, and PDF uploads as durable native agent attachments with Discord source metadata
 - prior upload follow-up reuse by filename, first/oldest, or most-recent wording, including restart reload from stored conversation metadata
-- queued Discord input handling so busy-thread messages are not silently dropped; earlier queued messages are preserved as coalesced context for the latest queued turn
+- queued input for a busy thread: while a turn runs, up to five newer messages in that thread wait in memory. When the turn ends, the latest waiting message gets the next turn, with the earlier ones passed in as coalesced context. A sixth waiting message drops the oldest one, a message still waiting 30 minutes after it arrived is dropped when the turn ends, and a restart drops them all; the sender is not told about any of these drops
 - user-visible skipped-upload notices for unsupported, oversized, or spoofed uploads using shared message-interface upload policy
 - yes/no/cancel confirmation flow with readable pending-approval instructions, SDK approval cards with Confirm/Cancel buttons for single pending approvals, card-based confirmation result summaries, chained approvals, remaining-approval reminders, retry after confirmation errors, restart reload from stored approval cards, unrecognized replies, and exact approval-id selection for multiple pending approvals
 - agent error responses

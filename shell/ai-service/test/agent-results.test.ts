@@ -2078,6 +2078,32 @@ describe("a retrieved source as the site shows it", () => {
     expect(source?.title).toBe("Ecce homo");
     expect(source?.url).toBeUndefined();
   });
+
+  it("shows a source without a link when its recorded address is not a web page", () => {
+    const recorded = (url: string): Record<string, unknown> => ({
+      id: "venue",
+      entityType: "discussion",
+      metadata: { title: "Venue", url },
+    });
+    for (const url of ["example.com/a", "/posts/a", "javascript:alert(1)"]) {
+      const [source] = sourcesOf(recorded(url));
+      expect(source?.title).toBe("Venue");
+      expect(source?.url).toBeUndefined();
+    }
+    expect(sourcesOf(recorded("https://example.com/a"))).toMatchObject([
+      { url: "https://example.com/a" },
+    ]);
+  });
+
+  it("links the site's page when the recorded address is not a web page", () => {
+    expect(
+      sourcesOf({
+        id: "ecce-homo:8",
+        entityType: "book-section",
+        metadata: { title: "3", slug: "ecce-homo/8", url: "ecce-homo/8" },
+      }),
+    ).toMatchObject([{ url: "https://friedrich.rizom.ai/books/ecce-homo/8" }]);
+  });
 });
 
 describe("a source's excerpt", () => {
@@ -2162,5 +2188,66 @@ describe("a source's excerpt", () => {
 
     expect(source?.id).toBe("blank");
     expect(source?.excerpt).toBeUndefined();
+  });
+});
+
+describe("a source's link", () => {
+  const notPages = [
+    "javascript:alert(1)",
+    "/posts/a",
+    "data:text/html,<script>alert(1)</script>",
+  ];
+  const fromTool = (
+    url: string,
+  ): Array<{ id: string; url?: string | undefined }> =>
+    extractToolResults(
+      [
+        {
+          toolCalls: [{ toolCallId: "t", toolName: "peer_tool", input: {} }],
+          toolResults: [
+            {
+              toolCallId: "t",
+              toolName: "peer_tool",
+              output: {
+                success: true,
+                data: {
+                  sources: [{ id: "page", title: "Page", source: "web", url }],
+                },
+              },
+            },
+          ],
+        },
+      ],
+      "An answer.",
+    ).cards.flatMap((card) => (card.kind === "sources" ? card.sources : []));
+  const fromContext = (
+    url: string,
+  ): Array<{ id: string; url?: string | undefined }> => {
+    const card = buildSourcesCardFromContextItems([
+      { id: "page", source: "web", content: "Text", provenance: { url } },
+    ]);
+    return card?.kind === "sources" ? card.sources : [];
+  };
+
+  it("is left off a tool's own source that is not a web page", () => {
+    for (const url of notPages) {
+      const [source] = fromTool(url);
+      expect(source?.id).toBe("page");
+      expect(source?.url).toBeUndefined();
+    }
+  });
+
+  it("is left off a retrieved context item that is not a web page", () => {
+    for (const url of notPages) {
+      const [source] = fromContext(url);
+      expect(source?.id).toBe("page");
+      expect(source?.url).toBeUndefined();
+    }
+  });
+
+  it("keeps an https address unchanged", () => {
+    const url = "https://example.com/posts/a?b=1#c";
+    expect(fromTool(url)).toMatchObject([{ url }]);
+    expect(fromContext(url)).toMatchObject([{ url }]);
   });
 });

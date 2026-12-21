@@ -1,6 +1,6 @@
 {
   "name": "@rizom/site-rizom-ai",
-  "version": "0.2.0-alpha.331",
+  "version": "0.2.0-alpha.332",
   "description": "Consolidated Rizom brand site, runtime, layouts, and chrome",
   "type": "module",
   "exports": {
@@ -31,7 +31,8 @@
   "dependencies": {
     "@rizom/site": "0.2.0-alpha.262",
     "clsx": "^2.1.0",
-    "tailwind-merge": "^3.6.0"
+    "tailwind-merge": "^3.6.0",
+    "zod": "^4.2.0"
   },
   "publishPeerDependencies": {
     "@rizom/brain": ">=0.2.0-alpha.875 <0.3.0",

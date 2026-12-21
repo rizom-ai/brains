@@ -5,6 +5,7 @@ import {
   type EntityContentForm,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
+import { httpUrlSchema } from "@brains/utils/http-url";
 import {
   markdownBody,
   type MarkdownBodyOptions,
@@ -219,8 +220,10 @@ export function buildToolSourceCitations(params: {
 
 /** Whether the answer links the page at this address, by path or in full. */
 function linksTo(answer: string, url: string | undefined): boolean {
-  if (url === undefined) return false;
-  const { pathname } = new URL(url);
+  // The contract lets a citation carry any address; only a web page is linked.
+  const page = httpUrlSchema.safeParse(url);
+  if (!page.success) return false;
+  const { pathname } = new URL(page.data);
   if (pathname.length < 2) return false;
   const path = escapeRegExp(pathname.replace(/\/+$/, ""));
   return new RegExp(`${path}(?![\\w-])`).test(answer);
@@ -511,7 +514,8 @@ export function buildToolSourcesCard(
   if (sources.length === 0) return undefined;
 
   const uniqueSources = new Map<string, SourceCitation>();
-  for (const source of sources) {
+  // Every card source passes the contract, which keeps only a web page link.
+  for (const source of sources.flatMap(validCitation)) {
     const prior = uniqueSources.get(source.id);
     // A directory lookup and the peer's own reply share an agent id.
     // Prefer the actual reply even if the lookup happened first.

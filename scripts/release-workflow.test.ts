@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
+import { packageMatchesReleaseLane } from "@brains/build-tools";
+import { getPackages } from "@manypkg/get-packages";
 import { escapeRegExp } from "@brains/utils/string-utils";
 import { parseYamlDocument } from "@brains/utils/yaml";
 import { z } from "@brains/utils/zod";
@@ -86,6 +88,56 @@ const trustedTriggerGuard = [
 const workflowFiles = readdirSync(
   join(repositoryRoot, ".github/workflows"),
 ).filter((fileName) => fileName.endsWith(".yml"));
+
+const pathFilteredTriggerSchema = z.looseObject({
+  on: z.looseObject({
+    push: z.looseObject({ paths: z.array(z.string()) }),
+    pull_request: z.looseObject({ paths: z.array(z.string()) }),
+  }),
+});
+
+function siteCiTriggers(): z.output<typeof pathFilteredTriggerSchema>["on"] {
+  const result = parseYamlDocument(
+    readWorkflow("site-ci.yml"),
+    pathFilteredTriggerSchema,
+  );
+  if (!result.ok) {
+    throw new Error(`Invalid site-ci.yml: ${result.error}`);
+  }
+  return result.data.on;
+}
+
+describe("Site CI path filters", () => {
+  test("pushes and pull requests watch the same paths", () => {
+    const on = siteCiTriggers();
+    expect(on.pull_request.paths).toEqual(on.push.paths);
+  });
+
+  // Site CI builds, tests and releases the workspace packages its turbo
+  // filters (@rizom/site*, @rizom/theme*) select. A change to any of them
+  // has to start it, and a directory that holds none of them is stale.
+  test("the package directories it watches are the site lane's packages", async () => {
+    const { packages } = await getPackages(repositoryRoot);
+    const siteLane = packages
+      .filter(({ packageJson }) =>
+        packageMatchesReleaseLane(packageJson.name, "site"),
+      )
+      .map(
+        ({ dir }) => `${relative(repositoryRoot, dir).split(sep).join("/")}/**`,
+      )
+      .sort();
+    // Release tooling is watched too, but is not a site lane package.
+    const watchedPackageDirectories = siteCiTriggers()
+      .push.paths.filter((path) =>
+        /^(?:packages|sites|shared)\/[^/]+\/\*\*$/u.test(path),
+      )
+      .filter((path) => path !== "packages/build-tools/**")
+      .sort();
+
+    expect(siteLane.length).toBeGreaterThan(0);
+    expect(watchedPackageDirectories).toEqual(siteLane);
+  });
+});
 
 describe("CI on slow runners", () => {
   test.each(["ci.yml", "site-ci.yml"])(
@@ -258,6 +310,26 @@ describe("packed and publication gates", () => {
     (fileName) => {
       const step = workflowStep(fileName, "Run packed compatibility matrix");
       expect(step).toContain("bun run test:packed:compat");
+      expect(step).not.toContain("continue-on-error");
+      expect(step).not.toContain("if:");
+    },
+  );
+
+  test.each([
+    ["ci.yml", "Build core packages", "core"],
+    ["site-ci.yml", "Build site and theme packages", "site"],
+  ])(
+    "%s checks the declarations it builds declare their imports",
+    (fileName, buildStep, lane) => {
+      const workflow = readWorkflow(fileName);
+      const name = "Check published declarations declare their imports";
+      expect(workflow.indexOf(`- name: ${name}`)).toBeGreaterThan(
+        workflow.indexOf(`- name: ${buildStep}`),
+      );
+      const step = workflowStep(fileName, name);
+      expect(step).toContain(
+        `bun scripts/check-published-declarations.ts ${lane}`,
+      );
       expect(step).not.toContain("continue-on-error");
       expect(step).not.toContain("if:");
     },
