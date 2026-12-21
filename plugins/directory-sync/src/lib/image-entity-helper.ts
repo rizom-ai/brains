@@ -48,9 +48,13 @@ export async function getOrCreateImageEntity(
     { title: params.title, alt: params.alt, sourceUrl },
   );
 
+  // The ID is derived from the post, so another image of it may hold it
+  // already: an image added later, or one whose URL changed. That image
+  // keeps its ID; this one takes the next free suffix.
   const result = await entityService.createEntity({
     entity: { id: params.id, ...entity },
     stagedAsset,
+    options: { deduplicateId: true },
   });
 
   logger.debug("Created image entity from URL", {

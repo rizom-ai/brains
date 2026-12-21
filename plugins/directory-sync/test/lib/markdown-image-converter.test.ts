@@ -432,6 +432,7 @@ slug: test-post
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.anything(),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
             alt: "A beautiful landscape photo",
@@ -453,6 +454,7 @@ slug: test-post
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.anything(),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
             title: "Sunset over mountains",
@@ -473,6 +475,7 @@ slug: test-post
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.anything(),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
             title: expect.stringContaining("Inline image"),
@@ -495,6 +498,7 @@ slug: test-post
     const ref = createAssetRef(computeAssetDigest(TINY_PNG_BYTES));
     expect(mockEntityService.createEntity).toHaveBeenCalledWith({
       stagedAsset: expect.objectContaining({ ref }),
+      options: { deduplicateId: true },
       entity: expect.objectContaining({
         entityType: "image",
         content: ref,
