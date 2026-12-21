@@ -29,6 +29,26 @@ import { compress } from "@hono/bun-compress";
 import { etag } from "hono/etag";
 import { createApiRouteHandler } from "./api-server";
 
+/**
+ * The listener's port is taken. An operator's mistake rather than a defect, so
+ * it prints as its message alone: boot logs it as an object, and Bun would
+ * otherwise print the source lines it was thrown from (from the bundled CLI,
+ * kilobytes of minified code) and its cause.
+ */
+class PortInUseError extends Error {
+  constructor(port: number, cause: unknown) {
+    super(
+      `Port ${port} is already in use, perhaps by another brain. Stop it, or set port in brain.yaml to a free port.`,
+      { cause },
+    );
+    this.name = "PortInUseError";
+  }
+
+  [Symbol.for("nodejs.util.inspect.custom")](): string {
+    return this.message;
+  }
+}
+
 /** True if filePath resolves inside dir (or is dir itself). */
 export function isPathContained(filePath: string, dir: string): boolean {
   return filePath === dir || filePath.startsWith(dir + sep);
@@ -303,10 +323,7 @@ export class ServerManager {
         msg.includes("address already in use") ||
         /Is port \d+ in use\?/.test(msg)
       ) {
-        throw new Error(
-          `Port ${this.options.productionPort} is already in use. Another brain may be running — stop it first or configure a different port.`,
-          { cause: error },
-        );
+        throw new PortInUseError(this.options.productionPort, error);
       }
       throw error;
     }
