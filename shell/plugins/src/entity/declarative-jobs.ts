@@ -305,6 +305,8 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
             entityType: this.entityType,
             id: entityId,
             visibilityScope: authority.scope(this.entityType),
+            // As stored: what it holds is placed by the header it states.
+            source: true,
           });
     if (entityId !== undefined && !allocated) {
       this.failEarly(

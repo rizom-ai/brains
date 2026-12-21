@@ -56,14 +56,16 @@ export async function findRelatedEntities(
 
   const entries = await Promise.all(
     nearest.map(async (match) => {
+      // Read as stored, so the title its header states is read as a header.
       const entity = await entityService.getEntity({
         entityType: match.entityType,
         id: match.entityId,
+        source: true,
       });
       return entity
         ? {
             entity,
-            title: entityTitle(entity) ?? entity.id,
+            title: entityTitle(entity, "document") ?? entity.id,
             slug: slugOf(entity),
             distance: match.distance,
           }
