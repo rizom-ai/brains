@@ -34,7 +34,7 @@ export const httpSettingsSchema: z.ZodObject<
     .boolean()
     .optional()
     .describe(
-      "Require a browser login for the preview, including drafts. Set false to share it publicly.",
+      "Limit the preview, including drafts, to signed-in admins. Set false to share it publicly.",
     ),
   hostname: z
     .string()

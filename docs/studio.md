@@ -133,7 +133,7 @@ In the editor, **Publish now** asks for confirmation. **This Brain** marks the e
 
 A new entry of a publishable type starts as a draft. Studio asks only for what the entry needs to exist (for a post, its title and body); fields needed to publish are left empty until you fill them. A type can name the fields it needs before it publishes. Posts need an excerpt and an author, and the pipeline refuses to queue or publish a post without them, saying what to add ("Add excerpt and author before publishing."). For types the board handles, the status field in the editor is read-only: the board moves it.
 
-**Site** (Trusted, with `site-builder`) leads with one sentence on how the preview stands against the live site, links to **Open preview** and **Open live site**, and two actions:
+**Site** (Trusted, with `site-builder`) leads with one sentence on how the preview stands against the live site, links to **Open preview** (only admins can open a login-protected preview) and **Open live site**, and two actions:
 
 - **Build preview** (Trusted) requests a rebuild of the preview site, which includes drafts. Check the latest build in **Builds** before inspecting the result. Locally, preview uses `http://preview.localhost:8080` and the live build uses `http://localhost:8080` (replace `8080` if configured differently).
 - **Publish site** (Admin) builds and publishes the production site, after a confirmation. Production includes only published entries.
