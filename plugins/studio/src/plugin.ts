@@ -31,7 +31,7 @@ import {
   normalizeStudioBasePath,
   studioCreatePath,
   studioEntityPath,
-  studioWorkspacePath,
+  studioPlacedWorkspacePath,
 } from "./studio-paths";
 import { createStudioCreatePrefillState } from "./create-prefill-contract";
 import { createEditorRoutes } from "./editor-routes";
@@ -212,7 +212,8 @@ const studioService = defineServicePlugin({
     const workspaceRegistry = runtime.workspaceRegistry();
     workspaceRegistry.mountHost({
       pluginId: "studio",
-      workspaceUrl: (id) => studioWorkspacePath(routePath, id),
+      workspaceUrl: (id, section) =>
+        studioPlacedWorkspacePath(routePath, id, section),
       reservedIds: [
         STUDIO_ACCOUNT_WORKSPACE_ID,
         STUDIO_SHARED_WORKSPACE_ID,

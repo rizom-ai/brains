@@ -136,14 +136,22 @@ describe("book EPUB", () => {
     for (const plugin of createBookPlugins())
       await harness.installPlugin(plugin);
     const entities = harness.getEntityService();
-    await entities.createEntity({ entity: book("erstes", "Erstes Buch") });
+    await entities.createEntity({
+      entity: book("erstes", "Erstes Buch"),
+      options: { contentForm: "document" },
+    });
     await entities.createEntity({
       entity: section("erstes:00002-mitte", "erstes", 2, "Mitte"),
+      options: { contentForm: "document" },
     });
     await entities.createEntity({
       entity: section("erstes:00001-vorrede", "erstes", 1, "Vorrede"),
+      options: { contentForm: "document" },
     });
-    await entities.createEntity({ entity: book("leeres", "Leeres Buch") });
+    await entities.createEntity({
+      entity: book("leeres", "Leeres Buch"),
+      options: { contentForm: "document" },
+    });
   });
 
   afterEach(async () => {
@@ -183,6 +191,7 @@ describe("book EPUB", () => {
       const entities = harness.getEntityService();
       await entities.createEntity({
         entity: book("geteilt", "Geteiltes Buch", "\ncontinuations: [2]"),
+        options: { contentForm: "document" },
       });
       for (const [order, title] of [
         [1, "Lang"],
@@ -191,6 +200,7 @@ describe("book EPUB", () => {
       ] as const) {
         await entities.createEntity({
           entity: section(`geteilt:0000${order}`, "geteilt", order, title),
+          options: { contentForm: "document" },
         });
       }
 
@@ -204,7 +214,10 @@ describe("book EPUB", () => {
 
     it("nests the contents by headings, opening each heading once in the text", async () => {
       const entities = harness.getEntityService();
-      await entities.createEntity({ entity: book("teile", "Buch in Teilen") });
+      await entities.createEntity({
+        entity: book("teile", "Buch in Teilen"),
+        options: { contentForm: "document" },
+      });
       for (const [order, headings] of [
         [1, ["Erster Theil"]],
         [2, ["Erster Theil"]],
@@ -219,6 +232,7 @@ describe("book EPUB", () => {
             `T-${order}`,
             [...headings],
           ),
+          options: { contentForm: "document" },
         });
       }
 
@@ -270,6 +284,7 @@ describe("book EPUB", () => {
           ),
           contentHash: "changed",
         },
+        options: { contentForm: "document" },
       });
 
       expect(await keep("erstes")).toMatchObject({
@@ -297,9 +312,13 @@ describe("book EPUB", () => {
 
     beforeEach(async () => {
       const entities = harness.getEntityService();
-      await entities.createEntity({ entity: book(long, "Resolutions") });
+      await entities.createEntity({
+        entity: book(long, "Resolutions"),
+        options: { contentForm: "document" },
+      });
       await entities.createEntity({
         entity: section(`${long}:00001-erstes`, long, 1, "Erstes"),
+        options: { contentForm: "document" },
       });
     });
 

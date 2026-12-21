@@ -1,5 +1,6 @@
 import type { Heading, RootContent } from "mdast";
 import { z } from "@brains/utils/zod";
+import type { FieldMapping } from "./field-mappings";
 
 /**
  * Reading and writing the values of a structured body: field values by
@@ -14,10 +15,54 @@ export const recordSchema: z.ZodRecord<z.ZodString, z.ZodUnknown> = z.record(
 /**
  * Escape line-leading '#' in string values so they stay paragraph text
  * when parsed back, instead of being re-read as section headings
- * (e.g. shell comments like "# install").
+ * (e.g. shell comments like "# install"). A line that opens with escaped
+ * hashes already gains one more backslash, so every value reads back as
+ * written.
  */
 export function escapeBlockMarkup(value: string): string {
-  return value.replace(/^(\s*)#/gm, "$1\\#");
+  return value.replace(/^(\s*)(\\*#)/gm, "$1\\$2");
+}
+
+/** An ATX heading line: up to three spaces, one to six `#`, then a space or the end. */
+const ATX_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/u;
+
+/** The labels a level of the layout names, and the depth they sit at. */
+export interface KnownHeadings {
+  readonly depth: number;
+  readonly labels: ReadonlySet<string>;
+}
+
+/** The headings `mappings` name at `depth`, compared without case. */
+export function knownHeadings(
+  mappings: readonly FieldMapping[],
+  depth: number,
+): KnownHeadings {
+  return {
+    depth,
+    labels: new Set(mappings.map((mapping) => mapping.label.toLowerCase())),
+  };
+}
+
+/**
+ * Whether a node is a heading of the layout, the only kind that opens or
+ * closes a section: one the layout writes (`## Label`), or one a hand edit
+ * underlined whose text is a label `known` names at its depth, which the
+ * next write states as `## Label`. Any other setext heading, a line over
+ * a `---` or `===` underline, is text a value holds: a block of fields
+ * between rules reads as one, and stays the value's.
+ */
+export function isLayoutHeading(
+  node: RootContent,
+  source: string,
+  known?: KnownHeadings,
+): node is Heading {
+  if (node.type !== "heading") return false;
+  const start = node.position?.start.offset;
+  if (start !== undefined && ATX_HEADING.test(source.slice(start))) return true;
+  return (
+    node.depth === known?.depth &&
+    known.labels.has(getHeadingText(node).trim().toLowerCase())
+  );
 }
 
 /**
@@ -121,7 +166,7 @@ export function isPlaceholderComment(node: RootContent): boolean {
 
 /** Undo {@link escapeBlockMarkup} on read. */
 export function unescapeBlockMarkup(value: string): string {
-  return value.replace(/^(\s*)\\#/gm, "$1#");
+  return value.replace(/^(\s*)\\(\\*#)/gm, "$1$2");
 }
 
 /**

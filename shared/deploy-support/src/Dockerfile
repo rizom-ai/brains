@@ -28,8 +28,11 @@ CMD ["bun", "--no-orphans", "./node_modules/@rizom/brain/dist/brain.js", "start"
 
 # --- standalone: bake full project into image (brain-cli deploy) ---
 FROM runtime AS standalone
-COPY package.json ./package.json
-RUN bun install --production --ignore-scripts
+# The commit's lockfile pins what the Deploy job checked; .dockerignore keeps
+# .git, env files and local state out of the copy below.
+COPY package.json bun.lock* ./
+RUN test -f bun.lock || { echo "bun.lock is missing: run bun install and commit bun.lock" >&2; exit 1; }
+RUN bun install --production --frozen-lockfile --ignore-scripts
 COPY . .
 
 # --- fleet: consume reviewed runtime dependencies without resolving updates ---

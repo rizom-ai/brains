@@ -11,5 +11,5 @@ packages:
 bundles: [built-in]
 docs: [docs/feature-overview]
 maturity: Production
-checkedAt: 0.2.0-alpha.1138 # Agent card body review: read-only body fields keep their stored value on save. Update review: a replacement leaves brain-owned fields as stored. Source review: a hit whose recorded address is not a web page is cited without that link, and the answer stands.
+checkedAt: 0.2.0-alpha.1140 # Agent card body review: read-only body fields keep their stored value on save. Update review: a replacement leaves brain-owned fields as stored. Source review: a hit whose recorded address is not a web page is cited without that link, and the answer stands.
 ---

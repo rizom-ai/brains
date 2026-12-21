@@ -11,5 +11,5 @@ bundles: [add-on]
 docs: [docs/seminars]
 maturity: Pilot
 note: only Rizom's own demo brains so far
-checkedAt: 0.2.0-alpha.1105
+checkedAt: 0.2.0-alpha.1138
 ---

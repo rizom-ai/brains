@@ -1,5 +1,26 @@
 # @brains/deploy-support
 
+## 0.2.0-alpha.1139
+
+### Patch Changes
+
+- [#1799](https://github.com/rizom-ai/brains/pull/1799) [`6bdcc2d`](https://github.com/rizom-ai/brains/commit/6bdcc2dc6ac248182b6610d8e1aae7e7fef21427) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without mail now deploys. The generated `.env.schema` no longer marks `MAIL_TO`, `MAIL_API_KEY` and `MAIL_FROM` as required, so the Deploy workflow's env validation passes with none of them set, as `brain init` and the getting-started guide already said. Setting `MAIL_API_KEY` turns mail on, and the schema then requires `MAIL_TO` and `MAIL_FROM` too, so a deploy with the key but without the sender or the owner's address stops at validation. `brain secrets:push --dry-run` lists those two as required only when `MAIL_API_KEY` is set.
+
+  `brain init` now writes `HCLOUD_TOKEN` to `.env.example` with the other Hetzner variables. Provisioning and every deploy need it, and it was missing.
+
+  A new personal, professional or team brain now needs `BRAIN_ENCRYPTION_KEY` before its first deploy, as the deployment guide says: the Studio settings its `brain.yaml` enables cannot be saved without it. Its generated `.env.schema` marks the key required, so `brain secrets:push --dry-run` lists it under "Required before first deploy" instead of "Safe to ignore for now", and the deploy and provision workflows stop at env validation without it. A headless brain is unchanged, and an existing brain keeps its `.env.schema`.
+
+- [#1801](https://github.com/rizom-ai/brains/pull/1801) [`93ab6fa`](https://github.com/rizom-ai/brains/commit/93ab6fabfd68f6f4a4e07e5dfe0dd1c0671d23a1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy secret that contains a single quote now reaches the brain unchanged. Before, the standalone Deploy workflow wrote it into `.kamal/secrets` with an escape that changed nothing, and the fleet's writer used shell quoting that Kamal's parser does not read, so the brain got a different value; a value with a quote and `$(...)` even ran that command on the runner. Both workflows now run the same writer, `deploy/scripts/write-kamal-secrets.ts`, which writes every value so Kamal reads it back exactly: quotes, `$`, backslashes, `#`, spaces, `=` and line breaks included, so PEM values stay multi-line. A value with a carriage return that is not part of a CRLF line break stops the deploy, because no `.kamal/secrets` line can carry it. An existing standalone brain gets the new workflow step from `brain init . --deploy --regen`.
+
+  A standalone brain's image now installs exactly what the committed `bun.lock` pins, as the Deploy job does, instead of resolving its dependencies afresh on every build. A build without `bun.lock` stops with "bun.lock is missing: run bun install and commit bun.lock", and one whose lockfile no longer matches `package.json` stops too. `brain init --deploy` now writes a `.dockerignore`, so the checkout's `.git`, `.env` files, `.kamal/secrets`, `node_modules`, local data and the origin certificate files no longer end up in the image pushed to GHCR. Running `brain init . --deploy` in an existing instance adds the `.dockerignore` and updates an unchanged generated `deploy/Dockerfile`.
+
+  A hung deploy no longer holds a GitHub runner for six hours. Every job of the generated Deploy (40 minutes) and Provision (15 minutes) workflows, and of the fleet's Deploy workflow, now has a time limit. The predeploy backup's SSH session stops after 20 minutes, which `PREDEPLOY_BACKUP_TIMEOUT_SECONDS` can raise, and the backup refuses a runtime that does not answer its readiness check within 15 seconds.
+
+  `brain init --deploy` now refuses a brain that starts no HTTP listener, such as the `headless` recipe or an existing `brain.yaml` with only `core`, and says why: such a brain serves MCP over stdio and exits when stdin closes, so its container would restart forever and never pass `/health/ready`. The message points to the `personal`, `professional` and `team` recipes or the `web` bundle. The other recipes deploy as before.
+
+- Updated dependencies [[`6bdcc2d`](https://github.com/rizom-ai/brains/commit/6bdcc2dc6ac248182b6610d8e1aae7e7fef21427)]:
+  - @brains/utils@0.2.0-alpha.1139
+
 ## 0.2.0-alpha.1138
 
 ### Patch Changes

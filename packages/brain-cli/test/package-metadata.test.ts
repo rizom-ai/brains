@@ -112,7 +112,7 @@ describe("@rizom/brain package metadata", () => {
     //
     // Derived rather than listed here. This template carries a subset of
     // `deployScriptNames` — it provisions a single brain and has no use for
-    // the secrets scripts — and a hand-written list would let a script added
+    // the fleet's secret validation — and a hand-written list would let a script added
     // to the subset go unchecked. `deploy-support`'s own inventory test keeps
     // `deployScriptNames` complete, so filtering it by what this template
     // ships covers everything either side can add.

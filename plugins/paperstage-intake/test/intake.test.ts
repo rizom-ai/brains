@@ -784,6 +784,7 @@ stage: riso
             [marker]: true,
           },
         },
+        options: { contentForm: "document" },
       });
     }
     return harness;

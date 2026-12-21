@@ -782,8 +782,12 @@ export {
   publicHealthInfoSchema,
   publicStatusInfoSchema,
   toPublicHealthInfo,
+  toPublicRuntimeReadiness,
   type PublicDaemonHealth,
   type PublicHealthInfo,
+  type PublicProjectionCircuitSignal,
+  type PublicRuntimeHealthCheck,
+  type PublicRuntimeReadiness,
   type PublicStatusInfo,
 } from "./contracts/public-health";
 export {

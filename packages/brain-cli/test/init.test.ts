@@ -119,6 +119,38 @@ volumes:
   - /opt/brain.yaml:/app/brain.yaml
 `;
 
+/**
+ * The files `docker build .` sends, by `.dockerignore`'s rules: a pattern
+ * matches a path or any directory above it, `!` takes a match back, and the
+ * last matching line decides.
+ */
+function dockerBuildContext(dir: string): string[] {
+  const rules = readFileSync(join(dir, ".dockerignore"), "utf-8")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"))
+    .map((line) => ({
+      keep: line.startsWith("!"),
+      glob: new Bun.Glob(line.replace(/^!/, "")),
+    }));
+  const withParents = (path: string): string[] =>
+    path
+      .split("/")
+      .map((_, index, parts) => parts.slice(0, index + 1).join("/"));
+  return [...new Bun.Glob("**/*").scanSync({ cwd: dir, dot: true })]
+    .filter(
+      (path) =>
+        !rules.reduce(
+          (ignored, rule) =>
+            withParents(path).some((part) => rule.glob.match(part))
+              ? !rule.keep
+              : ignored,
+          false,
+        ),
+    )
+    .sort();
+}
+
 describe("brain init", () => {
   let testDir: string;
 
@@ -725,6 +757,7 @@ describe("brain init", () => {
         existsSync(join(testDir, ".github", "workflows", "publish-image.yml")),
       ).toBe(true);
       expect(existsSync(join(testDir, "deploy", "Dockerfile"))).toBe(true);
+      expect(existsSync(join(testDir, ".dockerignore"))).toBe(true);
     });
 
     it("should derive generated artifact content from existing brain.yaml", () => {
@@ -1162,6 +1195,59 @@ volumes:
       expect(deploy).toContain("- MAIL_TO");
       expect(deploy).toContain("- MAIL_API_KEY");
       expect(deploy).toContain("- MAIL_FROM");
+    });
+
+    it("keeps Git, env files and local state out of the image build context", () => {
+      scaffold(testDir, { recipe: "professional", deploy: true });
+      const local = {
+        "bun.lock": "{}\n",
+        ".git/config": "[http]\n\textraheader = AUTHORIZATION: basic token\n",
+        ".env": "OPENAI_API_KEY=sk-local\n",
+        ".env.local": "HCLOUD_TOKEN=local\n",
+        ".kamal/secrets": 'KAMAL_REGISTRY_PASSWORD="local"\n',
+        "node_modules/left-pad/index.js": "\n",
+        "data/brain.db": "",
+        "brain-data/note.md": "\n",
+        "cache/page.html": "\n",
+        "dist/index.html": "\n",
+        "brain.log": "\n",
+        "origin.key": "key\n",
+        "origin.pem": "cert\n",
+      };
+      for (const [path, content] of Object.entries(local)) {
+        mkdirSync(join(testDir, path, ".."), { recursive: true });
+        writeFileSync(join(testDir, path), content);
+      }
+
+      const context = dockerBuildContext(testDir);
+
+      for (const needed of [
+        "package.json",
+        "bun.lock",
+        "brain.yaml",
+        "tsconfig.json",
+        "src/site.tsx",
+        "src/theme.css",
+        ".env.schema",
+        ".env.example",
+      ]) {
+        expect(context).toContain(needed);
+      }
+      expect(context.some((path) => path.startsWith("seed-content/"))).toBe(
+        true,
+      );
+      for (const kept of [
+        ...Object.keys(local).filter((p) => p !== "bun.lock"),
+      ]) {
+        expect(context).not.toContain(kept);
+      }
+      expect(
+        context.filter((path) =>
+          /^(\.git|\.github|\.kamal|node_modules|data|brain-data|cache|dist)\//.test(
+            path,
+          ),
+        ),
+      ).toEqual([]);
     });
 
     it("should create pre-deploy hook when deploy is true", () => {

@@ -39,6 +39,11 @@ import {
   themeLabels,
 } from "./account-sections";
 import type { DriveConnect } from "./drive-connect";
+import {
+  AccountWorkspaceSectionView,
+  accountWorkspaceSectionId,
+  type AccountWorkspaceSection,
+} from "./account-workspace-section";
 import { useAccountActions } from "./use-account-actions";
 
 export interface AccountBootstrap {
@@ -51,6 +56,10 @@ export interface AccountBootstrap {
   davUrl?: string | undefined;
   initialSection?: string | undefined;
   connect?: DriveConnect | undefined;
+  /** Plugins' workspaces placed on the Account, each a section of it. */
+  sections?: readonly AccountWorkspaceSection[] | undefined;
+  /** The URL's query besides `section`, for the opened placed workspace. */
+  sectionQuery?: Readonly<Record<string, string>> | undefined;
 }
 
 export interface AccountAppProps {
@@ -170,6 +179,17 @@ export function AccountApp({
       ].join(" · "),
       value: undefined,
     },
+    ...(bootstrap.sections ?? []).map(
+      (workspace) =>
+        ({
+          query: workspace.id,
+          id: accountWorkspaceSectionId(workspace.id),
+          icon: "apps",
+          label: workspace.label,
+          hint: "Yours on this brain",
+          value: undefined,
+        }) as const,
+    ),
     ...(apps.length
       ? [
           {
@@ -291,7 +311,7 @@ export function AccountApp({
                   {panels.map(({ id, query, label, hint, value, icon }) => (
                     <a
                       key={id}
-                      href={`?section=${query}`}
+                      href={`?section=${encodeURIComponent(query)}`}
                       aria-controls={id}
                       aria-current={selected?.id === id ? "true" : undefined}
                       className={cx(
@@ -384,7 +404,14 @@ export function AccountApp({
                   />
                 </div>
                 <div hidden={selected?.query !== "identities"}>
-                  <AccountIdentitiesSection account={account} />
+                  <AccountIdentitiesSection
+                    account={account}
+                    matrixSection={
+                      bootstrap.sections?.find(
+                        (workspace) => workspace.pluginId === "matrix-server",
+                      )?.id
+                    }
+                  />
                   {account.pluginSettings.map((settings) => (
                     <AccountSettingsSection
                       key={settings.id}
@@ -394,6 +421,16 @@ export function AccountApp({
                     />
                   ))}
                 </div>
+                {(bootstrap.sections ?? []).map((workspace) =>
+                  selected?.query === workspace.id ? (
+                    <AccountWorkspaceSectionView
+                      key={workspace.id}
+                      workspace={workspace}
+                      query={bootstrap.sectionQuery ?? {}}
+                      studioPath={bootstrap.studioPath}
+                    />
+                  ) : null,
+                )}
                 {apps.length > 0 && (
                   <div id="account-apps" hidden={selected?.query !== "apps"}>
                     {apps.length > 1 && (

@@ -12,5 +12,5 @@ bundles: [add-on]
 docs: [docs/entity-types-reference]
 maturity: Pilot
 note: importing books needs developer help
-checkedAt: 0.2.0-alpha.1105
+checkedAt: 0.2.0-alpha.1138
 ---

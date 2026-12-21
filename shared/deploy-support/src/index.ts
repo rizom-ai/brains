@@ -212,6 +212,34 @@ export function renderDockerfile(): string {
   return dockerfileTemplate;
 }
 
+/**
+ * The build context rules for `deploy/Dockerfile`'s `COPY . .`. The image
+ * needs package.json, bun.lock, seed-content/, src/ and tsconfig.json; the
+ * deploy mounts brain.yaml and the data directories. Credentials, Git
+ * history and local state stay out of an image pushed to a registry.
+ */
+export function renderDockerignore(): string {
+  return `# Build context of deploy/Dockerfile, written by brain init --deploy.
+# Keeps credentials, Git history and local state out of the published image.
+.git
+.github
+.kamal
+.env
+.env.*
+!.env.example
+!.env.schema
+node_modules
+data
+brain-data
+cache
+dist
+brain.log
+origin.pem
+origin.key
+origin.csr
+`;
+}
+
 /** Match the previously generated shared runtime image without claiming custom Dockerfiles. */
 export function isStaleDeployDockerfile(content: string): boolean {
   const hasCurrentRuntime =
@@ -223,6 +251,20 @@ export function isStaleDeployDockerfile(content: string): boolean {
       'CMD ["bun", "--no-orphans", "./node_modules/@rizom/brain/dist/brain.js", "start"]',
     );
   if (hasCurrentRuntime) {
+    const priorStandaloneSection = `# --- standalone: bake full project into image (brain-cli deploy) ---
+FROM runtime AS standalone
+COPY package.json ./package.json
+RUN bun install --production --ignore-scripts
+COPY . .
+
+`;
+    const standaloneStart = dockerfileTemplate.indexOf("# --- standalone:");
+    const currentFleetStart = dockerfileTemplate.indexOf("# --- fleet:");
+    // The template before the standalone image installed from the lockfile.
+    const priorTemplate =
+      dockerfileTemplate.slice(0, standaloneStart) +
+      priorStandaloneSection +
+      dockerfileTemplate.slice(currentFleetStart);
     const priorFleetSection = `# --- fleet: install published brain at pinned version (ops deploy) ---
 FROM runtime AS fleet
 ARG BRAIN_VERSION
@@ -235,9 +277,10 @@ RUN test -n "$BRAIN_VERSION" \\
       bun add @rizom/brain@$BRAIN_VERSION; \\
     fi
 `;
-    const fleetStart = dockerfileTemplate.indexOf("# --- fleet:");
+    const priorFleetStart = priorTemplate.indexOf("# --- fleet:");
     return (
-      content === dockerfileTemplate.slice(0, fleetStart) + priorFleetSection
+      content === priorTemplate ||
+      content === priorTemplate.slice(0, priorFleetStart) + priorFleetSection
     );
   }
 

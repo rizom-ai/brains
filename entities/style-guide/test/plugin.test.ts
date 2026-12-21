@@ -74,6 +74,8 @@ describe("StyleGuidePlugin", () => {
           voice: { summary: "Warm and exact" },
         },
       },
+      // Directory sync imports the whole file.
+      options: { contentForm: "document" },
     });
 
     await harness.sendMessage(

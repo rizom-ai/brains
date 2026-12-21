@@ -245,10 +245,11 @@ async function refusal(promise: Promise<unknown>): Promise<string> {
 }
 
 describe("the Matrix workspace", () => {
-  it("is there for every signed-in person", async () => {
+  it("is there for every signed-in person, on their Account", async () => {
     const { workspace } = await fixture({});
 
     expect(workspace.permission).toBe("public");
+    expect(workspace.section).toBe("account");
     expect(await workspace.accessHandler(actor("ada"))).toBe(true);
   });
 
