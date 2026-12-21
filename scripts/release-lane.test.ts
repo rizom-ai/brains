@@ -230,6 +230,7 @@ test("stable exit remains a single coordinated core operation; site defers witho
   state["mode"] = "exit";
   const text = JSON.stringify(state);
   await writeFile(join(root, ".changeset", "pre.json"), text);
+  await writeFile(join(root, ".changeset", "stable-candidate.json"), "{}\n");
   const site = await run(root, "release-lane.ts", "version", "site");
   expect(site.exit).toBe(0);
   expect(site.output).toContain("deferred");
@@ -243,6 +244,20 @@ test("stable exit remains a single coordinated core operation; site defers witho
     expect(await version(root, name)).toBe("0.2.0");
   expect(await readdir(join(root, ".changeset"))).not.toContain("pre.json");
   expect(await readdir(join(root, ".changeset"))).not.toContain("pre");
+  // The exit's version commit consumes the nomination, so no later stable
+  // release finds one.
+  expect(await readdir(join(root, ".changeset"))).not.toContain(
+    "stable-candidate.json",
+  );
+});
+
+test("an alpha version neither needs nor touches a nomination", async () => {
+  const root = await fixture();
+  expect((await run(root, "release-lane.ts", "version", "core")).exit).toBe(0);
+  expect(await version(root, "brain")).toBe("0.2.0-alpha.8");
+  expect(await readdir(join(root, ".changeset"))).not.toContain(
+    "stable-candidate.json",
+  );
 });
 
 test("failed raw version restores the opposite queue and retains exact migrated history", async () => {

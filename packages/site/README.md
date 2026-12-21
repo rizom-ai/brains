@@ -4,7 +4,7 @@ Build a Rizom Brain site with React layouts and schema-checked sections. The SDK
 
 ## Start a site
 
-With Bun 1.4+:
+With Bun 1.5.0 or later:
 
 ```sh
 bun add -g @rizom/brain

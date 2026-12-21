@@ -29,6 +29,14 @@ The workflows use lane-scoped commands:
 
 Every package either lane publishes lands on the `latest` npm dist-tag, prerelease or not: the wrapper sets `.changeset/pre.json` aside for `changeset publish`, which otherwise picks `latest` or `alpha` per package from its registry history. CI publishes through trusted publishing, which covers `npm publish` only, so it cannot move a dist-tag afterwards.
 
+Once its registry checks pass, each release workflow tags the lane's
+published versions, `name@version` (annotated), on the commit npm records as
+each version's source, and pushes the tags (`scripts/push-release-tags.ts`).
+A tag that fails to push fails the run after publishing. Rerunning it, or any
+later run of the lane before its next version, pushes it. A tag on another
+commit fails the run.
+Versions published before tagging began stay untagged.
+
 Unscoped publish commands are intentionally not exposed. The site pipeline also
 verifies prepared package metadata before npm publish and registry metadata
 after publish.
@@ -41,6 +49,46 @@ state to `main`; Core CI and Core Release own the single global version pass.
 Its one version commit covers both lanes, and each release workflow still
 publishes only its own packages. Do not run raw `changeset version` or bypass
 the lane-scoped publish commands.
+
+The stable release must be the nominated pair's source and nothing else. The
+commit that sets `.changeset/pre.json` to exit mode also adds
+`.changeset/stable-candidate.json`, naming the nominated alphas and the
+version commits npm records for them:
+
+```json
+{
+  "@rizom/brain": {
+    "version": "0.2.0-alpha.<N>",
+    "commit": "<40-character id>"
+  },
+  "@rizom/site": { "version": "0.2.0-alpha.<M>", "commit": "<40-character id>" }
+}
+```
+
+Take each commit from `npm view @rizom/brain@0.2.0-alpha.<N> gitHead` (and the
+same for `@rizom/site`). Then check the exit commit before it lands:
+
+```sh
+bun scripts/verify-stable-candidate.ts <exit commit>
+```
+
+Core Release runs the same check before it versions an exit, and Site Release
+runs it before it publishes the stable site. Ordinary alpha releases skip it.
+It fails closed, listing every path, when:
+
+- the file is missing or invalid;
+- npm records another commit, or none, for a nominated version;
+- the exit state declares a later alpha than the one nominated; or
+- the release differs from the Brain alpha anywhere, or from the Site alpha in
+  what the site lane builds from (its packages, the workspace packages they
+  bundle, and the root files), beyond what the exit writes: package versions
+  and the internal pins between them, changelogs, the prerelease state, the
+  changesets and the nomination file it consumes, and the nomination record in
+  `docs/public-release/evidence/`.
+
+Any other change since the nomination needs new alphas and a new nomination.
+The stable version commit removes `stable-candidate.json` with `pre.json`, so
+later stable releases neither need nor read it.
 
 Freeze merges to `main` from the commit that carries the exit state until the
 stable `@rizom/brain` (0.2.0) is on npm. The release recovers when a commit

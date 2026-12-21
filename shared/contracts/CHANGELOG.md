@@ -1,5 +1,14 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1141
+
+### Patch Changes
+
+- [#1804](https://github.com/rizom-ai/brains/pull/1804) [`c036206`](https://github.com/rizom-ai/brains/commit/c03620658bbe190cc79be72d94ac5dfda12305be) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A source in an answer is linked only to a web page. Before, a tool's own sources, a peer's sources and retrieved context could carry a `javascript:`, `data:` or relative address as the source's link, and Studio and the member web chat put it in the link as it stood. Now a source citation keeps its `url` only when it is an absolute `http` or `https` URL; any other address is dropped and the source is listed without a link. This applies to new answers and to sources in chat history when they are shown again.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1141
+  - @brains/utils@0.2.0-alpha.1141
+
 ## 0.2.0-alpha.1140
 
 ### Patch Changes

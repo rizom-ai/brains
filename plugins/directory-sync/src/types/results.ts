@@ -55,6 +55,7 @@ export const gitSyncStatusSchema: z.ZodObject<
     branch: z.ZodString;
     lastCommit: z.ZodOptional<z.ZodString>;
     remote: z.ZodOptional<z.ZodString>;
+    connected: z.ZodBoolean;
     files: z.ZodArray<
       z.ZodObject<{ path: z.ZodString; status: z.ZodString }, z.core.$strict>
     >;
@@ -68,6 +69,11 @@ export const gitSyncStatusSchema: z.ZodObject<
   branch: z.string(),
   lastCommit: z.string().optional(),
   remote: z.string().optional(),
+  /**
+   * False while the checkout has never reached its repository: the first
+   * connection could not, and no sync has since.
+   */
+  connected: z.boolean(),
   files: z.array(z.strictObject({ path: z.string(), status: z.string() })),
 });
 

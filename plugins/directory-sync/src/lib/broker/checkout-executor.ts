@@ -189,7 +189,13 @@ export class CheckoutOperationExecutor {
       }
 
       case "get-status":
-        return getGitStatus(this.#client, logger, branch, remoteUrl);
+        return getGitStatus(
+          this.#client,
+          logger,
+          branch,
+          remoteUrl,
+          this.#options.dataDir,
+        );
 
       case "has-local-changes":
         return hasGitLocalChanges(this.#client);
@@ -214,6 +220,7 @@ export class CheckoutOperationExecutor {
           logger,
           branch,
           remoteUrl,
+          this.#options.dataDir,
         );
         if (!status.isRepo) {
           throw new Error("Git repository is unavailable");
@@ -257,6 +264,7 @@ export class CheckoutOperationExecutor {
           branch,
           this.#netFor(runOptions),
           runOptions.signal,
+          this.#options.whenBothHaveContent,
         );
 
       case "purge-deleted-history":

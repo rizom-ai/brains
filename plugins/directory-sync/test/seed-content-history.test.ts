@@ -34,6 +34,7 @@ describe("seed content history probe", () => {
     const checkout = await emptyCheckout();
     const getStatus = mock(async () => ({
       isRepo: true,
+      connected: true,
       hasChanges: false,
       ahead: 0,
       behind: 0,
@@ -59,6 +60,7 @@ describe("seed content history probe", () => {
     const gitSync = createMockGitSync({
       getStatus: mock(async () => ({
         isRepo: true,
+        connected: true,
         hasChanges: false,
         ahead: 0,
         behind: 0,

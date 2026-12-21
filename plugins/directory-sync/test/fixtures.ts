@@ -172,6 +172,7 @@ export function createMockGitSync(overrides: Partial<IGitSync> = {}): IGitSync {
     hasRemote: () => true,
     getStatus: mock(async () => ({
       isRepo: true,
+      connected: true,
       hasChanges: false,
       ahead: 0,
       behind: 0,

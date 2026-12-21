@@ -363,7 +363,11 @@ describe("interrupted pull recovery at startup", () => {
     await harness.installPlugin(plugin);
     await harness.sendMessage(SYSTEM_CHANNELS.pluginsRegistered, {}, "test");
 
-    expectFailedRecovery(await readStatus(harness), "Failed to pull");
+    // The remote was never reached, so the pull says so.
+    expectFailedRecovery(
+      await readStatus(harness),
+      "Git sync is not connected yet",
+    );
   }, 60_000);
 
   it("leaves the interrupted pull to the serving role in an execution-only process", async () => {

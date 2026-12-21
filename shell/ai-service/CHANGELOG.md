@@ -1,5 +1,23 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1141
+
+### Patch Changes
+
+- [#1804](https://github.com/rizom-ai/brains/pull/1804) [`1cf4a28`](https://github.com/rizom-ai/brains/commit/1cf4a2817b1f9553ebc9c3b7168af0047cd17d9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A search hit whose recorded address is not a web page no longer fails the answer. Before, a hit with a `url`, `permalink` or `canonicalUrl` such as `example.com/a` or `/posts/a` stopped the whole turn after the model had answered. Now an address that is not an absolute `http` or `https` URL is not used as the source's link: the source is listed linked to the site's page for it, or without a link when the site does not show that type.
+
+- [#1804](https://github.com/rizom-ai/brains/pull/1804) [`c036206`](https://github.com/rizom-ai/brains/commit/c03620658bbe190cc79be72d94ac5dfda12305be) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A source in an answer is linked only to a web page. Before, a tool's own sources, a peer's sources and retrieved context could carry a `javascript:`, `data:` or relative address as the source's link, and Studio and the member web chat put it in the link as it stood. Now a source citation keeps its `url` only when it is an absolute `http` or `https` URL; any other address is dropped and the source is listed without a link. This applies to new answers and to sources in chat history when they are shown again.
+- Updated dependencies [[`c036206`](https://github.com/rizom-ai/brains/commit/c03620658bbe190cc79be72d94ac5dfda12305be)]:
+  - @brains/contracts@0.2.0-alpha.1141
+  - @brains/document@0.2.0-alpha.1141
+  - @brains/conversation-service@0.2.0-alpha.1141
+  - @brains/entity-service@0.2.0-alpha.1141
+  - @brains/identity-service@0.2.0-alpha.1141
+  - @brains/mcp-service@0.2.0-alpha.1141
+  - @brains/messaging-service@0.2.0-alpha.1141
+  - @brains/templates@0.2.0-alpha.1141
+  - @brains/utils@0.2.0-alpha.1141
+
 ## 0.2.0-alpha.1140
 
 ### Patch Changes

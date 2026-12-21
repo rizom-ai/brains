@@ -12,6 +12,11 @@ import type { GitConnectRefusal } from "../../types/results";
 import type { WhenBothHaveContent } from "../../types/config";
 import { MANAGED_GIT_CONFIG_ARGS } from "./git-credentials";
 import { runGitCommandWithStallTimeout } from "./git-stall";
+import {
+  awaitsRepository,
+  markAwaitingRepository,
+  refusesOnReaching,
+} from "./git-first-contact";
 
 /**
  * Present in `.git` while a bootstrap checkout is unfinished. It holds how
@@ -92,10 +97,10 @@ export async function prepareGitRepository(
   let adopted = false;
   // A fresh directory is built; so is a checkout whose bootstrap a crash
   // interrupted, which still carries its marker.
-  if (
-    !(await pathExists(gitDir)) ||
-    (await pathExists(join(gitDir, CHECKOUT_IN_PROGRESS)))
-  ) {
+  const checkedOut =
+    (await pathExists(gitDir)) &&
+    !(await pathExists(join(gitDir, CHECKOUT_IN_PROGRESS)));
+  if (!checkedOut) {
     if (remoteUrl) {
       const built = await prepareRepositoryFromRemote({
         logger,
@@ -122,6 +127,27 @@ export async function prepareGitRepository(
   if (remoteUrl) {
     await configureRemote(git, remoteUrl);
     await ensureUpstream(git, branch);
+    // Configured first: the remote may be reachable now because its URL or
+    // token was corrected.
+    if (
+      checkedOut &&
+      (await awaitsRepository(dataDir)) &&
+      (await refusesOnReaching({
+        git,
+        logger,
+        branch,
+        net: {
+          baseDir: dataDir,
+          timeoutMs,
+          credentialEnv,
+          ...(onProgress ? { onProgress } : {}),
+        },
+        whenBothHaveContent: options.whenBothHaveContent ?? "refuse",
+        signal,
+      }))
+    ) {
+      return { refused: "both-have-content" };
+    }
   }
 
   return { git, adopted };
@@ -184,7 +210,15 @@ async function prepareRepositoryFromRemote(options: {
     remoteHasHistory = refs.trim().length > 0;
   } catch {
     if (signal?.aborted) throw signal.reason;
-    return initLocally("ls-remote failed, initializing locally");
+    // Unreached is not empty: until a sync reaches it, meeting it is
+    // still a first connection.
+    logger.warn(
+      "Repository could not be reached; not connected yet, initializing locally",
+      { gitUrl: remoteUrl },
+    );
+    await gitInit(dataDir, branch);
+    await markAwaitingRepository(dataDir);
+    return "built";
   }
 
   if (!remoteHasHistory) {
