@@ -223,7 +223,7 @@ export const chatThreadStyles: Record<
     lineHeight: 2,
   },
   review: {
-    "@media (max-width: 360px)": { gap: 5 },
+    "@media (max-width: 380px)": { gap: 5 },
     scrollMarginBlock: 12,
     ":focus": {
       outlineWidth: 2,
@@ -321,7 +321,7 @@ export const chatThreadStyles: Record<
     fontFamily: "var(--console-ui)",
     fontSize: 15,
     borderRadius: 10,
-    padding: { default: 16, "@media (max-width: 360px)": 9 },
+    padding: { default: 16, "@media (max-width: 380px)": 9 },
   },
   reviewActions: {
     borderTopStyle: "solid",
@@ -544,7 +544,7 @@ export const chatThreadStyles: Record<
       outlineStyle: "solid",
       outlineColor: "var(--console-accent)",
       outlineWidth: 2,
-      outlineOffset: 5,
+      outlineOffset: 2,
     },
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",

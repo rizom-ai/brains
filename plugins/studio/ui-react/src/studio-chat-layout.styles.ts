@@ -13,7 +13,7 @@ const chatControls: Record<
   // A link drawn as a button (Open, Download) reads as one: no underline.
   button: {
     ":is(.studio-chat-approval-actions *)": {
-      "@media (max-width: 360px)": { paddingInline: 5, fontSize: 13 },
+      "@media (max-width: 380px)": { paddingInline: 5, fontSize: 13 },
     },
     display: "inline-flex",
     alignItems: "center",
