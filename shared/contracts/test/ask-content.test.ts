@@ -5,7 +5,8 @@ import { askContentFromRecord } from "../src/ask-content-markdown";
 /** A raw stored document read as a record, its header its fields. */
 const parseAskContent = (
   content: string,
-): ReturnType<typeof askContentFromRecord> => askContentFromRecord({ content });
+): ReturnType<typeof askContentFromRecord> =>
+  askContentFromRecord({ content }, "document");
 
 describe("authored Ask presentation", () => {
   test("has no invented defaults", () => {
@@ -58,7 +59,9 @@ describe("askContentFromRecord", () => {
   const authored = "---\ntitle: Ask us\ntopics:\n  - Tides\n---\nWelcome.\n";
 
   test("reads a record whose content carries the frontmatter", () => {
-    expect(askContentFromRecord({ content: authored, metadata: {} })).toEqual({
+    expect(
+      askContentFromRecord({ content: authored, metadata: {} }, "document"),
+    ).toEqual({
       title: "Ask us",
       topics: ["Tides"],
       introduction: "Welcome.",
@@ -67,10 +70,13 @@ describe("askContentFromRecord", () => {
 
   test("reads a declared record, its frontmatter being its metadata", () => {
     expect(
-      askContentFromRecord({
-        content: "Welcome.\n",
-        metadata: { title: "Ask us", topics: ["Tides"] },
-      }),
+      askContentFromRecord(
+        {
+          content: "Welcome.\n",
+          metadata: { title: "Ask us", topics: ["Tides"] },
+        },
+        "body",
+      ),
     ).toEqual({ title: "Ask us", topics: ["Tides"], introduction: "Welcome." });
   });
 });
