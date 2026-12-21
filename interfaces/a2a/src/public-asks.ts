@@ -16,6 +16,12 @@ import { z } from "@brains/utils/zod";
  * answer settles the hold to the tokens it used. Questions asked together
  * therefore cannot run past the day's tokens: once what is used and held
  * reaches an allowance, the next question waits.
+ *
+ * Questions and settled tokens are kept in runtime state; holds are kept in
+ * the memory of the process that admitted them, the one web process that
+ * serves `/a2a`. A hold means an answer is being given here, so it cannot
+ * outlive this process: a restart with answers in flight frees what they
+ * held.
  */
 
 type PublicAsksConfigSchema = z.ZodObject<{
@@ -72,13 +78,9 @@ export interface PublicAskAllowance {
   settle(hold: PublicAskHold, tokens: number): Promise<void>;
 }
 
-const tokens = z.number().int().nonnegative();
-
 const tallySchema = z.object({
-  messages: tokens,
-  tokens,
-  /** Tokens held by questions still being answered. */
-  held: tokens.default(0),
+  messages: z.number().int().nonnegative(),
+  tokens: z.number().int().nonnegative(),
 });
 
 const dayStateSchema = z.object({
@@ -89,13 +91,17 @@ const dayStateSchema = z.object({
 
 type Tally = z.output<typeof tallySchema>;
 type DayState = z.output<typeof dayStateSchema>;
+/** A tally as admission weighs it: what is kept, and what is held here. */
+type Standing = Tally & { held: number };
 
-const EMPTY_TALLY: Tally = { messages: 0, tokens: 0, held: 0 };
+const EMPTY_TALLY: Tally = { messages: 0, tokens: 0 };
 const EMPTY_DAY: DayState = { revision: 0, total: EMPTY_TALLY, callers: {} };
 /** Concurrent public callers race on one day's record; a lost write is retried. */
 const MAX_WRITE_ATTEMPTS = 16;
 /** Unsigned callers cannot be told apart, so they share one allowance. */
 const ANONYMOUS = "anonymous";
+/** Where the brain-wide hold of a day is kept: no caller domain is named so. */
+const TOTAL = "*";
 
 export const PUBLIC_ASKS_OFF_REASON =
   "This brain is not answering public questions over A2A at the moment.";
@@ -111,8 +117,8 @@ function callerKey(caller: string | null): string {
 function refusal(
   config: PublicAsksConfig,
   callerName: string,
-  total: Tally,
-  own: Tally,
+  total: Standing,
+  own: Standing,
 ): string | undefined {
   if (!config.enabled) return PUBLIC_ASKS_OFF_REASON;
   if (total.messages >= config.perDay)
@@ -130,20 +136,32 @@ function refusal(
   return undefined;
 }
 
-function add(tally: Tally, change: Partial<Tally>): Tally {
-  return {
-    messages: tally.messages + (change.messages ?? 0),
-    tokens: tally.tokens + (change.tokens ?? 0),
-    held: Math.max(0, tally.held + (change.held ?? 0)),
-  };
+function add(tally: Tally, messages: number, tokens: number): Tally {
+  return { messages: tally.messages + messages, tokens: tally.tokens + tokens };
 }
 
-function difference(next: Tally, previous: Tally): Tally {
-  return {
-    messages: next.messages - previous.messages,
-    tokens: next.tokens - previous.tokens,
-    held: next.held - previous.held,
-  };
+/**
+ * The tokens held by answers this process is giving, per day and caller and
+ * for the day as a whole. Changed synchronously, so a check and the hold it
+ * allows cannot be split by another question.
+ */
+class Holds {
+  private readonly days = new Map<string, Map<string, number>>();
+
+  of(day: string, key: string): number {
+    return this.days.get(day)?.get(key) ?? 0;
+  }
+
+  change(day: string, caller: string, tokens: number): void {
+    const held = this.days.get(day) ?? new Map<string, number>();
+    [caller, TOTAL].forEach((key) => {
+      const next = (held.get(key) ?? 0) + tokens;
+      if (next > 0) held.set(key, next);
+      else held.delete(key);
+    });
+    if (held.size > 0) this.days.set(day, held);
+    else this.days.delete(day);
+  }
 }
 
 /** The allowance kept in runtime state, one record per UTC day. */
@@ -151,6 +169,7 @@ export class RuntimePublicAskAllowance implements PublicAskAllowance {
   private readonly config: PublicAsksConfig;
   private readonly store: ClassRuntimeStateStore<DayState>;
   private readonly now: () => number;
+  private readonly holds = new Holds();
 
   constructor(
     config: PublicAsksConfig,
@@ -182,16 +201,24 @@ export class RuntimePublicAskAllowance implements PublicAskAllowance {
 
   async settle(hold: PublicAskHold, tokens: number): Promise<void> {
     const used = Math.max(0, Math.floor(tokens));
-    // Settled into the day the question was admitted on, where it is held.
-    await this.update(hold.day, hold.caller, (_state, own) => ({
-      next: add(own, { tokens: used, held: -hold.tokens }),
-      reason: undefined,
-    }));
+    try {
+      if (used > 0)
+        // Settled into the day the question was admitted on.
+        await this.update(hold.day, hold.caller, (_state, own) => ({
+          next: add(own, 0, used),
+          reason: undefined,
+        }));
+    } finally {
+      // Freed once what was used is kept, so used and held never dip below it.
+      this.holds.change(hold.day, hold.caller, -hold.tokens);
+    }
   }
 
   /**
    * Count one question and hold `held` tokens for it, or say why not. A
-   * question that holds nothing is not kept waiting by what others hold.
+   * question that holds nothing is not kept waiting by what others hold. The
+   * hold is taken with the check, and given back when the count is not
+   * written.
    */
   private async ask(
     day: string,
@@ -199,14 +226,33 @@ export class RuntimePublicAskAllowance implements PublicAskAllowance {
     held: number,
   ): Promise<string | undefined> {
     if (!this.config.enabled) return PUBLIC_ASKS_OFF_REASON;
-    const seen = (tally: Tally): Tally =>
-      held > 0 ? tally : { ...tally, held: 0 };
-    return this.update(day, key, (state, own) => {
-      const reason = refusal(this.config, key, seen(state.total), seen(own));
-      return reason === undefined
-        ? { next: add(own, { messages: 1, held }), reason: undefined }
-        : { next: undefined, reason };
+    const standing = (tally: Tally, holder: string): Standing => ({
+      ...tally,
+      held: held > 0 ? this.holds.of(day, holder) : 0,
     });
+    const taken = { tokens: 0 };
+    const giveBack = (): void => {
+      this.holds.change(day, key, -taken.tokens);
+      taken.tokens = 0;
+    };
+    try {
+      return await this.update(day, key, (state, own) => {
+        giveBack();
+        const reason = refusal(
+          this.config,
+          key,
+          standing(state.total, TOTAL),
+          standing(own, key),
+        );
+        if (reason !== undefined) return { next: undefined, reason };
+        this.holds.change(day, key, held);
+        taken.tokens = held;
+        return { next: add(own, 1, 0), reason: undefined };
+      });
+    } catch (error) {
+      giveBack();
+      throw error;
+    }
   }
 
   /**
@@ -229,7 +275,11 @@ export class RuntimePublicAskAllowance implements PublicAskAllowance {
     if (decision.next === undefined) return decision.reason;
     const next: DayState = {
       revision: current.revision + 1,
-      total: add(current.total, difference(decision.next, own)),
+      total: add(
+        current.total,
+        decision.next.messages - own.messages,
+        decision.next.tokens - own.tokens,
+      ),
       callers: { ...current.callers, [key]: decision.next },
     };
     const written =

@@ -14,10 +14,13 @@ const T0 = Date.parse("2026-10-09T10:00:00.000Z");
 function allowance(
   config: Partial<ReturnType<typeof publicAsksConfigSchema.parse>> = {},
   clock: { now: number } = { now: T0 },
+  state: ReturnType<
+    typeof createMemoryRuntimeStateNamespace
+  > = createMemoryRuntimeStateNamespace(),
 ): RuntimePublicAskAllowance {
   return new RuntimePublicAskAllowance(
     publicAsksConfigSchema.parse(config),
-    createMemoryRuntimeStateNamespace(),
+    state,
     { now: () => clock.now },
   );
 }
@@ -184,6 +187,30 @@ describe("public ask allowance", () => {
     // A turn that ends without an answer releases its hold.
     await asks.settle(first, 0);
     expect(await asks.admit("kai.example")).toMatchObject({ ok: true });
+  });
+
+  it("lets no hold outlive the process that admitted it", async () => {
+    const config = { tokensPerCallerPerDay: 1_000, tokensPerAsk: 600 };
+    const clock = { now: T0 };
+    const state = createMemoryRuntimeStateNamespace();
+    const before = allowance(config, clock, state);
+    await admitTimes(before, "jo.example", 2);
+    expect(await before.admit("jo.example")).toMatchObject({ ok: false });
+    // The brain restarts with both answers in flight: they are never settled.
+    const after = allowance(config, clock, state);
+    expect(await after.admit("jo.example")).toMatchObject({ ok: true });
+    // What was counted and settled is kept across the restart.
+    const limited = allowance({ perCallerPerDay: 3 }, clock, state);
+    expect(await limited.admit("jo.example")).toMatchObject({ ok: false });
+  });
+
+  it("admits no more than its holds allow when asked at once", async () => {
+    const asks = allowance({ tokensPerDay: 1_000, tokensPerAsk: 600 });
+    const callers = Array.from({ length: 5 }, (_, i) => `d${i}.example`);
+    const admissions = await Promise.all(
+      callers.map((caller) => asks.admit(caller)),
+    );
+    expect(admissions.filter((admission) => admission.ok)).toHaveLength(2);
   });
 
   it("settles an answer into the day it was asked on", async () => {
