@@ -32,6 +32,7 @@ const isFoundationPage = (path: string): boolean =>
 const AI_WORDS: ChromeWords = {
   bar: [
     { label: "The Brain", href: "/" },
+    { label: "Method", href: "/method" },
     { label: "Foundation", href: "/foundation" },
     { label: "Writing", href: "/writing" },
     { label: "Docs", href: "https://docs.rizom.ai" },
