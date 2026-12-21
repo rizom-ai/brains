@@ -523,6 +523,7 @@ const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
   "pull-local-models.ts",
   "reload-homeserver.ts",
   "update-dns.ts",
+  "write-kamal-secrets.ts",
   "write-ssh-key.ts",
 ];
 
