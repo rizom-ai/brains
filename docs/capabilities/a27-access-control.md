@@ -18,5 +18,5 @@ maturity:
   - part: individual read access in Studio
     tag: Pilot
     note: Readers read and search under Library → Shared with me. Private chat also requires existing Chat access and an encryption key.
-checkedAt: 0.2.0-alpha.1129 # Agent card review: Studio keeps read-only fields on save; editing other fields is unchanged.
+checkedAt: 0.2.0-alpha.1131 # Agent card review: Studio keeps read-only fields on save; editing other fields is unchanged.
 ---

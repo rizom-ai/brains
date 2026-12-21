@@ -1,5 +1,27 @@
 # @brains/identity-service
 
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1130
+  - @brains/contracts@0.2.0-alpha.1130
+  - @brains/utils@0.2.0-alpha.1130
+  - @brains/conversation-service@0.2.0-alpha.1130
+  - @brains/entity-service@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- Updated dependencies [[`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d)]:
+  - @brains/contracts@0.2.0-alpha.1129
+  - @brains/entity-service@0.2.0-alpha.1129
+  - @brains/content-formatters@0.2.0-alpha.1129
+  - @brains/conversation-service@0.2.0-alpha.1129
+  - @brains/utils@0.2.0-alpha.1129
+
 ## 0.2.0-alpha.1128
 
 ### Patch Changes

@@ -10,5 +10,5 @@ bundles: [core]
 docs: [docs/agent-discovery]
 maturity: Shipped
 note: still being refined
-checkedAt: 0.2.0-alpha.1129 # Agent card review: a peer's card fields are read-only; the list, standing and calls are unchanged.
+checkedAt: 0.2.0-alpha.1131 # Agent card review: a peer's card fields are read-only; the list, standing and calls are unchanged.
 ---
