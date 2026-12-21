@@ -1,5 +1,29 @@
 # @brains/email
 
+## 0.2.0-alpha.1140
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1140
+  - @brains/contracts@0.2.0-alpha.1140
+  - @brains/utils@0.2.0-alpha.1140
+
+## 0.2.0-alpha.1139
+
+### Patch Changes
+
+- [#1799](https://github.com/rizom-ai/brains/pull/1799) [`6bdcc2d`](https://github.com/rizom-ai/brains/commit/6bdcc2dc6ac248182b6610d8e1aae7e7fef21427) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without mail now deploys. The generated `.env.schema` no longer marks `MAIL_TO`, `MAIL_API_KEY` and `MAIL_FROM` as required, so the Deploy workflow's env validation passes with none of them set, as `brain init` and the getting-started guide already said. Setting `MAIL_API_KEY` turns mail on, and the schema then requires `MAIL_TO` and `MAIL_FROM` too, so a deploy with the key but without the sender or the owner's address stops at validation. `brain secrets:push --dry-run` lists those two as required only when `MAIL_API_KEY` is set.
+
+  `brain init` now writes `HCLOUD_TOKEN` to `.env.example` with the other Hetzner variables. Provisioning and every deploy need it, and it was missing.
+
+  A new personal, professional or team brain now needs `BRAIN_ENCRYPTION_KEY` before its first deploy, as the deployment guide says: the Studio settings its `brain.yaml` enables cannot be saved without it. Its generated `.env.schema` marks the key required, so `brain secrets:push --dry-run` lists it under "Required before first deploy" instead of "Safe to ignore for now", and the deploy and provision workflows stop at env validation without it. A headless brain is unchanged, and an existing brain keeps its `.env.schema`.
+
+- Updated dependencies [[`74531c2`](https://github.com/rizom-ai/brains/commit/74531c2e8065435f03fc8485cc1593c53a71ee8e), [`6bdcc2d`](https://github.com/rizom-ai/brains/commit/6bdcc2dc6ac248182b6610d8e1aae7e7fef21427)]:
+  - @brains/contracts@0.2.0-alpha.1139
+  - @brains/utils@0.2.0-alpha.1139
+  - @brains/sdk@0.2.0-alpha.1139
+
 ## 0.2.0-alpha.1138
 
 ### Patch Changes

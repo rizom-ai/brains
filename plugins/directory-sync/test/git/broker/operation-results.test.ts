@@ -25,6 +25,7 @@ const CHECKPOINT = {
 
 const STATUS = {
   isRepo: true,
+  connected: true,
   hasChanges: false,
   ahead: 0,
   behind: 0,

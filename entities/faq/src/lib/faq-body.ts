@@ -6,6 +6,7 @@ import {
 } from "@brains/content-formatters";
 import { recordFields } from "@brains/contracts";
 import { generateMarkdownWithFrontmatter } from "@brains/sdk/internal/entity-runtime";
+import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import {
   faqBodySchema,
@@ -97,17 +98,71 @@ export interface FaqParts {
   alternatives: FaqAlternative[];
 }
 
-/** The body in the formatter's layout; empty lists are left out. */
+/**
+ * The body in the formatter's layout; empty lists are left out, and each
+ * answer is its text without the whitespace around it, which no read keeps.
+ */
+function laidOutFaqBody(
+  answer: string,
+  sources: FaqSource[] = [],
+  alternatives: FaqAlternative[] = [],
+): { body: FaqBody; markdown: string } {
+  const body: FaqBody = {
+    answer: answer.trim(),
+    ...(sources.length > 0 ? { sources } : {}),
+    ...(alternatives.length > 0
+      ? {
+          alternatives: alternatives.map((alternative) => ({
+            ...alternative,
+            answer: alternative.answer.trim(),
+          })),
+        }
+      : {}),
+  };
+  return { body, markdown: z.encode(faqBodyCodec, body) };
+}
+
+/** Why a laid-out body would not read back as `body`, if it would not. */
+function readBackProblem(markdown: string, body: FaqBody): string | undefined {
+  let read: FaqBody;
+  try {
+    read = z.decode(faqBodyCodec, markdown);
+  } catch (error) {
+    return getErrorMessage(error);
+  }
+  if (read.answer !== body.answer) return "its answer reads back otherwise";
+  const readAlternatives = read.alternatives ?? [];
+  const written = body.alternatives ?? [];
+  if (
+    readAlternatives.length !== written.length ||
+    readAlternatives.some(
+      (alternative, index) => alternative.answer !== written[index]?.answer,
+    )
+  )
+    return "its alternative answers read back otherwise";
+  if (z.encode(faqBodyCodec, read) !== markdown)
+    return "its sources read back otherwise";
+  return undefined;
+}
+
+/**
+ * The body a FAQ is written with, in the formatter's layout. A body that
+ * would not read back as written, such as an answer that opens a code
+ * fence it never closes, is refused rather than stored.
+ */
 export function faqBody(
   answer: string,
   sources: FaqSource[] = [],
   alternatives: FaqAlternative[] = [],
 ): string {
-  return z.encode(faqBodyCodec, {
-    answer,
-    ...(sources.length > 0 ? { sources } : {}),
-    ...(alternatives.length > 0 ? { alternatives } : {}),
-  });
+  const { body, markdown } = laidOutFaqBody(answer, sources, alternatives);
+  const problem = readBackProblem(markdown, body);
+  if (problem !== undefined) {
+    throw new Error(
+      `This FAQ body would not read back as written (${problem}), so it is not stored. Check its answers for a code fence left open.`,
+    );
+  }
+  return markdown;
 }
 
 /** A body's answer, sources and alternatives, whichever layout it is in. */
@@ -143,7 +198,8 @@ export function currentFaqBody(
   )
     return body;
   const { answer, sources, alternatives } = bodyParts(body, frontmatterSources);
-  return faqBody(answer, sources, alternatives);
+  // A read: laid out as the next write would, never refused here.
+  return laidOutFaqBody(answer, sources, alternatives).markdown;
 }
 
 /** The body a write states: the compact layout, from a body in any layout. */

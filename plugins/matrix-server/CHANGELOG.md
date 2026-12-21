@@ -1,5 +1,24 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1140
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1140
+  - @brains/contracts@0.2.0-alpha.1140
+  - @brains/utils@0.2.0-alpha.1140
+
+## 0.2.0-alpha.1139
+
+### Patch Changes
+
+- [#1781](https://github.com/rizom-ai/brains/pull/1781) [`e34ddcd`](https://github.com/rizom-ai/brains/commit/e34ddcd5c0aab89fee3e407c98928c67ef64ec54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Matrix page moved from Brain to the person's Account: your Matrix account, recovery key, devices waiting for approval and linked Matrix accounts are yours, so they now sit beside your profile and passkeys. A plugin workspace can now name the section `"account"`. Such a workspace is one section of the Account page, with its own `?section=` link, and is listed under no navigation area. Its old address opens the Account section, and the link a linked Matrix account opens returns there. Connected accounts still lists your Matrix ids and points to the Matrix section for linking them.
+- Updated dependencies [[`74531c2`](https://github.com/rizom-ai/brains/commit/74531c2e8065435f03fc8485cc1593c53a71ee8e), [`6bdcc2d`](https://github.com/rizom-ai/brains/commit/6bdcc2dc6ac248182b6610d8e1aae7e7fef21427)]:
+  - @brains/contracts@0.2.0-alpha.1139
+  - @brains/utils@0.2.0-alpha.1139
+  - @brains/sdk@0.2.0-alpha.1139
+
 ## 0.2.0-alpha.1138
 
 ### Patch Changes

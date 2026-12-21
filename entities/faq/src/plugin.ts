@@ -218,6 +218,7 @@ const faqService: ServicePackageDefinition<typeof faqConfigSchema> =
                   listEntities: runtime.entityReads.listEntities,
                   updateEntity: runtime.entityWrites.updateEntity,
                 },
+                logger: runtime.logger,
               },
               payload,
             );

@@ -162,6 +162,7 @@ describe("sync:status:request message handler", () => {
   it("reports lastSync and the git state when git sync is enabled", async () => {
     const gitStatus: GitSyncStatus = {
       isRepo: true,
+      connected: true,
       hasChanges: true,
       ahead: 1,
       behind: 0,
@@ -236,6 +237,7 @@ describe("sync:status:request message handler", () => {
   it("normalises absent commit and remote to null", async () => {
     const gitStatus: GitSyncStatus = {
       isRepo: true,
+      connected: true,
       hasChanges: false,
       ahead: 0,
       behind: 0,

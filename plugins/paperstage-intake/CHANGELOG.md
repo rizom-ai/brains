@@ -1,5 +1,34 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1140
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/site-composition@0.2.0-alpha.1140
+  - @brains/forms@0.2.0-alpha.1140
+  - @brains/sdk@0.2.0-alpha.1140
+  - @rizom/brain-ui@0.2.0-alpha.1140
+  - @brains/assets@0.2.0-alpha.1140
+  - @brains/contracts@0.2.0-alpha.1140
+  - @brains/paperstage-format@0.2.0-alpha.1140
+  - @brains/utils@0.2.0-alpha.1140
+
+## 0.2.0-alpha.1139
+
+### Patch Changes
+
+- [#1800](https://github.com/rizom-ai/brains/pull/1800) [`6a03451`](https://github.com/rizom-ai/brains/commit/6a034517e5eb72e1fd6e73bc0b798ec54cb4f787) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A pasted paperstage whose outline opens with a `---` block keeps that block when it is edited and saved in the browser. Before, a save read the block as the outline's header: its first screen was dropped, and a `title:` or `stage:` line in it was taken as the paperstage's own.
+- Updated dependencies [[`74531c2`](https://github.com/rizom-ai/brains/commit/74531c2e8065435f03fc8485cc1593c53a71ee8e), [`6bdcc2d`](https://github.com/rizom-ai/brains/commit/6bdcc2dc6ac248182b6610d8e1aae7e7fef21427)]:
+  - @brains/contracts@0.2.0-alpha.1139
+  - @brains/utils@0.2.0-alpha.1139
+  - @brains/sdk@0.2.0-alpha.1139
+  - @rizom/brain-ui@0.2.0-alpha.1139
+  - @brains/forms@0.2.0-alpha.1139
+  - @brains/paperstage-format@0.2.0-alpha.1139
+  - @brains/site-composition@0.2.0-alpha.1139
+  - @brains/assets@0.2.0-alpha.1139
+
 ## 0.2.0-alpha.1138
 
 ### Patch Changes

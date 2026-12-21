@@ -6,6 +6,7 @@ import type { Logger } from "@brains/utils/logger";
 import { checkoutGitBranch } from "../git-branch";
 import { prepareGitRepository } from "./git-repository";
 import { commitGitChanges, pushGitChanges } from "./git-commit";
+import { KEEP_BRAIN_COMMIT } from "./git-first-contact";
 import type { GitConnectRefusal } from "../../types/results";
 import type { WhenBothHaveContent } from "../../types/config";
 import type { OwnerGitTarget } from "../owner-git-policy";
@@ -111,8 +112,6 @@ export async function initializeGitRepository(
 
   return { git };
 }
-
-const KEEP_BRAIN_COMMIT = "Keep the brain's content over the repository's";
 
 /**
  * Keep in-flight atomic writes out of every Git operation on this checkout,

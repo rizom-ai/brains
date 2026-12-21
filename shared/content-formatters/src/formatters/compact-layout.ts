@@ -7,7 +7,9 @@ import {
   getHeadingText,
   getTextFromSection,
   getValueByPath,
+  isLayoutHeading,
   isPlaceholderComment,
+  knownHeadings,
   recordSchema,
   setValueByPath,
   sourceOf,
@@ -178,12 +180,12 @@ export class CompactLayout {
   private ignoringUnknownSections = false;
 
   /**
-   * A document in the sectioned layout opens on its title line; a compact
-   * document never has one.
+   * The title line a document in the sectioned layout opens on, as written
+   * or underlined by a hand edit; a compact document never has one.
    */
-  private isSectionedDocument(tree: Root): boolean {
+  private titleLine(tree: Root): RootContent | undefined {
     const first = tree.children.find((node) => !isPlaceholderComment(node));
-    return first?.type === "heading" && first.depth === 1;
+    return first?.type === "heading" && first.depth === 1 ? first : undefined;
   }
 
   readCompact(markdown: string, strict = false): Record<string, unknown> {
@@ -191,14 +193,16 @@ export class CompactLayout {
     // A file in the sectioned layout reads as the sectioned reader read it:
     // a heading the type does not name is ignored, so no file a brain holds
     // is refused by a check it did not have. Laying it out anew is strict.
-    const lenient = !strict && this.isSectionedDocument(tree);
+    const title = this.titleLine(tree);
+    const lenient = !strict && title !== undefined;
     // The title line the sectioned layout wrote is read past; anything else
     // above the first section would be lost on the next write.
-    const lead = this.leadNodes(tree.children, 2).filter(
-      (node) =>
-        !(node.type === "heading" && node.depth === 1) &&
-        !isPlaceholderComment(node),
-    );
+    const lead = this.leadNodes(
+      tree.children,
+      2,
+      markdown,
+      this.mappings,
+    ).filter((node) => node !== title && !isPlaceholderComment(node));
     if (lead.length > 0) {
       throw new Error("Text above the first section belongs to no field");
     }
@@ -210,28 +214,40 @@ export class CompactLayout {
     }
   }
 
-  /** The nodes before the first heading of `depth` or shallower. */
+  /**
+   * The nodes before the first layout heading of `depth` or shallower;
+   * `mappings` name the labels a hand edit may underline at `depth`.
+   */
   private leadNodes(
     nodes: readonly RootContent[],
     depth: number,
+    source: string,
+    mappings: readonly FieldMapping[] = [],
   ): RootContent[] {
+    const known = knownHeadings(mappings, depth);
     const first = nodes.findIndex(
-      (node) => node.type === "heading" && node.depth <= depth,
+      (node) => isLayoutHeading(node, source, known) && node.depth <= depth,
     );
     return first === -1 ? [...nodes] : nodes.slice(0, first);
   }
 
-  /** Subsections at `depth`, keyed by heading text as written, in order. */
+  /**
+   * Subsections at `depth`, keyed by heading text as written, in order;
+   * `mappings` name the labels a hand edit may underline at `depth`.
+   */
   private headedSections(
     nodes: readonly RootContent[],
     depth: number,
+    source: string,
+    mappings: readonly FieldMapping[] = [],
   ): { label: string; nodes: RootContent[] }[] {
+    const known = knownHeadings(mappings, depth);
     const sections: { label: string; nodes: RootContent[] }[] = [];
     for (const node of nodes) {
-      if (node.type === "heading" && node.depth === depth) {
+      if (isLayoutHeading(node, source, known) && node.depth === depth) {
         sections.push({ label: getHeadingText(node).trim(), nodes: [] });
       } else if (
-        node.type === "heading" &&
+        isLayoutHeading(node, source) &&
         node.depth < depth &&
         sections.length > 0
       ) {
@@ -261,7 +277,7 @@ export class CompactLayout {
     const byLabel = new Map(
       mappings.map((mapping) => [mapping.label.toLowerCase(), mapping]),
     );
-    const sections = this.headedSections(nodes, depth);
+    const sections = this.headedSections(nodes, depth, source, mappings);
     const seen = new Set<string>();
     for (const section of sections) {
       const mapping = byLabel.get(section.label.toLowerCase());
@@ -281,7 +297,7 @@ export class CompactLayout {
     }
     if (top) return result;
 
-    const lead = this.leadNodes(nodes, depth).filter(
+    const lead = this.leadNodes(nodes, depth, source, mappings).filter(
       (node) => !isPlaceholderComment(node),
     );
     // Labeled lines are written as a bulleted list only: a numbered list of
@@ -364,7 +380,7 @@ export class CompactLayout {
         );
       case "record": {
         const record: Record<string, unknown> = {};
-        for (const entry of this.headedSections(content, depth + 1)) {
+        for (const entry of this.headedSections(content, depth + 1, source)) {
           if (Object.hasOwn(record, entry.label)) {
             throw new Error(`"${entry.label}" is stated twice`);
           }
@@ -386,10 +402,12 @@ export class CompactLayout {
             (item) => item.key !== itemTitle,
           );
           // A numbered item's heading is its place; a titled one's, its title.
-          return this.headedSections(content, depth + 1).map((item) => ({
-            ...(itemTitle !== undefined && { [itemTitle]: item.label }),
-            ...this.readGroup(item.nodes, fields, depth + 2, source),
-          }));
+          return this.headedSections(content, depth + 1, source).map(
+            (item) => ({
+              ...(itemTitle !== undefined && { [itemTitle]: item.label }),
+              ...this.readGroup(item.nodes, fields, depth + 2, source),
+            }),
+          );
         }
         return mapping.itemType === "number"
           ? extractSimpleArrayItems(content, source).map(Number)

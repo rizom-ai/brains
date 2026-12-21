@@ -11,6 +11,7 @@ import { z } from "@brains/utils/zod";
 import type { IDirectorySync, IGitSync } from "../types";
 import type { DirectorySyncOperationStatusService } from "./directory-sync-operation-status";
 import { requestDirectorySync } from "./request-directory-sync";
+import { GIT_NOT_CONNECTED_YET } from "./git-connect-refusal";
 import type { DirectorySyncCore } from "./sync-context";
 
 /**
@@ -230,6 +231,10 @@ export async function readStatus(
           ahead: git.ahead,
           behind: git.behind,
           remote: git.remote,
+          connected: git.connected,
+          ...(git.isRepo && !git.connected
+            ? { notConnected: GIT_NOT_CONNECTED_YET }
+            : {}),
         }
       : refusal
         ? { configured: true, connected: false, refused: refusal }
