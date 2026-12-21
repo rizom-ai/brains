@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { packageMatchesReleaseLane } from "@brains/build-tools";
+import {
+  packageMatchesReleaseLane,
+  resolveReleaseWorkflowMode,
+} from "@brains/build-tools";
 import { getPackages } from "@manypkg/get-packages";
 import { escapeRegExp } from "@brains/utils/string-utils";
 import { parseYamlDocument } from "@brains/utils/yaml";
@@ -344,6 +347,113 @@ describe("packed and publication gates", () => {
     expect(step).toContain("bun scripts/verify-published-core.ts");
     expect(step).not.toContain("continue-on-error");
     expect(step).not.toContain("if:");
+  });
+});
+
+describe("a prerelease exit releases only the nominated candidate", () => {
+  const verification = "Verify the stable payload is the nominated candidate";
+
+  test.each([
+    [
+      "release.yml",
+      "steps.release_mode.outputs.mode != 'standard'",
+      "Detect release mode",
+      ["Version core packages or coordinated stable plan", "Publish to npm"],
+    ],
+    [
+      "site-release.yml",
+      "needs.classify.outputs.mode == 'stable-version'",
+      "Verify release revision is on main",
+      ["Publish site and theme packages to npm"],
+    ],
+  ])(
+    "%s verifies it on exit runs only, before it versions or publishes",
+    (fileName, condition, after, before) => {
+      const workflow = readWorkflow(fileName);
+      const step = parseWorkflow(fileName).jobs["release"]?.steps.find(
+        ({ name }) => name === verification,
+      );
+      expect(step).toMatchObject({
+        if: condition,
+        run: "bun scripts/verify-stable-candidate.ts",
+      });
+      expect(step).not.toHaveProperty("continue-on-error");
+      const at = workflow.indexOf(`- name: ${verification}`);
+      expect(at).toBeGreaterThan(workflow.indexOf(`- name: ${after}`));
+      before.forEach((later) =>
+        expect(at).toBeLessThan(workflow.indexOf(`- name: ${later}`)),
+      );
+    },
+  );
+
+  // The condition skips the step for every mode but an exit: an alpha
+  // release in prerelease mode, and a stable patch once pre.json is gone.
+  test.each([
+    ["an alpha release", "pre", "pre", "standard"],
+    ["the first alpha release", "pre", undefined, "standard"],
+    ["a stable patch release", undefined, undefined, "standard"],
+    ["the exit state", "exit", "pre", "stable-exit"],
+    ["the stable version commit", undefined, "exit", "stable-version"],
+  ])("%s runs in %s mode", (_label, current, previous, mode) => {
+    expect<string>(resolveReleaseWorkflowMode(current, previous)).toBe(mode);
+  });
+});
+
+describe("published versions are tagged", () => {
+  test.each([
+    ["release.yml", "Verify published core artifacts", "core"],
+    ["site-release.yml", "Verify registry and tarball metadata", "site"],
+  ])("%s tags its lane once %s has passed", (fileName, verification, lane) => {
+    const workflow = readWorkflow(fileName);
+    const step = workflowStep(fileName, "Tag published versions");
+    expect(workflow.indexOf("- name: Tag published versions")).toBeGreaterThan(
+      workflow.indexOf(`- name: ${verification}`),
+    );
+    expect(step).toContain(`bun scripts/push-release-tags.ts ${lane}`);
+    expect(step).not.toContain("continue-on-error");
+    expect(step).not.toContain("if:");
+  });
+
+  test.each(["release.yml", "site-release.yml"])(
+    "%s can push tags: write access and the full history",
+    (fileName) => {
+      const job = z
+        .looseObject({
+          permissions: z.record(z.string(), z.string()),
+          steps: z.array(
+            z.looseObject({
+              uses: z.string().optional(),
+              with: z.record(z.string(), z.unknown()).optional(),
+            }),
+          ),
+        })
+        .parse(parseWorkflow(fileName).jobs["release"]);
+      expect(job.permissions["contents"]).toBe("write");
+      expect(
+        job.steps.find(({ uses }) => uses?.startsWith("actions/checkout@"))
+          ?.with?.["fetch-depth"],
+      ).toBe(0);
+    },
+  );
+
+  // A pushed tag starts no workflow: every push trigger names branches only.
+  test.each(workflowFiles)("%s does not run for a pushed tag", (fileName) => {
+    const parsed = parseYamlDocument(
+      readWorkflow(fileName),
+      z.looseObject({
+        on: z.looseObject({
+          push: z.looseObject({ tags: z.unknown().optional() }).optional(),
+          create: z.unknown().optional(),
+          release: z.unknown().optional(),
+        }),
+      }),
+    );
+    if (!parsed.ok) throw new Error(`Invalid ${fileName}: ${parsed.error}`);
+    const { on } = parsed.data;
+    expect(on.create).toBeUndefined();
+    expect(on.release).toBeUndefined();
+    expect(on.push?.tags).toBeUndefined();
+    if (on.push !== undefined) expect(on.push).toHaveProperty("branches");
   });
 });
 

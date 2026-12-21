@@ -172,6 +172,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+      # Core Release checked the exit state before versioning it; the site
+      # lane checks the version commit it publishes against the same
+      # nomination. Standard site releases skip it.
+      - name: Verify the stable payload is the nominated candidate
+        if: needs.classify.outputs.mode == 'stable-version'
+        run: bun scripts/verify-stable-candidate.ts
+
       - name: Validate release queues
         run: bun run changeset:check
 
@@ -256,6 +263,14 @@ jobs:
         # Room for the registry propagation deadline (30 minutes) plus the checks.
         timeout-minutes: 40
         run: bun scripts/verify-published-peer-metadata.ts
+
+      # Each published version of the lane gets its Changesets tag
+      # (name@version) on origin, on the commit npm records as its source. A
+      # tag push that fails fails this job after publish; a rerun, or any later
+      # run before the lane versions again, finishes it. A tag on another
+      # commit fails the run.
+      - name: Tag published versions
+        run: bun scripts/push-release-tags.ts site
 
   defer-stable-exit:
     name: Await Global Stable Version Commit

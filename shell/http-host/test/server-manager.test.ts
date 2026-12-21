@@ -2003,9 +2003,12 @@ describe("ServerManager (in-process)", () => {
 
   // Bun 1.4 reports a taken port as "Failed to start server. Is port N in
   // use?", where earlier versions said EADDRINUSE; the operator's hint names
-  // the port either way, with Bun's own error as its cause.
+  // the port either way, with Bun's own error as its cause. Boot logs the
+  // refusal as an object, and Bun prints an error with the source lines it
+  // was thrown from and its cause: from the bundled CLI, kilobytes of
+  // minified code around the one line the operator needs.
   describe("a port another process holds", () => {
-    it("names the port and says another brain may hold it", async () => {
+    it("names the port, says how to choose another, and prints as only that", async () => {
       const holder = Bun.serve({
         hostname: "127.0.0.1",
         port: 0,
@@ -2036,10 +2039,10 @@ describe("ServerManager (in-process)", () => {
       }
 
       if (!(refusal instanceof Error)) throw new Error("Start did not refuse");
-      expect(refusal.message).toBe(
-        `Port ${port} is already in use. Another brain may be running — stop it first or configure a different port.`,
-      );
+      const message = `Port ${port} is already in use, perhaps by another brain. Stop it, or set port in brain.yaml to a free port.`;
+      expect(refusal.message).toBe(message);
       expect(String(refusal.cause)).toContain(String(port));
+      expect(Bun.inspect(refusal)).toBe(message);
     });
   });
 

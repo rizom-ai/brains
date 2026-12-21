@@ -159,6 +159,14 @@ jobs:
           fi
           echo "brain_candidate_version=$candidate" >> "$GITHUB_OUTPUT"
 
+      # A prerelease exit releases only the nominated alphas' source. The
+      # reviewed exit state names them in .changeset/stable-candidate.json, and
+      # this fails closed before anything is versioned or published. Ordinary
+      # alpha and later stable releases run in standard mode and skip it.
+      - name: Verify the stable payload is the nominated candidate
+        if: steps.release_mode.outputs.mode != 'standard'
+        run: bun scripts/verify-stable-candidate.ts
+
       - name: Validate release queues
         run: bun run changeset:check
 
@@ -239,6 +247,14 @@ jobs:
         # Room for the registry propagation deadline (30 minutes) plus the checks.
         timeout-minutes: 40
         run: bun scripts/verify-published-core.ts
+
+      # Each published version of the lane gets its Changesets tag
+      # (name@version) on origin, on the commit npm records as its source. A
+      # tag push that fails fails this job after publish; a rerun, or any later
+      # run before the lane versions again, finishes it. A tag on another
+      # commit fails the run.
+      - name: Tag published versions
+        run: bun scripts/push-release-tags.ts core
 
   # Do not give the package build, its dependencies, tests or downstream
   # install checks the separate credential for the docs Brain's content.

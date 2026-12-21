@@ -502,7 +502,7 @@ describe("the shell's HTTP host", () => {
     try {
       shell = Shell.createFresh(config({ enabled: true }), dependencies);
       expect(await bootError(shell)).toContain(
-        `Port ${port} is already in use. Another brain may be running — stop it first or configure a different port.`,
+        `Port ${port} is already in use, perhaps by another brain. Stop it, or set port in brain.yaml to a free port.`,
       );
     } finally {
       await holder.stop(true);
