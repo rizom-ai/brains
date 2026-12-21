@@ -16,7 +16,10 @@ import {
 } from "@brains/plugins/test";
 import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
 import type { FetchLike } from "@brains/utils/fetch-like";
-import { agentDiscoveryPlugins } from "./agent-discovery-plugins";
+import {
+  agentDiscoveryPlugins,
+  resolvePublicHost,
+} from "./agent-discovery-plugins";
 import {
   CARD_REFRESH_STATE_NAMESPACE,
   cardRefreshStateSchema,
@@ -157,7 +160,7 @@ async function connect(
       runtimeState: createMemoryRuntimeStateNamespace(),
     },
     noApprovals,
-    fetchFn,
+    { fetch: fetchFn, resolveHostname: resolvePublicHost },
   );
   const toolContext: ToolContext = {
     interfaceType: "test",
@@ -297,7 +300,7 @@ describe("agent_scan_directories for sightings already saved above public", () =
 
     const result = await scanAgentDirectories(
       { entityService: service, permissions: allowAll, domain: "self.brain" },
-      remote.fetch,
+      { fetch: remote.fetch, resolveHostname: resolvePublicHost },
     );
 
     expect(result).toMatchObject({

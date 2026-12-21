@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   a2aEntryResolveContract,
   connectedBrainsContract,
+  ENTITY_CHANNELS,
   entryLinkResolveContract,
   SHARED_COPY_ENTITY_TYPE,
 } from "@brains/contracts";
@@ -118,6 +119,96 @@ describe("following a link to another brain's entry, as the brain answers it", (
     });
     expect(asked).toEqual([
       { brain: "yeehaa.io", entityType: "post", id: "tea" },
+    ]);
+  });
+});
+
+describe("links to other brains' entries, when what links to them is saved", () => {
+  /** What A2A was asked to resolve, answering every ask with a page. */
+  function resolving(harness: Harness): unknown[] {
+    const asked: unknown[] = [];
+    harness.subscribe<unknown, unknown>(
+      a2aEntryResolveContract.name,
+      async (message) => {
+        asked.push(message.payload);
+        return {
+          success: true,
+          data: {
+            status: "found",
+            entry: {
+              entityType: "note",
+              id: "x",
+              title: "X",
+              url: "https://yeehaa.io/x",
+            },
+          },
+        };
+      },
+    );
+    return asked;
+  }
+
+  it("asks only brains this brain is connected with, so a visitor's text asks no one", async () => {
+    const harness = await connectedBrain();
+    const asked = resolving(harness);
+
+    // A contact form's record: restricted, written by a visitor.
+    await harness.getEntityService().createEntity({
+      entity: {
+        id: "contact-1",
+        entityType: "base",
+        content: [
+          "[[@127.0.0.1:8443/note/x]] [[@169.254.169.254/note/y]]",
+          "[[@stranger.example/note/z]] [[@new.example/note/w]]",
+          "[[@old.example/note/v]] [[@yeehaa.io/note/x]]",
+        ].join("\n"),
+        metadata: {},
+        visibility: "restricted",
+        created: "2026-12-07T00:00:00.000Z",
+        updated: "2026-12-07T00:00:00.000Z",
+      },
+    });
+    await harness
+      .getMockShell()
+      .getMessageBus()
+      .send({
+        type: ENTITY_CHANNELS.created,
+        payload: { entityType: "base", entityId: "contact-1" },
+        sender: "entity-service",
+        broadcast: true,
+      });
+
+    expect(asked).toEqual([
+      { brain: "yeehaa.io", entityType: "note", id: "x", shared: true },
+    ]);
+  });
+
+  it("re-asks daily only about links to brains still connected", async () => {
+    const harness = await connectedBrain();
+    const asked = resolving(harness);
+    const check = harness
+      .getMockShell()
+      .getRecurringCheck("agent-discovery:entry-link-refresh");
+    if (!check) throw new Error("No entry-link refresh");
+    const store = harness.getMockShell().getRuntimeState().scoped({
+      namespace: "agent-discovery.entry-links",
+      schema: z.unknown(),
+    });
+    for (const address of [
+      "@169.254.169.254/note/y",
+      "@old.example/note/v",
+      "@yeehaa.io/note/x",
+    ]) {
+      await store.set(address, {
+        status: "unreachable",
+        resolvedAt: "2026-12-06T00:00:00.000Z",
+      });
+    }
+
+    await check.run({ signal: new AbortController().signal });
+
+    expect(asked).toEqual([
+      { brain: "yeehaa.io", entityType: "note", id: "x", shared: true },
     ]);
   });
 });

@@ -4,7 +4,27 @@ import {
   fetchVerifiedAgentCard,
   isEndpointRefusal,
   type AgentCardRefusalReason,
+  type FetchVerifiedAgentCardOptions,
+  type VerifiedAgentCard,
 } from "../../src/a2a/fetch-verified-agent-card";
+
+/** Every `.example` host on a public address; named hosts as given. */
+function resolving(
+  named: Record<string, string> = {},
+): (hostname: string) => Promise<string[]> {
+  return async (hostname) => [named[hostname] ?? "93.184.215.14"];
+}
+
+/** The card fetch, with host names resolved without DNS. */
+function verify(
+  host: string,
+  options: FetchVerifiedAgentCardOptions,
+): Promise<VerifiedAgentCard> {
+  return fetchVerifiedAgentCard(host, {
+    resolveHostname: resolving(),
+    ...options,
+  });
+}
 
 interface RecordedFetch {
   fetch: FetchLike;
@@ -46,7 +66,7 @@ describe("fetchVerifiedAgentCard", () => {
       url: "https://a.example/a2a",
     });
 
-    const result = await fetchVerifiedAgentCard("a.example", {
+    const result = await verify("a.example", {
       fetch: network.fetch,
     });
 
@@ -65,7 +85,7 @@ describe("fetchVerifiedAgentCard", () => {
       url: "https://b.example/a2a",
     });
 
-    const result = await fetchVerifiedAgentCard("a.example", {
+    const result = await verify("a.example", {
       fetch: network.fetch,
     });
 
@@ -83,7 +103,7 @@ describe("fetchVerifiedAgentCard", () => {
       url: "http://a.example/a2a",
     });
 
-    const result = await fetchVerifiedAgentCard("a.example", {
+    const result = await verify("a.example", {
       fetch: network.fetch,
     });
 
@@ -98,7 +118,7 @@ describe("fetchVerifiedAgentCard", () => {
   it("refuses a card whose endpoint is not a URL", async () => {
     const network = servingCard({ name: "Broken", url: "not a url" });
 
-    const result = await fetchVerifiedAgentCard("a.example", {
+    const result = await verify("a.example", {
       fetch: network.fetch,
     });
 
@@ -119,7 +139,7 @@ describe("fetchVerifiedAgentCard", () => {
         "a.example/path",
         "user@a.example",
         "",
-      ].map((host) => fetchVerifiedAgentCard(host, { fetch: network.fetch })),
+      ].map((host) => verify(host, { fetch: network.fetch })),
     );
 
     for (const result of results) {
@@ -128,22 +148,96 @@ describe("fetchVerifiedAgentCard", () => {
     expect(network.calls).toEqual([]);
   });
 
+  it("refuses every host on a private, loopback or link-local address before any request", async () => {
+    const network = servingCard({ name: "Any", url: "https://a.example/a2a" });
+
+    const results = await Promise.all(
+      [
+        "127.0.0.1:8443",
+        "localhost",
+        "169.254.169.254",
+        "10.0.0.5",
+        "172.16.0.1",
+        "192.168.1.1",
+        "[::1]",
+        "[fe80::1]",
+        "[::ffff:127.0.0.1]",
+      ].map((host) => verify(host, { fetch: network.fetch })),
+    );
+
+    for (const result of results) {
+      expect(result).toMatchObject({ ok: false, reason: "unavailable" });
+    }
+    expect(network.calls).toEqual([]);
+  });
+
+  it("refuses a name that resolves to a private address before any request", async () => {
+    const network = servingCard({
+      name: "Inside",
+      url: "https://inside.example/a2a",
+    });
+
+    const result = await fetchVerifiedAgentCard("inside.example", {
+      fetch: network.fetch,
+      resolveHostname: resolving({ "inside.example": "10.1.2.3" }),
+    });
+
+    expect(result).toMatchObject({ ok: false, reason: "unavailable" });
+    expect(network.calls).toEqual([]);
+  });
+
+  it("refuses a redirect to a private address without following it", async () => {
+    for (const location of [
+      "https://127.0.0.1/.well-known/agent-card.json",
+      "https://169.254.169.254/latest/meta-data/",
+      "https://[::1]/",
+      "http://a.example/.well-known/agent-card.json",
+    ]) {
+      const asked: string[] = [];
+      // As a real fetch does: it follows a redirect unless told not to.
+      const fetch: FetchLike = async (input, init) => {
+        asked.push(String(input));
+        if (init?.redirect !== "manual") asked.push(location);
+        return new Response(null, { status: 302, headers: { location } });
+      };
+
+      const result = await verify("a.example", { fetch });
+
+      expect(result).toMatchObject({ ok: false, reason: "unavailable" });
+      expect(asked).toEqual(["https://a.example/.well-known/agent-card.json"]);
+    }
+  });
+
+  it("follows a redirect to a public host itself, one checked hop at a time", async () => {
+    const redirects: Array<RequestRedirect | undefined> = [];
+    const fetch: FetchLike = async (input, init) => {
+      redirects.push(init?.redirect);
+      return String(input) === "https://a.example/.well-known/agent-card.json"
+        ? new Response(null, {
+            status: 301,
+            headers: { location: "https://a.example/card.json" },
+          })
+        : Response.json({ name: "Moved", url: "https://a.example/a2a" });
+    };
+
+    const result = await verify("a.example", { fetch });
+
+    expect(result).toMatchObject({ ok: true, card: { brainName: "Moved" } });
+    expect(redirects).toEqual(["manual", "manual"]);
+  });
+
   it("reports an unreachable or failing host as unavailable", async () => {
     const failing = serving(() => new Response("gone", { status: 404 }));
     const throwing: FetchLike = async () => {
       throw new Error("connection refused");
     };
 
-    expect(
-      await fetchVerifiedAgentCard("a.example", { fetch: failing.fetch }),
-    ).toEqual({
+    expect(await verify("a.example", { fetch: failing.fetch })).toEqual({
       ok: false,
       reason: "unavailable",
       error: "Could not fetch an Agent Card from https://a.example (HTTP 404).",
     });
-    expect(
-      await fetchVerifiedAgentCard("a.example", { fetch: throwing }),
-    ).toEqual({
+    expect(await verify("a.example", { fetch: throwing })).toEqual({
       ok: false,
       reason: "unavailable",
       error: "Could not fetch an Agent Card from https://a.example.",
@@ -155,9 +249,7 @@ describe("fetchVerifiedAgentCard", () => {
     const notACard = servingCard({ hello: "world" });
 
     for (const network of [notJson, notACard]) {
-      expect(
-        await fetchVerifiedAgentCard("a.example", { fetch: network.fetch }),
-      ).toEqual({
+      expect(await verify("a.example", { fetch: network.fetch })).toEqual({
         ok: false,
         reason: "invalid_card",
         error: "https://a.example serves no valid A2A Agent Card.",
@@ -166,7 +258,7 @@ describe("fetchVerifiedAgentCard", () => {
   });
 
   it("times out a card fetch that never answers", async () => {
-    const result = await fetchVerifiedAgentCard("a.example", {
+    const result = await verify("a.example", {
       fetch: hangingUntilAborted(),
       timeoutMs: 10,
     });
@@ -181,7 +273,7 @@ describe("fetchVerifiedAgentCard", () => {
   it("times out a fetch that ignores its signal", async () => {
     const deaf: FetchLike = () => new Promise<Response>(() => {});
 
-    const result = await fetchVerifiedAgentCard("a.example", {
+    const result = await verify("a.example", {
       fetch: deaf,
       timeoutMs: 10,
     });
@@ -201,7 +293,7 @@ describe("fetchVerifiedAgentCard", () => {
         ),
     );
 
-    const result = await fetchVerifiedAgentCard("a.example", {
+    const result = await verify("a.example", {
       fetch: stalledBody.fetch,
       timeoutMs: 10,
     });
@@ -212,7 +304,7 @@ describe("fetchVerifiedAgentCard", () => {
   it("gives the request a signal, so the timeout reaches the network", async () => {
     const network = servingCard({ name: "Remote", url: "https://a.example" });
 
-    await fetchVerifiedAgentCard("a.example", { fetch: network.fetch });
+    await verify("a.example", { fetch: network.fetch });
 
     expect(network.calls[0]?.signal).toBeInstanceOf(AbortSignal);
   });
@@ -221,7 +313,7 @@ describe("fetchVerifiedAgentCard", () => {
     const controller = new AbortController();
     const reason = new Error("caller stopped");
 
-    const pending = fetchVerifiedAgentCard("a.example", {
+    const pending = verify("a.example", {
       fetch: hangingUntilAborted(),
       timeoutMs: 5_000,
       signal: controller.signal,

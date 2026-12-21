@@ -1029,6 +1029,43 @@ describe("AgentDiscoveryPlugin", () => {
     await harness.reset();
   });
 
+  it("agent_set_standing fetches no peer key from a host on a private address", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    const authPlugin = authServicePlugin({
+      storageDir: await tempStorageDir(),
+      issuer: "https://local.example",
+    });
+    const fetchMock = createMockJwksFetch({ "inside.example": { keys: [] } });
+    await harness.installPlugin(authPlugin);
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(
+      harness,
+      agentToolsPlugins({
+        fetch: fetchMock.fetch,
+        resolveHostname: async () => ["169.254.169.254"],
+      }),
+    );
+    await harness.getEntityService().createEntity({
+      entity: createTestAgent({
+        id: "inside.example",
+        name: "Inside",
+        url: "https://inside.example/a2a",
+        status: "approved",
+      }),
+    });
+
+    const result = await harness.executeTool("agent_set_standing", {
+      agent: "inside.example",
+      level: "trusted",
+    });
+
+    expect(result).toMatchObject({ success: false, code: "jwks_unavailable" });
+    expect(fetchMock.calls).toEqual([]);
+
+    await authPlugin.shutdown?.();
+    await harness.reset();
+  });
+
   async function standingBrain(status: "discovered" | "approved"): Promise<{
     harness: ReturnType<typeof createPluginHarness<Plugin>>;
     auth: AuthService;
