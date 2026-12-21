@@ -169,7 +169,7 @@ export const commonSenseParts: SectionDefinitionInput[] = [
 
 export const supportParts: SectionDefinitionInput[] = [
   {
-    id: "opening",
+    id: "ask",
     template: "support:opening",
     content: {
       label: "Rizom Foundation",
@@ -229,7 +229,7 @@ export const supportParts: SectionDefinitionInput[] = [
     },
   },
   {
-    id: "gets",
+    id: "benefits",
     template: "support:rows",
     content: {
       label: "In return",
@@ -261,7 +261,7 @@ export const supportParts: SectionDefinitionInput[] = [
     },
   },
   {
-    id: "trust",
+    id: "proof",
     template: "support:proof",
     content: {
       label: "Check it yourself",
@@ -306,7 +306,7 @@ export const supportParts: SectionDefinitionInput[] = [
     },
   },
   {
-    id: "ways",
+    id: "giving",
     template: "support:cards",
     content: {
       label: "Giving",
@@ -327,7 +327,7 @@ export const supportParts: SectionDefinitionInput[] = [
     },
   },
   {
-    id: "pledge",
+    id: "pledge-form",
     template: "support:pledge",
     content: {
       label: "How to pledge",

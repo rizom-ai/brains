@@ -11,7 +11,7 @@ const component = z.custom<ComponentType<Record<string, unknown>>>(
 );
 const pledge = site.routes
   .find((route) => route.path === "/support")
-  ?.sections?.find((section) => section.id === "pledge");
+  ?.sections?.find((section) => section.id === "pledge-form");
 const definition = supportSections.sections["pledge"];
 if (!pledge || !definition) throw new Error("No pledge section");
 const html = renderToStaticMarkup(

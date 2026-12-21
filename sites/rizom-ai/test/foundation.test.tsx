@@ -95,6 +95,34 @@ describe("the Foundation's pages on rizom.ai", () => {
     expect(paths["events"]).toBe("/events");
   });
 
+  // The brain keeps its own text per section id. A section whose shape
+  // changed takes a new id, so a brain holding the earlier text starts it
+  // from the new copy instead of failing to build.
+  test("the founding-supporters page keeps no reshaped section under its earlier id", () => {
+    const ids = (route("support").sections ?? []).map((section) => section.id);
+    expect(ids).toEqual([
+      "ask",
+      "goals",
+      "why",
+      "benefits",
+      "proof",
+      "giving",
+      "pledge-form",
+      "close",
+    ]);
+    for (const earlier of [
+      "head",
+      "opening",
+      "why-now",
+      "gets",
+      "trust",
+      "ways",
+      "pledge",
+    ]) {
+      expect(ids).not.toContain(earlier);
+    }
+  });
+
   test("the home runs through eight chapters, the opening first", () => {
     expect(
       (route("foundation").sections ?? []).map((section) => section.id),
