@@ -1,5 +1,20 @@
 # @brains/studio
 
+## 0.2.0-alpha.1142
+
+### Patch Changes
+
+- Updated dependencies [[`1ae8c96`](https://github.com/rizom-ai/brains/commit/1ae8c962fcdfe7eecd76daf680d12cd0471e4f7b)]:
+  - @brains/contracts@0.2.0-alpha.1142
+  - @brains/sdk@0.2.0-alpha.1142
+  - @brains/document@0.2.0-alpha.1142
+  - @brains/operator-view-react@0.2.0-alpha.1142
+  - @brains/app-ui-react@0.2.0-alpha.1142
+  - @brains/brand-rizom@0.2.0-alpha.1142
+  - @brains/console-theme@0.2.0-alpha.1142
+  - @brains/installable@0.2.0-alpha.1142
+  - @brains/utils@0.2.0-alpha.1142
+
 ## 0.2.0-alpha.1141
 
 ### Patch Changes
