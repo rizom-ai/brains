@@ -5,10 +5,69 @@ import { PNG } from "pngjs";
 export const CHANGED_PIXEL_THRESHOLD = 0.002;
 /** Largest per-channel difference that still counts as the same pixel. */
 const CHANNEL_TOLERANCE = 12;
+/** Brightness step to a neighbor that makes a pixel part of an edge. */
+const EDGE_CONTRAST = 32;
+
+interface Image {
+  width: number;
+  height: number;
+  data: Buffer;
+}
+
+function brightness(image: Image, pixel: number): number {
+  const offset = pixel * 4;
+  return (
+    (image.data.readUInt8(offset) +
+      image.data.readUInt8(offset + 1) +
+      image.data.readUInt8(offset + 2)) /
+    3
+  );
+}
+
+/** Whether a neighbor of the pixel differs from it in brightness by an edge's step. */
+function onEdge(image: Image, pixel: number): boolean {
+  const x = pixel % image.width;
+  const y = Math.floor(pixel / image.width);
+  const own = brightness(image, pixel);
+  return [-1, 0, 1].some((dy) =>
+    [-1, 0, 1].some((dx) => {
+      const nx = x + dx;
+      const ny = y + dy;
+      if ((dx === 0 && dy === 0) || nx < 0 || ny < 0) return false;
+      if (nx >= image.width || ny >= image.height) return false;
+      return (
+        Math.abs(brightness(image, ny * image.width + nx) - own) > EDGE_CONTRAST
+      );
+    }),
+  );
+}
+
+/**
+ * Chrome smooths a glyph's edges in color (subpixel) or in grey depending on
+ * how it layered the text, which the page does not decide: the same edge
+ * pixel keeps its brightness and alpha either way. Such a pixel, on an edge
+ * in both images, is the same pixel; a recolored flat area is not.
+ */
+function onlySmoothingDiffers(
+  left: Image,
+  right: Image,
+  pixel: number,
+): boolean {
+  const offset = pixel * 4 + 3;
+  return (
+    Math.abs(left.data.readUInt8(offset) - right.data.readUInt8(offset)) <=
+      CHANNEL_TOLERANCE &&
+    Math.abs(brightness(left, pixel) - brightness(right, pixel)) <=
+      CHANNEL_TOLERANCE &&
+    onEdge(left, pixel) &&
+    onEdge(right, pixel)
+  );
+}
 
 /**
  * The share of pixels whose red, green, blue, or alpha channel moved by more
- * than the tolerance; 1 when the two images differ in size.
+ * than the tolerance, a change of smoothing on an edge aside; 1 when the two
+ * images differ in size.
  */
 export function changedPixelRatio(actual: Buffer, baseline: Buffer): number {
   const left = PNG.sync.read(actual);
@@ -18,17 +77,14 @@ export function changedPixelRatio(actual: Buffer, baseline: Buffer): number {
   const pixels = left.width * left.height;
   for (let offset = 0; offset < left.data.length; offset += 4) {
     if (
-      Math.abs(left.data.readUInt8(offset) - right.data.readUInt8(offset)) >
-        CHANNEL_TOLERANCE ||
-      Math.abs(
-        left.data.readUInt8(offset + 1) - right.data.readUInt8(offset + 1),
-      ) > CHANNEL_TOLERANCE ||
-      Math.abs(
-        left.data.readUInt8(offset + 2) - right.data.readUInt8(offset + 2),
-      ) > CHANNEL_TOLERANCE ||
-      Math.abs(
-        left.data.readUInt8(offset + 3) - right.data.readUInt8(offset + 3),
-      ) > CHANNEL_TOLERANCE
+      [0, 1, 2, 3].some(
+        (channel) =>
+          Math.abs(
+            left.data.readUInt8(offset + channel) -
+              right.data.readUInt8(offset + channel),
+          ) > CHANNEL_TOLERANCE,
+      ) &&
+      !onlySmoothingDiffers(left, right, offset / 4)
     )
       changed += 1;
   }
