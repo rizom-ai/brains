@@ -30,6 +30,7 @@ import type { AgentResponse, ChatContext } from "./agent-types";
 type ConversationActor = ReturnType<typeof createActor<typeof agentMachine>>;
 
 export interface ConfirmationContext {
+  forPlaybook?: boolean;
   interfaceType: string;
   interfaceId: string | undefined;
   channelId: string | undefined;
@@ -81,6 +82,7 @@ export function resolveConfirmationContext(
   if (!context?.userPermissionLevel) return null;
 
   return {
+    ...(context.forPlaybook === true ? { forPlaybook: true } : {}),
     interfaceType: context.interfaceType ?? previousContext.interfaceType,
     interfaceId: context.interfaceId ?? previousContext.interfaceId,
     channelId: context.channelId ?? previousContext.channelId,
@@ -242,6 +244,17 @@ export class ConfirmationCoordinator {
       };
     }
 
+    if (
+      confirmed &&
+      confirmationContext.forPlaybook &&
+      !pendingConfirmation.playbookStep
+    ) {
+      return {
+        text: "This approval has no guide action. Review the pending action again.",
+        usage: emptyUsage,
+      };
+    }
+
     return this.resolve(
       conversationId,
       actor,
@@ -288,7 +301,11 @@ export class ConfirmationCoordinator {
           await this.expire(actor);
           return expiredResponse();
         }
-        actor.send({ type: "CONFIRM", ...event });
+        actor.send({
+          type: "CONFIRM",
+          ...event,
+          forPlaybook: confirmationContext.forPlaybook === true,
+        });
       } else {
         actor.send({ type: "CANCEL", ...event });
       }

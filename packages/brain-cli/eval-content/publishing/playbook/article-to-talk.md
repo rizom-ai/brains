@@ -12,7 +12,9 @@ Say: Which saved article should we use, and who will be listening?
 
 Ask only for what's missing. Find and read the article. If several titles fit, let them choose. If you can't find it, ask for a better lead rather than making up the talk.
 
-Write a two-minute talk in chat. Start with a situation the listeners recognize, use one concrete example from the article and close with something they can try. Offer to save the talk as a private note or leave it here.
+Write a two-minute talk in chat (roughly 220–280 words). Start with a situation the listeners recognize, use one concrete example from the article and close with something they can try.
+
+After the script, offer once to save it as a private note or leave it in chat.
 
 Done when:
 
@@ -26,7 +28,8 @@ If they want a copy, propose saving the script as a restricted note with the art
 
 Done when:
 
-- Created: note
+- Saved: note
+- The restricted note contains a spoken script, not just an outline. It credits the article by title, illustrates the idea with an example and ends with a practical takeaway.
 
 ## Finish
 

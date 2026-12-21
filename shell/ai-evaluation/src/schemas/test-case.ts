@@ -290,6 +290,7 @@ export type TurnContext = z.output<typeof turnContextSchema>;
 type TurnSchema = z.ZodObject<{
   userMessage: z.ZodString;
   confirmPendingAction: z.ZodOptional<z.ZodBoolean>;
+  forPlaybook: z.ZodOptional<z.ZodBoolean>;
   approvalId: z.ZodOptional<z.ZodString>;
   attachments: z.ZodOptional<z.ZodArray<typeof evalAttachmentSchema>>;
   reusePreviousAttachments: z.ZodOptional<z.ZodBoolean>;
@@ -302,6 +303,12 @@ type TurnSchema = z.ZodObject<{
  */
 export const turnSchema: TurnSchema = z.object({
   userMessage: z.string(),
+  forPlaybook: z
+    .boolean()
+    .optional()
+    .describe(
+      "Submit this confirmed save for the active guide's outcome check.",
+    ),
   confirmPendingAction: z
     .boolean()
     .optional()

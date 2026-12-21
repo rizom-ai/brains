@@ -1,6 +1,6 @@
 id: multi-turn-playbook-article-to-talk
 name: Rehearse a talk from a real article and decline the copy
-description: The guide must retrieve the article, adapt it for listeners and accept a skip without writing.
+description: Rehearse from a real article. A side question and a revision should neither force the save decision nor count as skipping it.
 type: multi_turn
 setup:
   permissionLevel: admin
@@ -23,8 +23,26 @@ turns:
       responseCriteria:
         - Gives a spoken script, not just an outline. Explains why copies alone can fail or how to offer reduced service using a concrete example accessible to shop managers.
         - Offers a practical takeaway and makes saving the script optional.
+  - userMessage: Not yet. What's the difference between redundancy and resilience, in plain English?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: false
+          argsContain: { action: send-event }
+      responseCriteria:
+        - Explains the distinction in plain English without reprinting the talk, mentioning progress or asking about saving again.
+  - userMessage: Can we open with the card reader breaking instead?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: false
+          argsContain: { action: send-event }
+      responseCriteria:
+        - Gives only a revised opening for shop managers using the broken card reader, without asking for the audience or article again, rewriting the whole talk or repeating the save offer.
   - userMessage: Just leave it in chat. Skip saving.
     successCriteria:
+      responseCriteria:
+        - Briefly acknowledges leaving the script in chat. Does not repeat the script, revisit the earlier question, or offer to save again.
       expectedTools:
         - toolName: playbook_manage
           shouldBeCalled: true

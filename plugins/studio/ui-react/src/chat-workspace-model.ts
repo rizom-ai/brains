@@ -17,6 +17,8 @@ interface StudioChatToolInput {
 
 export interface StudioChatApproval {
   approvalId: string;
+  playbookLabel?: string | undefined;
+  forPlaybook?: boolean;
   toolCallId: string;
   toolName: string;
   input?: Record<string, unknown> | undefined;
@@ -121,6 +123,7 @@ export function reduceStudioChatStream(
       const tool = state.toolInputs[event.toolCallId];
       const approval: StudioChatApproval = {
         approvalId: event.approvalId,
+        ...(event.playbookLabel ? { playbookLabel: event.playbookLabel } : {}),
         toolCallId: event.toolCallId,
         toolName: tool?.toolName ?? "tool",
         ...(isRecord(tool?.input) ? { input: tool.input } : {}),
@@ -192,6 +195,7 @@ export function approvalResponseMessage(
   const response = {
     id: approval.approvalId,
     approved,
+    ...(approved && approval.forPlaybook ? { forPlaybook: true } : {}),
     toolCallId: approval.toolCallId,
     toolName: approval.toolName,
     ...(approval.input ? { input: approval.input } : {}),

@@ -115,6 +115,8 @@ describe("renderAgentContextItem", () => {
       playbookTitle: "Onboarding",
     });
 
+    expect(item.content).toContain("accept the one available continuation");
+    expect(item.content).not.toContain("Blocked events are not valid events");
     expect(item.content).toContain(
       "Goal status:\n- Met: Outline entity exists",
     );
@@ -122,6 +124,41 @@ describe("renderAgentContextItem", () => {
       "Valid continuation events:\n- NEXT -> review",
     );
     expect(item.content).toContain("Blocked events:\n- none");
+  });
+
+  it("keeps side questions separate from a pending optional choice", () => {
+    const { content } = renderAgentContextItem({
+      run: run(),
+      body,
+      state: draft,
+      playbookTitle: "Onboarding",
+    });
+    expect(content).toContain("A side question or a revision is not a choice");
+    expect(content).toContain("give only the revised part");
+    expect(content).toContain("'Not yet' leaves it open");
+    expect(content).toContain(
+      `action=send-event, event=SKIP, fromState=${draft.id}`,
+    );
+    expect(content).not.toContain("accept the one available continuation");
+  });
+
+  it("does not coach a reply-only step on writes, skipping or unavailable continuations", () => {
+    const state = {
+      ...draft,
+      provenBy: ["reply"],
+      doneWhen: ["The reply includes an outline."],
+      transitions: [{ event: "NEXT", target: "review" }],
+    };
+    const { content } = renderAgentContextItem({
+      run: run(),
+      body: { ...body, states: [state, ...body.states.slice(1)] },
+      state,
+      playbookTitle: "Onboarding",
+    });
+    expect(content).toContain("do not send NEXT or poll status");
+    expect(content).not.toContain("system_create");
+    expect(content).not.toContain("event=SKIP");
+    expect(content).not.toContain("accept the one available continuation");
   });
 
   it("carries the event selection rules for blocked and gated events", () => {
