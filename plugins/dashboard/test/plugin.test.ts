@@ -138,9 +138,17 @@ describe("DashboardPlugin", () => {
       expect(await scriptResponse?.text()).toContain("/api/console/jump");
     });
 
-    it("declares the product theme independently of the site", async () => {
+    it("serves the site's fonts and theme cascade without its page rules", async () => {
       const themedPlugin = dashboardPlugin();
       const themed = createPluginHarness({ dataDir: "/tmp/test-datadir" });
+      themed.getMockShell().getThemeCSS = (): string => `
+        @layer theme { :root { --color-accent: teal; --font-heading: Garden; } }
+        @import url("/garden.css");
+        @font-face { font-family: Garden; src: url(/garden.woff2); }
+        :root[data-theme="dark"] { --color-accent: cyan; overflow: hidden; }
+        header { display: none; }
+        @theme inline { --font-display: var(--font-heading); }
+      `;
       await themed.installPlugin(themedPlugin);
 
       const routes = themedPlugin.getWebRoutes();
@@ -166,7 +174,15 @@ describe("DashboardPlugin", () => {
       expect(themeResponse?.headers.get("Content-Type")).toBe(
         "text/css; charset=utf-8",
       );
-      expect(await themeResponse?.text()).toContain("Bricolage Grotesque");
+      const css = await themeResponse?.text();
+      expect(css?.trimStart()).toStartWith('@import url("/garden.css");');
+      expect(css).toContain("@font-face");
+      expect(css).toContain("--font-heading: Garden");
+      expect(css).toContain("--color-accent: teal");
+      expect(css).toContain(':root[data-theme="dark"] { --color-accent: cyan;');
+      expect(css).not.toMatch(
+        /Bricolage Grotesque|overflow: hidden|display: none|@theme/,
+      );
       await themed.reset();
     });
 
