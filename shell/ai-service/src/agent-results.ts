@@ -16,6 +16,7 @@ import {
 } from "@brains/mcp-service";
 import type {
   BrainAgentResult,
+  EntityReadForm,
   PendingConfirmation,
   StructuredChatCard,
   ToolResultData,
@@ -28,7 +29,6 @@ import {
   buildToolSourcesCard,
   narrowSearchFallback,
   selectAnswerSources,
-  type EntityReadForm,
   type SourceCandidate,
 } from "./answer-sources";
 

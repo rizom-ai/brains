@@ -12,7 +12,11 @@ import {
 } from "@brains/utils/markdown-frontmatter";
 import { entitySourceCitation, type EntityLinks } from "./entity-citation";
 import { definedFields } from "@brains/utils/strip-undefined";
-import type { SourceCitation, StructuredChatCard } from "./agent-types";
+import type {
+  EntityReadForm,
+  SourceCitation,
+  StructuredChatCard,
+} from "./agent-types";
 import { escapeRegExp } from "@brains/utils/string-utils";
 import {
   closeScores,
@@ -39,9 +43,6 @@ function truncateSourceExcerpt(content: string): string | undefined {
   if (trimmed.length <= MAX_SOURCE_EXCERPT_LENGTH) return trimmed;
   return `${trimmed.slice(0, MAX_SOURCE_EXCERPT_LENGTH - 1).trimEnd()}…`;
 }
-
-/** The form a read hands an entity type's content back in, as the brain answers it. */
-export type EntityReadForm = (entityType: string) => EntityContentForm;
 
 /** An entity's text: a body is text whatever it opens with; a document loses its header. */
 function textOf(

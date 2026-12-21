@@ -5,10 +5,10 @@ import {
   type AgentContextItem,
   type AgentContextRequest,
   type AgentResponse,
+  type EntityContentForm,
   type SourceCitation,
 } from "@brains/contracts";
 import type { EntityLinks } from "./entity-citation";
-import type { EntityReadForm } from "./answer-sources";
 import type { ToolEventEmitter } from "./tool-events";
 export type {
   ActionsCard,
@@ -42,6 +42,9 @@ import {
   type GuestScreeningOutcome,
   type GuestTurnSettlement,
 } from "@brains/contracts/chat";
+
+/** The form a read hands an entity type's content back in, as the brain answers it. */
+export type EntityReadForm = (entityType: string) => EntityContentForm;
 
 /**
  * Schema for runtime call options
