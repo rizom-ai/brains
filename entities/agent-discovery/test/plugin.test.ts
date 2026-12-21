@@ -2360,7 +2360,9 @@ describe("AgentDiscoveryPlugin", () => {
 
     await installAll(harness, agentDiscoveryPlugins());
     await harness.getEntityService().createEntity({
+      // Approved: the public dashboard names approved contacts only.
       entity: createTestAgent({
+        status: "approved",
         skills: [
           {
             name: "Systems identity",
@@ -2404,6 +2406,91 @@ describe("AgentDiscoveryPlugin", () => {
       "systems",
       "ai-systems",
     ]);
+
+    await harness.reset();
+  });
+
+  it("names only approved contacts to a viewer nobody signed in", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    const widgets = new Map<string, DashboardWidgetRegistration>();
+    harness.subscribe<DashboardWidgetRegistration>(
+      "dashboard:register-widget",
+      async (message) => {
+        widgets.set(message.payload.id, message.payload);
+        return { success: true };
+      },
+    );
+    await installAll(harness, agentDiscoveryPlugins());
+    const contacts = [
+      createTestAgent({ name: "Approvedpeer", status: "approved" }),
+      createTestAgent({ name: "Reviewpeer", status: "discovered" }),
+      createTestAgent({ name: "Archivedpeer", status: "archived" }),
+      createTestAgent({
+        name: "Sightedpeer",
+        status: "discovered",
+        introducedBy: ["approvedpeer.io"],
+      }),
+    ];
+    for (const entity of contacts) {
+      await harness.getEntityService().createEntity({ entity });
+    }
+    // Every contact sits beside the brain, so only the read decides who shows.
+    Object.assign(harness.getEntityService(), {
+      projectSemanticSpace: async (request: { publishedOnly?: boolean }) => ({
+        origin: { kind: "centroid" },
+        points: contacts
+          .filter(
+            (entity) =>
+              request.publishedOnly !== true ||
+              entity.metadata.status === "approved",
+          )
+          .map((entity, index) => ({
+            entityId: entity.id,
+            entityType: "agent",
+            coordinates: [0.1 * (index + 1), 0.1],
+            distanceToOrigin: 0.1,
+          })),
+        neighbors: [],
+        distanceRange: { min: 0, max: 1 },
+      }),
+    });
+    await harness.sendMessage(
+      SYSTEM_CHANNELS.pluginsRegistered,
+      {},
+      "shell",
+      true,
+    );
+    const load = async (
+      id: string,
+      caller: Parameters<
+        DashboardWidgetRegistration["dataProvider"]
+      >[0]["caller"],
+    ): Promise<string> => {
+      const widget = widgets.get(id);
+      if (!widget) throw new Error(`${id} was not registered`);
+      return JSON.stringify(
+        await widget.dataProvider({
+          caller,
+          signal: new AbortController().signal,
+        }),
+      );
+    };
+    const admin = {
+      actor: { id: "owner" },
+      ref: { kind: "user" as const, userId: "owner" },
+      permission: "admin" as const,
+      isAnchor: true,
+    };
+
+    for (const id of ["agent-network", "agent-proximity"]) {
+      const anonymous = await load(id, null);
+      expect(anonymous).toContain("Approvedpeer");
+      for (const hidden of ["Reviewpeer", "Archivedpeer", "Sightedpeer"]) {
+        expect(anonymous).not.toContain(hidden);
+      }
+    }
+    // The owner still sees the contacts under review.
+    expect(await load("agent-network", admin)).toContain("Reviewpeer");
 
     await harness.reset();
   });
