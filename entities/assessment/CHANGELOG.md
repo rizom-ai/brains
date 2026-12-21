@@ -1,5 +1,14 @@
 # @brains/assessment
 
+## 0.2.0-alpha.1140
+
+### Patch Changes
+
+- Updated dependencies [[`ef2aeec`](https://github.com/rizom-ai/brains/commit/ef2aeecb58c6eb2c6e28ea728ebebd8e1fecbae1)]:
+  - @brains/content-formatters@0.2.0-alpha.1140
+  - @brains/sdk@0.2.0-alpha.1140
+  - @brains/utils@0.2.0-alpha.1140
+
 ## 0.2.0-alpha.1139
 
 ### Patch Changes
