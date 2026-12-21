@@ -1,5 +1,16 @@
 import { getErrorMessage } from "@brains/utils/error";
 import { onEvent } from "../internal/on-event";
+import { createEntityReader } from "./entity-reader";
+import type {
+  AnyEntityDefinition,
+  DataSourceListOptions,
+  EntityBytes,
+  EntityOf,
+  EntityReader,
+} from "./entity-definition-contract";
+import { readsUnpublishedOnDashboard } from "./entity-definition-marks";
+import { viewerEntityReads } from "../operator/viewer-entity-reads";
+import type { BasePluginContext } from "../base/context";
 import { createDeclarativeDashboardWidgetRegistration } from "../operator/dashboard-widget-runtime";
 import type {
   AnyDashboardWidgetDefinition,
@@ -37,6 +48,43 @@ const entityDashboardBinding: EntityDashboardBindingContext = Object.freeze({
   state: Object.freeze({}),
   accountSettings: undefined,
 });
+
+/**
+ * What a marked type's widgets read for a viewer nobody signed in: the
+ * type's own public records whatever their status, every other type only
+ * as the production site publishes it.
+ */
+function ownTypePublicReader(
+  entityService: BasePluginContext["entityService"],
+  entityType: string,
+): EntityReader {
+  const own = createEntityReader(entityService, "public");
+  const published = createEntityReader(
+    viewerEntityReads(entityService, null),
+    "public",
+  );
+  const readerFor = (definition: AnyEntityDefinition): EntityReader =>
+    definition.type === entityType ? own : published;
+  return Object.freeze({
+    get: <TDefinition extends AnyEntityDefinition>(
+      definition: TDefinition,
+      id: string,
+    ): Promise<EntityOf<TDefinition> | null> =>
+      readerFor(definition).get(definition, id),
+    list: <TDefinition extends AnyEntityDefinition>(
+      definition: TDefinition,
+      options?: DataSourceListOptions,
+    ): Promise<readonly EntityOf<TDefinition>[]> =>
+      readerFor(definition).list(definition, options),
+    count: (definition: AnyEntityDefinition): Promise<number> =>
+      readerFor(definition).count(definition),
+    readBytes: (
+      definition: AnyEntityDefinition,
+      id: string,
+    ): Promise<EntityBytes | null> =>
+      readerFor(definition).readBytes(definition, id),
+  });
+}
 
 /**
  * The Dashboard widgets a declared type binds: registered once every plugin
@@ -92,6 +140,12 @@ export class DeclaredEntityWidgets {
           binding,
           context,
           runtimeSignal: this.widgetAbort.signal,
+          ...(readsUnpublishedOnDashboard(host.definition) && {
+            anonymousEntities: ownTypePublicReader(
+              context.entityService,
+              host.entityType,
+            ),
+          }),
         }),
       );
       if (registered) this.dashboardWidgetIds.push(binding.definition.id);

@@ -395,6 +395,20 @@ describe("asking any brain where its entry is", () => {
     });
   });
 
+  it("refuses a page that is not a web page, as an answer it cannot read", async () => {
+    for (const url of [
+      "javascript:alert(document.cookie)",
+      " JavaScript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+    ]) {
+      const hostile = peer({ answer: answering({ ...entry, url }) });
+      expect(await fetchResolvedEntry(asked, deps(hostile))).toMatchObject({
+        status: "refused",
+        code: "unreadable_answer",
+      });
+    }
+  });
+
   it("asks for a shared entry's text when told to, and takes only what the brain asked signed", async () => {
     const network = peer({ answer: answering(served()) });
     const wanted = { brain: "Peer.Example", entityType: "note", id: "pricing" };

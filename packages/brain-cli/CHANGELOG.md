@@ -1,5 +1,39 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- [#1751](https://github.com/rizom-ai/brains/pull/1751) [`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose **Save only** to keep a side note separate, or **Save for** the named guide to check the saved record against its requirements. If the record falls short, it stays saved and the guide stays open. Authors can opt in by adding outcome bullets after a write condition. A write condition on its own still advances without an AI check.
+
+- [#1768](https://github.com/rizom-ai/brains/pull/1768) [`7b7d651`](https://github.com/rizom-ai/brains/commit/7b7d6516c49002ebde9b91ccebe0e86198584ac6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep an entry open while chatting, compare edits with the original, and review tracked jobs and approvals across conversations. Studio can suggest unfinished conversations, prepare a memory request from a quote and turn recent requests into a restricted draft playbook. You can also dictate a draft in supported browsers, drop files, paste images and play MP4 results.
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- [#1754](https://github.com/rizom-ai/brains/pull/1754) [`bf964cd`](https://github.com/rizom-ai/brains/commit/bf964cd8116a1485ac04c77e2199d435df78f1f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The OAuth approval page can no longer be shown inside another site's frame, so no page can trick a signed-in user into approving a client with a hidden click. Every sign-in, setup and approval page now refuses framing and restricts which scripts and styles can run.
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- [#1757](https://github.com/rizom-ai/brains/pull/1757) [`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now shows visitors only what the production site publishes. Drafts and other unpublished records no longer appear on the knowledge map or in the record counts, and the Agent Network and proximity map name approved contacts only. Contacts under review, archived contacts and sightings stay out. Top Wishes still lists every public wish except declined ones, by title, request count, priority and status, never what was asked in full. Signed-in operators see the same as before in Studio. The production site's knowledge map and topic neighbours also leave out unpublished records.
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- [#1762](https://github.com/rizom-ai/brains/pull/1762) [`d49c3e9`](https://github.com/rizom-ai/brains/commit/d49c3e9b28c5990711e622731937b35d4d6a97ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note that shows a whole Git conflict example, such as a tutorial with `<<<<<<<`, `=======` and `>>>>>>>` lines, no longer stops every later Git commit, push and pull. Git's own record of unmerged files now decides what is in conflict. A merge the brain did not get to settle, for instance across a restart, is settled at the next commit the way a pull settles it: the brain's version is kept and the remote's text becomes a conflict in the Inbox, instead of being dropped or stopping the commit.
+
+- [#1758](https://github.com/rizom-ai/brains/pull/1758) [`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now follows the site’s colors and typography across Canopy, Threads and both maps. Brains without a site theme keep the Rizom design. Studio keeps its own styling and removes the separate accent picker without changing saved introductions, images or featured records.
+
+- [#1760](https://github.com/rizom-ai/brains/pull/1760) [`7e772de`](https://github.com/rizom-ai/brains/commit/7e772dee52e04d01c01fecf829cce62135bec6ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry is no longer sent twice when two publishes of it overlap, as with a double "Publish now" or a direct publish that lands on the queue's turn. The second is told a publish is already under way and sends nothing, and an entry published another way while its media was being prepared is not sent again.
+
+- [#1759](https://github.com/rizom-ai/brains/pull/1759) [`a3279dc`](https://github.com/rizom-ai/brains/commit/a3279dcc8057c86cdcd436f704a5ba2d2e0246a0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init --recipe team` now puts a sample business brief and brand book for a fictional company (`Quillfern Business Brief.md`, `Quillfern Brand Book.md`) in `examples/`. They replace two internal documents of a real organization that earlier versions copied into every new team brain.
+
+- [#1752](https://github.com/rizom-ai/brains/pull/1752) [`4e97425`](https://github.com/rizom-ai/brains/commit/4e97425d636c13c5254aa0b031d01fe621b7c6a9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A page on another site can no longer start a chat turn, upload a file or change a conversation as the person signed in to the brain. The chat endpoints now refuse a signed-in browser request that does not come from the brain's own address.
+
 ## 0.2.0-alpha.1125
 
 ### Patch Changes

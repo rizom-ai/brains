@@ -49,6 +49,8 @@ const chatControls: Record<
 });
 
 export const chatLayout: Record<
+  | "canvas"
+  | "canvasBody"
   | "newChat"
   | "avatar"
   | "sessionRow"
@@ -83,6 +85,8 @@ export const chatLayout: Record<
   | "reviewJump"
   | "preview"
   | "reviewActions"
+  | "saveChoices"
+  | "saveForGuide"
   | "confirmButton"
   | "deleteButton"
   | "success"

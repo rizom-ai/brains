@@ -1,6 +1,6 @@
 # @rizom/site-rizom-ai
 
-The site of `rizom.ai`: the Rizom Foundation and the platform it holds. The homepage tells the Brain story; the documentation is the docs brain's, at `docs.rizom.ai`; the Foundation's home is `/foundation`, beside `/common-sense`, `/support`, `/writing` and `/events`. Every page carries one bar (The Brain, Foundation, Writing and a separate Docs link), and the footer names the Foundation as publisher. `@rizom/site-rizom-work` builds `rizom.work`, the site of Rizom Work, on this package's `createRizomSite` and shared chrome.
+The site of `rizom.ai`: the Rizom Foundation and the platform it holds. The homepage tells the Brain story; the documentation is the docs brain's, at `docs.rizom.ai`; the Foundation's home is `/foundation`, beside `/common-sense`, `/support`, `/writing` and `/events`. Every page carries one bar (by default The Brain, Method, Foundation, Writing and a separate Docs link), and the footer names the Foundation as publisher. `@rizom/site-rizom-work` builds `rizom.work`, the site of Rizom Work, on this package's `createRizomSite` and shared chrome.
 
 ## Decisions
 
@@ -10,6 +10,7 @@ The site of `rizom.ai`: the Rizom Foundation and the platform it holds. The home
 - **One theme, distinct stories.** Both sites use `@rizom/theme-rizom-ai`. The homepage illustrates source gathering and message exchange inline. The Foundation keeps its drawing through governance; the board and follow sections use the full reading width. Work has its own seven-stage drawing. `rizom.work` carries a strip naming both sites and a footer column for each party; `rizom.ai` has neither, so the Foundation's site sends no one to the company.
 - **The brain speaks as the Foundation.** Its organization profile is "Rizom Foundation" with website `https://rizom.ai`, on its network card, its agent card and the site's metadata. Its monthly newsletter and its ATProto account `did:plc:oehciuqunzskplljt3qnnncw` are the Foundation's; there is no separate Foundation account or newsletter.
 - **One calendar, curated writing.** Events live at `/events`, and `rizom.work` links there. `/writing` shows the Foundation's essays beside members' writing it selects: every piece stays on its author's own brain, and the site reads the brain's references to it through `src/writing-datasource.ts`, never a copy.
+- **The method.** `/method` starts from `src/method/copy.ts`. The brain keeps its four sections in `site-content/method/`. For an existing site, add Method → `/method` to the saved menu in Studio. The six answers stay in the tab. Only an explicit request for an introduction uses the `contact` plugin at `/contact`, sending the visitor’s name and email with a fixed request for a Knowledge Audit facilitator.
 - **Public material only.** No testimonials or client names without a decision and, for clients, their consent. The board is named on `/foundation`, the independent members marked as such. American spelling on both sites.
 
 ## Redirects

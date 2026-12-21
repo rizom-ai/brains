@@ -11,6 +11,8 @@ import {
 } from "./guest-execution";
 
 type PendingConfirmationSchema = z.ZodObject<{
+  playbookStep: z.ZodOptional<z.ZodString>;
+  playbookLabel: z.ZodOptional<z.ZodString>;
   id: z.ZodString;
   toolCallId: z.ZodOptional<z.ZodString>;
   toolName: z.ZodString;
@@ -21,6 +23,8 @@ type PendingConfirmationSchema = z.ZodObject<{
 }>;
 
 export const PendingConfirmationSchema: PendingConfirmationSchema = z.object({
+  playbookStep: z.string().optional(),
+  playbookLabel: z.string().optional(),
   id: z.string(),
   toolCallId: z.string().optional(),
   toolName: z.string(),
@@ -53,6 +57,7 @@ export type ToolApprovalCardState = z.output<
 >;
 
 type ToolApprovalCardSchema = z.ZodObject<{
+  playbookLabel: z.ZodOptional<z.ZodString>;
   kind: z.ZodLiteral<"tool-approval">;
   id: z.ZodString;
   toolCallId: z.ZodOptional<z.ZodString>;
@@ -67,6 +72,7 @@ type ToolApprovalCardSchema = z.ZodObject<{
 }>;
 
 export const ToolApprovalCardSchema: ToolApprovalCardSchema = z.object({
+  playbookLabel: z.string().optional(),
   kind: z.literal("tool-approval"),
   id: z.string(),
   toolCallId: z.string().optional(),
@@ -346,6 +352,7 @@ type AgentResponseUsageSchema = z.ZodObject<{
 
 type AgentResponseSchema = z.ZodObject<{
   text: z.ZodString;
+  confirmationFollowUp: z.ZodOptional<z.ZodString>;
   error: z.ZodOptional<z.ZodString>;
   toolResults: z.ZodOptional<z.ZodArray<ToolResultDataSchema>>;
   cards: z.ZodOptional<z.ZodArray<StructuredChatCardSchema>>;
@@ -367,6 +374,8 @@ export type AskedBefore = z.output<typeof askedBeforeSchema>;
 
 export const AgentResponseSchema: AgentResponseSchema = z.object({
   text: z.string(),
+  /** Already included in text. Keep it when a native card replaces the receipt. */
+  confirmationFollowUp: z.string().optional(),
   // Explicit failure metadata; transports must not infer failure from prose.
   error: z.string().optional(),
   toolResults: z.array(ToolResultDataSchema).optional(),

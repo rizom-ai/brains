@@ -1,3 +1,4 @@
+import { httpUrlSchema } from "@brains/utils/http-url";
 import {
   formatEntryAddress,
   parseEntryAddress,
@@ -96,9 +97,13 @@ export function linkedAddresses(markdown: string): string[] {
   return [...new Set(addresses)];
 }
 
-/** The page a link shows: the last one given, even by a brain now silent. */
+/**
+ * The page a link shows: the last one given, even by a brain now silent.
+ * Only a web page: one kept from before brains' answers were checked is none.
+ */
 function pageOf(link: EntryLink | null): string | undefined {
-  return link?.status === "not-found" ? undefined : link?.url;
+  if (link?.status === "not-found") return undefined;
+  return httpUrlSchema.safeParse(link?.url).data;
 }
 
 /**
@@ -332,8 +337,9 @@ export async function resolveForFollowing(
     return { status: "copy", ...copy, path: `${address}.md` };
   }
   const before = await deps.store.get(address);
-  if (before?.status === "found" && before.url !== undefined) {
-    return { status: "found", title: before.title ?? address, url: before.url };
+  const page = pageOf(before);
+  if (before?.status === "found" && page !== undefined) {
+    return { status: "found", title: before.title ?? address, url: page };
   }
   // What a brain shares with this one is for those here who see what is shared.
   const sharedToo = asker.readable && asker.level !== "public";
@@ -348,11 +354,11 @@ export async function resolveForFollowing(
     return { status: "shared", title: answer.title, text: answer.text };
   }
   if (answer.status !== "unreachable") return { status: "not-found" };
-  return before?.url !== undefined
+  return page !== undefined
     ? {
         status: "found",
-        title: before.title ?? address,
-        url: before.url,
+        title: before?.title ?? address,
+        url: page,
         stale: true,
       }
     : { status: "not-answering" };

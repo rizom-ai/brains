@@ -6,6 +6,7 @@ export interface StudioChatDraft {
   readonly uploads: ChatUploadResponse[];
 }
 export interface StudioChatNavigationState {
+  readonly dirtyCanvas?: boolean;
   readonly hasDraft: boolean;
   readonly busy: boolean;
 }

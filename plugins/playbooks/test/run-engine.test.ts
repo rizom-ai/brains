@@ -136,7 +136,17 @@ Your original is saved.`);
       });
       expect((await store.findById(run.id))?.currentState).toBe("capture");
       await engine.recordEntityEventEvidence("created", item);
-      expect((await store.findById(run.id))?.currentState).toBe("transform");
+      await engine.recordEntityEventEvidence("created", {
+        conversationId,
+        entityType: "note",
+        entityId: "garden",
+      });
+      const waiting = await store.findById(run.id);
+      if (!waiting) throw new Error("Missing run");
+      expect(waiting.currentState).toBe("transform");
+      expect((await engine.transitionRun(waiting, guide, "NEXT")).success).toBe(
+        false,
+      );
       expect(goalCheckCalls).toHaveLength(0);
       const timestamp = new Date().toISOString();
       await engine.recordAssistantReplyEvidence("conversation-service", {

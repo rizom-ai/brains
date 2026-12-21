@@ -247,7 +247,9 @@ export class TestRunner implements ITestRunner {
                 conversationId,
                 turn.confirmPendingAction,
                 approvalId,
-                turnContext,
+                turn.forPlaybook
+                  ? { ...turnContext, forPlaybook: true }
+                  : turnContext,
               )
             : Promise.resolve(
                 unresolvedApprovalResponse(i, pendingApprovalIds),

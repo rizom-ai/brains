@@ -350,7 +350,7 @@ export function createAgentDiscoveryPackages(
           SKILL_DERIVATION_TEMPLATE_NAME,
           skillDerivationTemplate,
         );
-        registerSkillsDashboardWidget(runtime, context);
+        registerSkillsDashboardWidget(runtime);
         registerSkillEvalHandlers(runtime, context);
         return {};
       },

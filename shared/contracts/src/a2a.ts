@@ -3,6 +3,7 @@ import { actorRefSchema } from "./actor-ref";
 import { SourceCitationSchema } from "./agent-response";
 import { defineBusContract, type BusContract } from "./bus-contract";
 import { defineChannel, type Channel } from "./channel";
+import { httpUrlSchema } from "@brains/utils/http-url";
 
 type A2APeerAnswerSchema = z.ZodObject<{
   state: z.ZodString;
@@ -595,7 +596,7 @@ export const resolvedEntrySchema: ResolvedEntrySchema = z.object({
   entityType: z.string().min(1),
   id: z.string().min(1),
   title: z.string(),
-  url: z.url(),
+  url: httpUrlSchema,
   summary: z.string().optional(),
   publishedAt: z.string().optional(),
 });
@@ -876,7 +877,7 @@ type EntryLinkResolveResponseSchema = z.ZodDiscriminatedUnion<
     z.ZodObject<{
       status: z.ZodLiteral<"found">;
       title: z.ZodString;
-      url: z.ZodString;
+      url: z.ZodURL;
       stale: z.ZodOptional<z.ZodBoolean>;
     }>,
     z.ZodObject<{
@@ -930,7 +931,7 @@ export const entryLinkResolveContract: BusContract<
     z.object({
       status: z.literal("found"),
       title: z.string(),
-      url: z.string(),
+      url: httpUrlSchema,
       stale: z.boolean().optional(),
     }),
     z.object({

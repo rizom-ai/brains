@@ -8,7 +8,6 @@ import {
   dashboardWidgetRegisterContract,
   dashboardWidgetUnregisterContract,
   type DashboardWidgetProviderContext,
-  type EntityCount,
   type WebRouteDefinition,
 } from "@brains/plugins";
 import type {
@@ -187,14 +186,30 @@ describe("DashboardPlugin", () => {
       await themed.reset();
     });
 
-    it("builds anonymous card holdings from public scope only", async () => {
-      const requestedScopes: string[] = [];
-      harness.getEntityService().getEntityCounts = async (
-        scope,
-      ): Promise<EntityCount[]> => {
-        requestedScopes.push(typeof scope === "string" ? scope : "internal");
-        return [{ entityType: "public-note", count: 2 }];
-      };
+    it("builds anonymous card holdings from published public records only", async () => {
+      harness
+        .getEntityRegistry()
+        .registerEntityType(
+          "public-note",
+          baseEntitySchema,
+          createTestEntityAdapter("public-note"),
+        );
+      for (const [id, status, visibility] of [
+        ["published", "published", "public"],
+        ["statusless", undefined, "public"],
+        ["draft", "draft", "public"],
+        ["private", "published", "restricted"],
+      ] as const) {
+        await harness.getEntityService().createEntity({
+          entity: {
+            id,
+            entityType: "public-note",
+            content: id,
+            metadata: status ? { status } : {},
+            visibility,
+          },
+        });
+      }
 
       const response = await plugin
         .getWebRoutes()[0]
@@ -202,7 +217,8 @@ describe("DashboardPlugin", () => {
       const html = await response?.text();
 
       expect(response?.status).toBe(200);
-      expect(requestedScopes).toEqual(["public"]);
+      // The published and the statusless note; never the draft or the private one.
+      expect(html).toContain("2 public");
       expect(html).toContain("Public notes");
       expect(html).toContain("What I hold");
     });
