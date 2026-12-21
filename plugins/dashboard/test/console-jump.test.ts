@@ -137,7 +137,7 @@ describe("buildConsoleJumpGroups", () => {
     expect(groups.find((g) => g.id === "entities")).toBeUndefined();
   });
 
-  it("lists exactly the public card tabs with anchors and query filtering", () => {
+  it("lists the public sections with anchors and query filtering", () => {
     const groups = buildConsoleJumpGroups({
       query: "",
       dashboardPath: "/",
@@ -146,11 +146,12 @@ describe("buildConsoleJumpGroups", () => {
       destinations: [],
     });
 
-    const tabs = groups.find((group) => group.id === "tabs");
-    expect(tabs?.items.map((item) => item.href)).toEqual([
+    const sections = groups.find((group) => group.id === "sections");
+    expect(sections?.items.map((item) => item.href)).toEqual([
       "/#overview",
       "/#knowledge",
       "/#network",
+      "/#connect",
       "/#system",
     ]);
 
@@ -163,7 +164,7 @@ describe("buildConsoleJumpGroups", () => {
     });
     expect(
       filtered
-        .find((group) => group.id === "tabs")
+        .find((group) => group.id === "sections")
         ?.items.map((item) => item.href),
     ).toEqual(["/dashboard#network"]);
 
@@ -176,7 +177,7 @@ describe("buildConsoleJumpGroups", () => {
     });
     expect(
       system
-        .find((group) => group.id === "tabs")
+        .find((group) => group.id === "sections")
         ?.items.map((item) => item.href),
     ).toEqual(["/dashboard#system"]);
   });

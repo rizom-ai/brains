@@ -72,7 +72,7 @@ Exact steps: [Interface setup](/docs/interface-setup).
 
 ## See the shape of it
 
-The brain extracts topics from your notes as they come in. The public dashboard at your brain's address shows them on its **Knowledge** tab: a map of your topics, with the largest clusters listed, so you can see what your material clusters around and where it is thin. Signed in, the address opens Studio; choose **View public dashboard** from the account menu to see the dashboard.
+The brain extracts topics from your notes as they come in. The public dashboard at your brain's address shows them in **Knowledge**: a map of your topics, with the largest clusters listed, so you can see what your material clusters around and where it is thin. Signed in, the address opens Studio; choose **View public dashboard** from the account menu to see the dashboard.
 
 Topics come from public notes, which is how notes start, and from links once you set them to published in Studio. The dashboard shows only public material, and anyone with the address can open it.
 

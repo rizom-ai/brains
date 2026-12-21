@@ -1,4 +1,7 @@
-import { askedBeforeContract } from "@brains/contracts";
+import {
+  askedBeforeContract,
+  publishedQuestionsContract,
+} from "@brains/contracts";
 import { automationPolicySchema } from "@brains/contracts/owner-capability";
 import {
   defineServicePlugin,
@@ -18,7 +21,7 @@ import {
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { faq } from "./faq-entity";
-import { faqDataSource } from "./datasources/faq-datasource";
+import { faqDataSource, fetchFaqSection } from "./datasources/faq-datasource";
 import {
   faqCaptureJob,
   type FaqCaptureDeps,
@@ -189,6 +192,17 @@ const faqService: ServicePackageDefinition<typeof faqConfigSchema> =
           runtime.template(name, template);
         }
         runtime.dataSource(faqDataSource);
+        if (!runtime.executionOnly) {
+          runtime.answer(publishedQuestionsContract, () =>
+            fetchFaqSection(
+              { query: { limit: 12 } },
+              {
+                entityService: runtime.entityReads,
+                publishedOnly: true,
+              },
+            ),
+          );
+        }
         registerFaqEvalHandlers({
           context: runtime,
           sameQuestionDistance: config.sameQuestionDistance,

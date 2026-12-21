@@ -117,7 +117,7 @@ describe("DashboardPlugin", () => {
       const html = await response?.text();
       expect(html).toContain("Test Owner");
       expect(html).toContain("What I hold");
-      expect(html).toContain("What is this");
+      expect(html).toContain("Public brain");
       expect(html).toContain("dashboard:dashboard");
       expect(html).not.toContain("data-studio-frame");
       expect(html).toMatch(
@@ -295,11 +295,12 @@ describe("DashboardPlugin", () => {
 
       expect(response?.status).toBe(200);
       const data = consoleJumpResponseSchema.parse(await response?.json());
-      const tabs = data.groups.find((group) => group.id === "tabs");
-      expect(tabs?.items.map((item) => item.href)).toEqual([
+      const sections = data.groups.find((group) => group.id === "sections");
+      expect(sections?.items.map((item) => item.href)).toEqual([
         "/dashboard#overview",
         "/dashboard#knowledge",
         "/dashboard#network",
+        "/dashboard#connect",
         "/dashboard#system",
       ]);
       expect(asked).toEqual([{ permissionLevel: "admin" }]);
@@ -462,7 +463,7 @@ describe("DashboardPlugin", () => {
       ]);
     });
 
-    it("should degrade to tab doors alone when search fails", async () => {
+    it("should still offer section links when search fails", async () => {
       const authPlugin = authServicePlugin({
         storageDir: await createTempDir("dashboard-jump-degrade-"),
       });
@@ -481,7 +482,7 @@ describe("DashboardPlugin", () => {
       const route = plugin
         .getWebRoutes()
         .find((r) => r.path === "/api/console/jump");
-      // "net" matches the Network tab and is long enough to trigger the
+      // "net" matches the Network section and is long enough to trigger the
       // (failing) entity search — the response degrades, never errors.
       const response = await route?.handler(
         new Request("http://brain/api/console/jump?q=net", {
@@ -494,7 +495,9 @@ describe("DashboardPlugin", () => {
       expect(data.groups.find((group) => group.id === "entities")).toBe(
         undefined,
       );
-      expect(data.groups.find((group) => group.id === "tabs")).toBeDefined();
+      expect(
+        data.groups.find((group) => group.id === "sections"),
+      ).toBeDefined();
     });
 
     it("should hide restricted endpoints and interactions from public visitors", async () => {
@@ -639,7 +642,7 @@ describe("DashboardPlugin", () => {
       expect(previewHtml).not.toContain("Public member");
     });
 
-    it("should remove a tab when all widgets in that group are hidden", async () => {
+    it("keeps hidden widget groups out of public navigation", async () => {
       await harness.sendMessage(dashboardWidgetRegisterContract.name, {
         id: "pipeline",
         pluginId: "content-pipeline",
@@ -699,7 +702,7 @@ describe("DashboardPlugin", () => {
       expect(html).not.toContain("private console widget is hidden");
     });
 
-    it("keeps private operator diagnostics out of the public System tab", async () => {
+    it("keeps private operator diagnostics out of public System status", async () => {
       let syncStatusCalls = 0;
       harness.subscribe(directorySyncStatusContract.name, async () => {
         syncStatusCalls += 1;
@@ -771,8 +774,8 @@ describe("DashboardPlugin", () => {
       const on = await page();
       expect(on).toContain('class="public-header-ask ');
       expect(on).toContain('href="/ask"');
-      // The Dashboard's own Ask tab stays off; only the header door opens.
-      expect(on).not.toContain('data-dashboard-tab-link="ask"');
+      // The invitation links out without embedding a guest session.
+      expect(on).not.toContain("data-guest-dashboard");
 
       askDoor("disabled");
       const off = await page();

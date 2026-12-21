@@ -1,4 +1,7 @@
-export const DASHBOARD_UI_SCRIPT = `(function () {
+import { EXPLORER_SCRIPT } from "./explorer-script";
+
+export const DASHBOARD_UI_SCRIPT: string = `${EXPLORER_SCRIPT}
+(function () {
   function ownedBy(root, selector, rootSelector) {
     return Array.prototype.slice.call(root.querySelectorAll(selector)).filter(function (node) {
       return node.closest(rootSelector) === root;
@@ -111,6 +114,10 @@ export const DASHBOARD_UI_SCRIPT = `(function () {
       if (!text.hasAttribute("data-map-text-x"))
         text.setAttribute("data-map-text-x", text.getAttribute("x") || "0");
       text.setAttribute("x", text.getAttribute("data-map-text-x"));
+      if (text.hasAttribute('data-knowledge-label')) {
+        if (!text.hasAttribute('data-map-text-y')) text.setAttribute('data-map-text-y', text.getAttribute('y'));
+        text.setAttribute('y', text.getAttribute('data-map-text-y'));
+      }
     });
     runs.forEach(function (run) {
       var scale = drawnScale(run);
@@ -120,6 +127,13 @@ export const DASHBOARD_UI_SCRIPT = `(function () {
         run.style.setProperty("font-size", (MAP_TEXT_FLOOR * 1.001) / scale + "px");
     });
     var placed = overlayBoxes(svg);
+    // Labels must never cover a selectable topic, especially on a phone.
+    var pins = new Map();
+    svg.querySelectorAll('.knowledge-zone-ring').forEach(function (ring) {
+      var box = ring.getBoundingClientRect();
+      pins.set(ring.parentElement, box);
+      placed.push(box);
+    });
     texts.forEach(function (text) {
       // Labels a dense map reveals only on hover or focus claim no space.
       if (text.checkVisibility && !text.checkVisibility({ opacityProperty: true })) return;
@@ -138,8 +152,27 @@ export const DASHBOARD_UI_SCRIPT = `(function () {
         );
         box = text.getBoundingClientRect();
       }
-      var fits = box.left >= bounds.left - 0.5 && box.right <= bounds.right + 0.5;
-      if (!fits || placed.some(function (other) { return boxesOverlap(box, other); })) {
+      function clear(candidate) {
+        return candidate.left >= bounds.left - 0.5 && candidate.right <= bounds.right + 0.5 &&
+          !placed.some(function (other) { return boxesOverlap(candidate, other); });
+      }
+      var pin = pins.get(text.parentElement);
+      if (pin && !clear(box)) {
+        // Try the other sides of the actual anchor before dropping its name.
+        var cx = pin.left + pin.width / 2, cy = pin.top + pin.height / 2;
+        var left = Math.max(bounds.left, Math.min(bounds.right - box.width, cx - box.width / 2));
+        var slots = [[left, pin.top - box.height - 5], [left, pin.bottom + 5],
+          [pin.left - box.width - 5, cy - box.height / 2], [pin.right + 5, cy - box.height / 2]];
+        for (var slot of slots) {
+          var candidate = new DOMRect(slot[0], slot[1], box.width, box.height);
+          if (candidate.top < matrix.f + 4 || candidate.bottom > matrix.f + view.height * matrix.d - 4 || !clear(candidate)) continue;
+          text.setAttribute('x', parseFloat(text.getAttribute('x')) + (candidate.left - box.left) / matrix.a);
+          text.setAttribute('y', parseFloat(text.getAttribute('y')) + (candidate.top - box.top) / matrix.d);
+          box = text.getBoundingClientRect();
+          break;
+        }
+      }
+      if (!clear(box)) {
         text.style.setProperty("display", "none");
         return;
       }
@@ -148,7 +181,7 @@ export const DASHBOARD_UI_SCRIPT = `(function () {
   }
 
   function floorMaps(root) {
-    root.querySelectorAll("svg[viewBox]").forEach(floorMapText);
+    root.querySelectorAll("svg[viewBox]:has(text)").forEach(floorMapText);
   }
 
   function setupTabs(root) {
@@ -426,7 +459,14 @@ export const DASHBOARD_UI_SCRIPT = `(function () {
     if (!controls.length || !zones.length) return;
     var fallback = controls[0].getAttribute("data-knowledge-zone-ref") || "";
 
+    var members = root.querySelectorAll('[data-member-of]');
+    var current;
     function activate(id) {
+      if (current === id) return;
+      current = id;
+      members.forEach(function (point) {
+        point.toggleAttribute('data-in-topic', point.getAttribute('data-member-of') === id);
+      });
       controls.forEach(function (control) {
         var active = control.getAttribute("data-knowledge-zone-ref") === id;
         control.setAttribute("aria-pressed", active ? "true" : "false");
@@ -439,25 +479,47 @@ export const DASHBOARD_UI_SCRIPT = `(function () {
       });
     }
 
-    function controlFrom(event) {
+    function topicFrom(event) {
       var target = event.target;
-      var control = target && target.closest
-        ? target.closest("[data-knowledge-zone-ref]")
-        : null;
-      return control && control.closest("[data-knowledge-atlas]") === root
-        ? control
-        : null;
+      var control = target && target.closest && target.closest('[data-knowledge-zone-ref], [data-knowledge-zone]');
+      if (!control || control.closest('[data-knowledge-atlas]') !== root) return;
+      return control.getAttribute('data-knowledge-zone-ref') || control.getAttribute('data-knowledge-zone');
     }
 
-    root.addEventListener("pointerover", function (event) {
-      var control = controlFrom(event);
-      var id = control && control.getAttribute("data-knowledge-zone-ref");
-      if (id) activate(id);
+    // Some zones have neither a label nor a place in the short map index.
+    // Keep the full name and a way back to the selected reading above the map.
+    var selectedTopic = document.querySelector('[data-selected-topic]');
+    var readings = new Map();
+    function select(id) {
+      if (!id) return;
+      fallback = id;
+      activate(id);
+      var reading = readings.get(id);
+      if (selectedTopic && reading) {
+        selectedTopic.textContent = '← ' + reading.querySelector('h2').textContent;
+        selectedTopic.href = '#' + reading.id;
+        selectedTopic.hidden = false;
+      }
+      if (selectedTopic && !reading) selectedTopic.hidden = true;
+    }
+    document.querySelectorAll("[data-topic-link]").forEach(function (link) {
+      var id = link.getAttribute("data-topic-link");
+      var reading = link.closest('.brain-reading');
+      if (reading) readings.set(id, reading);
+      link.addEventListener("click", function () {
+        select(id);
+      });
+    });
+    root.addEventListener("click", function (event) {
+      select(topicFrom(event));
+    });
+    // A fragment jump can move the index under a stationary pointer. Only
+    // preview when the visitor moves across it, not when the page scrolls.
+    root.addEventListener("pointermove", function (event) {
+      activate(topicFrom(event) || fallback);
     });
     root.addEventListener("focusin", function (event) {
-      var control = controlFrom(event);
-      var id = control && control.getAttribute("data-knowledge-zone-ref");
-      if (id) activate(id);
+      activate(topicFrom(event) || fallback);
     });
     root.addEventListener("pointerleave", function () {
       activate(fallback);
@@ -469,11 +531,8 @@ export const DASHBOARD_UI_SCRIPT = `(function () {
     activate(fallback);
   }
 
-  var tabRoots = Array.prototype.slice.call(document.querySelectorAll("[data-ui-tabs]"));
-  if (tabRoots.length) {
-    document.documentElement.classList.add("dashboard-tabs-ready");
-    tabRoots.forEach(setupTabs);
-  }
+  // The public page uses native section links. Widgets may still own tab sets.
+  document.querySelectorAll("[data-ui-tabs]").forEach(setupTabs);
 
   var filterRoots = Array.prototype.slice.call(document.querySelectorAll("[data-ui-filter]"));
   filterRoots.forEach(setupFilter);

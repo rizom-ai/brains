@@ -1,0 +1,269 @@
+.ask-network {
+  display: grid;
+  grid-template-columns: minmax(240px, 31%) minmax(0, 1fr);
+  gap: 4%;
+  align-items: center;
+  color: var(--color-text);
+  font: 18px/1.42 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.ask-network .net-copy h3,
+.ask-network .net-reading strong {
+  font: 600 clamp(24px, 2.3vw, 32px)/1.12 var(--font-display);
+  letter-spacing: -0.035em;
+}
+.ask-network p {
+  margin-top: 14px;
+  color: var(--color-text-muted);
+}
+.ask-network .net-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  font: 14px var(--font-body);
+  margin: 22px 0;
+}
+.net-key span {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+}
+.ask-network .net-reading {
+  border-top: 1px solid var(--color-border);
+  padding-top: 24px;
+  min-height: 178px;
+}
+.ask-network .net-reading strong {
+  font-size: 24px;
+}
+.ask-network .net-reading p {
+  font-size: 16px;
+  margin: 8px 0;
+}
+.ask-network .net-reading a:not([hidden]) {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--color-accent-text);
+  text-decoration: none;
+}
+.ask-network .net-art {
+  width: min(96%, 730px);
+  margin-inline: auto;
+  position: relative;
+  aspect-ratio: 720/630;
+  isolation: isolate;
+}
+.ask-network .net-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.ask-network .net-habitat {
+  stroke-width: 0.12;
+  stroke: var(--color-text-muted);
+  opacity: 0.38;
+}
+.ask-network .net-habitat circle {
+  fill: var(--color-accent);
+  stroke: none;
+}
+.ask-network .net-dust {
+  stroke: var(--color-accent);
+  stroke-width: 0.22;
+}
+.ask-network .net-reply {
+  stroke: var(--color-accent);
+}
+.ask-network .net-strands {
+  stroke-width: 0.1;
+  opacity: 0.38;
+}
+.ask-network .net-roots {
+  stroke-width: 0.07;
+  opacity: 0.4;
+}
+.ask-network .net-spores {
+  stroke-width: 0.27;
+  opacity: 0.8;
+}
+.ask-network .net-thread {
+  stroke-width: 0.15;
+  opacity: 0.82;
+}
+.ask-network .net-reply[data-status="discovered"] .net-thread {
+  stroke-dasharray: 0.035 0.04;
+}
+.ask-network .net-origin {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: max(8%, 30px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-bg) var(--brand-mark) center/68% no-repeat;
+}
+.ask-network .net-mark {
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  background: none;
+  color: inherit;
+  border: none;
+  cursor: pointer;
+  width: 42px;
+  height: 42px;
+}
+.ask-network i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  background: var(--color-bg);
+  box-shadow: 0 0 0 3px var(--color-bg);
+  position: relative;
+}
+.ask-network i::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: inherit;
+  background: currentColor;
+}
+.ask-network [data-kind="team"] i {
+  border-radius: 2px;
+}
+.ask-network [data-kind="organization"] i {
+  border-radius: 1px;
+  rotate: 45deg;
+}
+.ask-network [data-status="discovered"] i::before {
+  display: none;
+}
+.ask-network .net-name {
+  position: absolute;
+  top: 80%;
+  width: max-content;
+  max-width: min(24vw, 230px);
+  padding: 2px 4px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font: 500 clamp(12px, 1vw, 15px)/1.2 var(--font-label);
+  background: var(--color-bg);
+}
+.ask-network .inspecting .net-reply:not(.is-hot) {
+  opacity: 0.16;
+}
+.ask-network .inspecting .net-mark:not(.is-hot) {
+  color: var(--color-text-muted);
+}
+.ask-network .net-reply.is-hot {
+  stroke: var(--color-secondary);
+}
+.ask-network .net-mark.is-hot {
+  color: var(--color-secondary);
+  z-index: 1;
+}
+.ask-network .net-mark.is-hot i {
+  outline: 1px solid;
+  outline-offset: 3px;
+}
+.ask-network .net-mark:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ask-network .net-reply {
+    transition:
+      opacity 0.22s,
+      stroke 0.22s;
+  }
+  .ask-network .is-hot .net-thread {
+    animation: net-trace 0.55s ease-out;
+  }
+  @keyframes net-trace {
+    from {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 0;
+    }
+  }
+}
+@media (max-width: 900px) {
+  .ask-network {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    font-size: 16px;
+  }
+  .ask-network .net-art {
+    grid-row: 1;
+    width: 100%;
+    max-width: 640px;
+    aspect-ratio: 1;
+  }
+  .ask-network .net-reading {
+    min-height: 0;
+  }
+  .ask-network .net-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 28px;
+  }
+  .ask-network .net-copy > * {
+    grid-column: 1;
+    margin-block: 0;
+  }
+  .ask-network .net-copy .net-reading {
+    grid-column: 2;
+    grid-row: 1/5;
+    border: 0;
+    padding: 0;
+  }
+}
+@media (max-width: 590px) {
+  .ask-network .net-copy {
+    display: block;
+  }
+  .ask-network .net-copy > * + * {
+    margin-top: 14px;
+  }
+  .ask-network .net-copy .net-reading {
+    border-top: 1px solid var(--color-border);
+    padding-top: 16px;
+  }
+  .ask-network .net-mark {
+    width: 30px;
+    height: 30px;
+  }
+  .ask-network .net-name {
+    font-size: 11px;
+    max-width: 28vw;
+  }
+}
+@media (scripting: none) {
+  .ask-network [data-align="start"] {
+    left: 0;
+  }
+  .ask-network [data-align="end"] {
+    right: 0;
+  }
+  .ask-network .net-reading {
+    display: none;
+  }
+  .ask-network .net-mark {
+    pointer-events: none;
+  }
+}

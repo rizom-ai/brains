@@ -1,0 +1,200 @@
+/* The public maps share the ground of the portrait. */
+.brain-chapters [data-card-map] {
+  border-top: 1px solid var(--color-border);
+  padding-block: 36px 18px;
+}
+.public-atlas {
+  display: grid;
+  grid-template-columns: minmax(260px, 29%) minmax(0, 1fr);
+  gap: 5%;
+  align-items: center;
+  font: 16px/1.4 var(--font-body);
+  color: var(--color-text);
+}
+.public-atlas > :only-child {
+  grid-column: 1/-1;
+}
+.atlas-copy,
+.atlas-sheet {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.atlas-stats {
+  display: flex;
+  gap: 30px;
+  margin: 0 0 20px;
+}
+.atlas-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 3em;
+}
+.atlas-stats dd {
+  font: 600 30px/1.1 var(--font-display);
+  margin: 0;
+}
+.atlas-stats dt,
+.atlas-topics p {
+  font: 16px/1.35 var(--font-body);
+  color: var(--color-text-muted);
+}
+.atlas-topics p {
+  font-size: 15px;
+  margin: 14px 0 0;
+}
+.atlas-topics a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  color: var(--color-accent-text);
+  text-underline-offset: 4px;
+}
+.atlas-topics ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.atlas-topics li {
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+}
+.atlas-topics button {
+  padding: 8px 6px;
+  min-height: 44px;
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.atlas-topics button:is([aria-pressed="true"], :hover, :focus-visible) {
+  background: color-mix(in srgb, var(--color-secondary) 8%, transparent);
+  color: var(--color-secondary);
+}
+.atlas-topics button:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 1px;
+}
+.atlas-topics button strong {
+  font: 500 17px/1.25 var(--font-body);
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.atlas-topics button span {
+  font: 12px var(--font-label);
+  color: var(--color-text-muted);
+}
+.atlas-key {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  gap: 10px 18px;
+}
+.atlas-sheet svg[role="img"] {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.atlas-terrain {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-linejoin: round;
+  pointer-events: none;
+  mask-image:
+    linear-gradient(90deg, transparent, black 9%, black 93%, transparent),
+    linear-gradient(transparent, black 8%, black 92%, transparent);
+  mask-composite: intersect;
+}
+[data-climate="instrument"] .atlas-terrain {
+  stroke: var(--color-accent);
+}
+.public-atlas [data-knowledge-zone] {
+  cursor: pointer;
+}
+.public-atlas [data-knowledge-label] {
+  font: italic 16px/1.15 var(--font-display);
+  fill: var(--color-text);
+  paint-order: stroke;
+  stroke: var(--color-bg);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.public-atlas path[data-map-mark="zone"] {
+  stroke-width: 1.5;
+  fill: var(--color-bg);
+  stroke: var(--color-text);
+}
+.public-atlas circle[data-map-mark="zone"] {
+  fill: var(--color-text);
+}
+.public-atlas [data-map-active="true"] :is(text, circle) {
+  fill: var(--color-secondary);
+}
+.public-atlas [data-map-active="true"] path[data-map-mark="zone"] {
+  stroke: var(--color-secondary);
+  stroke-width: 3;
+}
+.public-atlas [data-in-topic] {
+  filter: drop-shadow(0 0 3px var(--color-secondary));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-terrain path {
+    animation: atlas-drift 34s steps(170) infinite alternate;
+  }
+  @keyframes atlas-drift {
+    from {
+      transform: translate(-0.32px, 0.26px);
+    }
+    to {
+      transform: translate(0.32px, -0.26px);
+    }
+  }
+}
+@media (max-width: 900px) {
+  .public-atlas {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  .atlas-sheet {
+    grid-row: 1;
+  }
+  .atlas-topics ol {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 20px;
+  }
+  .atlas-topics button strong {
+    font-size: 16px;
+  }
+}
+@media (max-width: 560px) {
+  .atlas-topics ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .atlas-key {
+    margin-inline: auto;
+    max-width: 270px;
+    gap: 6px 18px;
+  }
+  .atlas-stats {
+    margin-bottom: 12px;
+  }
+  .atlas-sheet svg[role="img"] [data-map-mark] {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(1.5);
+  }
+}
+@media (scripting: none) {
+  .atlas-topics [data-map-index-note] {
+    display: none;
+  }
+}

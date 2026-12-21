@@ -1,27 +1,15 @@
-/** Web Chat owns this mount; the dashboard owns selection and surrounding chrome. */
+/** Web Chat owns this mount; the dashboard owns the disclosure. */
 import { mountGuestBox } from "./guest-box";
 import "./guest-dashboard.css";
 
 const root = document.querySelector<HTMLElement>("[data-guest-dashboard]");
-const tab = document.getElementById("dashboard-tab-ask");
-if (root && tab) {
-  let mounted = false;
-  const observer = new MutationObserver(mountWhenSelected);
-  function mountWhenSelected(): void {
-    if (
-      !root ||
-      !tab ||
-      mounted ||
-      tab.getAttribute("aria-selected") !== "true"
-    )
-      return;
-    mounted = true;
-    observer.disconnect();
+const invitation = root?.closest("details");
+if (root && invitation) {
+  const mountWhenOpen = (): void => {
+    if (!invitation.open) return;
+    invitation.removeEventListener("toggle", mountWhenOpen);
     mountGuestBox(root);
-  }
-  observer.observe(tab, {
-    attributes: true,
-    attributeFilter: ["aria-selected"],
-  });
-  mountWhenSelected();
+  };
+  invitation.addEventListener("toggle", mountWhenOpen);
+  mountWhenOpen();
 }

@@ -2,7 +2,6 @@
 import type { JSX } from "react";
 import {
   OperatorSection,
-  OperatorSectionHeading,
   OperatorPanel,
   OperatorMapFrame,
   OperatorMapGraphic,
@@ -118,22 +117,13 @@ export function ProximityMapPanel({
   return (
     <OperatorSection
       id="network"
-      className="dashboard-tab-panel card-map-panel"
-      data-dashboard-tab-panel
       data-card-map="network"
-      data-ui-panel="network"
-      role="tabpanel"
-      aria-labelledby="dashboard-tab-network"
+      aria-labelledby="network-heading"
     >
-      <OperatorSectionHeading>Network</OperatorSectionHeading>
-      <OperatorPanel
-        className="card map-card"
-        heading="Connected agents"
-        source="public directory · closer means more alike"
-        inset="tight"
-      >
-        <RegisteredVisualization data={widgetSourceData(widget.data)} />
-      </OperatorPanel>
+      <h2 className="brain-heading" id="network-heading">
+        Network
+      </h2>
+      <RegisteredVisualization data={widgetSourceData(widget.data)} />
     </OperatorSection>
   );
 }
@@ -151,14 +141,12 @@ function DeclarativeProximityMapPanel({
   return (
     <OperatorSection
       id="network"
-      className="dashboard-tab-panel card-map-panel"
-      data-dashboard-tab-panel
       data-card-map="network"
-      data-ui-panel="network"
-      role="tabpanel"
-      aria-labelledby="dashboard-tab-network"
+      aria-labelledby="network-heading"
     >
-      <OperatorSectionHeading>Network</OperatorSectionHeading>
+      <h2 className="brain-heading" id="network-heading">
+        Network
+      </h2>
       <OperatorPanel
         className="card map-card"
         heading="Connected agents"
