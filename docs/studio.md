@@ -249,17 +249,17 @@ Visitors use `/ask` or a site's Ask box. **Setting a budget in Brain → Spendin
 
 ## <a name="the-public-dashboard"></a>The public dashboard
 
-The public Dashboard uses your website’s colors and fonts across Canopy, Threads and both maps. Without a site theme, it uses Rizom’s design. Studio always uses Rizom’s design.
+The public Dashboard uses your website’s colors and fonts across the overview, readings and both maps. Without a site theme, it uses Rizom’s design. Studio always uses Rizom’s design.
 
 On a brain with a Dashboard, admins can open **Brain → Appearance** to preview its content. Write an introduction of up to 280 characters and optionally choose a logo or avatar and cover from public Library images. A blank introduction uses the profile description. The name still comes from the profile. Covers crop to fit, so keep important details near the centre.
 
-Under **Featured on Canopy**, choose a published work, published answer, topic, skill or connected Brain to feature, or leave the selection on **Automatic**. The picker only offers records available to visitors. If a selection stops being public, the dashboard falls back to an available record.
+Under **Featured on the overview**, choose a published work, published answer, topic, skill or connected Brain to feature, or leave the selection on **Automatic**. The picker only offers records available to visitors. If a selection stops being public, the dashboard falls back to an available record.
 
 **Save appearance** publishes the changes to this brain’s Dashboard only. **Discard changes** restores the saved settings. Leaving with edits asks for confirmation. The preview shows your draft; **View published Dashboard** shows what visitors see. Making an image non-public removes it from the public card without changing its visibility elsewhere.
 
 The dashboard is the brain's public card, at `/` on a brain without a site and at `/dashboard` on one with the `site` bundle. It shows only public data. A signed-in person who opens it goes to Studio instead; **?view=public** shows the public card from Studio's identity menu.
 
-**Canopy** introduces the Brain through its public topics, skills, connections and publications. **Threads** shows where the same words appear across different kinds of records. Visitors can read published answers and try editing example questions without starting a conversation. When `plugins.dashboard.ask` is on and Ask is served, opening **Ask a question** starts the embedded guest chat.
+The overview introduces the Brain in its owner’s words. Visitors can open **Knowledge**, **Network** and **Skills** from the illustrated branches or the menu when those records are available. In **Knowledge**, **Follow a word** shows matching excerpts from different kinds of public records. **About & connect** includes contact routes and system status. Visitors can read published answers and edit example questions without starting a conversation. When `plugins.dashboard.ask` is on and Ask is served, opening **Ask** starts the embedded guest chat.
 
 In **Knowledge**, choose a topic to highlight its entries on the terrain map. **Network** shows nearby Brains and distinguishes pending review from approved connections. The list below the map also identifies sightings through peers. **Connect** lists ways to get in touch. **System** opens to show public health and runtime details.
 

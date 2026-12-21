@@ -14,5 +14,5 @@ bundles: [chat, web]
 docs: [docs/studio]
 maturity: Shipped
 note: Off by default. The task center, memory review and draft playbooks are only in signed-in Studio Chat.
-checkedAt: 0.2.0-alpha.1129 # Guest answers retain peer credits and omit agent RPC links without changing public Ask policy.
+checkedAt: 0.2.0-alpha.1130 # Guest answers retain peer credits and omit agent RPC links. Only opening Ask, not browsing or editing examples, starts admission.
 ---
