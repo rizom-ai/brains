@@ -2,6 +2,9 @@ import * as stylex from "@stylexjs/stylex";
 
 /** The composer: the message field, sending, and the files attached to it. */
 export const chatComposerStyles: Record<
+  | "reference"
+  | "reviewJump"
+  | "composerSpace"
   | "jumpLabel"
   | "composerBar"
   | "uploadStrip"
@@ -37,6 +40,33 @@ export const chatComposerStyles: Record<
   | "upload",
   stylex.StyleXStyles
 > = stylex.create({
+  reference: {
+    display: "grid",
+    gap: 4,
+    textAlign: "start",
+    overflowWrap: "anywhere",
+    minWidth: 0,
+    ":hover": { backgroundColor: "var(--console-card-soft)" },
+  },
+  reviewJump: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+    width: "100%",
+    padding: "8px 12px",
+    minHeight: 40,
+    marginBottom: 8,
+    borderWidth: 0,
+    borderRadius: 10,
+    backgroundColor: "var(--console-accent-soft)",
+    color: "var(--console-accent-text)",
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    cursor: "pointer",
+    ":hover": { color: "var(--console-text)" },
+  },
+  composerSpace: { flex: 1 },
   jumpLabel: {
     display: {
       default: "inline",
@@ -109,7 +139,7 @@ export const chatComposerStyles: Record<
     // The whole composer shows focus, so the message field draws no second
     // ring inside it.
     boxShadow: {
-      default: "none",
+      default: "var(--console-shadow-card)",
       ":focus-within": "0 0 0 1px var(--console-accent)",
     },
     borderRadius: 12,
@@ -280,7 +310,6 @@ export const chatComposerStyles: Record<
     outline: "none",
   },
   attachButton: {
-    marginInlineEnd: "auto",
     display: "inline-flex",
     alignItems: "center",
     minHeight: {

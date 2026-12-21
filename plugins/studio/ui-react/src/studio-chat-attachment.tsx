@@ -56,6 +56,7 @@ export function StudioChatAttachment(props: {
   const previewUrl = card.attachment.previewUrl ?? card.attachment.url;
   const [failedPreview, setFailedPreview] = useState<string | null>(null);
   const [imageOpen, setImageOpen] = useState(false);
+  const [documentOpen, setDocumentOpen] = useState(false);
   const [failedFullImage, setFailedFullImage] = useState<string | null>(null);
   const previewTrigger = useRef<HTMLButtonElement>(null);
   const label = statusUnavailable
@@ -82,6 +83,17 @@ export function StudioChatAttachment(props: {
       >
         {label}
       </span>
+      {statusUnavailable && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={job.isFetching}
+          onClick={() => void job.refetch()}
+        >
+          Reconnect to task
+        </Button>
+      )}
       {card.description ? (
         <p
           className={chatClass(
@@ -92,6 +104,26 @@ export function StudioChatAttachment(props: {
           {card.description}
         </p>
       ) : null}
+      {available &&
+        card.attachment.mediaType === "application/pdf" &&
+        card.attachment.url.startsWith(
+          `${client.paths.documentAttachments}?`,
+        ) && (
+          <details
+            onToggle={(event) => setDocumentOpen(event.currentTarget.open)}
+          >
+            <summary className={chatClass("", chatLayout.disclosure)}>
+              Preview PDF
+            </summary>
+            {documentOpen && (
+              <iframe
+                title={card.title}
+                className={chatClass("", chatLayout.documentFrame)}
+                src={card.attachment.url}
+              />
+            )}
+          </details>
+        )}
       {available && card.attachment.mediaType.startsWith("image/") ? (
         failedPreview === previewUrl ? (
           <p role="status">

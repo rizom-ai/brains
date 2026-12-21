@@ -1,5 +1,14 @@
 # @brains/email
 
+## 0.2.0-alpha.1124
+
+### Patch Changes
+
+- Updated dependencies [[`bd301a3`](https://github.com/rizom-ai/brains/commit/bd301a3972aceadedcbd3199222e8019c200555b)]:
+  - @brains/contracts@0.2.0-alpha.1124
+  - @brains/sdk@0.2.0-alpha.1124
+  - @brains/utils@0.2.0-alpha.1124
+
 ## 0.2.0-alpha.1123
 
 ### Patch Changes
