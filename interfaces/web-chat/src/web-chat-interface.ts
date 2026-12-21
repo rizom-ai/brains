@@ -1258,6 +1258,7 @@ class WebChatHost {
   private async handleMessagesRequest(request: Request): Promise<Response> {
     return handleMessagesRouteRequest(request, {
       conversations: this.runtime.conversations,
+      request: (contract, input) => this.runtime.request(contract, input),
       resolveAccess: (nextRequest) =>
         this.resolveConversationAccess(nextRequest),
       interfaceType: webChatInterfaceType,

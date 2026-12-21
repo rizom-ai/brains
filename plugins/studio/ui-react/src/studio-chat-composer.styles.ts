@@ -15,6 +15,20 @@ export const chatComposerStyles: Record<
   | "noFiles"
   | "phoneSend"
   | "sendSurface"
+  | "guide"
+  | "guideRow"
+  | "guideToggle"
+  | "guideCopy"
+  | "guideLabel"
+  | "guideTitle"
+  | "guideTrack"
+  | "guideSegment"
+  | "guideActive"
+  | "guideSkipped"
+  | "guideDone"
+  | "guideList"
+  | "guideItem"
+  | "guideCurrent"
   | "composer"
   | "input"
   | "attachButton"
@@ -137,6 +151,75 @@ export const chatComposerStyles: Record<
       ":is(:disabled *)": "var(--console-text-muted)",
     },
   },
+  guide: { marginBottom: 8, paddingInline: 4, color: "var(--console-text)" },
+  guideRow: { display: "flex", gap: 4, alignItems: "center" },
+  guideToggle: {
+    flex: 1,
+    minWidth: 0,
+    display: "flex",
+    gap: 8,
+    alignItems: "center",
+    paddingBlock: 6,
+    paddingInline: 0,
+    minHeight: 44,
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    cursor: "pointer",
+    color: "inherit",
+    textAlign: "start",
+    ":focus-visible": {
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
+      outlineOffset: 2,
+    },
+  },
+  guideCopy: { minWidth: 0, display: "grid", gap: 3 },
+  guideLabel: {
+    color: "var(--console-text-muted)",
+    fontFamily: "var(--console-mono)",
+    fontSize: 11,
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  },
+  guideTitle: {
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    fontWeight: 600,
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  },
+  guideTrack: { display: "flex", gap: 4 },
+  guideSegment: {
+    height: 3,
+    flex: 1,
+    backgroundColor: "var(--console-rule)",
+    borderRadius: 2,
+  },
+  guideDone: { backgroundColor: "var(--console-text-muted)" },
+  guideSkipped: { backgroundColor: "var(--console-rule-strong)" },
+  guideActive: { backgroundColor: "var(--console-accent)" },
+  guideList: {
+    maxHeight: "24dvh",
+    overflowY: "auto",
+    margin: 0,
+    paddingBlock: 6,
+    paddingInline: 0,
+    listStyleType: "none",
+  },
+  guideItem: {
+    display: "grid",
+    gridTemplateColumns: "16px minmax(0,1fr) auto",
+    alignItems: "baseline",
+    gap: 6,
+    fontSize: 13,
+    paddingBlock: 5,
+    color: "var(--console-text-muted)",
+    overflowWrap: "anywhere",
+  },
+  guideCurrent: { color: "var(--console-accent-text)", fontWeight: 600 },
   composer: {
     flexShrink: 0,
     minWidth: 0,

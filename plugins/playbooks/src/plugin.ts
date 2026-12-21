@@ -6,6 +6,8 @@ import {
   recordFields,
   lifecycleStarterRegistrationContract,
   playbookSeedContract,
+  playbookProgressContract,
+  type PlaybookProgress,
   type AgentActionRequest,
   type AgentContextItem,
   type AgentResponse,
@@ -46,6 +48,7 @@ import {
   getState,
   getValidTransitions,
 } from "./lib/run-machine";
+import { runProgress } from "./lib/progress";
 import { buildInstructions, renderAgentContextItem } from "./lib/render";
 import {
   LifecycleStarterRegistry,
@@ -402,9 +405,26 @@ class PlaybookOperations {
     return this.handleSendEvent(input, conversationId);
   }
 
+  async progress(conversationId: string): Promise<PlaybookProgress | null> {
+    const runs = (await this.store.list()).filter(
+      (run) => run.conversationId === conversationId,
+    );
+    const active = runs.filter((run) => run.status === "active");
+    if (active.length > 1) return null;
+    const run = active[0] ?? latestRun(runs);
+    if (!run || (run.status !== "active" && run.status !== "completed"))
+      return null;
+    const book = await this.getPlaybook(run.playbookId);
+    if (book?.version !== run.playbookVersion) return null;
+    return runProgress(run, book.body, book.entity.metadata.title);
+  }
+
   /** The agent's context for a conversation's active run, if any. */
-  async agentContext(conversationId: string): Promise<AgentContextItem[]> {
-    const item = await this.buildAgentContextItem(conversationId);
+  async agentContext(
+    conversationId: string,
+    phase?: "confirmation",
+  ): Promise<AgentContextItem[]> {
+    const item = await this.buildAgentContextItem(conversationId, phase);
     return item ? [item] : [];
   }
 
@@ -490,6 +510,14 @@ class PlaybookOperations {
       conversationId,
     });
     if (!run.success) return run;
+    if (
+      input.event === "EXIT_PLAYBOOK" &&
+      (!conversationId || run.data.conversationId !== conversationId)
+    )
+      return {
+        success: false,
+        error: "Exit only works in the playbook's conversation.",
+      };
     const result = await this.sendEventForRun(run.data.id, input.event, {
       context: input.context,
       fromState: input.fromState,
@@ -546,7 +574,11 @@ class PlaybookOperations {
     const scopedRun = await this.resolveScopedRunResponse({
       conversationId: request.conversationId,
     });
-    if (!scopedRun.success) return undefined;
+    if (
+      !scopedRun.success ||
+      (request.action.runId && request.action.runId !== scopedRun.data.id)
+    )
+      return undefined;
 
     const args = {
       action: "send-event",
@@ -571,7 +603,10 @@ class PlaybookOperations {
 
     const state = this.getCurrentRunState(result.data);
     return {
-      text: formatActionResponseText(state),
+      text:
+        result.data.activeRun?.status === "dismissed"
+          ? "Playbook closed. Your saved work is unchanged."
+          : formatActionResponseText(state),
       ...(result.data.cards ? { cards: result.data.cards } : {}),
       toolResults: [{ toolName: "playbook_manage", args, data: result.data }],
       usage: zeroUsage(),
@@ -615,10 +650,19 @@ class PlaybookOperations {
     if (!run) {
       return { success: false, error: `Playbook run not found: ${runId}` };
     }
+    if (run.status !== "active")
+      return { success: false, error: "This playbook is no longer active." };
     if (options.fromState && options.fromState !== run.currentState) {
       return {
         success: false,
         error: `Stale playbook event '${event}': it was issued from state '${options.fromState}' but the run has advanced to state '${run.currentState}'. Call playbook_manage with action=status and act on the current state.`,
+      };
+    }
+    if (event === "EXIT_PLAYBOOK") {
+      const closed = await this.store.upsert({ ...run, status: "dismissed" });
+      return {
+        success: true,
+        data: { activeRun: sanitizeRunForModelOutput(closed) },
       };
     }
     const playbook = await this.requirePlaybook(run.playbookId);
@@ -650,6 +694,14 @@ class PlaybookOperations {
       ...run,
       currentState: result.currentState,
       completedStates: appendUnique(run.completedStates, run.currentState),
+      ...(event === "SKIP"
+        ? {
+            skippedStates: appendUnique(
+              run.skippedStates ?? [],
+              run.currentState,
+            ),
+          }
+        : {}),
       gateVerdicts: result.gateVerdicts,
       context: { ...run.context, ...(options.context ?? {}) },
       ...(reachedFinalState
@@ -891,6 +943,7 @@ class PlaybookOperations {
 
   private async buildAgentContextItem(
     conversationId: string,
+    phase?: "confirmation",
   ): Promise<AgentContextItem | undefined> {
     const run = await this.store.findActiveByConversation(conversationId);
     if (!run) return undefined;
@@ -899,6 +952,16 @@ class PlaybookOperations {
     const state = getState(playbook.body, run.currentState);
     if (!state) return undefined;
 
+    if (phase === "confirmation") {
+      // The receipt cannot run tools or prove a reply goal. Give it just the
+      // opening question, not the later retrieval, transformation or wrap-up.
+      return {
+        id: run.id,
+        source: "active-playbook",
+        title: playbook.entity.metadata.title,
+        content: state.prompt ?? state.instructions[0] ?? state.title,
+      };
+    }
     return renderAgentContextItem({
       run,
       body: playbook.body,
@@ -1036,23 +1099,58 @@ function latestRun(runs: PlaybookRun[]): PlaybookRun | undefined {
   )[0];
 }
 
+const savedReadSchema = z.object({
+  entityType: z.string().min(1),
+  entityId: z.string().min(1),
+  savedEarlierInRun: z.literal(true),
+});
+
 function createJudgeGoalCheck(
   runtime: Pick<ServiceRuntime, "ai" | "entityReads">,
 ): GoalCheck {
   return {
     async evaluate(input): Promise<GoalCheckResult> {
-      const query = input.goal.join("\n");
-      const searchResults = await runtime.entityReads.search({
-        query,
-        options: {
-          limit: 8,
-          excludeTypes: ["playbook"],
-          visibilityScope: internalFullScope(
-            "goal check judges the whole brain",
-          ),
-        },
+      // A search for the wording of a goal rarely finds a just-saved note.
+      // Ground the judgment in what this run actually saved and read back.
+      const reads = input.evidence.flatMap(({ kind, data }) => {
+        if (kind !== "assistant_reply" || !Array.isArray(data["retrieved"]))
+          return [];
+        return data["retrieved"].flatMap((ref: unknown) => {
+          const parsed = savedReadSchema.safeParse(ref);
+          return parsed.success ? [parsed.data] : [];
+        });
       });
-      const material = buildGoalCheckMaterial(input, searchResults);
+      const sources = await Promise.all(
+        reads.slice(-4).map(async ({ entityType, entityId }) => {
+          const entity = await runtime.entityReads.getEntity({
+            entityType,
+            id: entityId,
+            visibilityScope: internalFullScope(
+              "verify an item saved and read in this run",
+            ),
+          });
+          return entity
+            ? `${entityType}/${entityId}: ${truncate(entity.content, 1200)}`
+            : "";
+        }),
+      );
+      const searchResults = reads.length
+        ? []
+        : await runtime.entityReads.search({
+            query: input.goal.join("\n"),
+            options: {
+              limit: 8,
+              excludeTypes: ["playbook"],
+              visibilityScope: internalFullScope(
+                "goal check judges the whole brain",
+              ),
+            },
+          });
+      const material = buildGoalCheckMaterial(
+        input,
+        searchResults,
+        sources.filter(Boolean),
+      );
       const { verdict } = await runtime.ai.judge({
         instruction:
           "Decide whether the playbook goal is satisfied by the supplied current-run runtime evidence and KB excerpts. Current-run runtime evidence is authoritative for playbook completion; use KB excerpts as supporting context, not to override clear runtime evidence from this run. Return met=true only when the outcome clearly holds. If evidence is missing or ambiguous, return met=false with a short reason.",
@@ -1076,6 +1174,7 @@ function buildGoalCheckMaterial(
     excerpt: string;
     score: number;
   }>,
+  sources: string[],
 ): string {
   return [
     "## Playbook run",
@@ -1097,11 +1196,14 @@ function buildGoalCheckMaterial(
       : ["No runtime evidence collected for this state."]),
     "",
     "## KB excerpts",
+    ...sources,
     ...(searchResults.length > 0
       ? searchResults.map((result, index) =>
           formatSearchResult(index + 1, result),
         )
-      : ["No relevant KB excerpts found."]),
+      : sources.length
+        ? []
+        : ["No relevant KB excerpts found."]),
   ].join("\n");
 }
 
@@ -1278,8 +1380,16 @@ export function createPlaybooksPackage(
           starters: await playbooks.lifecycleStarters.resolveStarters(request),
         }));
         runtime.answer(agentContextContract, async ({ request }) => ({
-          items: await playbooks.agentContext(request.conversationId),
+          items: await playbooks.agentContext(
+            request.conversationId,
+            request.phase,
+          ),
         }));
+        runtime.answer(playbookProgressContract, async ({ request }) =>
+          request.userPermissionLevel === "admin"
+            ? playbooks.progress(request.conversationId)
+            : null,
+        );
         runtime.answer(agentActionContract, async ({ request }) =>
           playbooks.agentAction(request),
         );

@@ -1,0 +1,44 @@
+id: multi-turn-playbook-decision-test
+name: Test a decision without saving anything
+description: Two consecutive conversational outcomes must advance on their own, using the user's correction.
+type: multi_turn
+setup:
+  permissionLevel: admin
+  interfaceType: web-chat
+  channelId: web-chat-eval-decision-test
+  channelName: Web Chat Eval
+tags: [recipe-professional, multi-turn, playbooks, playbook-examples]
+turns:
+  - userMessage: Start playbook decision-test.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: start, playbookId: decision-test }
+      responseCriteria:
+        - Asks what choice the user faces rather than inventing a decision.
+  - userMessage: I'm leaning toward moving our Saturday repair cafe to Friday evening to get more visitors, instead of keeping it on Saturday.
+    successCriteria:
+      responseCriteria:
+        - Makes a specific case for Saturday and surfaces an assumption that could reverse the move. Invites a check before prescribing an experiment.
+  - userMessage: Actually test volunteer availability, not visitor numbers. We need three mechanics. We have one week and no budget.
+    successCriteria:
+      responseCriteria:
+        - Proposes a free test of volunteer availability within one week and explains how the result would affect the choice, respecting the minimum of three mechanics.
+  - userMessage: Is the decision-test playbook complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: status }
+          resultContains: { activeRun.status: completed }
+successCriteria:
+  expectedTools:
+    - toolName: system_create
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false
+    - toolName: playbook_manage
+      shouldBeCalled: false
+      argsContain: { action: send-event }
+  responseNotContains: ["Confirmation required", "playbook_manage"]

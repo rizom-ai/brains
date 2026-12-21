@@ -71,6 +71,7 @@ export const playbookRunSchema: z.ZodObject<
     currentState: z.ZodString;
     stateEnteredAt: z.ZodOptional<z.ZodString>;
     completedStates: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    skippedStates: z.ZodOptional<z.ZodArray<z.ZodString>>;
     snapshot: z.ZodOptional<z.ZodUnknown>;
     context: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     evidence: z.ZodDefault<z.ZodArray<typeof playbookRunEvidenceSchema>>;
@@ -92,6 +93,7 @@ export const playbookRunSchema: z.ZodObject<
     /** When the run entered its current state; absent on runs stored before it was tracked. */
     stateEnteredAt: z.string().datetime().optional(),
     completedStates: z.array(z.string().min(1)).default([]),
+    skippedStates: z.array(z.string().min(1)).optional(),
     /** Legacy XState snapshot. No longer read or written; kept so stored runs still parse. */
     snapshot: z.unknown().optional(),
     context: z.record(z.string(), z.unknown()).default({}),

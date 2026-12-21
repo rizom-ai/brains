@@ -78,7 +78,7 @@ describe("peer message review", () => {
 });
 
 describe("a turn's sources", () => {
-  test("name each source and link it to its entry, without its raw record or excerpt", () => {
+  test("links the original entry and shows a short excerpt without raw provenance", () => {
     const html = renderToStaticMarkup(
       <ChatTurn
         disabled={false}
@@ -120,7 +120,9 @@ describe("a turn's sources", () => {
     expect(html).toContain("book-section");
     expect(html).not.toContain("Source details");
     expect(html).not.toContain("provenance");
-    expect(html).not.toContain("der tiefste Einwand");
+    expect(html).toContain("der tiefste Einwand");
+    expect(html).not.toContain("Read excerpt");
+    expect(html).not.toContain("aria-expanded");
   });
 });
 

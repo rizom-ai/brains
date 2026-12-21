@@ -1,6 +1,9 @@
 import type { ChatHost } from "./chat-host";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import type { AgentResponse, StructuredChatCard } from "@brains/contracts";
+import { playbookProgressContract } from "@brains/contracts";
+import { PlaybookNotices } from "./playbook-notices";
+import type { InterfaceRuntime } from "@brains/sdk/internal/interface-runtime";
 import {
   buildConfirmationResponseParts,
   buildResponsePlan,
@@ -40,6 +43,7 @@ interface PendingJobArtifactDelivery {
 
 interface ChatResponseCoordinatorDeps {
   host: ChatHost;
+  request: InterfaceRuntime["request"];
   getDisplayBaseUrl: () => string | undefined;
   registerPromptAction: (
     threadId: string,
@@ -86,6 +90,7 @@ export class ChatResponseCoordinator {
   private readonly cardBuilder: ChatCardBuilder;
   private readonly artifactDelivery: ArtifactDeliveryResolver;
   private readonly approvalCards: ApprovalCardTracker;
+  private readonly notices = new PlaybookNotices();
 
   constructor(deps: ChatResponseCoordinatorDeps) {
     this.deps = deps;
@@ -119,6 +124,7 @@ export class ChatResponseCoordinator {
 
   clear(): void {
     this.pendingJobArtifacts.clear();
+    this.notices.clear();
   }
 
   isActiveSlackConfirmation(conversationId: string): boolean {
@@ -334,6 +340,17 @@ export class ChatResponseCoordinator {
     const suppressPrimaryMessage =
       suppressGenericConfirmation || suppressConfirmationResult;
 
+    const progress =
+      input.userPermissionLevel === "admin"
+        ? await this.deps.request(playbookProgressContract, {
+            conversationId: input.conversationId,
+            userPermissionLevel: input.userPermissionLevel,
+          })
+        : undefined;
+    const notice =
+      progress?.status === "answered"
+        ? this.notices.change(input.conversationId, progress.data)
+        : undefined;
     const message = input.confirmation
       ? this.formatConfirmationResponsePayload(
           input.response,
@@ -343,16 +360,23 @@ export class ChatResponseCoordinator {
             input.response,
           ),
           artifactDelivery.deniedCardIds,
+          notice,
         )
-      : this.formatAgentResponseText(plan, artifactDelivery.deniedCardIds);
-    const messageId = suppressPrimaryMessage
-      ? undefined
-      : await this.sendAgentResponseWithFiles({
-          thread: input.thread,
-          channelId: input.channelId,
-          message,
-          files: artifactDelivery.files,
-        });
+      : [
+          this.formatAgentResponseText(plan, artifactDelivery.deniedCardIds),
+          notice,
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+    const messageId =
+      suppressPrimaryMessage && !notice
+        ? undefined
+        : await this.sendAgentResponseWithFiles({
+            thread: input.thread,
+            channelId: input.channelId,
+            message: suppressPrimaryMessage && notice ? notice : message,
+            files: artifactDelivery.files,
+          });
     const artifactMessageId = await this.sendArtifactCards(
       input.thread,
       plan,
@@ -476,6 +500,7 @@ export class ChatResponseCoordinator {
     confirmed: boolean,
     remainingApprovalHelp?: string,
     deniedCardIds?: Set<string>,
+    notice?: string,
   ): MessageInterfaceOutput {
     const result = buildConfirmationResponseParts({
       response,
@@ -487,6 +512,7 @@ export class ChatResponseCoordinator {
       formatPendingConfirmationHelp,
     });
 
+    if (notice) result.parts.push(notice);
     return {
       card: {
         type: "card",

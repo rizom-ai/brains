@@ -18,6 +18,7 @@ import {
 } from "@brains/ai-evaluation";
 import { internalFullScope } from "@brains/plugins";
 import { SpendLedger } from "@brains/public-spend";
+import { authServiceOf } from "@brains/auth-service";
 import { toStrictModelSchema } from "@brains/ai-service";
 import { seedPaperstageCounts } from "../scripts/eval-paperstage";
 import { parseYamlDocument } from "@brains/utils/yaml";
@@ -117,7 +118,7 @@ const expectedMembers: Record<SuiteName, string> = {
 const expectedCaseCounts: Record<SuiteName, number> = {
   headless: 31,
   personal: 39,
-  professional: 103,
+  professional: 108,
   paperstage: 2,
   "paperstage-reports": 2,
   providers: 2,
@@ -377,7 +378,7 @@ describe("canonical eval recipe ladder", () => {
         ),
       )
     ).flat();
-    expect(testCases.length).toBe(261);
+    expect(testCases.length).toBe(266);
     for (const testCase of testCases) {
       expect(
         testCase.tags?.filter(
@@ -806,9 +807,7 @@ describe("canonical eval recipe ladder", () => {
     }
   }, 30_000);
 
-  test("the onboarding playbook's anchor-profile shape is a valid profile", async () => {
-    // The playbook tells the model exactly which frontmatter to write; if that
-    // shape and the profile schema drift apart, every onboarding save fails.
+  test("the onboarding playbook starts with a real note and advances only on approval", async () => {
     const selection = suiteSelection("professional");
     const { app } = createSuiteApp(
       "professional",
@@ -821,7 +820,7 @@ describe("canonical eval recipe ladder", () => {
       const playbookRequest = {
         entityType: "playbook",
         id: "onboarding",
-        visibilityScope: internalFullScope("onboarding playbook shape check"),
+        visibilityScope: internalFullScope("onboarding guide check"),
       };
       // Onboarding seeds its playbook once startup content settles, after the
       // import job has finished.
@@ -830,42 +829,76 @@ describe("canonical eval recipe ladder", () => {
         "the onboarding playbook to be seeded",
         { timeoutMs: 60_000, intervalMs: 50 },
       );
-      const playbook = await service.getEntity(playbookRequest);
-      if (!playbook) throw new Error("Missing onboarding playbook");
-      const instruction = playbook.content
-        .split("\n")
-        .find((line) =>
-          line.includes(
-            "Use this exact frontmatter shape for the anchor-profile",
-          ),
-        );
-      if (!instruction) throw new Error("Missing anchor-profile shape");
-      const keys = [...instruction.matchAll(/`([a-z]+):(?: [^`]*)?`/g)].map(
-        (match) => match[1] ?? "",
-      );
-      expect(keys).toContain("name");
-      const markdown = [
-        "---",
-        ...keys.map((key) =>
-          key === "expertise"
-            ? "expertise:\n  - resilient software"
-            : `${key}: sample`,
+      const shell = app.getShell();
+      const user = await authServiceOf(shell.getAuthRegistry()).createUser({
+        displayName: "Onboarding tester",
+        role: "admin",
+      });
+      const context = {
+        interfaceType: "agent",
+        actor: { kind: "user", userId: user.userId },
+        userPermissionLevel: "admin",
+        isAnchor: true,
+        conversationId: "onboarding-test",
+      } as const;
+      const tools = shell
+        .getMCPService()
+        .listAgentToolsForPermissionLevel("admin");
+      const manage = tools.find(
+        ({ tool }) => tool.name === "playbook_manage",
+      )?.tool;
+      const create = tools.find(
+        ({ tool }) => tool.name === "system_create",
+      )?.tool;
+      if (!manage || !create) throw new Error("Missing onboarding tools");
+      expect(
+        await manage.handler(
+          { action: "start", playbookId: "onboarding" },
+          context,
         ),
-        "---",
-        "",
-      ].join("\n");
-      const profile = await service.getEntity({
-        entityType: "anchor-profile",
-        id: "anchor-profile",
-        visibilityScope: internalFullScope("onboarding playbook shape check"),
+      ).toMatchObject({
+        success: true,
+        data: { activeRun: { currentState: "capture-an-idea" } },
       });
-      if (!profile) throw new Error("Missing anchor profile");
-      // The same save system_update's document operation performs when the
-      // operator approves.
-      await service.updateEntity({
-        entity: { ...profile, content: markdown },
-        options: { contentForm: "document" },
+      const proposal = await create.handler(
+        {
+          entityType: "note",
+          title: "First idea",
+          visibility: "restricted",
+          source: {
+            kind: "text",
+            content: "Small teams can shorten feedback cycles.",
+          },
+        },
+        context,
+      );
+      const approval = z
+        .object({
+          needsConfirmation: z.literal(true),
+          args: z.record(z.string(), z.unknown()),
+        })
+        .parse(proposal);
+      expect(await manage.handler({ action: "status" }, context)).toMatchObject(
+        {
+          data: {
+            activeRun: { currentState: "capture-an-idea", completedStates: [] },
+          },
+        },
+      );
+      expect(await create.handler(approval.args, context)).toMatchObject({
+        success: true,
       });
+      expect(await manage.handler({ action: "status" }, context)).toMatchObject(
+        {
+          data: {
+            activeRun: {
+              currentState: "make-it-useful",
+              status: "active",
+              completedStates: ["capture-an-idea"],
+            },
+          },
+        },
+      );
     } finally {
       await app.stop();
     }

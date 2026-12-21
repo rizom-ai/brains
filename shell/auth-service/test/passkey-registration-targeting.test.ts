@@ -61,7 +61,7 @@ describe("targeted passkey registration", () => {
     await database.stop();
   });
 
-  it("lets the authenticator choose between multiple discoverable accounts", async () => {
+  it("limits localhost to this brain's unrevoked passkeys and leaves hosted accounts discoverable", async () => {
     const storageDir = await mkdtemp(join(tmpdir(), "passkey-targeting-"));
     tempDirs.push(storageDir);
     const database = new AuthRuntimeDatabase({ storageDir });
@@ -80,6 +80,7 @@ describe("targeted passkey registration", () => {
     for (const [id, userId] of [
       ["anchor-credential", anchor.id],
       ["trusted-credential", trusted.id],
+      ["old-credential", anchor.id],
     ] as const) {
       await credentials.addPasskey({
         id,
@@ -91,7 +92,18 @@ describe("targeted passkey registration", () => {
         updatedAt: now,
       });
     }
+    await credentials.revokePasskey("old-credential");
     const service = new PasskeyService({ runtimeDatabase: database });
+
+    const local = await service.generateAuthenticationOptions({
+      origin: "http://localhost:8080",
+      rpID: "localhost",
+    });
+    expect(local.allowCredentials).toEqual([
+      { type: "public-key", id: "anchor-credential" },
+      { type: "public-key", id: "trusted-credential" },
+    ]);
+    expect(local.userVerification).toBe("required");
 
     const options = await service.generateAuthenticationOptions({
       origin: "https://brain.example.com",

@@ -88,12 +88,12 @@ export const playbookTransitionSchema: z.ZodObject<{
 export type PlaybookTransition = z.output<typeof playbookTransitionSchema>;
 
 /**
- * What besides entity events can prove a step done. `reply`: the assistant's
- * saved reply in this run, for steps whose outcome is an answer in chat.
+ * `reply` includes the saved answer in the judge's evidence. An explicit
+ * operation:type:id instead proves the step without a judge (saved = either write).
  */
-export const playbookProofSourceSchema: z.ZodEnum<{ reply: "reply" }> = z.enum([
-  "reply",
-]);
+export const playbookProofSourceSchema: z.ZodString = z
+  .string()
+  .regex(/^(?:reply|(?:created|updated|saved):[^:,\s]+:[^:,\s]+)$/);
 
 export type PlaybookProofSource = z.output<typeof playbookProofSourceSchema>;
 
@@ -115,7 +115,14 @@ export const playbookStateSchema: z.ZodObject<{
   requiredDetails: z.array(z.string().min(1)).default([]),
   instructions: z.array(z.string().min(1)).default([]),
   doneWhen: z.array(z.string().min(1)).default([]),
-  provenBy: z.array(playbookProofSourceSchema).min(1).optional(),
+  provenBy: z
+    .array(playbookProofSourceSchema)
+    .min(1)
+    .refine(
+      (sources) => sources.length === 1 || !sources.includes("reply"),
+      "A reply cannot be combined with write proofs.",
+    )
+    .optional(),
   transitions: z.array(playbookTransitionSchema).default([]),
 });
 

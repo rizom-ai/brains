@@ -389,6 +389,60 @@ describe("PlaybooksPlugin", () => {
       expect(completed.stateEnteredAt).not.toBe(started.stateEnteredAt);
     });
 
+    it("grounds a transformation in the item the same run saved and retrieved", async () => {
+      const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+      const judge = mock(async () => ({
+        verdict: { met: true, reason: "Outline delivered." },
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      }));
+      Object.assign(harness.getMockShell(), { judge });
+      await installPlaybooks(harness, {});
+      addPlaybookEntity(harness, {
+        ...playbookBody,
+        states: [
+          {
+            id: "welcome",
+            title: "Save",
+            instructions: [],
+            requiredDetails: [],
+            doneWhen: ["Created: note"],
+            provenBy: ["created:note:*"],
+            transitions: [{ event: "NEXT", target: "transform" }],
+          },
+          { ...transformState, id: "transform" },
+          completeState,
+        ],
+      });
+      harness.addEntities([
+        {
+          entityType: "note",
+          id: "seed",
+          content: "Short feedback loops help small teams.",
+          metadata: { title: "First thought" },
+        },
+      ]);
+      const conversationId = "reply-evidence";
+      const runId = await startRun(harness, conversationId);
+      await harness.sendMessage(
+        "entity:created",
+        { entityType: "note", entityId: "seed", conversationId },
+        "entity-service",
+        true,
+      );
+      expect(judge).not.toHaveBeenCalled();
+      await reply(harness, {
+        startedAt: new Date(Date.now() + 1000).toISOString(),
+      });
+      expect(judge).toHaveBeenCalledWith(
+        expect.objectContaining({
+          material: expect.stringContaining(
+            "note/seed: Short feedback loops help small teams.",
+          ),
+        }),
+      );
+      expect((await runState(harness, runId)).status).toBe("completed");
+    });
+
     it("does not credit the reply of the turn that entered the step", async () => {
       const { harness, runId, evaluate } = await setup();
       await reply(harness, { startedAt: "2020-01-01T00:00:00.000Z" });
@@ -2241,6 +2295,69 @@ describe("PlaybooksPlugin", () => {
     expect(evaluate).toHaveBeenCalledTimes(1);
   });
 
+  it("scopes the progress display and exit to the admin's conversation and exact run", async () => {
+    const harness = await installHarness();
+    const conversationId = "progress";
+    const runId = await startRun(harness, conversationId);
+    const progress = { conversationId, userPermissionLevel: "admin" };
+    expect(
+      await harness.sendMessage("playbooks:progress", {
+        ...progress,
+        userPermissionLevel: "trusted",
+      }),
+    ).toBeNull();
+    expect(
+      await harness.sendMessage("playbooks:progress", {
+        ...progress,
+        conversationId: "other",
+      }),
+    ).toBeNull();
+    const action = {
+      type: "event",
+      event: "EXIT_PLAYBOOK",
+      runId,
+      fromState: "welcome",
+    };
+    const request = {
+      ...progress,
+      interfaceType: "web-chat",
+      channelName: "Web Chat",
+      isAnchor: true,
+    };
+    expect(
+      await harness.sendMessage(agentActionContract.name, {
+        ...request,
+        action: { ...action, runId: "different" },
+      }),
+    ).toBeNull();
+    expect(await harness.sendMessage("playbooks:progress", progress)).toEqual({
+      runId,
+      title: "Rover Onboarding",
+      currentState: "welcome",
+      canSkip: true,
+      linear: false,
+      completed: false,
+      steps: [
+        {
+          id: "welcome",
+          title: "Welcome",
+          done: false,
+          skipped: false,
+          optional: true,
+        },
+      ],
+    });
+    expect(
+      await harness.sendMessage(agentActionContract.name, {
+        ...request,
+        action,
+      }),
+    ).toMatchObject({ text: "Playbook closed. Your saved work is unchanged." });
+    expect(
+      await harness.sendMessage("playbooks:progress", progress),
+    ).toBeNull();
+  });
+
   it("rejects a stale structured action after the run advanced", async () => {
     const harness = await installHarness();
     const runId = await startRun(harness, "web-stale-action");
@@ -2337,6 +2454,52 @@ describe("PlaybooksPlugin", () => {
       { conversationId: "web-ambiguous-run" },
     );
     expectError(ambiguous);
+  });
+
+  it("offers the immediate choice on confirmation and restores execution instructions on the next turn", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    await installPlaybooks(harness, {});
+    addPlaybookEntity(harness, {
+      ...playbookBody,
+      states: [
+        {
+          ...welcomeState,
+          prompt: undefined,
+          instructions: [
+            "Offer a draft or an outline.",
+            "Retrieve the note.",
+            "After the result, offer personalization.",
+          ],
+        },
+        seedState,
+        completeState,
+      ],
+    });
+    const conversationId = "receipt";
+    await startRun(harness, conversationId);
+    const request = {
+      conversationId,
+      message: "Approved",
+      interfaceType: "web-chat",
+      userPermissionLevel: "admin",
+    };
+    const receipt = agentContextContract.response.parse(
+      await harness.sendMessage(agentContextContract.name, {
+        ...request,
+        phase: "confirmation",
+      }),
+    );
+    expect(receipt.items[0]?.content).toBe("Offer a draft or an outline.");
+    const next = agentContextContract.response.parse(
+      await harness.sendMessage(agentContextContract.name, {
+        ...request,
+        message: "Make an outline",
+      }),
+    );
+    expect(next.items[0]?.content).toContain("Retrieve the note.");
+    expect(next.items[0]?.content).toContain(
+      "After the result, offer personalization.",
+    );
   });
 
   it("injects active playbook state as agent context", async () => {

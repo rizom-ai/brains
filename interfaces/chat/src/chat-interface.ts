@@ -375,6 +375,7 @@ export function createChatInterface(
         uploadCoordinator,
         responseCoordinator: new ChatResponseCoordinator({
           host: runtime,
+          request: (contract, input) => runtime.request(contract, input),
           getDisplayBaseUrl: (): string | undefined => displayBaseUrl(runtime),
           registerPromptAction: (threadId, action): string =>
             promptActions.register(threadId, action),

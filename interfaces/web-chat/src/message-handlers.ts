@@ -3,6 +3,7 @@ import {
   getStoredMessageAttachments as getSharedStoredMessageAttachments,
   getStoredMessageCards,
 } from "@brains/sdk/internal/interface-runtime";
+import { playbookProgressContract } from "@brains/contracts";
 import { chatMessagesResponseSchema } from "@brains/contracts/chat";
 import { stripInternalEntityMemoryNote } from "./display-content";
 import type { WebChatConversationAccess } from "./conversation-access";
@@ -13,6 +14,7 @@ type ConversationService = InterfaceRuntime["conversations"];
 
 interface MessageHandlerDeps {
   conversations: ConversationService;
+  request: InterfaceRuntime["request"];
   resolveAccess: AccessResolver;
   interfaceType: string;
 }
@@ -33,8 +35,18 @@ export async function handleMessagesRequest(
     limit: 100,
   });
 
+  const progress =
+    access.permissionLevel === "admin"
+      ? await deps.request(playbookProgressContract, {
+          conversationId: conversation.id,
+          userPermissionLevel: access.permissionLevel,
+        })
+      : undefined;
   return Response.json(
     chatMessagesResponseSchema.parse({
+      ...(progress?.status === "answered" && progress.data
+        ? { playbook: progress.data }
+        : {}),
       messages: messages.map((message) => {
         const attachments = getStoredMessageAttachments(
           message.metadata,

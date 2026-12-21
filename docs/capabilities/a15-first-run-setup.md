@@ -1,15 +1,15 @@
 ---
 id: A15
 theme: Onboarding and process continuity
-title: Guided first-run setup
-canDo: Be guided through initial configuration on first run
-feature: "`@brains/onboarding` activation plugin, on the playbook engine"
+title: Guided onboarding
+canDo: Save an idea, turn it into something useful in chat and optionally remember a preference
+feature: "`@brains/onboarding` — an admin playbook started from chat"
 packages:
   - "@brains/onboarding"
   - "@brains/playbooks"
 bundles: [automation]
 docs: [docs/feature-overview]
 maturity: Pilot
-note: off by default; no live brain runs it; the moving-in guides at docs.rizom.ai/guides are the newer path
-checkedAt: 0.2.0-alpha.1066
+note: "Off by default. When enabled, ask to start onboarding. Existing saved guides are not replaced."
+checkedAt: 0.2.0-alpha.1121
 ---
