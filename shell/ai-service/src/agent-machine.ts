@@ -93,6 +93,7 @@ export type AgentMachineEvent =
     }
   | {
       type: "CONFIRM";
+      forPlaybook?: boolean;
       approvalId: string;
       interfaceType: string;
       interfaceId: string | undefined;
@@ -185,12 +186,16 @@ function withRequester(
 function findPendingConfirmation(
   context: AgentMachineContext,
   approvalId: string,
+  forPlaybook = false,
 ): RuntimePendingConfirmation | null {
-  return (
-    context.pendingConfirmations.find(
-      (confirmation) => confirmation.id === approvalId,
-    ) ?? null
+  const pending = context.pendingConfirmations.find(
+    (item) => item.id === approvalId,
   );
+  if (!pending) return null;
+  if (forPlaybook || !pending.playbookStep) return pending;
+  // A plain approval saves only. Never take a step identifier from the client.
+  const { playbookStep: _step, ...saveOnly } = pending;
+  return saveOnly;
 }
 
 function remainingPendingConfirmations(
@@ -445,6 +450,7 @@ export const agentMachine: AgentMachine = setup({
             activeConfirmation: findPendingConfirmation(
               context,
               event.approvalId,
+              event.forPlaybook,
             ),
             pendingConfirmations: remainingPendingConfirmations(
               context,

@@ -19,7 +19,11 @@ import {
 } from "./studio-collection-controls";
 import type { SessionView } from "./studio-chat-contracts";
 import type { ChatMarks } from "./use-chat-marks";
-import { conversationNote, groupConversations } from "./chat-conversations";
+import {
+  conversationNote,
+  groupConversations,
+  pickUpNext,
+} from "./chat-conversations";
 
 // Only use already visited conversations. Never fetch a thread per rail row.
 function threadStatus(
@@ -49,6 +53,7 @@ export function SessionRail(props: {
   sessions: ChatSession[];
   marks: ChatMarks;
   activeSessionId: string | null;
+  hasDraft: (id: string) => boolean;
   activeStatus?: string | undefined;
   loading: boolean;
   search: string;
@@ -78,6 +83,19 @@ export function SessionRail(props: {
       now,
     ),
   ];
+  const [dismissed, setDismissed] = useState(false);
+  const suggestion =
+    !dismissed &&
+    !props.activeSessionId &&
+    !props.loading &&
+    !props.error &&
+    !props.view.archived &&
+    !props.view.offset &&
+    !props.view.focus &&
+    !props.search &&
+    !props.view.query
+      ? pickUpNext(props.sessions, props.hasDraft, props.marks.isUnread)
+      : undefined;
   const searchable =
     props.view.focus !== undefined ||
     props.sessions.length > 0 ||
@@ -226,6 +244,35 @@ export function SessionRail(props: {
           chatLayout.sessionList,
         )}
       >
+        {suggestion && (
+          <section
+            aria-label="Pick up where you left off"
+            className={chatClass("", chatLayout.impact)}
+          >
+            <small>{suggestion.action}</small>
+            <strong className={chatClass("", chatLayout.uploadName)}>
+              {suggestion.thread.title}
+            </strong>
+            <div className={chatClass("", chatLayout.actions)}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => props.onSelect(suggestion.thread.id)}
+              >
+                Continue
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setDismissed(true)}
+              >
+                Not now
+              </Button>
+            </div>
+          </section>
+        )}
         {props.loading ? (
           <p className={chatClass("studio-chat-empty", chatLayout.railEmpty)}>
             Loading conversations…

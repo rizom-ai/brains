@@ -1,5 +1,85 @@
 # @brains/studio
 
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- [#1749](https://github.com/rizom-ai/brains/pull/1749) [`b3e1258`](https://github.com/rizom-ai/brains/commit/b3e1258e7909f202fe856d213cf92e0877331290) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A link to another brain's entry now opens only a web page (`http:` or `https:`). When that brain names any other kind of address, such as a `javascript:` or `data:` one, Studio, the site and the editor plugins refuse it and treat the brain as not answering. Before, Studio opened such an address in a tab that ran with your Studio session.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1130
+  - @brains/app-ui-react@0.2.0-alpha.1130
+  - @brains/brand-rizom@0.2.0-alpha.1130
+  - @brains/console-theme@0.2.0-alpha.1130
+  - @brains/contracts@0.2.0-alpha.1130
+  - @brains/document@0.2.0-alpha.1130
+  - @brains/installable@0.2.0-alpha.1130
+  - @brains/operator-view-react@0.2.0-alpha.1130
+  - @brains/utils@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- [#1751](https://github.com/rizom-ai/brains/pull/1751) [`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose **Save only** to keep a side note separate, or **Save for** the named guide to check the saved record against its requirements. If the record falls short, it stays saved and the guide stays open. Authors can opt in by adding outcome bullets after a write condition. A write condition on its own still advances without an AI check.
+
+- [#1768](https://github.com/rizom-ai/brains/pull/1768) [`7b7d651`](https://github.com/rizom-ai/brains/commit/7b7d6516c49002ebde9b91ccebe0e86198584ac6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep an entry open while chatting, compare edits with the original, and review tracked jobs and approvals across conversations. Studio can suggest unfinished conversations, prepare a memory request from a quote and turn recent requests into a restricted draft playbook. You can also dictate a draft in supported browsers, drop files, paste images and play MP4 results.
+- Updated dependencies [[`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d)]:
+  - @brains/contracts@0.2.0-alpha.1129
+  - @brains/sdk@0.2.0-alpha.1129
+  - @brains/document@0.2.0-alpha.1129
+  - @brains/operator-view-react@0.2.0-alpha.1129
+  - @brains/app-ui-react@0.2.0-alpha.1129
+  - @brains/brand-rizom@0.2.0-alpha.1129
+  - @brains/console-theme@0.2.0-alpha.1129
+  - @brains/installable@0.2.0-alpha.1129
+  - @brains/utils@0.2.0-alpha.1129
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1128
+  - @brains/app-ui-react@0.2.0-alpha.1128
+  - @brains/brand-rizom@0.2.0-alpha.1128
+  - @brains/console-theme@0.2.0-alpha.1128
+  - @brains/contracts@0.2.0-alpha.1128
+  - @brains/document@0.2.0-alpha.1128
+  - @brains/installable@0.2.0-alpha.1128
+  - @brains/operator-view-react@0.2.0-alpha.1128
+  - @brains/utils@0.2.0-alpha.1128
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- Updated dependencies [[`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7)]:
+  - @brains/sdk@0.2.0-alpha.1127
+  - @brains/document@0.2.0-alpha.1127
+  - @brains/operator-view-react@0.2.0-alpha.1127
+  - @brains/app-ui-react@0.2.0-alpha.1127
+  - @brains/brand-rizom@0.2.0-alpha.1127
+  - @brains/console-theme@0.2.0-alpha.1127
+  - @brains/contracts@0.2.0-alpha.1127
+  - @brains/installable@0.2.0-alpha.1127
+  - @brains/utils@0.2.0-alpha.1127
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- [#1758](https://github.com/rizom-ai/brains/pull/1758) [`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now follows the site’s colors and typography across Canopy, Threads and both maps. Brains without a site theme keep the Rizom design. Studio keeps its own styling and removes the separate accent picker without changing saved introductions, images or featured records.
+- Updated dependencies [[`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201)]:
+  - @brains/operator-view-react@0.2.0-alpha.1126
+  - @brains/contracts@0.2.0-alpha.1126
+  - @brains/brand-rizom@0.2.0-alpha.1126
+  - @brains/sdk@0.2.0-alpha.1126
+  - @brains/document@0.2.0-alpha.1126
+  - @brains/app-ui-react@0.2.0-alpha.1126
+  - @brains/console-theme@0.2.0-alpha.1126
+  - @brains/installable@0.2.0-alpha.1126
+  - @brains/utils@0.2.0-alpha.1126
+
 ## 0.2.0-alpha.1125
 
 ### Patch Changes

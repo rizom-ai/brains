@@ -124,7 +124,7 @@ export function createAgentDiscoveryPackages(
   const approvals = new BoundContactApprovals();
   // And to "does that peer keep trusted access", which archiving it ends.
   const trust = new BoundInboundTrust();
-  const agent = agentEntity(network.fetch, approvals, trust);
+  const agent = agentEntity(network, approvals, trust);
 
   const agentDiscovery = defineServicePlugin(
     {
@@ -146,7 +146,7 @@ export function createAgentDiscoveryPackages(
         runtime.dataSource(proximityMapDataSource);
         registerAtprotoBrainCardHandlers(runtime, context);
         registerContactApprovalSync(runtime, context, approvals);
-        registerEntryLinks(runtime);
+        registerEntryLinks(runtime, approvals);
         registerEntrySearch(runtime, approvals);
         registerConnectedBrains(runtime, approvals);
         runtime.recurringCheck({
@@ -226,11 +226,7 @@ export function createAgentDiscoveryPackages(
           cadence: "daily",
           deliverAlerts: config.notifyOnNewAgents,
           run: async ({ signal }) => {
-            const result = await scanAgentDirectories(
-              context,
-              network.fetch,
-              signal,
-            );
+            const result = await scanAgentDirectories(context, network, signal);
 
             const alerts: Array<{
               dedupeKey: string;
@@ -321,9 +317,9 @@ export function createAgentDiscoveryPackages(
       const runtime = serviceRuntime(slotContext);
       const context = agentContextOf(runtime);
       return [
-        createAgentConnectTool(context, approvals, network.fetch),
-        createAgentScanDirectoriesTool(context, network.fetch),
-        createAgentSetStandingTool(context, approvals, network.fetch, {
+        createAgentConnectTool(context, approvals, network),
+        createAgentScanDirectoriesTool(context, network),
+        createAgentSetStandingTool(context, approvals, network, {
           count: async (domain) => (await activeCopies(context, domain)).length,
           erase: (domain) => eraseCopiesFrom(context, domain),
         }),
@@ -354,7 +350,7 @@ export function createAgentDiscoveryPackages(
           SKILL_DERIVATION_TEMPLATE_NAME,
           skillDerivationTemplate,
         );
-        registerSkillsDashboardWidget(runtime, context);
+        registerSkillsDashboardWidget(runtime);
         registerSkillEvalHandlers(runtime, context);
         return {};
       },

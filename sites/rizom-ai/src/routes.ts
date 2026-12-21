@@ -1,6 +1,7 @@
 import type { RouteDefinitionInput } from "@rizom/site";
 import { calendarCopy, homeCopy } from "./foundation/home-copy";
 import { commonSenseParts, supportParts } from "./foundation/reading-copy";
+import { methodRoute } from "./method/copy";
 
 type Sections = NonNullable<RouteDefinitionInput["sections"]>;
 
@@ -48,6 +49,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
       { id: "quickstart", template: "brain:quickstart" },
     ],
   },
+  methodRoute,
   {
     // The Ask room: the guest box beside the live network, and what
     // visitors asked before, answered and kept by the owner, read live from

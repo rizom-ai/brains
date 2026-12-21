@@ -89,7 +89,8 @@ export type PlaybookTransition = z.output<typeof playbookTransitionSchema>;
 
 /**
  * `reply` includes the saved answer in the judge's evidence. An explicit
- * operation:type:id instead proves the step without a judge (saved = either write).
+ * operation:type:id requires a real write (saved = either operation).
+ * Only verifyWrite asks the judge to check the resulting content too.
  */
 export const playbookProofSourceSchema: z.ZodString = z
   .string()
@@ -107,24 +108,35 @@ export const playbookStateSchema: z.ZodObject<{
   instructions: TextListSchema;
   doneWhen: TextListSchema;
   provenBy: z.ZodOptional<z.ZodArray<typeof playbookProofSourceSchema>>;
+  verifyWrite: z.ZodOptional<z.ZodBoolean>;
   transitions: z.ZodDefault<z.ZodArray<typeof playbookTransitionSchema>>;
-}> = z.object({
-  id: z.string().min(1),
-  title: z.string().min(1),
-  prompt: optionalTextParserSchema,
-  requiredDetails: z.array(z.string().min(1)).default([]),
-  instructions: z.array(z.string().min(1)).default([]),
-  doneWhen: z.array(z.string().min(1)).default([]),
-  provenBy: z
-    .array(playbookProofSourceSchema)
-    .min(1)
-    .refine(
-      (sources) => sources.length === 1 || !sources.includes("reply"),
-      "A reply cannot be combined with write proofs.",
-    )
-    .optional(),
-  transitions: z.array(playbookTransitionSchema).default([]),
-});
+}> = z
+  .object({
+    id: z.string().min(1),
+    title: z.string().min(1),
+    prompt: optionalTextParserSchema,
+    requiredDetails: z.array(z.string().min(1)).default([]),
+    instructions: z.array(z.string().min(1)).default([]),
+    doneWhen: z.array(z.string().min(1)).default([]),
+    provenBy: z
+      .array(playbookProofSourceSchema)
+      .min(1)
+      .refine(
+        (sources) => sources.length === 1 || !sources.includes("reply"),
+        "A reply cannot be combined with write proofs.",
+      )
+      .optional(),
+    verifyWrite: z.boolean().optional(),
+    transitions: z.array(playbookTransitionSchema).default([]),
+  })
+  .refine(
+    (state) =>
+      !state.verifyWrite ||
+      (state.provenBy?.length &&
+        !state.provenBy.includes("reply") &&
+        state.doneWhen.length > 1),
+    "Verifying a write requires a write proof and a content outcome.",
+  );
 
 export type PlaybookState = z.output<typeof playbookStateSchema>;
 

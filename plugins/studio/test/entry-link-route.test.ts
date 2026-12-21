@@ -11,6 +11,7 @@ describe("the entry-link route", () => {
   async function resolve(
     query: string,
     answered: boolean,
+    url = "https://yeehaa.io/essays/tea",
   ): Promise<{ status: number; body: unknown; asked: unknown[] }> {
     const shell = createMockShell();
     const asked: unknown[] = [];
@@ -24,7 +25,7 @@ describe("the entry-link route", () => {
             data: {
               status: "found",
               title: "Tea Ceremonies",
-              url: "https://yeehaa.io/essays/tea",
+              url,
             },
           };
         });
@@ -82,6 +83,16 @@ describe("the entry-link route", () => {
     const { status, body } = await resolve(
       "?address=%40yeehaa.io%2Fpost%2Ftea",
       false,
+    );
+    expect(status).toBe(200);
+    expect(body).toEqual({ status: "not-answering" });
+  });
+
+  test("opens no page another brain names that is not a web page", async () => {
+    const { status, body } = await resolve(
+      "?address=%40evil.example%2Fnote%2Fx",
+      true,
+      'javascript:fetch("/studio/api/entity")',
     );
     expect(status).toBe(200);
     expect(body).toEqual({ status: "not-answering" });

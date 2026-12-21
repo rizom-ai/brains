@@ -8,7 +8,6 @@ import {
   parseAgentEntity,
   rewriteAgentContent,
 } from "../lib/agent-content";
-import type { FetchLike } from "@brains/utils/fetch-like";
 import { z } from "@brains/utils/zod";
 import { AGENT_ENTITY_TYPE } from "../lib/constants";
 import { extractDomain } from "../lib/extract-domain";
@@ -25,7 +24,7 @@ import {
   type ToolResponse,
 } from "@brains/sdk/internal/service-runtime";
 import { canWriteVisibility } from "@brains/sdk/internal/entity-runtime";
-import type { AgentContext } from "../lib/agent-context";
+import type { AgentContext, AgentNetwork } from "../lib/agent-context";
 import type { ContactApprovals } from "../lib/contact-approvals";
 
 const agentConnectInputSchema = z.object({
@@ -149,7 +148,7 @@ async function upsertConnectedAgent(params: {
 export function createAgentConnectTool(
   context: AgentConnectContext,
   approvals: ContactApprovals,
-  fetchFn: FetchLike = globalThis.fetch,
+  network: AgentNetwork = {},
 ): Tool {
   const toolName = "agent_connect";
   const confirmationArgsStore = new ConfirmationArgsStore();
@@ -229,7 +228,8 @@ export function createAgentConnectTool(
         }
 
         const verified = await fetchVerifiedAgentCard(normalized.domain, {
-          fetch: fetchFn,
+          fetch: network.fetch ?? globalThis.fetch,
+          resolveHostname: network.resolveHostname,
           signal: toolContext.signal,
         });
         if (!verified.ok) {

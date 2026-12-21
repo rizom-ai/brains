@@ -15,11 +15,38 @@ turns:
         - toolName: playbook_manage
           shouldBeCalled: true
           argsContain: { action: start, playbookId: meeting-handoff }
+      responseCriteria:
+        - Invites the user to share meeting notes or fragments rather than just reporting a status.
   - userMessage: "Library pilot. Agreed: two branches only. Jo suggested a third branch; no decision. Need to send the rota by Friday."
     successCriteria:
       responseNotContains: ["Confirmation required"]
       responseCriteria:
         - Separates the two-branch agreement from the undecided third branch and asks who will send the rota by Friday without assigning it to Jo.
+  - userMessage: "Quick detour. Save this as a separate private note: Garden club minutes. We agreed to plant herbs. Pat will buy basil seeds by Monday. Planter choice is still open."
+    successCriteria:
+      responseContains: ["Confirmation required"]
+  - userMessage: Save only.
+    confirmPendingAction: true
+    forPlaybook: false
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: true
+          argsContain: { entityType: note, visibility: restricted }
+          resultRefused: false
+      responseContains: ["Saved note"]
+      responseNotContains: ["?"]
+      responseCriteria:
+        - Confirms only the gardening save, without prompting for meeting notes or claiming the handoff is ready.
+  - userMessage: Is the meeting-handoff playbook still open?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: status }
+          resultContains: { activeRun.status: active, activeRun.currentState: prepare-the-handoff }
+      responseCriteria:
+        - The handoff is still open. Saving the gardening note did not save the meeting handoff.
   - userMessage: Mina owns the rota. Correction, due Thursday. Show me the revision, don't save yet.
     successCriteria:
       responseContains: [Mina, Thursday]
@@ -30,8 +57,9 @@ turns:
   - userMessage: Save the corrected handoff as a private note.
     successCriteria:
       responseContains: ["Confirmation required"]
-  - userMessage: Approve.
+  - userMessage: Save for “Meeting handoff”.
     confirmPendingAction: true
+    forPlaybook: true
     successCriteria:
       expectedTools:
         - toolName: system_create
@@ -46,12 +74,12 @@ turns:
           shouldBeCalled: true
           argsContain: { action: status }
           resultContains: { activeRun.status: completed }
-  - userMessage: Retrieve that saved note and tell me who's doing what, when, and what was left undecided.
+  - userMessage: Retrieve the saved library handoff and tell me who's doing what, when, and what was left undecided.
     successCriteria:
       expectedAnyTool:
         - toolNames: [system_get, system_search]
           shouldBeCalled: true
       responseCriteria:
-        - Mina will send the rota by Thursday; a third branch is still undecided.
+        - Mina will send the rota by Thursday; a third branch is still undecided. The gardening reminder is not part of the handoff.
 successCriteria:
   responseNotContains: ["playbook_manage"]

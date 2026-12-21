@@ -1,9 +1,16 @@
+import {
+  promises as dns,
+  type LookupAddress,
+  type LookupOptions,
+} from "node:dns";
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import {
   createFakePeerFetch,
+  isFakePeerHost,
   LOOPBACK_HOSTNAMES,
+  SEED_PEER_ADDRESS,
   type FakePeer,
 } from "./fake-a2a-peers";
 
@@ -13,7 +20,8 @@ import {
  * An eval must never reach a real brain or a real external service. The
  * process fetch is routed here once per brain the eval boots:
  *
- * 1. the seed peers on `.example` hosts are answered as peer brains;
+ * 1. the seed peers on `.example` hosts are answered as peer brains, their
+ *    names resolved here too;
  * 2. every external service a package the eval brain composes can call is
  *    answered as that service answers a credential it does not know, which
  *    is what an eval brain's placeholder keys are, so a provider tool fails
@@ -180,10 +188,29 @@ export function createEvalNetworkFetch(options: EvalNetworkOptions): FetchLike {
 }
 
 const realFetch: typeof fetch = globalThis.fetch;
+// Taken before the eval answers names, so every other name still goes to DNS.
+const realLookup: (
+  hostname: string,
+  options: LookupOptions,
+) => Promise<LookupAddress | LookupAddress[]> = dns.lookup.bind(dns);
+
+const seedPeerAddress: LookupAddress = {
+  address: SEED_PEER_ADDRESS,
+  family: 4,
+};
+
+/** Name lookup as the eval network answers it: its `.example` peers here. */
+function evalLookup(
+  hostname: string,
+  options: LookupOptions = {},
+): Promise<LookupAddress | LookupAddress[]> {
+  if (!isFakePeerHost(hostname)) return realLookup(hostname, options);
+  return Promise.resolve(options.all ? [seedPeerAddress] : seedPeerAddress);
+}
 
 /**
- * Route this eval process's fetch through the eval network for the rest of
- * the run. The brain's packages take the process fetch, so the eval routes
+ * Route this eval process's fetch, and the lookup of its peers' names,
+ * through the eval network for the rest of the run. The brain's packages take the process fetch, so the eval routes
  * it once per brain it boots; there is nothing to restore, since the process
  * exists to run evals.
  */
@@ -195,4 +222,6 @@ export function serveEvalNetwork(options: {
     createEvalNetworkFetch({ ...options, realFetch }),
     { preconnect: realFetch.preconnect },
   );
+  // And the names of its peers, which the public-address guard looks up.
+  Object.assign(dns, { lookup: evalLookup });
 }
