@@ -299,6 +299,7 @@ describe("PlaybooksPlugin", () => {
       harness: PluginHarness,
       options: {
         startedAt: string;
+        content?: string;
         sender?: string;
         role?: string;
         assistantTurn?: boolean;
@@ -310,7 +311,7 @@ describe("PlaybooksPlugin", () => {
           conversationId: "reply-evidence",
           messageId: "reply-1",
           role: options.role ?? "assistant",
-          content: "1. Problem\n2. Approach\n3. Next step",
+          content: options.content ?? "1. Problem\n2. Approach\n3. Next step",
           metadata:
             options.assistantTurn === false
               ? {}
@@ -365,6 +366,70 @@ describe("PlaybooksPlugin", () => {
       expect(run.evidence.map((item) => item.data)).toEqual([
         { messageId: "reply-1" },
       ]);
+    });
+
+    it("checks the reply against outcomes, not advice about suggesting thresholds", async () => {
+      const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+      const judge = mock(async (_input: { material: string }) => ({
+        verdict: {
+          met: true,
+          reason: "The reply gives a test and a decision rule.",
+        },
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      }));
+      Object.assign(harness.getMockShell(), { judge });
+      await installPlaybooks(harness, {});
+      const goal =
+        "The reply gives a feasible test, a measure and a decision rule.";
+      const advice =
+        "Label any threshold you suggest as a proposal, not a fact.";
+      addPlaybookEntity(harness, {
+        ...playbookBody,
+        states: [
+          { ...transformState, instructions: [advice], doneWhen: [goal] },
+          completeState,
+        ],
+      });
+      const runId = await startRun(harness, "reply-evidence");
+      const content =
+        "Poll volunteers this week. Move to Friday if your minimum of three mechanics can commit; otherwise keep Saturday.";
+      await reply(harness, {
+        startedAt: new Date(Date.now() + 1000).toISOString(),
+        content,
+      });
+
+      expect(judge).toHaveBeenCalledTimes(1);
+      const material = judge.mock.calls[0]?.[0].material ?? "";
+      expect(JSON.parse(material)).toEqual({
+        outcomes: [goal],
+        reply: content,
+        retrieved: [{ entityType: "note", entityId: "seed" }],
+        excerpts: [],
+      });
+      expect((await runState(harness, runId)).status).toBe("completed");
+    });
+
+    it("offers a skip but not the automatic advance on a reply step", async () => {
+      const skip = {
+        event: "SKIP",
+        target: "complete",
+        operatorAction: true,
+        label: "Skip this step",
+      };
+      const { harness, runId } = await setup({
+        ...transformState,
+        transitions: [...transformState.transitions, skip],
+      });
+      const status = await harness.executeTool("playbook_manage", {
+        action: "status",
+        runId,
+      });
+      expectSuccess(status);
+      const data = parsePlaybookToolData(status.data);
+      expect(data.currentState?.["transitions"]).toEqual([skip]);
+      expect(data.operatorActions).toEqual(["SKIP"]);
+      expect(data.blockedEvents).toEqual([]);
+      expect(data.validEvents).toEqual([]);
     });
 
     it("records when each step was entered", async () => {

@@ -11,5 +11,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: actively evolving
-checkedAt: 0.2.0-alpha.1129
+checkedAt: 0.2.0-alpha.1130 # Canvas drafts sync separately from explicit entry saves. Only the featured selection heading changes in Studio Appearance.
 ---

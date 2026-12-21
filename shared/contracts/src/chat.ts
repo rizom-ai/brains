@@ -1253,6 +1253,49 @@ export type ChatContextHandoffResponse = z.output<
   typeof chatContextHandoffResponseSchema
 >;
 
+// A private working copy, never conversation content or a saved entry.
+export const chatCanvasLimit = 250_000;
+export const chatCanvasSchema: Strict<{
+  entityType: z.ZodString;
+  id: z.ZodString;
+  baseContentHash: z.ZodString;
+  body: z.ZodString;
+  folded: z.ZodBoolean;
+  cursor: z.ZodNumber;
+}> = z.strictObject({
+  entityType: chatIdSchema,
+  id: chatIdSchema,
+  baseContentHash: chatIdSchema,
+  body: z.string().max(chatCanvasLimit),
+  folded: z.boolean(),
+  cursor: z.number().int().min(0).max(chatCanvasLimit),
+});
+export const chatCanvasStateSchema: Strict<{
+  revision: z.ZodString;
+  value: z.ZodNullable<typeof chatCanvasSchema>;
+}> = z.strictObject({
+  revision: z.string().max(64),
+  value: chatCanvasSchema.nullable(),
+});
+export const chatCanvasRequestSchema: Strict<{
+  expectedUserId: z.ZodString;
+  session: z.ZodString;
+  canvas: z.ZodNullable<typeof chatCanvasStateSchema>;
+}> = z.strictObject({
+  expectedUserId: chatIdSchema,
+  session: chatIdSchema,
+  canvas: chatCanvasStateSchema.nullable(),
+});
+export const chatCanvasResponseSchema: Strict<{
+  revision: z.ZodString;
+  value: z.ZodNullable<typeof chatCanvasSchema>;
+  conflict: z.ZodBoolean;
+}> = chatCanvasStateSchema.extend({ conflict: z.boolean() });
+export type ChatCanvas = z.output<typeof chatCanvasSchema>;
+export type ChatCanvasState = z.output<typeof chatCanvasStateSchema>;
+export type ChatCanvasRequest = z.output<typeof chatCanvasRequestSchema>;
+export type ChatCanvasResponse = z.output<typeof chatCanvasResponseSchema>;
+
 const draftText = z.string().max(32000);
 type DraftSchema = Strict<{ text: z.ZodString; revision: z.ZodString }>;
 export const chatContinuityRequestSchema: Strict<{
@@ -1437,6 +1480,7 @@ export interface ChatClient {
   ): Promise<Response>;
   listSessions(query?: ChatSessionListQuery): Promise<ChatSession[]>;
   syncChat(input: ChatContinuityRequest): Promise<ChatContinuity>;
+  syncCanvas(input: ChatCanvasRequest): Promise<ChatCanvasResponse>;
   getMessages(conversationId: string): Promise<ChatHistoryMessage[]>;
   getGuestHistory(
     conversationId: string,
@@ -1702,6 +1746,22 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
+        },
+      );
+    },
+    syncCanvas(input: ChatCanvasRequest): Promise<ChatCanvasResponse> {
+      const body = JSON.stringify(chatCanvasRequestSchema.parse(input));
+      return requestJson(
+        "sync canvas",
+        paths.continuity,
+        chatCanvasResponseSchema,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+          keepalive:
+            input.canvas !== null &&
+            new TextEncoder().encode(body).length < 60000,
         },
       );
     },

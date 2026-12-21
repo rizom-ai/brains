@@ -17,5 +17,5 @@ maturity:
     tag: Production
   - part: several people, with a who-added-what record
     tag: Pilot
-checkedAt: 0.2.0-alpha.1129
+checkedAt: 0.2.0-alpha.1130 # Canvas recovery creates no saved entry. The public overview does not change how Studio saves conversations.
 ---
