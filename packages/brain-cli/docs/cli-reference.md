@@ -164,16 +164,17 @@ Local operator commands for a [stopped-instance recovery drill](../../../docs/gu
 
 ```bash
 # From the stopped instance; /private/points must already exist outside it.
+# Omit --domain when brain.yaml has none.
 brain backup --stopped --domain example.org --store /private/points
 # From a clean directory with the same CLI release and both keys.
 brain restore <snapshot-id> --domain example.org --store /private/points --to /private/rehearsal
 ```
 
-`--stopped` confirms you stopped every writer and disabled restarts. The command checks open databases and takes a maintenance lease; it cannot stop external file writers for you. Allow disk space for a private plaintext staging copy and a separate encrypted point. If the process is killed, protect and remove abandoned `.brain-stage-*` directories after checking that no capture or restore is running.
+`--stopped` confirms you stopped every writer and disabled restarts. The command checks open databases and takes a maintenance lease; it cannot stop external file writers for you. A brain lease that stopped renewing without being released, as after a crash or `kill -9`, refuses the backup. If no brain runs on the database, `--ignore-stale-heartbeat` continues past it, as for the `assets:*` commands; a fresh lease still refuses. The snapshot omits that dead lease and the instance keeps it. Allow disk space for a private plaintext staging copy and a separate encrypted point. If the process is killed, protect and remove abandoned `.brain-stage-*` directories after checking that no capture or restore is running.
 
-The supported inventory is `brain.yaml`, `package.json` with a matching exact `@rizom/brain` pin, `bun.lock`, `brain-data/` (including a self-contained `.git/` if present), optional `src/`, `seed-content/`, `tsconfig.json` and `.env.schema`, plus `data/{brain,brain-jobs,conversations,runtime-state}.db` and `data/auth/auth.db`. The administrator must confirm there is no other durable state. This does not cover custom storage, remote primaries, replicas, linked Git worktrees, symlinks, Matrix, deployment secrets, software artifacts or additional services. `embeddings.db` is rebuilt rather than copied.
+The supported inventory is `brain.yaml`, `package.json` with a matching exact `@rizom/brain` pin, `bun.lock`, `brain-data/` (including a self-contained `.git/` if present), optional `src/`, `seed-content/` (`seedContentPath` may name only this directory, as `brain init` writes it), `tsconfig.json` and `.env.schema`, plus `data/{brain,brain-jobs,conversations,runtime-state}.db` and `data/auth/auth.db`. The administrator must confirm there is no other durable state. This does not cover custom storage, remote primaries, replicas, linked Git worktrees, symlinks, Matrix, deployment secrets, software artifacts or additional services. The temporary upload store, `data/upload/`, is never archived: the backup leaves it out and prints how many uploaded files it left out, and the restored directory has no upload store. The input of an unfinished job, such as a note import, is not kept either; the recovery plan's exception for those inputs is not built yet. Other unknown storage under `data/` still refuses the backup. A refusal names the setting, variable or path at fault. `embeddings.db` is rebuilt rather than copied.
 
-The printed ID names one encrypted directory. Keep the whole directory together. Restoration requires the original keys, expected domain, exact version and an unused destination outside the store. No service, job, Git transfer or automatic cutover is started.
+The printed ID names one encrypted directory. Keep the whole directory together. Restoration requires the original keys, expected domain, exact version and an unused destination outside the store. A brain without a domain in `brain.yaml` is backed up, restored and approved without `--domain`; its `BRAIN_ENCRYPTION_KEY` fingerprint then identifies it, and a snapshot of a brain with a domain still needs that domain. No service, job, Git transfer or automatic cutover is started.
 
 Before the new directory becomes visible, `restore` invalidates browser sessions, notification bindings, pending WebAuthn challenges, setup links, Drive app passwords, authorization codes and refresh tokens in the verified copy. It replaces the active OAuth signing key so the restored brain rejects old access tokens. External verifiers may still cache the original public key. The source, encrypted point, users, passkeys, OAuth client registrations and A2A peer key are unchanged. If any step fails, no destination is published. Review account suspensions, passkeys, grants and integrations against current records before enabling access.
 
@@ -204,7 +205,7 @@ Here **Failed** can mean the outcome is unknown. It does not prove that nothing 
 For an approved replacement only, run this from the restored directory with the same CLI version:
 
 ```bash
-brain recovery approve <snapshot-id> --domain example.org --reconciled
+brain recovery approve <snapshot-id> --domain example.org --reconciled  # no --domain if brain.yaml has none
 ```
 
 When exports are pending, run `brain recovery exports` again after your edits and add the reported `--reviewed-exports <fingerprint>` to the approval command. Approval recomputes the fingerprint over this snapshot, pending revisions and source, sync bases, configuration, checkout bytes and local Git state. A stale review cannot release the hold. No fingerprint is needed with an empty queue.
