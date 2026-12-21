@@ -820,7 +820,7 @@ describe("WebChatPlugin", () => {
 
     const routes = plugin.getWebRoutes();
 
-    expect(routes).toHaveLength(21);
+    expect(routes).toHaveLength(22);
     expect(routes[0]).toMatchObject({
       path: "/ask",
       method: "GET",
@@ -843,65 +843,70 @@ describe("WebChatPlugin", () => {
     });
     expect(routes[4]).toMatchObject({
       path: "/api/chat/sessions",
-      method: "DELETE",
+      method: "POST",
       public: true,
     });
     expect(routes[5]).toMatchObject({
       path: "/api/chat/sessions",
-      method: "PUT",
+      method: "DELETE",
       public: true,
     });
     expect(routes[6]).toMatchObject({
-      path: "/api/chat/sessions/archive",
+      path: "/api/chat/sessions",
       method: "PUT",
       public: true,
     });
     expect(routes[7]).toMatchObject({
+      path: "/api/chat/sessions/archive",
+      method: "PUT",
+      public: true,
+    });
+    expect(routes[8]).toMatchObject({
       path: "/api/chat/messages",
       method: "GET",
       public: true,
     });
-    expect(routes[8]).toMatchObject({
+    expect(routes[9]).toMatchObject({
       path: "/api/chat/context-sessions",
       method: "POST",
       public: true,
     });
-    expect(routes[9]).toMatchObject({
+    expect(routes[10]).toMatchObject({
       path: "/api/chat/attachments/document",
       method: "GET",
       public: true,
     });
-    expect(routes[10]).toMatchObject({
+    expect(routes[11]).toMatchObject({
       path: "/api/chat/attachments/image",
       method: "GET",
       public: true,
     });
-    expect(routes[11]).toMatchObject({
+    expect(routes[12]).toMatchObject({
       path: "/api/chat/attachments/video",
       method: "GET",
       public: true,
     });
-    expect(routes[12]).toMatchObject({
+    expect(routes[13]).toMatchObject({
       path: "/api/chat/jobs/status",
       method: "GET",
       public: true,
     });
-    expect(routes[13]).toMatchObject({
+    expect(routes[14]).toMatchObject({
       path: "/api/chat/uploads",
       method: "POST",
       public: true,
     });
-    expect(routes[14]).toMatchObject({
+    expect(routes[15]).toMatchObject({
       path: "/api/chat/uploads",
       method: "GET",
       public: true,
     });
-    expect(routes[15]).toMatchObject({
+    expect(routes[16]).toMatchObject({
       path: "/api/agent/chat",
       method: "POST",
       public: true,
     });
-    expect(routes[16]).toMatchObject({
+    expect(routes[17]).toMatchObject({
       path: "/api/agent/chat/confirm",
       method: "POST",
       public: true,
@@ -4143,6 +4148,100 @@ describe("WebChatPlugin", () => {
         },
       ],
     });
+  });
+
+  it("restores only public tool outcomes and branches authorized text without replaying cards", async () => {
+    const owner = "prsn_collaborator";
+    const conversations = [
+      makeConversation("source", "web-chat", { personId: owner }),
+      makeConversation("foreign", "web-chat", { personId: "other" }),
+    ];
+    const writes: unknown[] = [];
+    const toolCalls = [{ toolName: "system_search", ok: true }];
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations,
+        messagesByConversation: {
+          source: [
+            makeMessage(
+              "m1",
+              "source",
+              "user",
+              "Question",
+              JSON.stringify({ userPermissionLevel: "trusted" }),
+            ),
+            makeMessage(
+              "m2",
+              "source",
+              "assistant",
+              "Answer",
+              JSON.stringify({
+                userPermissionLevel: "trusted",
+                assistantTurn: {
+                  startedAt: "2026-05-24T00:00:00.000Z",
+                  retrieved: [{ entityType: "note", entityId: "private-id" }],
+                  toolCalls,
+                },
+                cards: [
+                  {
+                    kind: "tool-approval",
+                    id: "approval",
+                    toolName: "system_delete",
+                    summary: "Delete?",
+                    state: "approval-requested",
+                  },
+                ],
+              }),
+            ),
+            makeMessage(
+              "m3",
+              "source",
+              "assistant",
+              "Later",
+              JSON.stringify({ userPermissionLevel: "admin" }),
+            ),
+          ],
+        },
+        startConversation: async (input) => {
+          conversations.push(
+            makeConversation(input.sessionId, "web-chat", { personId: owner }),
+          );
+          return input.sessionId;
+        },
+        addMessage: async (input) => {
+          writes.push(input);
+        },
+      }),
+    );
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const read = await requireRoute(
+      plugin,
+      "/api/chat/messages",
+      "GET",
+    ).handler(new Request("http://brain/api/chat/messages?id=source"));
+    const text = await read.text();
+    expect(text).toContain(JSON.stringify(toolCalls));
+    expect(text).not.toContain("private-id");
+    const list = await requireRoute(
+      plugin,
+      "/api/chat/sessions",
+      "GET",
+    ).handler(new Request("http://brain/api/chat/sessions"));
+    expect(await list.text()).toContain('"pendingApprovals":1');
+    const branch = async (id: string, messageId: string): Promise<Response> =>
+      requireRoute(plugin, "/api/chat/sessions", "POST").handler(
+        new Request(`http://brain/api/chat/sessions?id=${id}`, {
+          method: "POST",
+          body: JSON.stringify({ messageId }),
+        }),
+      );
+    expect((await branch("foreign", "m1")).status).toBe(404);
+    expect((await branch("source", "unknown")).status).toBe(404);
+    expect((await branch("source", "m3")).status).toBe(403);
+    expect((await branch("source", "m2")).status).toBe(200);
+    expect(writes).toHaveLength(2);
+    expect(JSON.stringify(writes)).not.toContain("approval");
   });
 
   it("lists web chat sessions for a Trusted user", async () => {

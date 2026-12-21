@@ -1,9 +1,16 @@
 /** @jsxImportSource react */
 import { Button, NativeSelect } from "@brains/app-ui-react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
-import { type ChatSession } from "@brains/contracts/chat";
+import {
+  type ChatHistoryMessage,
+  type ChatSession,
+} from "@brains/contracts/chat";
+import { useQueryClient } from "@tanstack/react-query";
+import { studioChatKeys } from "./studio-chat-contracts";
+import { pendingApprovalCount } from "./chat-workspace-model";
 import { useState, type ReactElement } from "react";
 import { usePublishPhoneBar } from "./phone-bar";
+import { usePhoneLayout } from "./use-phone-layout";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { chromeStyles } from "./studio-chrome.styles";
 import {
@@ -11,7 +18,28 @@ import {
   StudioCollectionPager,
 } from "./studio-collection-controls";
 import type { SessionView } from "./studio-chat-contracts";
+import type { ChatMarks } from "./use-chat-marks";
 import { conversationNote, groupConversations } from "./chat-conversations";
+
+// Only use already visited conversations. Never fetch a thread per rail row.
+function threadStatus(
+  thread: ChatHistoryMessage[] | undefined,
+): string | undefined {
+  if (!thread) return undefined;
+  if (pendingApprovalCount(thread) > 0) return "Needs approval";
+  const cards = thread.at(-1)?.cards;
+  if (
+    cards?.some(
+      (card) => card.kind === "tool-approval" && card.state === "output-error",
+    )
+  )
+    return "Needs attention";
+  const count = cards?.reduce(
+    (n, card) => n + (card.kind === "sources" ? card.sources.length : 0),
+    0,
+  );
+  return count ? `${count} ${count === 1 ? "source" : "sources"}` : undefined;
+}
 
 /**
  * The conversations beside the open one, by the day each was last active. A
@@ -19,7 +47,9 @@ import { conversationNote, groupConversations } from "./chat-conversations";
  */
 export function SessionRail(props: {
   sessions: ChatSession[];
+  marks: ChatMarks;
   activeSessionId: string | null;
+  activeStatus?: string | undefined;
   loading: boolean;
   search: string;
   view: SessionView;
@@ -34,7 +64,22 @@ export function SessionRail(props: {
 }): ReactElement {
   // Read once per render: the browser's clock and zone, as the reader has them.
   const now = Date.now();
+  const phone = usePhoneLayout();
+  const queryClient = useQueryClient();
+  const pinned = props.sessions.filter((session) =>
+    props.marks.pins.includes(session.id),
+  );
+  const groups = [
+    ...(pinned.length ? [{ label: "Pinned", sessions: pinned }] : []),
+    ...groupConversations(
+      props.sessions.filter(
+        (session) => !props.marks.pins.includes(session.id),
+      ),
+      now,
+    ),
+  ];
   const searchable =
+    props.view.focus !== undefined ||
     props.sessions.length > 0 ||
     props.search !== "" ||
     props.view.query !== "" ||
@@ -88,11 +133,12 @@ export function SessionRail(props: {
             className="studio-chat-new"
             type="button"
             variant="secondary"
+            xstyle={chatLayout.newChat}
             size="sm"
             aria-label="New conversation"
             onClick={props.onNew}
           >
-            New
+            + New chat
           </Button>
         </div>
         {/* Nothing to search until there is a conversation, or a search or
@@ -104,13 +150,19 @@ export function SessionRail(props: {
             search={props.search}
             onSearch={props.onSearch}
             filterLabel="Filter"
-            filterCount={props.view.archived ? 1 : 0}
-            filtered={Boolean(props.view.query) || props.view.archived}
+            filterCount={
+              Number(props.view.archived) + Number(!!props.view.focus)
+            }
+            filtered={
+              Boolean(props.view.query || props.view.focus) ||
+              props.view.archived
+            }
             onClear={() => {
               props.onSearch("");
               props.onView({
                 ...props.view,
                 query: "",
+                focus: undefined,
                 archived: false,
                 offset: 0,
               });
@@ -130,6 +182,31 @@ export function SessionRail(props: {
               <option value="active">Active conversations</option>
               <option value="archived">Archived conversations</option>
             </NativeSelect>
+            <NativeSelect
+              aria-label="Filter conversations by status"
+              value={props.view.focus ?? "all"}
+              onChange={(event) => {
+                const value = event.target.value;
+                props.onView({
+                  ...props.view,
+                  offset: 0,
+                  focus:
+                    value === "pending" ||
+                    value === "pinned" ||
+                    value === "unread"
+                      ? value
+                      : undefined,
+                });
+              }}
+            >
+              <option value="all">All statuses</option>
+              <option value="pending">Needs approval</option>
+              <option value="pinned">Pinned</option>
+              <option value="unread">Unread</option>
+            </NativeSelect>
+            <small className={chatClass("", chatLayout.kicker)}>
+              / Search · Alt+N New · Alt+A Review
+            </small>
           </StudioCollectionBar>
         )}
         {props.error && (
@@ -154,8 +231,8 @@ export function SessionRail(props: {
         ) : null}
         {!props.loading && !props.error && props.sessions.length === 0 ? (
           <p className={chatClass("studio-chat-empty", chatLayout.railEmpty)}>
-            {props.view.query
-              ? "No conversations match this search."
+            {props.view.query || props.view.focus
+              ? "No conversations match these filters."
               : props.view.offset > 0
                 ? "No more conversations."
                 : props.view.archived
@@ -163,60 +240,112 @@ export function SessionRail(props: {
                   : "No conversations yet."}
           </p>
         ) : null}
-        {groupConversations(props.sessions, now).map((group) => (
+        {groups.map((group) => (
           <section key={group.label} aria-label={group.label}>
-            <h3 className={chatClass("", chatLayout.dayLabel)}>
+            <h3
+              aria-level={phone ? 2 : 3}
+              className={chatClass("", chatLayout.dayLabel)}
+            >
               {group.label}
             </h3>
             {group.sessions.map((session) => {
               const active = session.id === props.activeSessionId;
               const note = conversationNote(session, now);
+              const isPinned = props.marks.pins.includes(session.id);
+              const unread = !active && props.marks.isUnread(session);
+              const status =
+                (active ? props.activeStatus : undefined) ??
+                (!active && session.pendingApprovals
+                  ? "Needs approval"
+                  : threadStatus(
+                      queryClient.getQueryData<ChatHistoryMessage[]>(
+                        studioChatKeys.messages(session.id),
+                      ),
+                    ));
               return (
-                <button
-                  className={chatClass(
-                    "studio-chat-session",
-                    chatLayout.session,
-                    active && chatLayout.activeSession,
-                  )}
-                  data-active={active ? "true" : "false"}
-                  aria-current={active ? "true" : undefined}
-                  type="button"
+                <div
                   key={session.id}
-                  onClick={() => props.onSelect(session.id)}
+                  className={chatClass("", chatLayout.sessionRow)}
                 >
-                  <strong
+                  <button
                     className={chatClass(
-                      "studio-chat-session-title",
-                      chatLayout.sessionTitle,
+                      "studio-chat-session",
+                      chatLayout.session,
+                      active && chatLayout.activeSession,
                     )}
+                    data-active={active ? "true" : "false"}
+                    aria-current={active ? "true" : undefined}
+                    type="button"
+                    onClick={() => props.onSelect(session.id)}
                   >
-                    {session.title}
-                  </strong>
-                  <small
-                    className={chatClass(
-                      "studio-chat-session-note",
-                      chatLayout.sessionNote,
-                    )}
-                    data-note={note.kind}
-                  >
-                    {note.kind === "entry" ? (
-                      <>
-                        <span
-                          aria-hidden="true"
-                          className={chatClass("", chatLayout.brainMark)}
-                        />
-                        {note.text}
-                      </>
-                    ) : (
-                      <time
-                        dateTime={session.lastActiveAt}
-                        title={session.lastActiveAt}
+                    <strong
+                      className={chatClass(
+                        "studio-chat-session-title",
+                        chatLayout.sessionTitle,
+                      )}
+                    >
+                      {unread && (
+                        <span className={chatClass("", chatLayout.reviewFlag)}>
+                          Unread ·{" "}
+                        </span>
+                      )}
+                      {session.title}
+                    </strong>
+                    {status && (
+                      <small
+                        className={chatClass(
+                          "",
+                          chatLayout.sessionNote,
+                          status === "Needs approval" && chatLayout.reviewFlag,
+                          status === "Needs attention" && chatLayout.error,
+                          status === "In progress" && chatLayout.success,
+                        )}
                       >
-                        {note.text}
-                      </time>
+                        <span aria-hidden="true">●</span>
+                        {status}
+                      </small>
                     )}
-                  </small>
-                </button>
+                    {(!status || note.kind === "entry") && (
+                      <small
+                        className={chatClass(
+                          "studio-chat-session-note",
+                          chatLayout.sessionNote,
+                        )}
+                        data-note={note.kind}
+                      >
+                        {note.kind === "entry" ? (
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className={chatClass("", chatLayout.brainMark)}
+                            />
+                            {note.text}
+                          </>
+                        ) : (
+                          <time
+                            dateTime={session.lastActiveAt}
+                            title={session.lastActiveAt}
+                          >
+                            {note.text}
+                          </time>
+                        )}
+                      </small>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className={chatClass(
+                      "",
+                      chatLayout.pin,
+                      isPinned && chatLayout.reviewFlag,
+                    )}
+                    aria-pressed={isPinned}
+                    aria-label={`${isPinned ? "Unpin" : "Pin"} ${session.title}`}
+                    onClick={() => props.marks.togglePin(session.id)}
+                  >
+                    {isPinned ? "★" : "☆"}
+                  </button>
+                </div>
               );
             })}
           </section>

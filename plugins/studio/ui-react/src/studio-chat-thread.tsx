@@ -8,8 +8,14 @@ import {
   type ChatClient,
   type ChatHistoryMessage,
 } from "@brains/contracts/chat";
-import { type ReactElement } from "react";
-import { type StudioChatApproval } from "./chat-workspace-model";
+import { useState, type ReactElement, type ReactNode } from "react";
+import { isRecord } from "@brains/utils/is-record";
+import {
+  type StudioChatApproval,
+  type ChatActivityEvent,
+} from "./chat-workspace-model";
+import { ChatActivity } from "./studio-chat-activity";
+import { ChatPreview } from "./studio-chat-preview";
 import { StudioMarkdown, useStudioLinkNavigation } from "./studio-markdown";
 import { getStudioRouterBasePath } from "./studio-router";
 import { isPlainLinkClick } from "./link-click";
@@ -18,7 +24,7 @@ import {
   type Proposal,
   type ProposalField,
 } from "./chat-proposals";
-import { linkCitedTitles, sourceHref, type CitedSource } from "./chat-mentions";
+import { linkCitedTitles, sourceHref } from "./chat-mentions";
 import { parseEntryAddress } from "@brains/utils/entry-address";
 import { openOtherBrainEntry, studioCopyHref } from "./entry-link-open";
 import { useStudioApi } from "./studio-api-context";
@@ -39,6 +45,9 @@ export function ChatEmptyState(props: {
       )}
       aria-label="New conversation"
     >
+      <h2 className={chatClass("", chatLayout.reviewTitle)}>
+        What’s on your mind?
+      </h2>
       <p className={chatClass("", chatLayout.cardText)}>
         No messages yet. Your draft stays in the composer until you send it.
       </p>
@@ -73,6 +82,8 @@ export interface ChatTurnProposals {
 export function ChatTurn(props: {
   disabled: boolean;
   message: ChatHistoryMessage;
+  activity?: readonly ChatActivityEvent[] | undefined;
+  menu?: ReactNode;
   client: ChatClient;
   onAction: (action: ChatSuggestedAction) => Promise<void>;
   onApproval: (
@@ -89,8 +100,22 @@ export function ChatTurn(props: {
    */
   proposals?: ChatTurnProposals | undefined;
   resolvedApprovals?: ReadonlySet<ChatCard>;
+  onRevise?: ((title: string) => void) | undefined;
 }): ReactElement {
   const sources = citedSources(props.message.cards);
+  const activity =
+    props.activity ??
+    props.message.toolCalls?.map(
+      ({ toolName, ok, code }): ChatActivityEvent => ({
+        type: "data-status",
+        data: {
+          toolName,
+          status: ok ? "tool-completed" : "tool-failed",
+          ...(code ? { error: code } : {}),
+        },
+      }),
+    );
+  const cards = props.message.cards?.filter((card) => card.kind !== "sources");
   const split =
     props.proposals && props.message.role === "assistant"
       ? splitProposals(props.message.content, props.proposals.fields)
@@ -107,12 +132,28 @@ export function ChatTurn(props: {
       <span className={chatClass("studio-chat-turn-label", chatLayout.speaker)}>
         {props.message.role === "assistant" &&
           (props.speaker ?? "Brain") === "Your brain" && (
-            <span
+            <svg
               aria-hidden="true"
-              className={chatClass("", chatLayout.brainMark)}
-            />
+              viewBox="0 0 36 36"
+              width="28"
+              height="28"
+              className={chatClass("", chatLayout.avatar)}
+            >
+              <circle cx="18" cy="18" r="3.5" fill="currentColor" />
+              {Array.from({ length: 11 }, (_, index) => (
+                <path
+                  key={index}
+                  transform={`rotate(${(index * 360) / 11} 18 18)`}
+                  d={`M18 13l${index % 2 ? 1 : -1} -${index % 3 ? 6 : 4}`}
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+              ))}
+            </svg>
           )}
         {props.message.role === "user" ? "You" : (props.speaker ?? "Brain")}
+        {props.menu}
       </span>
       <div
         className={chatClass(
@@ -124,6 +165,7 @@ export function ChatTurn(props: {
             chatLayout.answer,
         )}
       >
+        {activity && <ChatActivity events={activity} live={false} />}
         {split.proposals.map((proposal) => (
           <section
             key={proposal.field}
@@ -184,9 +226,12 @@ export function ChatTurn(props: {
             {attachment.filename}
           </p>
         ))}
-        {props.message.cards?.length ? (
+        {sources.length > 0 && (
+          <Footnotes sources={sources} answer={split.prose} />
+        )}
+        {cards?.length ? (
           <div className={chatClass("studio-chat-cards", chatLayout.cards)}>
-            {props.message.cards.map((card) => (
+            {cards.map((card) => (
               <MessageCard
                 card={card}
                 resolved={props.resolvedApprovals?.has(card) ?? false}
@@ -195,6 +240,7 @@ export function ChatTurn(props: {
                 key={`${card.kind}-${card.id}`}
                 onAction={props.onAction}
                 onApproval={props.onApproval}
+                onRevise={props.onRevise}
               />
             ))}
           </div>
@@ -206,8 +252,9 @@ export function ChatTurn(props: {
 
 function MessageCard(props: {
   disabled: boolean;
-  card: ChatCard;
+  card: Exclude<ChatCard, { kind: "sources" }>;
   resolved: boolean;
+  onRevise?: ((title: string) => void) | undefined;
   client: ChatClient;
   onAction: (action: ChatSuggestedAction) => Promise<void>;
   onApproval: (
@@ -246,49 +293,6 @@ function MessageCard(props: {
       </section>
     );
   }
-  if (card.kind === "sources") {
-    return (
-      <nav
-        className={chatClass("studio-chat-sources", chatLayout.card)}
-        aria-label={card.title ?? "Sources"}
-      >
-        <ul
-          className={chatClass("", chatLayout.sourceList)}
-          data-studio-chat-source-chips=""
-        >
-          {card.sources.map((source) => {
-            const href = sourceHref(source, getStudioRouterBasePath());
-            const label = source.title ?? source.source;
-            const other = source.address
-              ? parseEntryAddress(source.address)?.brain
-              : undefined;
-            return (
-              <li
-                key={source.id}
-                className={chatClass("", chatLayout.sourceRow)}
-              >
-                {href ? (
-                  <SourceLink href={href}>{label}</SourceLink>
-                ) : source.address ? (
-                  <SourceAddress address={source.address}>
-                    {label}
-                  </SourceAddress>
-                ) : (
-                  label
-                )}{" "}
-                <span className={chatClass("", chatLayout.sourceType)}>
-                  {source.brain?.name ??
-                    (other ? `@${other}` : undefined) ??
-                    source.entityType ??
-                    source.source}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-    );
-  }
   if (card.kind === "attachment") {
     return <StudioChatAttachment card={card} client={props.client} />;
   }
@@ -300,52 +304,56 @@ function MessageCard(props: {
     ...(card.input ? { input: card.input } : {}),
     ...(card.summary ? { title: card.summary } : {}),
   };
-  if (isPeerMessageTool(card.toolName)) {
-    if (props.resolved) return null;
-    if (!pending)
-      return (
-        <details className={chatClass("studio-chat-card", chatLayout.card)}>
-          <summary>
-            {card.state === "output-denied"
-              ? "Declined"
-              : card.state === "output-available"
-                ? "Sent"
-                : "Message review"}{" "}
-            · {card.summary}
-          </summary>
-          <pre
-            className={chatClass(
-              "studio-chat-card-preview",
-              chatLayout.outgoing,
-            )}
-            dir="auto"
-          >
-            {card.preview}
-          </pre>
-        </details>
-      );
+  if (pending)
     return (
       <ApprovalCard
         approval={approval}
+        preview={card.preview}
         disabled={props.disabled}
         onDecision={props.onApproval}
+        onRevise={props.onRevise}
       />
+    );
+  if (isPeerMessageTool(card.toolName)) {
+    if (props.resolved) return null;
+    return (
+      <details className={chatClass("studio-chat-card", chatLayout.card)}>
+        <summary>
+          {card.state === "output-denied"
+            ? "Declined"
+            : card.state === "output-available"
+              ? "Sent"
+              : "Message review"}{" "}
+          · {card.summary}
+        </summary>
+        <pre
+          className={chatClass("studio-chat-card-preview", chatLayout.outgoing)}
+          dir="auto"
+        >
+          {card.preview}
+        </pre>
+      </details>
     );
   }
   return (
     <section className={chatClass("studio-chat-card", chatLayout.card)}>
-      <span className={chatClass("studio-chat-card-kicker", chatLayout.kicker)}>
+      <span
+        className={chatClass(
+          "studio-chat-card-kicker",
+          chatLayout.kicker,
+          card.state === "output-error" && chatLayout.error,
+          card.state === "output-available" && chatLayout.success,
+        )}
+      >
         {props.resolved
           ? "Proposed action"
-          : pending
-            ? "Approval required"
-            : card.state === "approval-responded"
-              ? "Decision received · awaiting result"
-              : card.state === "output-available"
-                ? "Completed"
-                : card.state === "output-denied"
-                  ? "Declined"
-                  : "Action failed"}
+          : card.state === "approval-responded"
+            ? "Decision received · awaiting result"
+            : card.state === "output-available"
+              ? "Completed"
+              : card.state === "output-denied"
+                ? "Declined"
+                : "Action failed"}
       </span>
       <strong>{card.summary}</strong>
       {card.state === "output-available" && card.completionSummary && (
@@ -383,62 +391,253 @@ function MessageCard(props: {
           </pre>
         </details>
       )}
-      {pending ? (
-        <div
-          className={chatClass(
-            "studio-chat-approval-actions",
-            chatLayout.actions,
-          )}
-        >
-          <button
-            className={chatClass(
-              "studio-chat-approval-action",
-              chatLayout.button,
-            )}
-            type="button"
-            disabled={props.disabled}
-            onClick={() => void props.onApproval(approval, false)}
-          >
-            Decline
-          </button>
-          <button
-            className={chatClass(
-              "studio-chat-approval-action",
-              chatLayout.button,
-              chatLayout.primaryButton,
-            )}
-            data-primary="true"
-            type="button"
-            disabled={props.disabled}
-            onClick={() => void props.onApproval(approval, true)}
-          >
-            Approve
-          </button>
-        </div>
-      ) : null}
+      {card.state === "output-error" && (
+        <p className={chatClass("", chatLayout.cardText)}>
+          Check what changed before asking to retry. Completed actions are not
+          undone.
+        </p>
+      )}
     </section>
+  );
+}
+
+type Footnote = Extract<ChatCard, { kind: "sources" }>["sources"][number];
+
+function Footnotes({
+  sources,
+  answer,
+}: {
+  sources: Footnote[];
+  answer: string;
+}): ReactElement {
+  const prose = answer.replace(/\s+/g, " ").toLowerCase();
+  return (
+    <nav
+      className={chatClass("studio-chat-sources", chatLayout.footnotes)}
+      aria-label="Sources"
+    >
+      <span className={chatClass("", chatLayout.kicker)}>Sources</span>
+      <ol className={chatClass("", chatLayout.sourceList)}>
+        {sources.map((source, index) => {
+          const href = sourceHref(source, getStudioRouterBasePath());
+          const label = source.title ?? source.source;
+          const other = source.address
+            ? parseEntryAddress(source.address)?.brain
+            : undefined;
+          const type =
+            source.brain?.name ??
+            (other ? `@${other}` : undefined) ??
+            source.entityType ??
+            source.source;
+          const excerpt = source.excerpt?.trim().replace(/\s+/g, " ");
+          return (
+            <li key={source.id} className={chatClass("", chatLayout.sourceRow)}>
+              <sup className={chatClass("", chatLayout.sourceNumber)}>
+                {index + 1}
+              </sup>
+              <div className={chatClass("", chatLayout.sourceBody)}>
+                {href ? (
+                  <SourceLink href={href}>{label}</SourceLink>
+                ) : source.address ? (
+                  <SourceAddress address={source.address}>
+                    {label}
+                  </SourceAddress>
+                ) : (
+                  label
+                )}
+                {type !== label && (
+                  <span className={chatClass("", chatLayout.sourceType)}>
+                    {" "}
+                    · {type}
+                  </span>
+                )}
+                {excerpt &&
+                  excerpt.toLowerCase() !== label.toLowerCase() &&
+                  !prose.includes(excerpt.toLowerCase()) && (
+                    <SourceExcerpt excerpt={excerpt} title={label} />
+                  )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+function SourceExcerpt({
+  excerpt,
+  title,
+}: {
+  excerpt: string;
+  title: string;
+}): ReactElement {
+  const [open, setOpen] = useState(false);
+  const long = excerpt.length > 140;
+  const preview = excerpt.slice(0, 132).replace(/\s+\S*$/, "");
+  return (
+    <blockquote dir="auto" className={chatClass("", chatLayout.excerpt)}>
+      {long ? (
+        <button
+          type="button"
+          className={chatClass("", chatLayout.excerptToggle)}
+          aria-expanded={open}
+          aria-label={`Excerpt from ${title}`}
+          onClick={() => setOpen(!open)}
+        >
+          <span>{open ? excerpt : `${preview}…`}</span>
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          >
+            <path d={open ? "M3 10l5-5 5 5" : "M3 6l5 5 5-5"} />
+          </svg>
+        </button>
+      ) : (
+        excerpt
+      )}
+    </blockquote>
+  );
+}
+
+function approvalLabel(
+  toolName: string,
+  input: StudioChatApproval["input"],
+): string {
+  if (isPeerMessageTool(toolName)) return "Send";
+  // Service action tools group operations under one name, unlike system tools.
+  const operation = toolName.endsWith("_act") ? input?.["action"] : toolName;
+  switch (operation) {
+    case "system_delete":
+    case "delete":
+      return "Delete";
+    case "system_publish":
+    case "publish":
+      return "Publish";
+    case "system_update":
+      return "Apply changes";
+    case "system_create":
+      return "Create";
+    default:
+      return "Approve";
+  }
+}
+
+function PublishImpact({
+  input,
+}: {
+  input: StudioChatApproval["input"];
+}): ReactElement {
+  const items = input?.["items"];
+  const targets =
+    Array.isArray(items) && items.length ? items.filter(isRecord) : [input];
+  return (
+    <div className={chatClass("", chatLayout.impact)}>
+      <strong>
+        Publishing can make this content visible outside your library.
+      </strong>
+      {targets.map((item, index) => {
+        const destination = [
+          item?.["destination"],
+          item?.["platform"],
+          item?.["platformId"],
+          item?.["url"],
+          input?.["platform"],
+        ].find((value) => typeof value === "string" && value.trim());
+        const audience = [
+          item?.["audience"],
+          item?.["visibility"],
+          input?.["audience"],
+        ].find((value) => typeof value === "string" && value.trim());
+        const id = item?.["entityId"] ?? item?.["id"];
+        // A prepared action can name its actual platform only in its signed
+        // summary. Do not infer an audience from a title or a platform name.
+        return (
+          <div key={index}>
+            {typeof id === "string" && <b>{id} · </b>}
+            {typeof destination === "string" &&
+              `Destination: ${destination} · `}
+            {typeof audience === "string"
+              ? `Audience: ${audience}`
+              : "Verify the audience before publishing."}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
 export function ApprovalCard(props: {
   approval: StudioChatApproval;
+  preview?: string | undefined;
+  onRevise?: ((title: string) => void) | undefined;
   disabled: boolean;
   onDecision: (
     approval: StudioChatApproval,
     approved: boolean,
   ) => Promise<void>;
 }): ReactElement {
-  const peer = isPeerMessageTool(props.approval.toolName);
+  const { toolName, input } = props.approval;
+  const peer = isPeerMessageTool(toolName);
+  // The live protocol appends previews to the title. Keep the original
+  // untouched for approval submission; history supplies a separate preview.
+  const [title, ...rest] =
+    !peer && props.preview === undefined
+      ? (props.approval.title ?? toolName).split("\n\n")
+      : [props.approval.title];
+  const preview = props.preview ?? rest.join("\n\n");
+  const action = approvalLabel(toolName, input);
+  const destructive = action === "Delete";
+  const target = [input?.["entityType"], input?.["id"]]
+    .filter((value) => typeof value === "string" && value)
+    .join(" · ");
   const message = props.approval.input?.["message"];
   const canReview = Boolean(
     props.approval.title && typeof message === "string" && message.trim(),
   );
   return (
-    <section className={chatClass("studio-chat-approval", chatLayout.card)}>
-      <span className={chatClass("studio-chat-card-kicker", chatLayout.kicker)}>
-        Approval required
+    <section
+      tabIndex={-1}
+      aria-label={`Approval required: ${title ?? toolName}`}
+      className={chatClass(
+        "studio-chat-card studio-chat-approval",
+        chatLayout.card,
+        chatLayout.review,
+      )}
+    >
+      <span
+        className={chatClass(
+          "studio-chat-card-kicker",
+          chatLayout.reviewFlag,
+          destructive && chatLayout.error,
+        )}
+      >
+        {destructive ? "Deletion · " : ""}Approval required
       </span>
-      <strong>{props.approval.title ?? props.approval.toolName}</strong>
+      <strong className={chatClass("", chatLayout.reviewTitle)}>
+        {title ?? toolName}
+      </strong>
+      {!peer && target && (
+        <span className={chatClass("", chatLayout.sourceType)}>{target}</span>
+      )}
+      {action === "Publish" && <PublishImpact input={input} />}
+      {destructive && (
+        <strong className={chatClass("", chatLayout.error)}>
+          Check the target carefully. You can’t undo deletion from this chat.
+        </strong>
+      )}
+      {!peer && preview && (
+        <ChatPreview
+          title={title ?? toolName}
+          toolName={toolName}
+          text={preview}
+        />
+      )}
       {peer ? (
         canReview && typeof message === "string" ? (
           <pre
@@ -457,8 +656,10 @@ export function ApprovalCard(props: {
         )
       ) : (
         props.approval.input !== undefined && (
-          <details>
-            <summary>Review exact action</summary>
+          <details open={!preview && destructive}>
+            <summary className={chatClass("", chatLayout.disclosure)}>
+              Review exact action
+            </summary>
             <pre className={chatClass("", chatLayout.source)}>
               {JSON.stringify(props.approval.input, null, 2)}
             </pre>
@@ -470,6 +671,7 @@ export function ApprovalCard(props: {
         className={chatClass(
           "studio-chat-approval-actions",
           chatLayout.actions,
+          chatLayout.reviewActions,
         )}
       >
         <button
@@ -481,20 +683,35 @@ export function ApprovalCard(props: {
           disabled={props.disabled}
           onClick={() => void props.onDecision(props.approval, false)}
         >
-          Decline
+          {destructive ? "Keep" : "Decline"}
         </button>
+        {props.onRevise && !destructive && (
+          <button
+            type="button"
+            className={chatClass(
+              "studio-chat-approval-action",
+              chatLayout.button,
+            )}
+            disabled={props.disabled}
+            onClick={() => props.onRevise?.(title ?? toolName)}
+          >
+            Ask for changes
+          </button>
+        )}
         <button
           className={chatClass(
             "studio-chat-approval-action",
             chatLayout.button,
             chatLayout.primaryButton,
+            chatLayout.confirmButton,
+            destructive && chatLayout.deleteButton,
           )}
           data-primary="true"
           type="button"
           disabled={props.disabled || (peer && !canReview)}
           onClick={() => void props.onDecision(props.approval, true)}
         >
-          {peer ? "Send" : "Approve"}
+          {action}
         </button>
       </div>
     </section>
@@ -504,10 +721,15 @@ export function ApprovalCard(props: {
 /** The entries an answer drew on, from its sources cards. */
 function citedSources(
   cards: ChatHistoryMessage["cards"] | undefined,
-): CitedSource[] {
-  return (cards ?? []).flatMap((card) =>
-    card.kind === "sources" ? card.sources : [],
-  );
+): Footnote[] {
+  const sources = new Map<string, Footnote>();
+  for (const card of cards ?? []) {
+    if (card.kind !== "sources") continue;
+    for (const source of card.sources) {
+      if (!sources.has(source.id)) sources.set(source.id, source);
+    }
+  }
+  return [...sources.values()];
 }
 
 /**
@@ -538,7 +760,7 @@ function SourceAddress(props: {
   );
 }
 
-/** A source chip: a Studio entry opens in place, anything else in a new tab. */
+/** A Studio entry opens in place, anything else in a new tab. */
 function SourceLink(props: { href: string; children: string }): ReactElement {
   const navigate = useStudioLinkNavigation();
   const internal = props.href.startsWith("/");

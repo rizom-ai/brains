@@ -3,6 +3,7 @@ import { messageUploadAccept } from "@brains/sdk/internal/message-display";
 import { Button } from "@brains/app-ui-react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { StudioPhoneIcon } from "./studio-phone-icon";
+import { ChatReference, type ReferenceContext } from "./studio-chat-reference";
 import { usePhoneLayout } from "./use-phone-layout";
 import { type ChatUploadResponse } from "@brains/contracts/chat";
 import {
@@ -31,11 +32,13 @@ function fitMessage(input: HTMLTextAreaElement): void {
 
 export function Composer(props: {
   locked: boolean;
+  awaitingApproval?: boolean;
+  referenceContext?: ReferenceContext | undefined;
   onRemoveUpload: (id: string) => void;
   draft: string;
   uploads: ChatUploadResponse[];
   uploadAttempts: ChatUploadAttempt[];
-  onRetryUpload: (attempt: ChatUploadAttempt) => void;
+  onRetryUpload: (attempts: ChatUploadAttempt[]) => void;
   onDismissUpload: (id: string) => void;
   sending: boolean;
   uploading: boolean;
@@ -71,7 +74,7 @@ export function Composer(props: {
     };
   }, [phone]);
   useLayoutEffect(() => {
-    if (phone && field.current) fitMessage(field.current);
+    if (field.current) fitMessage(field.current);
   }, [phone, props.draft]);
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (
@@ -110,6 +113,9 @@ export function Composer(props: {
       />
     </label>
   );
+  const failed = props.uploadAttempts.filter(
+    (attempt) => attempt.status === "failed",
+  );
   const uploadHint = props.uploadAttempts.length > 0 && (
     <span
       className={chatClass(
@@ -118,7 +124,25 @@ export function Composer(props: {
         phone && chatLayout.uploadHint,
       )}
     >
-      Resolve uploads before sending
+      <span
+        role="status"
+        className={chatClass("", failed.length > 0 && chatLayout.error)}
+      >
+        {props.uploads.length} of{" "}
+        {props.uploads.length + props.uploadAttempts.length} ready ·{" "}
+        {failed.length ? `${failed.length} failed` : "Uploading…"}
+      </span>
+      {failed.length > 1 && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={props.uploading || props.sending || props.locked}
+          onClick={() => props.onRetryUpload(failed)}
+        >
+          Retry {failed.length} failed files
+        </Button>
+      )}
     </span>
   );
   return (
@@ -183,7 +207,7 @@ export function Composer(props: {
                         disabled={
                           props.uploading || props.sending || props.locked
                         }
-                        onClick={() => props.onRetryUpload(attempt)}
+                        onClick={() => props.onRetryUpload([attempt])}
                       >
                         Retry
                       </Button>
@@ -195,7 +219,7 @@ export function Composer(props: {
                         aria-label={`Dismiss failed upload ${attempt.file.name}`}
                         onClick={() => props.onDismissUpload(attempt.id)}
                       >
-                        ×
+                        Skip
                       </Button>
                     </>
                   )}
@@ -241,7 +265,12 @@ export function Composer(props: {
           className={chatClass("studio-chat-message", chatLayout.input)}
           aria-label="Message"
           aria-describedby="studio-chat-composer-hint"
-          placeholder={props.placeholder ?? "Message…"}
+          placeholder={
+            props.placeholder ??
+            (props.awaitingApproval && !phone
+              ? "Ask a question or suggest a change…"
+              : "Message…")
+          }
           value={props.draft}
           disabled={props.locked}
           onChange={(event) => props.onDraft(event.target.value)}
@@ -275,6 +304,34 @@ export function Composer(props: {
             </Button>
           )}
           {!phone && attach}
+          {props.referenceContext && (
+            <ChatReference
+              key={props.referenceContext.draftKey}
+              context={props.referenceContext}
+              phone={phone}
+              disabled={props.locked || props.sending}
+              onInsert={(link) => {
+                const input = field.current;
+                if (!input) return;
+                const at = input.selectionEnd;
+                const before = props.draft.slice(0, at);
+                const after = props.draft.slice(at);
+                const prefix = `${before}${before && !/\s$/.test(before) ? " " : ""}${link}${/^\s/.test(after) ? "" : " "}`;
+                props.onDraft(prefix + after);
+                input.focus();
+                requestAnimationFrame(() => {
+                  if (field.current === input && input.value === prefix + after)
+                    input.setSelectionRange(prefix.length, prefix.length);
+                });
+              }}
+            />
+          )}
+          {!phone && attach && (
+            <span
+              aria-hidden="true"
+              className={chatClass("", chatLayout.composerSpace)}
+            />
+          )}
           {!phone && uploadHint}
           {props.locked ? (
             <Button type="button" disabled>
@@ -323,7 +380,9 @@ export function Composer(props: {
           chatLayout.composerHint,
         )}
       >
-        Enter to send · Shift+Enter for a new line
+        {props.awaitingApproval
+          ? "Use the approval card to confirm. Enter sends a message."
+          : "Enter to send · Shift+Enter for a new line"}
       </small>
     </footer>
   );

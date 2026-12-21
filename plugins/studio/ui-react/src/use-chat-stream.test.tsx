@@ -167,11 +167,40 @@ describe("useChatStream", () => {
     expect(harness.stream().pendingMessages).toEqual([]);
     expect(harness.stream().stream).toBeNull();
     expect(harness.stream().sending).toBe(false);
-    expect(
-      harness.client.getQueryData<ChatHistoryMessage[]>(
-        studioChatKeys.messages("c1"),
+    expect(harness.client.getQueryData(studioChatKeys.messages("c1"))).toEqual(
+      harness.history,
+    );
+  });
+
+  it("keeps tool activity on its own reply across turns, clearing it when leaving the conversation", async () => {
+    const harness = await renderStream(() =>
+      sse(
+        '{"type":"data-status","data":{"toolName":"system_search","status":"tool-completed"}}',
+        '{"type":"finish"}',
       ),
-    ).toEqual(harness.history);
+    );
+    await act(async () => {
+      await harness.stream().runStream("c1", userTurn);
+    });
+    harness.history = [
+      ...harness.history,
+      { id: "m2", role: "assistant", content: "Second answer" },
+    ];
+    await act(async () => {
+      await harness.stream().runStream("c1", userTurn);
+    });
+    expect([...harness.stream().activityByMessage.keys()]).toEqual([
+      "m1",
+      "m2",
+    ]);
+    const second = harness.stream().activityByMessage.get("m2");
+    // A delayed history read returning only old messages must not relabel them.
+    await act(async () => {
+      await harness.stream().runStream("c1", userTurn);
+    });
+    expect(harness.stream().activityByMessage.get("m2")).toBe(second);
+    await act(async () => harness.stream().reset());
+    expect(harness.stream().activityByMessage.size).toBe(0);
   });
 
   it("records an interrupted response with its retry when the server stops", async () => {

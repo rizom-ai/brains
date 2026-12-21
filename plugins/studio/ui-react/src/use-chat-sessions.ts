@@ -3,11 +3,13 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { ChatClient, ChatSession } from "@brains/contracts/chat";
 import { studioChatWorkspacePath } from "../../src/chat-workspace";
 import { studioChatKeys, type SessionView } from "./studio-chat-contracts";
+import { useChatMarks, type ChatMarks } from "./use-chat-marks";
 
 /** How long a search box sits still before it becomes a request. */
 const SESSION_SEARCH_DEBOUNCE_MS = 250;
 
 export interface ChatSessionControls {
+  marks: ChatMarks;
   search: string;
   view: SessionView;
   error: string | null;
@@ -78,9 +80,44 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
     return (): void => window.clearTimeout(timer);
   }, [sessionSearch]);
 
+  const marks = useChatMarks(studioBasePath);
+  const { focus, offset, archived, query } = sessionView;
+  // A focused list is paged after filtering. Stop reading at a full page,
+  // or as soon as the user changes the query. The ordinary list stays one request.
   const sessionsQuery = useQuery({
-    queryKey: [...studioChatKeys.sessions, sessionView],
-    queryFn: () => chatClient.listSessions(sessionView),
+    queryKey: [
+      ...studioChatKeys.sessions,
+      sessionView,
+      ...(focus === "pinned" ? [marks.pins] : []),
+    ],
+    queryFn: async ({ signal }): Promise<ChatSession[]> => {
+      if (!focus) return chatClient.listSessions({ query, archived, offset });
+      const found: ChatSession[] = [];
+      const seen = new Set<string>();
+      for (let cursor = 0; found.length < offset + 25; cursor += 25) {
+        signal.throwIfAborted();
+        const page = await chatClient.listSessions({
+          query,
+          archived,
+          offset: cursor,
+        });
+        const before = seen.size;
+        for (const session of page) {
+          if (seen.has(session.id)) continue;
+          seen.add(session.id);
+          if (
+            focus === "pinned"
+              ? marks.pins.includes(session.id)
+              : focus === "unread"
+                ? marks.isUnread(session)
+                : session.pendingApprovals
+          )
+            found.push(session);
+        }
+        if (page.length < 25 || seen.size === before) break;
+      }
+      return found.slice(offset, offset + 25);
+    },
   });
   const sessions = sessionsQuery.data ?? [];
   const currentSession =
@@ -89,6 +126,10 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
       .getQueriesData<ChatSession[]>({ queryKey: studioChatKeys.sessions })
       .flatMap(([, items]) => items ?? [])
       .find((session) => session.id === sessionId);
+
+  useEffect(() => {
+    if (currentSession && !conversationsOpen) marks.markRead(currentSession);
+  }, [currentSession?.id, currentSession?.lastActiveAt, conversationsOpen]);
 
   const closeDisclosures = useCallback((): void => {
     setDetailsOpen(false);
@@ -127,6 +168,7 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
     currentSession,
     archivedSession: currentSession?.archived === true,
     sessionControls: {
+      marks,
       search: sessionSearch,
       view: sessionView,
       error: sessionsQuery.error ? "Sessions could not be loaded." : null,

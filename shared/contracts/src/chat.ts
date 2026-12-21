@@ -1,5 +1,6 @@
 import { z } from "@brains/utils/zod";
 import { sourceBrainSchema } from "./ask-box";
+import { assistantTurnSchema } from "./assistant-turn";
 import { askedBeforeSchema } from "./agent-response";
 import { askContentSchema } from "./ask-content";
 import { agentEventActionSchema, type AgentEventAction } from "./agent-action";
@@ -596,12 +597,14 @@ export const chatSessionSchema: Loose<{
   id: z.ZodString;
   title: z.ZodString;
   lastActiveAt: z.ZodString;
+  pendingApprovals: z.ZodOptional<z.ZodNumber>;
   archived: z.ZodOptional<z.ZodBoolean>;
   contextHandoff: z.ZodOptional<typeof chatContextHandoffRequestSchema>;
 }> = z.looseObject({
   id: chatIdSchema,
   title: chatTitleSchema,
   lastActiveAt: chatTimestampSchema,
+  pendingApprovals: z.number().int().nonnegative().optional(),
   archived: z.boolean().optional(),
   contextHandoff: chatContextHandoffRequestSchema.optional(),
 });
@@ -652,6 +655,7 @@ export const chatHistoryMessageSchema: Loose<{
   id: z.ZodString;
   role: z.ZodEnum<{ user: "user"; assistant: "assistant" }>;
   content: z.ZodString;
+  toolCalls: typeof assistantTurnSchema.shape.toolCalls;
   attachments: z.ZodOptional<z.ZodArray<typeof chatHistoryAttachmentSchema>>;
   cards: z.ZodOptional<z.ZodArray<typeof chatCardSchema>>;
   askedBefore: z.ZodOptional<typeof askedBeforeSchema>;
@@ -659,6 +663,7 @@ export const chatHistoryMessageSchema: Loose<{
   id: chatIdSchema,
   role: z.enum(["user", "assistant"]),
   content: z.string().max(1_000_000),
+  toolCalls: assistantTurnSchema.shape.toolCalls,
   attachments: z.array(chatHistoryAttachmentSchema).max(100).optional(),
   cards: z.array(chatCardSchema).max(100).optional(),
   /** A published FAQ gave this reply in the model's place. */
@@ -1225,6 +1230,10 @@ export type ChatContextHandoffResponse = z.output<
   typeof chatContextHandoffResponseSchema
 >;
 
+export const branchChatSessionRequestSchema: Strict<{
+  messageId: z.ZodString;
+}> = z.strictObject({ messageId: chatIdSchema });
+
 export const renameChatSessionRequestSchema: Strict<{
   title: z.ZodString;
 }> = z
@@ -1350,6 +1359,10 @@ export interface ChatClient {
     conversationId: string,
     title: string,
   ): Promise<RenameChatSessionResponse>;
+  branchSession(
+    conversationId: string,
+    messageId: string,
+  ): Promise<ChatContextHandoffResponse>;
   archiveSession(conversationId: string): Promise<ArchiveChatSessionResponse>;
   deleteSession(conversationId: string): Promise<DeleteChatSessionResponse>;
   getJobStatus(jobId: string): Promise<ChatJobStatus>;
@@ -1598,6 +1611,23 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
+        },
+      );
+    },
+    async branchSession(
+      conversationId: string,
+      messageId: string,
+    ): Promise<ChatContextHandoffResponse> {
+      return requestJson(
+        "branch session",
+        withId(paths.sessions, conversationId),
+        chatContextHandoffResponseSchema,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            branchChatSessionRequestSchema.parse({ messageId }),
+          ),
         },
       );
     },

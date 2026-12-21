@@ -285,6 +285,361 @@ describe("rich dialogue in Studio Chat", () => {
     };
   }
 
+  it("shows concrete publish impact and requires a separate decision before replacing a proposal", async () => {
+    serveCard({
+      kind: "tool-approval",
+      id: "pending",
+      toolName: "content-pipeline_act",
+      summary: "Publish it?",
+      state: "approval-requested",
+      input: {
+        action: "publish",
+        items: [{ platform: "Newsletter", audience: "Members" }],
+      },
+    });
+    const store = new StudioChatDraftStore();
+    store.update(studioChatDraftKey("/api/chat", "conversation-1"), {
+      text: "Make it shorter",
+    });
+    const transport = chatFetch;
+    const requests: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input) === "/api/chat") {
+        requests.push(String(init?.body));
+        return new Response('data: {"type":"finish"}\n\n');
+      }
+      return transport(input, init);
+    };
+    await mountChat(store);
+    expect(
+      document.querySelector(".studio-chat-approval")?.textContent,
+    ).toContain("Destination: Newsletter · Audience: Members");
+    click(
+      document.querySelector('[aria-label="Send message"]'),
+      "Request revision",
+    );
+    await settle();
+    expect(requests).toHaveLength(0);
+    click(
+      [...document.querySelectorAll('[role="dialog"] button')].find(
+        (button) => button.textContent === "Decline and send",
+      ),
+      "Decline and send",
+    );
+    await settle();
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toContain("Make it shorter");
+    expect(requests[0]).not.toContain("approval-responded");
+  });
+
+  it("does not pass a typed yes to an agent awaiting confirmation", async () => {
+    serveCard({
+      kind: "tool-approval",
+      id: "pending",
+      toolName: "system_delete",
+      summary: "Delete?",
+      state: "approval-requested",
+    });
+    const store = new StudioChatDraftStore();
+    store.update(studioChatDraftKey("/api/chat", "conversation-1"), {
+      text: "yes",
+    });
+    await mountChat(store);
+    click(document.querySelector('[aria-label="Send message"]'), "Send");
+    await settle();
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      "Use the approval card",
+    );
+    expect(document.querySelector("textarea")?.value).toBe("yes");
+  });
+
+  it("restores recorded tool outcomes, stages edits and branches only through the selected message", async () => {
+    const transport = chatFetch;
+    const branches: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input).startsWith("/api/chat/messages?"))
+        return Response.json({
+          messages: [
+            { id: "q", role: "user", content: "Find the pilot notes" },
+            {
+              id: "a",
+              role: "assistant",
+              content: "Here they are",
+              toolCalls: [{ toolName: "system_search", ok: true }],
+            },
+          ],
+        });
+      if (
+        String(input) === "/api/chat/sessions?id=conversation-1" &&
+        init?.method === "POST"
+      ) {
+        branches.push(String(init.body));
+        return Response.json({ conversationId: "web-branch" });
+      }
+      return transport(input, init);
+    };
+    await mountChat(new StudioChatDraftStore());
+    expect(
+      document.querySelector(".studio-chat-progress li")?.textContent,
+    ).toContain("Completed · search");
+    click(
+      document.querySelector('[aria-label="Message options"]'),
+      "Message options",
+    );
+    await settle();
+    click(
+      [...document.querySelectorAll('[role="dialog"] button')].find(
+        (button) => button.textContent === "Edit and resend",
+      ),
+      "Edit",
+    );
+    await settle();
+    expect(document.querySelector("textarea")?.value).toBe(
+      "Find the pilot notes",
+    );
+    click(
+      document.querySelector('[aria-label="Reply options"]'),
+      "Reply options",
+    );
+    await settle();
+    click(
+      [...document.querySelectorAll('[role="dialog"] button')].find(
+        (button) => button.textContent === "Branch from here",
+      ),
+      "Branch",
+    );
+    await settle();
+    expect(branches).toEqual([JSON.stringify({ messageId: "a" })]);
+    expect(navigations.at(-1)).toContain("web-branch");
+  });
+
+  it("pins a conversation and filters for pending approvals without opening other threads", async () => {
+    const transport = chatFetch;
+    let reads = 0;
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input) === "/api/chat/sessions")
+        return Response.json({
+          sessions: [
+            {
+              id: "conversation-1",
+              title: "First",
+              lastActiveAt: "2026-09-02T09:48:00.000Z",
+            },
+            {
+              id: "conversation-2",
+              title: "Second",
+              pendingApprovals: 1,
+              lastActiveAt: "2026-09-02T08:12:00.000Z",
+            },
+          ],
+        });
+      if (String(input).startsWith("/api/chat/messages?")) reads++;
+      return transport(input, init);
+    };
+    await mountChat(new StudioChatDraftStore());
+    await waitForSessions();
+    click(document.querySelector('[aria-label="Pin Second"]'), "Pin");
+    await settle();
+    expect(
+      document.querySelector(".studio-chat-session-title")?.textContent,
+    ).toBe("Second");
+    const filter = document.querySelector<HTMLSelectElement>(
+      '[aria-label="Filter conversations by status"]',
+    );
+    if (!filter) throw Error("Missing status filter");
+    await act(async () => {
+      filter.value = "pending";
+      filter.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+    expect(document.querySelectorAll(".studio-chat-session")).toHaveLength(1);
+    expect(
+      document.querySelector(".studio-chat-session")?.textContent,
+    ).toContain("Needs approval");
+    expect(reads).toBe(1);
+  });
+
+  it("stages a revision without sending an approval or losing the draft", async () => {
+    serveCard({
+      kind: "tool-approval",
+      id: "publish",
+      toolName: "content-pipeline_act",
+      summary: "Publish June notes?",
+      state: "approval-requested",
+      input: { action: "publish" },
+      preview: "Draft text",
+    });
+    const store = new StudioChatDraftStore();
+    store.update(studioChatDraftKey("/api/chat", "conversation-1"), {
+      text: "Change the ending",
+    });
+    await mountChat(store);
+    const field = document.querySelector("textarea");
+    if (!field) throw new Error("Missing composer");
+    const actions = [
+      ...document.querySelectorAll(".studio-chat-approval-action"),
+    ];
+    expect(actions.map((action) => action.textContent)).toEqual([
+      "Decline",
+      "Ask for changes",
+      "Publish",
+    ]);
+    click(actions[1], "Ask for changes");
+    await settle();
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toContain("Publish June notes?");
+    expect(field.value).toContain("Change the ending");
+    expect(document.querySelector(".studio-chat-approval")).not.toBeNull();
+  });
+
+  for (const preview of [
+    "- Review: monthly.\n+ Review: weekly.\n+ ",
+    'projects: ["May"] → ["June"]',
+  ]) {
+    it(`preserves the exact text when highlighting and enlarging an edit: ${preview}`, async () => {
+      serveCard({
+        kind: "tool-approval",
+        id: "update",
+        toolName: "system_update",
+        summary: "Update garden log?",
+        state: "approval-requested",
+        preview,
+      });
+      await mountChat(new StudioChatDraftStore());
+      const inline = document.querySelector(".studio-chat-card-preview");
+      expect(inline?.textContent).toBe(preview);
+      expect(inline?.querySelector("del")).not.toBeNull();
+      expect(inline?.querySelector("ins")).not.toBeNull();
+      const expand = document.querySelector(
+        '.studio-chat-approval [aria-haspopup="dialog"]',
+      );
+      click(expand, "Expand preview");
+      await settle();
+      const dialog = document.querySelector('[role="dialog"]');
+      expect(dialog?.querySelector("pre")?.textContent).toBe(preview);
+      expect(dialog?.querySelector(".studio-chat-approval-action")).toBeNull();
+      click(
+        dialog?.querySelector('[data-slot="dialog-close"]'),
+        "Close preview",
+      );
+      await settle();
+      expect(document.activeElement).toBe(expand);
+    });
+  }
+
+  it("does not interpret a draft list as a diff", async () => {
+    serveCard({
+      kind: "tool-approval",
+      id: "create",
+      toolName: "system_create",
+      summary: "Create list?",
+      state: "approval-requested",
+      preview: "- First\n- Second",
+    });
+    await mountChat(new StudioChatDraftStore());
+    expect(document.querySelector(".studio-chat-card-preview del")).toBeNull();
+  });
+
+  it("shows the deletion target and a safe alternative before approval", async () => {
+    serveCard({
+      kind: "tool-approval",
+      id: "delete",
+      toolName: "system_delete",
+      summary: "Delete draft?",
+      state: "approval-requested",
+      input: { entityType: "post", id: "draft-7" },
+    });
+    await mountChat(new StudioChatDraftStore());
+    const card = document.querySelector(".studio-chat-approval");
+    expect(card?.textContent).toContain("post · draft-7");
+    expect(card?.textContent).toContain("can’t undo");
+    expect(card?.querySelector("button")?.textContent).toBe("Keep");
+    expect(card?.querySelector("[data-primary]")?.textContent).toBe("Delete");
+  });
+
+  it("inserts a local reference into the current draft without sending or navigating", async () => {
+    serveCard({
+      kind: "sources",
+      id: "local",
+      sources: [
+        {
+          id: "note:pilot",
+          source: "note",
+          title: "Garden log",
+          entityType: "note",
+          entityId: "pilot",
+        },
+        {
+          id: "peer",
+          source: "note",
+          title: "Remote log",
+          entityType: "note",
+          entityId: "other",
+          address: "@peer.test/note/other",
+        },
+      ],
+    });
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    store.update(key, { text: "Compare these" });
+    await mountChat(store, "conversation-1", "/api/chat", null, true);
+    const field = document.querySelector("textarea");
+    field?.setSelectionRange(7, 7);
+    click(
+      document.querySelector('[aria-label="Reference a saved entry"]'),
+      "Reference",
+    );
+    await settle();
+    const dialog = document.querySelector('[role="dialog"]');
+    if (!dialog) throw new Error("Reference picker did not open");
+    expect(dialog.textContent).toContain("Garden log");
+    expect(dialog.textContent).not.toContain("Remote log");
+    click(
+      [...document.querySelectorAll('[role="dialog"] button')].find((button) =>
+        button.textContent.includes("Garden log"),
+      ),
+      "Choose entry",
+    );
+    await settle();
+    expect(store.read(key).text).toBe(
+      "Compare [[note/pilot|Garden log]] these",
+    );
+    expect(document.activeElement).toBe(field);
+    expect(navigations).toHaveLength(0);
+  });
+
+  it("expands and collapses a long footnote in place without navigating", async () => {
+    const excerpt =
+      "Two missed watering shifts. The tomatoes and climbing beans wilted in the afternoon sun. Next time we should arrange cover before the weekend and leave the gate unlocked.";
+    serveCard({
+      kind: "sources",
+      id: "garden",
+      sources: [
+        {
+          id: "note:pilot",
+          source: "note",
+          title: "Garden log",
+          excerpt,
+        },
+      ],
+    });
+    await mountChat(new StudioChatDraftStore());
+    const button = document.querySelector(
+      '[aria-label="Excerpt from Garden log"]',
+    );
+    expect(button?.textContent).toContain("Two missed watering shifts.");
+    expect(button?.textContent).not.toContain("leave the gate unlocked");
+    expect(button?.getAttribute("aria-expanded")).toBe("false");
+    click(button, "Expand excerpt");
+    await settle();
+    expect(button?.textContent).toBe(excerpt);
+    expect(button?.getAttribute("aria-expanded")).toBe("true");
+    click(button, "Collapse excerpt");
+    await settle();
+    expect(button?.getAttribute("aria-expanded")).toBe("false");
+    expect(navigations).toHaveLength(0);
+  });
+
   for (const previewUrl of [undefined, "/images/preview.png"]) {
     it(`renders a ready image using ${previewUrl ? "its preview URL" : "the main URL fallback"}`, async () => {
       serveCard({
@@ -375,6 +730,16 @@ describe("rich dialogue in Studio Chat", () => {
       expect(turns[0]?.querySelector("button")).toBeNull();
       expect(turns[1]?.textContent).toContain("Approval required");
       expect(turns[2]?.textContent).toContain(label);
+      const jump = document.querySelector(".studio-chat-review-jump");
+      expect(jump?.textContent).toContain("2 pending approvals");
+      click(jump, "Review first pending approval");
+      expect(document.activeElement).toBe(
+        turns.item(1).querySelector(".studio-chat-approval"),
+      );
+      click(jump, "Review next pending approval");
+      expect(document.activeElement).toBe(
+        turns.item(3).querySelector(".studio-chat-approval"),
+      );
       expect(turns[3]?.textContent).toContain("Second proposal");
       expect(turns[3]?.textContent).toContain("Approval required");
     });
@@ -653,6 +1018,24 @@ describe("native Studio Chat workspace", () => {
                     delta: "Confirmation required.",
                   },
                   {
+                    type: "data-status",
+                    data: {
+                      status: "tool-running",
+                      toolName: "system_generate",
+                      label: "image generation",
+                    },
+                  },
+                  {
+                    type: "data-progress",
+                    data: {
+                      type: "job",
+                      status: "processing",
+                      operationType: "content_operations",
+                      message: "Preparing image",
+                      progress: { current: 1, total: 3, percentage: 33 },
+                    },
+                  },
+                  {
                     type: "tool-input-available",
                     toolCallId: "call-car",
                     toolName: "system_generate",
@@ -683,6 +1066,9 @@ describe("native Studio Chat workspace", () => {
       click(document.querySelector('[aria-label="Send message"]'), "Send");
       for (let i = 0; i < 100 && approvals().length === 0; i++) await settle();
       expect(approvals()).toHaveLength(1);
+      expect(
+        document.querySelector(".studio-chat-progress summary")?.textContent,
+      ).toContain("Preparing image · 1 of 3");
       expect(reads).toBe(1);
       await act(async () => {
         transport.controller?.enqueue(
@@ -699,6 +1085,12 @@ describe("native Studio Chat workspace", () => {
         await settle();
       await settle();
       expect(reads).toBeGreaterThanOrEqual(2);
+      expect(
+        document.querySelector(".studio-chat-progress summary")?.textContent,
+      ).toContain("2 updates");
+      expect(
+        document.querySelector(".studio-chat-progress li")?.textContent,
+      ).toContain("Running · image generation");
       expect(approvals()).toHaveLength(1);
       expect(sends).toBe(1);
     });
@@ -1079,6 +1471,7 @@ describe("native Studio Chat workspace", () => {
     expect(store.read(key).uploads.map((upload) => upload.filename)).toEqual([
       "ready.txt",
     ]);
+    expect(document.body.textContent).toContain("1 of 2 ready · 1 failed");
     expect(document.body.textContent).toContain(
       "Chat API could not upload file (503)",
     );

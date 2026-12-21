@@ -8,6 +8,7 @@ interface WebChatRouteHandlers {
   handleRemoteAgentConfirmRequest(request: Request): Promise<Response>;
   handleActionRequest(request: Request): Promise<Response>;
   handleSessionsRequest(request: Request): Promise<Response>;
+  handleBranchSessionRequest(request: Request): Promise<Response>;
   handleDeleteSessionRequest(request: Request): Promise<Response>;
   handleRenameSessionRequest(request: Request): Promise<Response>;
   handleArchiveSessionRequest(request: Request): Promise<Response>;
@@ -64,6 +65,13 @@ export function createWebChatRoutes({
       public: true,
       handler: (request): Promise<Response> =>
         handlers.handleSessionsRequest(request),
+    },
+    {
+      path: paths.sessions,
+      method: "POST",
+      public: true,
+      handler: (request): Promise<Response> =>
+        handlers.handleBranchSessionRequest(request),
     },
     {
       path: paths.sessions,

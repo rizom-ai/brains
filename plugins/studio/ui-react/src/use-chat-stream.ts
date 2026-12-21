@@ -14,6 +14,7 @@ import {
   createStudioChatStreamState,
   reduceStudioChatStream,
   streamAssistantMessage,
+  type ChatActivityEvent,
   type StudioChatApproval,
   type StudioChatStreamState,
 } from "./chat-workspace-model";
@@ -52,6 +53,7 @@ export interface ChatStreamInput {
 export interface ChatStream {
   pendingMessages: ChatHistoryMessage[];
   stream: StudioChatStreamState | null;
+  activityByMessage: ReadonlyMap<string, readonly ChatActivityEvent[]>;
   sending: boolean;
   error: string | null;
   interrupted: InterruptedResponse | null;
@@ -110,6 +112,10 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     [],
   );
   const [stream, setStream] = useState<StudioChatStreamState | null>(null);
+  // History owns the final reply, but does not include transient tool events.
+  const [activityByMessage, setActivityByMessage] = useState<
+    ChatStream["activityByMessage"]
+  >(() => new Map());
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [interrupted, setInterrupted] = useState<InterruptedResponse | null>(
@@ -137,6 +143,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     setSending(false);
     setPendingMessages([]);
     setStream(null);
+    setActivityByMessage(new Map());
     setError(null);
     setInterrupted(null);
   }, [abortActiveStream]);
@@ -149,6 +156,9 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       retry?: InterruptedResponse["retry"],
     ): Promise<boolean> => {
       activeStreamRef.current?.abort();
+      const stored = queryClient.getQueryData<ChatHistoryMessage[]>(
+        studioChatKeys.messages(conversationId),
+      );
       const controller = new AbortController();
       activeStreamRef.current = controller;
       setSending(true);
@@ -217,6 +227,28 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           setPendingMessages([]);
           // History now owns the completed turn, including its approvals.
           // Keep the live state only when this read fails.
+          // Stored replies can have a different ID than the live stream. Never
+          // move activity onto an older answer if the new one isn't stored yet.
+          const history = authoritativeMessages;
+          const last = history.at(-1);
+          const reply =
+            history.find(
+              (message) =>
+                message.role === "assistant" && message.id === next.messageId,
+            ) ??
+            (last?.role === "assistant" &&
+            !stored?.some((message) => message.id === last.id)
+              ? last
+              : undefined);
+          if (reply && next.activity.length) {
+            const ids = new Set(history.map((message) => message.id));
+            setActivityByMessage((current) =>
+              new Map([...current].filter(([id]) => ids.has(id))).set(
+                reply.id,
+                next.activity,
+              ),
+            );
+          }
           setStream(null);
         } catch {
           // The completed response remains visible from the optimistic state;
@@ -424,6 +456,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
   return {
     pendingMessages,
     stream,
+    activityByMessage,
     sending,
     error,
     interrupted,

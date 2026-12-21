@@ -106,6 +106,7 @@ import { handleMessagesRequest as handleMessagesRouteRequest } from "./message-h
 import { createWebChatRoutes } from "./web-routes";
 import {
   handleArchiveSessionRequest as handleArchiveSessionRouteRequest,
+  handleBranchSessionRequest,
   handleDeleteSessionRequest as handleDeleteSessionRouteRequest,
   handleRenameSessionRequest as handleRenameSessionRouteRequest,
   handleSessionsRequest as handleSessionsRouteRequest,
@@ -417,6 +418,12 @@ class WebChatHost {
           this.handleActionRequest(request),
         handleSessionsRequest: (request): Promise<Response> =>
           this.handleSessionsRequest(request),
+        handleBranchSessionRequest: (request): Promise<Response> =>
+          handleBranchSessionRequest(request, {
+            conversations: this.runtime.conversations,
+            resolveAccess: (next) => this.resolveConversationAccess(next),
+            interfaceType: webChatInterfaceType,
+          }),
         handleDeleteSessionRequest: (request): Promise<Response> =>
           this.handleDeleteSessionRequest(request),
         handleRenameSessionRequest: (request): Promise<Response> =>
