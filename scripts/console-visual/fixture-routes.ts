@@ -3,6 +3,8 @@ import path from "node:path";
 import type { z } from "@brains/utils/zod";
 import { isRecord } from "@brains/utils/is-record";
 import {
+  chatCanvasRequestSchema,
+  type ChatCanvasState,
   chatContinuityRequestSchema,
   renameChatSessionRequestSchema,
 } from "@brains/contracts/chat";
@@ -255,12 +257,25 @@ export function createFixtureRoutes(
         })
       : undefined;
 
+  const canvases = new Map<string, ChatCanvasState>();
   const chatContinuity: FixtureRoute = async (request, url) => {
     if (url.pathname !== "/api/chat/continuity" || request.method !== "POST")
       return undefined;
-    const { pin, read, draft } = chatContinuityRequestSchema.parse(
-      await request.json(),
-    );
+    const input: unknown = await request.json();
+    const parsed = chatCanvasRequestSchema.safeParse(input);
+    if (parsed.success) {
+      const { session, canvas, expectedUserId } = parsed.data;
+      const key = JSON.stringify([expectedUserId, session]);
+      const current = canvases.get(key) ?? { revision: "", value: null };
+      const conflict = !!canvas && canvas.revision !== current.revision;
+      if (canvas && !conflict)
+        canvases.set(key, {
+          revision: crypto.randomUUID(),
+          value: canvas.value,
+        });
+      return json({ ...(canvases.get(key) ?? current), conflict });
+    }
+    const { pin, read, draft } = chatContinuityRequestSchema.parse(input);
     return json({
       since: Date.now(),
       pins: pin?.pinned ? [pin.id] : [],

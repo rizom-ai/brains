@@ -11,5 +11,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Production
-checkedAt: 0.2.0-alpha.1130 # Ask distinguishes profile links from peer bylines. Dashboard Ask still delegates admission and sessions to Web Chat.
+checkedAt: 0.2.0-alpha.1130 # Canvas recovery is signed-in only. Ask distinguishes profile links from peer bylines. Dashboard Ask still delegates admission and sessions to Web Chat.
 ---

@@ -11,5 +11,5 @@ packages:
 bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1129
+checkedAt: 0.2.0-alpha.1130 # Canvas sync does not act on outstanding approvals.
 ---
