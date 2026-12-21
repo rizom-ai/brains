@@ -11,5 +11,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Production
-checkedAt: 0.2.0-alpha.1131 # Ask distinguishes profile links from peer bylines. Dashboard Ask still delegates admission and sessions to Web Chat. Agent card review: read-only fields keep their stored value on save.
+checkedAt: 0.2.0-alpha.1131 # Canvas recovery is signed-in only. Ask distinguishes profile links from peer bylines. Dashboard Ask still delegates admission and sessions to Web Chat. Agent card review: read-only fields keep their stored value on save.
 ---

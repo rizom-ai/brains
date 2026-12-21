@@ -354,6 +354,20 @@
         "typescript": "^7.1.2",
       },
     },
+    "entities/method": {
+      "name": "@brains/method",
+      "version": "0.2.0-alpha.1130",
+      "dependencies": {
+        "@brains/sdk": "workspace:*",
+        "mdast-util-to-string": "^4.0.0",
+        "remark": "^15.0.1",
+      },
+      "devDependencies": {
+        "@brains/typescript-config": "workspace:*",
+        "bun-types": "^1.5.0",
+        "typescript": "^7.1.2",
+      },
+    },
     "entities/note": {
       "name": "@brains/note",
       "version": "0.2.0-alpha.1106",
@@ -898,6 +912,7 @@
         "@brains/matrix-server": "workspace:*",
         "@brains/mcp": "workspace:*",
         "@brains/mcp-service": "workspace:*",
+        "@brains/method": "workspace:*",
         "@brains/newsletter": "workspace:*",
         "@brains/note": "workspace:*",
         "@brains/notifications": "workspace:*",
@@ -3380,6 +3395,8 @@
     "@brains/media-renderer": ["@brains/media-renderer@workspace:shared/media-renderer"],
 
     "@brains/messaging-service": ["@brains/messaging-service@workspace:shell/messaging-service"],
+
+    "@brains/method": ["@brains/method@workspace:entities/method"],
 
     "@brains/neovim-plugin": ["@brains/neovim-plugin@workspace:packages/neovim-plugin"],
 

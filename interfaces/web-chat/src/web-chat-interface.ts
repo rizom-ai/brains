@@ -103,7 +103,7 @@ import {
 } from "./chat-page";
 import { handleJobStatusRequest as handleJobStatusRouteRequest } from "./job-handlers";
 import { handleMessagesRequest as handleMessagesRouteRequest } from "./message-handlers";
-import { syncChatState } from "./chat-continuity";
+import { syncChatState, clearSessionCanvases } from "./chat-continuity";
 import { createWebChatRoutes } from "./web-routes";
 import {
   handleArchiveSessionRequest as handleArchiveSessionRouteRequest,
@@ -426,6 +426,26 @@ class WebChatHost {
             request,
             this.runtime.classRuntimeState,
             principal.userId,
+            {
+              conversation: async (id) =>
+                !(await this.requireExistingWebChatConversation(
+                  id,
+                  this.toConversationAccess(
+                    principal.permissionLevel,
+                    principal,
+                  ),
+                )),
+              entry: async ({ entityType, id }) =>
+                Boolean(
+                  await this.runtime.entityReads.getEntity({
+                    entityType,
+                    id,
+                    visibilityScope: permissionToVisibilityScope(
+                      principal.permissionLevel,
+                    ),
+                  }),
+                ),
+            },
           );
         },
         handleSessionsRequest: (request): Promise<Response> =>
@@ -1223,6 +1243,8 @@ class WebChatHost {
     request: Request,
   ): Promise<Response> {
     return handleDeleteSessionRouteRequest(request, {
+      clearCanvases: (session) =>
+        clearSessionCanvases(this.runtime.classRuntimeState, session),
       conversations: this.runtime.conversations,
       resolveAccess: (nextRequest) =>
         this.resolveConversationAccess(nextRequest),

@@ -210,7 +210,9 @@ export async function handleBranchSessionRequest(
 
 export async function handleDeleteSessionRequest(
   request: Request,
-  deps: SessionHandlerDeps,
+  deps: SessionHandlerDeps & {
+    clearCanvases: (session: string) => Promise<void>;
+  },
 ): Promise<Response> {
   const access = await deps.resolveAccess(request);
   if (access.permissionLevel === "public") {
@@ -221,6 +223,7 @@ export async function handleDeleteSessionRequest(
   if (conversation instanceof Response) return conversation;
 
   const deleted = await deps.conversations.delete(conversation.id);
+  if (deleted) await deps.clearCanvases(conversation.id);
   return Response.json(deleteChatSessionResponseSchema.parse({ deleted }));
 }
 
