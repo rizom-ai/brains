@@ -46,6 +46,7 @@ describe("the one bar", () => {
       ),
     ).toEqual([
       "The Brain /",
+      "Method /method",
       "Foundation /foundation",
       "Writing /writing",
       "Docs https://docs.rizom.ai",
@@ -66,6 +67,9 @@ describe("the one bar", () => {
     expect(writing.match(/aria-current="page"/g)).toHaveLength(1);
     expect(bar(renderChrome("/"))).toMatch(
       /href="\/"[^>]*aria-current="page">The Brain/,
+    );
+    expect(bar(renderChrome("/method"))).toMatch(
+      /href="\/method"[^>]*aria-current="page">Method/,
     );
     expect(bar(renderChrome("/events"))).not.toContain('aria-current="page"');
   });
