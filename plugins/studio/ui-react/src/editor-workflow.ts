@@ -110,7 +110,12 @@ export type EditorWorkflowAction =
   | { type: "deleteRequested" }
   | { type: "deleteCancelled" }
   | { type: "deleteSucceeded" }
-  | { type: "deleteFailed"; message: string };
+  /** save: what the open entry shows; a conflict when it changed since
+   * it was opened, as a stale save shows. */
+  | {
+      type: "deleteFailed";
+      save: Extract<SaveState, { kind: "conflict" | "error" }>;
+    };
 
 /** Apply a widget value without replacing edits made to other draft fields. */
 export function applyFieldChange(
@@ -358,7 +363,7 @@ export function editorWorkflowReducer(
         ? {
             ...state,
             deleteOpen: false,
-            save: { kind: "error", message: action.message },
+            save: action.save,
           }
         : state;
   }

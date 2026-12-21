@@ -410,11 +410,12 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
       activeCapabilities?.canDelete !== true
     )
       return;
-    const { id } = mode.entity;
+    const { id, contentHash } = mode.entity;
     // Recoverable downstream: the delete is exported and committed, so the
     // file remains in git history.
     deleteEntityMutation.mutate(
-      { entityType, id },
+      // The version shown: a newer one is refused, never deleted unseen.
+      { entityType, id, baseContentHash: contentHash },
       {
         onSuccess: async () => {
           dispatchEditor({ type: "deleteSucceeded" });
@@ -447,9 +448,17 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
           );
         },
         onError: (error: Error) => {
+          // Changed since it was opened: shown as a stale save is, so the
+          // latest version can be reviewed before deleting it.
           dispatchEditor({
             type: "deleteFailed",
-            message: errorMessage(error),
+            save: {
+              kind:
+                error instanceof ApiError && error.status === 409
+                  ? "conflict"
+                  : "error",
+              message: errorMessage(error),
+            },
           });
         },
       },

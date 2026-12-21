@@ -51,6 +51,11 @@ const updateEntityPayloadSchema = z.object({
 
 const deleteEntityPayloadSchema = z.object({
   confirmed: z.literal(true),
+  /**
+   * Content hash of the version the person saw when they chose delete.
+   * Required: a delete over a newer version is refused, never done blind.
+   */
+  baseContentHash: z.string().min(1),
 });
 
 /**
@@ -391,6 +396,21 @@ async function staleStudioSave(
   );
 }
 
+/**
+ * Refuse a delete of a newer version than the one the person saw, as a
+ * stale save is refused. Nothing is kept: a delete carries no text.
+ */
+function staleStudioDelete(current: BaseEntity): Response {
+  return jsonResponse(
+    {
+      error:
+        "This entry changed since you opened it. Nothing was deleted. Review the latest version before deleting it.",
+      currentContentHash: current.contentHash,
+    },
+    409,
+  );
+}
+
 /** A save's fields split in two: those of the header, and those the type
  * keeps in its body. */
 export function partitionFields(
@@ -424,8 +444,9 @@ export async function handleDeleteEntity(
   access: StudioRequestAccess,
   recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
 ): Promise<Response> {
+  let payload: z.infer<typeof deleteEntityPayloadSchema>;
   try {
-    deleteEntityPayloadSchema.parse(await request.json());
+    payload = deleteEntityPayloadSchema.parse(await request.json());
   } catch {
     return jsonResponse(
       { error: "Explicit delete confirmation required" },
@@ -471,11 +492,31 @@ export async function handleDeleteEntity(
     return actionDenied;
   }
 
+  // Another writer (an agent, a drive, a file import) may have changed this
+  // entity since it was opened: its newer version is not deleted unseen.
+  if (payload.baseContentHash !== existing.contentHash) {
+    return staleStudioDelete(existing);
+  }
+
   const deleted = await context.entityService.deleteEntity({
     entityType,
     id,
-    options: studioMutationOptions(access),
+    options: {
+      ...studioMutationOptions(access),
+      // The check above and this delete are one: a change made between
+      // them is not deleted.
+      expectedContentHash: payload.baseContentHash,
+    },
   });
+  if (!deleted) {
+    // Refused at the write: changed in between, or already gone.
+    const current = await readEditorEntity(context, {
+      entityType,
+      id,
+      visibilityScope: access.visibilityScope,
+    });
+    if (current) return staleStudioDelete(current);
+  }
   if (deleted) {
     await recordStudioMutationAudit(
       recordAuditEvent,
