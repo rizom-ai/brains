@@ -5,12 +5,9 @@ import {
 } from "@brains/agent-discovery/proximity-map";
 
 /**
- * The live network as the Ask room draws it (docs/plans/rizom-ask-network.md):
- * every brain that is not archived is a light placed by how close its work
- * runs to Rizom's, on a sky around Rizom's lantern; tendrils fork from the
- * lantern toward the lights; the brains not yet in reach are dust beyond the
- * far lights. Everything here is geometry in percent of the drawing; the
- * drawing itself is NetworkLayer (../opening.tsx).
+ * The Ask room's mycelium. Each visible Brain keeps its bearing order and
+ * relative distance; neighbouring routes share a root. All coordinates are
+ * percentages of the drawing, including on a phone.
  */
 
 /** The sky the brains sit on, in percent of the drawing. */
@@ -30,13 +27,14 @@ export interface PlacedBrain {
   /** Its page under `/agents/`. */
   slug: string;
   name: string;
+  topics: string;
   kind: BrainKind;
   /** Percent of the drawing. */
   x: number;
   y: number;
   /** How far out it sits, from the centre (0) to the outer ring (1). */
   reach: number;
-  /** Every name sits below its light; at the drawing's edges it aligns inward. */
+  /** Edge labels grow inwards to stay in the drawing. */
   align: "center" | "start" | "end";
 }
 
@@ -110,6 +108,7 @@ export function placeNetwork(map: ProximityMapData): PlacedNetwork {
       id: node.id,
       slug: node.slug,
       name: node.name,
+      topics: node.tags.slice(0, 3).join(" · "),
       kind: node.kind,
       x: r1(p.x),
       y: r1(p.y),
@@ -142,13 +141,19 @@ export function placeNetwork(map: ProximityMapData): PlacedNetwork {
     const forkRadius =
       Math.min(...pair.map((b) => b.radius)) * (FORK + next() * 0.12);
     const fork = at(mean + next() * 14, forkRadius);
-    const bend = at(mean + next() * 30, forkRadius * 0.45);
+    const bend = at(mean + next() * 54, forkRadius * 0.52);
     const trunk = `M50 50 Q${point(bend)} ${point(fork)}`;
+    // Leave the fork along the incoming tangent. The two branches peel
+    // apart gradually instead of forming a hard elbow at the junction.
+    const exit = {
+      x: fork.x + (fork.x - bend.x) * 0.65,
+      y: fork.y + (fork.y - bend.y) * 0.65,
+    };
     return {
       trunk,
       branches: pair.map((b) => {
-        const mid = at(b.bearing + next() * 18, (forkRadius + b.radius) / 2);
-        const tail = `Q${point(mid)} ${b.x} ${b.y}`;
+        const approach = at(b.bearing + next() * 30, b.radius * 0.78);
+        const tail = `C${point(exit)} ${point(approach)} ${b.x} ${b.y}`;
         return {
           id: b.id,
           path: `M${point(fork)} ${tail}`,

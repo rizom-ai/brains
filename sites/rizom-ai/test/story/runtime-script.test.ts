@@ -277,9 +277,8 @@ describe("the shipped story script", () => {
   });
 });
 
-// The homepage's drawing listens to the Ask box: an answer's sources name the
-// brains whose published memory they came from, and those brains light.
-describe("the opening listens to the network's answer", () => {
+// The Ask room lights the Brains whose published work an answer cites.
+describe("the Ask room listens to the network's answer", () => {
   const brains = ["becca.rizom.ai", "jo.rizom.ai", "sam.rizom.ai"];
   function opening(): void {
     window.document.body.innerHTML = `
@@ -297,6 +296,7 @@ describe("the opening listens to the network's answer", () => {
               <ol class="net-names">
                 ${brains.map((b) => `<li class="net-name" data-brain="${b}">${b.split(".")[0]}</li>`).join("")}
               </ol>
+              <figcaption>Select a Brain</figcaption>
           </div>
           <section class="chapter chapter--opening" id="hero">
             <div class="ask"><div data-ask-box="">
@@ -402,6 +402,30 @@ describe("the opening listens to the network's answer", () => {
     expect(lit()).toEqual(["jo.rizom.ai"]);
   });
 
+  test("only completed chat replies offer a compact drawing, including replies without sources", () => {
+    opening();
+    const doc = window.document;
+    const toggle = doc.querySelector(".net-layer")?.querySelector("button");
+    if (!toggle) throw new Error("Missing network disclosure");
+    const expanded = (): string | null => toggle.getAttribute("aria-expanded");
+    expect(expanded()).toBeNull();
+    doc.dispatchEvent(
+      new window.CustomEvent("ask:sources", { detail: { sources: [] } }),
+    );
+    expect(expanded()).toBeNull();
+    answer([{ id: "post:handoffs", brain: { name: "Becca" } }]);
+    expect(expanded()).toBe("false");
+    expect(toggle.textContent).toContain("becca");
+    toggle.click();
+    expect(expanded()).toBe("true");
+    doc.dispatchEvent(new window.CustomEvent("ask:aimed"));
+    expect(expanded()).toBe("false");
+    toggle.click();
+    answer([]);
+    expect(expanded()).toBe("false");
+    expect(toggle.textContent).not.toContain("becca");
+  });
+
   test("points both ways: a listed source lights its brain, a brain flags its source", () => {
     opening();
     answer([
@@ -414,20 +438,188 @@ describe("the opening listens to the network's answer", () => {
       '[data-ask-source="post:handoffs"]',
     );
     if (!row) throw new Error("Missing source row");
-    row.dispatchEvent(new window.Event("mouseover", { bubbles: true }));
+    row.dispatchEvent(new window.Event("mousemove", { bubbles: true }));
     expect(
       window.document
         .querySelector('.net-mark[data-brain="becca.rizom.ai"]')
         ?.classList.contains("is-hot"),
     ).toBe(true);
+    expect(layer().contains("tracing")).toBe(true);
     row.dispatchEvent(new window.Event("mouseout", { bubbles: true }));
+    expect(layer().contains("tracing")).toBe(false);
     expect(window.document.querySelector(".net-mark.is-hot")).toBeNull();
     const mark = window.document.querySelector(
       '.net-mark[data-brain="becca.rizom.ai"] a',
     );
     if (!mark) throw new Error("Missing mark");
-    mark.dispatchEvent(new window.Event("mouseover", { bubbles: true }));
+    mark.dispatchEvent(new window.Event("mousemove", { bubbles: true }));
     expect(row.hasAttribute("data-ask-hot")).toBe(true);
+  });
+
+  test("only traces an inline link with an unambiguous source in the same answer", () => {
+    opening();
+    const box = window.document.querySelector("[data-ask-box]");
+    if (!box) throw new Error("Missing Ask box");
+    box.innerHTML = `<article class="guest-assistant">
+      <p><a href="https://example.org/article">A citation</a></p>
+      <ul><li data-ask-source="post:article" data-ask-brain="Becca"><a href="https://example.org/article">The article</a></li></ul>
+    </article>
+    <article class="guest-assistant"><p><a href="https://example.org/article">Not cited here</a></p></article>`;
+    answer([{ id: "post:article", brain: { name: "Becca" } }]);
+    const [direct, other] = box.querySelectorAll("p a");
+    direct?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(
+      window.document
+        .querySelector(".net-mark.is-hot")
+        ?.getAttribute("data-brain"),
+    ).toBe("becca.rizom.ai");
+    direct?.dispatchEvent(new window.Event("focusout", { bubbles: true }));
+    other?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(window.document.querySelector(".net-mark.is-hot")).toBeNull();
+    box
+      .querySelector("ul")
+      ?.insertAdjacentHTML(
+        "beforeend",
+        '<li data-ask-source="second"><a href="https://example.org/article">Same URL</a></li>',
+      );
+    direct?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(window.document.querySelector(".net-mark.is-hot")).toBeNull();
+    expect(lit()).toEqual(["becca.rizom.ai"]);
+  });
+
+  test("the same source id in two replies traces only its own Brain", () => {
+    opening();
+    const box = window.document.querySelector("[data-ask-box]");
+    if (!box) throw new Error("Missing Ask box");
+    const reply = (name: string): string => `<article class="guest-assistant">
+      <p><a href="https://example.org/record">A citation</a></p>
+      <ul><li data-ask-source="post:record" data-ask-brain="${name}"><a href="https://example.org/record">Record</a></li></ul>
+    </article>`;
+    box.innerHTML = reply("Becca");
+    answer([{ id: "post:record", brain: { name: "Becca" } }]);
+    box.insertAdjacentHTML("beforeend", reply("Jo"));
+    answer([{ id: "post:record", brain: { name: "Jo" } }]);
+    const citation = box.querySelector("p a");
+    citation?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(
+      window.document
+        .querySelector(".net-mark.is-hot")
+        ?.getAttribute("data-brain"),
+    ).toBe("becca.rizom.ai");
+    citation?.dispatchEvent(new window.Event("focusout", { bubbles: true }));
+    expect(lit()).toEqual(["jo.rizom.ai"]);
+    const jo = window.document.querySelector('[data-ask-mark="jo.rizom.ai"] a');
+    jo?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(box.querySelectorAll("[data-ask-hot]")).toHaveLength(1);
+    expect(
+      box.querySelector("[data-ask-hot]")?.getAttribute("data-ask-brain"),
+    ).toBe("Jo");
+    // An unsourced follow-up must not make Jo's citation untraceable.
+    box.insertAdjacentHTML(
+      "beforeend",
+      '<article class="guest-assistant">No sources here.</article>',
+    );
+    answer([]);
+    box
+      .querySelectorAll("p a")[1]
+      ?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(
+      window.document
+        .querySelector(".net-mark.is-hot")
+        ?.getAttribute("data-brain"),
+    ).toBe("jo.rizom.ai");
+    expect(lit()).toEqual([]);
+  });
+
+  test("closing a saved answer restores the conversation's sources, not an empty drawing", () => {
+    opening();
+    answer([{ id: "post:handoffs", brain: { name: "Jo" } }]);
+    const saved = window.document.createElement("details");
+    saved.setAttribute(
+      "data-ask-answer",
+      JSON.stringify([{ id: "post:handoffs", brain: { name: "Becca" } }]),
+    );
+    saved.innerHTML =
+      '<summary>Handovers?</summary><ul><li data-ask-source="post:handoffs" data-ask-brain="Becca">Saved source</li></ul>';
+    window.document.querySelector(".chapters")?.append(saved);
+    saved.open = true;
+    saved.dispatchEvent(new window.Event("toggle"));
+    expect(lit()).toEqual(["becca.rizom.ai"]);
+    window.document
+      .querySelector('[data-ask-mark="becca.rizom.ai"] a')
+      ?.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(saved.querySelector("[data-ask-hot]")).not.toBeNull();
+    expect(
+      window.document.querySelector("[data-ask-box] [data-ask-hot]"),
+    ).toBeNull();
+    saved.open = false;
+    saved.dispatchEvent(new window.Event("toggle"));
+    expect(lit()).toEqual(["jo.rizom.ai"]);
+    expect(window.document.querySelector("[data-ask-hot]")).toBeNull();
+  });
+
+  test("a pin survives pointer exit, Escape returns to the real contributors", () => {
+    opening();
+    answer([{ id: "post:x", brain: { name: "Jo" } }]);
+    const mark = window.document.querySelector(
+      '[data-ask-mark="becca.rizom.ai"] a',
+    );
+    if (!mark) throw new Error("Missing mark");
+    mark.dispatchEvent(new window.Event("mousemove", { bubbles: true }));
+    mark.dispatchEvent(
+      new window.MouseEvent("click", { bubbles: true, cancelable: true }),
+    );
+    mark.dispatchEvent(new window.Event("mouseout", { bubbles: true }));
+    expect(mark.getAttribute("aria-pressed")).toBe("true");
+    expect(layer().contains("inspecting")).toBe(true);
+    window.document.dispatchEvent(
+      new window.KeyboardEvent("keydown", { key: "Escape" }),
+    );
+    expect(mark.getAttribute("aria-pressed")).toBe("false");
+    expect(layer().contains("inspecting")).toBe(false);
+    expect(lit()).toEqual(["jo.rizom.ai"]);
+  });
+
+  test("Tab reaches a pinned profile, and Escape returns to its Brain", () => {
+    opening();
+    const doc = window.document;
+    const [becca, jo] =
+      doc.querySelector(".net-marks")?.querySelectorAll("a") ?? [];
+    if (!becca || !jo) throw new Error("Missing Brain links");
+    const key = (value: string, shiftKey = false): void => {
+      doc.activeElement.dispatchEvent(
+        new window.KeyboardEvent("keydown", {
+          key: value,
+          shiftKey,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    };
+    becca.focus();
+    key(" ");
+    key("Tab");
+    expect(doc.activeElement.getAttribute("aria-label")).toBe("becca profile");
+    jo.dispatchEvent(new window.Event("mousemove", { bubbles: true }));
+    expect(doc.activeElement.getAttribute("aria-label")).toBe("becca profile");
+    key("Tab", true);
+    expect(doc.activeElement === becca).toBe(true);
+    key("Tab");
+    key("Escape");
+    expect(doc.activeElement === becca).toBe(true);
+    expect(becca.getAttribute("aria-pressed")).toBe("false");
+    expect(doc.querySelector("figcaption a")).toBeNull();
+    key(" ");
+    key("Tab");
+    key("Tab");
+    expect(doc.activeElement === jo).toBe(true);
+  });
+
+  test("a source from an unknown external Brain isn't attributed to Rizom", () => {
+    opening();
+    answer([{ id: "post:external", brain: { name: "Not on this map" } }]);
+    expect(layer().contains("is-rizom")).toBe(false);
+    expect(lit()).toEqual([]);
   });
 });
 
@@ -577,6 +769,7 @@ describe("the drawing belongs to the page while an answer is open", () => {
         <div class="chapters">
           <svg class="net-leads" data-ask-leads="" aria-hidden="true"></svg>
           <div class="net-layer" data-ask-drawing="">
+            <svg class="net-stem"></svg>
             <svg class="net-svg">
               ${brains.map((b) => `<line class="net-thread" data-brain="${b}"></line>`).join("")}
             </svg>
@@ -694,6 +887,29 @@ describe("the drawing belongs to the page while an answer is open", () => {
     ]);
     answer([]);
     expect(leads()).toEqual([]);
+  });
+
+  test("a completed answer folds the map even before the waiting row is removed", () => {
+    opening({ narrow: true });
+    const doc = window.document;
+    const box = doc.querySelector("[data-ask-box]");
+    const toggle = doc.querySelector(".net-toggle");
+    if (!box || !toggle) throw new Error("Missing phone sheet");
+    box.setAttribute("data-ask-sheet", "");
+    const message = doc.createElement("article");
+    message.className = "guest-message guest-user";
+    const waiting = doc.createElement("div");
+    waiting.className = "brain-box-waiting";
+    box.append(message, waiting);
+    mutate();
+    answer([becca]);
+    mutate();
+    waiting.remove();
+    mutate();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    box.append(waiting);
+    mutate();
+    expect(toggle.hasAttribute("aria-expanded")).toBe(false);
   });
 
   test("on a phone the drawing joins the open conversation, and comes back when it closes", () => {

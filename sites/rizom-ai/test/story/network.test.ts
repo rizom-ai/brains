@@ -41,10 +41,10 @@ const map: ProximityMapData = {
   ctaHref: null,
 };
 
-// A path's points, "M x y Q cx cy x y" → [[x, y], [cx, cy], [x, y]].
+// The endpoints and control points of our quadratic trunks and cubic branches.
 const points = (d: string): number[][] =>
   d
-    .replace(/[MQ]/g, " ")
+    .replace(/[MQC]/g, " ")
     .trim()
     .split(/\s+/)
     .map(Number)
@@ -130,9 +130,17 @@ describe("the live network as the Ask room draws it", () => {
         expect(points(branch.path)[0]).toEqual(fork);
         expect(last(branch.path)[0]).toBeCloseTo(brain(branch.id).x, 1);
         expect(last(branch.path)[1]).toBeCloseTo(brain(branch.id).y, 1);
-        // Its route from Rizom is the trunk and the branch, one path for a bead to travel.
+        // The first control point continues the trunk's tangent through the fork.
+        const bend = points(tendril.trunk)[1];
+        const exit = points(branch.path)[1];
+        fork.forEach((axis, i) => {
+          expect(exit?.[i]).toBeCloseTo(
+            axis + (axis - (bend?.[i] ?? 0)) * 0.65,
+            1,
+          );
+        });
         expect(branch.route).toBe(
-          `${tendril.trunk} ${branch.path.replace(/^M[^Q]*/, "")}`,
+          `${tendril.trunk} ${branch.path.replace(/^M[^C]*/, "")}`,
         );
       }
     }
