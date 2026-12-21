@@ -156,6 +156,7 @@ describe("declared projection rules", () => {
     expect(Object.isFrozen(seen.input)).toBe(true);
     expect(Object.keys(seen.input?.entities ?? {}).sort()).toEqual([
       "getEntity",
+      "getEntityReadForm",
       "getEntityTypeConfig",
       "getEntityTypes",
       "hasEntityType",
@@ -193,6 +194,7 @@ function inputContext(): ProjectionInputContext {
     getEntityTypes: (): string[] => ["note"],
     hasEntityType: (): boolean => true,
     getEntityTypeConfig: (): Record<string, never> => ({}),
+    getEntityReadForm: (): "body" => "body",
     isProjectionOwnedEntity: async (): Promise<boolean> => false,
     deleteEntity: async (): Promise<never> => {
       throw new Error("A rule reached a write");
