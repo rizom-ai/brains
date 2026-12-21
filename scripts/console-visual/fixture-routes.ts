@@ -6,6 +6,7 @@ import { renameChatSessionRequestSchema } from "@brains/contracts/chat";
 import { renderEditorShellHtml, studioTypeHierarchy } from "@brains/studio";
 import { FIXTURE_THEMES } from "./fixture-themes";
 import {
+  type DashboardAppearanceView,
   dashboardAppearancePath,
   dashboardAppearanceSchema,
   defaultDashboardAppearance,
@@ -216,11 +217,15 @@ export function createFixtureRoutes(
         : defaultDashboardAppearance;
     return json({
       appearance,
+      choices: [
+        { kind: "topics", id: "topic:trust", title: "Trust networks" },
+        { kind: "peers", id: "agent:atlas", title: "Atlas" },
+      ],
       title: "Rover Collective",
       description:
         "A field guide to the people, places and ideas behind our work.",
       href: "/dashboard?view=public",
-    });
+    } satisfies DashboardAppearanceView);
   };
 
   const dashboard: FixtureRoute = (request, url) =>

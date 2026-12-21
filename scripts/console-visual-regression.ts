@@ -154,13 +154,26 @@ async function exerciseSurface(
       '#appearance-preview [data-profile-accent="pine"]',
     );
     await waitForText(page, "Field notes from the public garden.");
+    await evaluatePage(page, () => {
+      const topic = document.querySelector<HTMLSelectElement>(
+        'select:has(option[value="topic:trust"])',
+      );
+      if (topic?.value !== "")
+        throw new Error("Expected automatic topic selection");
+      topic.value = "topic:trust";
+      topic.dispatchEvent(new Event("change", { bubbles: true }));
+    });
     await clickSelector(page, 'button[aria-label="Choose Logo or avatar"]');
     await waitForText(page, "Sensor wall");
     await clickText(page, "button", "Sensor wall");
     await waitForSelector(page, '#appearance-preview img[src^="blob:"]');
     await clickText(page, "button", "Save appearance");
     await waitForText(page, "Saved to the public Dashboard.");
-    await evaluatePage(page, () => window.scrollTo(0, 0));
+    await evaluatePage(page, () => {
+      if (!document.querySelector('option[value="topic:trust"]:checked'))
+        throw new Error("Saved topic selection was lost");
+      window.scrollTo(0, 0);
+    });
   }
   if (surface === "studio-account") await exerciseStudioAccount(visualCase);
   if (surface === "studio-administration-invitations-form")
