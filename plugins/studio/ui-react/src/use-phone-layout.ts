@@ -12,6 +12,18 @@ function subscribeTo(query: string) {
     return () => media.removeEventListener("change", onChange);
   };
 }
+const tabletQuery = consoleBreakpoints.tablet.replace(/^@media /, "");
+const subscribeTablet = subscribeTo(tabletQuery);
+
+/** A narrow Studio workspace shows its list or its detail, not both. */
+export function useTabletLayout(): boolean {
+  return useSyncExternalStore(
+    subscribeTablet,
+    () => window.matchMedia(tabletQuery).matches,
+    () => false,
+  );
+}
+
 const subscribe = subscribeTo(phoneQuery);
 const subscribeRotated = subscribeTo(rotatedQuery);
 

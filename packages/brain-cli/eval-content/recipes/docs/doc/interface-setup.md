@@ -25,7 +25,7 @@ Interfaces are selected by the active capability bundles, then refined with `add
 
 ## Shared setup
 
-**Connecting your own assistant?** Start with [Account → Connected accounts → AI tools](/docs/studio#connect-an-assistant). You don't need to start a second Brain.
+**Connecting your own assistant?** Start with [Account → Apps & devices → AI tools](/docs/studio#connect-an-assistant). You don't need to start a second Brain.
 
 **Running the Brain?** Follow [local setup](/docs/getting-started#prerequisites) once. Interactive setup saves the provider key. Don't copy a template over an existing secrets file. For a non-interactive install, follow [Model keys](/docs/getting-started#model-keys).
 

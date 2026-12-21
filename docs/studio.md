@@ -33,13 +33,13 @@ If you already have Chat access and the brain supports encrypted conversations, 
 
 ## Install Studio as an app
 
-Open `/studio` in your browser and sign in. On desktop or Android, open **Account → Preferences** and select **Install** if your browser offers it. On iPhone or iPad, open Studio in Safari and choose **Share → Add to Home Screen**.
+Open `/studio` in your browser and sign in. On desktop or Android, open **Your account → Apps & devices** and select **Install** if your browser offers it. On iPhone or iPad, open Studio in Safari and choose **Share → Add to Home Screen**.
 
 Studio opens in its own window and uses the same passkey sign-in. It needs a connection to read or edit content. If the brain is unreachable, reconnect and select **Try again**.
 
 ### Notifications on this device
 
-In **Account → Preferences → Notifications**, select **Turn on** and allow notifications in your browser. On iPhone or iPad, open Studio from the Home Screen first. The control appears only when the browser and the brain support notifications.
+In **Your account → Notifications**, select **Turn on** and allow notifications in your browser. On iPhone or iPad, open Studio from the Home Screen first. The control appears only when the browser and the brain support notifications.
 
 You can get reminders for your own Chat approval requests. Admins also get reminders for new Inbox items. The first Inbox reminder covers the next ten minutes of arrivals on that device. Studio doesn’t send a catch-up alert when the ten minutes end. Chat approval requests don’t wait for this window.
 
@@ -186,16 +186,18 @@ Pages in Brain:
 
 ### <a name="account"></a>Account
 
-Open your initial → **Your account**. On a phone, use the **Section** picker below the top bar. Switching panels keeps unfinished edits in the other forms.
+Tap your initial → **Your account**. Check your name, role and Brain before making changes. Phones and tablets show the settings list first. Select a row, then use Back to return to the list. On larger screens the list stays beside the form. Switching sections keeps unfinished edits while Account stays open.
 
-- **My profile**: your name and role. On a brain whose Anchor profile names you, the name follows that profile, with **Edit Anchor Profile →**.
+- **Profile**: your name and role. On a brain whose Anchor profile names you, the name follows that profile, with **Edit Anchor Profile →**.
+- **Notifications**: see whether reminders are on for this Brain on this device. Only shown when supported.
+- **Appearance**: choose System, Light or Dark for Studio and Dashboard on this device. This does not change the public website.
 - **Security**: your passkeys and active sessions.
-- **Connected accounts**: linked identities and personal plugin settings, such as your mailbox. **AI tools** shows the MCP address when available to your role. **Drive** lets Trusted and Admin users create app passwords when the drive is on; see [The Drive and Obsidian](./drive-and-obsidian.md).
-- **Preferences**: the Studio theme for this device, installation and notifications when supported.
+- **Connected accounts**: linked identities and personal plugin settings, such as your mailbox.
+- **Apps & devices**: installation, **AI tools** for the MCP address, and **Drive** for app passwords. Only available options appear. See [The Drive and Obsidian](./drive-and-obsidian.md).
 
 ### <a name="connect-an-assistant"></a>Connect Claude or ChatGPT
 
-1. Open your name → **Your account → Connected accounts → AI tools** on the Brain you want to use. If the section is absent, ask the operator whether your role and the Brain's [MCP setup](./interface-setup.md#mcp) allow it.
+1. Open your name → **Your account → Apps & devices → AI tools** on the Brain you want to use. If the section is absent, ask the operator whether your role and the Brain's [MCP setup](./interface-setup.md#mcp) allow it.
 2. Follow the instructions for your assistant there. Use the address that page gives you, not the handbook URL. Check the destination and the account before approving access. Do not paste a passkey or setup link into chat.
 3. Ask the assistant to find a harmless note you can already open in Studio. Ask for its title and a quote. Compare both with the original before using real material. The assistant is a separate service; review what it will receive.
 
