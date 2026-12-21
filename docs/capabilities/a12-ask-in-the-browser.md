@@ -11,5 +11,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Production
-checkedAt: 0.2.0-alpha.1129 # Site styling leaves Ask admission and session checks unchanged.
+checkedAt: 0.2.0-alpha.1129 # Dashboard Ask still delegates admission and sessions to Web Chat.
 ---

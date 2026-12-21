@@ -269,7 +269,7 @@ function AppearanceEditor({
             (kind) => view.choices.length || draft.featured?.[kind],
           ) && (
             <div {...stylex.props(s.line, base.stack)}>
-              <strong>Featured on Canopy</strong>
+              <strong>Featured on the overview</strong>
               <span {...stylex.props(base.rowDetail)}>
                 Choose what visitors see first. Automatic selections follow your
                 public content.

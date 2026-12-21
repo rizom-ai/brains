@@ -1,12 +1,40 @@
 /* The public maps share the ground of the portrait. */
-.brain-chapters [data-card-map] {
-  border-top: 1px solid var(--color-border);
-  padding-block: 36px 18px;
+.brain-split .ask-network {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.brain-split .ask-network .net-art {
+  width: 100%;
+  max-width: 520px;
+  grid-row: 1;
+}
+.brain-split .ask-network .net-mark {
+  width: 40px;
+  height: 40px;
+}
+.brain-split .ask-network .net-copy {
+  display: block;
+}
+.brain-split .net-copy:has(.net-key) > h3 {
+  display: none;
+}
+.brain-split .ask-network .net-key {
+  margin: 12px 0;
+  justify-content: center;
+}
+.brain-split .ask-network .net-reading {
+  min-height: 0;
+  padding: 14px 0 0;
+}
+.brain-split .ask-network .net-reading a:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .public-atlas {
   display: grid;
-  grid-template-columns: minmax(260px, 29%) minmax(0, 1fr);
-  gap: 5%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
   align-items: center;
   font: 16px/1.4 var(--font-body);
   color: var(--color-text);
@@ -21,23 +49,26 @@
 }
 .atlas-stats {
   display: flex;
-  gap: 30px;
-  margin: 0 0 20px;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0 0 16px;
+  justify-content: center;
 }
 .atlas-stats div {
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: row-reverse;
+  align-items: baseline;
   justify-content: flex-end;
   gap: 4px;
   min-width: 3em;
 }
 .atlas-stats dd {
-  font: 600 30px/1.1 var(--font-display);
+  font: 600 15px/1.1 var(--font-label);
   margin: 0;
 }
 .atlas-stats dt,
 .atlas-topics p {
-  font: 16px/1.35 var(--font-body);
+  font: 12px/1.35 var(--font-label);
   color: var(--color-text-muted);
 }
 .atlas-topics p {
@@ -159,13 +190,6 @@
   }
 }
 @media (max-width: 900px) {
-  .public-atlas {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 26px;
-  }
-  .atlas-sheet {
-    grid-row: 1;
-  }
   .atlas-topics ol {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

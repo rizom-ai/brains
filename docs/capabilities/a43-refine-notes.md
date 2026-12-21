@@ -11,5 +11,5 @@ packages:
 bundles: [core, web]
 docs: [docs/studio]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1129
+checkedAt: 0.2.0-alpha.1129 # Public reading screens do not expose Studio’s Refine action.
 ---

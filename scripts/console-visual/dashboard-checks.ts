@@ -71,14 +71,32 @@ export async function verifyDashboardChrome(page: Bun.WebView): Promise<void> {
     portraitGeometry,
     climateToggle,
     chapterNavigation,
+  ]);
+  await evaluatePage(page, () => {
+    location.hash = "knowledge";
+  });
+  await runPageChecks<DashboardChromeState>(page, [
     knowledgeMapFraming,
     knowledgeMapSummary,
     territorySelection,
     territoryGuidance,
     mapLegend,
     leadingTerritoryRestored,
+  ]);
+  await evaluatePage(page, async () => {
+    location.hash = "network";
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+  });
+  await runPageChecks<DashboardChromeState>(page, [
     networkVisualization,
     networkLegend,
+  ]);
+  await evaluatePage(page, () => {
+    location.hash = "connect";
+  });
+  await runPageChecks<DashboardChromeState>(page, [
     systemActivation,
     panelInsets,
     systemPanelLayout,
@@ -134,6 +152,11 @@ function headerDestinations(state: DashboardChromeState): void {
       "/login"
   )
     throw new Error("Dashboard changed its guest or sign-in destinations");
+  if (
+    header.querySelector(".brain-tab, [data-threads-link]") ||
+    !header.querySelector(".brain-invite")?.checkVisibility()
+  )
+    throw new Error("The header must expose Ask, not exploration modes");
   if (window.innerWidth <= 640) {
     const menu = header.querySelector<HTMLDetailsElement>(".brain-menu");
     if (!menu) throw new Error("Missing mobile index");
@@ -228,32 +251,50 @@ function climateToggle(state: DashboardChromeState): void {
   }
 }
 
-function chapterNavigation(state: DashboardChromeState): void {
-  for (const id of ["knowledge", "network", "connect"]) {
+function chapterNavigation(): void {
+  const menu = document.querySelector<HTMLDetailsElement>(".brain-menu");
+  if (!menu) throw new Error("Missing public menu");
+  menu.open = true;
+  for (const id of ["knowledge", "network", "skills", "connect"]) {
     const link = document.querySelector<HTMLElement>(
       `.brain-index a[href="#${id}"]`,
     );
     const heading = document.querySelector(`#${id} > h2`);
-    if (!link || !heading?.getBoundingClientRect().height)
-      throw new Error(`Missing visible ${id} chapter`);
+    if (!link || !heading || heading.checkVisibility())
+      throw new Error(
+        `Missing ${id} destination or competing with the overview`,
+      );
     link.focus();
     if (document.activeElement !== link)
       throw new Error(`Cannot focus ${id} link`);
-    if (id === "knowledge") state.knowledge = link;
   }
-  const marks = [...document.querySelectorAll(".canopy-mark")];
-  const links = [
-    ...document.querySelectorAll(
-      "#topics .brain-results a,#skills .brain-results a,#peers .brain-results a",
-    ),
+  menu.open = false;
+  const paths = [
+    ...document.querySelectorAll<HTMLAnchorElement>(".brain-branch"),
   ];
+  if (
+    paths.map((a) => a.hash).join(",") !== "#knowledge,#network,#skills" ||
+    paths.some(
+      (a) =>
+        a.getBoundingClientRect().bottom > innerHeight ||
+        a.scrollWidth > a.clientWidth + 1,
+    )
+  )
+    throw new Error("All three discovery paths must fit the opening viewport");
+  const marks = [...document.querySelectorAll(".canopy-mark")];
+  const links = paths.flatMap((a) => [
+    ...document.querySelectorAll(
+      `.brain-reading[data-collection="${a.dataset["branch"]}"]`,
+    ),
+  ]);
   if (
     links.length !== 12 ||
     marks.length !== links.length ||
     marks.some(
       (mark, i) =>
-        mark.getAttribute("href") !== links[i]?.getAttribute("href") ||
-        mark.getAttribute("aria-label") !== links[i].textContent,
+        mark.getAttribute("href") !== `#${links[i]?.id}` ||
+        mark.getAttribute("aria-label") !==
+          links[i]?.querySelector("h2")?.textContent,
     )
   )
     throw new Error(
@@ -279,8 +320,11 @@ function knowledgeMapFraming(state: DashboardChromeState): void {
     throw new Error("Missing shared map framing");
   const box = atlasGraphic.getBoundingClientRect();
   if (
-    getComputedStyle(atlas).gridTemplateColumns.split(" ").length !==
-      (window.innerWidth <= 900 ? 1 : 2) ||
+    !box.width ||
+    getComputedStyle(
+      atlas.closest(".brain-split") ?? atlas,
+    ).gridTemplateColumns.split(" ").length !==
+      (window.innerWidth < 920 ? 1 : 2) ||
     Math.abs(box.width - atlasCanvas.clientWidth) > 1 ||
     Math.abs(box.height - (box.width * 480) / 820) > 1 ||
     !atlasGraphic.querySelector(".atlas-terrain path[d]")
@@ -288,6 +332,15 @@ function knowledgeMapFraming(state: DashboardChromeState): void {
     throw new Error(
       "The terrain must fit the entire knowledge projection, even on phones",
     );
+  const controls = atlas.querySelector("details");
+  if (!controls || controls.open)
+    throw new Error("Expected collapsed map controls");
+  controls.open = true;
+  const back = atlas
+    .closest(".brain-screen")
+    ?.querySelector<HTMLElement>(".brain-back");
+  if (!back) throw new Error("Missing return to overview");
+  state.knowledge = back;
   state.atlas = atlas;
   state.atlasSummary = atlasSummary;
 }
@@ -466,6 +519,8 @@ function mapLegend(): void {
 function leadingTerritoryRestored(state: DashboardChromeState): void {
   if (state.firstTerritory?.getAttribute("aria-pressed") !== "true")
     throw new Error("Map focus exit did not restore the leading territory");
+  const controls = state.atlas?.querySelector("details");
+  if (controls) controls.open = false;
 }
 
 function networkVisualization(): void {
@@ -483,6 +538,7 @@ function networkVisualization(): void {
     (el) => el.getBoundingClientRect(),
   );
   if (
+    !frame.width ||
     labels.length !== marks.length ||
     labels.some(
       (a, i) =>
@@ -716,11 +772,19 @@ function runtimeMetadata(state: DashboardChromeState): void {
 function restorePortrait(state: DashboardChromeState): void {
   if (!state.disclosure) throw new Error("Missing System disclosure");
   state.disclosure.open = false;
-  state.knowledge?.blur();
+  location.hash = "overview";
   window.scrollTo(0, 0);
 }
 
 export async function verifyDashboardSummary(page: Bun.WebView): Promise<void> {
+  await evaluatePage(
+    page,
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener("hashchange", () => resolve(), { once: true });
+        location.hash = "connect";
+      }),
+  );
   const target = await evaluatePage(page, () => {
     const phone = window.innerWidth <= 640;
     const paragraph = document.querySelector(".brain-about p");
@@ -868,6 +932,9 @@ export async function verifyDashboardSummary(page: Bun.WebView): Promise<void> {
         );
       }),
     );
+    await evaluatePage(page, () => {
+      location.hash = "overview";
+    });
   }
 }
 
@@ -946,7 +1013,11 @@ export async function verifyMapLabels(
         )
         .map((animation) => animation.finished.catch(() => undefined)),
     );
-    const labels = [...document.querySelectorAll("svg text")].filter(
+    // Give the map's ResizeObserver a layout pass after the fragment opens.
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    const labels = [...document.querySelectorAll("svg text, .net-name")].filter(
       (label) =>
         label.checkVisibility({ visibilityProperty: true }) &&
         label.getBoundingClientRect().width > 0 &&
@@ -968,9 +1039,12 @@ export async function verifyMapLabels(
       if (opacity < 0.999)
         found.push(`"${name}" drawn at opacity ${opacity.toFixed(2)}`);
       if (
-        !style.paintOrder.startsWith("stroke") ||
-        style.stroke === "none" ||
-        Number.parseFloat(style.strokeWidth) < 2
+        label.matches(".net-name")
+          ? style.backgroundColor !==
+            getComputedStyle(document.body).backgroundColor
+          : !style.paintOrder.startsWith("stroke") ||
+            style.stroke === "none" ||
+            Number.parseFloat(style.strokeWidth) < 2
       )
         found.push(`"${name}" has no halo under it`);
     }
