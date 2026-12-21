@@ -4,6 +4,7 @@ import {
   EntityWriteConflictError,
   normalizeContentVisibility,
   storedFileExtension,
+  writesDocument,
   type BaseEntity,
   type CreateEntityRequest,
   type EntityContentForm,
@@ -274,7 +275,11 @@ export function createMockEntityService(
         contentHash: "",
       };
       store.types.add(entity.entityType);
-      const { content, metadata } = store.serialize(entity);
+      const { content, metadata } = store.serialize(
+        entity,
+        undefined,
+        request.options?.contentForm,
+      );
       store.entities.set(store.entityKey(entity.entityType, id), {
         ...entity,
         content,
@@ -329,6 +334,7 @@ export function createMockEntityService(
         entity,
         store.entities.get(store.entityKey(entity.entityType, entity.id))
           ?.content,
+        request.options?.contentForm,
       );
       const contentHash = computeContentHash(content);
       // Mirror the real entity service: a byte-identical write is skipped —
@@ -406,7 +412,11 @@ export function createMockEntityService(
           throw new Error("A fold cannot cross visibility scopes");
       };
       current();
-      const { content, metadata } = store.serialize(entity);
+      const { content, metadata } = store.serialize(
+        entity,
+        undefined,
+        request.options?.contentForm,
+      );
       const prepared = {
         ...entity,
         content,
@@ -525,7 +535,11 @@ export function createMockEntityService(
       const id = entity.id || `entity-${Date.now()}`;
       const key = store.entityKey(entity.entityType, id);
       const exists = store.entities.has(key);
-      const { content, metadata } = store.serialize({ ...entity, id });
+      const { content, metadata } = store.serialize(
+        { ...entity, id },
+        undefined,
+        request.options?.contentForm,
+      );
       store.entities.set(key, {
         ...entity,
         id,
@@ -548,13 +562,11 @@ export function createMockEntityService(
       };
     },
     getEntityTypeConfig: store.typeConfig,
-    getEntityReadForm: (type): EntityContentForm => {
-      const adapter = store.adapters.get(type);
-      return adapter?.metadataFromFrontmatter === true &&
-        adapter.contentIsDocument !== true
-        ? "body"
-        : "document";
-    },
+    // As the real service reads it: the form a write states nothing about.
+    getEntityReadForm: (type): EntityContentForm =>
+      writesDocument(store.adapters.get(type) ?? {}, undefined)
+        ? "document"
+        : "body",
     fileExtension: (type: string) =>
       storedFileExtension(store.typeConfig(type).storage),
     isProjectionOwnedEntity: async () => false,

@@ -6,7 +6,9 @@ import {
 import {
   framedDocument,
   preserveSourceFrontmatter,
+  writtenDocument,
   type BaseEntity,
+  type EntityContentForm,
   type EntityAdapter,
   type EntityExportIntent,
   type EntityMutationReceipt,
@@ -37,12 +39,15 @@ export interface MockEntityStore {
   /** The registered config for a type, or an empty one. */
   typeConfig(type: string): EntityTypeConfig;
   /**
-   * Serialize the way the real EntityService does: the adapter rebuilds
+   * Serialize the way the real EntityService does: the content is framed
+   * as the document the write hands in (`form`, as the write options state
+   * it: a body is never read for a header), then the adapter rebuilds
    * markdown from the entity's fields and extracts its canonical metadata.
    */
   serialize(
     entity: BaseEntity,
     stored?: string,
+    form?: EntityContentForm,
   ): {
     content: string;
     metadata: Record<string, unknown>;
@@ -94,16 +99,22 @@ export function createMockEntityStore(): MockEntityStore {
     entityKey: exportKey,
 
     serialize: (
-      entity,
+      written,
       stored,
+      form,
     ): { content: string; metadata: Record<string, unknown> } => {
-      const adapter = adapters.get(entity.entityType);
+      const adapter = adapters.get(written.entityType);
       // Fall back to verbatim when no real adapter is registered. Some tests
       // register entity types with a stub (`{} as never`) to satisfy the
       // registry signature without caring about serialization.
       if (typeof adapter?.toMarkdown !== "function") {
-        return { content: entity.content, metadata: entity.metadata };
+        return { content: written.content, metadata: written.metadata };
       }
+      // Framed first, as the real write planner frames every write.
+      const entity = {
+        ...written,
+        content: writtenDocument(adapter, written.content, form),
+      };
       // A declared type's text is framed as the real serializer frames every
       // write; bytes are stored as handed.
       const frame = (content: string): string =>

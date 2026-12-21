@@ -81,6 +81,7 @@ describe("FaqReconcileHandler", () => {
         created: options.created,
         metadata: faqMetadata(frontmatter),
       },
+      options: { contentForm: "document" },
     });
   }
 

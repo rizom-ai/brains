@@ -51,6 +51,8 @@ describe("the entity service double", () => {
         content: "---\ntitle: One\nsource:\n  ref: imap:1\n---\nBody\n",
         metadata: { title: "One" },
       },
+      // The writer hands in the whole document, header and body.
+      options: { contentForm: "document" },
     });
 
     const stored = await entities.getEntity({

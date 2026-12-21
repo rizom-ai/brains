@@ -10,6 +10,7 @@ import { z } from "@brains/utils/zod";
 import {
   NOTE_ENTITY_TYPE,
   type BaseEntity,
+  type EntityAdapter,
   type EntityRegistry,
   type SourceReadOption,
 } from "./types";
@@ -249,6 +250,41 @@ export function framedDocument(markdown: string): string {
   if (header === undefined) return body.length > 0 ? `${body}\n` : "";
   const closed = header.endsWith("\n") ? header : `${header}\n`;
   return body.length > 0 ? `${closed}${body}\n` : `${closed}\n`;
+}
+
+/** What of a type's adapter settles the form its writes hand in. */
+export type WrittenFormAdapter = Pick<
+  EntityAdapter<BaseEntity>,
+  "metadataFromFrontmatter" | "contentIsDocument"
+>;
+
+/**
+ * Whether a write to a type hands in the whole document: its writer says
+ * so, or the type's content is its document, as every type's is but one
+ * whose reads hand back the body alone.
+ */
+export function writesDocument(
+  adapter: WrittenFormAdapter,
+  form: EntityContentForm | undefined,
+): boolean {
+  return (
+    form === "document" ||
+    adapter.metadataFromFrontmatter !== true ||
+    adapter.contentIsDocument === true
+  );
+}
+
+/**
+ * Written content as the document every later step reads: a document is
+ * that already; a body becomes one that states no header, so nothing it
+ * opens with is read as one.
+ */
+export function writtenDocument(
+  adapter: WrittenFormAdapter,
+  content: string,
+  form: EntityContentForm | undefined,
+): string {
+  return writesDocument(adapter, form) ? content : headerlessDocument(content);
 }
 
 /**
@@ -635,26 +671,25 @@ export class EntitySerializer {
     entityType: string,
     form: EntityContentForm | undefined,
   ): boolean {
-    const adapter = this.entityRegistry.getAdapter(entityType);
-    return (
-      form === "document" ||
-      adapter.metadataFromFrontmatter !== true ||
-      adapter.contentIsDocument === true
-    );
+    return writesDocument(this.entityRegistry.getAdapter(entityType), form);
   }
 
   /**
    * A written entity with its content as the document every later step
-   * reads: a document is that already; a body becomes one that states no
-   * header, so nothing it opens with is read as one.
+   * reads (`writtenDocument`).
    */
   public asDocument<T extends { entityType: string; content: string }>(
     entity: T,
     form: EntityContentForm | undefined,
   ): T {
-    return this.writesDocument(entity.entityType, form)
-      ? entity
-      : { ...entity, content: headerlessDocument(entity.content) };
+    return {
+      ...entity,
+      content: writtenDocument(
+        this.entityRegistry.getAdapter(entity.entityType),
+        entity.content,
+        form,
+      ),
+    };
   }
 
   /**
