@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { previewLoginAdmits } from "@brains/contracts";
 import { nowSeconds } from "@brains/utils/date";
-import { safeRelativeReturnTo } from "./http-responses";
+import { htmlResponse, safeRelativeReturnTo } from "./http-responses";
+import { renderPreviewAdminsOnlyPage } from "./pages";
 import { getCookie, type AuthSessionRecord } from "./session-store";
 import { hashToken } from "./token-hash";
+import type { AuthUserRole } from "./user-store";
 
 export const PREVIEW_LOGIN_PATH = "/auth/preview";
 const LOGIN_SECONDS = 5 * 60;
@@ -20,11 +23,21 @@ interface Code extends Pending {
   session: Session;
 }
 
+/** Drafts are for admins. A member holds an active session of another role. */
+export type PreviewAccess = "admin" | "member";
+
+export function previewAccess(role: AuthUserRole): PreviewAccess {
+  return previewLoginAdmits(role) ? "admin" : "member";
+}
+
 interface PreviewLoginOptions {
   issuer: string;
   previewUrl: string | undefined;
-  activeSession: (request: Request) => Promise<Session | undefined>;
-  isActive: (sessionId: string) => Promise<boolean>;
+  activeSession: (
+    request: Request,
+  ) => Promise<{ session: Session; access: PreviewAccess } | undefined>;
+  /** Read afresh for every decision: undefined once the session or account ends. */
+  sessionAccess: (sessionId: string) => Promise<PreviewAccess | undefined>;
   now?: () => number;
 }
 
@@ -51,6 +64,16 @@ function refused(status = 400): Response {
       },
     },
   );
+}
+
+/** A clear stop for a signed-in member, never another trip through login. */
+function adminsOnly(siteHref: string, signInAgainPath?: string): Response {
+  const response = htmlResponse(
+    (nonce) => renderPreviewAdminsOnlyPage(nonce, siteHref, signInAgainPath),
+    403,
+  );
+  response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
 }
 
 // Only configured destinations, never a request host or a return URL. Local
@@ -125,11 +148,13 @@ export class PreviewLogin {
     const key = hashToken(state);
     const pending = this.pending.get(key);
     if (!pending || pending.expiresAt <= this.now()) return refused();
-    const session = await this.options.activeSession(request);
-    if (!session) {
-      const back = `${PREVIEW_LOGIN_PATH}?state=${state}`;
+    const back = `${PREVIEW_LOGIN_PATH}?state=${state}`;
+    const active = await this.options.activeSession(request);
+    if (!active)
       return redirect(`/login?return_to=${encodeURIComponent(back)}`);
-    }
+    // Unclaimed, so signing out and back in as an admin still returns here.
+    if (active.access !== "admin") return adminsOnly("/", back);
+    const { session } = active;
     // Claim after the asynchronous check, before minting the one-use code.
     if (!this.pending.delete(key) || pending.expiresAt <= this.now())
       return refused();
@@ -155,12 +180,10 @@ export class PreviewLogin {
       const handoff = this.codes.get(key);
       if (handoff?.browserHash !== browserHash) return refused();
       this.codes.delete(key);
-      if (
-        handoff.expiresAt <= this.now() ||
-        !(await this.options.isActive(handoff.session.id)) ||
-        handoff.expiresAt <= this.now()
-      )
-        return refused();
+      if (handoff.expiresAt <= this.now()) return refused();
+      const access = await this.options.sessionAccess(handoff.session.id);
+      if (!access || handoff.expiresAt <= this.now()) return refused();
+      if (access !== "admin") return adminsOnly(`${this.options.issuer}/`);
       const grant = issue(this.grants, handoff.session);
       return redirect(
         handoff.returnTo,
@@ -169,12 +192,12 @@ export class PreviewLogin {
     }
     if (browserHash) {
       const grant = this.grants.get(browserHash);
-      if (
-        grant &&
-        (await this.options.isActive(grant.id)) &&
-        grant.expiresAt > this.now()
-      )
-        return null;
+      const access = grant && (await this.options.sessionAccess(grant.id));
+      if (grant && access && grant.expiresAt > this.now()) {
+        if (access === "admin") return null;
+        this.grants.delete(browserHash);
+        return adminsOnly(`${this.options.issuer}/`);
+      }
       this.grants.delete(browserHash);
     }
     if (request.method !== "GET") return refused(401);

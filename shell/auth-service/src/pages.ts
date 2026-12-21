@@ -64,6 +64,35 @@ export function renderSetupSessionConflictPage(
 </html>`;
 }
 
+/** The sign-out choice exists only on the main site, where `/logout` lives. */
+export function renderPreviewAdminsOnlyPage(
+  nonce: string,
+  siteHref: string,
+  signInAgainPath?: string,
+): string {
+  const switchAccount = signInAgainPath
+    ? `<form method="post" action="${escapeHtml(`/logout?return_to=${encodeURIComponent(signInAgainPath)}`)}"><button type="submit">Sign out and sign in as an admin</button></form>`
+    : "";
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Preview for admins</title>
+    ${authPageHeadAssets(nonce)}
+  </head>
+  <body>
+    <main class="card">
+      <h1>The preview is for admins</h1>
+      <p>The preview includes drafts, so only this brain’s admins can open it. The account you’re signed in with isn’t an admin.</p>
+      <p>The published site is open to everyone.</p>
+      <a class="button-link" href="${escapeHtml(siteHref)}">Go to the site</a>
+      ${switchAccount}
+    </main>
+  </body>
+</html>`;
+}
+
 export function renderSetupPage(
   setupToken: string,
   nonce: string,

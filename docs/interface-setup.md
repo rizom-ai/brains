@@ -221,7 +221,7 @@ port: 8080
 http:
   enabled: true # default: whether the selected bundles include web
   preview: true # default: whether a site builder runs
-  previewRequiresLogin: true # default: true; false makes the preview, including drafts, public
+  previewRequiresLogin: true # default: true (admins only); false makes the preview, including drafts, public
   hostname: 127.0.0.1 # bind address; default: all interfaces
   # Only for a site no site builder writes; a site builder's own output
   # directories are the ones served.
@@ -230,9 +230,9 @@ http:
   sharedImagesDir: ./dist/images
 ```
 
-Preview includes drafts. By default, opening a preview link takes you to the main site to sign in with your usual passkey, then returns you to the same preview page. If you’re already signed in, you return automatically. Signing out of the main site also ends preview access. Without `auth-service`, the private preview stays closed.
+Preview includes drafts, so by default only admins can open it. Opening a preview link takes you to the main site to sign in with your usual passkey, then returns you to the same preview page. If you’re already signed in as an admin, you return automatically. Anyone else signed in sees a page saying the preview is for admins, with the choice to sign out and sign in as an admin. The role is checked on every preview request, so demoting an admin ends their preview access. Signing out of the main site also ends preview access. Without `auth-service`, the private preview stays closed.
 
-To share the entire preview with anyone who has the address, set `http.previewRequiresLogin: false` in `brain.yaml` and restart the brain. This does not publish the site. Restore `true` and restart to require login again.
+To share the entire preview with anyone who has the address, set `http.previewRequiresLogin: false` in `brain.yaml` and restart the brain. This does not publish the site. Restore `true` and restart to limit it to admins again.
 
 `plugins.webserver` is retired and refused: its port is top-level `port`, its other settings are under `http`.
 

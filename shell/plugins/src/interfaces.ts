@@ -253,6 +253,8 @@ export interface IShell {
   servesHttp(): boolean;
   /** Whether the listener explicitly binds a loopback address, not a public interface. */
   servesHttpOnLoopbackOnly(): boolean;
+  /** Whether the preview, which includes drafts, opens only after a login. */
+  previewRequiresLogin(): boolean;
   getThemeCSS(): string;
 
   // Shared conversation spaces for this brain/team
