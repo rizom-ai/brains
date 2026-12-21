@@ -82,7 +82,7 @@ Start the Brain and check **Brain → Intelligence → Models** if available. Te
 
 ## <a name="invite-other-people"></a>Invite other people
 
-To receive setup links and invitations by email instead, set `MAIL_TO` (the address to send the first setup link to), `MAIL_API_KEY` (a Resend API key), and `MAIL_FROM` (a verified Resend sender). The personal, professional, and team recipes wire these into `brain.yaml`. People are added in Studio under Brain → Administration → Invitations → Add a person; the invitation is emailed only once setup email is configured, and otherwise you copy the invite link and send it yourself.
+To receive setup links and invitations by email instead, set `MAIL_TO` (the address to send the first setup link to), `MAIL_API_KEY` (a Resend API key), and `MAIL_FROM` (a verified Resend sender). The personal, professional, and team recipes wire these into `brain.yaml`. Mail is optional: with none of them set, the brain logs the first setup link. Once `MAIL_API_KEY` is set, `MAIL_TO` and `MAIL_FROM` are required too, and a deploy without them stops at env validation. People are added in Studio under Brain → Administration → Invitations → Add a person; the invitation is emailed only once setup email is configured, and otherwise you copy the invite link and send it yourself.
 
 For manual delivery, choose **Copy** before closing the result. Send the single-use link privately, then open **Review → Confirm delivered**. The person can’t register until you confirm. Lost the link? **Review → Resend** creates a replacement after confirmation. Pass on the new link instead of the old one.
 
