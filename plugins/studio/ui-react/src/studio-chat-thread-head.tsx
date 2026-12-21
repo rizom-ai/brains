@@ -35,6 +35,7 @@ export function StudioChatThreadHead(props: {
   archiveBlocked: boolean;
   /** The composer holds text or uploads the archive would strand. */
   draftPending: boolean;
+  canvasOpen: boolean;
   onArchive: () => void;
   deletion: ChatDelete;
   contextCards: ChatCard[];
@@ -62,9 +63,11 @@ export function StudioChatThreadHead(props: {
   const detailsTrigger = useRef<HTMLSpanElement>(null);
   // Why Archive and Delete wait, on screen rather than in a tooltip.
   const blockedId = useId();
-  const blockedReason = props.draftPending
-    ? "Send or clear the draft before archiving or deleting."
-    : undefined;
+  const blockedReason = props.canvasOpen
+    ? "Close the canvas before archiving or deleting."
+    : props.draftPending
+      ? "Send or clear the draft before archiving or deleting."
+      : undefined;
   const entry = currentSession ? conversationEntry(currentSession) : null;
   const about =
     entry?.title ?? currentSession?.contextHandoff?.titleSeed ?? undefined;

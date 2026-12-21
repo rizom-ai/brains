@@ -799,7 +799,9 @@ export function App(): ReactElement {
           >
             <p>
               {chatNavigation.dirtyCanvas && (
-                <strong>Leaving discards your unsaved canvas edits. </strong>
+                <strong>
+                  Your canvas hasn’t synced. Leaving may lose these edits.{" "}
+                </strong>
               )}
               Your message draft stays in this tab. Leaving stops receiving the
               response, but does not undo completed actions or background jobs.
