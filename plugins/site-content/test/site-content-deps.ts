@@ -14,6 +14,8 @@ export function siteContentDepsOf(
     logger: context.logger,
     entities: {
       getEntity: (request) => context.entityService.getEntity(request),
+      getEntityReadForm: (entityType) =>
+        context.entityService.getEntityReadForm(entityType),
     },
     messaging: {
       request: (contract, payload) =>
