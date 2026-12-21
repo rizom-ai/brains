@@ -58,6 +58,9 @@ KAMAL_SSH_PRIVATE_KEY_FILE=~/.ssh/mybrain_deploy_ed25519
 brain init mybrain --deploy --domain mybrain.example.com
 cd mybrain
 
+# Write bun.lock and commit it: the image installs exactly what it pins
+bun install
+
 # Put local secrets in .env.local, including:
 # OPENAI_API_KEY=... (and the keys of any other provider your models use)
 # GIT_SYNC_TOKEN=...
@@ -150,7 +153,9 @@ mybrain/
   seed-content/                       # First-boot markdown
   src/site.tsx, src/theme.css         # Site recipes only: local site and theme
   config/deploy.yml                   # Kamal deployment config
+  bun.lock                            # Committed lockfile the image installs from
   deploy/Dockerfile                   # Repo-local runtime image build
+  .dockerignore                       # Keeps .git, env files and local state out of the image
   deploy/scripts/*.ts                 # Provisioning, DNS, backup, model, homeserver, watchdog helpers
   scripts/extract-brain-config.rb     # Reads brain.yaml into the deploy job's environment
   .env.example                        # Secret template
@@ -407,6 +412,8 @@ The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthcheck
 - publishes to `ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}`
 - tags both `latest` and `${{ github.sha }}`
 - adds Kamal's required `service=brain` label
+- installs the dependencies the committed `bun.lock` pins, and fails without one or when it no longer matches `package.json`
+- builds from the repository root, minus what `.dockerignore` lists: `.git`, `.env` files, `.kamal`, `node_modules`, local data and build output and the origin certificate files. `brain init . --deploy` adds a missing `.dockerignore` to an existing instance
 
 ### `Deploy`
 

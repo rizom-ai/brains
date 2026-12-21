@@ -17,6 +17,7 @@ import {
   matchesLegacyStandaloneDeployYml,
   renderDeployWorkflow,
   renderDockerfile,
+  renderDockerignore,
   renderExtractBrainConfigScript,
   renderKamalDeploy,
   renderPreDeployHook,
@@ -491,6 +492,12 @@ function writeDeployDockerfile(dir: string, regen = false): void {
     path: join(dir, "deploy", "Dockerfile"),
     content,
     shouldReconcile: isStaleDeployDockerfile,
+    regen,
+  });
+  // Publish Image builds with the repository root as its context.
+  writeReconcilableScaffoldFile({
+    path: join(dir, ".dockerignore"),
+    content: renderDockerignore(),
     regen,
   });
 }
