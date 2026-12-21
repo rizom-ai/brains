@@ -9,7 +9,6 @@ import { toYaml } from "@brains/utils/yaml";
 import { fileExists } from "./fs-paths";
 import { loadPilotRegistry } from "./load-registry";
 import {
-  EARLIER_SECRET_NAMES,
   assertPlaintextRoundTrip,
   parseUserSecrets,
   readAgeIdentity,
@@ -48,11 +47,7 @@ export async function ensureBrainEncryptionKeys(
       ? await decrypt(path, identity)
       : "";
     const secrets: Partial<EncryptedUserSecrets> = parseUserSecrets(stored);
-    // A key stored under an earlier name keeps its value under the current one.
-    const earlierName = Object.keys(EARLIER_SECRET_NAMES).some((name) =>
-      new RegExp(`^${name}:`, "m").test(stored),
-    );
-    if (secrets.brainEncryptionKey && !earlierName) continue;
+    if (secrets.brainEncryptionKey) continue;
     const next: EncryptedUserSecrets = {
       ...secrets,
       brainEncryptionKey:
