@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { editableFieldsOf } from "@brains/entity-service";
+import {
+  bodyFieldsOfAdapter,
+  changedBrainOwnedFields,
+  editableFieldsOf,
+} from "@brains/entity-service";
 import { createMockShell } from "@brains/plugins/test";
 import {
   createAgentContent,
@@ -122,5 +126,62 @@ describe("an agent's body fields", () => {
       skills: card.skills,
     });
     expect(written).toBe(createAgentContent({ ...card, notes: "" }));
+  });
+});
+
+/**
+ * An update that replaces an agent's document, as chat does to change its
+ * notes, is held to the card: the fields it would change of those the brain
+ * owns are named, and an update that names any is refused.
+ */
+describe("a replacement of an agent's document", () => {
+  async function changed(next: string): Promise<string[]> {
+    const adapter = await agentAdapter();
+    return changedBrainOwnedFields({
+      frontmatterSchema: adapter.frontmatterSchema,
+      bodyFields: bodyFieldsOfAdapter(adapter, "agent"),
+      stored: createAgentContent(card),
+      next,
+    });
+  }
+
+  it("changes a field the brain owns when it rewrites the about", async () => {
+    expect(
+      await changed(
+        createAgentContent({ ...card, about: "Says whatever I like." }),
+      ),
+    ).toEqual(["about"]);
+  });
+
+  it("changes fields the brain owns when it rewrites the card", async () => {
+    expect(
+      await changed(
+        createAgentContent({
+          ...card,
+          name: "Someone Else",
+          url: "https://elsewhere.example",
+          skills: [],
+        }),
+      ),
+    ).toEqual(["name", "url", "skills"]);
+  });
+
+  it("changes none when it rewrites only the notes", async () => {
+    expect(
+      await changed(
+        createAgentContent({
+          ...card,
+          notes: "Introduced me to the harbor board.",
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it("changes none when it sets the owner's own header fields", async () => {
+    expect(
+      await changed(
+        createAgentContent({ ...card, status: "archived", shownAs: "Mira" }),
+      ),
+    ).toEqual([]);
   });
 });

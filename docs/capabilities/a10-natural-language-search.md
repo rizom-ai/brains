@@ -11,5 +11,5 @@ packages:
 bundles: [built-in]
 docs: [docs/feature-overview]
 maturity: Production
-checkedAt: 0.2.0-alpha.1132 # Agent card body review: read-only body fields keep their stored value on save.
+checkedAt: 0.2.0-alpha.1132 # Agent card body review: read-only body fields keep their stored value on save. Update guard review: only system_update's writes are checked; search is unchanged.
 ---
