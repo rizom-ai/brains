@@ -2006,6 +2006,32 @@ describe("a retrieved source as the site shows it", () => {
     expect(source?.title).toBe("Ecce homo");
     expect(source?.url).toBeUndefined();
   });
+
+  it("shows a source without a link when its recorded address is not a web page", () => {
+    const recorded = (url: string): Record<string, unknown> => ({
+      id: "venue",
+      entityType: "discussion",
+      metadata: { title: "Venue", url },
+    });
+    for (const url of ["example.com/a", "/posts/a", "javascript:alert(1)"]) {
+      const [source] = sourcesOf(recorded(url));
+      expect(source?.title).toBe("Venue");
+      expect(source?.url).toBeUndefined();
+    }
+    expect(sourcesOf(recorded("https://example.com/a"))).toMatchObject([
+      { url: "https://example.com/a" },
+    ]);
+  });
+
+  it("links the site's page when the recorded address is not a web page", () => {
+    expect(
+      sourcesOf({
+        id: "ecce-homo:8",
+        entityType: "book-section",
+        metadata: { title: "3", slug: "ecce-homo/8", url: "ecce-homo/8" },
+      }),
+    ).toMatchObject([{ url: "https://friedrich.rizom.ai/books/ecce-homo/8" }]);
+  });
 });
 
 describe("a source's excerpt", () => {

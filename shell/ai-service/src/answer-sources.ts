@@ -1,6 +1,7 @@
 /** Which records an answer rests on: the sources card, narrowed to the hits the answer uses. */
 import { SourceCitationSchema, type AgentContextItem } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
+import { httpUrlSchema } from "@brains/utils/http-url";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import { entitySourceCitation, type EntityLinks } from "./entity-citation";
 import { definedFields } from "@brains/utils/strip-undefined";
@@ -184,8 +185,10 @@ export function buildToolSourceCitations(params: {
 
 /** Whether the answer links the page at this address, by path or in full. */
 function linksTo(answer: string, url: string | undefined): boolean {
-  if (url === undefined) return false;
-  const { pathname } = new URL(url);
+  // The contract lets a citation carry any address; only a web page is linked.
+  const page = httpUrlSchema.safeParse(url);
+  if (!page.success) return false;
+  const { pathname } = new URL(page.data);
   if (pathname.length < 2) return false;
   const path = escapeRegExp(pathname.replace(/\/+$/, ""));
   return new RegExp(`${path}(?![\\w-])`).test(answer);
