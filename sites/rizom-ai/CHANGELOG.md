@@ -1,5 +1,11 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.332
+
+### Patch Changes
+
+- [#1805](https://github.com/rizom-ai/brains/pull/1805) [`7e9bc8a`](https://github.com/rizom-ai/brains/commit/7e9bc8a7352037ad228f293515d398d21d400a1c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The package declares `zod`, which its type declarations import. Before, a consumer's type checker found `zod` only because `@rizom/site` happened to install it.
+
 ## 0.2.0-alpha.331
 
 ### Patch Changes
