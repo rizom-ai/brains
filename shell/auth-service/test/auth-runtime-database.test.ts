@@ -36,6 +36,7 @@ const currentAuthTableNames = [
   "oauth_auth_codes",
   "oauth_clients",
   "oauth_refresh_tokens",
+  "oauth_sign_in_approvals",
   "oauth_signing_keys",
   "passkey_credentials",
   "person_external_peers",
@@ -318,7 +319,7 @@ describe("AuthRuntimeDatabase", () => {
       const migrations = await second.client.execute(
         "SELECT hash, created_at FROM __drizzle_migrations",
       );
-      expect(migrations.rows).toHaveLength(18);
+      expect(migrations.rows).toHaveLength(19);
       expect(
         migrations.rows.every(
           (migration) => Number(migration["created_at"]) > 0,

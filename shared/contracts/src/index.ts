@@ -303,6 +303,8 @@ export {
   type AuthAccountAppPassword,
   type AuthAccountAppPasswordSecret,
   type AuthAccountConnectedChannel,
+  type AuthAccountLinkedBrain,
+  type AuthAccountSignInApproval,
   type AuthAccountMutation,
   type AuthAccountPasskey,
   type AuthAccountPluginSettingsField,
