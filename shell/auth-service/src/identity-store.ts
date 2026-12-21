@@ -281,6 +281,27 @@ export class AuthIdentityStore {
     return { ...identity, revokedAt };
   }
 
+  /** Whether some person linked a brain at this issuer and it was verified. */
+  async hasLinkedIssuer(issuer: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: authIdentities.id })
+      .from(authIdentities)
+      .innerJoin(
+        authIdentityEvidence,
+        eq(authIdentityEvidence.claimId, authIdentities.id),
+      )
+      .where(
+        and(
+          eq(authIdentities.type, "oauth"),
+          eq(authIdentities.issuer, issuer),
+          isNull(authIdentities.revokedAt),
+          verifiedEvidence(),
+        ),
+      )
+      .limit(1);
+    return Boolean(row);
+  }
+
   async resolveIdentityAccess(
     input: ResolveAuthIdentityInput,
   ): Promise<AuthIdentityLookupResult> {

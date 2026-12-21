@@ -64,6 +64,21 @@ const rawAccountSnapshotSchema = z.object({
       verifiedAt: z.number(),
     }),
   ),
+  linkedBrains: z.array(
+    z.object({
+      issuer: z.string(),
+      host: z.string(),
+      label: z.string(),
+      linkedAt: z.number(),
+    }),
+  ),
+  signInApprovals: z.array(
+    z.object({
+      clientId: z.string(),
+      host: z.string(),
+      approvedAt: z.number(),
+    }),
+  ),
   pluginSettings: z.array(
     z.object({
       id: z.string(),
@@ -168,13 +183,21 @@ async function parseResponse<T>(
     body = {};
   }
   if (!response.ok) {
-    const error =
+    const description =
       typeof body === "object" &&
+      body !== null &&
+      "error_description" in body &&
+      typeof body.error_description === "string"
+        ? body.error_description
+        : undefined;
+    const error =
+      description ??
+      (typeof body === "object" &&
       body !== null &&
       "error" in body &&
       typeof body.error === "string"
         ? body.error
-        : "Account request failed";
+        : "Account request failed");
     throw new AccountApiError(error, response.status);
   }
   return schema.parse(body);
@@ -274,6 +297,22 @@ export class AccountClient {
       await this.postJson("/auth/account/mutations", mutation),
       accountMutationResponseSchema,
     );
+  }
+
+  /**
+   * Starts linking the brain at a domain: answers where to send the browser,
+   * which comes back to returnTo once the other brain signed the person in.
+   */
+  async startBrainLink(domain: string, returnTo: string): Promise<string> {
+    const answer = await parseResponse(
+      await this.postJson("/auth/brain-sign-in/start", {
+        mode: "link",
+        domain,
+        returnTo,
+      }),
+      z.object({ location: z.url() }),
+    );
+    return answer.location;
   }
 
   async registerPasskey(): Promise<AuthAccountSnapshot> {

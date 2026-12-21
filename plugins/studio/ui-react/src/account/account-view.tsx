@@ -34,6 +34,8 @@ import {
   AccountProfileSection,
   AccountSettingsSection,
   AccountSignInSection,
+  AccountLinkedBrainsSection,
+  AccountSignInApprovalsSection,
   themeLabels,
 } from "./account-sections";
 import type { DriveConnect } from "./drive-connect";
@@ -372,6 +374,14 @@ export function AccountApp({
                 </div>
                 <div hidden={selected?.query !== "security"}>
                   <AccountSignInSection account={account} actions={actions} />
+                  <AccountLinkedBrainsSection
+                    account={account}
+                    actions={actions}
+                  />
+                  <AccountSignInApprovalsSection
+                    account={account}
+                    actions={actions}
+                  />
                 </div>
                 <div hidden={selected?.query !== "identities"}>
                   <AccountIdentitiesSection account={account} />
