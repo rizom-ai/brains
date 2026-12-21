@@ -187,6 +187,7 @@ function accountBootstrap(
   return {
     displayName,
     role,
+    brandName: root?.getAttribute("data-studio-brand-name") ?? "Brain",
     routePath,
     studioPath,
     ...(mcpUrl ? { mcpUrl } : {}),
@@ -725,6 +726,19 @@ export function App(): ReactElement {
               <LazyConnections types={activeWorkspace.connections ?? []} />
             ) : (
               <LazyAccountApp
+                onSectionChange={(section, fromIndex) => {
+                  if (section) {
+                    router.history.push(`${accountPath}?section=${section}`, {
+                      accountIndex: fromIndex,
+                    });
+                  } else if (
+                    "accountIndex" in routeState &&
+                    routeState.accountIndex &&
+                    router.history.canGoBack()
+                  )
+                    router.history.back();
+                  else router.history.replace(accountPath);
+                }}
                 bootstrap={accountBootstrap(
                   accountPath,
                   studioBasePath,

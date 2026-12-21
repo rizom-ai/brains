@@ -17,5 +17,5 @@ maturity:
   - part: individual read access in Studio
     tag: Pilot
     note: Readers read and search under Library → Shared with me. Private chat also requires existing Chat access and an encryption key.
-checkedAt: 0.2.0-alpha.1124
+checkedAt: 0.2.0-alpha.1124 # Account review: identity and role are visible; role changes stay in Administration.
 ---

@@ -34,6 +34,7 @@ import {
 import { runProcess, runProcessOrThrow } from "@brains/utils/run-process";
 import { createClient } from "@libsql/client";
 import pkg from "../package.json" with { type: "json" };
+import { readManifest, recoveryKeys } from "../src/lib/backup-archive";
 import { runRecovery } from "../src/commands/backup";
 import { parseArgs } from "../src/parse-args";
 import { runCommand } from "../src/run-command";
@@ -791,6 +792,197 @@ test("refuses wrong identity, keys, altered ciphertext and existing destinations
   await writeFile(join(store, id, "0"), "damaged");
   expect((await restore(id)).success).toBe(false);
   expect((await readdir(root)).sort()).toEqual(["original", "store"]);
+});
+
+async function files(dir: string): Promise<Record<string, string>> {
+  const paths = await readdir(dir, { recursive: true });
+  const entries = await Promise.all(
+    paths.sort().map(async (path) => {
+      const full = join(dir, path);
+      return (await stat(full)).isFile()
+        ? [[path, await readFile(full, "utf8")] as const]
+        : [];
+    }),
+  );
+  return Object.fromEntries(entries.flat());
+}
+
+test("a brain scaffolded by brain init with the default recipe and no domain backs up and restores with its seed content, leaving uploads out", async () => {
+  await rm(join(source, "brain.yaml"));
+  await rm(join(source, "package.json"));
+  const init = await runCommand(
+    parseArgs(["init", source, "--no-interactive"]),
+    root,
+  );
+  expect(init.success, init.message).toBe(true);
+  const config = await readFile(join(source, "brain.yaml"), "utf8");
+  expect(config).toContain("seedContentPath: ./seed-content");
+  expect(config).not.toContain("domain:");
+  const seedContent = await files(join(source, "seed-content"));
+  expect(Object.keys(seedContent).length).toBeGreaterThan(0);
+  const upload = join(
+    source,
+    "data/upload/uploads",
+    `upload-${crypto.randomUUID()}`,
+  );
+  await mkdir(upload, { recursive: true });
+  await writeFile(join(upload, "content"), "uploaded bytes");
+  await writeFile(join(upload, "record.json"), "{}");
+
+  const captured = await runRecovery(
+    "backup",
+    source,
+    [],
+    { store, stopped: true },
+    deps,
+  );
+  expect(captured.success, captured.message).toBe(true);
+  const [id] = await readdir(store);
+  if (!id) throw new Error("No completed point");
+  expect(captured.message).toContain(
+    "Uploads were not captured: 2 file(s) in data/upload/ left out.",
+  );
+  const manifest = await readManifest(join(store, id), id, recoveryKeys(env));
+  const capturedPaths = [
+    ...manifest.directories,
+    ...manifest.files.map(({ path }) => path),
+  ];
+  expect(capturedPaths).toContain("data/brain.db");
+  expect(capturedPaths.some((path) => path.includes("upload"))).toBe(false);
+  await rm(source, { recursive: true });
+  const restoreTo = (
+    to: string,
+    keys: Record<string, string> = env,
+    flags: Record<string, string> = {},
+  ): ReturnType<typeof runRecovery> =>
+    runRecovery(
+      "restore",
+      root,
+      [id],
+      { store, to, ...flags },
+      { ...deps, env: keys },
+    );
+
+  const wrongBrain = await restoreTo(target, env, { domain });
+  expect(wrongBrain.success).toBe(false);
+  expect(wrongBrain.message).toContain("domain");
+  expect(
+    (await restoreTo(target, { ...env, BRAIN_ENCRYPTION_KEY: "y".repeat(32) }))
+      .success,
+  ).toBe(false);
+  const missingKey = await restoreTo(target, { ...env, BRAIN_BACKUP_KEY: "" });
+  expect(missingKey.success).toBe(false);
+  expect(missingKey.message).toContain("BRAIN_BACKUP_KEY");
+  expect(await readdir(root)).not.toContain("replacement");
+
+  const restored = await restoreTo(target);
+  expect(restored.success, restored.message).toBe(true);
+  expect(await readFile(join(target, "brain.yaml"), "utf8")).toBe(config);
+  expect(await files(join(target, "seed-content"))).toEqual(seedContent);
+  expect(await readdir(join(target, "data"))).not.toContain("upload");
+  const approve = (...flags: string[]): ReturnType<typeof runCommand> =>
+    runCommand(
+      parseArgs(["recovery", "approve", id, "--reconciled", ...flags]),
+      target,
+    );
+  expect((await approve("--domain", domain)).success).toBe(false);
+  const approved = await approve();
+  expect(approved.success, approved.message).toBe(true);
+
+  await writeFile(join(store, id, "0"), "damaged");
+  const another = join(root, "another");
+  expect((await restoreTo(another)).success).toBe(false);
+  expect(await readdir(root)).not.toContain("another");
+}, 30000);
+
+test("refusals name the unsupported setting, domain or path", async () => {
+  const refusal = async (
+    flags: Record<string, string | boolean> = { domain },
+  ): Promise<string> => {
+    const result = await runRecovery(
+      "backup",
+      source,
+      [],
+      { store, stopped: true, ...flags },
+      deps,
+    );
+    expect(result.success).toBe(false);
+    return result.message ?? "";
+  };
+  await writeFile(
+    join(source, "brain.yaml"),
+    `${yaml}plugins:\n  directory-sync:\n    seedContentPath: ./elsewhere\n`,
+  );
+  expect(await refusal()).toContain("plugins.directory-sync.seedContentPath");
+  await writeFile(
+    join(source, "brain.yaml"),
+    `${yaml}database: libsql://primary.example.org\n`,
+  );
+  expect(await refusal()).toContain("database");
+  await writeFile(
+    join(source, "brain.yaml"),
+    yaml.replace("[core]", "[core, matrix]"),
+  );
+  expect(await refusal()).toContain("matrix");
+  await writeFile(join(source, "brain.yaml"), yaml);
+  expect(await refusal({ domain: "other.example.org" })).toContain("--domain");
+  expect(await refusal({})).toContain("--domain");
+  await writeFile(
+    join(source, "brain.yaml"),
+    yaml.replace(`domain: ${domain}\n`, ""),
+  );
+  expect(await refusal()).toContain("--domain");
+  await writeFile(join(source, "brain.yaml"), yaml);
+  await mkdir(join(source, "data/other"));
+  expect(await refusal()).toContain("data/other");
+  await rm(join(source, "data/other"), { recursive: true });
+  await writeFile(join(source, "data/upload"), "not the upload store");
+  expect(await refusal()).toContain("data/upload");
+  expect(await readdir(store)).toEqual([]);
+});
+
+test("a lease a crash left refuses by default and --ignore-stale-heartbeat retires it only in the copy", async () => {
+  const path = database(source, "brain");
+  await leaseFrom(path, { ageMs: 60 * 60 * 1000 });
+  const refused = await backup();
+  expect(refused.success).toBe(false);
+  expect(refused.message).toContain("--ignore-stale-heartbeat");
+  expect(
+    (await runCommand(parseArgs(["help", "backup"]), source)).message,
+  ).toContain("--ignore-stale-heartbeat");
+  const result = await runRecovery(
+    "backup",
+    source,
+    [],
+    { store, domain, stopped: true, "ignore-stale-heartbeat": true },
+    deps,
+  );
+  expect(result.success, result.message).toBe(true);
+  const [id] = await readdir(store);
+  if (!id) throw new Error("No completed point");
+  const leases = (dir: string): unknown[] => {
+    const db = new Database(database(dir, "brain"), { readonly: true });
+    try {
+      return db.query("SELECT role FROM database_leases").all();
+    } finally {
+      db.close();
+    }
+  };
+  expect(leases(source)).toEqual([{ role: "brain" }]);
+  expect((await restore(id)).success).toBe(true);
+  expect(leases(target)).toEqual([]);
+
+  await leaseFrom(path);
+  const live = await runRecovery(
+    "backup",
+    source,
+    [],
+    { store, domain, stopped: true, "ignore-stale-heartbeat": true },
+    deps,
+  );
+  expect(live.success).toBe(false);
+  expect(live.message).toContain("in use");
+  expect(await readdir(store)).toEqual([id]);
 });
 
 test("the operator CLI captures and restores without booting the application", async () => {

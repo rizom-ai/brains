@@ -25,7 +25,7 @@ plugins:
 
 File managers and mount tools use an app password rather than a passkey. You need a Trusted or Admin account.
 
-1. In Studio, open your name → **Your account → Connected accounts → Drive**. Copy the drive address from this page.
+1. In Studio, open your name → **Your account → Apps & devices → Drive**. Copy the drive address from this page.
 2. Name the computer. Leave **Allow saving changes** off for read-only access. Enable it only if this device should edit your files.
 3. Choose **New app password**. Save the generated username and password securely when shown; you won't see the password again. Try opening a harmless file before relying on the mount.
 4. To disconnect a device, select **Revoke → Revoke app password** for its entry. The old credentials should no longer open a file. Previously downloaded files remain on the device.
@@ -42,7 +42,7 @@ Every request runs at the visibility of the app password's owner: a Trusted pers
 
 ## Mounting the drive
 
-**Account → Connected accounts → Drive** shows the drive's address and the steps for each client. The address is `https://<your-brain>/dav/`.
+**Account → Apps & devices → Drive** shows the drive's address and the steps for each client. The address is `https://<your-brain>/dav/`.
 
 | Client      | How to connect                                                                                                                                                                   |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -100,7 +100,7 @@ Install it from Obsidian's community directory: Settings → Community plugins �
 To connect it:
 
 1. In the plugin's settings, enter the brain's address.
-2. Choose **Connect**. The brain opens in the browser on **Account → Connected accounts → Drive**; confirm there.
+2. Choose **Connect**. The brain opens in the browser on **Account → Apps & devices → Drive**; confirm there.
 3. The brain creates an app password that may save changes and hands it back to Obsidian. You can also create one yourself in the Drive tab and enter its username and password.
 
 The first sync shows what it will download, upload and replace, and starts only when you say yes. In a vault that already holds notes of its own, it warns that they go to the brain and suggests a new, empty vault: the plugin syncs whichever vault it is turned on in, and one vault per brain keeps them apart.
@@ -137,7 +137,7 @@ Earlier versions wrote `_obsidian/` from the brain itself, through an `obsidian-
 
 When the drive is opened directly as a vault, Obsidian keeps its settings, open tabs and plugins in `.obsidian` at the root. The drive keeps that folder for each person, never as an entry, stored with the brain's runtime state, so it survives restarts and is there from that person's other devices. Each person's `.obsidian` holds up to 32 MiB.
 
-With the plugin, `.obsidian` is the local vault's own folder and is not synced. The plugin stores its app password and sync record in its `data.json` there, unencrypted like any plugin's settings; revoke the app password in **Account → Connected accounts → Drive** if a device is lost.
+With the plugin, `.obsidian` is the local vault's own folder and is not synced. The plugin stores its app password and sync record in its `data.json` there, unencrypted like any plugin's settings; revoke the app password in **Account → Apps & devices → Drive** if a device is lost.
 
 ## <a name="brain-vault"></a>A folder on disk: `brain vault`
 
@@ -151,7 +151,7 @@ It makes the first sync, then keeps following until you stop it with Ctrl+C. Cha
 
 - Name the brain the first time; once a sync with it worked, the folder keeps it, and later runs need only `brain vault ~/brain`. A folder syncs with one brain, and with one `brain vault` at a time.
 - The first sync shows what it will download, send up and replace, and starts on a yes. `--yes` says yes without asking.
-- The app password comes from `BRAIN_VAULT_USERNAME` and `BRAIN_VAULT_PASSWORD`, or from Connect: with `--connect`, or on a terminal when none is kept and you say yes to it, your brain opens in the browser on **Account → Connected accounts → Drive**. Its Connect card shows a code and a port: connect only if both match what `brain vault` shows. The brain then hands `brain vault` an app password of its own, through an address on this computer only. You can also create one there yourself, with "may save changes", and type it on a terminal by saying no to the browser. It is kept in `~/.config/rizom-brain/credentials.json`, readable by you only.
+- The app password comes from `BRAIN_VAULT_USERNAME` and `BRAIN_VAULT_PASSWORD`, or from Connect: with `--connect`, or on a terminal when none is kept and you say yes to it, your brain opens in the browser on **Account → Apps & devices → Drive**. Its Connect card shows a code and a port: connect only if both match what `brain vault` shows. The brain then hands `brain vault` an app password of its own, through an address on this computer only. You can also create one there yourself, with "may save changes", and type it on a terminal by saying no to the browser. It is kept in `~/.config/rizom-brain/credentials.json`, readable by you only.
 - The folder's sync record is in `.rizom-brain/` inside it. When that record cannot be read, `brain vault` stops and says so rather than guessing the brain. A file deleted because the brain deleted it goes to `.rizom-brain/trash/`.
 - A note renamed in the folder, while `brain vault` follows or between runs, is renamed in the brain, which keeps the entry: a note the brain still has unchanged is gone, and one new note holds the same text. A note changed as well as renamed, an empty note, or one of two with the same text becomes a new entry instead, and the old one counts as deleted; so does any other file moved, which the brain does not move. A rename the brain refuses is undone in the folder.
 - A file you delete while `brain vault` follows is deleted in the brain. Files that went missing while it was not running, or more than five at once, are deleted in the brain only after you confirm on a terminal.

@@ -64,7 +64,7 @@ export const backupManifest: z.ZodObject<
   {
     version: z.ZodLiteral<1>;
     snapshotId: z.ZodUUID;
-    domain: z.ZodString;
+    domain: z.ZodOptional<z.ZodString>;
     capturedAt: z.ZodISODateTime;
     brainVersion: z.ZodString;
     backupKeyHash: z.ZodString;
@@ -79,7 +79,9 @@ export const backupManifest: z.ZodObject<
   .strictObject({
     version: z.literal(1),
     snapshotId: z.uuid(),
-    domain: z.string().min(1),
+    // Absent for a brain with no domain in brain.yaml; the key fingerprints
+    // then identify it.
+    domain: z.string().min(1).optional(),
     capturedAt: z.iso.datetime(),
     brainVersion: z.string().min(1),
     backupKeyHash: digest,

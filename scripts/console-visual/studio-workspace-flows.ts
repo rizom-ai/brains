@@ -429,8 +429,8 @@ export async function exerciseStudioPublishing(
 }
 
 /**
- * Account's five choices fit without horizontal scrolling. Check that
- * switching panels reveals the requested form without losing other edits.
+ * Account lists available destinations up front. Compact screens show one
+ * panel at a time; the index remains alongside it on desktop.
  */
 export async function exerciseStudioAccount({
   page,
@@ -445,53 +445,47 @@ export async function exerciseStudioAccount({
     ].map((heading) => heading.textContent.trim());
     if (
       titles.join("/") !==
-      "Profile/Sign-in/Linked identities/Mailbox/Preferences"
+      "Profile/Appearance/Security/Linked identities/Mailbox"
     )
       throw new Error(`Account sections out of order: ${titles.join("/")}`);
     const index = document.querySelector<HTMLElement>("[data-account-index]");
-    const pills = document.querySelector<HTMLElement>("[data-account-pills]");
-    if (innerWidth <= 640) {
-      const jump = document.querySelector<HTMLSelectElement>(
-        "[data-account-jump]",
-      );
-      if (
-        !jump?.parentElement ||
-        jump.options.length !== 4 ||
-        jump.options[1]?.text !== "Security" ||
-        jump.getBoundingClientRect().height < 44 ||
-        getComputedStyle(jump.parentElement).position !== "sticky"
-      )
-        throw new Error("Phone account section picker must stay in reach");
-      return;
-    }
-    if (!index || !pills) throw new Error("Account index missing");
-    const wide = innerWidth >= 1200;
-    if ((getComputedStyle(index).display !== "none") !== wide)
+    if (
+      !index ||
+      !document
+        .querySelector("[data-account-role]")
+        ?.textContent.includes("Rover Collective")
+    )
+      throw new Error("Account index or active Brain missing");
+    const links = [...index.querySelectorAll("a")];
+    if (links.length !== 4 || index.scrollWidth > index.clientWidth)
       throw new Error(
-        "The account index shows beside the column only when wide",
+        "Expected four visible account destinations without sideways scrolling",
       );
-    if ((getComputedStyle(pills).display !== "none") === wide)
-      throw new Error("The account pills show only where the index does not");
-    if (!wide) {
-      const links = [...pills.querySelectorAll<HTMLElement>("a")];
-      const top = links[0]?.getBoundingClientRect().top;
-      const row = pills.getBoundingClientRect();
-      for (const link of links) {
-        const box = link.getBoundingClientRect();
-        if (
-          box.top !== top ||
-          link.scrollWidth > link.clientWidth ||
-          box.left < row.left - 1 ||
-          box.right > row.right + 1
-        )
-          throw new Error(`Account pill "${link.textContent}" is cut or wraps`);
-      }
-      if (pills.scrollWidth > pills.clientWidth)
-        throw new Error("Account pills scroll sideways");
+    for (const link of links) {
+      const box = link.getBoundingClientRect();
+      if (
+        box.height < 44 ||
+        link.scrollWidth > link.clientWidth ||
+        box.left < 0 ||
+        box.right > innerWidth ||
+        box.bottom > innerHeight - (innerWidth <= 640 ? 64 : 0)
+      )
+        throw new Error(`Account destination cut off: ${link.textContent}`);
     }
+    if (
+      innerWidth <= 900 &&
+      document.querySelector(".account-sections > div:not([hidden])")
+    )
+      throw new Error("Compact Account must start with the index alone");
   });
+  if (viewport.width <= 900) {
+    await settleVisualCapture(page);
+    const indexName = `studio-account-index-${viewport.width}x${viewport.height}-${climate}`;
+    await recordVisualCapture(`${indexName}.png`, await screenshot(page));
+    await auditAccessibility(page, indexName);
+  }
   for (const [anchor, name] of [
-    ["account-preferences", "preferences"],
+    ["account-appearance", "appearance"],
     ["account-identities", "identities"],
     ["account-sign-in", "sign-in"],
     ["account-profile", null],
@@ -499,17 +493,9 @@ export async function exerciseStudioAccount({
     await evaluatePageWith(
       page,
       (id) => {
-        const jump = document.querySelector<HTMLSelectElement>(
-          "[data-account-jump]",
-        );
-        if (jump) {
-          jump.value = id;
-          jump.dispatchEvent(new Event("change", { bubbles: true }));
-          return;
-        }
         const link = [
           ...document.querySelectorAll<HTMLAnchorElement>(
-            "[data-account-index] a, [data-account-pills] a",
+            "[data-account-index] a",
           ),
         ].find(
           (candidate) =>
@@ -532,16 +518,17 @@ export async function exerciseStudioAccount({
           const box = heading?.getBoundingClientRect();
           // On a phone the top bar stays over the page; the heading clears it.
           const floor = innerWidth <= 640 && bar ? bar.bottom : 0;
-          const jump = document.querySelector<HTMLSelectElement>(
-            "[data-account-jump]",
-          );
-          const marked = jump
-            ? jump.value === id &&
-              box &&
-              box.top >= jump.getBoundingClientRect().bottom - 1
-            : document.querySelector(
-                `[aria-current="true"][aria-controls="${id}"]`,
-              );
+          const marked =
+            innerWidth <= 900
+              ? !document.querySelector("[data-account-index]") &&
+                [
+                  ...document.querySelectorAll(
+                    '[aria-label="Back to Account"]',
+                  ),
+                ].some((el) => el.getBoundingClientRect().height >= 44)
+              : document.querySelector(
+                  `[aria-current="true"][aria-controls="${id}"]`,
+                );
           return Boolean(
             box &&
             box.height > 0 &&
@@ -557,6 +544,10 @@ export async function exerciseStudioAccount({
     );
     if (name) {
       await settleVisualCapture(page);
+      await auditAccessibility(
+        page,
+        `studio-account-${name}-${viewport.width}x${viewport.height}-${climate}`,
+      );
       await recordVisualCapture(
         `studio-account-${name}-${viewport.width}x${viewport.height}-${climate}.png`,
         await screenshot(page),
@@ -585,6 +576,21 @@ export async function exerciseStudioAccount({
     }
     if (anchor === "account-sign-in")
       await exercisePasskeyRename(page, viewport, climate);
+    if (viewport.width <= 900 && name) {
+      await clickSelector(
+        page,
+        viewport.width <= 640
+          ? ".studio-chrome-back"
+          : 'main [aria-label="Back to Account"]',
+      );
+      await waitForPage("account index restores the last destination", () =>
+        evaluatePageWith(
+          page,
+          (id) => document.activeElement?.getAttribute("aria-controls") === id,
+          anchor,
+        ),
+      );
+    }
   }
 }
 
