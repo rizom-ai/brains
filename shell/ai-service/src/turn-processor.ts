@@ -4,8 +4,10 @@
  * The implementation behind the agent machine's two invoked actors: a
  * full message turn (history, upload continuity, agent context, model
  * call, persistence) and the execution of a confirmed approval-gated
- * action with its follow-up. AgentService wires these into the machine
- * and stays a thin orchestration façade.
+ * action with its follow-up, which it hands to ConfirmedActionRunner.
+ * The messages both leave are written through TurnMessageRecorder.
+ * AgentService wires these into the machine and stays a thin
+ * orchestration façade.
  */
 
 import {
@@ -13,15 +15,9 @@ import {
   sumGuestSettlements,
   withEmbeddingUsage,
 } from "./openai-guest-pricing";
-import type {
-  AgentContextItem,
-  AskedBefore,
-  AssistantTurn,
-} from "@brains/contracts";
+import type { AgentContextItem } from "@brains/contracts";
 import {
   guestInterfaceType,
-  isPeerMessageTool,
-  getGuestSourceCards,
   type GuestExecutionPolicy,
   type GuestTurnSettlement,
 } from "@brains/contracts/chat";
@@ -33,12 +29,8 @@ import {
 import { getErrorMessage } from "@brains/utils/error";
 import { isRecord } from "@brains/utils/is-record";
 import { type Logger } from "@brains/utils/logger";
-import type { IMCPService, ToolContext } from "@brains/mcp-service";
-import type {
-  ConversationMessageActor,
-  ConversationMessageSource,
-  IConversationService,
-} from "@brains/conversation-service";
+import type { IMCPService } from "@brains/mcp-service";
+import type { ConversationMessageActor } from "@brains/conversation-service";
 import type { IBrainCharacterService } from "@brains/identity-service";
 import type {
   AgentConfig,
@@ -55,7 +47,6 @@ import {
   type ExecuteActionInput,
 } from "./agent-machine";
 import {
-  buildAsyncGenerationFallback,
   buildAttachmentOnlyResponse,
   buildAttachmentOnlyActionsCard,
   filterLiveUploadRefs,
@@ -82,28 +73,18 @@ import {
   buildAgentContactCandidates,
   buildEntityMemoryRefs,
   buildRetrievedEntityRefs,
-  type AgentContactCandidate,
-  type EntityMemoryRef,
 } from "./entity-memory-refs";
-import { buildAssistantActor } from "./assistant-actor";
 import { buildBrainCallOptions } from "./call-options";
-import { buildConfirmedActionResult } from "./confirmed-action";
 import { composeConfirmationReply } from "./confirmation-reply";
-import { buildMessageMetadata, withMessageMetadata } from "./message-metadata";
 import { toTokenUsage } from "./generation-options";
 import { aiProviderDeclinedMessage } from "./errors";
-
-/**
- * The conversation operations the agent performs.
- *
- * IConversationService also lists, searches and reads single conversations;
- * asking for all of it meant a test could not supply three methods without
- * asserting it was the whole service.
- */
-export type AgentConversationStore = Pick<
-  IConversationService,
-  "startConversation" | "addMessage" | "getMessages" | "getConversation"
->;
+import { fetchAgentContext } from "./agent-context-fetch";
+import { ConfirmedActionRunner } from "./confirmed-action-runner";
+import {
+  TurnMessageRecorder,
+  guestMessageMetadata,
+  type AgentConversationStore,
+} from "./turn-message-recorder";
 
 export interface TurnProcessorDeps {
   logger: Logger;
@@ -145,18 +126,6 @@ interface PreparedTurn {
   agentContextInstructions: ReturnType<typeof buildAgentContextInstructions>;
 }
 
-interface PostConfirmationFollowUpParams {
-  playbookStep?: string | undefined;
-  conversationId: string;
-  resultText: string;
-  interfaceType: string;
-  channelId: string | undefined;
-  channelName: string;
-  userPermissionLevel: NonNullable<ChatContext["userPermissionLevel"]>;
-  isAnchor: boolean;
-  signal: AbortSignal | undefined;
-}
-
 type GenerateResult = Awaited<ReturnType<BrainAgent["generate"]>>;
 type ExtractedToolResults = ReturnType<typeof extractToolResults>;
 
@@ -194,56 +163,6 @@ function offerPlaybookSave(
   }
 }
 
-interface MemberMessageMetadataParams {
-  actor: ConversationMessageActor | null;
-  source: ConversationMessageSource | null;
-  userPermissionLevel: NonNullable<ChatContext["userPermissionLevel"]>;
-  attachments?: ChatAttachment[];
-  cards?: StructuredChatCard[];
-  entityMemoryRefs?: EntityMemoryRef[];
-  agentContactCandidates?: AgentContactCandidate[];
-  assistantTurn?: AssistantTurn | undefined;
-  actorAlreadyEnriched?: boolean;
-}
-
-/** An assistant reply to a member, before its actor and source are added. */
-type AssistantMessage = Omit<
-  MemberMessageMetadataParams,
-  "actor" | "source" | "attachments" | "actorAlreadyEnriched"
-> & {
-  conversationId: string;
-  content: string;
-  channelId: string | undefined;
-  channelName: string;
-};
-
-interface GuestMessageMetadataParams {
-  cards?: StructuredChatCard[];
-  /** The FAQ that gave a visitor's reply in the model's place. */
-  askedBefore?: AskedBefore;
-  faqCapture?: { faqId: string; question: string };
-}
-
-/**
- * A visitor's message keeps no actor, source or attachments: it is always
- * public and carries only its public sources and FAQ provenance.
- */
-function guestMessageMetadata({
-  cards,
-  askedBefore,
-  faqCapture,
-}: GuestMessageMetadataParams): { metadata: Record<string, unknown> } {
-  const sourceCards = getGuestSourceCards(cards);
-  return {
-    metadata: {
-      userPermissionLevel: "public",
-      ...(sourceCards.length ? { cards: sourceCards } : {}),
-      ...(askedBefore ? { askedBefore } : {}),
-      ...(faqCapture ? { faqCapture } : {}),
-    },
-  };
-}
-
 /** A visitor's reply also reports what the turn cost and how it was screened. */
 function withGuestOutcome(
   response: AgentResponse,
@@ -260,9 +179,13 @@ function withGuestOutcome(
 
 export class TurnProcessor {
   private readonly deps: TurnProcessorDeps;
+  private readonly messages: TurnMessageRecorder;
+  private readonly confirmedActions: ConfirmedActionRunner;
 
   constructor(deps: TurnProcessorDeps) {
     this.deps = deps;
+    this.messages = new TurnMessageRecorder(deps);
+    this.confirmedActions = new ConfirmedActionRunner(deps, this.messages);
   }
 
   public async processMessage(
@@ -382,7 +305,9 @@ export class TurnProcessor {
         throw new Error("Guest conversation unavailable");
       }
     }
-    const attributedActor = guest ? null : await this.enrichActor(actor);
+    const attributedActor = guest
+      ? null
+      : await this.messages.enrichActor(actor);
 
     // Ensure conversation exists. Conversation-service currently requires a
     // channelId for storage compatibility; do not reuse this fallback for tool
@@ -420,7 +345,7 @@ export class TurnProcessor {
     const responseText = buildAttachmentOnlyResponse(attachments);
     const actionsCard = buildAttachmentOnlyActionsCard(attachments);
     const responseCards = actionsCard ? [actionsCard] : [];
-    await this.saveAssistantMessage({
+    await this.messages.saveAssistantMessage({
       conversationId,
       content: responseText,
       channelId,
@@ -478,7 +403,7 @@ export class TurnProcessor {
       resolver: this.deps.uploadAttachmentResolver,
       logger: this.deps.logger,
     });
-    const contextItems = await this.fetchAgentContext({
+    const contextItems = await fetchAgentContext(this.deps, {
       conversationId,
       message: effectiveMessage,
       interfaceType,
@@ -533,7 +458,7 @@ export class TurnProcessor {
       content: message,
       ...(turn.guest
         ? guestMessageMetadata({})
-        : await this.memberMessageMetadata({
+        : await this.messages.memberMessageMetadata({
             actor: turn.attributedActor,
             source,
             userPermissionLevel,
@@ -611,7 +536,7 @@ export class TurnProcessor {
     await this.recordQuestion(turn, question, []);
     signal?.throwIfAborted();
     const cards = withAnswerSources([], hit.sources);
-    await this.saveGuestReply(turn.input.conversationId, hit.answer, {
+    await this.messages.saveGuestReply(turn.input.conversationId, hit.answer, {
       cards,
       askedBefore: { faqId: hit.faqId },
       faqCapture: { faqId: hit.faqId, question: hit.faqQuestion },
@@ -698,9 +623,13 @@ export class TurnProcessor {
         : (buildToolResultPromptFallback(toolResults) ?? result.text);
 
     if (responseText.trim())
-      await this.saveGuestReply(turn.input.conversationId, responseText, {
-        cards: responseCards,
-      });
+      await this.messages.saveGuestReply(
+        turn.input.conversationId,
+        responseText,
+        {
+          cards: responseCards,
+        },
+      );
 
     return withGuestOutcome(
       {
@@ -732,7 +661,7 @@ export class TurnProcessor {
       const items = toolResults.some(
         (result) => result.toolName === "playbook_manage",
       )
-        ? await this.fetchAgentContext({
+        ? await fetchAgentContext(this.deps, {
             conversationId,
             channelId,
             channelName,
@@ -775,7 +704,7 @@ export class TurnProcessor {
     // stay addressable next turn. These refs are injected into model history
     // from metadata only; visible assistant content stays clean.
     if (responseText.trim())
-      await this.saveAssistantMessage({
+      await this.messages.saveAssistantMessage({
         conversationId,
         content: responseText,
         channelId,
@@ -812,367 +741,17 @@ export class TurnProcessor {
       userPermissionLevel: ChatContext["userPermissionLevel"];
     },
   ): Promise<void> {
-    const channelName =
-      context.channelName ?? context.channelId ?? conversationId;
-    await this.saveAssistantMessage({
+    await this.confirmedActions.persistCancelledAction(
       conversationId,
-      content: response.text,
-      channelId: context.channelId,
-      channelName,
-      userPermissionLevel: context.userPermissionLevel ?? "public",
-      cards: response.cards ?? [],
-    });
+      response,
+      context,
+    );
   }
 
   public async executeConfirmedAction(
     input: ExecuteActionInput,
     signal?: AbortSignal,
   ): Promise<AgentResponse> {
-    signal?.throwIfAborted();
-    if (input.interfaceType === guestInterfaceType)
-      throw new Error("Guest execution denied");
-    const {
-      conversationId,
-      pendingConfirmation,
-      interfaceType,
-      interfaceId,
-      channelId,
-      channelName,
-      userPermissionLevel,
-      isAnchor,
-      actor,
-    } = input;
-    const attributedActor = await this.enrichActor(actor);
-
-    const tools =
-      this.deps.mcpService.listAgentToolsForPermissionLevel(
-        userPermissionLevel,
-      );
-    const tool = tools.find(
-      (t) => t.tool.name === pendingConfirmation.toolName,
-    );
-
-    const peer = isPeerMessageTool(pendingConfirmation.toolName);
-    let result: unknown;
-    if (!tool) {
-      result = {
-        success: false,
-        error: `Tool '${pendingConfirmation.toolName}' not found.`,
-      };
-    } else {
-      const context: ToolContext = {
-        interfaceType,
-        ...(interfaceId ? { interfaceId } : {}),
-        actor: attributedActor?.identity ?? this.getAssistantActor().identity,
-        ...(attributedActor?.displayName
-          ? { displayName: attributedActor.displayName }
-          : {}),
-        conversationId,
-        ...(channelId ? { channelId } : {}),
-        channelName,
-        userPermissionLevel,
-        ...(pendingConfirmation.playbookStep
-          ? { playbookStep: pendingConfirmation.playbookStep }
-          : {}),
-        // The confirmed run acts for the same caller the request did.
-        isAnchor,
-        ...(signal ? { signal } : {}),
-      };
-
-      // A disconnect may prevent dispatch. Once dispatched, the outcome must
-      // reach conversation history even if nobody is waiting for the reply.
-      signal?.throwIfAborted();
-      try {
-        result = await tool.tool.handler(pendingConfirmation.args, context);
-      } catch (error) {
-        result = {
-          success: false,
-          error: peer
-            ? "No reply received. Delivery couldn't be verified."
-            : getErrorMessage(error),
-        };
-      }
-    }
-    const outcome = buildConfirmedActionResult(pendingConfirmation, result);
-    const failed = outcome.cards.some(
-      (card) => card.kind === "tool-approval" && card.state === "output-error",
-    );
-    // A peer reply is already an answer. Don't interpolate it into a
-    // follow-up prompt or invite the model to send a second message.
-    const saveOnly =
-      pendingConfirmation.playbookLabel && !pendingConfirmation.playbookStep;
-    const response =
-      failed || peer || saveOnly || signal?.aborted
-        ? undefined
-        : await this.followUpAfterConfirmedAction({
-            conversationId,
-            toolName: pendingConfirmation.toolName,
-            playbookStep: pendingConfirmation.playbookStep,
-            resultText: outcome.resultText,
-            interfaceType,
-            channelId,
-            channelName,
-            userPermissionLevel,
-            isAnchor,
-            signal,
-          });
-    const fallbackText = buildAsyncGenerationFallback(
-      pendingConfirmation.toolName,
-      result,
-    );
-    const confirmationFollowUp = response?.text.trim();
-    const responseText = confirmationFollowUp
-      ? `${outcome.resultText}\n\n${confirmationFollowUp}`
-      : fallbackText
-        ? `${outcome.resultText}\n\n${fallbackText}`
-        : outcome.resultText;
-    const cards = [...outcome.cards, ...(response?.cards ?? [])];
-    const toolResults = [outcome.toolResult, ...(response?.toolResults ?? [])];
-    const followUpEntityMemoryRefs = response
-      ? buildEntityMemoryRefs(response.toolResults ?? [])
-      : [];
-    const entityMemoryRefs = [
-      ...outcome.entityMemoryRefs,
-      ...followUpEntityMemoryRefs,
-    ];
-
-    await this.saveAssistantMessage({
-      conversationId,
-      content: responseText,
-      channelId,
-      channelName,
-      userPermissionLevel,
-      cards,
-      entityMemoryRefs,
-      ...(peer &&
-        !failed && {
-          agentContactCandidates: buildAgentContactCandidates(toolResults),
-        }),
-    });
-
-    return {
-      text: responseText,
-      ...(confirmationFollowUp ? { confirmationFollowUp } : {}),
-      toolResults,
-      cards,
-      ...(response?.pendingConfirmations
-        ? { pendingConfirmations: response.pendingConfirmations }
-        : {}),
-      usage: response?.usage ?? {
-        promptTokens: 0,
-        completionTokens: 0,
-        totalTokens: 0,
-      },
-    };
-  }
-
-  private async fetchAgentContext(params: {
-    phase?: "confirmation";
-    conversationId: string;
-    message: string;
-    interfaceType: string;
-    channelId: string | undefined;
-    channelName: string;
-    userPermissionLevel: ChatContext["userPermissionLevel"];
-  }): Promise<AgentContextItem[] | undefined> {
-    if (
-      params.interfaceType === guestInterfaceType ||
-      !this.deps.agentContextProvider
-    )
-      return undefined;
-
-    try {
-      return await this.deps.agentContextProvider({
-        ...(params.phase ? { phase: params.phase } : {}),
-        conversationId: params.conversationId,
-        message: params.message,
-        interfaceType: params.interfaceType,
-        channelId: params.channelId,
-        channelName: params.channelName,
-        userPermissionLevel: params.userPermissionLevel ?? "public",
-      });
-    } catch (error) {
-      // Agent context is optional enrichment. A provider that fails leaves the
-      // turn without extra context rather than dropping the user's message.
-      this.deps.logger.warn("Agent context provider failed", {
-        conversationId: params.conversationId,
-        error: getErrorMessage(error),
-      });
-      return undefined;
-    }
-  }
-
-  /**
-   * The follow-up reply to an action that already ran and succeeded. A reply
-   * that fails leaves the turn with the action's own success result instead
-   * of reporting the action as failed. The caller can stop this reply, not
-   * the recording of the action that already finished.
-   */
-  private async followUpAfterConfirmedAction(
-    params: PostConfirmationFollowUpParams & { toolName: string },
-  ): Promise<AgentResponse | undefined> {
-    try {
-      return await this.generatePostConfirmationFollowUp(params);
-    } catch (error) {
-      if (params.signal?.aborted) return undefined;
-      this.deps.logger.warn("Follow-up reply after confirmed action failed", {
-        conversationId: params.conversationId,
-        toolName: params.toolName,
-        error: getErrorMessage(error),
-      });
-      return undefined;
-    }
-  }
-
-  private async generatePostConfirmationFollowUp(
-    params: PostConfirmationFollowUpParams,
-  ): Promise<AgentResponse | undefined> {
-    params.signal?.throwIfAborted();
-    if (!this.deps.agentContextProvider) return undefined;
-
-    // The receipt is already shown. This is a handoff, not a new user turn:
-    // the next user message gets the ordinary tools and execution context.
-    const followUpPrompt = `The approved action succeeded. The user will see this receipt: ${params.resultText}
-Do not repeat the receipt. Write just one short question offering concrete options for the guide's immediate next step. Leave all further work for the user's next message.
-For a successful save, use the saved item as the starting point. Never ask the user to paste, upload, save or confirm it again. Do not discuss tools or access, or claim that an unattempted action succeeded or failed.`;
-    const contextItems = await this.fetchAgentContext({
-      phase: "confirmation",
-      conversationId: params.conversationId,
-      message: followUpPrompt,
-      interfaceType: params.interfaceType,
-      channelId: params.channelId,
-      channelName: params.channelName,
-      userPermissionLevel: params.userPermissionLevel,
-    });
-    params.signal?.throwIfAborted();
-    const receipt = contextItems?.find(
-      (item) =>
-        item.source === "playbook-receipt" && item.id === params.playbookStep,
-    );
-    if (receipt) return { text: receipt.content, usage: emptyUsage };
-    // A memory match is not a request for another turn. Without an explicit
-    // handoff, the successful action's receipt is the complete reply.
-    const handoff = contextItems?.filter(
-      (item) => item.source === "active-playbook",
-    );
-    if (!handoff?.length) return undefined;
-
-    const storedHistoryMessages =
-      await this.deps.conversationService.getMessages(params.conversationId, {
-        limit: 50,
-      });
-    const historyMessages = filterConversationHistoryForPermission(
-      storedHistoryMessages,
-      params.userPermissionLevel,
-    );
-    const messages = buildModelMessages(historyMessages, followUpPrompt);
-    const agentContextInstructions = buildAgentContextInstructions(handoff);
-    const result = await this.deps.getAgent(params.interfaceType).generate({
-      messages,
-      options: {
-        userPermissionLevel: params.userPermissionLevel,
-        isAnchor: params.isAnchor,
-        conversationId: params.conversationId,
-        ...(params.channelId ? { channelId: params.channelId } : {}),
-        channelName: params.channelName,
-        interfaceType: params.interfaceType,
-        ...(agentContextInstructions ? { agentContextInstructions } : {}),
-        disableTools: true,
-      },
-      ...(params.signal ? { abortSignal: params.signal } : {}),
-    });
-    params.signal?.throwIfAborted();
-
-    const { toolResults, pendingConfirmations, cards } = extractToolResults(
-      result.steps,
-      result.text,
-      this.deps.entityLinks,
-    );
-    return {
-      text:
-        pendingConfirmations.length > 0
-          ? composeConfirmationReply(result.text, pendingConfirmations)
-          : result.text,
-      toolResults,
-      ...(cards.length > 0 ? { cards } : {}),
-      ...(pendingConfirmations.length > 0 ? { pendingConfirmations } : {}),
-      usage: toTokenUsage(result.usage),
-    };
-  }
-
-  /** A reply in the brain's own voice, attributed to its assistant actor. */
-  private async saveAssistantMessage({
-    conversationId,
-    content,
-    channelId,
-    channelName,
-    ...metadata
-  }: AssistantMessage): Promise<void> {
-    await this.deps.conversationService.addMessage({
-      conversationId,
-      role: "assistant",
-      content,
-      ...(await this.memberMessageMetadata({
-        actor: this.getAssistantActor(),
-        source: this.buildAssistantSource(channelId, channelName),
-        ...metadata,
-      })),
-    });
-  }
-
-  /** A reply to a visitor: no actor, no source, public sources only. */
-  private async saveGuestReply(
-    conversationId: string,
-    content: string,
-    metadata: GuestMessageMetadataParams,
-  ): Promise<void> {
-    await this.deps.conversationService.addMessage({
-      conversationId,
-      role: "assistant",
-      content,
-      ...guestMessageMetadata(metadata),
-    });
-  }
-
-  private async memberMessageMetadata({
-    actorAlreadyEnriched = false,
-    ...params
-  }: MemberMessageMetadataParams): Promise<
-    { metadata: Record<string, unknown> } | Record<string, never>
-  > {
-    return withMessageMetadata(
-      await buildMessageMetadata({
-        ...params,
-        ...(!actorAlreadyEnriched && this.deps.canonicalIdentityResolver
-          ? { canonicalIdentityResolver: this.deps.canonicalIdentityResolver }
-          : {}),
-      }),
-    );
-  }
-
-  private async enrichActor(
-    actor: ConversationMessageActor | null,
-  ): Promise<ConversationMessageActor | null> {
-    if (!actor || !this.deps.canonicalIdentityResolver) return actor;
-    return this.deps.canonicalIdentityResolver.enrichActor(actor);
-  }
-
-  private getAssistantActor(): ConversationMessageActor {
-    return buildAssistantActor({
-      character: this.deps.identityService.getCharacter(),
-      ...(this.deps.assistantAgentId
-        ? { agentId: this.deps.assistantAgentId }
-        : {}),
-    });
-  }
-
-  private buildAssistantSource(
-    channelId: string | undefined,
-    channelName: string,
-  ): ConversationMessageSource {
-    return {
-      ...(channelId ? { channelId } : {}),
-      channelName,
-    };
+    return this.confirmedActions.executeConfirmedAction(input, signal);
   }
 }
