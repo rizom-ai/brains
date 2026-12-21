@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { previewLoginAdmits } from "@brains/contracts";
 import { nowSeconds } from "@brains/utils/date";
-import { passkeyPageResponse, safeRelativeReturnTo } from "./http-responses";
+import { htmlResponse, safeRelativeReturnTo } from "./http-responses";
 import { renderPreviewAdminsOnlyPage } from "./pages";
 import { getCookie, type AuthSessionRecord } from "./session-store";
 import { hashToken } from "./token-hash";
@@ -68,7 +68,7 @@ function refused(status = 400): Response {
 
 /** A clear stop for a signed-in member, never another trip through login. */
 function adminsOnly(siteHref: string, signInAgainPath?: string): Response {
-  const response = passkeyPageResponse(
+  const response = htmlResponse(
     (nonce) => renderPreviewAdminsOnlyPage(nonce, siteHref, signInAgainPath),
     403,
   );

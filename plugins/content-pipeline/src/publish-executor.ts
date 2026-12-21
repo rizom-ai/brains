@@ -7,7 +7,10 @@ import {
   publishableEntitySchema,
   type PublishableEntity,
 } from "./schemas/publishable";
-import { preparePublishContent } from "./tools/publish-content";
+import {
+  preparePublishContent,
+  type PreparedPublishContent,
+} from "./tools/publish-content";
 import { recordSentPublish } from "./publish-state-updater";
 import {
   PublishAttempts,
@@ -163,26 +166,25 @@ export class PublishExecutor implements PublishEntityExecutor {
   public async publishQueued(
     input: PublishEntityInput,
   ): Promise<PublishEntityResult | PublishEntitySkipped> {
+    const notQueued = (): Promise<PublishEntitySkipped | undefined> =>
+      this.notQueued(input);
+    // A publish of it already under way, in any process of the brain, is
+    // its turn: this one is skipped.
+    return (await notQueued()) ?? this.publishOnce(input, notQueued);
+  }
+
+  private async notQueued(
+    input: PublishEntityInput,
+  ): Promise<PublishEntitySkipped | undefined> {
     const entity = await this.findPublishableEntity(
       input.entityType,
       input.id,
       input.slug,
     );
-    if (entity && entity.metadata.status !== "queued") {
-      return {
-        skipped: `${input.entityType}:${entity.id} is ${entity.metadata.status}, not queued`,
-      };
-    }
-    // Another process of the brain may be publishing it: that is its turn.
-    const kept = entity
-      ? await this.attempts.get(input.entityType, entity.id)
-      : undefined;
-    if (kept && this.attempts.isUnderWay(kept)) {
-      return {
-        skipped: `${input.entityType}:${kept.entityId} is being published`,
-      };
-    }
-    return this.publish(input);
+    if (!entity || entity.metadata.status === "queued") return undefined;
+    return {
+      skipped: `${input.entityType}:${entity.id} is ${entity.metadata.status}, not queued`,
+    };
   }
 
   public async settleInterrupted(): Promise<
@@ -199,7 +201,8 @@ export class PublishExecutor implements PublishEntityExecutor {
           visibilityScope: internalFullScope("interrupted publish bookkeeping"),
         });
         const settled = await this.settle(attempt, entity);
-        if (settled !== undefined || !entity) return [];
+        // One stopped while preparing never reached the provider.
+        if (settled !== undefined || !entity || attempt.preparing) return [];
         return entity.metadata["status"] === "published" ? [] : [attempt];
       }),
     );
@@ -274,37 +277,100 @@ export class PublishExecutor implements PublishEntityExecutor {
   public async publish(
     input: PublishEntityInput,
   ): Promise<PublishEntityResult> {
+    const outcome = await this.publishOnce(input);
+    // Skipped here only because a publish of it is already under way.
+    return "skipped" in outcome ? { error: PUBLISH_UNDER_WAY } : outcome;
+  }
+
+  /**
+   * Hold the entry before anything slow, so that of two publishes that
+   * overlap only one prepares and sends; the other is skipped. `stillWanted`
+   * says, once it is prepared, whether a queued turn is still its to take.
+   */
+  private async publishOnce(
+    input: PublishEntityInput,
+    stillWanted?: () => Promise<PublishEntitySkipped | undefined>,
+  ): Promise<PublishEntityResult | PublishEntitySkipped> {
     const resolution = await this.resolveCandidate(input);
     if ("error" in resolution) return resolution;
 
     const { entity } = resolution;
-    const { entityType } = input;
-    const kept = await this.attempts.get(entityType, entity.id);
-    if (kept) {
-      if (this.attempts.isUnderWay(kept)) return { error: PUBLISH_UNDER_WAY };
-      // Its owner is gone, so this settles it: nothing is sent now.
-      const settled = await this.settle(kept, entity);
-      return settled ?? { error: PUBLISH_INTERRUPTED };
-    }
+    const held = await this.claim(entity);
+    if (!("release" in held)) return held;
+    return this.prepareAndSend(
+      input,
+      entity,
+      held.attempt,
+      stillWanted,
+    ).finally(held.release);
+  }
 
-    const provider = this.deps.providerRegistry.get(entityType);
-    const { bodyContent, imageData, documentData, videoData } =
-      await preparePublishContent(this.deps.context, entity);
-
+  /**
+   * Put the attempt on record, or say why not. A provider call cannot be
+   * taken back, so the attempt is on record before the publish is prepared
+   * and stays until the entity says published.
+   */
+  private async claim(
+    entity: PublishableEntity,
+    stale?: PublishAttempt,
+  ): Promise<
+    | { attempt: PublishAttempt; release: () => void }
+    | PublishEntityResult
+    | PublishEntitySkipped
+  > {
+    const { entityType, id } = entity;
     const publishResultIdField =
       this.deps.providerRegistry.getPublishResultIdField(entityType);
     const publishTimestampField =
       this.deps.providerRegistry.getPublishTimestampField(entityType);
-    // A provider call cannot be taken back, so the attempt is on record
-    // before it and stays until the entity says published.
-    const held = await this.attempts.begin({
-      entityType,
-      entityId: entity.id,
-      ...(publishResultIdField ? { publishResultIdField } : {}),
-      ...(publishTimestampField ? { publishTimestampField } : {}),
-    });
-    if (!held) return { error: PUBLISH_UNDER_WAY };
-    const sent = await this.sendHeld(held.attempt, entity, () =>
+    const held = await this.attempts.begin(
+      {
+        entityType,
+        entityId: id,
+        ...(publishResultIdField ? { publishResultIdField } : {}),
+        ...(publishTimestampField ? { publishTimestampField } : {}),
+      },
+      stale,
+    );
+    if (held) return held;
+    const kept = await this.attempts.get(entityType, id);
+    // It ended between the two reads: try again.
+    if (!kept) return this.claim(entity);
+    if (this.attempts.isUnderWay(kept)) {
+      return { skipped: `${entityType}:${id} is being published` };
+    }
+    // Its owner stopped before it called the provider: nothing went out.
+    if (kept.preparing) return this.claim(entity, kept);
+    // Its owner is gone, so this settles it: nothing is sent now.
+    const settled = await this.settle(kept, entity);
+    return settled ?? { error: PUBLISH_INTERRUPTED };
+  }
+
+  private async prepareAndSend(
+    input: PublishEntityInput,
+    entity: PublishableEntity,
+    attempt: PublishAttempt,
+    stillWanted?: () => Promise<PublishEntitySkipped | undefined>,
+  ): Promise<PublishEntityResult | PublishEntitySkipped> {
+    const provider = this.deps.providerRegistry.get(input.entityType);
+    const ready = await this.prepare(input, entity, stillWanted).catch(
+      async (error: unknown) => {
+        // Nothing went out: a retry may publish it.
+        await this.attempts.abandon(attempt);
+        throw error;
+      },
+    );
+    if (!("prepared" in ready)) {
+      await this.attempts.abandon(attempt);
+      return ready;
+    }
+    const sending = await this.attempts.sending(attempt);
+    // Its lease lapsed and another process took the entry over.
+    if (!sending) {
+      return { skipped: `${input.entityType}:${entity.id} is being published` };
+    }
+    const { bodyContent, imageData, documentData, videoData } = ready.prepared;
+    const sent = await this.sendHeld(sending, entity, () =>
       provider.publish(
         bodyContent,
         entity.metadata,
@@ -312,7 +378,7 @@ export class PublishExecutor implements PublishEntityExecutor {
         documentData,
         videoData,
       ),
-    ).finally(held.release);
+    );
     if ("error" in sent) return sent;
     const { updated, result } = sent;
     // The markEntityPublished update above also emits entity:updated, which the
@@ -325,6 +391,27 @@ export class PublishExecutor implements PublishEntityExecutor {
     // Read back as written: it may be a newer version with the publish
     // fields set on it.
     return { entity: publishableEntitySchema.parse(updated), result };
+  }
+
+  /**
+   * Prepare what goes out, then read the entry again: preparing can take a
+   * while, and it may have been published another way, or left the queue,
+   * meanwhile.
+   */
+  private async prepare(
+    input: PublishEntityInput,
+    entity: PublishableEntity,
+    stillWanted?: () => Promise<PublishEntitySkipped | undefined>,
+  ): Promise<
+    | { prepared: PreparedPublishContent }
+    | PublishEntityError
+    | PublishEntitySkipped
+  > {
+    const prepared = await preparePublishContent(this.deps.context, entity);
+    const skipped = await stillWanted?.();
+    if (skipped) return skipped;
+    const current = await this.resolveCandidate(input);
+    return "error" in current ? current : { prepared };
   }
 
   private async runPublishAssetPreflight(entity: BaseEntity): Promise<void> {

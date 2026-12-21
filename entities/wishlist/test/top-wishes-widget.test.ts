@@ -5,6 +5,7 @@ import {
   dashboardWidgetRegisterContract,
   type UserPermissionLevel,
 } from "@brains/plugins";
+import { z } from "@brains/utils/zod";
 import { wishlistPlugin } from "./wishlist-plugin";
 
 interface Registration {
@@ -96,5 +97,141 @@ describe("the top wishes widget", () => {
       },
     });
     await harness.reset();
+  });
+});
+
+// A viewer nobody signed in sees the wishlist as it stood before the public
+// Dashboard read published work only: every public wish but a declined one,
+// as the widget's fixed projection, never a wish's body.
+describe("the top wishes widget for a viewer nobody signed in", () => {
+  const statuses = ["new", "planned", "in-progress", "done", "declined"];
+
+  async function installed(): Promise<{
+    harness: ReturnType<typeof createPluginHarness>;
+    widget: Registration;
+  }> {
+    const harness = createPluginHarness({
+      dataDir: "/tmp/test-wishlist-widget-anonymous",
+    });
+    const registered: Registration[] = [];
+    harness
+      .getMockShell()
+      .getMessageBus()
+      .subscribe(dashboardWidgetRegisterContract.name, async (message) => {
+        if (isRegistration(message.payload)) registered.push(message.payload);
+        return { success: true };
+      });
+    await harness.installPlugin(wishlistPlugin());
+    await harness.sendMessage(SYSTEM_CHANNELS.pluginsRegistered, {});
+    for (const status of statuses) {
+      await harness.getEntityService().createEntity({
+        entity: {
+          id: `wish-${status}`,
+          entityType: "wish",
+          content: `Secret request body for the ${status} wish`,
+          metadata: {
+            title: `Wish ${status}`,
+            status,
+            priority: "medium",
+            requested: 1,
+            slug: `wish-${status}`,
+          },
+          visibility: "public",
+        },
+      });
+    }
+    const [widget] = registered;
+    if (!widget) throw new Error("No widget registered");
+    return { harness, widget };
+  }
+
+  const itemsOf = (data: unknown): Array<Record<string, unknown>> => {
+    const parsed = z
+      .object({
+        view: z.object({
+          blocks: z.array(
+            z.object({ items: z.array(z.record(z.string(), z.unknown())) }),
+          ),
+        }),
+      })
+      .parse(data);
+    return parsed.view.blocks.flatMap((block) => block.items);
+  };
+
+  it("lists every public wish but a declined one, as title, count, priority and status", async () => {
+    const { harness, widget } = await installed();
+    try {
+      const data = await widget.dataProvider({
+        caller: null,
+        signal: new AbortController().signal,
+      });
+      const items = itemsOf(data);
+      expect(items.map((item) => item["title"]).sort()).toEqual([
+        "Wish done",
+        "Wish in-progress",
+        "Wish new",
+        "Wish planned",
+      ]);
+      for (const item of items) {
+        expect(Object.keys(item).sort()).toEqual([
+          "badges",
+          "count",
+          "id",
+          "title",
+        ]);
+      }
+      expect(JSON.stringify(data)).not.toContain("Secret request body");
+      expect(JSON.stringify(data)).not.toContain("Wish declined");
+    } finally {
+      await harness.reset();
+    }
+  });
+
+  it("still lists every wish, declined included, to an admin", async () => {
+    const { harness, widget } = await installed();
+    try {
+      const items = itemsOf(
+        await widget.dataProvider({
+          caller: {
+            actor: { id: "owner" },
+            permission: "admin",
+            isAnchor: true,
+          },
+          signal: new AbortController().signal,
+        }),
+      );
+      expect(items.map((item) => item["title"]).sort()).toEqual(
+        statuses.map((status) => `Wish ${status}`).sort(),
+      );
+    } finally {
+      await harness.reset();
+    }
+  });
+
+  it("keeps wishes unpublished for every other public reader", async () => {
+    const { harness } = await installed();
+    try {
+      // What a public caller's system_list and system_search ask for.
+      expect(
+        await harness.getEntityService().listEntities({
+          entityType: "wish",
+          options: {
+            filter: { visibilityScope: "public" },
+            publishedOnly: true,
+          },
+        }),
+      ).toEqual([]);
+      expect(
+        await harness.getEntityService().countEntities({
+          entityType: "wish",
+          options: {
+            filter: { visibilityScope: "public" },
+            publishedOnly: true,
+          },
+        }),
+      ).toBe(0);
+    } finally {
+      await harness.reset();
+    }
   });
 });

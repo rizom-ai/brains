@@ -190,6 +190,8 @@ describe("preview login", () => {
       );
       expect(answer.headers.get("location")).toBeNull();
       expect(answer.status).toBe(403);
+      expect(answer.headers.get("x-frame-options")).toBe("DENY");
+      expect(answer.headers.get("referrer-policy")).toBe("no-referrer");
       expect(answer.headers.get("content-security-policy")).toContain(
         "frame-ancestors 'none'",
       );
@@ -334,6 +336,8 @@ it("re-reads the role at code redemption and on every preview request", async ()
   const adminsOnly = async (response: Response | null): Promise<void> => {
     expect(response?.status).toBe(403);
     expect(response?.headers.has("set-cookie")).toBe(false);
+    expect(response?.headers.get("x-frame-options")).toBe("DENY");
+    expect(response?.headers.get("referrer-policy")).toBe("no-referrer");
     expect(response?.headers.get("content-security-policy")).toContain(
       "frame-ancestors 'none'",
     );

@@ -4,6 +4,7 @@ import type {
   CountEntitiesRequest,
   DataSource,
   DataSourceSchema,
+  EntitySchema,
   GetEntityRequest,
   ListEntitiesRequest,
   NearestEntity,
@@ -73,11 +74,35 @@ export function serveServiceDataSource(
 export function corpusReadsOf(
   entityService: ServicePluginContext["entityService"],
 ): ServiceCorpusReads {
+  function listEntities(request: ListEntitiesRequest): Promise<BaseEntity[]>;
+  function listEntities<T extends BaseEntity>(
+    request: ListEntitiesRequest,
+    schema: EntitySchema<T>,
+  ): Promise<T[]>;
+  function listEntities(
+    request: ListEntitiesRequest,
+    schema?: EntitySchema<BaseEntity>,
+  ): Promise<BaseEntity[]> {
+    return schema
+      ? entityService.listEntities(request, schema)
+      : entityService.listEntities(request);
+  }
+  function getEntity(request: GetEntityRequest): Promise<BaseEntity | null>;
+  function getEntity<T extends BaseEntity>(
+    request: GetEntityRequest,
+    schema: EntitySchema<T>,
+  ): Promise<T | null>;
+  function getEntity(
+    request: GetEntityRequest,
+    schema?: EntitySchema<BaseEntity>,
+  ): Promise<BaseEntity | null> {
+    return schema
+      ? entityService.getEntity(request, schema)
+      : entityService.getEntity(request);
+  }
   return Object.freeze({
-    listEntities: (request: ListEntitiesRequest): Promise<BaseEntity[]> =>
-      entityService.listEntities(request),
-    getEntity: (request: GetEntityRequest): Promise<BaseEntity | null> =>
-      entityService.getEntity(request),
+    listEntities,
+    getEntity,
     countEntities: (request: CountEntitiesRequest): Promise<number> =>
       entityService.countEntities(request),
     nearestToEntity: (

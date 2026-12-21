@@ -1,4 +1,7 @@
-import { withFrontmatterSchema } from "@brains/sdk/internal/entity-runtime";
+import {
+  withFrontmatterSchema,
+  withUnpublishedDashboardReads,
+} from "@brains/sdk/internal/entity-runtime";
 import {
   defineEntity,
   type EntityDashboardBindingContext,
@@ -11,13 +14,24 @@ import { sortWishesByDemand } from "./lib/sort-wishes";
 import { wishFrontmatterSchema, wishMetadataSchema } from "./schemas/wish";
 import { topWishesWidget } from "./widgets/top-wishes";
 
-/** The most requested wishes the viewer may see, read at their visibility. */
+/**
+ * The most requested wishes the viewer may see, read at their visibility. A
+ * viewer nobody signed in sees every public wish but a declined one: wishes
+ * are the exception to the public Dashboard showing published work only
+ * (`withUnpublishedDashboardReads` below), since a wish has no publish
+ * lifecycle and this widget shows only a fixed projection of each.
+ */
 function topWishes(
   context: EntityDashboardBindingContext,
 ): EntityDashboardWidget {
-  return topWishesWidget.bind(context, async ({ entities, signal }) => {
+  return topWishesWidget.bind(context, async ({ caller, entities, signal }) => {
     signal.throwIfAborted();
-    const wishes = sortWishesByDemand(await entities.list(wish, { limit: 10 }));
+    const listed = await entities.list(wish, { limit: 10 });
+    const wishes = sortWishesByDemand(
+      caller
+        ? listed
+        : listed.filter((entry) => entry.metadata.status !== "declined"),
+    );
     return {
       items: wishes.map((entry) => ({
         id: entry.id,
@@ -35,50 +49,54 @@ function topWishes(
  * for and no installed tool could fulfill. Its frontmatter is its metadata,
  * with the slug derived from the title; the body describes what was asked.
  * It records unmet demand, not knowledge, so it is no projection source.
- * Creating one goes through the package's configured create routes.
+ * Creating one goes through the package's configured create routes. No
+ * status counts as published, so no public reader but the Dashboard's Top
+ * Wishes ever sees a wish.
  */
 export const wish: EntityDefinition<"wish", typeof wishMetadataSchema> =
-  withFrontmatterSchema(
-    defineEntity({
-      type: "wish",
-      purpose:
-        "A demand record the assistant proactively creates when a user requests a capability or outcome no installed tool can fulfill, unless the user declines.",
-      reader: { exclude: "Records what people asked the brain for in chat." },
-      metadata: wishMetadataSchema,
-      markdown: {
-        decode: ({ content, frontmatter }) => {
-          const parsed = wishFrontmatterSchema.parse(frontmatter);
-          return {
+  withUnpublishedDashboardReads(
+    withFrontmatterSchema(
+      defineEntity({
+        type: "wish",
+        purpose:
+          "A demand record the assistant proactively creates when a user requests a capability or outcome no installed tool can fulfill, unless the user declines.",
+        reader: { exclude: "Records what people asked the brain for in chat." },
+        metadata: wishMetadataSchema,
+        markdown: {
+          decode: ({ content, frontmatter }) => {
+            const parsed = wishFrontmatterSchema.parse(frontmatter);
+            return {
+              content,
+              metadata: {
+                title: parsed.title,
+                status: parsed.status,
+                priority: parsed.priority,
+                requested: parsed.requested,
+                slug: slugify(parsed.title),
+                ...(parsed.declinedReason !== undefined && {
+                  declinedReason: parsed.declinedReason,
+                }),
+              },
+            };
+          },
+          // The slug is derived from the title, so it is not written back.
+          encode: ({ content, metadata }) => ({
             content,
-            metadata: {
-              title: parsed.title,
-              status: parsed.status,
-              priority: parsed.priority,
-              requested: parsed.requested,
-              slug: slugify(parsed.title),
-              ...(parsed.declinedReason !== undefined && {
-                declinedReason: parsed.declinedReason,
+            frontmatter: {
+              title: metadata.title,
+              status: metadata.status,
+              priority: metadata.priority,
+              requested: metadata.requested,
+              ...(metadata.declinedReason !== undefined && {
+                declinedReason: metadata.declinedReason,
               }),
             },
-          };
+          }),
         },
-        // The slug is derived from the title, so it is not written back.
-        encode: ({ content, metadata }) => ({
-          content,
-          frontmatter: {
-            title: metadata.title,
-            status: metadata.status,
-            priority: metadata.priority,
-            requested: metadata.requested,
-            ...(metadata.declinedReason !== undefined && {
-              declinedReason: metadata.declinedReason,
-            }),
-          },
-        }),
-      },
-      config: { projectionSource: false, projectionSourceRole: "excluded" },
-      instructions: WISHLIST_INSTRUCTIONS,
-      dashboardWidgets: (context) => [topWishes(context)],
-    }),
-    wishFrontmatterSchema,
+        config: { projectionSource: false, projectionSourceRole: "excluded" },
+        instructions: WISHLIST_INSTRUCTIONS,
+        dashboardWidgets: (context) => [topWishes(context)],
+      }),
+      wishFrontmatterSchema,
+    ),
   );

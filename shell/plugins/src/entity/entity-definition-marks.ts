@@ -304,6 +304,33 @@ export function withUnpublishedStatuses<
   });
 }
 
+const unpublishedDashboardReadsKey = Symbol(
+  "rizom.unpublished-dashboard-reads",
+);
+
+/**
+ * A first-party definition whose own Dashboard widgets, for a viewer nobody
+ * signed in, read its public records whatever their status, where every
+ * other public reader reads published records only. The wishlist's alone:
+ * a wish has no publish lifecycle, so no status of it counts as published,
+ * and its Top Wishes widget shows a fixed projection of each wish (title,
+ * request count, priority, status), never its body. The type stays
+ * unpublished for every other reader; the widget decides what it lists.
+ */
+export function withUnpublishedDashboardReads<
+  TDefinition extends AnyEntityDefinition,
+>(definition: TDefinition): TDefinition {
+  return Object.freeze({
+    ...definition,
+    [unpublishedDashboardReadsKey]: true,
+  });
+}
+
+/** Whether a definition's own Dashboard widgets read its unpublished public records. */
+export function readsUnpublishedOnDashboard(definition: object): boolean {
+  return Reflect.get(definition, unpublishedDashboardReadsKey) === true;
+}
+
 /** The statuses a definition withholds from publishing, when it states them. */
 export function unpublishedStatusesOf(
   definition: object,

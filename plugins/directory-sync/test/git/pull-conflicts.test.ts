@@ -166,6 +166,67 @@ describe("a pull over changes the brain made", () => {
     expect(result.deletedFiles).toEqual(["post/a.md"]);
   });
 
+  /** A merge git stopped on, left before the brain settled it. */
+  const mergeLeftUnmerged = async (): Promise<void> => {
+    await runGit(["fetch", "origin", "main"], dataDir);
+    await runGit(["merge", "--no-edit", "origin/main"], dataDir).then(
+      () => {
+        throw new Error("Expected the merge to stop on a conflict");
+      },
+      () => undefined,
+    );
+    expect((await runGit(["ls-files", "--unmerged"], dataDir)).trim()).not.toBe(
+      "",
+    );
+  };
+
+  it("never commits a file git left unmerged, and hands back the remote's text", async () => {
+    await brainWrites(withLine(2, "Edited in the brain."));
+    writeFileSync(remote("post/a.md"), text(withLine(2, "Edited remotely.")));
+    await pushRemote("remote edit");
+    await mergeLeftUnmerged();
+
+    writeFileSync(local("post/b.md"), "Another post.\n");
+    await gitSync.commit("the brain's next export");
+
+    expect(await runGit(["show", "HEAD:post/a.md"], dataDir)).toBe(
+      text(withLine(2, "Edited in the brain.")),
+    );
+    expect(await runGit(["show", "HEAD:post/b.md"], dataDir)).toBe(
+      "Another post.\n",
+    );
+    expect((await runGit(["ls-files", "--unmerged"], dataDir)).trim()).toBe("");
+    expect(
+      ((await gitSync.pull()).conflicts ?? []).map(({ path, text: lost }) => ({
+        path,
+        lost,
+      })),
+    ).toEqual([
+      { path: "post/a.md", lost: text(withLine(2, "Edited remotely.")) },
+    ]);
+  });
+
+  it("does not stop later commits over a file git left unmerged that the brain deleted", async () => {
+    rmSync(local("post/a.md"));
+    await gitSync.commit("the brain's delete");
+    writeFileSync(remote("post/a.md"), text(withLine(2, "Edited remotely.")));
+    await pushRemote("remote edit");
+    await mergeLeftUnmerged();
+
+    writeFileSync(local("post/b.md"), "Another post.\n");
+    await gitSync.commit("the brain's next export");
+    writeFileSync(local("post/c.md"), "A third post.\n");
+    await gitSync.commit("the brain's export after that");
+
+    expect(await runGit(["show", "HEAD:post/a.md"], dataDir)).toBe(
+      text(withLine(2, "Edited remotely.")),
+    );
+    expect(await runGit(["show", "HEAD:post/c.md"], dataDir)).toBe(
+      "A third post.\n",
+    );
+    expect((await runGit(["status", "--porcelain"], dataDir)).trim()).toBe("");
+  });
+
   it("restores a file the brain deleted when the remote changed it", async () => {
     rmSync(local("post/a.md"));
     await gitSync.commit("the brain's delete");

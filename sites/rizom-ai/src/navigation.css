@@ -64,7 +64,8 @@
     display: inline;
   }
 }
-@media (max-width: 48rem) {
+/* Keep the six-link menu and theme switch on one line above this width. */
+@media (max-width: 52rem) {
   .bar__inner {
     --nav-height: 4rem;
     padding: 0 1rem;

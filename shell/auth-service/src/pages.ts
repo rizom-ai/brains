@@ -1,5 +1,5 @@
 import { escapeHtml } from "@brains/utils/string-utils";
-import { passkeyPageResponse, safeRelativeReturnTo } from "./http-responses";
+import { htmlResponse, safeRelativeReturnTo } from "./http-responses";
 import type { ValidAuthorizationRequest } from "./types";
 
 const INLINE_SCRIPT_UNSAFE = /[<>&\u2028\u2029]/g;
@@ -178,11 +178,11 @@ export function renderLoginPage(
 </html>`;
 }
 
-function authPageHeadAssets(nonce?: string): string {
+function authPageHeadAssets(nonce: string): string {
   return `<link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="${AUTH_FONTS_URL}" rel="stylesheet" />
-    <style${nonce ? ` nonce="${nonce}"` : ""}>
+    <style nonce="${nonce}">
       :root {
         --ink: #0a0819;
         --ink-raised: #14112b;
@@ -446,6 +446,7 @@ function getScopeCopy(scope: string): { title: string; description: string } {
 export function renderAuthorizePage(
   params: ValidAuthorizationRequest,
   approvalToken: string,
+  nonce: string,
 ): string {
   const scopeItems = renderScopeItems(params.scope);
   const hidden = {
@@ -466,7 +467,7 @@ export function renderAuthorizePage(
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Authorize ${escapeHtml(params.clientName)}</title>
-    ${authPageHeadAssets()}
+    ${authPageHeadAssets(nonce)}
   </head>
   <body>
     <main class="card">
@@ -495,7 +496,7 @@ export function renderAuthorizePage(
 export function unauthorizedHtmlResponse(request: Request): Response {
   const url = new URL(request.url);
   const returnTo = safeRelativeReturnTo(`${url.pathname}${url.search}`);
-  return passkeyPageResponse(
+  return htmlResponse(
     (nonce) => renderLoginPage(returnTo, nonce, "Passkey login required"),
     401,
   );
