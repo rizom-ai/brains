@@ -43,7 +43,17 @@ const issueKindSchema: z.ZodEnum<{
   placement: "placement";
   git: "git";
   source: "source";
-}> = z.enum(["quarantined", "import", "export", "placement", "git", "source"]);
+  connection: "connection";
+}> = z.enum([
+  "quarantined",
+  "import",
+  "export",
+  "placement",
+  "git",
+  "source",
+  // The repository is configured and was not connected; stands until it is.
+  "connection",
+]);
 export type DirectorySyncIssueKind = z.output<typeof issueKindSchema>;
 
 type RunMetricsSchema = z.ZodObject<{
@@ -726,10 +736,14 @@ export class DirectorySyncOperationStatusService {
       ...status.issues.filter((candidate) => candidate.id !== issue.id),
     ];
     // Recent operational diagnostics stay bounded; standing placement issues
-    // remain until their entity exports or its deletion is processed.
+    // remain until their entity exports or its deletion is processed, and a
+    // refused connection until a start connects.
     let recent = 0;
     status.issues = issues.filter(
-      (candidate) => candidate.kind === "placement" || recent++ < 8,
+      (candidate) =>
+        candidate.kind === "placement" ||
+        candidate.kind === "connection" ||
+        recent++ < 8,
     );
   }
 

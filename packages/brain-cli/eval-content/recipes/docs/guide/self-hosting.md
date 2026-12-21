@@ -80,7 +80,7 @@ Exact steps: [Content management](/docs/content-management), [The Drive and Obsi
 
 **Use a private repository.** Anyone who can read it may see Restricted material and earlier revisions, regardless of their Studio role. Review repository access before the first push. Git history is not a complete backup.
 
-For an existing Brain, check [Git setup options](/docs/directory-sync-git) first. For a new Brain, create it with `--content-repo owner/name`, which sets the repository under `directory-sync` in `brain.yaml`, and put a token that can push to it in `.env` as `GIT_SYNC_TOKEN`. The brain clones the repository, pulls on a schedule, and commits and pushes its own changes, so the repository keeps a history of the files it receives.
+For an existing Brain, check [Git setup options](/docs/directory-sync-git) first: connect an empty repository, since the brain refuses to connect one that already has commits until you [choose which content to keep](/docs/directory-sync-git#when-the-brain-and-the-repository-both-have-content). For a new Brain, create it with `--content-repo owner/name`, which sets the repository under `directory-sync` in `brain.yaml`, and put a token that can push to it in `.env` as `GIT_SYNC_TOKEN`. The brain clones the repository, pulls on a schedule, and commits and pushes its own changes, so the repository keeps a history of the files it receives.
 
 Exact steps: [Directory sync and git](/docs/directory-sync-git).
 

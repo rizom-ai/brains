@@ -168,7 +168,7 @@ export function createMockDirectorySync(
 
 export function createMockGitSync(overrides: Partial<IGitSync> = {}): IGitSync {
   const base: IGitSync = {
-    initialize: mock(async () => {}),
+    initialize: mock(async () => undefined),
     hasRemote: () => true,
     getStatus: mock(async () => ({
       isRepo: true,
