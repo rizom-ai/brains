@@ -315,19 +315,14 @@ After the merge, the final file state is imported into the Brain DB.
 
 ### Auto-commit conflicts: local wins
 
-If the working tree is already conflicted during a local auto-commit, directory-sync resolves using the local side:
+If a merge stopped before directory-sync settled it, for instance because the brain restarted in between, the next local auto-commit settles the files git left unmerged by the same rules as a pull: the brain's version stays, and the remote's text of the same lines is kept as a conflict in the Inbox. Then it commits:
 
 ```bash
-git checkout --ours <conflicted-file>
 git add -A
 git commit -m "Auto-sync: <timestamp>"
 ```
 
-Before committing, it checks staged text files for conflict markers:
-
-`<<<<<<<`, `=======`, or `>>>>>>>`
-
-If conflict markers are found, the commit fails and manual intervention is required.
+Git's own index decides what is in conflict, never a file's text. A note that shows `<<<<<<<`, `=======` and `>>>>>>>` lines, such as a Git tutorial, commits like any other note.
 
 ## Short version
 
@@ -344,5 +339,5 @@ git push
 Its default conflict policy is:
 
 - **the brain's version stays during pull**, and the remote's text of the same lines is kept as a conflict in the Inbox;
-- **local wins during auto-commit cleanup**;
-- **manual intervention is required if conflict markers would be committed**.
+- **the brain's version stays during auto-commit cleanup**, by the same rules;
+- **a file git left unmerged is never committed with conflict markers**.
