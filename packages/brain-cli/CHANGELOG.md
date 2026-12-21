@@ -1,5 +1,21 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1125
+
+### Patch Changes
+
+- [#1753](https://github.com/rizom-ai/brains/pull/1753) [`78a2bf8`](https://github.com/rizom-ai/brains/commit/78a2bf8b5ab8f1ebe81ca9938043d3ff0166326b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A signed A2A request is now checked against the brain's own origin: its domain, or its auth issuer when it has no domain. A request a peer signed for another brain is refused, even when it arrives with that brain's Host. The same signed request is also answered only once: sending it again inside the signature's 60-second window is refused.
+
+- [#1748](https://github.com/rizom-ai/brains/pull/1748) [`39d9976`](https://github.com/rizom-ai/brains/commit/39d9976bb6a2ed63d2c4874b744c5afea29081c5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain backup --stopped` now backs up a brain scaffolded by `brain init`: its `seedContentPath: ./seed-content` setting no longer refuses the backup. A brain without a domain in `brain.yaml` backs up, restores and is approved without `--domain`; its `BRAIN_ENCRYPTION_KEY` fingerprint identifies it, and a snapshot of a brain with a domain still needs that domain. A brain that has received uploads no longer refuses the backup: the temporary upload store in `data/upload/` is left out, the command says how many files it left out, and a restore creates no upload store. Inputs of unfinished jobs are not kept either. After a crash, `--ignore-stale-heartbeat` continues past the dead brain lease, as for the `assets:*` commands; a fresh lease still refuses, and the snapshot leaves the dead lease out. Refusals now name the setting, variable or path at fault.
+
+- [#1750](https://github.com/rizom-ai/brains/pull/1750) [`a2aa055`](https://github.com/rizom-ai/brains/commit/a2aa055267e7f485265e1c80d064bf3985d49e99) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connecting a Git repository that already has commits to a brain that already has content no longer replaces the brain's files and then deletes its entries. The connection is refused with nothing changed: the brain starts and runs on its own content without Git, and the startup log, `directory-sync_status`, Studio's Content sync and `/health/operate` say so. Connect an empty repository, or choose with `plugins.directory-sync.git.whenBothHaveContent`: `keep-brain` commits the brain's content over the repository's history and pushes it, `keep-repository` replaces the brain's content with the repository's as before.
+
+- [#1755](https://github.com/rizom-ai/brains/pull/1755) [`e1e94fe`](https://github.com/rizom-ai/brains/commit/e1e94fed6228c6db06c8f5154cf5d7cef7ff71fe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Public A2A questions asked at the same time can no longer spend past the day's answer tokens. Each question now holds `a2a.publicAsks.tokensPerAsk` (150000) of the caller's and the brain's token allowances while it is answered, and the answer settles the hold to the tokens it used. Holds are not kept across a restart, so a brain restarted with answers in flight does not keep refusing questions for the rest of the day. A caller whose answers in progress hold the rest of its allowance is asked to try again once they are answered.
+
+- [#1745](https://github.com/rizom-ai/brains/pull/1745) [`94ee058`](https://github.com/rizom-ai/brains/commit/94ee058231e92005ebaf20d9603afc57936f9e68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Your account to see your name, role and Brain alongside the settings available to you. Phones show a settings list with a way back from each screen. Larger screens keep it alongside the forms. Check notification status and theme at a glance, and find installation, Drive and AI tools under Apps & devices.
+
+- [#1744](https://github.com/rizom-ai/brains/pull/1744) [`6188cd5`](https://github.com/rizom-ai/brains/commit/6188cd52294372ad4808deffd07f5edb6a945f77) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio’s Site preview now loads protected styles, fonts and images. The embedded preview is script-free. Use Open preview to interact with the site.
+
 ## 0.2.0-alpha.1124
 
 ### Patch Changes
