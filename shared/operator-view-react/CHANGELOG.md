@@ -1,5 +1,14 @@
 # @brains/operator-view-react
 
+## 0.2.0-alpha.1125
+
+### Patch Changes
+
+- [#1744](https://github.com/rizom-ai/brains/pull/1744) [`6188cd5`](https://github.com/rizom-ai/brains/commit/6188cd52294372ad4808deffd07f5edb6a945f77) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio’s Site preview now loads protected styles, fonts and images. The embedded preview is script-free. Use Open preview to interact with the site.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1125
+  - @brains/app-ui-react@0.2.0-alpha.1125
+
 ## 0.2.0-alpha.1124
 
 ### Patch Changes
