@@ -3065,6 +3065,7 @@
         "@rizom/site": "0.2.0-alpha.262",
         "clsx": "^2.1.0",
         "tailwind-merge": "^3.6.0",
+        "zod": "^4.2.0",
       },
       "devDependencies": {
         "@brains/agent-discovery": "workspace:*",

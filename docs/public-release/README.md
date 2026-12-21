@@ -131,13 +131,17 @@ See the [deployment guide](../../packages/brain-cli/docs/deployment-guide.md) fo
 ## What's in this repository
 
 ```
+packages/brain-cli/   Canonical definition, recipes, runtime assets, and the @rizom/brain CLI
+packages/brains-ops/  Operator CLI for fleets: @rizom/ops
+packages/site/        Site authoring surface: @rizom/site
+packages/ui/          React components for sites and plugin views: @rizom/brain-ui
 shell/                Core framework: orchestration, storage, AI, MCP, jobs, messaging
 shared/               Utilities and primitives: themes, UI components, types, test helpers
 entities/             Built-in entity types: blog, link, deck, project, note, topic, ...
 plugins/              Built-in service plugins: site-builder, git sync, analytics, ...
 interfaces/           Built-in interfaces: MCP, A2A, Discord, web chat, CLI
-packages/brain-cli    Canonical definition, recipes, runtime assets, and CLI
-sites/                Site packages: default, personal, professional, rizom
+sites/                Site packages: the built-in default, personal, professional and
+                      organization sites, and the published @rizom/site-* packages
 docs/                 Architecture, plugin development, deployment, theming
 ```
 

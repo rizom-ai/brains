@@ -4,6 +4,13 @@ export {
   stripDeclarationComments,
   type DeclarationLeakOptions,
 } from "./declaration-leaks";
+export {
+  declarationPackageImports,
+  findUndeclaredDeclarationImports,
+  publishedDeclarationFiles,
+  type DeclaredDependencies,
+  type PublishedEntryManifest,
+} from "./declaration-dependencies";
 export { bundledPackages } from "./bundled-packages";
 export { copyMigrations, type MigrationSource } from "./copy-migrations";
 export {
