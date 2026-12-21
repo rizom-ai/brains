@@ -103,9 +103,9 @@ describe("series projection rule", () => {
         entity({
           id: "style-guide",
           entityType: "style-guide",
-          content:
-            "---\nname: Voice\nvoice:\n  summary: Plain and exact\n---\n",
-          metadata: {},
+          // As the declared style guide reads: a body, its fields metadata.
+          content: "",
+          metadata: { name: "Voice", voice: { summary: "Plain and exact" } },
         }),
         entity({
           id: "post-1",
