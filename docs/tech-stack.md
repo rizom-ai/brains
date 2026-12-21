@@ -324,7 +324,7 @@ until the repository owns a corresponding format.
 
 ## Version Requirements
 
-- **Bun**: >=1.4.0
+- **Bun**: >=1.5.0
 - **TypeScript**: >=5.3.3
 - **Node.js**: >=24.18.0 (repository tooling; application runtime remains Bun)
 
