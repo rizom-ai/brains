@@ -1,7 +1,7 @@
 {
   "name": "@brains/webfonts",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1126",
+  "version": "0.2.0-alpha.1127",
   "description": "The webfonts a brain serves from its own site, so a visitor's browser asks no font host",
   "dependencies": {
     "@brains/utils": "workspace:*"
