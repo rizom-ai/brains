@@ -372,8 +372,48 @@ describe("rich dialogue in Studio Chat", () => {
       window.dispatchEvent(new window.Event("focus"));
     });
     expect(writes).toHaveLength(1);
+    expect(writes[0]).toContain('"expectedUserId":"account"');
     expect(writes[0]).toContain('"revision":"1"');
     expect(writes[0]).toContain("Edited");
+  });
+
+  it("asks before restoring local text over a draft cleared elsewhere", async () => {
+    const host = document.createElement("div");
+    host.setAttribute("data-studio-root", "");
+    host.setAttribute("data-studio-principal-id", "account");
+    document.body.append(host);
+    const transport = chatFetch;
+    const writes: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input) !== "/api/chat/continuity")
+        return transport(input, init);
+      const body = String(init?.body);
+      if (body.includes('"draft"')) writes.push(body);
+      return Response.json({
+        since: 1,
+        pins: [],
+        read: [],
+        conflict: false,
+        draft: { revision: "cleared", text: "" },
+      });
+    };
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    store.update(key, { text: "Still on this device" });
+    await mountChat(store);
+    expect(document.body.textContent).toContain(
+      "Draft changed on another device",
+    );
+    expect(store.read(key).text).toBe("Still on this device");
+    click(
+      [...document.querySelectorAll("button")].find(
+        (button) => button.textContent === "Use other version",
+      ),
+      "Use cleared draft",
+    );
+    await settle();
+    expect(store.read(key).text).toBe("");
+    expect(writes).toEqual([]);
   });
 
   it("shows concrete publish impact and requires a separate decision before replacing a proposal", async () => {

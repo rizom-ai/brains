@@ -10,5 +10,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: Inbox reminders are grouped for ten minutes per device. The app icon shows a reminder dot where supported. Requires a connection and a supported browser.
-checkedAt: 0.2.0-alpha.1106
+checkedAt: 0.2.0-alpha.1107
 ---

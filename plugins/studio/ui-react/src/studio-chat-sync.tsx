@@ -46,6 +46,7 @@ export function ChatDraftSync({
       const writing = base && value !== base.text;
       try {
         const result = await sync({
+          expectedUserId: principal,
           session,
           ...(base && writing
             ? { draft: { revision: base.revision, text: value } }
@@ -60,7 +61,10 @@ export function ChatDraftSync({
             base.revision !== remote.revision &&
             last !== base.text &&
             last !== remote.text) ||
-          (!base && remote.text && remote.text !== last && (last || dirty))
+          (!base &&
+            (remote.text || remote.revision) &&
+            remote.text !== last &&
+            (last || dirty))
         ) {
           alternate = remote;
           if (!closed) setConflict(remote);

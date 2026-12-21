@@ -150,9 +150,11 @@ Build details, routes and automation follow under **Technical**.
 - The phone composer grows as you write. Tap **+** to attach files. Swipe across the attachments to review them, retry a failed upload or remove a file. Scroll up to read earlier messages; **Jump to latest** resumes following replies.
 - Ask from Home or search opens the question in the composer. If you already had an unsent message, choose **Switch draft** to go back to it. Its attachments stay with it.
 - A new conversation offers up to four ways to start, drawn from what the brain has: its inbox, its publishing, its posts and notes. Choosing one fills the composer; nothing is sent until you send it.
-- An answer that names an entry it drew on links that name to the entry in Studio, and its sources are chips that open each entry. A source from another brain opens on that brain.
-- Actions the brain proposes, such as saving or changing an entry, wait for your approval in the conversation.
-- **History** lists past conversations. A conversation can be renamed, archived or deleted.
+- Use **@** to reference a saved entry. **Reply context** distinguishes references and files you supplied from sources cited in the answer. Preview a local entry to see its current text, which may have changed since the reply. A source from another brain opens on that brain.
+- Open a message’s **•••** menu to copy text, edit a question, regenerate an answer or branch at that message. A branch copies text, not attachments or pending approvals.
+- Choose **Review together** to select proposed actions, then confirm your selection. Unselected actions stay pending. Review messages to other Brains individually. **Stop** ends the response, not background jobs or actions already completed.
+- Pin conversations or filter by unread messages and pending approvals. Press `/` to search, `Alt+N` to start a conversation or `Alt+A` to jump to a pending approval.
+- Studio saves pins, reading position and the active draft’s text to your account on the brain, even before you send the message. Attachments do not sync with drafts. If two devices edit the draft, choose which version to keep.
 
 Chat opens your own conversations. Admins monitor [Guest Ask](#guest-ask) separately in **Brain → Access & visitors → Visitor questions**.
 

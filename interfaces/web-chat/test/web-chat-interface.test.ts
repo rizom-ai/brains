@@ -824,7 +824,11 @@ describe("WebChatPlugin", () => {
         new Request("http://brain/api/chat/continuity", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ session: "web-a", ...body }),
+          body: JSON.stringify({
+            expectedUserId: trustedPrincipal().userId,
+            session: "web-a",
+            ...body,
+          }),
         }),
       );
     const at = "2026-09-19T00:00:00.000Z";
@@ -848,6 +852,45 @@ describe("WebChatPlugin", () => {
       draft: { text: "" },
     });
     expect((await sync({ userId: "other" })).status).toBe(400);
+    expect(
+      (
+        await sync({
+          expectedUserId: "different-account",
+          pin: { id: "other", pinned: true },
+        })
+      ).status,
+    ).toBe(403);
+    const newDraft = await sync({
+      session: null,
+      draft: { revision: "", text: "Unsent new conversation" },
+    });
+    expect(await newDraft.json()).toMatchObject({
+      draft: { text: "Unsent new conversation" },
+    });
+    const marks = await sync({
+      session: undefined,
+      read: { id: "web-a", at: "2026-09-18T00:00:00.000Z" },
+    });
+    expect(await marks.json()).toMatchObject({
+      pins: ["web-a"],
+      read: [["web-a", at]],
+      draft: { text: "" },
+    });
+    const { draft } = await (await sync({})).json();
+    const cleared = await sync({
+      draft: { revision: draft.revision, text: "" },
+    });
+    expect(await cleared.json()).toMatchObject({
+      conflict: false,
+      draft: { text: "" },
+    });
+    const delayed = await sync({
+      draft: { revision: "", text: "Stale autosave" },
+    });
+    expect(await delayed.json()).toMatchObject({
+      conflict: true,
+      draft: { text: "" },
+    });
   });
 
   it("exposes chat page, AI SDK endpoint, and UI asset routes", async () => {

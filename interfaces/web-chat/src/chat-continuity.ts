@@ -15,6 +15,12 @@ const stateSchema = chatContinuitySchema
         }),
       )
       .max(40),
+    // Keep only revision tokens for recently cleared drafts. A late writer
+    // must not mistake a clear for a draft that has never existed.
+    cleared: z
+      .array(z.object({ session: z.string().nullable(), revision: z.string() }))
+      .max(500)
+      .optional(),
   });
 
 /** Personal UI state, not conversation metadata: never shared with another
@@ -35,7 +41,13 @@ export async function syncChatState(
   );
   if (!parsed.success)
     return new Response("Invalid sync request", { status: 400 });
-  const { session, pin, read, draft } = parsed.data;
+  const { expectedUserId, session, pin, read, draft } = parsed.data;
+  // An old Studio tab can outlive a sign-out and a different user's sign-in.
+  // The authenticated principal alone determines the storage key.
+  if (expectedUserId !== userId)
+    return new Response("Account changed", { status: 403 });
+  if (draft && session === undefined)
+    return new Response("Missing draft session", { status: 400 });
   const store = runtime.scoped({
     namespace: "web-chat.continuity",
     schema: stateSchema,
@@ -51,9 +63,10 @@ export async function syncChatState(
           drafts: [],
         });
     const previous = state.drafts.find((item) => item.session === session);
+    const cleared = state.cleared?.find((item) => item.session === session);
     const conflict = Boolean(
       draft &&
-      draft.revision !== (previous?.revision ?? "") &&
+      draft.revision !== (previous?.revision ?? cleared?.revision ?? "") &&
       draft.text !== (previous?.text ?? ""),
     );
     if (pin) {
@@ -70,8 +83,16 @@ export async function syncChatState(
       state.read = state.read.filter(([id]) => id !== read.id).slice(-499);
       state.read.push([read.id, read.at]);
     }
-    if (draft && !conflict && draft.text !== (previous?.text ?? "")) {
+    if (
+      session !== undefined &&
+      draft &&
+      !conflict &&
+      draft.text !== (previous?.text ?? "")
+    ) {
       state.drafts = state.drafts.filter((item) => item.session !== session);
+      state.cleared = (state.cleared ?? []).filter(
+        (item) => item.session !== session,
+      );
       if (draft.text) {
         if (state.drafts.length >= 40)
           return new Response("Draft limit reached", { status: 409 });
@@ -80,6 +101,9 @@ export async function syncChatState(
           text: draft.text,
           revision: crypto.randomUUID(),
         });
+      } else {
+        state.cleared = state.cleared.slice(-499);
+        state.cleared.push({ session, revision: crypto.randomUUID() });
       }
     }
     if (
@@ -90,12 +114,16 @@ export async function syncChatState(
     )
       continue;
     const saved = state.drafts.find((item) => item.session === session);
+    const revision =
+      saved?.revision ??
+      state.cleared?.find((item) => item.session === session)?.revision ??
+      "";
     return Response.json(
       chatContinuitySchema.parse({
         since: state.since,
         pins: state.pins,
         read: state.read,
-        draft: { text: saved?.text ?? "", revision: saved?.revision ?? "" },
+        draft: { text: saved?.text ?? "", revision },
         conflict,
       }),
       { headers: { "Cache-Control": "private, no-store" } },

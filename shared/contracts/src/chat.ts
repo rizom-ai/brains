@@ -1235,12 +1235,15 @@ export type ChatContextHandoffResponse = z.output<
 const draftText = z.string().max(32000);
 type DraftSchema = Strict<{ text: z.ZodString; revision: z.ZodString }>;
 export const chatContinuityRequestSchema: Strict<{
-  session: z.ZodNullable<z.ZodString>;
+  expectedUserId: z.ZodString;
+  session: z.ZodOptional<z.ZodNullable<z.ZodString>>;
   pin: z.ZodOptional<Strict<{ id: z.ZodString; pinned: z.ZodBoolean }>>;
   read: z.ZodOptional<Strict<{ id: z.ZodString; at: z.ZodString }>>;
   draft: z.ZodOptional<DraftSchema>;
 }> = z.strictObject({
-  session: chatIdSchema.nullable(),
+  expectedUserId: chatIdSchema,
+  // Omit for marks only; null explicitly selects the new-conversation draft.
+  session: chatIdSchema.nullable().optional(),
   pin: z.strictObject({ id: chatIdSchema, pinned: z.boolean() }).optional(),
   read: z
     .strictObject({

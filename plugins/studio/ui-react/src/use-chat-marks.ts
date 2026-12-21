@@ -49,18 +49,23 @@ export function useChatMarks(
       /* Keep in-memory marks. */
     }
   }, [key, marks]);
-  const queue = useRef<ChatContinuityRequest[]>([]);
+  const queue = useRef<Omit<ChatContinuityRequest, "expectedUserId">[]>([]);
   const busy = useRef(false);
   const refresh = useCallback(
-    async (change?: ChatContinuityRequest): Promise<void> => {
-      if (!key || !sync) return;
+    async (
+      change?: Omit<ChatContinuityRequest, "expectedUserId">,
+    ): Promise<void> => {
+      if (!principal || !sync) return;
       if (change) queue.current.push(change);
       if (busy.current) return;
       busy.current = true;
       try {
         do {
           const first = queue.current[0];
-          const { since, pins, read } = await sync(first ?? { session: null });
+          const { since, pins, read } = await sync({
+            ...first,
+            expectedUserId: principal,
+          });
           if (first) queue.current.shift();
           if (!queue.current.length) setMarks({ since, pins, read });
         } while (queue.current.length);
@@ -70,7 +75,7 @@ export function useChatMarks(
         busy.current = false;
       }
     },
-    [key, sync],
+    [principal, sync],
   );
   useEffect(() => {
     if (!key || !sync) return;
@@ -93,7 +98,6 @@ export function useChatMarks(
     },
     togglePin: (id): void => {
       void refresh({
-        session: null,
         pin: { id, pinned: !marks.pins.includes(id) },
       });
       setMarks((previous) => ({
@@ -105,13 +109,14 @@ export function useChatMarks(
     },
     markRead: (session): void => {
       void refresh({
-        session: null,
         read: { id: session.id, at: session.lastActiveAt },
       });
       setMarks((previous) => {
         if (
           previous.read.some(
-            ([id, time]) => id === session.id && time === session.lastActiveAt,
+            ([id, time]) =>
+              id === session.id &&
+              Date.parse(time) >= Date.parse(session.lastActiveAt),
           )
         )
           return previous;
