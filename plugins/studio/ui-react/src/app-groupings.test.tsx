@@ -353,7 +353,10 @@ test.each([
           });
         if (url.pathname.endsWith("/entities") && init?.method === "DELETE") {
           expect(url.searchParams.get("id")).toBe(id);
-          expect(JSON.parse(String(init.body))).toEqual({ confirmed: true });
+          expect(JSON.parse(String(init.body))).toEqual({
+            confirmed: true,
+            baseContentHash: "hash",
+          });
           member = false;
           return Response.json({ deleted: true });
         }

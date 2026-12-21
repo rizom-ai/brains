@@ -6,6 +6,7 @@ import {
   formatEntryAddress,
   parseEntryAddress,
 } from "@brains/utils/entry-address";
+import { httpUrlSchema } from "@brains/utils/http-url";
 import { studioEntityPath } from "../../src/studio-paths";
 import { getStudioRouterBasePath } from "./studio-router";
 
@@ -53,9 +54,16 @@ export async function openOtherBrainEntry(
     .resolve(address)
     .catch((): EntryLinkResolution => ({ status: "not-answering" }));
   if (answer.status === "found") {
+    // The tab is still Studio's own: a `javascript:` or `data:` page would
+    // run as the person, so only a web page is opened.
+    const page = httpUrlSchema.safeParse(answer.url).data;
+    if (page === undefined) {
+      tab.close();
+      return;
+    }
     // The page is another site's: it gets no hold on Studio.
     tab.opener = null;
-    tab.location.href = answer.url;
+    tab.location.href = page;
     return;
   }
   if (answer.status === "copy") {

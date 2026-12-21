@@ -4,9 +4,11 @@ import {
   defineAction,
   workspaceActionOf,
   type ActionDefinition,
+  type OperatorCaller,
   type OperatorRegionBlock,
   type OperatorViewBlock,
 } from "@brains/sdk/services";
+import { previewLoginAdmits } from "@brains/contracts";
 import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
 import type {
   ServiceClassMessaging,
@@ -506,6 +508,8 @@ export interface SiteWorkspaceProviderOptions {
   messaging: Pick<ServiceClassMessaging, "request">;
   siteUrl: string | undefined;
   previewUrl: string | undefined;
+  /** Whether the preview opens only after a login, so only for who it admits. */
+  previewRequiresLogin: boolean;
   /** Studio, which hosts the workspace once the brain is ready. */
   studio: ServiceStudio;
   config: SiteBuilderConfig;
@@ -570,10 +574,13 @@ export class SiteWorkspaceProvider {
     }));
   }
 
-  async getSnapshot(): Promise<SiteWorkspaceSnapshot> {
+  /** The preview is offered only to a caller who could open it. */
+  async getSnapshot(
+    caller: OperatorCaller | null,
+  ): Promise<SiteWorkspaceSnapshot> {
     const {
       messaging,
-      previewUrl,
+      previewRequiresLogin,
       siteUrl,
       config,
       routeRegistry,
@@ -592,6 +599,10 @@ export class SiteWorkspaceProvider {
       readSitePublicationStatus(config.productionOutputDir, "production"),
       this.changeCandidates(),
     ]);
+    const previewUrl =
+      !previewRequiresLogin || previewLoginAdmits(caller?.permission)
+        ? this.options.previewUrl
+        : undefined;
     return siteWorkspaceDataSchema.parse({
       site: {
         title: metadata.title,
@@ -637,7 +648,7 @@ export class SiteWorkspaceProvider {
             caller?.permission === "admin" ||
             permissions.allows(siteInfoEntity, "update"),
           listEntityTypes: () => this.siteEntryTypes(),
-          load: () => this.getSnapshot(),
+          load: ({ caller }) => this.getSnapshot(caller),
           actions: [
             buildPreviewAction.bind(context, ({ permissions }) =>
               requestPreviewBuild(this.options.requestBuild, permissions),

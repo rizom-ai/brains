@@ -111,6 +111,73 @@ export async function settleVisualCapture(page: Bun.WebView): Promise<void> {
   });
 }
 
+type CaptureFocusHost = Window & {
+  __captureFocus?: { element: Element | null; visible: boolean };
+};
+
+/**
+ * Remembers what the surface has focused, and whether it shows a ring, once
+ * its flow has settled and before the checks that run ahead of a capture
+ * move focus and the pointer about. A flow waits on what it sets, so this
+ * state is the same every run; what the checks leave is not.
+ */
+export async function rememberInteraction(page: Bun.WebView): Promise<void> {
+  await evaluatePage(page, () => {
+    const element =
+      document.activeElement === document.body ? null : document.activeElement;
+    (window as CaptureFocusHost).__captureFocus = {
+      element,
+      visible: element?.matches(":focus-visible") ?? false,
+    };
+  });
+}
+
+/**
+ * Puts the page back into the state `rememberInteraction` recorded: the same
+ * element focused without scrolling to it, or nothing focused; and the
+ * pointer off the page, where it hovers nothing. Whichever check ran last
+ * then never decides how a field or button is drawn. A surface that captures
+ * a focus state of its own sets it after this.
+ */
+export async function restoreInteraction(page: Bun.WebView): Promise<void> {
+  // Off the page entirely: a point inside it would hover whatever lies there.
+  await page.cdp("Input.dispatchMouseEvent", {
+    type: "mouseMoved",
+    x: -1,
+    y: -1,
+  });
+  await evaluatePage(page, async () => {
+    const host = window as CaptureFocusHost;
+    const remembered = host.__captureFocus;
+    delete host.__captureFocus;
+    const active = document.activeElement;
+    if (
+      remembered?.element instanceof HTMLElement &&
+      remembered.element.isConnected
+    )
+      remembered.element.focus({
+        focusVisible: remembered.visible,
+        preventScroll: true,
+      });
+    else if (active instanceof HTMLElement || active instanceof SVGElement)
+      active.blur();
+    // Hover leaves a few frames after the pointer does; wait until it has,
+    // within a bound, so a page that keeps a :hover cannot stall the run.
+    const until = performance.now() + 2000;
+    await new Promise<void>((resolve) => {
+      const tick = (): void => {
+        if (
+          document.querySelectorAll(":hover").length === 0 ||
+          performance.now() > until
+        )
+          requestAnimationFrame(() => resolve());
+        else requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  });
+}
+
 export async function screenshot(page: Bun.WebView): Promise<Buffer> {
   return boundPageCall(
     page.screenshot({ encoding: "buffer", format: "png" }),

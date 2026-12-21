@@ -4,11 +4,12 @@ theme: Capture and retain what people know
 title: Refine notes
 canDo: Pick several rough notes and have the brain write one worked-out note that replaces them, with links to the old notes pointing at the new one
 feature: "`refined-note` entity, Studio Library → Your content → Notes → select notes → Refine, or chat"
+# Guide review: the new choice targets create/update proposals, not the Refine action.
 packages:
   - "@brains/refined-note"
   - "@brains/studio"
 bundles: [core, web]
 docs: [docs/studio]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1127
+checkedAt: 0.2.0-alpha.1136 # Passage review is separate from Refine. No automatic refinement on recovery. Public reading screens do not expose Studio’s Refine action. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save. Brain sign-in review: Studio's Account → Security gains linked brains; this capability's surface is unchanged.
 ---

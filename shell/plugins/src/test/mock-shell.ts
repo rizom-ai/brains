@@ -132,6 +132,8 @@ export interface MockShellOptions {
   production?: boolean;
   /** Serve the brain's HTTP surface, as a web brain's serving process does */
   servesHttp?: boolean;
+  /** Open the preview only after a login, as the HTTP host does by default */
+  previewRequiresLogin?: boolean;
   /** Shared conversation spaces */
   spaces?: string[];
   /** Optional composition-selected semantic profile kind */
@@ -458,6 +460,7 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     isProduction: (): boolean => options.production ?? false,
     servesHttp: (): boolean => servesHttp,
     servesHttpOnLoopbackOnly: (): boolean => false,
+    previewRequiresLogin: (): boolean => options.previewRequiresLogin ?? true,
     getThemeCSS: (): string => options.themeCSS ?? "",
     getSpaces: (): string[] => options.spaces ?? [],
 

@@ -142,8 +142,17 @@ describe("Studio mutation audit events", () => {
         baseContentHash: entity.contentHash,
       }),
     );
+    const saved = await fixture.shell.getEntityService().getEntity({
+      entityType: "post",
+      id: entityId,
+    });
+    if (!saved) throw new Error("Updated audit entity missing");
     const deleted = await route(fixture.routes, "DELETE").handler(
-      request("DELETE", { confirmed: true }, `?type=post&id=${entityId}`),
+      request(
+        "DELETE",
+        { confirmed: true, baseContentHash: saved.contentHash },
+        `?type=post&id=${entityId}`,
+      ),
     );
 
     expect(created.status).toBe(201);
@@ -202,7 +211,11 @@ describe("Studio mutation audit events", () => {
         }),
       ),
       route(fixture.routes, "DELETE").handler(
-        request("DELETE", { confirmed: true }, `?type=post&id=${existing.id}`),
+        request(
+          "DELETE",
+          { confirmed: true, baseContentHash: existing.contentHash },
+          `?type=post&id=${existing.id}`,
+        ),
       ),
     ]);
 

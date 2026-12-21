@@ -1,5 +1,121 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.1136
+
+### Patch Changes
+
+- Updated dependencies [[`1c1efd4`](https://github.com/rizom-ai/brains/commit/1c1efd4f76e2bfc6f198cee0447dddd9df067ea6)]:
+  - @brains/contracts@0.2.0-alpha.1136
+  - @brains/dashboard@0.2.0-alpha.1136
+  - @brains/sdk@0.2.0-alpha.1136
+  - @rizom/brain-ui@0.2.0-alpha.1136
+  - @brains/atproto-contracts@0.2.0-alpha.1136
+  - @brains/content-formatters@0.2.0-alpha.1136
+  - @brains/http-signatures@0.2.0-alpha.1136
+  - @brains/utils@0.2.0-alpha.1136
+
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- Updated dependencies [[`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357)]:
+  - @brains/contracts@0.2.0-alpha.1135
+  - @brains/dashboard@0.2.0-alpha.1135
+  - @brains/sdk@0.2.0-alpha.1135
+  - @rizom/brain-ui@0.2.0-alpha.1135
+  - @brains/atproto-contracts@0.2.0-alpha.1135
+  - @brains/content-formatters@0.2.0-alpha.1135
+  - @brains/http-signatures@0.2.0-alpha.1135
+  - @brains/utils@0.2.0-alpha.1135
+
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1134
+  - @rizom/brain-ui@0.2.0-alpha.1134
+  - @brains/dashboard@0.2.0-alpha.1134
+  - @brains/atproto-contracts@0.2.0-alpha.1134
+  - @brains/content-formatters@0.2.0-alpha.1134
+  - @brains/contracts@0.2.0-alpha.1134
+  - @brains/http-signatures@0.2.0-alpha.1134
+  - @brains/utils@0.2.0-alpha.1134
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1133
+  - @brains/dashboard@0.2.0-alpha.1133
+  - @rizom/brain-ui@0.2.0-alpha.1133
+  - @brains/atproto-contracts@0.2.0-alpha.1133
+  - @brains/content-formatters@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/http-signatures@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- [#1786](https://github.com/rizom-ai/brains/pull/1786) [`1c08192`](https://github.com/rizom-ai/brains/commit/1c08192d9e5f5352ed79292cda8455b145042a3a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A saved agent's about and skills now come only from that brain's verified card. Studio edits an agent's body as three fields instead of markdown text: it shows about and skills read-only, keeps their stored values on save whatever the request carries, and leaves your notes yours to edit.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1132
+  - @brains/dashboard@0.2.0-alpha.1132
+  - @rizom/brain-ui@0.2.0-alpha.1132
+  - @brains/atproto-contracts@0.2.0-alpha.1132
+  - @brains/content-formatters@0.2.0-alpha.1132
+  - @brains/contracts@0.2.0-alpha.1132
+  - @brains/http-signatures@0.2.0-alpha.1132
+  - @brains/utils@0.2.0-alpha.1132
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1756](https://github.com/rizom-ai/brains/pull/1756) [`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Your Brain now fetches another brain's Agent Card, signing key and directory only from a public address. A host on a private, loopback or link-local address is refused, and so is a name that resolves to one or a redirect that points to one. A link to another brain's entry is checked when it is saved, and again each day, only when you are connected with that brain, so text a visitor sends through a form no longer makes your Brain contact anyone. A directory scan checks and saves at most 100 new agents, and reads at most 100 entries from each peer's directory.
+
+- [#1767](https://github.com/rizom-ai/brains/pull/1767) [`9362e48`](https://github.com/rizom-ai/brains/commit/9362e48da46239fd88c9c5ca9a391205f70cb434) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A saved agent's name, kind, organization, brain name and endpoint now come only from that brain's verified card. Studio shows them read-only and `system_update` refuses to set them; the name you show the agent under, its status and your notes stay yours to edit. A Studio save also keeps the stored value of every read-only field, whatever the request carries.
+- Updated dependencies [[`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54), [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe), [`7935bb5`](https://github.com/rizom-ai/brains/commit/7935bb50888ac201c1da9b8c88d88290670865f7), [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49)]:
+  - @brains/utils@0.2.0-alpha.1131
+  - @brains/contracts@0.2.0-alpha.1131
+  - @brains/dashboard@0.2.0-alpha.1131
+  - @brains/sdk@0.2.0-alpha.1131
+  - @rizom/brain-ui@0.2.0-alpha.1131
+  - @brains/atproto-contracts@0.2.0-alpha.1131
+  - @brains/content-formatters@0.2.0-alpha.1131
+  - @brains/http-signatures@0.2.0-alpha.1131
+
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1130
+  - @rizom/brain-ui@0.2.0-alpha.1130
+  - @brains/dashboard@0.2.0-alpha.1130
+  - @brains/atproto-contracts@0.2.0-alpha.1130
+  - @brains/content-formatters@0.2.0-alpha.1130
+  - @brains/contracts@0.2.0-alpha.1130
+  - @brains/http-signatures@0.2.0-alpha.1130
+  - @brains/utils@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- Updated dependencies [[`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d)]:
+  - @brains/contracts@0.2.0-alpha.1129
+  - @brains/sdk@0.2.0-alpha.1129
+  - @rizom/brain-ui@0.2.0-alpha.1129
+  - @brains/dashboard@0.2.0-alpha.1129
+  - @brains/atproto-contracts@0.2.0-alpha.1129
+  - @brains/content-formatters@0.2.0-alpha.1129
+  - @brains/http-signatures@0.2.0-alpha.1129
+  - @brains/utils@0.2.0-alpha.1129
+
 ## 0.2.0-alpha.1128
 
 ### Patch Changes

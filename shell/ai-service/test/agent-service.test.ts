@@ -2928,6 +2928,128 @@ describe("AgentService", () => {
       expect(mockGenerate).toHaveBeenCalledTimes(2);
     });
 
+    for (const choice of [
+      "guide",
+      "save-only",
+      "cancel",
+      "other-type",
+    ] as const) {
+      it(`binds only the offered guide decision to the confirmed write: ${choice}`, async () => {
+        const args = { entityType: choice === "other-type" ? "post" : "note" };
+        const toolName = "system_create";
+        const call = { toolCallId: "repeated", toolName };
+        mockAgentGenerateResult = {
+          text: "Confirmation required.",
+          steps: [
+            {
+              toolCalls: [{ ...call, input: args }],
+              toolResults: [
+                {
+                  ...call,
+                  output: {
+                    needsConfirmation: true,
+                    toolName,
+                    summary: "Save this?",
+                    args,
+                  },
+                },
+              ],
+            },
+          ],
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        };
+        const handler = mock(async () => ({ success: true as const }));
+        mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+          {
+            pluginId: "test",
+            tool: {
+              name: toolName,
+              description: "Save",
+              inputSchema: { entityType: z.string() },
+              visibility: "trusted" as const,
+              handler,
+            },
+          },
+        ]);
+        const service = AgentService.createFresh(
+          mockMCPService,
+          mockConversationService,
+          mockCharacterService,
+          mockProfileService,
+          logger,
+          {
+            agentFactory: mockAgentFactory,
+            agentContextProvider: async ({ phase }) =>
+              phase
+                ? [
+                    {
+                      id: "visit-1",
+                      source: "playbook-receipt",
+                      content: "The handoff is still open.",
+                    },
+                  ]
+                : [
+                    {
+                      id: "run",
+                      source: "active-playbook",
+                      content: "Make a handoff.",
+                      writeApproval: {
+                        step: "visit-1",
+                        label: "Save for “Meeting handoff”",
+                        targets: [
+                          { toolName: "system_create", entityType: "note" },
+                        ],
+                      },
+                    },
+                  ],
+          },
+        );
+        const proposal = await service.chat(
+          "Save this",
+          "approval-choice",
+          adminConfirmationContext,
+        );
+        const pending = proposal.pendingConfirmations?.[0];
+        if (!pending) throw new Error("No pending save");
+        expect(handler).not.toHaveBeenCalled();
+        const applies = choice !== "other-type";
+        expect(pending.playbookLabel).toBe(
+          applies ? "Save for “Meeting handoff”" : undefined,
+        );
+        if (applies) {
+          expect(pending.id).not.toBe("approval:repeated");
+          expect(proposal.cards?.[0]).toMatchObject({
+            id: pending.id,
+            playbookLabel: pending.playbookLabel,
+          });
+        }
+        const result = await service.confirmPendingAction(
+          "approval-choice",
+          choice !== "cancel",
+          pending.id,
+          { ...adminConfirmationContext, forPlaybook: choice !== "save-only" },
+        );
+        if (choice === "cancel" || !applies)
+          expect(handler).not.toHaveBeenCalled();
+        else {
+          expect(handler).toHaveBeenCalledTimes(1);
+          expect(handler).toHaveBeenCalledWith(
+            args,
+            choice === "guide"
+              ? expect.objectContaining({ playbookStep: "visit-1" })
+              : expect.not.objectContaining({
+                  playbookStep: expect.anything(),
+                }),
+          );
+          expect(result.text.includes("still open")).toBe(choice === "guide");
+          expect(result.confirmationFollowUp).toBe(
+            choice === "guide" ? "The handoff is still open." : undefined,
+          );
+        }
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+      });
+    }
+
     it("does not execute the destructive handler before explicit confirmation", async () => {
       setupConfirmationResponse("Deleted.");
 
@@ -4113,11 +4235,19 @@ describe("AgentService", () => {
           agentFactory: mockAgentFactory,
           agentContextProvider: mock(async () => [
             {
-              id: "active-playbook",
-              source: "playbooks",
-              title: "Active playbook",
-              content: "An active playbook is underway.",
+              id: "memory",
+              source: "conversation-memory",
+              content: "Library meeting",
             },
+            ...(followUp
+              ? [
+                  {
+                    id: "guide",
+                    source: "active-playbook",
+                    content: "Offer a draft or an outline.",
+                  },
+                ]
+              : []),
           ]),
         },
       );
@@ -4135,6 +4265,13 @@ describe("AgentService", () => {
         saveHandler,
       };
     };
+
+    it("leaves the receipt alone when only conversation memory comes back", async () => {
+      const { response, saveHandler } = await confirmSaveNote(undefined);
+      expect((await response).text).toBe('Completed: Saved note "Roadmap".');
+      expect(saveHandler).toHaveBeenCalledTimes(1);
+      expect(mockGenerate).toHaveBeenCalledTimes(1);
+    });
 
     for (const [label, followUpError] of [
       ["fails", new Error("Provider unavailable")],

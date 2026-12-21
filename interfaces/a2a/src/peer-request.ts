@@ -55,6 +55,7 @@ export async function postToPeer<Early = never>(
   const timeoutMs = deps.requestTimeoutMs ?? DEFAULT_TIMEOUT_MS;
   const verified = await fetchVerifiedAgentCard(agentId, {
     fetch: fetchFn,
+    resolveHostname: deps.resolveHostname,
     timeoutMs,
   });
   if (!verified.ok) return refused("agent_card_unavailable", verified.error);
@@ -79,6 +80,8 @@ export async function postToPeer<Early = never>(
       method: "POST",
       headers,
       body,
+      // The card's host was checked public; a redirect could point anywhere.
+      redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
     });
     return { status: "responded", card, response, fetchFn, timeoutMs };

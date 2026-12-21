@@ -74,7 +74,17 @@ const opportunityFrontmatterSchema = z.object({
   suggestionPreparedAt: z.string().optional().meta(brainOwned),
 });
 
+// Mirrors a record of another party: where it lives is a fact the brain
+// reads from that party, shown read-only; the name it is shown under is the
+// owner's.
+const contactFrontmatterSchema = z.object({
+  shownAs: z.string().optional(),
+  endpoint: z.string().meta({ studioWidget: "provenance" }),
+  cardCid: z.string().optional().meta(brainOwned),
+});
+
 const frontmatterSchemas: Record<string, z.ZodObject<z.ZodRawShape>> = {
+  contact: contactFrontmatterSchema,
   opportunity: opportunityFrontmatterSchema,
   post: postFrontmatterSchema,
   "site-info": siteInfoFrontmatterSchema,
@@ -212,6 +222,16 @@ function createEditorTestShell(): MockShell {
     new TestAdapter({
       entityType: "opportunity",
       frontmatterSchema: opportunityFrontmatterSchema,
+      isSingleton: false,
+      hasBody: true,
+    }),
+  );
+  registry.registerEntityType(
+    "contact",
+    baseEntitySchema,
+    new TestAdapter({
+      entityType: "contact",
+      frontmatterSchema: contactFrontmatterSchema,
       isSingleton: false,
       hasBody: true,
     }),
@@ -1961,6 +1981,59 @@ describe("studio editor api", () => {
     for (const kept of header.slice(1)) expect(content).toContain(kept);
   });
 
+  it("keeps the stored value of a field the brain owns when a save carries another", async () => {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    await shell.getEntityService().createEntity({
+      entity: {
+        id: "peer",
+        entityType: "contact",
+        content:
+          "---\nshownAs: Peer\nendpoint: https://peer.example\ncardCid: stored-cid\n---\n\nNotes.\n",
+        metadata: {},
+        visibility: "restricted",
+        created: "2026-07-01T00:00:00.000Z",
+        updated: "2026-07-01T00:00:00.000Z",
+      },
+    });
+    const plugin = await registerPlugin(shell);
+
+    const update = await findRoute(
+      plugin,
+      "/studio/api/entities",
+      "PUT",
+    ).handler(
+      apiRequest("/studio/api/entities", {
+        cookie,
+        method: "PUT",
+        body: {
+          entityType: "contact",
+          id: "peer",
+          baseContentHash: await versionOf(shell, "contact", "peer"),
+          frontmatter: {
+            shownAs: "The peer",
+            endpoint: "https://elsewhere.example",
+            cardCid: "sent-cid",
+          },
+          body: "Notes.\n",
+        },
+      }),
+    );
+    expect(update.status).toBe(200);
+
+    const stored = await shell.getEntityService().getEntity({
+      entityType: "contact",
+      id: "peer",
+      visibilityScope: "restricted",
+    });
+    const content = stored?.content ?? "";
+    expect(content).toContain("shownAs: The peer");
+    expect(content).toContain("https://peer.example");
+    expect(content).toContain("cardCid: stored-cid");
+    expect(content).not.toContain("elsewhere.example");
+    expect(content).not.toContain("sent-cid");
+  });
+
   it("projects authoritative visibility into the editor and keeps it after reload", async () => {
     const shell = createEditorTestShell();
     const cookie = await createSessionCookie(shell);
@@ -2663,7 +2736,10 @@ describe("studio editor api", () => {
       apiRequest("/studio/api/entities?type=post&id=doomed", {
         cookie,
         method: "DELETE",
-        body: { confirmed: true },
+        body: {
+          confirmed: true,
+          baseContentHash: await versionOf(shell, "post", "doomed"),
+        },
       }),
     );
 
@@ -2675,6 +2751,83 @@ describe("studio editor api", () => {
       id: "doomed",
     });
     expect(stored).toBeNull();
+  });
+
+  it("refuses to delete an entry that changed since the editor loaded it", async () => {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    await seedPost(shell, { id: "doomed", title: "Doomed" });
+    const plugin = await registerPlugin(shell);
+
+    const read = await findRoute(plugin, "/studio/api/entities").handler(
+      apiRequest("/studio/api/entities?type=post&id=doomed", { cookie }),
+    );
+    const { entity } = entityPayloadSchema.parse(await read.json());
+
+    // An agent or a sync changes the entry while it is open in Studio.
+    const stored = await shell.getEntityService().getEntityRaw({
+      entityType: "post",
+      id: "doomed",
+      visibilityScope: "restricted",
+    });
+    if (!stored) throw new Error("No seeded post");
+    await shell.getEntityService().updateEntity({
+      entity: {
+        ...stored,
+        content: "---\ntitle: Doomed\n---\n\nA newer body.\n",
+      },
+    });
+    const current = await versionOf(shell, "post", "doomed");
+    expect(current).not.toBe(entity.contentHash);
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/entities",
+      "DELETE",
+    ).handler(
+      apiRequest("/studio/api/entities?type=post&id=doomed", {
+        cookie,
+        method: "DELETE",
+        body: { confirmed: true, baseContentHash: entity.contentHash },
+      }),
+    );
+
+    expect(response.status).toBe(409);
+    const payload = z
+      .object({ error: z.string(), currentContentHash: z.string() })
+      .parse(await response.json());
+    expect(payload.error).toContain("changed since you opened it");
+    expect(payload.currentContentHash).toBe(current);
+
+    const kept = await shell.getEntityService().getEntity({
+      entityType: "post",
+      id: "doomed",
+    });
+    expect(kept?.content).toContain("A newer body.");
+  });
+
+  it("refuses a delete that names no version", async () => {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    await seedPost(shell, { id: "doomed", title: "Doomed" });
+    const plugin = await registerPlugin(shell);
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/entities",
+      "DELETE",
+    ).handler(
+      apiRequest("/studio/api/entities?type=post&id=doomed", {
+        cookie,
+        method: "DELETE",
+        body: { confirmed: true },
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(await versionOf(shell, "post", "doomed")).not.toBe(
+      "no-such-version",
+    );
   });
 
   it("returns 404 when deleting a missing entity", async () => {
@@ -2690,7 +2843,7 @@ describe("studio editor api", () => {
       apiRequest("/studio/api/entities?type=post&id=ghost", {
         cookie,
         method: "DELETE",
-        body: { confirmed: true },
+        body: { confirmed: true, baseContentHash: "a-version-long-gone" },
       }),
     );
 

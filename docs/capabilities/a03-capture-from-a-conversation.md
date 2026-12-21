@@ -4,6 +4,7 @@ theme: Capture and retain what people know
 title: Capture from a conversation
 canDo: Sit with someone, talk through what they know, and have the brain turn that conversation into saved, searchable notes
 feature: Chat + `system_create` (text, URL, upload, prior reply); Studio Home saves a note for the selected audience without sending it to Chat and keeps the save result across navigation. Team Studio starts new notes at Shared. Find them under Library → Your content → Notes.
+# Guide review: Save only captures a separate note without submitting it for an outcome check.
 packages:
   - "@brains/core"
   - "@brains/chat"
@@ -16,5 +17,5 @@ maturity:
     tag: Production
   - part: several people, with a who-added-what record
     tag: Pilot
-checkedAt: 0.2.0-alpha.1127
+checkedAt: 0.2.0-alpha.1136 # Accepting a rewrite edits only the draft. Canvas recovery creates no saved entry. The public overview does not change how Studio saves conversations. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save. Update review: a replacement leaves brain-owned fields as stored. Brain sign-in review: Studio's Account → Security gains linked brains; this capability's surface is unchanged.
 ---

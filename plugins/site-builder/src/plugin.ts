@@ -237,6 +237,7 @@ async function setUpSiteBuilder(
   const workspace = new SiteWorkspaceProvider({
     messaging: runtime.messaging,
     ...siteWorkspaceUrls(runtime),
+    previewRequiresLogin: runtime.previewRequiresLogin,
     studio: runtime.studio,
     config,
     routeRegistry: routes,

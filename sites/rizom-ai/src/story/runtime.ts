@@ -5,7 +5,12 @@
  * there is one source for the reading line.
  */
 import { ASK_ROOM_SCRIPT } from "@brains/site-atlas";
-import { etchNetwork, fanNetwork, listenToNetwork } from "./mycelium";
+import {
+  etchNetwork,
+  fanNetwork,
+  listenToNetwork,
+  spaceNetwork,
+} from "./mycelium";
 
 /** The index of the last chapter whose top has passed the reading line, clamped to the stages a drawing has. */
 export function currentChapter(
@@ -193,7 +198,7 @@ export const storyRuntimeScript: string =
     addEventListener("load", layout);
   }
   function listen() {
-    (${listenToNetwork.toString()})(${fanNetwork.toString()});
+    (${listenToNetwork.toString()})(${fanNetwork.toString()}, ${spaceNetwork.toString()});
     (${etchNetwork.toString()})();
   }
   if (document.readyState === "loading") {

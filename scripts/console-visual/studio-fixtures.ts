@@ -573,6 +573,8 @@ export function accountFixture(
     displayName: "Mira Reyes",
     role: "admin",
     appPasswords: [],
+    linkedBrains: [],
+    signInApprovals: [],
     connectedChannels:
       studyState === "empty"
         ? []

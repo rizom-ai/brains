@@ -22,6 +22,7 @@ const remoteAgentConfirmRequestSchema = z
   .object({
     conversationId: z.string().min(1),
     confirmed: z.boolean(),
+    forPlaybook: z.boolean().optional(),
     approvalId: z.string().min(1),
   })
   .strict();
@@ -163,11 +164,14 @@ export async function handleRemoteAgentConfirmRequest(
     parsed.data.conversationId,
     parsed.data.confirmed,
     parsed.data.approvalId,
-    createRemoteAgentChatContext(
-      parsed.data.conversationId,
-      permissionLevel,
-      principal,
-    ),
+    {
+      ...createRemoteAgentChatContext(
+        parsed.data.conversationId,
+        permissionLevel,
+        principal,
+      ),
+      ...(parsed.data.forPlaybook ? { forPlaybook: true } : {}),
+    },
     request.signal,
   );
 

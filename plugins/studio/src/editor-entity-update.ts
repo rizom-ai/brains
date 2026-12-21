@@ -1,6 +1,7 @@
 import { recordConflictContract } from "@brains/contracts";
 import {
   canWriteVisibility,
+  editableFieldsOf,
   generateMarkdownWithFrontmatter,
   preserveSourceFrontmatter,
   requiredUpdateActions,
@@ -8,7 +9,7 @@ import {
 } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
-import { isRawEntityType, zodFieldToStudioWidget } from "./config";
+import { isRawEntityType } from "./config";
 import {
   studioMutationOptions,
   recordStudioMutationAudit,
@@ -51,25 +52,31 @@ const updateEntityPayloadSchema = z.object({
 
 const deleteEntityPayloadSchema = z.object({
   confirmed: z.literal(true),
+  /**
+   * Content hash of the version the person saw when they chose delete.
+   * Required: a delete over a newer version is refused, never done blind.
+   */
+  baseContentHash: z.string().min(1),
 });
 
 /**
- * The stored values of the fields Studio's form hides, which a save from it
- * leaves out: a value the save carries wins.
+ * A save's fields, of the header or of the body, with those the brain owns
+ * as the stored record holds them: the fields the schema declares that a
+ * caller may not set, which the form shows read-only or leaves out. A value
+ * a save carries for one is dropped.
  */
-function storedUnpresentedFields(
+function withStoredBrainOwnedFields(
   schema: z.ZodObject<z.ZodRawShape>,
   stored: Record<string, unknown>,
   saved: Record<string, unknown>,
 ): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(stored).filter(
-      ([key]) =>
-        !Object.hasOwn(saved, key) &&
-        Object.hasOwn(schema.shape, key) &&
-        zodFieldToStudioWidget(key, schema.shape[key]).widget === "hidden",
-    ),
-  );
+  const editable = editableFieldsOf(schema).shape;
+  const brainOwned = (key: string): boolean =>
+    Object.hasOwn(schema.shape, key) && !Object.hasOwn(editable, key);
+  return Object.fromEntries([
+    ...Object.entries(saved).filter(([key]) => !brainOwned(key)),
+    ...Object.entries(stored).filter(([key]) => brainOwned(key)),
+  ]);
 }
 
 export async function handleUpdateEntity(
@@ -145,12 +152,12 @@ async function saveStudioEntity(
   );
 
   const source = splitEntityContent(entityType, existing.content, context);
-  // Fields the form never presents are the brain's bookkeeping, such as a
-  // prepared suggestion: a save does not carry them, so they keep what the
-  // stored record holds.
-  const unpresented = raw
+  // Fields the brain owns, such as a prepared suggestion or where a record
+  // came from, are not a save's to set: they keep what the stored record
+  // holds.
+  const header = raw
     ? {}
-    : storedUnpresentedFields(schema, source.frontmatter, headerFrontmatter);
+    : withStoredBrainOwnedFields(schema, source.frontmatter, headerFrontmatter);
 
   // Validate before anything is written — field-level errors go back to
   // the form, the entity service is never called with invalid frontmatter.
@@ -158,10 +165,18 @@ async function saveStudioEntity(
     ? z.object({}).safeParse({})
     : // `visibility` is a system field in the editor projection. It is
       // resolved above and must not reach a strict domain schema.
-      schema.safeParse({ ...unpresented, ...headerFrontmatter });
+      schema.safeParse(header);
   if (!frontmatter.success)
     return frontmatterIssueResponse(frontmatter.error, domainFrontmatter);
-  const bodyValues = bodyFields?.schema.safeParse(bodyFrontmatter);
+  // The body fields the brain owns, such as a peer's card, keep what the
+  // stored file holds, as the header's do.
+  const bodyValues = bodyFields?.schema.safeParse(
+    withStoredBrainOwnedFields(
+      bodyFields.schema,
+      bodyFields.read(existing.content),
+      bodyFrontmatter,
+    ),
+  );
   if (bodyValues && !bodyValues.success)
     return frontmatterIssueResponse(bodyValues.error, domainFrontmatter);
 
@@ -391,6 +406,21 @@ async function staleStudioSave(
   );
 }
 
+/**
+ * Refuse a delete of a newer version than the one the person saw, as a
+ * stale save is refused. Nothing is kept: a delete carries no text.
+ */
+function staleStudioDelete(current: BaseEntity): Response {
+  return jsonResponse(
+    {
+      error:
+        "This entry changed since you opened it. Nothing was deleted. Review the latest version before deleting it.",
+      currentContentHash: current.contentHash,
+    },
+    409,
+  );
+}
+
 /** A save's fields split in two: those of the header, and those the type
  * keeps in its body. */
 export function partitionFields(
@@ -424,8 +454,9 @@ export async function handleDeleteEntity(
   access: StudioRequestAccess,
   recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
 ): Promise<Response> {
+  let payload: z.infer<typeof deleteEntityPayloadSchema>;
   try {
-    deleteEntityPayloadSchema.parse(await request.json());
+    payload = deleteEntityPayloadSchema.parse(await request.json());
   } catch {
     return jsonResponse(
       { error: "Explicit delete confirmation required" },
@@ -471,11 +502,31 @@ export async function handleDeleteEntity(
     return actionDenied;
   }
 
+  // Another writer (an agent, a drive, a file import) may have changed this
+  // entity since it was opened: its newer version is not deleted unseen.
+  if (payload.baseContentHash !== existing.contentHash) {
+    return staleStudioDelete(existing);
+  }
+
   const deleted = await context.entityService.deleteEntity({
     entityType,
     id,
-    options: studioMutationOptions(access),
+    options: {
+      ...studioMutationOptions(access),
+      // The check above and this delete are one: a change made between
+      // them is not deleted.
+      expectedContentHash: payload.baseContentHash,
+    },
   });
+  if (!deleted) {
+    // Refused at the write: changed in between, or already gone.
+    const current = await readEditorEntity(context, {
+      entityType,
+      id,
+      visibilityScope: access.visibilityScope,
+    });
+    if (current) return staleStudioDelete(current);
+  }
   if (deleted) {
     await recordStudioMutationAudit(
       recordAuditEvent,

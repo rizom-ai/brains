@@ -2,7 +2,7 @@
 
 ## Status
 
-**Slice 1 has shipped; slice 2 captures from filesystem snapshots.** `brain backup --stopped` and `brain restore` back up and restore a stopped local brain without a remote (`245d428c78`). A restore stays offline until an operator approves it, invalidates copied sessions and tokens, holds restored deliveries individually and requires a current review of pending exports (`f6f4f56769`, `ca09f6b504`, `e0a6a45cdc`, `81917fc535`). Verifying content backups without a Git repository is in review in #1588. Off-server protection and the fleet release gate remain open. Until encrypted off-server backups exist, offboarding keeps an interim final backup: a Hetzner snapshot image of the stopped server, deleted 30 days later (see the offboarding flow in §4).
+**Slice 1 has shipped; slice 2 captures from filesystem snapshots.** `brain backup --stopped` and `brain restore` back up and restore a stopped local brain without a remote (`245d428c78`). A restore stays offline until an operator approves it, invalidates copied sessions and tokens, holds restored deliveries individually and requires a current review of pending exports (`f6f4f56769`, `ca09f6b504`, `e0a6a45cdc`, `81917fc535`). Content backups without a Git repository verify too (#1588). Off-server protection and the fleet release gate remain open. Until encrypted off-server backups exist, offboarding keeps an interim final backup: a Hetzner snapshot image of the stopped server, deleted 30 days later (see the offboarding flow in §4).
 
 If the server and its disks disappear, an operator can restore the same brain on a clean server without a Git remote or help from the old machine. The operator selects **one recovery point**, not a timestamp for each database.
 

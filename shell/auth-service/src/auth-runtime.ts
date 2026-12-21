@@ -59,6 +59,9 @@ import type { JwksResponse } from "./types";
 import { AuthUserManagementService } from "./user-management-service";
 import { AuthUserStore } from "./user-store";
 import { WebAuthnEndpoints } from "./webauthn-endpoints";
+import { BrainSignIn, type BrainSignInNetwork } from "./brain-sign-in";
+import { isSecureRequest } from "./issuer";
+import { SignInApprovalStore } from "./sign-in-approval-store";
 
 export interface AuthRuntimeOptions {
   storageDir: string;
@@ -93,6 +96,8 @@ export interface AuthRuntimeOptions {
   invitationDeliveryRecoveryStaleMs?: number;
   oauthClientMaintenanceIntervalMs?: number;
   clientMetadataDocumentResolver?: ClientMetadataDocumentResolver;
+  /** Package-private network override for deterministic brain sign-in tests. */
+  brainSignInNetwork?: BrainSignInNetwork;
   accountSettingsSealer?: Sealer;
   onAccountDeleted?: (actorId: string) => void;
   logger?: Logger;
@@ -109,6 +114,8 @@ export class AuthRuntime {
   readonly setupFlow: SetupFlow;
   readonly oauthEndpoints: OAuthEndpoints;
   readonly webauthnEndpoints: WebAuthnEndpoints;
+  readonly brainSignIn: BrainSignIn;
+  readonly signInApprovals: SignInApprovalStore;
 
   private readonly runtimeDatabase: AuthRuntimeDatabase;
   private readonly runBackgroundOperation: AuthRuntimeOptions["runBackgroundOperation"];
@@ -215,7 +222,71 @@ export class AuthRuntime {
       resolveSessionUserId: async (request): Promise<string | undefined> =>
         (await this.resolveActiveSession(request))?.user.id,
     });
+    this.signInApprovals = new SignInApprovalStore(this.runtimeDatabase);
+    this.brainSignIn = new BrainSignIn({
+      ...(options.brainSignInNetwork
+        ? { network: options.brainSignInNetwork }
+        : {}),
+      resolveSessionUserId: async (request): Promise<string | undefined> =>
+        (await this.resolveActiveSession(request))?.user.id,
+      hasLinkedIssuer: async (issuer): Promise<boolean> => {
+        await this.ensureStarted();
+        return required(this.identityStore).hasLinkedIssuer(issuer);
+      },
+      link: async (userId, account): Promise<void> => {
+        await this.ensureStarted();
+        await required(this.identityStore).attachIdentity({
+          userId,
+          type: "oauth",
+          issuer: account.issuer,
+          subject: account.subject,
+          label: account.label,
+          verifiedAt: Date.now(),
+          source: { kind: "provider", id: account.issuer },
+        });
+        await this.getAuditStore().append({
+          actorUserId: userId,
+          action: "auth.brain_sign_in.linked",
+          targetType: "user",
+          targetId: userId,
+          metadata: { issuer: account.issuer },
+        });
+      },
+      resolveLinked: async (
+        issuer,
+        subject,
+      ): Promise<{ userId: string } | { refused: "unlinked" | "inactive" }> => {
+        await this.ensureStarted();
+        const access = await required(this.identityStore).resolveIdentityAccess(
+          { type: "oauth", issuer, subject },
+        );
+        if (access.state === "resolved") return { userId: access.user.id };
+        return { refused: access.state === "denied" ? "inactive" : "unlinked" };
+      },
+      createSession: async (userId, request): Promise<{ cookie: string }> => {
+        const session = await this.sessionStore.createSession(userId, {
+          browserRequest: request,
+          secure: isSecureRequest(request),
+          userAgent: request.headers.get("user-agent"),
+        });
+        await this.getAuditStore().append({
+          actorUserId: userId,
+          action: "auth.brain_sign_in.signed_in",
+          targetType: "user",
+          targetId: userId,
+        });
+        return { cookie: session.cookie };
+      },
+      recordFailure: async (reason, issuer): Promise<void> => {
+        await this.ensureStarted();
+        await this.getAuditStore().append({
+          action: "auth.brain_sign_in.failed",
+          metadata: { reason, ...(issuer ? { issuer } : {}) },
+        });
+      },
+    });
     this.oauthEndpoints = new OAuthEndpoints({
+      signInApprovals: this.signInApprovals,
       clientStore: this.clientStore,
       authCodeStore: this.authCodeStore,
       refreshTokenStore: this.refreshTokenStore,
@@ -457,6 +528,7 @@ export class AuthRuntime {
       appPasswords: this.appPasswordStore,
       passkeys: this.passkeyService,
       audit: this.auditStore,
+      signInApprovals: this.signInApprovals,
       ...(this.isChannelTypeRegistered
         ? { isChannelTypeRegistered: this.isChannelTypeRegistered }
         : {}),

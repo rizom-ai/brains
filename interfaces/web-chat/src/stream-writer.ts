@@ -91,6 +91,7 @@ export function writePlanCards(writer: StreamWriter, plan: ResponsePlan): void {
       case "approval-requested":
         writer.write({
           type: "tool-approval-request",
+          ...(card.playbookLabel ? { playbookLabel: card.playbookLabel } : {}),
           approvalId: card.id,
           toolCallId,
         });

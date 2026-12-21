@@ -7,7 +7,7 @@ import type { UserPermissionLevel } from "@brains/templates";
 import { AgentService } from "../src/agent-service";
 import { createBrainAgentFactory } from "../src/brain-agent";
 import type { BrainAgentFactory } from "../src/agent-types";
-import type { AgentConversationStore } from "../src/turn-processor";
+import type { AgentConversationStore } from "../src/turn-message-recorder";
 
 type ModelResponse = Awaited<ReturnType<MockLanguageModelV3["doGenerate"]>>;
 

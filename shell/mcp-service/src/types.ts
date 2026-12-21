@@ -38,6 +38,7 @@ export interface ToolContext {
   channelId?: string; // Transport channel/room context (for Matrix, etc.)
   channelName?: string; // Human-readable channel name (for display)
   runId?: string; // Runtime workflow/playbook run context when available
+  playbookStep?: string; // Host-bound step explicitly selected on an approval
   toolCallId?: string; // AI SDK tool call id when invoked by an agent
   /** Caller's permission level. Tools that read/write entities use this to derive
    *  the content-visibility scope they are allowed to see. */

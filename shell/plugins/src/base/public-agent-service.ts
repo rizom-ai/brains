@@ -70,6 +70,8 @@ export function createPublicAgentNamespace(
       if (!runtimeContext) {
         throw new Error("Confirmation requires caller context.");
       }
+      if (confirmed && context.forPlaybook === true)
+        runtimeContext.forPlaybook = true;
       const response = signal
         ? await agentService.confirmPendingAction(
             conversationId,

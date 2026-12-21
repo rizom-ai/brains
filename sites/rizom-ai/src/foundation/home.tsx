@@ -8,9 +8,10 @@ import { inline } from "./inline";
 import { FOUNDATION_STYLESHEET_PATH } from "./styles";
 
 /**
- * The Foundation's home on rizom.ai (/foundation), told as a story beside
- * its drawing (see ./organism): the case, the writing, the mission, events, the
- * founding supporters, why a foundation, the board and how to follow. Each
+ * The Foundation's home, rizom.ai's homepage, told as a story beside its
+ * drawing (see ./organism): the opening, the case, the writing, the mission,
+ * events, the founding supporters, why a foundation and the board; the
+ * layout closes it with the newsletter (see ../site-layout). Each
  * chapter is authored from one zod schema; its words live in the brain as
  * site-content/foundation/<chapter>.md and start from ./home-copy. The
  * writing chapter reads the archive (see ./writing-chapter); the events
@@ -22,6 +23,48 @@ const doorSchema = z.object({ label: z.string(), href: z.string() });
 const ACCENT = "text-accent";
 
 /* ============ the opening ============ */
+
+const openingSchema = z.object({
+  headline: z.string(),
+  lede: z.string(),
+  door: doorSchema,
+});
+
+/** The two halves of the name's promise, each in one bracket of the mark. */
+function Opening({
+  headline,
+  lede,
+  door,
+}: z.infer<typeof openingSchema>): JSX.Element {
+  const title = emphasize(headline);
+  // Only bookend a two-part title. No assumptions about its words or language.
+  const pair = title.length === 3 && title[0] && !title[2];
+  return (
+    <section id="foundation-opening" className="chapter" data-title="Rizom">
+      <link
+        rel="stylesheet"
+        href={FOUNDATION_STYLESHEET_PATH}
+        precedence="page"
+      />
+      <h1>
+        {pair ? (
+          <>
+            <span>{title[0]}</span>
+            {title[1]}
+          </>
+        ) : (
+          title
+        )}
+      </h1>
+      <p className="lede">{lede}</p>
+      <p className="doors-in">
+        <a href={door.href}>{door.label}</a>
+      </p>
+    </section>
+  );
+}
+
+/* ============ the case ============ */
 
 const heroSchema = z.object({
   eyebrow: z.string(),
@@ -183,7 +226,7 @@ const supportSchema = z.object({
   ),
   aside: z.string(),
   pledge: doorSchema,
-  onward: doorSchema,
+  onward: doorSchema.nullable().default(null),
 });
 
 function Support({
@@ -214,9 +257,11 @@ function Support({
       <a className="cta" href={pledge.href}>
         {pledge.label}
       </a>
-      <p className="onward">
-        <a href={onward.href}>{onward.label}</a>
-      </p>
+      {onward && (
+        <p className="onward">
+          <a href={onward.href}>{onward.label}</a>
+        </p>
+      )}
     </section>
   );
 }
@@ -270,18 +315,24 @@ function Why({
 const boardSchema = z.object({
   cap: z.string(),
   headline: z.string(),
+  /** What the board decides, under the headline. */
+  text: z.string().default(""),
   members: z.array(z.object({ name: z.string(), role: z.string() })),
 });
 
 function Board({
   cap,
   headline,
+  text,
   members,
 }: z.infer<typeof boardSchema>): JSX.Element {
   return (
     <section id="board" className="chapter" data-title="The board">
       <p className="eyebrow">{cap}</p>
-      <h2>{emphasize(headline)}</h2>
+      <div className="board__words">
+        <h2>{emphasize(headline)}</h2>
+        {text && <p>{text}</p>}
+      </div>
       <ul className="people">
         {members.map((member) => (
           <li key={member.name}>
@@ -323,9 +374,14 @@ function Follow({
 }
 
 export const foundationSections: SiteSectionGroup = sectionGroup("foundation", {
+  opening: defineSection(openingSchema, Opening, {
+    title: "Opening",
+    description:
+      "The homepage's first screen: the two-part headline and one line",
+  }),
   hero: defineSection(heroSchema, Hero, {
-    title: "Hero",
-    description: "The opening: the case, the lede and the doors",
+    title: "The case",
+    description: "The case, the lede and the doors",
   }),
   mission: defineSection(missionSchema, Mission, {
     title: "Mission",

@@ -52,6 +52,21 @@ describe("opening another brain's entry from the editor", () => {
     expect(tab.opener).toBeNull();
   });
 
+  it("goes nowhere a brain names that is not a web page, and closes the tab", async () => {
+    for (const url of [
+      "javascript:alert(document.cookie)",
+      " JavaScript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "vbscript:msgbox(1)",
+      "file:///etc/passwd",
+    ]) {
+      // The tab opens as Studio's own: a script there would act as the person.
+      const { tab } = await opened({ status: "found", title: "Bait", url });
+      expect(tab.location.href).toBe("about:blank");
+      expect(tab.closed).toBe(true);
+    }
+  });
+
   it("says in the tab why there is no page", async () => {
     const missing = await opened({ status: "not-found" });
     expect(missing.tab.document.body?.textContent).toBe(

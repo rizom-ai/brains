@@ -2,6 +2,7 @@ import { describe, expect, it, mock } from "bun:test";
 import { agentActionContract, agentContextContract } from "@brains/contracts";
 import {
   createPlaybookContent,
+  parsePlaybookBody,
   type PlaybookBody,
   type PlaybookFrontmatter,
   type PlaybooksConfigInput,
@@ -298,6 +299,7 @@ describe("PlaybooksPlugin", () => {
       harness: PluginHarness,
       options: {
         startedAt: string;
+        content?: string;
         sender?: string;
         role?: string;
         assistantTurn?: boolean;
@@ -309,7 +311,7 @@ describe("PlaybooksPlugin", () => {
           conversationId: "reply-evidence",
           messageId: "reply-1",
           role: options.role ?? "assistant",
-          content: "1. Problem\n2. Approach\n3. Next step",
+          content: options.content ?? "1. Problem\n2. Approach\n3. Next step",
           metadata:
             options.assistantTurn === false
               ? {}
@@ -364,6 +366,70 @@ describe("PlaybooksPlugin", () => {
       expect(run.evidence.map((item) => item.data)).toEqual([
         { messageId: "reply-1" },
       ]);
+    });
+
+    it("checks the reply against outcomes, not advice about suggesting thresholds", async () => {
+      const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+      const judge = mock(async (_input: { material: string }) => ({
+        verdict: {
+          met: true,
+          reason: "The reply gives a test and a decision rule.",
+        },
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      }));
+      Object.assign(harness.getMockShell(), { judge });
+      await installPlaybooks(harness, {});
+      const goal =
+        "The reply gives a feasible test, a measure and a decision rule.";
+      const advice =
+        "Label any threshold you suggest as a proposal, not a fact.";
+      addPlaybookEntity(harness, {
+        ...playbookBody,
+        states: [
+          { ...transformState, instructions: [advice], doneWhen: [goal] },
+          completeState,
+        ],
+      });
+      const runId = await startRun(harness, "reply-evidence");
+      const content =
+        "Poll volunteers this week. Move to Friday if your minimum of three mechanics can commit; otherwise keep Saturday.";
+      await reply(harness, {
+        startedAt: new Date(Date.now() + 1000).toISOString(),
+        content,
+      });
+
+      expect(judge).toHaveBeenCalledTimes(1);
+      const material = judge.mock.calls[0]?.[0].material ?? "";
+      expect(JSON.parse(material)).toEqual({
+        outcomes: [goal],
+        reply: content,
+        retrieved: [{ entityType: "note", entityId: "seed" }],
+        excerpts: [],
+      });
+      expect((await runState(harness, runId)).status).toBe("completed");
+    });
+
+    it("offers a skip but not the automatic advance on a reply step", async () => {
+      const skip = {
+        event: "SKIP",
+        target: "complete",
+        operatorAction: true,
+        label: "Skip this step",
+      };
+      const { harness, runId } = await setup({
+        ...transformState,
+        transitions: [...transformState.transitions, skip],
+      });
+      const status = await harness.executeTool("playbook_manage", {
+        action: "status",
+        runId,
+      });
+      expectSuccess(status);
+      const data = parsePlaybookToolData(status.data);
+      expect(data.currentState?.["transitions"]).toEqual([skip]);
+      expect(data.operatorActions).toEqual(["SKIP"]);
+      expect(data.blockedEvents).toEqual([]);
+      expect(data.validEvents).toEqual([]);
     });
 
     it("records when each step was entered", async () => {
@@ -877,6 +943,22 @@ describe("PlaybooksPlugin", () => {
     expect(occurrences(welcomeState.prompt ?? "")).toBe(1);
     expect(data.operatorActions).toEqual(["NEXT", "SKIP"]);
     expect(serialized).not.toContain("Configured lifecycle starter text");
+  });
+
+  it("does not give the assistant instructions to do the work just skipped", async () => {
+    const harness = await installHarness();
+    const runId = await startRun(harness, "skip-guidance");
+    const skipped = await harness.executeTool("playbook_manage", {
+      action: "send-event",
+      runId,
+      event: "SKIP",
+      fromState: "welcome",
+    });
+    expectSuccess(skipped);
+    const data = parsePlaybookToolData(skipped.data);
+    expect(data.activeRun.status).toBe("completed");
+    expect(data.guidance).toContain("Skipped");
+    expect(data.guidance).not.toContain("Explain the playbook.");
   });
 
   it("names the selected operator action once after it advances the run", async () => {
@@ -1739,6 +1821,146 @@ describe("PlaybooksPlugin", () => {
     ).toContain("judge unavailable");
   });
 
+  it("verifies only the current matching save, never a side note plus earlier evidence", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    const garden = "Buy potting soil and basil seeds.";
+    const handoff = "Decision: two branches. Mina sends the rota by Thursday.";
+    const materials: string[] = [];
+    const judge = mock(async ({ material }: { material: string }) => {
+      materials.push(material);
+      return {
+        verdict: { met: material.includes(handoff), reason: "Checked handoff" },
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      };
+    });
+    Object.assign(harness.getMockShell(), { judge });
+    await installPlaybooks(harness, {});
+    const outcome =
+      "The note records a decision and an action with an owner and deadline.";
+    addPlaybookEntity(
+      harness,
+      parsePlaybookBody(`Prepare a handoff.
+
+## Handoff
+
+Save the decisions.
+
+Done when:
+- Saved: note
+- ${outcome}
+
+## Finish
+
+Handoff ready.`),
+    );
+    const conversationId = "handoff-outcome";
+    const runId = await startRun(harness, conversationId);
+    const context = agentContextContract.response.parse(
+      await harness.sendMessage(agentContextContract.name, {
+        conversationId,
+        message: "Save the handoff.",
+        interfaceType: "web-chat",
+        userPermissionLevel: "admin",
+      }),
+    );
+    const offer = context.items[0]?.writeApproval;
+    if (!offer) throw new Error("Expected an explicit approval choice");
+    expect(offer.targets).toEqual([
+      { toolName: "system_create", entityType: "note" },
+      { toolName: "system_update", entityType: "note" },
+    ]);
+    expect(offer.label).toBe("Save for “Rover Onboarding”");
+    const status = async (): Promise<z.output<typeof runSummarySchema>> => {
+      const response = await harness.executeTool("playbook_manage", {
+        action: "status",
+        runId,
+      });
+      expectSuccess(response);
+      return parsePlaybookToolData(response.data).activeRun;
+    };
+    const write = async (
+      operation: "created" | "updated",
+      entityType: string,
+      id: string,
+      content?: string,
+      step: string | null = offer.step,
+    ): Promise<void> => {
+      await harness.sendMessage(
+        `entity:${operation}`,
+        {
+          entityType,
+          entityId: id,
+          conversationId,
+          ...(step ? { playbookStep: step } : {}),
+          ...(content
+            ? {
+                entity: {
+                  id,
+                  entityType,
+                  content,
+                  contentHash: computeContentHash(content),
+                  created: "2026-11-07T00:00:00.000Z",
+                  updated: "2026-11-07T00:00:00.000Z",
+                  visibility: "restricted",
+                  metadata: { title: "Meeting handoff" },
+                },
+              }
+            : {}),
+        },
+        "entity-service",
+        true,
+      );
+    };
+    // Even a perfect handoff must not count on Save only or a stale choice.
+    await write("created", "note", "separate", handoff, null);
+    await write("created", "note", "old", handoff, "previous-visit");
+    expect(judge).not.toHaveBeenCalled();
+    expect(await status()).toMatchObject({ status: "active", evidence: [] });
+    await write("created", "post", "other", handoff);
+    await write("created", "note", "missing");
+    await write("created", "note", "too-long", handoff + "x".repeat(8000));
+    expect(judge).not.toHaveBeenCalled();
+    expect((await status()).status).toBe("active");
+
+    await write("created", "note", "garden", garden);
+    expect((await status()).status).toBe("active");
+    const receipt = agentContextContract.response.parse(
+      await harness.sendMessage(agentContextContract.name, {
+        conversationId,
+        message: "Saved the garden note.",
+        phase: "confirmation",
+        interfaceType: "web-chat",
+        userPermissionLevel: "admin",
+      }),
+    );
+    expect(receipt.items[0]).toMatchObject({
+      source: "playbook-receipt",
+      id: offer.step,
+      content: expect.stringContaining("still open"),
+    });
+    expectError(
+      await harness.executeTool("playbook_manage", {
+        action: "send-event",
+        runId,
+        event: "NEXT",
+        fromState: "handoff",
+      }),
+    );
+    expect(judge).toHaveBeenCalledTimes(1);
+
+    await write("updated", "note", "minutes", handoff);
+    expect(await status()).toMatchObject({
+      status: "completed",
+      currentState: "finish",
+    });
+    expect(materials.map((text) => JSON.parse(text))).toEqual(
+      [garden, handoff].map((content) => ({
+        outcomes: [outcome],
+        record: { content, visibility: "restricted" },
+      })),
+    );
+  });
+
   it("includes entity details in runtime evidence for generic goal checks", async () => {
     const evaluate = mock(async (input: GoalCheckInput) => {
       expect(input.evidence[0]?.data).toMatchObject({
@@ -2464,6 +2686,11 @@ describe("PlaybooksPlugin", () => {
       states: [
         {
           ...welcomeState,
+          doneWhen: ["Saved: note"],
+          provenBy: ["saved:note:*"],
+        },
+        {
+          ...seedState,
           prompt: undefined,
           instructions: [
             "Offer a draft or an outline.",
@@ -2471,12 +2698,17 @@ describe("PlaybooksPlugin", () => {
             "After the result, offer personalization.",
           ],
         },
-        seedState,
         completeState,
       ],
     });
     const conversationId = "receipt";
     await startRun(harness, conversationId);
+    await harness.sendMessage(
+      "entity:created",
+      { entityType: "note", entityId: "first-idea", conversationId },
+      "entity-service",
+      true,
+    );
     const request = {
       conversationId,
       message: "Approved",

@@ -36,6 +36,17 @@ The authorization server advertises Client ID Metadata Document (CIMD) support. 
 
 The deprecated Dynamic Client Registration endpoint remains available at `/register` for compatibility. It accepts `application_type` and enforces its redirect URI constraints when supplied. Dynamically registered credentials are bound to the authorization-server issuer that created them; CIMD URL identifiers remain portable across authorization servers as required by the specification.
 
+## Signing in through another brain
+
+A person can sign in to this brain through another brain they have an account on, with no passkey here. This brain is an OpenID Connect client of that brain, without registration: it serves its client metadata document at `/auth/brain-sign-in/client.json` and its callback at `/auth/brain-sign-in/callback`.
+
+- **Linking.** On the Account page a signed-in person enters the other brain's domain. `POST /auth/brain-sign-in/start` reads that brain's OpenID configuration and answers where to send the browser, with PKCE, a state, a nonce and a cookie that ties the round trip to this browser. The person signs in there and approves. The callback exchanges the code, verifies the ID token against the other brain's JWKS (ES256, issuer, audience, nonce, expiry), revokes the refresh token it was issued, and records a verified `oauth` claim, issuer and subject, on the person. The Account page lists linked brains.
+- **Signing in.** The login page's "Sign in with your brain" starts the same round trip signed out. It starts only toward an issuer some person here has linked, refused before any request otherwise. The callback finds the active person who linked that account and starts this brain's ordinary session, so Studio and a Claude `/authorize` continue from it.
+- **Requests to the other brain** go only to public addresses, through the check CIMD fetches use, never follow redirects, and must stay on that brain's origin. Every refusal is audited as `auth.brain_sign_in.failed` with a reason, and the page offers the passkey.
+- **As the brain signed in through,** a request asking only `openid` and `profile` from a client named by its metadata document reads "Sign in to <host> as <name>?", with the host from the client id. The approval is remembered per person and client; a later sign-in with a session here passes without asking until the person removes it on their Account page.
+
+Removing a linked brain is the plan's phase 2 and not yet built.
+
 ## Subject and permission model
 
 A person is the stable local human subject. An auth user is that person's account facet and carries one role (`admin`, `trusted`, or `public`) and one status (`active`, `invited`, or `suspended`). Anchor identity is independent from permission: Admin does not imply Anchor, and a personal Anchor must remain an active Admin.
@@ -94,5 +105,8 @@ See the [CLI reference](../../packages/brain-cli/docs/cli-reference.md) for flag
 - [`user-management-service.ts`](./src/user-management-service.ts) — role/status and Admin/Anchor invariants
 - [`invitation-service.ts`](./src/invitation-service.ts) — invitation transactions and lifecycle
 - [`auth-request-router.ts`](./src/auth-request-router.ts) — OAuth, WebAuthn, setup, Admin, and Account route dispatch
+- [`brain-sign-in.ts`](./src/brain-sign-in.ts) — signing in through another brain: client metadata, round trip and ID token verification
+- [`sign-in-approval-store.ts`](./src/sign-in-approval-store.ts) — sign-ins this brain approved for another brain
+- [`public-destination.ts`](./src/public-destination.ts) — the public-address check for every fetch a visitor can direct
 - [`auth-operation-scope.ts`](./src/auth-operation-scope.ts) — concurrent facade-operation ownership and shutdown admission barriers
 - [`test/`](./test/) — database, clean-cutover, authorization, endpoint, invitation, and recovery coverage

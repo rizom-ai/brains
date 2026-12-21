@@ -15,6 +15,8 @@ import {
   failures,
   openCapturePage,
   recordVisualCapture,
+  rememberInteraction,
+  restoreInteraction,
   screenshot,
   settleVisualCapture,
 } from "./console-visual/capture";
@@ -69,18 +71,24 @@ import {
   verifyStudioProfileNavigation,
 } from "./console-visual/studio-checks";
 import {
-  captureEditorProperties,
-  captureSystemBody,
   exerciseStudioConflict,
-  exerciseStudioDelete,
-  exerciseStudioEditor,
-  exerciseStudioAsk,
-  exerciseStudioPalette,
   exerciseStudioInvalid,
   exerciseStudioUpload,
+} from "./console-visual/studio-draft-flows";
+import {
+  captureEditorProperties,
+  exerciseStudioEditor,
+} from "./console-visual/studio-editor-flows";
+import {
+  exerciseStudioAsk,
+  exerciseStudioDelete,
+  exerciseStudioPalette,
+} from "./console-visual/studio-entry-action-flows";
+import {
+  captureSystemBody,
   exerciseSystemBodyModes,
   verifySystemSavePayload,
-} from "./console-visual/studio-editor-flows";
+} from "./console-visual/studio-system-editor-flows";
 import {
   exerciseContentSync,
   exerciseStudioAccount,
@@ -207,6 +215,9 @@ async function captureSurface(
   const { page, surface, viewport, climate } = visualCase;
   await evaluatePage(page, () => document.fonts.ready);
   await waitForVisualStability(page);
+  // The surface as its flow left it: the checks below move focus and the
+  // pointer, and the capture must not show whichever of them ran last.
+  await rememberInteraction(page);
   await checkLayout(page, surface, viewport.width, viewport.height);
   if (surface.startsWith("studio-")) await verifyStudioKeyboardAccess(page);
   await auditAccessibility(
@@ -215,6 +226,10 @@ async function captureSurface(
   );
   await settleVisualCapture(page);
   await verifyDisabledPrimaries(page);
+  // Give back the focus the surface had before the checks, and take the
+  // pointer off the page: what they left focused or hovered would otherwise
+  // decide how a field or button is drawn, and which ran last is timing.
+  await restoreInteraction(page);
   // Focus last, once motion is frozen: the keyboard and accessibility checks
   // above move focus, and a ring focused before the freeze starts its
   // transition, so the capture would catch whichever frame of it was drawn.

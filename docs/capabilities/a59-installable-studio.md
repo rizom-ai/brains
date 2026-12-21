@@ -4,11 +4,12 @@ theme: Ownership and control
 title: Install Studio as an app
 canDo: Open Studio in its own window from a desktop or phone and sign in with a passkey
 feature: "`studio` (web bundle): installable web app with a retry page and opt-in notifications for Inbox items and Chat approvals"
+# Guide review: restored approvals retain both save choices without requiring device notifications.
 packages:
   - "@brains/studio"
 bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: See Account → Apps & devices for installation and Account → Notifications for this device. Inbox reminders are grouped for ten minutes per device. The app icon shows a reminder dot where supported. Requires a connection and a supported browser.
-checkedAt: 0.2.0-alpha.1127 # The site theme applies to the public Dashboard, not the installed Studio.
+checkedAt: 0.2.0-alpha.1136 # Rewrite requests use the normal online conversation. Canvas recovery requires connectivity, not installation. The new mobile navigation applies to the public Dashboard, not the installed Studio. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save. Brain sign-in review: Studio's Account → Security gains linked brains; this capability's surface is unchanged.
 ---
