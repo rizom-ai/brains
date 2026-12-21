@@ -20,8 +20,7 @@ import { foundationSections } from "./foundation/home";
 import { foundationWritingTemplate } from "./foundation/writing-chapter";
 import { foundationOrganism } from "./foundation/organism";
 import { readingSections } from "./foundation/reading";
-import { SUPPORT_SCRIPT_PATH, supportSections } from "./foundation/support";
-import supportScript from "./foundation/support.boot.js" with { type: "text" };
+import { supportSections } from "./foundation/support";
 import {
   FOUNDATION_STYLESHEET_PATH,
   foundationStyles,
@@ -45,7 +44,6 @@ export const rizomAiSite: SitePackage = createRizomSite({
     [FOUNDATION_STYLESHEET_PATH]: foundationStyles,
     "/styles/method.css": methodStyles,
     "/method.js": methodScript,
-    [SUPPORT_SCRIPT_PATH]: supportScript,
   },
   runtime: {
     contentNamespace: "rizom",

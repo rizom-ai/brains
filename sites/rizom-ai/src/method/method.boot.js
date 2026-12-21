@@ -1,4 +1,4 @@
-/** Progressive enhancement for /method, /hubs and /challenge. All copy comes from the rendered sections. */
+/** Progressive enhancement for /method, /hubs, /challenge and the pledge on /support. All copy comes from the rendered sections. */
 (() => {
   const byId = (id) => document.getElementById(id);
   const stacked = matchMedia("(max-width: 55rem)");
@@ -180,13 +180,24 @@
       event.preventDefault();
       if (submit.disabled) return;
       const body = new URLSearchParams(new FormData(form));
-      // A contact request keeps a name, an address and a message: any other
-      // answer leads the message, under its label.
-      form.querySelectorAll("[data-lead]").forEach((field) => {
-        const answer = `${field.dataset.lead}: ${body.get(field.name)}`;
-        body.set("message", `${answer}\n\n${body.get("message") ?? ""}`);
-        body.delete(field.name);
-      });
+      // A contact request keeps a name, an address and a message: the
+      // form's topic and any other answer lead the message, each answer
+      // under its label, and what was left empty is left out.
+      const lead = [
+        form.dataset.topic,
+        ...[...form.querySelectorAll("[data-lead]")].map((field) => {
+          const answer = String(body.get(field.name) ?? "").trim();
+          body.delete(field.name);
+          return answer && `${field.dataset.lead}: ${answer}`;
+        }),
+      ].filter(Boolean);
+      if (lead.length)
+        body.set(
+          "message",
+          [lead.join("\n"), String(body.get("message") ?? "").trim()]
+            .filter(Boolean)
+            .join("\n\n"),
+        );
       error.hidden = true;
       submit.disabled = true;
       lock(true);

@@ -339,9 +339,9 @@ describe("the Foundation's pages on rizom.ai", () => {
     );
     // Without the script the form stays closed and /contact takes the pledge.
     expect(html).toContain(
-      '<p class="sup-pledge__fallback"><a class="sup-button" href="/contact?topic=Founding%20pledge">Open the contact form</a></p>',
+      '<noscript><a class="sup-button" href="/contact?topic=Founding%20pledge">Open the contact form</a></noscript>',
     );
-    expect(html).toContain('<script src="/support.js" defer=""></script>');
+    expect(html).toContain('<script src="/method.js" defer=""></script>');
     expect(html.indexOf('id="pledge"')).toBeLessThan(
       html.indexOf("Jan Hein Hoogstad, founder and chair"),
     );

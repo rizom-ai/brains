@@ -13,8 +13,6 @@ import { FOUNDATION_STYLESHEET_PATH } from "./styles";
  * reading pages' close.
  */
 
-export const SUPPORT_SCRIPT_PATH = "/support.js";
-
 const doorSchema = z.object({ label: z.string(), href: z.string() });
 const termSchema = z.object({ term: z.string(), text: z.string() });
 const glyphSchema = z.enum(["file", "link", "person", "team", "network"]);
@@ -334,7 +332,7 @@ function Pledge({
         >
           <div className="sup-field">
             <label htmlFor="pledge-kind">{form.kind}</label>
-            <select id="pledge-kind" name="kind">
+            <select id="pledge-kind" name="kind" data-lead={form.kind}>
               {form.kinds.map((kind) => (
                 <option key={kind}>{kind}</option>
               ))}
@@ -360,6 +358,7 @@ function Pledge({
               type="text"
               autoComplete="organization"
               maxLength={200}
+              data-lead={form.organization}
             />
           </div>
           <div className="sup-field">
@@ -393,20 +392,20 @@ function Pledge({
           <button type="submit" className="sup-button">
             {form.submit}
           </button>
-          <p className="sup-pledge__error" role="alert" hidden>
+          <p className="sup-pledge__error form__error" role="alert" hidden>
             {form.error} <a href={contact}>{form.contact}</a>
           </p>
         </form>
-        <p className="sup-pledge__notice" tabIndex={-1} hidden>
+        <p className="sup-pledge__notice form__notice" tabIndex={-1} hidden>
           {form.confirmation}
         </p>
-        <p className="sup-pledge__fallback">
+        <noscript>
           <a className="sup-button" href={contact}>
             {form.contact}
           </a>
-        </p>
+        </noscript>
       </div>
-      <script src={SUPPORT_SCRIPT_PATH} defer />
+      <script src="/method.js" defer />
     </section>
   );
 }

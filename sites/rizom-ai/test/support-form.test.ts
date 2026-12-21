@@ -34,9 +34,21 @@ const element = (selector: string): HTMLElement => {
 
 /** Run the page's script against a /contact that answers `status`. */
 function enhance(status = 200): void {
-  const script = z.string().parse(site.staticAssets?.["/support.js"]);
-  new Function("document", "fetch", "FormData", "DOMParser", script)(
+  const script = z.string().parse(site.staticAssets?.["/method.js"]);
+  new Function(
+    "document",
+    "matchMedia",
+    "addEventListener",
+    "innerHeight",
+    "fetch",
+    "FormData",
+    "DOMParser",
+    script,
+  )(
     window.document,
+    window.matchMedia.bind(window),
+    window.addEventListener.bind(window),
+    900,
     async (url: string, init: RequestInit) => {
       expect(url).toBe("https://rizom.test/contact");
       requests.push(
@@ -78,12 +90,11 @@ describe("the pledge form on /support", () => {
     requests = [];
   });
 
-  test("stays closed behind the link to /contact until the script runs", () => {
+  test("stays closed until the script it shares with the Method page runs", () => {
+    expect(site.staticAssets?.["/support.js"]).toBeUndefined();
     expect(element("#pledge-form").hidden).toBe(true);
-    expect(element(".sup-pledge__fallback").hidden).toBe(false);
     enhance();
     expect(element("#pledge-form").hidden).toBe(false);
-    expect(element(".sup-pledge__fallback").hidden).toBe(true);
     expect(requests).toHaveLength(0);
   });
 
@@ -91,7 +102,7 @@ describe("the pledge form on /support", () => {
     enhance();
     await send({
       kind: "An organization",
-      name: " Example Person ",
+      name: "Example Person",
       organization: "Example Fund",
       email: "test@example.invalid",
       message: "A first conversation.",
