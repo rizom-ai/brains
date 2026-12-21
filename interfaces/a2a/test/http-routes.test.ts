@@ -449,10 +449,10 @@ describe("A2A HTTP routes", () => {
         },
         remoteAuth,
         {
-          signingUrl: "https://brain.example.com/a2a",
+          signingUrl: "https://local.example/a2a",
           requestUrl: "http://localhost:8080/a2a",
           headers: {
-            host: "brain.example.com",
+            host: "local.example",
             "x-forwarded-proto": "https",
           },
         },
