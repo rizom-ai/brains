@@ -1742,7 +1742,7 @@ footer.site-footer {
     font-size: clamp(0.65rem, min(2.9vw, var(--strip-h) / 21), 0.8rem);
     padding: 0.1rem;
     top: calc(50% + 0.5rem);
-    max-width: min(38vw, 8.75rem);
+    max-width: min(38vw, 17ch);
     line-height: 1.08;
   }
   .net-mark[data-above] .net-name {
@@ -1782,8 +1782,15 @@ footer.site-footer {
     height: var(--dock-h, var(--strip-h));
   }
   .opening__ask[data-ask-sheet] .net-frame {
-    width: min(90%, 22rem);
+    width: min(100%, 25rem);
     padding-top: 0.8rem;
+  }
+  /* Use the width of the sheet for the full drawing, without changing the
+     dock's height or stretching the miniature shown while reading. */
+  [data-ask-dock] .net-layer:not(:has([aria-expanded="false"])) .net-art {
+    max-width: none;
+    height: calc(var(--strip-h) - 3.6rem);
+    aspect-ratio: auto;
   }
   .opening__ask[data-ask-keyboard] [data-ask-dock]:has(.net-layer) {
     position: static;

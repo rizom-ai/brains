@@ -392,6 +392,11 @@ export function getGuestSourceCards(
         continue;
       seen.add(source.id);
       const url = vettedCitationUrl(source.url);
+      // Saved or forwarded directory entries can still carry the RPC route.
+      const rpc =
+        source.entityType === "agent" &&
+        url &&
+        /^\/a2a\/?$/.test(new URL(url).pathname);
       // The brain the source came from keeps its name and a vetted address.
       const brainUrl = vettedCitationUrl(source.brain?.url);
       sources.push({
@@ -401,7 +406,7 @@ export function getGuestSourceCards(
         entityId: source.entityId,
         title: (source.title ?? source.entityId).slice(0, 160),
         ...(source.excerpt ? { excerpt: source.excerpt.slice(0, 280) } : {}),
-        ...(url ? { url } : {}),
+        ...(url && !rpc ? { url } : {}),
         ...(source.brain
           ? {
               brain: {
