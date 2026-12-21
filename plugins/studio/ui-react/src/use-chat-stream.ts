@@ -170,6 +170,12 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         messageId: crypto.randomUUID(),
       };
       setStream(next);
+      // Coalesce text deltas, but never delay decisions, errors or completion.
+      let frame: number | undefined;
+      const cancelFrame = (): void => {
+        if (frame !== undefined) window.cancelAnimationFrame(frame);
+        frame = undefined;
+      };
       let accepted = false;
       let retained = false;
       const retainResponse = (): void => {
@@ -194,9 +200,21 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           if (activeStreamRef.current !== controller) return accepted;
           if (event.type === "abort") stoppedByServer = true;
           next = reduceStudioChatStream(next, event);
-          setStream(next);
+          if (
+            event.type === "text-delta" &&
+            typeof window.requestAnimationFrame === "function"
+          ) {
+            frame ??= window.requestAnimationFrame(() => {
+              frame = undefined;
+              if (activeStreamRef.current === controller) setStream(next);
+            });
+          } else {
+            cancelFrame();
+            setStream(next);
+          }
         }
         if (activeStreamRef.current !== controller) return accepted;
+        cancelFrame();
         retainResponse();
         if (
           controller.signal.aborted ||
@@ -277,6 +295,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           ...(retry ? { retry } : {}),
         });
       } finally {
+        cancelFrame();
         if (activeStreamRef.current === controller) {
           activeStreamRef.current = null;
           setSending(false);

@@ -285,6 +285,97 @@ describe("rich dialogue in Studio Chat", () => {
     };
   }
 
+  it("batches only explicitly selected approvals after a separate confirmation", async () => {
+    const transport = chatFetch;
+    const sends: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input).startsWith("/api/chat/messages?"))
+        return Response.json({
+          messages: [
+            {
+              id: "m",
+              role: "assistant",
+              content: "Proposals",
+              cards: ["first", "second", "third"].map((id) => ({
+                id,
+                kind: "tool-approval",
+                state: "approval-requested",
+                toolName: "system_create",
+                summary: `Create ${id}`,
+              })),
+            },
+          ],
+        });
+      if (String(input) === "/api/chat") {
+        sends.push(String(init?.body));
+        return new Response('data: {"type":"finish"}\n\n');
+      }
+      return transport(input, init);
+    };
+    await mountChat(new StudioChatDraftStore());
+    const choose = (text: string): void =>
+      click(
+        [...document.querySelectorAll("button")].find(
+          (button) => button.textContent === text,
+        ),
+        text,
+      );
+    choose("Review together");
+    await settle();
+    const options = document.querySelectorAll(
+      '[role="dialog"] input[type="checkbox"]',
+    );
+    expect(options).toHaveLength(3);
+    click(options[0], "first");
+    click(options[2], "third");
+    choose("Approve selected");
+    await settle();
+    expect(sends).toEqual([]);
+    choose("Confirm approval · 2");
+    await settle();
+    expect(sends).toHaveLength(1);
+    expect(sends[0]).toContain("first");
+    expect(sends[0]).toContain("third");
+    expect(sends[0]).not.toContain("second");
+  });
+
+  it("restores a personal draft and saves edits against the remote revision", async () => {
+    const host = document.createElement("div");
+    host.setAttribute("data-studio-root", "");
+    host.setAttribute("data-studio-principal-id", "account");
+    document.body.append(host);
+    const transport = chatFetch;
+    const writes: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input) !== "/api/chat/continuity")
+        return transport(input, init);
+      const body = String(init?.body);
+      const writing = body.includes('"draft"');
+      if (writing) writes.push(body);
+      return Response.json({
+        since: 1,
+        pins: [],
+        read: [],
+        conflict: false,
+        draft: {
+          revision: writing ? "2" : "1",
+          text: writing ? "Edited" : "Remote draft",
+        },
+      });
+    };
+    const store = new StudioChatDraftStore();
+    await mountChat(store);
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    expect(store.read(key).text).toBe("Remote draft");
+    await act(async () => {
+      store.update(key, { text: "Edited" });
+      window.dispatchEvent(new window.Event("focus"));
+    });
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toContain('"revision":"1"');
+    expect(writes[0]).toContain("Edited");
+  });
+
   it("shows concrete publish impact and requires a separate decision before replacing a proposal", async () => {
     serveCard({
       kind: "tool-approval",

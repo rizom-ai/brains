@@ -2,7 +2,10 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { z } from "@brains/utils/zod";
 import { isRecord } from "@brains/utils/is-record";
-import { renameChatSessionRequestSchema } from "@brains/contracts/chat";
+import {
+  chatContinuityRequestSchema,
+  renameChatSessionRequestSchema,
+} from "@brains/contracts/chat";
 import { renderEditorShellHtml, studioTypeHierarchy } from "@brains/studio";
 import { FIXTURE_THEMES } from "./fixture-themes";
 import {
@@ -247,6 +250,20 @@ export function createFixtureRoutes(
         })
       : undefined;
 
+  const chatContinuity: FixtureRoute = async (request, url) => {
+    if (url.pathname !== "/api/chat/continuity" || request.method !== "POST")
+      return undefined;
+    const { pin, read, draft } = chatContinuityRequestSchema.parse(
+      await request.json(),
+    );
+    return json({
+      since: Date.now(),
+      pins: pin?.pinned ? [pin.id] : [],
+      read: read ? [[read.id, read.at]] : [],
+      draft: draft ?? { text: "", revision: "" },
+      conflict: false,
+    });
+  };
   const chatSessions: FixtureRoute = async (request, url) => {
     if (url.pathname !== "/api/chat/sessions") return undefined;
     if (request.method === "PUT") {
@@ -748,6 +765,7 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
     appearance,
     dashboard,
     ask,
+    chatContinuity,
     chatSessions,
     busyChatStream,
     chatUploads,

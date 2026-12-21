@@ -128,6 +128,7 @@
 + web-chat|handler|POST|/api/agent/chat|exact|true
 + web-chat|handler|POST|/api/chat/actions|exact|true
 + web-chat|handler|POST|/api/chat/context-sessions|exact|true
++ web-chat|handler|POST|/api/chat/continuity|exact|true
 + web-chat|handler|POST|/api/chat/guest/session|exact|true
 + web-chat|handler|POST|/api/chat/guest|exact|true
 + web-chat|handler|POST|/api/chat/sessions|exact|true

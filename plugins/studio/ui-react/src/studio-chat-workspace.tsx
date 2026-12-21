@@ -22,6 +22,7 @@ import type {
 } from "./studio-chat-drafts";
 import { createChatClient } from "@brains/contracts/chat";
 import {
+  approvalResponseMessage,
   pendingApprovalCount,
   resolvedApprovalRequests,
 } from "./chat-workspace-model";
@@ -66,6 +67,9 @@ import { useChatViewport } from "./use-chat-viewport";
 import { useChatNavigationState } from "./use-chat-navigation-state";
 import { TypeSwitcher } from "./studio-type-navigation";
 import type { LibraryNavigation } from "./grouping-url-query";
+import { ChatDraftSync } from "./studio-chat-sync";
+import { ReplyContext } from "./studio-chat-result";
+import { BatchReview, reviewQueue } from "./studio-chat-batch";
 import { SessionRail } from "./studio-chat-rail";
 
 /** Studio's address for an entry, under its base path. */
@@ -151,6 +155,7 @@ export function StudioChatWorkspace(
     setError,
     submitPrompt,
     respondToApproval,
+    runStream,
     runSuggestedAction,
     hasActiveStream,
     stopActiveStream,
@@ -350,9 +355,14 @@ export function StudioChatWorkspace(
     if (!draft.startsWith(prompt)) setDraft(prompt + draft);
     focusComposer();
   };
+  const requests = reviewQueue(
+    visibleMessages,
+    resolvedApprovals,
+    stream?.approvals ?? [],
+  );
   const pendingCount =
-    (stream?.approvals.length ?? 0) +
-    pendingApprovalCount(visibleMessages, resolvedApprovals);
+    pendingApprovalCount(visibleMessages, resolvedApprovals) +
+    (stream?.approvals.length ?? 0);
   const needsApproval = pendingCount > 0;
   const decisionText = parseConfirmationResponse(reviewPrompt ?? "");
   const jumpToApproval = (): void => {
@@ -585,6 +595,16 @@ export function StudioChatWorkspace(
                         key={message.id}
                         message={message}
                         activity={activityByMessage.get(message.id)}
+                        context={
+                          <ReplyContext
+                            messages={visibleMessages}
+                            index={index}
+                            linked={
+                              chatSessions.currentSession?.contextHandoff
+                                ?.titleSeed
+                            }
+                          />
+                        }
                         menu={
                           props.sessionId &&
                           message.content.trim() &&
@@ -652,7 +672,10 @@ export function StudioChatWorkspace(
                       />
                     ))}
                     {sending && stream && (
-                      <ChatRunStatus events={stream.activity} />
+                      <ChatRunStatus
+                        events={stream.activity}
+                        writing={!!stream.text}
+                      />
                     )}
                     {interrupted && (
                       <StudioChatInterruption
@@ -753,6 +776,38 @@ export function StudioChatWorkspace(
                   }
                   above={
                     <>
+                      <ChatDraftSync
+                        key={draftKey}
+                        store={draftStore}
+                        draftKey={draftKey}
+                        session={props.sessionId}
+                        sync={chatClient.syncChat}
+                      />
+                      {pendingCount > 1 &&
+                        requests.length === pendingCount &&
+                        !sending &&
+                        props.sessionId && (
+                          <BatchReview
+                            key={JSON.stringify(requests)}
+                            items={requests}
+                            decide={(selected, approved) => {
+                              if (
+                                !props.sessionId ||
+                                !selected.length ||
+                                hasActiveStream()
+                              )
+                                return;
+                              const parts = selected.flatMap(
+                                (approval) =>
+                                  approvalResponseMessage(approval, approved)
+                                    .parts ?? [],
+                              );
+                              void runStream(props.sessionId, [
+                                { role: "assistant", parts },
+                              ]);
+                            }}
+                          />
+                        )}
                       {needsApproval && !sending && (
                         <button
                           type="button"

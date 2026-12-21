@@ -500,6 +500,7 @@ export interface ChatApiPaths {
   stream: string;
   actions: string;
   sessions: string;
+  continuity: string;
   sessionArchive: string;
   messages: string;
   uploads: string;
@@ -518,6 +519,7 @@ export function createChatApiPaths(
     stream: normalized,
     actions: `${normalized}/actions`,
     sessions: `${normalized}/sessions`,
+    continuity: `${normalized}/continuity`,
     sessionArchive: `${normalized}/sessions/archive`,
     messages: `${normalized}/messages`,
     uploads: `${normalized}/uploads`,
@@ -1230,6 +1232,44 @@ export type ChatContextHandoffResponse = z.output<
   typeof chatContextHandoffResponseSchema
 >;
 
+const draftText = z.string().max(32000);
+type DraftSchema = Strict<{ text: z.ZodString; revision: z.ZodString }>;
+export const chatContinuityRequestSchema: Strict<{
+  session: z.ZodNullable<z.ZodString>;
+  pin: z.ZodOptional<Strict<{ id: z.ZodString; pinned: z.ZodBoolean }>>;
+  read: z.ZodOptional<Strict<{ id: z.ZodString; at: z.ZodString }>>;
+  draft: z.ZodOptional<DraftSchema>;
+}> = z.strictObject({
+  session: chatIdSchema.nullable(),
+  pin: z.strictObject({ id: chatIdSchema, pinned: z.boolean() }).optional(),
+  read: z
+    .strictObject({
+      id: chatIdSchema,
+      at: z.string().datetime({ offset: true }),
+    })
+    .optional(),
+  draft: z
+    .strictObject({ text: draftText, revision: z.string().max(64) })
+    .optional(),
+});
+export const chatContinuitySchema: Strict<{
+  since: z.ZodNumber;
+  pins: z.ZodArray<z.ZodString>;
+  read: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>;
+  draft: DraftSchema;
+  conflict: z.ZodBoolean;
+}> = z.strictObject({
+  since: z.number(),
+  pins: z.array(chatIdSchema).max(500),
+  read: z.array(z.tuple([chatIdSchema, z.string()])).max(500),
+  draft: z.strictObject({ text: draftText, revision: z.string() }),
+  conflict: z.boolean(),
+});
+export type ChatContinuityRequest = z.output<
+  typeof chatContinuityRequestSchema
+>;
+export type ChatContinuity = z.output<typeof chatContinuitySchema>;
+
 export const branchChatSessionRequestSchema: Strict<{
   messageId: z.ZodString;
 }> = z.strictObject({ messageId: chatIdSchema });
@@ -1350,6 +1390,7 @@ export interface ChatClient {
     options?: { signal?: AbortSignal | undefined },
   ): Promise<Response>;
   listSessions(query?: ChatSessionListQuery): Promise<ChatSession[]>;
+  syncChat(input: ChatContinuityRequest): Promise<ChatContinuity>;
   getMessages(conversationId: string): Promise<ChatHistoryMessage[]>;
   getGuestHistory(
     conversationId: string,
@@ -1613,6 +1654,13 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
           body: JSON.stringify(body),
         },
       );
+    },
+    syncChat(input: ChatContinuityRequest): Promise<ChatContinuity> {
+      return requestJson("sync chat", paths.continuity, chatContinuitySchema, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(chatContinuityRequestSchema.parse(input)),
+      });
     },
     async branchSession(
       conversationId: string,

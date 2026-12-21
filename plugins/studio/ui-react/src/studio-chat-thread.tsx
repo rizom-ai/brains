@@ -15,6 +15,7 @@ import {
   type ChatActivityEvent,
 } from "./chat-workspace-model";
 import { ChatActivity } from "./studio-chat-activity";
+import { EntryPreview, SavedResult } from "./studio-chat-result";
 import { ChatPreview } from "./studio-chat-preview";
 import { StudioMarkdown, useStudioLinkNavigation } from "./studio-markdown";
 import { getStudioRouterBasePath } from "./studio-router";
@@ -100,6 +101,7 @@ export function ChatTurn(props: {
    */
   proposals?: ChatTurnProposals | undefined;
   resolvedApprovals?: ReadonlySet<ChatCard>;
+  context?: ReactNode;
   onRevise?: ((title: string) => void) | undefined;
 }): ReactElement {
   const sources = citedSources(props.message.cards);
@@ -226,6 +228,7 @@ export function ChatTurn(props: {
             {attachment.filename}
           </p>
         ))}
+        {props.context}
         {sources.length > 0 && (
           <Footnotes sources={sources} answer={split.prose} />
         )}
@@ -359,6 +362,7 @@ function MessageCard(props: {
       {card.state === "output-available" && card.completionSummary && (
         <p>{card.completionSummary}</p>
       )}
+      <SavedResult card={card} />
       {card.error !== undefined && <p role="alert">{card.error}</p>}
       {(card.preview !== undefined || card.input !== undefined) && (
         <details>
@@ -451,6 +455,15 @@ function Footnotes({
                     · {type}
                   </span>
                 )}
+                {source.entityType &&
+                  source.entityId &&
+                  !source.brain &&
+                  !source.address && (
+                    <EntryPreview
+                      type={source.entityType}
+                      id={source.entityId}
+                    />
+                  )}
                 {excerpt &&
                   excerpt.toLowerCase() !== label.toLowerCase() &&
                   !prose.includes(excerpt.toLowerCase()) && (
@@ -577,7 +590,7 @@ export function ApprovalCard(props: {
   preview?: string | undefined;
   onRevise?: ((title: string) => void) | undefined;
   disabled: boolean;
-  onDecision: (
+  onDecision?: (
     approval: StudioChatApproval,
     approved: boolean,
   ) => Promise<void>;
@@ -667,53 +680,55 @@ export function ApprovalCard(props: {
           </details>
         )
       )}
-      <div
-        className={chatClass(
-          "studio-chat-approval-actions",
-          chatLayout.actions,
-          chatLayout.reviewActions,
-        )}
-      >
-        <button
+      {props.onDecision && (
+        <div
           className={chatClass(
-            "studio-chat-approval-action",
-            chatLayout.button,
+            "studio-chat-approval-actions",
+            chatLayout.actions,
+            chatLayout.reviewActions,
           )}
-          type="button"
-          disabled={props.disabled}
-          onClick={() => void props.onDecision(props.approval, false)}
         >
-          {destructive ? "Keep" : "Decline"}
-        </button>
-        {props.onRevise && !destructive && (
           <button
-            type="button"
             className={chatClass(
               "studio-chat-approval-action",
               chatLayout.button,
             )}
+            type="button"
             disabled={props.disabled}
-            onClick={() => props.onRevise?.(title ?? toolName)}
+            onClick={() => void props.onDecision?.(props.approval, false)}
           >
-            Ask for changes
+            {destructive ? "Keep" : "Decline"}
           </button>
-        )}
-        <button
-          className={chatClass(
-            "studio-chat-approval-action",
-            chatLayout.button,
-            chatLayout.primaryButton,
-            chatLayout.confirmButton,
-            destructive && chatLayout.deleteButton,
+          {props.onRevise && !destructive && (
+            <button
+              type="button"
+              className={chatClass(
+                "studio-chat-approval-action",
+                chatLayout.button,
+              )}
+              disabled={props.disabled}
+              onClick={() => props.onRevise?.(title ?? toolName)}
+            >
+              Ask for changes
+            </button>
           )}
-          data-primary="true"
-          type="button"
-          disabled={props.disabled || (peer && !canReview)}
-          onClick={() => void props.onDecision(props.approval, true)}
-        >
-          {action}
-        </button>
-      </div>
+          <button
+            className={chatClass(
+              "studio-chat-approval-action",
+              chatLayout.button,
+              chatLayout.primaryButton,
+              chatLayout.confirmButton,
+              destructive && chatLayout.deleteButton,
+            )}
+            data-primary="true"
+            type="button"
+            disabled={props.disabled || (peer && !canReview)}
+            onClick={() => void props.onDecision?.(props.approval, true)}
+          >
+            {action}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

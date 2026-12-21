@@ -19,7 +19,8 @@ export interface ChatSessionControls {
 }
 
 export interface ChatSessionsInput {
-  chatClient: Pick<ChatClient, "listSessions" | "renameSession">;
+  chatClient: Pick<ChatClient, "listSessions" | "renameSession"> &
+    Partial<Pick<ChatClient, "syncChat">>;
   queryClient: QueryClient;
   sessionId: string | null;
   studioBasePath: string;
@@ -80,7 +81,7 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
     return (): void => window.clearTimeout(timer);
   }, [sessionSearch]);
 
-  const marks = useChatMarks(studioBasePath);
+  const marks = useChatMarks(studioBasePath, chatClient.syncChat);
   const { focus, offset, archived, query } = sessionView;
   // A focused list is paged after filtering. Stop reading at a full page,
   // or as soon as the user changes the query. The ordinary list stays one request.

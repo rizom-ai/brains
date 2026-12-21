@@ -24,6 +24,10 @@ export const chatLayout: Record<
   | "uploadPreview"
   | "uploadName"
   | "root"
+  | "contextNote"
+  | "batchList"
+  | "pick"
+  | "documentFrame"
   | "shell"
   | "frame"
   | "room"
@@ -731,9 +735,9 @@ export const chatLayout: Record<
   turn: {
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",
-    gap: { default: 8, "@media (max-width: 640px)": 4 },
+    gap: { default: 8, "@media (max-width: 640px)": 6 },
     padding: 0,
-    marginBottom: { default: 26, "@media (max-width: 640px)": 16 },
+    marginBottom: { default: 30, "@media (max-width: 640px)": 20 },
     minWidth: 0,
   },
   speaker: {
@@ -756,8 +760,13 @@ export const chatLayout: Record<
     backgroundColor: "transparent",
     borderWidth: 0,
     borderRadius: 8,
-    minWidth: 36,
-    minHeight: 28,
+    minWidth: { default: 36, "@media (pointer: coarse)": 44 },
+    minHeight: { default: 28, "@media (pointer: coarse)": 44 },
+    transitionProperty: {
+      default: "background-color, color",
+      "@media (prefers-reduced-motion: reduce)": "none",
+    },
+    transitionDuration: "140ms",
     cursor: "pointer",
     letterSpacing: 1,
     ":hover": {
@@ -772,6 +781,42 @@ export const chatLayout: Record<
     display: "grid",
     gap: 4,
     fontSize: 14,
+  },
+  contextNote: {
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    lineHeight: 1.6,
+    color: "var(--console-text-muted)",
+    borderInlineStartWidth: 2,
+    borderInlineStartStyle: "solid",
+    borderInlineStartColor: "var(--console-rule-strong)",
+    paddingInlineStart: 12,
+  },
+  batchList: {
+    display: "grid",
+    gap: 18,
+    maxHeight: "47dvh",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    paddingInlineEnd: 4,
+    gridTemplateColumns: "minmax(0,1fr)",
+  },
+  pick: {
+    display: "flex",
+    gap: 10,
+    alignItems: "center",
+    fontSize: 14,
+    fontWeight: 600,
+    paddingBlock: 10,
+    cursor: "pointer",
+    overflowWrap: "anywhere",
+    accentColor: "var(--console-accent)",
+  },
+  documentFrame: {
+    width: "100%",
+    height: "54dvh",
+    borderWidth: 0,
+    borderRadius: 8,
   },
   runBar: { accentColor: "var(--console-accent)", maxWidth: "40%", height: 8 },
   runStatus: {
@@ -789,9 +834,9 @@ export const chatLayout: Record<
     gap: 12,
     minWidth: 0,
     fontFamily: "var(--console-ui)",
-    fontSize: { default: 16, "@media (max-width: 640px)": 15 },
+    fontSize: 16,
     fontWeight: 400,
-    lineHeight: 1.65,
+    lineHeight: 1.62,
     color: "var(--console-text)",
     overflowWrap: "anywhere",
   },

@@ -1,5 +1,9 @@
-import { useEffect, useState } from "react";
-import type { ChatSession } from "@brains/contracts/chat";
+import { useEffect, useState, useRef, useCallback } from "react";
+import type {
+  ChatClient,
+  ChatContinuityRequest,
+  ChatSession,
+} from "@brains/contracts/chat";
 import { z } from "@brains/utils/zod";
 import { studioPrincipalId } from "./ui-utils";
 
@@ -28,7 +32,10 @@ export interface ChatMarks {
   togglePin: (id: string) => void;
   markRead: (session: ChatSession) => void;
 }
-export function useChatMarks(basePath: string): ChatMarks {
+export function useChatMarks(
+  basePath: string,
+  sync?: ChatClient["syncChat"],
+): ChatMarks {
   const principal = studioPrincipalId();
   const key = principal
     ? `studio.chat.marks:${JSON.stringify([basePath, principal])}`
@@ -42,6 +49,38 @@ export function useChatMarks(basePath: string): ChatMarks {
       /* Keep in-memory marks. */
     }
   }, [key, marks]);
+  const queue = useRef<ChatContinuityRequest[]>([]);
+  const busy = useRef(false);
+  const refresh = useCallback(
+    async (change?: ChatContinuityRequest): Promise<void> => {
+      if (!key || !sync) return;
+      if (change) queue.current.push(change);
+      if (busy.current) return;
+      busy.current = true;
+      try {
+        do {
+          const first = queue.current[0];
+          const { since, pins, read } = await sync(first ?? { session: null });
+          if (first) queue.current.shift();
+          if (!queue.current.length) setMarks({ since, pins, read });
+        } while (queue.current.length);
+      } catch {
+        /* Local marks remain usable. Retry pending changes on focus. */
+      } finally {
+        busy.current = false;
+      }
+    },
+    [key, sync],
+  );
+  useEffect(() => {
+    if (!key || !sync) return;
+    const loadRemote = (): void => {
+      void refresh();
+    };
+    loadRemote();
+    window.addEventListener("focus", loadRemote);
+    return (): void => window.removeEventListener("focus", loadRemote);
+  }, [key, sync, refresh]);
   const read = new Map(marks.read);
   return {
     pins: marks.pins,
@@ -53,6 +92,10 @@ export function useChatMarks(basePath: string): ChatMarks {
       );
     },
     togglePin: (id): void => {
+      void refresh({
+        session: null,
+        pin: { id, pinned: !marks.pins.includes(id) },
+      });
       setMarks((previous) => ({
         ...previous,
         pins: previous.pins.includes(id)
@@ -61,6 +104,10 @@ export function useChatMarks(basePath: string): ChatMarks {
       }));
     },
     markRead: (session): void => {
+      void refresh({
+        session: null,
+        read: { id: session.id, at: session.lastActiveAt },
+      });
       setMarks((previous) => {
         if (
           previous.read.some(

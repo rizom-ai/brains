@@ -814,12 +814,56 @@ describe("WebChatPlugin", () => {
     expect(await response.text()).toBe("Source context is unavailable");
   });
 
+  it("shares reading position, pins and draft text without overwriting another device's changes", async () => {
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/continuity", "POST");
+    if (!route) throw new Error("No continuity route");
+    const sync = async (body: object): Promise<Response> =>
+      route.handler(
+        new Request("http://brain/api/chat/continuity", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session: "web-a", ...body }),
+        }),
+      );
+    const at = "2026-09-19T00:00:00.000Z";
+    expect(
+      (
+        await sync({
+          pin: { id: "web-a", pinned: true },
+          read: { id: "web-a", at },
+          draft: { text: "Private", revision: "" },
+        })
+      ).status,
+    ).toBe(200);
+    const stale = await sync({ draft: { text: "Other", revision: "" } });
+    expect(await stale.json()).toMatchObject({
+      pins: ["web-a"],
+      read: [["web-a", at]],
+      conflict: true,
+      draft: { text: "Private" },
+    });
+    expect(await (await sync({ session: "web-b" })).json()).toMatchObject({
+      draft: { text: "" },
+    });
+    expect((await sync({ userId: "other" })).status).toBe(400);
+  });
+
   it("exposes chat page, AI SDK endpoint, and UI asset routes", async () => {
     const plugin = createWebChatPlugin();
     await harness.installPlugin(plugin);
 
-    const routes = plugin.getWebRoutes();
-
+    const registered = plugin.getWebRoutes();
+    expect(registered).toHaveLength(23);
+    expect(registered[3]).toMatchObject({
+      path: "/api/chat/continuity",
+      method: "POST",
+      public: true,
+    });
+    const routes = registered.filter(
+      (route) => route.path !== "/api/chat/continuity",
+    );
     expect(routes).toHaveLength(22);
     expect(routes[0]).toMatchObject({
       path: "/ask",

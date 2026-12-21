@@ -103,6 +103,7 @@ import {
 } from "./chat-page";
 import { handleJobStatusRequest as handleJobStatusRouteRequest } from "./job-handlers";
 import { handleMessagesRequest as handleMessagesRouteRequest } from "./message-handlers";
+import { syncChatState } from "./chat-continuity";
 import { createWebChatRoutes } from "./web-routes";
 import {
   handleArchiveSessionRequest as handleArchiveSessionRouteRequest,
@@ -416,6 +417,17 @@ class WebChatHost {
           this.handleRemoteAgentConfirmRequest(request),
         handleActionRequest: (request): Promise<Response> =>
           this.handleActionRequest(request),
+        handleContinuityRequest: async (request): Promise<Response> => {
+          const { principal, hasChatAccess } =
+            await this.resolveBrowserAccess(request);
+          if (!principal || !hasChatAccess)
+            return new Response("Forbidden", { status: 403 });
+          return syncChatState(
+            request,
+            this.runtime.classRuntimeState,
+            principal.userId,
+          );
+        },
         handleSessionsRequest: (request): Promise<Response> =>
           this.handleSessionsRequest(request),
         handleBranchSessionRequest: (request): Promise<Response> =>

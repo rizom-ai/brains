@@ -38,7 +38,9 @@ function activitySummary(events: readonly ChatActivityEvent[]): string {
 
 export function ChatRunStatus({
   events,
+  writing,
 }: {
+  writing: boolean;
   events: readonly ChatActivityEvent[];
 }): ReactElement {
   const [seconds, setSeconds] = useState(0);
@@ -66,7 +68,17 @@ export function ChatRunStatus({
         value={progress?.percentage}
       />
       <span>
-        {last ? "Working" : "Responding…"} ·{" "}
+        {last?.data.status === "tool-running" ||
+        last?.data.status === "processing"
+          ? `Working on ${activityName(last)}`
+          : writing
+            ? "Writing reply…"
+            : last
+              ? "Preparing reply…"
+              : seconds < 2
+                ? "Responding…"
+                : "Waiting for a response…"}{" "}
+        ·{" "}
         {seconds < 60
           ? `${seconds}s`
           : `${Math.floor(seconds / 60)}m ${seconds % 60}s`}

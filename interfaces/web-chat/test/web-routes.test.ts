@@ -17,6 +17,7 @@ describe("Web Chat public API routes", () => {
         handleRemoteAgentChatRequest: ok,
         handleRemoteAgentConfirmRequest: ok,
         handleActionRequest: ok,
+        handleContinuityRequest: ok,
         handleSessionsRequest: ok,
         handleBranchSessionRequest: ok,
         handleDeleteSessionRequest: ok,
