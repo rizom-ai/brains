@@ -17,5 +17,5 @@ maturity:
     tag: Production
   - part: several people, with a who-added-what record
     tag: Pilot
-checkedAt: 0.2.0-alpha.1131 # Canvas recovery creates no saved entry. The public overview does not change how Studio saves conversations. Agent card review: read-only fields keep their stored value on save.
+checkedAt: 0.2.0-alpha.1132 # Canvas recovery creates no saved entry. The public overview does not change how Studio saves conversations. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

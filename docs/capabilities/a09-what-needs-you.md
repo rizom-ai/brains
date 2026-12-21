@@ -11,5 +11,5 @@ packages:
 bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1131 # Canvas sync does not act on outstanding approvals. Agent card review: read-only fields keep their stored value on save.
+checkedAt: 0.2.0-alpha.1132 # Canvas sync does not act on outstanding approvals. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

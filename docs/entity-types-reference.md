@@ -912,11 +912,13 @@ Frontmatter the brain records about where the agent came from, read-only:
 
 Studio shows the read-only fields as facts, and `system_update` refuses a fields operation that sets one.
 
-Parsed body sections include:
+The body has three sections, which Studio edits as fields rather than as markdown text:
 
-- `about`: from the peer's card
-- `skills`: from the peer's card
-- `notes`: the owner's own
+- `about`: from the peer's card, read-only
+- `skills`: from the peer's card, read-only
+- `notes`: the owner's own, editable
+
+A Studio save keeps the stored `about` and `skills` and writes only `notes`.
 
 `did` is retired; `repoDid` and `brainDid` replace it.
 

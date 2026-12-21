@@ -125,6 +125,33 @@ export const agentFrontmatterSchema: AgentFrontmatterSchema = z.object({
 
 export type AgentFrontmatter = z.infer<typeof agentFrontmatterSchema>;
 
+export type AgentBodyFieldsSchema = z.ZodObject<{
+  about: z.ZodString;
+  skills: z.ZodArray<AgentSkillSchema>;
+  notes: z.ZodOptional<z.ZodString>;
+}>;
+
+/**
+ * Agent body fields schema — the sections of the markdown body, as an
+ * editor presents them beside the header. About and skills are the peer's
+ * card, marked as provenance like the card's header fields: read from it,
+ * refreshed from it, never set by a caller. Notes are the owner's own.
+ */
+export const agentBodyFieldsSchema: AgentBodyFieldsSchema = z.object({
+  about: z.string().meta({
+    description: "What the agent says about itself, from its card",
+    studioWidget: "provenance",
+  }),
+  skills: z.array(agentSkillSchema).meta({
+    description: "The skills the agent's card advertises",
+    studioWidget: "provenance",
+  }),
+  notes: z.string().optional().meta({
+    description: "The owner's own notes on the agent",
+    studioWidget: "text",
+  }),
+});
+
 export type AgentMetadataSchema = z.ZodObject<{
   name: z.ZodString;
   shownAs: z.ZodOptional<z.ZodString>;

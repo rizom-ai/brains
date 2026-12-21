@@ -55,10 +55,10 @@ const deleteEntityPayloadSchema = z.object({
 });
 
 /**
- * A save's header fields with those the brain owns as the stored record
- * holds them: the fields the schema declares that a caller may not set,
- * which the form shows read-only or leaves out. A value a save carries for
- * one is dropped.
+ * A save's fields, of the header or of the body, with those the brain owns
+ * as the stored record holds them: the fields the schema declares that a
+ * caller may not set, which the form shows read-only or leaves out. A value
+ * a save carries for one is dropped.
  */
 function withStoredBrainOwnedFields(
   schema: z.ZodObject<z.ZodRawShape>,
@@ -163,7 +163,15 @@ async function saveStudioEntity(
       schema.safeParse(header);
   if (!frontmatter.success)
     return frontmatterIssueResponse(frontmatter.error, domainFrontmatter);
-  const bodyValues = bodyFields?.schema.safeParse(bodyFrontmatter);
+  // The body fields the brain owns, such as a peer's card, keep what the
+  // stored file holds, as the header's do.
+  const bodyValues = bodyFields?.schema.safeParse(
+    withStoredBrainOwnedFields(
+      bodyFields.schema,
+      bodyFields.read(existing.content),
+      bodyFrontmatter,
+    ),
+  );
   if (bodyValues && !bodyValues.success)
     return frontmatterIssueResponse(bodyValues.error, domainFrontmatter);
 
