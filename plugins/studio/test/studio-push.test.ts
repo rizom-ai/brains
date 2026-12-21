@@ -70,6 +70,7 @@ interface PushHarness {
   enable(user: AuthPrincipal): Promise<void>;
   push: StudioPush;
   times: number[];
+  noticeTimes: number[];
   reads: string[];
   sent: string[];
   setResult(result: PushResult | Error): void;
@@ -102,6 +103,7 @@ function setup(): PushHarness {
   shell.getAuthRegistry().bindBackend(auth);
   const inbox = shell.getInboxRegistry();
   const times = [Date.now() - 10000];
+  const noticeTimes: number[] = [];
   const reads: string[] = [];
   inbox.registerSource("notices", {
     sourceId: "notices",
@@ -109,7 +111,13 @@ function setup(): PushHarness {
     act: async () => undefined,
     list: async () => {
       reads.push("notices");
-      return [];
+      return noticeTimes.map((time, index) => ({
+        id: `notice-${index}`,
+        receivedAt: new Date(time).toISOString(),
+        title: "private text",
+        actions: [{ id: "read", label: "Read" }],
+        urgency: "normal",
+      }));
     },
   });
   inbox.registerSource("alerts", {
@@ -180,6 +188,7 @@ function setup(): PushHarness {
     enable,
     push,
     times,
+    noticeTimes,
     reads,
     sent,
     setResult: (result: PushResult | Error): void => {
@@ -404,6 +413,38 @@ it("retries a refused, failed or unread Inbox delivery on its own, boundedly and
     expect(sent).toHaveLength(7);
   } finally {
     clock.mockRestore();
+    push.stop();
+  }
+}, 15_000);
+
+it("pushes a healthy source's change at once while a failing source waits for its own retry", async () => {
+  const { shell, admin, enable, create, noticeTimes, sent, reads, failSource } =
+    setup();
+  const runtime = await studioRuntime(shell);
+  const push = create(() => 2000);
+  try {
+    await enable(admin);
+    failSource(1);
+    push.listen({
+      listen: runtime.listen,
+      ready: (fn) => {
+        void fn();
+      },
+    });
+    await Bun.sleep(700);
+    // Alerts could not be read and waits two seconds for its retry.
+    expect(reads.filter((id) => id === "alerts")).toEqual(["alerts"]);
+    noticeTimes.push(Date.now());
+    await shell
+      .getMessageBus()
+      .deliverPeer(inboxChangedChannel.name, { sourceId: "notices" });
+    await Bun.sleep(700);
+    expect(sent).toEqual(["first:inbox"]);
+    expect(reads.filter((id) => id === "alerts")).toEqual(["alerts"]);
+    await Bun.sleep(1800);
+    expect(reads.filter((id) => id === "alerts")).toEqual(["alerts", "alerts"]);
+    expect(sent).toEqual(["first:inbox"]);
+  } finally {
     push.stop();
   }
 }, 15_000);

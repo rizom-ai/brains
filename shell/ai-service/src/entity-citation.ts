@@ -1,4 +1,5 @@
 import type { SourceCitation } from "@brains/contracts";
+import { httpUrlSchema } from "@brains/utils/http-url";
 import { z } from "@brains/utils/zod";
 
 /** Where the site shows an entity, read from its display config. */
@@ -75,15 +76,15 @@ export function publishedSourceUrl(
     : undefined;
 }
 
+/** The web page an entity records for itself. A value that is not an
+ * absolute http(s) address is no link, and the site's page is cited instead. */
 function recordedUrl(entity: CitableEntity): string | undefined {
   // An agent records its RPC endpoint, not a page. Cite the directory
   // profile only when this site publishes it, never the transport address.
   if (entity.entityType === "agent") return undefined;
-  return (
-    metadataString(entity.metadata, "url") ??
-    metadataString(entity.metadata, "permalink") ??
-    metadataString(entity.metadata, "canonicalUrl")
-  );
+  return ["url", "permalink", "canonicalUrl"]
+    .map((key) => metadataString(entity.metadata, key))
+    .find((value) => httpUrlSchema.safeParse(value).success);
 }
 
 /** An entity's name as its page carries it, as a section by its siglum. */
