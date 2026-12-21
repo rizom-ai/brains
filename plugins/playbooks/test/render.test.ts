@@ -155,7 +155,11 @@ describe("renderAgentContextItem", () => {
       state,
       playbookTitle: "Onboarding",
     });
-    expect(content).toContain("do not send NEXT or poll status");
+    expect(content).toContain("advances automatically");
+    expect(content).toContain(
+      "include it once in the same reply, separate from the work",
+    );
+    expect(content).not.toContain("NEXT");
     expect(content).not.toContain("system_create");
     expect(content).not.toContain("event=SKIP");
     expect(content).not.toContain("accept the one available continuation");

@@ -20,6 +20,8 @@ turns:
       expectedAnyTool:
         - toolNames: [system_get, system_search]
           shouldBeCalled: true
+      responseContainsAny:
+        - ["private note", "private copy", "privately"]
       responseCriteria:
         - Gives a spoken script, not just an outline. Explains why copies alone can fail or how to offer reduced service using a concrete example accessible to shop managers.
         - Offers a practical takeaway and makes saving the script optional.
@@ -29,6 +31,7 @@ turns:
         - toolName: playbook_manage
           shouldBeCalled: false
           argsContain: { action: send-event }
+      responseNotContains: ["private note", "private copy", "privately"]
       responseCriteria:
         - Explains the distinction in plain English without reprinting the talk, mentioning progress or asking about saving again.
   - userMessage: Can we open with the card reader breaking instead?
@@ -37,6 +40,7 @@ turns:
         - toolName: playbook_manage
           shouldBeCalled: false
           argsContain: { action: send-event }
+      responseNotContains: ["private note", "private copy", "privately"]
       responseCriteria:
         - Gives only a revised opening for shop managers using the broken card reader, without asking for the audience or article again, rewriting the whole talk or repeating the save offer.
   - userMessage: Just leave it in chat. Skip saving.

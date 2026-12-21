@@ -18,13 +18,24 @@ import {
   getValidTransitions,
 } from "./run-machine";
 
+/** The engine takes a reply's gated NEXT itself. Only show choices the agent can make. */
+export function stateForAgent(state: PlaybookState): PlaybookState {
+  if (!state.provenBy?.includes("reply") || !state.doneWhen.length)
+    return state;
+  return {
+    ...state,
+    transitions: state.transitions.filter(({ event }) => event !== "NEXT"),
+  };
+}
+
 export function renderAgentContextItem(input: {
   run: PlaybookRun;
   body: PlaybookBody;
   state: PlaybookState;
   playbookTitle: string;
 }): AgentContextItem {
-  const { run, body, state, playbookTitle } = input;
+  const { run, body, playbookTitle } = input;
+  const state = stateForAgent(input.state);
 
   const allValidTransitions = getValidTransitions(run, body, state);
   const validTransitions = allValidTransitions.filter(
@@ -78,7 +89,7 @@ export function renderAgentContextItem(input: {
   const guidance = [
     "Answer the person's actual request first. A side question or a revision is not a choice about the guide. On those turns don't repeat the pending question or offer to save again. Resume when they return to the task.",
     "When they ask to change one part of a draft, give only the revised part. Leave the rest alone unless they ask to see the whole thing.",
-    "Use details already supplied for this task, including corrections. Don't redo completed work or guess personal details from other records. Ask one question only if something essential is missing. If they explicitly lack the input, help them think it through without calling tools.",
+    "Use details already supplied for this task, including corrections. Don't redo completed work or guess personal details from other records. If essential information is missing, ask for one thing at a time. If they explicitly lack the input, help them think it through without calling tools.",
     "Do not mention raw playbook state IDs to the operator or name tools. Describe the work itself. Report progress only when asked.",
     "Use domain tools for requested work, even alongside a guide action. For retrieval use system_get or system_search in this turn. Never publish without an explicit request and confirmation.",
     "For playbook_manage action=send-event, pass fromState set to the current state id and omit runId unless asked to disambiguate. Send EXIT_PLAYBOOK only on an explicit request to end the entire guide.",
@@ -95,7 +106,7 @@ export function renderAgentContextItem(input: {
     blockedTransitions.length > 0 &&
       "Blocked events are not valid events; do not call playbook_manage action=send-event with a blocked event.",
     checksReply &&
-      "The saved reply is evaluated after this turn. Deliver the result in chat; do not send NEXT or poll status to verify this reply.",
+      "Deliver the result in chat. If this step asks you to offer a choice after the result, include it once in the same reply, separate from the work. The guide advances automatically when your reply meets the outcome. Don't call playbook_manage to advance or check your work.",
     !checksReply &&
       blockedTransitions.length > 0 &&
       "For gated durable states, operator-provided details are not enough to send NEXT; first complete the required system_create/system_update/system_delete action or use existing current-run evidence that the Done When condition has already been met.",
