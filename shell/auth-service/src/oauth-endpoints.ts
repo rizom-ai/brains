@@ -33,7 +33,7 @@ import {
   parseRequestBody,
   stringEntries,
 } from "./http-responses";
-import { htmlResponse } from "./http-responses";
+import { htmlResponse, redirectTargetSource } from "./http-responses";
 import { OAuthClientMaintenanceSupervisor } from "./oauth-client-maintenance-supervisor";
 import { renderAuthorizePage, unauthorizedHtmlResponse } from "./pages";
 import type { ValidAuthorizationRequest } from "./types";
@@ -209,7 +209,14 @@ export class OAuthEndpoints {
       session,
       validation.params,
     );
-    return htmlResponse(renderAuthorizePage(validation.params, approvalToken));
+    // The approval post redirects to the client, and Chrome checks that hop
+    // against form-action too.
+    const redirectSource = redirectTargetSource(validation.params.redirectUri);
+    return htmlResponse(
+      (nonce) => renderAuthorizePage(validation.params, approvalToken, nonce),
+      200,
+      { formActionSources: redirectSource ? [redirectSource] : [] },
+    );
   }
 
   async handleAuthorizeApproval(
