@@ -7,6 +7,7 @@ describe("@rizom/site-rizom-ai", () => {
     expect(site.layouts["default"]).toBeDefined();
     expect(site.routes.map((route) => route.id)).toEqual([
       "brain",
+      "method",
       "public-ask",
       "writing",
       "foundation",
@@ -28,6 +29,7 @@ describe("@rizom/site-rizom-ai", () => {
       "living-memory",
       "brain",
       "work",
+      "method",
       "foundation",
       "reading",
     ]);
