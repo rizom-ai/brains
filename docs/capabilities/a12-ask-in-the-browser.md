@@ -11,5 +11,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Production
-checkedAt: 0.2.0-alpha.1123 # Account review: Chat approval reminders still require explicit opt-in on the device.
+checkedAt: 0.2.0-alpha.1124
 ---

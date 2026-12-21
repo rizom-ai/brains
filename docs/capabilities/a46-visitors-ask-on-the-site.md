@@ -13,5 +13,5 @@ bundles: [chat, web]
 docs: [docs/studio]
 maturity: Shipped
 note: off by default
-checkedAt: 0.2.0-alpha.1123 # Account review: personal notification controls are not offered to public accounts.
+checkedAt: 0.2.0-alpha.1124
 ---
