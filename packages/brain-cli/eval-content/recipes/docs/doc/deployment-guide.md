@@ -433,7 +433,7 @@ Existing stateful targets are captured under `/opt/brain-state/backups/` before 
 
 With a content repository, the snapshot preserves exact Git refs plus staged, unstaged, untracked, and ignored state. Without one, it archives the local `brain-data` directory in `content.tar` and compares the archive with the original files. A missing configured checkout still stops deployment.
 
-The default retention is five verified snapshots per target. Snapshot files are private (`0600`) and completed directories use `0700`; `.incomplete` directories are never rollback points. These snapshots remain on the same server and therefore do not replace encrypted off-host disaster recovery. Restore is deliberately manual and requires separate approval.
+The default retention is the five most recent verified snapshots per target, by capture time. Snapshot files are private (`0600`) and completed directories use `0700`; `.incomplete` directories are never rollback points. A capture that fails or is interrupted removes its own `.incomplete` directory, and the next capture removes any left by a run that crashed. One capture runs on a server at a time; a second one stops with "another capture is running on this server". These snapshots remain on the same server and therefore do not replace encrypted off-host disaster recovery. Restore is deliberately manual and requires separate approval.
 
 The [offline recovery drill](/guides/self-hosting#rehearse-an-encrypted-local-restore) is for a stopped local instance with the standard layout. It does not read these rollback snapshots, cover deployed volumes or change the deployment gate.
 

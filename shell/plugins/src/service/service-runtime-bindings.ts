@@ -1,9 +1,9 @@
 import {
+  bodyFieldsOfAdapter,
   stableJson,
   type BaseEntity,
   type ReadOnlyEntityService,
 } from "@brains/entity-service";
-import { isPlainRecord } from "@brains/utils/predicates";
 import { z } from "@brains/utils/zod";
 import { getArrayElement, unwrapField } from "@brains/utils/zod-introspect";
 import { deriveConsoleSurfaces } from "../console-surfaces";
@@ -551,47 +551,7 @@ function storedBodyFieldsOf(
   context: ServicePluginContext,
   type: string,
 ): StoredBodyFields | undefined {
-  const adapter = context.entities.getAdapter(type);
-  const schema = adapter?.bodyFieldsSchema;
-  if (!adapter || !schema) return undefined;
-  // A type whose metadata does not hold them reads and writes them itself.
-  if (adapter.documentBodyFields)
-    return Object.freeze({ schema, ...adapter.documentBodyFields });
-  const keys = Object.keys(schema.shape);
-  const metadataOf = (document: string): Record<string, unknown> => {
-    const metadata = adapter.fromMarkdown(document).metadata;
-    return isPlainRecord(metadata) ? metadata : {};
-  };
-  return Object.freeze({
-    schema,
-    read: (document: string) => {
-      const metadata = metadataOf(document);
-      return Object.fromEntries(
-        keys.flatMap((key) =>
-          metadata[key] === undefined ? [] : [[key, metadata[key]]],
-        ),
-      );
-    },
-    write: (document: string, values: Record<string, unknown>) => {
-      const read = adapter.fromMarkdown(document);
-      const metadata = { ...metadataOf(document) };
-      for (const key of keys) {
-        if (values[key] === undefined) delete metadata[key];
-        else metadata[key] = values[key];
-      }
-      return adapter.toMarkdown({
-        id: type,
-        entityType: type,
-        contentHash: "",
-        visibility: "public",
-        created: "",
-        updated: "",
-        ...read,
-        content: read.content ?? "",
-        metadata,
-      });
-    },
-  });
+  return bodyFieldsOfAdapter(context.entities.getAdapter(type), type);
 }
 
 /** What every registered entity type looks like, read through the plugin's context. */

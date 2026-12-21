@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1777](https://github.com/rizom-ai/brains/pull/1777) [`4f2b27d`](https://github.com/rizom-ai/brains/commit/4f2b27de12ee90c7ace0ac7580d3c8d19d0f06c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain whose Matrix keys were stored before it encrypted them, as on releases from alpha.875 to alpha.888, works again. Its Matrix page and account lookup failed, its people got no "your brain" device, and its bot ran without encryption, because the brain refused every row that wasn't encrypted. matrix-server now reads such a row once and saves it back encrypted straight away. The shell's sealer gains `isSealed`, so the owner of stored data can find rows written before encryption. Opening a value that isn't sealed still fails.
+
+- [#1766](https://github.com/rizom-ai/brains/pull/1766) [`d233195`](https://github.com/rizom-ai/brains/commit/d23319576bc4e8ab420add5fdc2b91ae4a92088e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The pre-deploy snapshot now keeps the five most recent verified snapshots by capture time. Before, it sorted them by name, which starts with the target commit hash, so it could delete the newest snapshots and keep older ones. A capture that fails or is interrupted now removes its own `.incomplete` copy, and the next capture removes any copy left by a run that crashed. A second capture started on a server while one is running now stops with "another capture is running on this server".
+
+- [#1792](https://github.com/rizom-ai/brains/pull/1792) [`4e39f9d`](https://github.com/rizom-ai/brains/commit/4e39f9dadfc2c34692109613f9954759ac7353d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Select a passage in the Studio Chat canvas and ask for a rewrite. Review each change and apply only the ones you accept to the working draft. Saving the library entry remains a separate step.
+
+- [#1790](https://github.com/rizom-ai/brains/pull/1790) [`0a740b1`](https://github.com/rizom-ai/brains/commit/0a740b14fb70cdc63250a2a1ab050757c90c4c61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_update` now leaves the fields the brain owns as stored in every operation. A fields operation already refused one; an `edits`, `content`, `document` or `source` operation is now refused too when the text it would store changes a field a schema marks as provenance or hidden, in the frontmatter or in a body read as fields, such as an agent's about and skills. The refusal names the fields and nothing is written. An update that leaves them as stored, such as a rewrite of an agent's notes, is saved as before.
+
 ## 0.2.0-alpha.1132
 
 ### Patch Changes

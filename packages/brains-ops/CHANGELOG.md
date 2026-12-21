@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1766](https://github.com/rizom-ai/brains/pull/1766) [`d233195`](https://github.com/rizom-ai/brains/commit/d23319576bc4e8ab420add5fdc2b91ae4a92088e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The pre-deploy snapshot now keeps the five most recent verified snapshots by capture time. Before, it sorted them by name, which starts with the target commit hash, so it could delete the newest snapshots and keep older ones. A capture that fails or is interrupted now removes its own `.incomplete` copy, and the next capture removes any copy left by a run that crashed. A second capture started on a server while one is running now stops with "another capture is running on this server".
+
 ## 0.2.0-alpha.1132
 
 No changes in this release.

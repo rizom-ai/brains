@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1792](https://github.com/rizom-ai/brains/pull/1792) [`4e39f9d`](https://github.com/rizom-ai/brains/commit/4e39f9dadfc2c34692109613f9954759ac7353d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Select a passage in the Studio Chat canvas and ask for a rewrite. Review each change and apply only the ones you accept to the working draft. Saving the library entry remains a separate step.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1133
+  - @brains/document@0.2.0-alpha.1133
+  - @brains/operator-view-react@0.2.0-alpha.1133
+  - @brains/app-ui-react@0.2.0-alpha.1133
+  - @brains/brand-rizom@0.2.0-alpha.1133
+  - @brains/console-theme@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/installable@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+
 ## 0.2.0-alpha.1132
 
 ### Patch Changes

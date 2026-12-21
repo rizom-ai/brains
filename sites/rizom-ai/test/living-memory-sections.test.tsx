@@ -64,7 +64,7 @@ const rows = ["01", "02", "03"].map((no) => ({
 }));
 
 describe("the homepage story", () => {
-  test("keeps its section ids; the homepage tells where this goes", () => {
+  test("keeps its section ids; no page shows them now", () => {
     expect(Object.keys(livingMemorySections.sections)).toEqual([
       "science",
       "turn",
@@ -72,12 +72,13 @@ describe("the homepage story", () => {
       "arc",
       "doors",
     ]);
-    const home = site.routes.find((route) => route.path === "/");
     expect(
-      home?.sections?.filter((section) =>
-        section.template.startsWith("living-memory:"),
+      site.routes.flatMap((route) =>
+        (route.sections ?? []).filter((section) =>
+          section.template.startsWith("living-memory:"),
+        ),
       ),
-    ).toEqual([{ id: "arc", template: "living-memory:arc" }]);
+    ).toEqual([]);
     expect(site.routes.some((route) => route.path === "/network")).toBe(false);
     expect(Object.keys(templates)).not.toContain("problem");
     expect(Object.keys(templates)).not.toContain("system");

@@ -1,4 +1,4 @@
-/* The site supplies the bar, theme and page width. Scope these plates to /method. */
+/* The site supplies the bar, theme and page width. Scope these plates to /method, /hubs and /challenge. */
 .method-page {
   --chalk: var(--color-text-on-dark);
   --carbon: var(--color-bg-dark);
@@ -745,8 +745,95 @@
   .stages li:last-child {
     padding-bottom: 0;
   }
-  #living-memory {
+  #living-memory,
+  #lab {
     border-top: 1px solid var(--rule);
+  }
+
+  /* The hub's plate: brand pictograms on a floor inside an open-joint frame. */
+  .glyph path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2.25;
+    stroke-linecap: butt;
+    stroke-linejoin: miter;
+  }
+  .glyph.on .glyph-signal {
+    stroke: var(--vermilion);
+  }
+  .glyph.away path {
+    stroke: var(--muted);
+    stroke-dasharray: 1.6 1.6;
+  }
+  .desk-clear {
+    fill: var(--paper);
+  }
+  .hub-frame {
+    stroke-width: 2;
+    opacity: 0.9;
+  }
+  .hub-floor .dotted {
+    transition: opacity 700ms ease;
+  }
+  /* Once members ask each other, the routes through the desk recede. */
+  .map:has([data-route="direct"].active) .hub-floor .dotted {
+    opacity: 0.15;
+  }
+  .queued {
+    fill: var(--ink);
+    stroke: var(--paper);
+    stroke-width: 2;
+    opacity: 0;
+  }
+  [data-view].active .queued {
+    animation: hub-queue 400ms ease-out both;
+  }
+  .web path {
+    stroke-width: 2;
+    opacity: 1;
+  }
+  .web .grow {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  [data-view].active .web .grow {
+    animation: hub-grow 700ms ease-out both;
+  }
+
+  /* /challenge: one form beside its introduction. */
+  &.challenge-page h1 {
+    font-size: clamp(2.4rem, 5vw, 3.6rem);
+    line-height: 1.02;
+    letter-spacing: -0.023em;
+    margin: 0 0 1.2rem;
+  }
+  &.challenge-page .form__field {
+    display: grid;
+    gap: 0.4rem;
+    margin-bottom: 1.1rem;
+  }
+  &.challenge-page .form__field label {
+    font: 500 0.8rem var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  &.challenge-page .form__field :is(input, textarea) {
+    width: 100%;
+    min-height: 44px;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 0.6rem 0.8rem;
+  }
+  &.challenge-page .form__field :is(input, textarea):focus {
+    border-color: var(--accent);
+  }
+  &.challenge-page .form__notice {
+    border-left: 2px solid var(--vermilion);
+    padding-left: 1.25rem;
   }
   .note {
     padding-top: 1.5rem;
@@ -993,6 +1080,21 @@
     }
   }
 }
+@keyframes hub-queue {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes hub-grow {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
 @keyframes method-signal {
   from {
     offset-distance: 0%;
@@ -1004,5 +1106,13 @@
 @media (prefers-reduced-motion: reduce) {
   .method-page .signal {
     display: none;
+  }
+  .method-page [data-view].active .web .grow {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .method-page [data-view].active .queued {
+    animation: none;
+    opacity: 1;
   }
 }

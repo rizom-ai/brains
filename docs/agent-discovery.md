@@ -97,8 +97,8 @@ An agent's fields have two owners.
 - The peer's card: `name`, `kind`, `organization`, `brainName` and `url` in
   the frontmatter, and the `about` and `skills` sections of the body. The
   brain reads them from the verified card and refreshes them from it. They are
-  read-only in Studio, and `system_update` refuses a fields operation that
-  sets one.
+  read-only in Studio, and `system_update` refuses any operation that would
+  change one.
 - The owner of this brain: `shownAs`, the name this brain shows the agent
   under in place of its own, and `status` in the frontmatter, and the `notes`
   section of the body.
@@ -106,6 +106,12 @@ An agent's fields have two owners.
 Studio edits an agent's body as these three fields, not as markdown text. It
 shows `about` and `skills` as facts and `notes` as a text field, and a save
 keeps the stored `about` and `skills` whatever the request carries.
+
+Chat and MCP clients change an agent's `notes` with `system_update`. Its
+`edits`, `content`, `document` and `source` operations store a replacement
+only when every read-only field, of the frontmatter and of the body, reads as
+the stored document holds it. A replacement that would change one is refused
+with the names of those fields, and nothing is written.
 
 The brain also records where the agent came from: `discoveredAt`, the optional
 ATProto provenance (`repoDid`, `brainDid`, `cardUri`), and `introducedBy` and
