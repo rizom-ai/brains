@@ -1,5 +1,23 @@
 # @brains/studio
 
+## 0.2.0-alpha.1125
+
+### Patch Changes
+
+- [#1745](https://github.com/rizom-ai/brains/pull/1745) [`94ee058`](https://github.com/rizom-ai/brains/commit/94ee058231e92005ebaf20d9603afc57936f9e68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Your account to see your name, role and Brain alongside the settings available to you. Phones show a settings list with a way back from each screen. Larger screens keep it alongside the forms. Check notification status and theme at a glance, and find installation, Drive and AI tools under Apps & devices.
+
+- [#1744](https://github.com/rizom-ai/brains/pull/1744) [`6188cd5`](https://github.com/rizom-ai/brains/commit/6188cd52294372ad4808deffd07f5edb6a945f77) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio’s Site preview now loads protected styles, fonts and images. The embedded preview is script-free. Use Open preview to interact with the site.
+- Updated dependencies [[`6188cd5`](https://github.com/rizom-ai/brains/commit/6188cd52294372ad4808deffd07f5edb6a945f77)]:
+  - @brains/operator-view-react@0.2.0-alpha.1125
+  - @brains/sdk@0.2.0-alpha.1125
+  - @brains/app-ui-react@0.2.0-alpha.1125
+  - @brains/brand-rizom@0.2.0-alpha.1125
+  - @brains/console-theme@0.2.0-alpha.1125
+  - @brains/contracts@0.2.0-alpha.1125
+  - @brains/document@0.2.0-alpha.1125
+  - @brains/installable@0.2.0-alpha.1125
+  - @brains/utils@0.2.0-alpha.1125
+
 ## 0.2.0-alpha.1124
 
 ### Patch Changes
