@@ -17,5 +17,5 @@ maturity:
   - part: Obsidian and Neovim
     tag: Pilot
     note: installed by hand
-checkedAt: 0.2.0-alpha.1130 # Canvas drafts stay in Chat, outside the Ask panel. Public Ask navigation is separate from the signed-in Ask panel.
+checkedAt: 0.2.0-alpha.1131 # Canvas drafts stay in Chat, outside the Ask panel. Public Ask navigation is separate from the signed-in Ask panel. Agent card review: read-only fields keep their stored value on save.
 ---

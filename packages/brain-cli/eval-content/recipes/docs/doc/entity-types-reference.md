@@ -897,25 +897,34 @@ A `form` entity (`@brains/form`, in the `site` bundle) defines a public form on 
 
 Agent entities are saved peer-brain contacts in the local agent directory. They are created from A2A agent cards.
 
-Key frontmatter:
+Frontmatter from the peer's card, read-only and refreshed from the card:
 
 - `name`
 - `kind`: `person`, `team`, or `organization`
 - `organization`
 - `brainName`
 - `url`
+
+Frontmatter the owner of this brain sets:
+
+- `shownAs`: the name this brain shows the agent under, in place of its own name
+- `status`: `discovered`, `approved`, or `archived`
+
+Frontmatter the brain records about where the agent came from, read-only:
+
 - `repoDid`: the peer's ATProto repo DID
 - `brainDid`: the peer's ATProto brain DID
 - `cardUri`: the peer's ATProto brain card
-- `status`: `discovered`, `approved`, or `archived`
 - `discoveredAt`
 - `introducedBy`, `hops`: on an agent sighted through a connected peer's directory
 
+Studio shows the read-only fields as facts, and `system_update` refuses a fields operation that sets one.
+
 Parsed body sections include:
 
-- `about`
-- `skills`
-- `notes`
+- `about`: from the peer's card
+- `skills`: from the peer's card
+- `notes`: the owner's own
 
 `did` is retired; `repoDid` and `brainDid` replace it.
 
