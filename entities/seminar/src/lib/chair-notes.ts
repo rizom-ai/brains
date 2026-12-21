@@ -1,4 +1,4 @@
-import { parseMarkdownWithFrontmatter } from "@brains/sdk/internal/entity-runtime";
+import { recordFields, type EntityContentForm } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type { ChairNote } from "./chair";
 
@@ -10,19 +10,32 @@ export const CHAIR_NOTE_LIMIT = 3;
 
 const titled = z.object({ title: z.string().min(1) });
 
-/** A stored note as the chair reads it: its title and its body, without the header. */
-export function chairNoteOf(note: {
+/** A stored note, as the seminar reads it. */
+export interface StoredNote {
   id: string;
   content: string;
   metadata: Record<string, unknown>;
-}): ChairNote {
+}
+
+/**
+ * A note's title and its text, in the form its reads hand it back: a body
+ * is text whatever it opens with, a document is the text below its header.
+ */
+export function noteTitleAndText(
+  note: StoredNote,
+  form: EntityContentForm,
+): { title: string; text: string } {
   const title = titled.safeParse(note.metadata);
-  const { content } = parseMarkdownWithFrontmatter(
-    note.content,
-    z.record(z.string(), z.unknown()),
-  );
   return {
     title: title.success ? title.data.title : note.id,
-    text: content.trim(),
+    text: recordFields(note, form).body,
   };
+}
+
+/** A stored note as the chair reads it: its title and its text. */
+export function chairNoteOf(
+  note: StoredNote,
+  form: EntityContentForm,
+): ChairNote {
+  return noteTitleAndText(note, form);
 }

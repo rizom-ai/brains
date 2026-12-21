@@ -1,4 +1,7 @@
-import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import type {
+  BaseEntity,
+  EntityContentForm,
+} from "@brains/sdk/internal/entity-runtime";
 import {
   firstPartyJobHandler,
   type FirstPartyJobHandler,
@@ -13,10 +16,9 @@ import {
 } from "@brains/opportunity-pipeline";
 import type { Logger } from "@brains/utils/logger";
 import { getErrorMessage } from "@brains/utils/error";
-import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import { matchTheme, passThemes } from "./pass-themes";
-import { suggestionBasis } from "./suggestion-basis";
+import { opportunityBody, suggestionBasis } from "./suggestion-basis";
 
 /** The job that prepares a watch record's suggested call. */
 export const PREPARE_SUGGESTION_JOB = "prepare-suggestion";
@@ -42,6 +44,8 @@ export interface SuggestionJobDeps {
   readonly readStored: (id: string) => Promise<BaseEntity | null>;
   /** The opportunities in one status, as stored. */
   readonly listByStatus: (status: OpportunityStatus) => Promise<BaseEntity[]>;
+  /** What a read of an opportunity hands back in content: a body or a document. */
+  readonly readForm: () => EntityContentForm;
   /**
    * Write the record through the entity service as a service, refused as
    * "changed" when it is no longer the one read.
@@ -97,6 +101,8 @@ export type SuggestionJobInput = z.output<typeof jobInputSchema>;
 interface Read {
   readonly stored: BaseEntity;
   readonly metadata: OpportunityMetadata;
+  /** The form the record was read in. */
+  readonly form: EntityContentForm;
 }
 
 async function read(
@@ -106,7 +112,9 @@ async function read(
   const stored = await deps.readStored(id);
   if (!stored) return undefined;
   const metadata = opportunityMetadataSchema.safeParse(stored.metadata);
-  return metadata.success ? { stored, metadata: metadata.data } : undefined;
+  return metadata.success
+    ? { stored, metadata: metadata.data, form: deps.readForm() }
+    : undefined;
 }
 
 const line = (text: string): string => {
@@ -174,11 +182,8 @@ function suggestionPrompt(input: {
   themes: string;
   recent: string;
 }): string {
-  const { metadata, stored } = input.record;
-  const body = markdownBody(stored.content, { trim: true }).slice(
-    0,
-    BODY_CHARS,
-  );
+  const { metadata, stored, form } = input.record;
+  const body = opportunityBody(stored.content, form).slice(0, BODY_CHARS);
   const fields: [string, string | undefined][] = [
     ["Title", metadata.title],
     ["Kind", metadata.kind],
@@ -216,10 +221,10 @@ export async function prepareSuggestion(
   const record = await read(deps, opportunityId);
   if (!record) return { status: "gone" };
   if (record.metadata.status !== "watch") return { status: "not-watch" };
-  const basis = suggestionBasis({
-    content: record.stored.content,
-    metadata: record.metadata,
-  });
+  const basis = suggestionBasis(
+    { content: record.stored.content, metadata: record.metadata },
+    record.form,
+  );
   if (suggestionOf(record.metadata)?.suggestionBasis === basis)
     return { status: "current" };
 
@@ -251,10 +256,10 @@ export async function prepareSuggestion(
   const current = await read(deps, opportunityId);
   if (
     current?.metadata.status !== "watch" ||
-    suggestionBasis({
-      content: current.stored.content,
-      metadata: current.metadata,
-    }) !== basis
+    suggestionBasis(
+      { content: current.stored.content, metadata: current.metadata },
+      current.form,
+    ) !== basis
   ) {
     return { status: "discarded" };
   }

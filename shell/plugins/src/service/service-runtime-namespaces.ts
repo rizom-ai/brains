@@ -126,6 +126,8 @@ export interface ServiceCorpusReads {
   projectSemanticSpace(
     request: ProjectSemanticSpaceRequest,
   ): Promise<SemanticSpaceProjection>;
+  /** The content form of an ordinary read, independent of its opening text. */
+  getEntityReadForm: IEntityService["getEntityReadForm"];
 }
 
 export interface ServiceDataSourceOptions {

@@ -18,7 +18,10 @@ import type {
 /** What generating a site's content reads and asks, as the class did. */
 export interface SiteContentOperationsDeps {
   readonly logger: Logger;
-  readonly entities: Pick<ServiceEntityReads, "getEntity">;
+  readonly entities: Pick<
+    ServiceEntityReads,
+    "getEntity" | "getEntityReadForm"
+  >;
   readonly messaging: Pick<ServiceClassMessaging, "request">;
   readonly generateContent: ServiceRuntime["generateContent"];
 }
@@ -36,7 +39,12 @@ export class SiteContentOperations {
       id: "style-guide",
     });
     return styleGuide?.visibility === "public"
-      ? formatVoiceGuidance(styleGuideFromRecord(styleGuide))
+      ? formatVoiceGuidance(
+          styleGuideFromRecord(
+            styleGuide,
+            this.deps.entities.getEntityReadForm("style-guide"),
+          ),
+        )
       : "";
   }
 

@@ -8,7 +8,6 @@ import {
   type OpportunityKind,
   type OpportunityStatus,
 } from "@brains/opportunity-pipeline";
-import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import { capitalize } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
 import type { AgendaEntityService } from "./agenda-context";
@@ -48,6 +47,7 @@ import {
 } from "./agenda-records";
 import { sumAmounts } from "./amount";
 import { passThemes } from "./pass-themes";
+import { opportunityBody } from "./suggestion-basis";
 
 const REACH: readonly { status: OpportunityStatus; label: string }[] = [
   { status: "watch", label: "Watch" },
@@ -66,6 +66,13 @@ export function agendaLoaderOf(
   asked: z.output<typeof agendaQuerySchema>,
 ) => Promise<AgendaData> {
   type Scope = ReturnType<typeof permissionToVisibilityScope>;
+
+  /**
+   * What a read of an opportunity hands back in content. Asked once a
+   * record is shown, which only a brain holding the type does.
+   */
+  const readForm = (): ReturnType<AgendaEntityService["getEntityReadForm"]> =>
+    service.getEntityReadForm(OPPORTUNITY);
 
   /** A mail item's title, as email intake writes it; none when it is gone. */
   const mailTitle = async (
@@ -154,7 +161,8 @@ export function agendaLoaderOf(
         ];
       }),
     );
-    const body = markdownBody(record.content, { trim: true });
+    const form = readForm();
+    const body = opportunityBody(record.content, form);
     const tone: "warn" | "error" | undefined = date?.overdue
       ? "error"
       : date?.soon
@@ -177,7 +185,7 @@ export function agendaLoaderOf(
         : [{ label: "Deadline", value: "none written" }]),
       ...(metadata.url ? [{ label: "URL", value: metadata.url }] : []),
     ];
-    const { suggestion } = currentSuggestion(record);
+    const { suggestion } = currentSuggestion(record, form);
     const why = suggestion?.fit ?? body;
     return {
       id: record.id,
@@ -344,7 +352,7 @@ export function agendaLoaderOf(
         rows: await Promise.all(
           limited(decide, "decide").map(async (entry) => ({
             ...(await row(entry, types, visibilityScope)),
-            ...rowSuggestion(entry.record),
+            ...rowSuggestion(entry.record, readForm()),
           })),
         ),
         ...(watch[0] ? { walkStart: watch[0].id } : {}),

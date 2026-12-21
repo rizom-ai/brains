@@ -88,7 +88,10 @@ interface Fixture {
   monitor: () => StudioWorkspaceRegistration | undefined;
   notes: () => Promise<Array<{ content: string; visibility: string }>>;
   /** Publishes the site's authored Ask copy. */
-  askContent: (content: string) => Promise<void>;
+  askContent: (
+    metadata: Record<string, unknown>,
+    introduction: string,
+  ) => Promise<void>;
   /** The operator's operational health checks. */
   health: () => ReturnType<
     ReturnType<
@@ -146,7 +149,9 @@ async function setup(
       ).list(1000),
     health: () =>
       harness.getMockShell().getOperationalHealthRegistry().getChecks(),
-    askContent: async (content): Promise<void> => {
+    // As a declared Ask copy is read: its introduction is its content, its
+    // copy its metadata.
+    askContent: async (metadata, introduction): Promise<void> => {
       await harness
         .getMockShell()
         .getEntityService()
@@ -154,8 +159,8 @@ async function setup(
           entity: {
             id: "ask-content",
             entityType: "ask-content",
-            content,
-            metadata: {},
+            content: introduction,
+            metadata,
             visibility: "public",
           },
         });
@@ -1280,7 +1285,11 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
     });
     // The page's starter questions are not the site's subjects.
     await state.askContent(
-      "---\ntopics:\n  - A starter question\nrefusal: I only talk about my work.\n---\nI work on how institutions hold what they know.",
+      {
+        topics: ["A starter question"],
+        refusal: "I only talk about my work.",
+      },
+      "I work on how institutions hold what they know.",
     );
     const browser = state.browser();
     await browser.client.openGuestSession();

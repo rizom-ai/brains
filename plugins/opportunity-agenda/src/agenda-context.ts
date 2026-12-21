@@ -11,7 +11,7 @@ export type AgendaEntityService = Pick<
   ServiceClassEntityService,
   "getEntity" | "listEntities" | "countEntities" | "updateEntity"
 > &
-  Pick<ServiceEntityReads, "getEntityTypes">;
+  Pick<ServiceEntityReads, "getEntityTypes" | "getEntityReadForm">;
 
 /** What the agenda reaches. */
 export interface AgendaContext {
@@ -25,6 +25,8 @@ export function agendaContextOf(runtime: ServiceRuntime): AgendaContext {
     entityService: Object.freeze({
       ...classEntityServiceOf(runtime),
       getEntityTypes: () => runtime.entityReads.getEntityTypes(),
+      getEntityReadForm: (type: string) =>
+        runtime.entityReads.getEntityReadForm(type),
     } satisfies AgendaEntityService),
     studio: runtime.studio,
   });

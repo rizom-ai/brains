@@ -17,6 +17,7 @@ describe("fetchStyleGuide", () => {
   it("returns the default style guide when no entity exists", async () => {
     const requests: unknown[] = [];
     const guide = await fetchStyleGuide({
+      getEntityReadForm: () => "document",
       getEntity: (request) => {
         requests.push(request);
         return Promise.resolve(null);
@@ -31,6 +32,7 @@ describe("fetchStyleGuide", () => {
 
   it("parses the stored style-guide entity", async () => {
     const guide = await fetchStyleGuide({
+      getEntityReadForm: () => "document",
       getEntity: () =>
         Promise.resolve({ id: "style-guide", content: guideContent }),
     });
@@ -42,6 +44,7 @@ describe("fetchStyleGuide", () => {
 
   it("falls back to the default guide when the reader returns another entity", async () => {
     const guide = await fetchStyleGuide({
+      getEntityReadForm: () => "document",
       getEntity: () =>
         Promise.resolve({ id: "sunset-image", content: "not a style guide" }),
     });
@@ -53,6 +56,7 @@ describe("fetchStyleGuide", () => {
 describe("fetchVoiceGuidance", () => {
   it("formats the fetched guide's voice facet with the shared body", async () => {
     const guidance = await fetchVoiceGuidance({
+      getEntityReadForm: () => "document",
       getEntity: () =>
         Promise.resolve({ id: "style-guide", content: guideContent }),
     });
@@ -62,6 +66,7 @@ describe("fetchVoiceGuidance", () => {
 
   it("returns empty guidance for the default guide", async () => {
     const guidance = await fetchVoiceGuidance({
+      getEntityReadForm: () => "document",
       getEntity: () => Promise.resolve(null),
     });
 
@@ -72,7 +77,7 @@ describe("fetchVoiceGuidance", () => {
 describe("styleGuideFromRecord", () => {
   it("reads a record whose content carries the frontmatter", () => {
     expect(
-      styleGuideFromRecord({ content: guideContent, metadata: {} }),
+      styleGuideFromRecord({ content: guideContent, metadata: {} }, "document"),
     ).toEqual({
       name: "Test guide",
       voice: { summary: "Friendly" },
@@ -82,10 +87,13 @@ describe("styleGuideFromRecord", () => {
 
   it("reads a declared record, its frontmatter being its metadata", () => {
     expect(
-      styleGuideFromRecord({
-        content: "Write clearly.",
-        metadata: { name: "Test guide", voice: { summary: "Friendly" } },
-      }),
+      styleGuideFromRecord(
+        {
+          content: "Write clearly.",
+          metadata: { name: "Test guide", voice: { summary: "Friendly" } },
+        },
+        "body",
+      ),
     ).toEqual({
       name: "Test guide",
       voice: { summary: "Friendly" },
@@ -95,6 +103,7 @@ describe("styleGuideFromRecord", () => {
 
   it("is what fetchStyleGuide answers for a declared record", async () => {
     const guide = await fetchStyleGuide({
+      getEntityReadForm: () => "body",
       getEntity: () =>
         Promise.resolve({
           id: "style-guide",

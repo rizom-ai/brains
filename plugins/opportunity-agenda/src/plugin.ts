@@ -71,7 +71,7 @@ const everyOpportunity = internalFullScope(
 /** The records' reads, as stored, over the package's runtime. */
 function reads(
   runtime: ServiceRuntime,
-): Pick<SuggestionListenerDeps, "readStored" | "listByStatus"> {
+): Pick<SuggestionListenerDeps, "readStored" | "listByStatus" | "readForm"> {
   return {
     readStored: (id): Promise<BaseEntity | null> =>
       runtime.entityReads.getEntity({
@@ -88,6 +88,8 @@ function reads(
           limit: 500,
         },
       }),
+    readForm: () =>
+      runtime.entityReads.getEntityReadForm(OPPORTUNITY_ENTITY_TYPE),
   };
 }
 

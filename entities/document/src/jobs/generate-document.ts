@@ -273,9 +273,13 @@ async function attachDocumentToTarget(
   if (!target) {
     throw new Error(`Target entity not found: ${entityType}/${entityId}`);
   }
-  const { frontmatter } = parseMarkdown(target.content);
-  const listed: unknown =
-    frontmatter["documents"] ?? target.metadata["documents"];
+  // A document read carries the target's header; a body read's fields are
+  // its metadata alone, whatever its body opens with.
+  const header =
+    runtime.anyEntities.getEntityReadForm(entityType) === "document"
+      ? parseMarkdown(target.content).frontmatter
+      : {};
+  const listed: unknown = header["documents"] ?? target.metadata["documents"];
   const existingDocuments = Array.isArray(listed)
     ? listed.filter(isDocumentReference)
     : [];

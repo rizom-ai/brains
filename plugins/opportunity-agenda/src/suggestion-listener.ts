@@ -1,4 +1,7 @@
-import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import type {
+  BaseEntity,
+  EntityContentForm,
+} from "@brains/sdk/internal/entity-runtime";
 import {
   OPPORTUNITY_ENTITY_TYPE,
   opportunityMetadataSchema,
@@ -16,6 +19,8 @@ export interface SuggestionListenerDeps {
   readonly readStored: (id: string) => Promise<BaseEntity | null>;
   /** The opportunities in one status, as stored. */
   readonly listByStatus: (status: OpportunityStatus) => Promise<BaseEntity[]>;
+  /** What a read of an opportunity hands back in content: a body or a document. */
+  readonly readForm: () => EntityContentForm;
   /** Queue a suggestion for a watch record; one waits per record. */
   readonly enqueuePrepare: (id: string) => Promise<unknown>;
   /** Queue a theme for a passed record; one waits per record. */
@@ -36,15 +41,18 @@ type Work = "prepare" | "theme";
  * What a record asks for: a suggestion while it is watched and has none
  * prepared from what it says now, a theme once it is passed without one.
  */
-export function workFor(stored: BaseEntity): Work | undefined {
+export function workFor(
+  stored: BaseEntity,
+  form: EntityContentForm,
+): Work | undefined {
   const metadata = opportunityMetadataSchema.safeParse(stored.metadata);
   if (!metadata.success) return undefined;
   const { status, passedTheme } = metadata.data;
   if (status === "watch") {
-    const basis = suggestionBasis({
-      content: stored.content,
-      metadata: metadata.data,
-    });
+    const basis = suggestionBasis(
+      { content: stored.content, metadata: metadata.data },
+      form,
+    );
     return suggestionOf(metadata.data)?.suggestionBasis === basis
       ? undefined
       : "prepare";
@@ -71,9 +79,13 @@ export async function handleOpportunityChange(
   change: OpportunityChangeEvent,
 ): Promise<void> {
   if (change.entityType !== OPPORTUNITY_ENTITY_TYPE) return;
-  const stored = change.entity ?? (await deps.readStored(change.entityId));
-  if (!stored) return;
-  const work = workFor(stored);
+  // An event carries the record as written, which is its document; a read
+  // hands it back in its type's read form.
+  const work = change.entity
+    ? workFor(change.entity, "document")
+    : await deps
+        .readStored(change.entityId)
+        .then((stored) => stored && workFor(stored, deps.readForm()));
   if (work) await enqueue(deps, work, change.entityId);
 }
 
@@ -93,7 +105,7 @@ export async function queueSuggestionBackfill(
   const pending = (records: readonly BaseEntity[]): [Work, string][] =>
     records
       .flatMap((stored): [Work, string][] => {
-        const work = workFor(stored);
+        const work = workFor(stored, deps.readForm());
         return work ? [[work, stored.id]] : [];
       })
       .slice(0, BACKFILL_LIMIT);

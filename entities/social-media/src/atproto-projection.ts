@@ -9,7 +9,6 @@ import type {
   EntityDefinition,
   EntityOf,
 } from "@brains/sdk/entities";
-import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import type { socialPostMetadataSchema } from "./schemas/social-post";
 
 type SocialPostRecord = EntityOf<
@@ -27,7 +26,8 @@ export async function buildSocialPostAtprotoRecord({
     $type: "ai.rizom.brain.socialPost",
     title: metadata.title,
     platform: metadata.platform,
-    body: parseMarkdown(entity.content).content,
+    // An ordinary read: the content is the post's text, whatever it opens with.
+    body: entity.content,
     format: "text/markdown",
     status: metadata.status,
     ...(metadata.publishedAt && { publishedAt: metadata.publishedAt }),

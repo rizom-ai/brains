@@ -93,7 +93,8 @@ function turnDeps(
         query: question,
         options: { types: [NOTE_ENTITY_TYPE], limit: CHAIR_NOTE_LIMIT },
       });
-      return found.map(({ entity }) => chairNoteOf(entity));
+      const form = runtime.entityReads.getEntityReadForm(NOTE_ENTITY_TYPE);
+      return found.map(({ entity }) => chairNoteOf(entity, form));
     },
     // A turn goes out through the A2A interface, which owns the contract:
     // saved, approved peers only, one attempt, within the turn budget.

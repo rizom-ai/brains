@@ -454,7 +454,6 @@ export {
   formatStyleGuidance,
   formatVisualGuidance,
   formatVoiceGuidance,
-  recordBody,
   recordFields,
   storedDocumentParts,
   styleGuideFromRecord,

@@ -2,10 +2,7 @@ import { recordFields } from "@brains/contracts";
 import type { EntityMarkdownCodec } from "@brains/sdk/entities";
 import { storedFormCodec } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
-import {
-  generateMarkdown,
-  parseMarkdown,
-} from "@brains/utils/markdown-frontmatter";
+import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
 import { slugify } from "@brains/utils/string-utils";
 import {
   platformSchema,
@@ -152,16 +149,14 @@ export function socialPostDocument(post: {
 /**
  * A post as a site reads it, as the social post data source read it: its
  * record, its content the document it is stored as, its frontmatter and
- * its text. A declared post's content is its text and its frontmatter its
- * metadata; a stored document carries its frontmatter in its content.
+ * its text. It takes an ordinary read: its content is the post's text,
+ * whatever it opens with, and its frontmatter is its metadata.
  */
 export function socialPostWithData(entity: SocialPost): SocialPostWithData {
-  const { fields, body } = recordFields(entity);
-  const stored =
-    Object.keys(parseMarkdown(entity.content).frontmatter).length > 0;
+  const { fields, body } = recordFields(entity, "body");
   return socialPostWithDataSchema.parse({
     ...entity,
-    content: stored ? entity.content : socialPostDocument(entity),
+    content: socialPostDocument(entity),
     frontmatter: socialPostFrontmatterSchema.parse(fields),
     body,
   });

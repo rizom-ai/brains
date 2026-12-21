@@ -112,6 +112,7 @@ export function corpusReadsOf(
       request: ProjectSemanticSpaceRequest,
     ): Promise<SemanticSpaceProjection> =>
       entityService.projectSemanticSpace(request),
+    getEntityReadForm: (type: string) => entityService.getEntityReadForm(type),
   });
 }
 

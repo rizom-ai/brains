@@ -70,7 +70,10 @@ export async function loadAskContent(
       visibilityScope: "public",
     });
     if (entity?.visibility !== "public") return null;
-    const content = askContentFromRecord(entity);
+    const content = askContentFromRecord(
+      entity,
+      context.entityService.getEntityReadForm("ask-content"),
+    );
     return content.title || content.introduction || content.topics?.length
       ? content
       : null;

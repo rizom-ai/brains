@@ -8,6 +8,7 @@ import {
   findEntityByIdentifier,
   type BaseEntity,
   type ContentVisibility,
+  type EntityContentForm,
   type IEntityService,
   type SearchWithDistancesRequest,
   type AssetSource,
@@ -232,6 +233,8 @@ export interface AnyEntityReads {
     readonly entityType: string;
     readonly id: string;
   }): Promise<BaseEntity | null>;
+  /** What an ordinary read of the type hands back in content: a body or a document. */
+  getEntityReadForm(entityType: string): EntityContentForm;
   /** A record by its id, else its slug, else its title. */
   find(entityType: string, identifier: string): Promise<BaseEntity | null>;
 }
@@ -341,7 +344,11 @@ export interface EntityRuntimeAttachments {
 /** The reads an untyped view reads through. */
 export type AnyEntityService = Pick<
   IEntityService,
-  "getEntityTypes" | "listEntities" | "getEntity" | "getEntityRaw"
+  | "getEntityTypes"
+  | "listEntities"
+  | "getEntity"
+  | "getEntityRaw"
+  | "getEntityReadForm"
 >;
 
 /** Where an untyped view reads, and the scope it reads each type at. */
@@ -473,6 +480,7 @@ function unavailableAnyEntities(where: string): AnyEntityReads {
     listEntities: refuse,
     getEntity: refuse,
     find: refuse,
+    getEntityReadForm: refuse,
   });
 }
 
@@ -574,6 +582,8 @@ function scopedAnyEntities({
         { entityType, identifier },
         { visibilityScope: scope ? scope(entityType) : "public" },
       ),
+    getEntityReadForm: (entityType: string): EntityContentForm =>
+      service.getEntityReadForm(entityType),
   });
 }
 
