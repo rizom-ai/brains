@@ -61,7 +61,11 @@ async function searchHit(
           excerpted: true,
         };
   }
-  const body = markdownBody(entity.content);
+  // A type read as its body hands back text alone, whatever it opens with.
+  const body =
+    services.entityService.getEntityReadForm(entity.entityType) === "body"
+      ? entity.content
+      : markdownBody(entity.content);
   if (body.length <= excerptChars) return { ...hit, entity };
   const { content: _content, ...withoutContent } = entity;
   return {

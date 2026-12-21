@@ -489,12 +489,21 @@ function validateFieldUpdatePersistence(
 
   const adapter = entityRegistry.getAdapter(entity.entityType);
   let persistedMetadata: Record<string, unknown>;
+  // The probe validates the document the write frames, so a body is never
+  // read for a header; the entity keeps its content in the form it was read.
+  const document = asDocument(updated, form);
   try {
     // Persistence validates before serialization. A root property the schema
     // strips must not make this best-effort probe promise a successful write.
-    updated = entityRegistry.validateEntity(entity.entityType, updated);
+    const validated = entityRegistry.validateEntity(
+      entity.entityType,
+      document,
+    );
+    updated = { ...validated, content: updated.content };
     persistedMetadata = adapter.extractMetadata(updated);
   } catch {
+    // A document that does not validate promises nothing here: the probe
+    // has no answer, and the write itself refuses it with its reason.
     return undefined;
   }
 

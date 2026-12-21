@@ -31,10 +31,17 @@ interface EntryConversion {
 const plural = (count: number, one: string, many = `${one}s`): string =>
   `${count} ${count === 1 ? one : many}`;
 
-const named = (entity: BaseEntity): LinkableEntry => ({
+const named = (
+  services: SystemServices,
+  entity: BaseEntity,
+): LinkableEntry => ({
   type: entity.entityType,
   id: entity.id,
-  title: entityTitle(entity) ?? entity.id,
+  title:
+    entityTitle(
+      entity,
+      services.entityService.getEntityReadForm(entity.entityType),
+    ) ?? entity.id,
 });
 
 /** A page address without its trailing slash: `/posts/a/` is `/posts/a`. */
@@ -60,7 +67,7 @@ function markdownLinkResolver(
     const url = new URL(page);
     site ??= url.origin;
     const path = pagePath(url);
-    pages.set(path, [...(pages.get(path) ?? []), named(entity)]);
+    pages.set(path, [...(pages.get(path) ?? []), named(services, entity)]);
   }
   return (href) => {
     const address = /^([a-z][\w-]*):([^\s/#?]+)(?:#(.+))?$/i.exec(href);
@@ -69,7 +76,7 @@ function markdownLinkResolver(
       return {
         entries: all
           .filter((entity) => entity.entityType === type && entity.id === id)
-          .map(named),
+          .map((entity) => named(services, entity)),
         heading,
       };
     }
@@ -102,11 +109,12 @@ function readsBack(
             ...entity,
             content: headerlessDocument(content),
           });
+    // Validated as the document the write frames, never a body read for a header.
     services.entityRegistry.validateEntity(entity.entityType, {
       ...services.entityService.deserializeEntity(document, entity.entityType),
       ...entity.metadata,
       ...entity,
-      content,
+      content: document,
     });
     return true;
   } catch {
@@ -192,7 +200,10 @@ async function planConversion(
   ).flat();
   const byId = new Map<string, LinkableEntry[]>();
   for (const entity of all) {
-    byId.set(entity.id, [...(byId.get(entity.id) ?? []), named(entity)]);
+    byId.set(entity.id, [
+      ...(byId.get(entity.id) ?? []),
+      named(services, entity),
+    ]);
   }
   const resolve = markdownLinkResolver(services, all);
   return all

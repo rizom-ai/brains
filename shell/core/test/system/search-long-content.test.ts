@@ -130,6 +130,49 @@ describe("system_search on long content", () => {
     );
   });
 
+  // A declared type's read hands back its body alone: whatever the body
+  // opens with is text, never a header to cut from the excerpt.
+  it.each([
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ])(
+    "excerpts a long body that opens with %s from its opening",
+    async (_case, opening) => {
+      const services = createMockSystemServices();
+      const adapterOf = services.entityRegistry.getAdapter.bind(
+        services.entityRegistry,
+      );
+      Object.assign(services.entityRegistry, {
+        getAdapter: (type: string) =>
+          type === "doc"
+            ? { ...adapterOf(type), metadataFromFrontmatter: true }
+            : adapterOf(type),
+      });
+      services.addEntities([
+        { ...doc("opening", ""), content: `${opening}\n\n${interfaceDoc}` },
+      ]);
+      const tool = createSystemTools(services).find(
+        (candidate) => candidate.name === "system_search",
+      );
+      if (!tool) throw new Error("system_search not found");
+      const [result] = searchReplySchema.parse(
+        await tool.handler({ query: "zebra", scope: { kind: "all" } }, context),
+      ).data.results;
+
+      expect(result?.excerpted).toBe(true);
+      expect(result?.excerpt.startsWith(opening)).toBe(true);
+    },
+  );
+
   it("keeps a short entity's whole content", async () => {
     const body = "# Short\n\nA short doc about MCP tool modes.";
     const [result] = await search([doc("short", body)], "MCP tool modes");
