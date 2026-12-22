@@ -21,6 +21,10 @@ export const PUBLISHING_SCOPES: readonly string[] = [
   "profile",
   "w_member_social",
 ];
+/** Publishing as an organization: LinkedIn's Community Management API. */
+export const ORGANIZATION_PUBLISHING_SCOPES: readonly string[] = [
+  "w_organization_social",
+];
 const MAX_ERROR_LENGTH = 500;
 
 export interface LinkedInOAuthConfig {
