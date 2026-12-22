@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "bun:test";
 import { LinkedInClient } from "../../src/lib/linkedin-client";
 import type { LinkedinConfig } from "../../src/config";
+import type { LinkedInCredential } from "../../src/lib/linkedin-token";
 import type { PublishImageData, PublishMediaData } from "@brains/contracts";
 import { caughtError, createMockLogger } from "@brains/test-utils";
 import { expectDefined } from "@brains/utils/expect-defined";
@@ -493,7 +494,9 @@ describe("LinkedInClient", () => {
       );
       const client = new LinkedInClient({}, logger, {
         fetch,
-        token: async (): Promise<string> => tokens.shift() ?? "none",
+        token: async (): Promise<LinkedInCredential> => ({
+          accessToken: tokens.shift() ?? "none",
+        }),
       });
 
       await client.publish("One", {});
@@ -510,11 +513,51 @@ describe("LinkedInClient", () => {
       ]);
     });
 
+    it("posts a document as the connection's organization, its text escaped and its hashtags kept", async () => {
+      const { fetch, calls } = recordFetch((_call, index) =>
+        index === 0
+          ? Response.json({
+              value: {
+                uploadUrl: "https://api.linkedin.com/upload/doc-1",
+                document: "urn:li:document:doc-1",
+              },
+            })
+          : index === 1
+            ? empty()
+            : created("urn:li:share:9"),
+      );
+      const client = new LinkedInClient({}, logger, {
+        fetch,
+        token: async (): Promise<LinkedInCredential> => ({
+          accessToken: "page-token",
+          organizationId: "12345",
+        }),
+      });
+
+      await client.publish("Memory (yours) *stays* #commons", {}, undefined, [
+        {
+          type: "document",
+          data: TINY_PDF_BYTES,
+          mimeType: "application/pdf",
+          filename: "common-sense.pdf",
+        },
+      ]);
+
+      expect(calls).toHaveLength(3);
+      expect(parseRequestJson(expectDefined(calls[0]).init)).toEqual({
+        initializeUploadRequest: { owner: "urn:li:organization:12345" },
+      });
+      expect(parseRequestJson(expectDefined(calls[2]).init)).toMatchObject({
+        author: "urn:li:organization:12345",
+        commentary: "Memory \\(yours\\) \\*stays\\* #commons",
+      });
+    });
+
     it("fails a publish with the resolver's reason, before calling LinkedIn", async () => {
       const { fetch, calls } = recordFetch(() => userinfo());
       const client = new LinkedInClient({}, logger, {
         fetch,
-        token: async (): Promise<string> => {
+        token: async (): Promise<never> => {
           throw new Error("LinkedIn is not connected");
         },
       });

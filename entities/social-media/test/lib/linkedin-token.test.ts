@@ -24,7 +24,7 @@ function answering(answer: LinkedInPublishingToken | "unavailable"): {
   };
 }
 
-async function failure(token: () => Promise<string>): Promise<string> {
+async function failure(token: () => Promise<unknown>): Promise<string> {
   return token().then(
     () => "resolved",
     (error: unknown) => caughtError(error).message,
@@ -38,8 +38,24 @@ describe("the LinkedIn token at publish time", () => {
       accessToken: "member-token",
     });
 
-    expect(await linkedInConnectionToken(messaging)()).toBe("member-token");
+    expect(await linkedInConnectionToken(messaging)()).toEqual({
+      accessToken: "member-token",
+      organizationId: undefined,
+    });
     expect(messaging.asked).toEqual([linkedInPublishingTokenContract]);
+  });
+
+  it("carries the organization the connection posts as", async () => {
+    const messaging = answering({
+      status: "connected",
+      accessToken: "member-token",
+      organizationId: "12345",
+    });
+
+    expect(await linkedInConnectionToken(messaging)()).toEqual({
+      accessToken: "member-token",
+      organizationId: "12345",
+    });
   });
 
   it("refuses with how to connect when LinkedIn is not connected", async () => {

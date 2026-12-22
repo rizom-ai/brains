@@ -1,5 +1,6 @@
 export {
   LinkedInOAuthClient,
+  ORGANIZATION_PUBLISHING_SCOPES,
   PORTABILITY_SCOPES,
   PUBLISHING_SCOPES,
   createOAuthStates,

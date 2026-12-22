@@ -12,6 +12,13 @@ export interface TokenMessaging {
   ): Promise<BusResult<LinkedInPublishingToken>>;
 }
 
+/** What one publish goes out with: the token, and the organization it posts as. */
+export interface LinkedInCredential {
+  accessToken: string;
+  /** Without it, the post is the member's own. */
+  organizationId?: string | undefined;
+}
+
 const WHERE = "in Studio, under Publish → LinkedIn";
 
 /**
@@ -21,8 +28,8 @@ const WHERE = "in Studio, under Publish → LinkedIn";
  */
 export function linkedInConnectionToken(
   messaging: TokenMessaging,
-): () => Promise<string> {
-  return async (): Promise<string> => {
+): () => Promise<LinkedInCredential> {
+  return async (): Promise<LinkedInCredential> => {
     const asked = await messaging.request(linkedInPublishingTokenContract, {});
     if (asked.status === "unavailable") {
       throw new Error(
@@ -33,7 +40,10 @@ export function linkedInConnectionToken(
       throw new Error("LinkedIn connection could not be read");
     }
     const answer = asked.data;
-    if (answer.status === "connected") return answer.accessToken;
+    if (answer.status === "connected") {
+      const { accessToken, organizationId } = answer;
+      return { accessToken, organizationId };
+    }
     if (answer.status === "expired") {
       throw new Error(`LinkedIn connection expired: reconnect ${WHERE}`);
     }
