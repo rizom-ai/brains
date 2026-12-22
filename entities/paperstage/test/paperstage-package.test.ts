@@ -11,7 +11,11 @@ import {
   isDeclaredEntityType,
   type DeclaredEntityTypePlugin,
 } from "@brains/plugins/test";
-import { createSilentLogger } from "@brains/test-utils";
+import {
+  BODY_OPENING_BLOCK_CASES,
+  createMockProgressReporter,
+  createSilentLogger,
+} from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import paperstagePackage, {
   paperstagePiecePackage,
@@ -805,4 +809,54 @@ describe("what a deleted paperstage leaves behind", () => {
       registry.getEntityTypeConfig("paperstage-piece").deletedHistory,
     ).toBe("purged");
   });
+});
+
+// The model is asked for a title, a description and the outline, never for
+// frontmatter: whatever the outline opens with is the paperstage's text.
+describe("a written outline that opens with ---", () => {
+  it.each(BODY_OPENING_BLOCK_CASES)(
+    "keeps an outline that opens with %s as the paperstage's text",
+    async (_name, opening) => {
+      const outline = `${opening}\n\n## A screen\n\nSaid on stage.`;
+      const harness = await installed();
+      harness.getMockShell().generateContent = async (): Promise<unknown> => ({
+        title: "Tides",
+        description: "A talk about tides.",
+        content: outline,
+      });
+      const handler = harness
+        .getMockShell()
+        .getJobQueueService()
+        .getHandler("paperstage:generation");
+      if (!handler) throw new Error("No paperstage generation");
+
+      const result = await handler.process(
+        handler.validateAndParse({
+          authority: {
+            actor: { kind: "service", serviceId: "paperstage" },
+            permissionCeiling: "public",
+          },
+          input: { prompt: "A talk about tides" },
+          byPackage: true,
+        }),
+        "job-paperstage",
+        createMockProgressReporter(),
+        new AbortController().signal,
+      );
+
+      expect(result).toMatchObject({ success: true, entityId: "tides" });
+      const paperstage = await harness.getEntityService().getEntity({
+        entityType: "paperstage",
+        id: "tides",
+        visibilityScope: "restricted",
+      });
+      expect(paperstage?.content.trim()).toBe(outline.trim());
+      expect(paperstage?.metadata).toMatchObject({
+        title: "Tides",
+        status: "draft",
+        description: "A talk about tides.",
+      });
+      expect(paperstage?.metadata).not.toHaveProperty("key");
+    },
+  );
 });
