@@ -2,6 +2,7 @@ import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import type { DirectorySyncContext } from "../src/lib/sync-context";
 import { syncContextOn } from "./sync-runtime";
 import { describe, expect, it, mock } from "bun:test";
+import { z } from "@brains/utils/zod";
 import {
   createServicePluginContext,
   type StudioWorkspaceActor,
@@ -16,6 +17,10 @@ import {
 } from "../src/types";
 import { DirectorySyncOperationStatusService } from "../src/lib/directory-sync-operation-status";
 import { DirectorySyncWorkspaceProvider } from "../src/lib/studio-workspace";
+import {
+  GIT_CONNECT_REFUSED_AT_SYNC,
+  GIT_NOT_CONNECTED_YET,
+} from "../src/lib/git-connect-refusal";
 import { createMockDirectorySync, createMockGitSync } from "./fixtures";
 
 const publicActor: StudioWorkspaceActor = {
@@ -308,6 +313,87 @@ describe("directory-sync Studio workspace", () => {
       expect(serialized).not.toContain('"title":"note/20.md"');
     });
   }
+
+  // The first connection could not reach the repository; every sync tries
+  // again. Studio says so as the state, not only through a failed sync.
+  it("shows a repository not reached yet as not connected yet", async () => {
+    const { context, getRegistration } = await createProviderContext();
+    const operationStatus = new DirectorySyncOperationStatusService(
+      context.runtimeState,
+      context.jobs,
+      context.logger,
+      "/tmp/brain-data",
+    );
+    await operationStatus.initialize();
+    const failed = await operationStatus.startRun("periodic", "pulling");
+    if (!failed) throw new Error("Expected a tracked run");
+    await operationStatus.failRun(
+      failed,
+      `${GIT_NOT_CONNECTED_YET} fatal: repository not found`,
+    );
+    const git = createMockGitSync({
+      getStatus: async () => ({
+        isRepo: true,
+        connected: false,
+        hasChanges: false,
+        branch: "main",
+        ahead: 0,
+        behind: 0,
+        files: [],
+      }),
+    });
+    const provider = new DirectorySyncWorkspaceProvider({
+      context,
+      config: directorySyncConfigSchema.parse({ initialSync: false }),
+      operationStatus,
+      getDirectorySync: (): IDirectorySync => createMockDirectorySync(),
+      getGitSync: (): IGitSync => git,
+    });
+    await provider.registerStudioWorkspace();
+    const registration = getRegistration();
+    if (!registration) throw new Error("Missing sync workspace");
+
+    const snapshot = await provider.getSnapshot();
+    expect(snapshot).toMatchObject({
+      health: "not-connected",
+      git: { connected: false },
+    });
+    // A clean checkout that never reached its repository is not in order:
+    // the sync that failed to reach it keeps its reason.
+    expect(snapshot.issues.map(({ kind }) => kind)).toEqual(["git"]);
+    const rendered = JSON.stringify(
+      await registration.dataProvider(adminActor),
+    );
+    expect(rendered).toContain('"label":"State","value":"Not connected yet"');
+    expect(rendered).toContain('"id":"sync-not-connected"');
+    expect(rendered).toContain(GIT_NOT_CONNECTED_YET);
+
+    // Reached and refused, the notice says so in the refusal's own words,
+    // once: the standing issue is that notice.
+    await operationStatus.recordIssue({
+      kind: "connection",
+      message: GIT_CONNECT_REFUSED_AT_SYNC,
+    });
+    const refusedView = z
+      .object({
+        view: z.object({
+          blocks: z.array(z.looseObject({ id: z.string() })),
+        }),
+      })
+      .parse(await registration.dataProvider(adminActor));
+    const refused = JSON.stringify(refusedView);
+    expect(refused).toContain('"label":"State","value":"Not connected yet"');
+    expect(refused.split(GIT_CONNECT_REFUSED_AT_SYNC)).toHaveLength(2);
+    expect(
+      refusedView.view.blocks.find(({ id }) => id === "sync-not-connected"),
+    ).toMatchObject({
+      title: "Repository connection refused",
+      text: GIT_CONNECT_REFUSED_AT_SYNC,
+    });
+    expect(
+      refusedView.view.blocks.some(({ id }) => id === "sync-issues-connection"),
+    ).toBe(false);
+  });
 
   it("routes Sync now through the shared queued request and enforces admin permission", async () => {
     const { context, getRegistration, enqueue } = await createProviderContext();

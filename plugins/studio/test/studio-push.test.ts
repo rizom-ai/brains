@@ -65,7 +65,10 @@ interface PushHarness {
     get(key: string): Promise<string | null>;
     setIfNotExists(key: string, value: string): Promise<boolean>;
   };
-  create(retryDelay?: (failures: number) => number | undefined): StudioPush;
+  create(
+    retryDelay?: (failures: number) => number | undefined,
+    now?: () => number,
+  ): StudioPush;
   handle(user: AuthPrincipal, data: unknown): Promise<Response>;
   enable(user: AuthPrincipal): Promise<void>;
   push: StudioPush;
@@ -152,6 +155,7 @@ function setup(): PushHarness {
   };
   const create = (
     retryDelay?: (failures: number) => number | undefined,
+    now?: () => number,
   ): StudioPush =>
     new StudioPush(
       runtime,
@@ -163,6 +167,7 @@ function setup(): PushHarness {
         return outcome;
       },
       retryDelay,
+      now,
     );
   const push = create();
   const handle = (user: AuthPrincipal, data: unknown): Promise<Response> =>
@@ -467,6 +472,99 @@ it("respects revocation and role changes and drops expired subscriptions", async
   expect(sent).toEqual(["first:approval"]);
 });
 
+// A refusal other than 404 or 410 may be the request's fault as much as the
+// subscription's (Apple answers a bad VAPID token with 403), so one never
+// drops a browser; a push service that keeps refusing for a day does.
+it("drops a subscription its push service keeps refusing, never for a transient failure", async () => {
+  const { admin, enable, create, sent, setResult } = setup();
+  const hour = 60 * 60_000;
+  let clock = Date.now();
+  const push = create(undefined, () => clock);
+  const approve = async (result: PushResult, after: number): Promise<void> => {
+    clock += after;
+    setResult(result);
+    await push.approval(admin.userId);
+  };
+  await enable(admin);
+
+  for (const _ of Array.from({ length: 6 })) await approve("retry", 24 * hour);
+  // Refused all day long, a single burst is not yet a day of refusals.
+  for (const _ of Array.from({ length: 8 })) await approve("refused", hour / 8);
+  await approve("accepted", hour);
+  // Accepted in between: counting starts again.
+  for (const _ of Array.from({ length: 4 }))
+    await approve("refused", 12 * hour);
+  await approve("retry", hour);
+  expect(sent).toHaveLength(20);
+  await approve("refused", hour);
+  expect(sent).toHaveLength(21);
+
+  await approve("accepted", hour);
+  expect(sent).toHaveLength(21);
+});
+
+// The browser registration record exactly as a release before refusal
+// counts parses it, so a rollback reads what this version wrote.
+const previousDeviceSchema = z.strictObject({
+  id: z.string(),
+  userId: z.string(),
+  deviceId: z.string(),
+  subscription: pushSubscriptionSchema,
+  inbox: z.boolean(),
+  approvals: z.boolean(),
+  since: z.number(),
+  cursors: z.record(z.string(), z.number()),
+  inboxSentAt: z.number().optional(),
+  recent: z
+    .array(z.tuple([z.string(), z.string()]))
+    .max(128)
+    .optional(),
+});
+
+it("keeps refusal counts outside the registration record, across restarts, until the subscription goes", async () => {
+  const { shell, admin, trusted, enable, create, sent, setResult, store } =
+    setup();
+  const sealer = shell.getSealing().forPurpose("studio-push");
+  if (!sealer) throw new Error("Expected a deployment key");
+  const open = async (key: string): Promise<unknown> => {
+    const stored = await store.get(key);
+    return stored === null ? null : JSON.parse(sealer.open(stored, key));
+  };
+  const hour = 60 * 60_000;
+  let clock = Date.now();
+  const restart = (): StudioPush => create(undefined, () => clock);
+  const refuse = async (push: StudioPush): Promise<void> => {
+    clock += 12 * hour;
+    setResult("refused");
+    await push.approval(admin.userId);
+  };
+  await enable(admin);
+  await enable(trusted);
+
+  const first = restart();
+  for (const _ of Array.from({ length: 4 })) await refuse(first);
+  // Each refusal rewrote nothing an earlier release cannot read.
+  expect(
+    z.array(previousDeviceSchema).safeParse(await open("browsers")).success,
+  ).toBe(true);
+  expect(JSON.stringify(await open("browsers"))).not.toContain("refus");
+
+  // The count persists: the fifth refusal after a restart drops the browser.
+  await refuse(restart());
+  expect(sent).toHaveLength(5);
+  const after = restart();
+  await refuse(after);
+  expect(sent).toHaveLength(5);
+  // Its count went with it; the other browser's registration stays.
+  expect(await open("refusals")).toEqual({});
+  expect(
+    z
+      .array(previousDeviceSchema)
+      .parse(await open("browsers"))
+      .map(({ userId }) => userId),
+  ).toEqual([trusted.userId]);
+});
+
 it("rejects untrusted destinations and malformed subscription keys", async () => {
   const { handle, admin } = setup();
   for (const endpoint of [
@@ -513,6 +611,37 @@ it("encrypts a generic category, signs the request, refuses redirects and retire
     expect(headers.get("Authorization")).toStartWith("vapid ");
     expect(headers.get("TTL")).toBe("120");
     expect(await new Response(options?.body).text()).not.toContain("inbox");
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
+// RFC 8030: 404 and 410 say the subscription is gone. Other 4xx refuse this
+// request; 408, 429 and 5xx ask for a later try.
+it("tells a gone subscription, a refused request and a transient failure apart", async () => {
+  const outcomes = new Map<number, PushResult>([
+    [201, "accepted"],
+    [404, "expired"],
+    [410, "expired"],
+    [400, "refused"],
+    [401, "refused"],
+    [403, "refused"],
+    [413, "refused"],
+    [408, "retry"],
+    [429, "retry"],
+    [500, "retry"],
+    [503, "retry"],
+  ]);
+  const fetch = spyOn(globalThis, "fetch");
+  try {
+    const keys = { ...generateVAPIDKeys(), subject: origin };
+    for (const [code, expected] of outcomes) {
+      fetch.mockResolvedValue(new Response(null, { status: code }));
+      expect([
+        code,
+        await deliverPush(subscription("test"), "inbox", keys),
+      ]).toEqual([code, expected]);
+    }
   } finally {
     fetch.mockRestore();
   }

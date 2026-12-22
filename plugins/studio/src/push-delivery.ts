@@ -47,7 +47,15 @@ export const pushSubscriptionSchema: z.ZodType<StudioPushSubscription> =
   });
 
 export type PushKind = "inbox" | "approval";
-export type PushResult = "accepted" | "expired" | "retry";
+/**
+ * How the push service answered (RFC 8030): `expired` for a subscription it
+ * no longer has (404, 410); `refused` for another 4xx, which may be this
+ * request's fault as much as the subscription's; `retry` for a transient
+ * failure (408, 429, 5xx).
+ */
+export type PushResult = "accepted" | "expired" | "refused" | "retry";
+
+const transientStatuses: ReadonlySet<number> = new Set([408, 425, 429]);
 
 /** Only the encrypted destination category goes to the browser. No title,
  * identity, URL, conversation, action, or approval credential leaves Studio. */
@@ -68,6 +76,11 @@ export async function deliverPush(
     signal: AbortSignal.timeout(8_000),
   });
   await response.body?.cancel();
+  if (response.ok) return "accepted";
   if (response.status === 404 || response.status === 410) return "expired";
-  return response.ok ? "accepted" : "retry";
+  return response.status >= 400 &&
+    response.status < 500 &&
+    !transientStatuses.has(response.status)
+    ? "refused"
+    : "retry";
 }
