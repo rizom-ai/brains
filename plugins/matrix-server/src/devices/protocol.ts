@@ -33,15 +33,18 @@ const openDevice: z.ZodType<OpenDevice> = z.object({
  * - `busy`: another process has its store, as during a deploy.
  * - `elsewhere`: another app holds the account's keys.
  * - `unusable`, `signed-out`: the person needs a new device.
+ * - `held-back`: the crypto library failed on their data, which ends the
+ *   process for everyone. They wait, longer each time it happens.
  */
 export type OpenedStatus =
-  "running" | "busy" | "elsewhere" | "unusable" | "signed-out";
+  "running" | "busy" | "elsewhere" | "unusable" | "signed-out" | "held-back";
 const openedStatus: z.ZodType<OpenedStatus> = z.enum([
   "running",
   "busy",
   "elsewhere",
   "unusable",
   "signed-out",
+  "held-back",
 ]);
 
 /** A new device of the person's, waiting for them to compare emoji. */
@@ -167,7 +170,7 @@ export const deviceCalls: DeviceCalls = {
   open: {
     input: openDevice,
     output: z.object({ status: openedStatus }),
-    // A first start may take in every room key of the account's backup.
+    // A first start sets the account's keys up, over a dozen requests.
     limitMs: 120_000,
   },
   close: {

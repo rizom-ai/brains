@@ -6,7 +6,8 @@ import {
 } from "@matrix-org/matrix-sdk-crypto-wasm";
 import { z } from "@brains/utils/zod";
 import type { CryptoMachine } from "./crypto-machine";
-import type { HomeserverApi } from "./homeserver-api";
+import { HomeserverError, type HomeserverApi } from "./homeserver-api";
+import { JsonReader } from "./json-reader";
 import { SecretStorage, type AccountData } from "./secret-storage";
 
 const SECRETS = {
@@ -43,16 +44,21 @@ const backedUpSessionSchema = z.object({
     ciphertext: z.string(),
   }),
 });
-const backedUpRoomsSchema = z.object({
-  rooms: z
-    .record(
-      z.string(),
-      z.object({ sessions: z.record(z.string(), backedUpSessionSchema) }),
-    )
-    .default({}),
-});
-type BackedUpSession = z.output<typeof backedUpSessionSchema>;
-type RoomSessions = Record<string, Record<string, BackedUpSession>>;
+
+/** One room key as the backup has it, sealed. */
+interface BackedUpKey {
+  roomId: string;
+  sessionId: string;
+  session: unknown;
+}
+
+/** How far a device is with the keys of a backup. */
+const progressSchema = z.object({ version: z.string(), done: z.number() });
+
+/** Few enough to be a moment's work on a slow server. */
+const KEYS_AT_ONCE = 50;
+/** A homeserver may need a while to put a long history together. */
+const HISTORY_LIMIT_MS = 10 * 60_000;
 
 /** What the homeserver knows of the account's and this device's keys. */
 export interface PublishedKeys {
@@ -84,6 +90,7 @@ export class AccountKeys {
   private readonly api: HomeserverApi;
   private readonly accountData: AccountData;
   private readonly recoveryKey: string;
+  private takingBatch = false;
 
   constructor(options: {
     machine: CryptoMachine;
@@ -95,6 +102,11 @@ export class AccountKeys {
     this.api = options.api;
     this.accountData = options.accountData;
     this.recoveryKey = options.recoveryKey;
+  }
+
+  /** Whether the room keys the library tells of now are the backup's own. */
+  get importing(): boolean {
+    return this.takingBatch;
   }
 
   /** Whether the recovery key still opens the account's secrets. */
@@ -166,7 +178,6 @@ export class AccountKeys {
     });
     await this.machine.send(signature);
     await this.useBackup();
-    await this.importBackup();
   }
 
   /**
@@ -206,22 +217,57 @@ export class AccountKeys {
     });
   }
 
-  /** Every room key in the backup, so older messages can be read. */
-  async importBackup(): Promise<void> {
-    await this.importFrom([], (answer) =>
-      Object.fromEntries(
-        Object.entries(backedUpRoomsSchema.parse(answer).rooms).map(
-          ([roomId, { sessions }]) => [roomId, sessions],
-        ),
-      ),
-    );
+  /**
+   * Every room key in the backup, so older messages can be read. They come in
+   * a few at a time, with as long a rest after each as it took, and what
+   * `keepProgress` gets is on disk together with the keys before it. Called
+   * again with that, it goes on from there. The homeserver lists keys in a
+   * fixed order; one that is added meanwhile makes some come in twice, which
+   * does no harm.
+   */
+  async importBackup(options: {
+    progress: string | undefined;
+    keepProgress: (progress: string) => void;
+    signal: AbortSignal;
+  }): Promise<void> {
+    const { keepProgress, signal } = options;
+    const backup = await this.backup();
+    if (!backup) return;
+    const { version } = backup;
+    const answer = await this.api
+      .findText(["room_keys", "keys"], {
+        query: { version },
+        signal,
+        limitMs: HISTORY_LIMIT_MS,
+      })
+      .catch((error: unknown) => {
+        if (isBackupReplaced(error)) return undefined;
+        throw error;
+      });
+    if (answer === undefined) return;
+    const before = parsedProgress(options.progress);
+    let done = before?.version === version ? before.done : 0;
+    for (const keys of batches(keysIn(answer, done), KEYS_AT_ONCE)) {
+      signal.throwIfAborted();
+      const startedAt = performance.now();
+      done += keys.length;
+      await this.importKeys(backup, keys, () =>
+        keepProgress(JSON.stringify({ version, done })),
+      );
+      await Bun.sleep(performance.now() - startedAt);
+    }
   }
 
   /** One session's key; false when the backup has none this device can use. */
-  importSession(roomId: string, sessionId: string): Promise<boolean> {
-    return this.importFrom([roomId, sessionId], (answer) => ({
-      [roomId]: { [sessionId]: backedUpSessionSchema.parse(answer) },
-    }));
+  async importSession(roomId: string, sessionId: string): Promise<boolean> {
+    const backup = await this.backup();
+    if (!backup) return false;
+    const session = await this.api.find(
+      ["room_keys", "keys", roomId, sessionId],
+      { version: backup.version },
+    );
+    if (session === undefined) return false;
+    return this.importKeys(backup, [{ roomId, sessionId, session }]);
   }
 
   private secrets(): Promise<SecretStorage | undefined> {
@@ -245,64 +291,148 @@ export class AccountKeys {
     return createdVersionSchema.parse(created).version;
   }
 
-  private async importFrom(
-    path: string[],
-    sessionsIn: (answer: unknown) => RoomSessions,
+  /** The backup the device uses, with the key that opens it. */
+  private backup(): Promise<Backup | undefined> {
+    return this.machine.call(async (machine) => {
+      const { decryptionKey, backupVersion } = await machine.getBackupKeys();
+      return decryptionKey && backupVersion
+        ? { key: decryptionKey, version: backupVersion }
+        : undefined;
+    });
+  }
+
+  /** `also` is written in the same unit. Whether any key could be used. */
+  private async importKeys(
+    { key, version }: Backup,
+    keys: BackedUpKey[],
+    also?: () => void,
   ): Promise<boolean> {
-    const { key, version } = await this.machine.call(async (machine) => {
-      const keys = await machine.getBackupKeys();
-      return { key: keys.decryptionKey, version: keys.backupVersion };
+    return this.machine.call(async (machine) => {
+      this.takingBatch = also !== undefined;
+      try {
+        const { totalCount } = await machine.importBackedUpRoomKeys(
+          openedByRoom(key, keys),
+          () => undefined,
+          version,
+        );
+        also?.();
+        return totalCount > 0;
+      } finally {
+        this.takingBatch = false;
+      }
     });
-    if (!key || !version) return false;
-    const answer = await this.api.find(["room_keys", "keys", ...path], {
-      version,
-    });
-    if (answer === undefined) return false;
-    const rooms = new Map(
-      Object.entries(sessionsIn(answer)).map(([roomId, sessions]) => [
-        new RoomId(roomId),
-        new Map(
-          Object.entries(sessions).flatMap(([sessionId, session]) => {
-            const opened = openSession(key, session);
-            return opened
-              ? [
-                  [
-                    sessionId,
-                    { ...opened, session_id: sessionId, room_id: roomId },
-                  ] as const,
-                ]
-              : [];
-          }),
-        ),
-      ]),
-    );
-    const result = await this.machine.call((machine) =>
-      machine.importBackedUpRoomKeys(rooms, () => undefined, version),
-    );
-    return result.importedCount > 0;
   }
 }
 
-/** A backed-up session's key; one written for another backup key is skipped. */
-function openSession(
+/** The person's app made a new backup, in place of the one asked for. */
+export function isBackupReplaced(error: unknown): boolean {
+  return (
+    error instanceof HomeserverError &&
+    ["M_NOT_FOUND", "M_WRONG_ROOM_KEYS_VERSION"].includes(error.code ?? "")
+  );
+}
+
+interface Backup {
+  key: BackupDecryptionKey;
+  version: string;
+}
+
+function parsedProgress(
+  progress: string | undefined,
+): z.output<typeof progressSchema> | undefined {
+  return progress ? progressSchema.parse(JSON.parse(progress)) : undefined;
+}
+
+/** The keys in the homeserver's answer, one by one, after the first `skip`. */
+function* keysIn(
+  answer: string,
+  skip: number,
+): Generator<BackedUpKey, void, undefined> {
+  const reader = new JsonReader(answer);
+  let passed = 0;
+  for (const part of reader.members()) {
+    if (part !== "rooms") {
+      reader.skip();
+      continue;
+    }
+    for (const roomId of reader.members()) {
+      for (const field of reader.members()) {
+        if (field !== "sessions") {
+          reader.skip();
+          continue;
+        }
+        for (const sessionId of reader.members()) {
+          if (passed < skip) reader.skip();
+          else yield { roomId, sessionId, session: reader.value() };
+          passed += 1;
+        }
+      }
+    }
+  }
+}
+
+function* batches<T>(
+  items: Iterable<T>,
+  size: number,
+): Generator<T[], void, undefined> {
+  let batch: T[] = [];
+  for (const item of items) {
+    batch.push(item);
+    if (batch.length < size) continue;
+    yield batch;
+    batch = [];
+  }
+  if (batch.length > 0) yield batch;
+}
+
+function openedByRoom(
   key: BackupDecryptionKey,
-  { session_data }: BackedUpSession,
-): Record<string, unknown> | undefined {
+  keys: BackedUpKey[],
+): Map<RoomId, Map<string, Record<string, unknown>>> {
+  const roomIds = new Set(keys.map(({ roomId }) => roomId));
+  return new Map(
+    [...roomIds].flatMap((roomId) => {
+      const id = readRoomId(roomId);
+      const inRoom = keys.filter((one) => one.roomId === roomId);
+      return id
+        ? [[id, new Map(inRoom.flatMap((one) => opened(key, one)))]]
+        : [];
+    }),
+  );
+}
+
+function readRoomId(roomId: string): RoomId | undefined {
   try {
-    return z
+    return new RoomId(roomId);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A backed-up key, opened. Whoever writes to the backup can put anything
+ * there: one entry that does not open must not keep the others from coming in.
+ */
+function opened(
+  key: BackupDecryptionKey,
+  { roomId, sessionId, session }: BackedUpKey,
+): [string, Record<string, unknown>][] {
+  const sealed = backedUpSessionSchema.safeParse(session).data?.session_data;
+  if (!sealed) return [];
+  try {
+    const content = z
       .record(z.string(), z.unknown())
       .parse(
         JSON.parse(
-          key.decryptV1(
-            session_data.ephemeral,
-            session_data.mac,
-            session_data.ciphertext,
-          ),
+          key.decryptV1(sealed.ephemeral, sealed.mac, sealed.ciphertext),
         ),
       );
-  } catch {
-    // Whoever writes to the backup can put anything there. One entry that
-    // does not open must not keep the person's other keys from coming in.
-    return undefined;
+    return [
+      [sessionId, { ...content, session_id: sessionId, room_id: roomId }],
+    ];
+  } catch (error) {
+    // A crash of the library is no matter of this one entry.
+    if (error instanceof WebAssembly.RuntimeError) throw error;
+    return [];
   }
 }

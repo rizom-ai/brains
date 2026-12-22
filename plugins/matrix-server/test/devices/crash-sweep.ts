@@ -5,6 +5,7 @@ import { PersonDevice } from "../../src/devices/person-device";
 import { installIndexedDb } from "../../src/devices/store/indexed-db";
 import { reportSchema, type Errand } from "./crash-child";
 import { FakeHomeserver } from "./fake-homeserver";
+import { addOldKeys, keysInStore } from "./old-keys";
 import { newDevice } from "./people";
 
 /**
@@ -113,6 +114,40 @@ export async function sweepSetUp(options: {
   return result;
 }
 
+/** Kill a new device while the account's older room keys come in. */
+export async function sweepHistory(options: {
+  first: number;
+  step: number;
+}): Promise<SweepResult> {
+  const oldKeys = 120;
+  const homeserver = new FakeHomeserver();
+  const ada = newErrand(homeserver, ADA);
+  await inDirectory((directory) => runErrand({ ...ada, directory }));
+  await addOldKeys(homeserver, ADA, oldKeys);
+  const result = await sweepPlaces(options, (crashAt) =>
+    inDirectory(async (directory) => {
+      const device = {
+        ...newDevice(homeserver, ADA, ada.recoveryKey),
+        directory,
+        crashAt: PAST_THE_END,
+      };
+      const { crashed } = await runErrand({ ...device, crashAt });
+      const { status } = await runErrand(device);
+      const kept = keysInStore(join(directory, "store.sqlite"));
+      return {
+        crashed,
+        failures: [
+          ...(status === "running" ? [] : [`the device is ${status}`]),
+          ...(kept === oldKeys ? [] : [`${kept} of ${oldKeys} keys came in`]),
+        ],
+      };
+    }),
+  );
+  result.failures.push(...homeserver.problems);
+  await homeserver.stop();
+  return result;
+}
+
 /** Kill a device in use while messages reach it and it sends its own. */
 export function sweepInUse(options: {
   first: number;
@@ -179,6 +214,7 @@ if (import.meta.main) {
   const everywhere = { first: 1, step: 1 };
   const results = {
     setUp: await sweepSetUp(everywhere),
+    history: await sweepHistory(everywhere),
     inUse: await sweepInUse(everywhere),
   };
   console.log(JSON.stringify(results, null, 2));

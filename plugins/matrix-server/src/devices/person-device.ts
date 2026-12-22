@@ -3,7 +3,7 @@ import {
   type RoomKeyInfo,
 } from "@matrix-org/matrix-sdk-crypto-wasm";
 import { SerialQueue } from "@brains/utils/serial-queue";
-import { AccountKeys, publishedKeys } from "./account-keys";
+import { AccountKeys, isBackupReplaced, publishedKeys } from "./account-keys";
 import { userIds, type CryptoMachine } from "./crypto-machine";
 import {
   openStore,
@@ -32,6 +32,7 @@ import {
 const SYNC_WAIT_MS = 30_000;
 const SYNC_RETRY_MS = 1_000;
 const SYNC_RETRY_CAP_MS = 30_000;
+const OLD_KEYS_RETRY_CAP_MS = 5 * 60_000;
 
 /**
  * How opening a device ended.
@@ -40,15 +41,18 @@ const SYNC_RETRY_CAP_MS = 30_000;
  * - `unusable`: its store is gone, damaged or older than the account knows
  *   it; the person needs a new device.
  * - `signed-out`: its session ended.
+ * - `held-back`: its data ended the process before; it has to wait.
  */
 export type OpenedDevice =
   | { status: "running"; device: PersonDevice }
-  | { status: "elsewhere" | "unusable" | "signed-out" };
+  | { status: "elsewhere" | "unusable" | "signed-out" | "held-back" };
 
 export interface PersonDeviceOptions extends Omit<DeviceStoreOptions, "api"> {
   homeserverUrl: string;
   accessToken: string;
   recoveryKey: string;
+  /** Shared by the devices of a process: one long history at a time. */
+  histories?: SerialQueue | undefined;
 }
 
 interface Parts {
@@ -74,6 +78,8 @@ export class PersonDevice {
   private readonly stopping = new AbortController();
   private readonly stopped = Promise.withResolvers<StoppedDevice>();
   private readonly backups = new SerialQueue();
+  private readonly histories: SerialQueue;
+  private history: Promise<void> = Promise.resolve();
   /** What the last sync said of the keys the homeserver has left. */
   private keysLeft: string | undefined;
   private syncing = false;
@@ -82,6 +88,7 @@ export class PersonDevice {
     this.deviceId = options.deviceId;
     this.parts = parts;
     this.logger = options.logger;
+    this.histories = options.histories ?? new SerialQueue();
     this.verifications = new DeviceVerifications(parts.machine);
     this.rooms = new RoomEncryption(parts.machine, parts.api);
     this.reader = new RoomReader(parts.machine, parts.api, parts.accountKeys);
@@ -90,7 +97,7 @@ export class PersonDevice {
   static async open(options: PersonDeviceOptions): Promise<OpenedDevice> {
     const api = new HomeserverApi(options);
     const opened = await openStore({ ...options, api });
-    if (!opened) return { status: "unusable" };
+    if (opened.status !== "open") return { status: opened.status };
     const { database, machine } = opened;
     const { matrixUserId, deviceId, recoveryKey } = options;
     const accountData = new AccountData(api, matrixUserId);
@@ -125,6 +132,11 @@ export class PersonDevice {
   /** Whether the last sync with the homeserver worked. */
   get inSync(): boolean {
     return this.syncing;
+  }
+
+  /** Whether keys of before this device are still coming in. */
+  get takingOldKeys(): boolean {
+    return this.parts.database.read("old_keys") !== undefined;
   }
 
   pendingApproval(): PendingApproval | undefined {
@@ -167,6 +179,7 @@ export class PersonDevice {
     this.stopping.abort();
     await this.parts.machine.close();
     await this.backups.idle();
+    await this.history;
     this.stopped.resolve({ reason: "closed" });
   }
 
@@ -204,11 +217,20 @@ export class PersonDevice {
     }
     if (published.accountHasIdentity) await accountKeys.restore();
     else await accountKeys.create();
-    await database.write({ keys: "ready" });
+    await database.write({
+      keys: "ready",
+      // None are in yet; they come in while the device runs.
+      old_keys: published.accountHasIdentity ? "" : undefined,
+    });
     return "running";
   }
 
   private start(): void {
+    if (this.takingOldKeys) {
+      this.history = this.takeOldKeys().catch((error: unknown) =>
+        this.stopped.resolve({ reason: "failed", error }),
+      );
+    }
     void this.run().then(
       () => undefined,
       (error: unknown) => {
@@ -219,6 +241,41 @@ export class PersonDevice {
         );
       },
     );
+  }
+
+  /**
+   * Take in the keys of the account's backup behind the running device, from
+   * wherever the last start left off. A page read meanwhile asks the backup
+   * for the keys it needs itself.
+   */
+  private async takeOldKeys(): Promise<void> {
+    const { accountKeys, database } = this.parts;
+    const { signal } = this.stopping;
+    let retryMs = SYNC_RETRY_MS;
+    while (this.takingOldKeys) {
+      try {
+        await this.histories.run(
+          () =>
+            accountKeys.importBackup({
+              progress: database.read("old_keys"),
+              keepProgress: (old_keys) => database.keep({ old_keys }),
+              signal,
+            }),
+          signal,
+        );
+        await database.write({ old_keys: undefined });
+        this.allChanged();
+      } catch (error) {
+        if (this.isClosing()) return;
+        if (error instanceof DeviceProcessError) throw error;
+        this.logger.warn("Could not take in a person's older room keys", {
+          error,
+        });
+        await this.pause(retryMs);
+        if (this.isClosing()) return;
+        retryMs = Math.min(retryMs * 2, OLD_KEYS_RETRY_CAP_MS);
+      }
+    }
   }
 
   private async run(): Promise<void> {
@@ -345,6 +402,8 @@ export class PersonDevice {
 
   /** Messages that came before their keys can be read now. */
   private gotRoomKeys(keys: RoomKeyInfo[]): Promise<void> {
+    // A page fetches the old keys it needs, and the backup has them already.
+    if (this.parts.accountKeys.importing) return Promise.resolve();
     const rooms = new Set(keys.map((key) => key.roomId.toString()));
     // Told once the keys are on disk, not from inside the library.
     setImmediate(() => {
@@ -390,14 +449,8 @@ export class PersonDevice {
     try {
       await machine.send(request);
     } catch (error) {
-      if (!(error instanceof HomeserverError)) throw error;
-      // The person's app replaced the backup: use the new one if the brain
-      // has its key, and otherwise stop copying.
-      if (
-        !["M_NOT_FOUND", "M_WRONG_ROOM_KEYS_VERSION"].includes(error.code ?? "")
-      ) {
-        throw error;
-      }
+      // Use the new backup if the brain has its key; otherwise stop copying.
+      if (!isBackupReplaced(error)) throw error;
       await machine.call((olm) => olm.disableBackup());
       if (!(await accountKeys.useBackup())) return;
     }

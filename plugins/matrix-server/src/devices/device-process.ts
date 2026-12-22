@@ -10,6 +10,8 @@ export interface DeviceProcessOptions {
     info(message: string, context?: Record<string, unknown>): void;
     warn(message: string, context?: Record<string, unknown>): void;
   };
+  /** How long someone waits at first whose data ended the process. */
+  holdBackMs?: number | undefined;
   /** The process cannot go on, and has to start afresh from the disk. */
   onFatal(error: unknown): void;
 }

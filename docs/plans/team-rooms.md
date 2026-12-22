@@ -98,6 +98,8 @@ What the trials taught holds from here on:
 - One call to the library is one transaction, on disk before the homeserver hears of it. Without that, a crash at 3 of 20 points lost a message; with it, none in 600 random kills or at any point of the sweep. `bun run crash-sweep` in `plugins/matrix-server` repeats the sweep, at each upgrade of the library.
 - Every device stays the same across restarts and stays awake. No device reads for someone else: that would pass over who joined when, and the bot cannot read rooms it is not in.
 - The stores are not part of the brain's backup. An old store would use keys again that were already given out, so a copy that is put back is refused, and the person gets a new device from their recovery key and key backup.
+- Older room keys come in behind the running device, 50 at a time. Of 50,000 keys, the longest hold-up is 18 ms with 237 MB of memory; taken in at once, it was 7.6 s and 1.9 GB.
+- A crash of the library ends the process for everyone. The person whose data it was at work on is held back, longer each time, so the others keep running.
 
 The built brain was then run against the same homeserver and Element Web, with twenty people in the real process: 4.5% of a core and 32 ms at a message every 2 s, 143 MB. An account made by the release before needed no approval and kept its old messages, and nothing was lost when the process or the whole brain was killed. Before a room is built on it, it holds for a day on smoke.
 

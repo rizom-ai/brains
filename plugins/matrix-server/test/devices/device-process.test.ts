@@ -190,6 +190,6 @@ describe("the process with people's devices", () => {
     const renewed = newDevice(homeserver, ADA, old.recoveryKey);
     expect(await devices.open(renewed)).toBe("running");
     expect(homeserver.isCrossSigned(ADA, renewed.deviceId)).toBe(true);
-    expect(await readdir(stores())).toHaveLength(2);
+    expect(await readdir(stores())).toHaveLength(3);
   });
 });

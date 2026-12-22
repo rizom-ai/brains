@@ -2,6 +2,8 @@ import { Database, SQLiteError, type Statement } from "bun:sqlite";
 import { chmodSync, closeSync, mkdirSync, openSync } from "node:fs";
 import { dirname } from "node:path";
 import { SerialQueue } from "@brains/utils/serial-queue";
+import { LibraryTurns } from "./library-turns";
+import { WorkMark } from "./work-mark";
 
 /** Another process has the store open: during a deploy, the previous brain. */
 export class StoreBusyError extends Error {
@@ -35,6 +37,8 @@ export interface DeviceDatabaseOptions {
   path: string;
   /** The longest one unit of work may take. */
   unitLimitMs?: number | undefined;
+  /** Shared by every store of the process; without it, a store is alone. */
+  turns?: LibraryTurns | undefined;
   /** Told right before and after each commit; the crash tests stop there. */
   onCommit?: ((moment: "before" | "after") => void) | undefined;
 }
@@ -61,15 +65,19 @@ export class DeviceDatabase {
   private readonly database: Database;
   private readonly statements = new Map<string, Statement<Row, Value[]>>();
   private readonly units = new SerialQueue();
+  private readonly turns: LibraryTurns;
+  private readonly mark: WorkMark;
   private readonly unitLimitMs: number;
   private readonly onCommit: (moment: "before" | "after") => void;
   private stopped: Error | undefined;
+  private libraryFailed = false;
   private closed = false;
   /** Resolves when the transactions a unit started have ended. */
   settled: () => Promise<void> = () => Promise.resolve();
 
   constructor(options: DeviceDatabaseOptions) {
     this.unitLimitMs = options.unitLimitMs ?? DEFAULT_UNIT_LIMIT_MS;
+    this.turns = options.turns ?? new LibraryTurns();
     this.onCommit = options.onCommit ?? ((): void => undefined);
     mkdirSync(dirname(options.path), { recursive: true, mode: 0o700 });
     // SQLite gives its log the permissions of the file itself.
@@ -90,10 +98,16 @@ export class DeviceDatabase {
       this.database.run("COMMIT");
       const check = this.all("PRAGMA quick_check(1)")[0];
       if (check?.["quick_check"] !== "ok") throw new StoreDamagedError();
+      this.mark = new WorkMark(options.path);
     } catch (error) {
-      this.release();
+      this.database.close();
       throw openingError(error);
     }
+  }
+
+  /** Whether the last process with this store ended while at work on it. */
+  get interrupted(): boolean {
+    return this.mark.interrupted;
   }
 
   /** Why nothing is written any more, if so. */
@@ -109,23 +123,29 @@ export class DeviceDatabase {
     if (this.closed) {
       return Promise.reject(new StoreClosedError());
     }
-    return this.units.run(async () => {
-      if (this.stopped) throw this.stopped;
-      this.begin();
-      const outcome = await this.withinLimit(work).then(
-        (value) => ({ done: true as const, value }),
-        (error: unknown) => ({ done: false as const, error }),
-      );
-      if (!this.failure) await this.settled();
-      if (!outcome.done) {
-        // The library writes what must stay even when it answers with an
-        // error, as after a message it could not read.
-        this.commit();
-        throw outcome.error;
-      }
-      this.commit();
-      return outcome.value;
-    });
+    return this.units.run(() => this.turns.run(() => this.takeTurn(work)));
+  }
+
+  private async takeTurn<T>(work: () => Promise<T> | T): Promise<T> {
+    if (this.stopped) throw this.stopped;
+    this.begin();
+    this.mark.work();
+    const outcome = await this.withinLimit(work).then(
+      (value) => ({ done: true as const, value }),
+      (error: unknown) => {
+        if (error instanceof WebAssembly.RuntimeError) {
+          this.giveUp("The crypto library crashed", error);
+        }
+        return { done: false as const, error };
+      },
+    );
+    if (!this.failure) await this.settled();
+    // Also after an error of the library's: it writes what must stay even
+    // then, as after a message it could not read.
+    this.commit();
+    this.mark.rest();
+    if (!outcome.done) throw outcome.error;
+    return outcome.value;
   }
 
   /** Rows of one statement, prepared once. */
@@ -143,8 +163,16 @@ export class DeviceDatabase {
     }
   }
 
-  private stop(reason: string, cause?: unknown): void {
-    this.stopped ??= new DeviceProcessError(reason, { cause });
+  private stop(reason: string, cause?: unknown): DeviceProcessError {
+    const stopped = new DeviceProcessError(reason, { cause });
+    this.stopped ??= stopped;
+    return stopped;
+  }
+
+  /** The library failed on this store: its mark stays, and it gets no turn. */
+  private giveUp(reason: string, cause?: unknown): void {
+    this.turns.end(this.stop(reason, cause));
+    this.libraryFailed = true;
   }
 
   read(name: string): string | undefined {
@@ -156,15 +184,18 @@ export class DeviceDatabase {
 
   /** Keep or, without a value, forget what the device itself remembers. */
   write(values: Record<string, string | undefined>): Promise<void> {
-    return this.unit(() => {
-      for (const [name, value] of Object.entries(values)) {
-        if (value === undefined) {
-          this.run("DELETE FROM app WHERE name = ?", name);
-        } else {
-          this.run("INSERT OR REPLACE INTO app VALUES (?, ?)", name, value);
-        }
+    return this.unit(() => this.keep(values));
+  }
+
+  /** As `write`, but part of the unit it is called in. */
+  keep(values: Record<string, string | undefined>): void {
+    for (const [name, value] of Object.entries(values)) {
+      if (value === undefined) {
+        this.run("DELETE FROM app WHERE name = ?", name);
+      } else {
+        this.run("INSERT OR REPLACE INTO app VALUES (?, ?)", name, value);
       }
-    });
+    }
   }
 
   /** Empty the store for another device. */
@@ -198,7 +229,7 @@ export class DeviceDatabase {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
-        this.stop("The crypto library did not answer in time");
+        this.giveUp("The crypto library did not answer in time");
         reject(this.stopped);
       }, this.unitLimitMs);
     });
@@ -221,6 +252,8 @@ export class DeviceDatabase {
   private commit(): void {
     if (this.stopped) {
       this.rollback();
+      // A full disk is not the doing of whoever's store met it.
+      if (!this.libraryFailed) this.mark.rest();
       throw this.stopped;
     }
     this.onCommit("before");
@@ -229,6 +262,7 @@ export class DeviceDatabase {
     } catch (error) {
       this.stop("The device store cannot be written", error);
       this.rollback();
+      this.mark.rest();
       throw this.stopped;
     }
     this.onCommit("after");
@@ -241,6 +275,7 @@ export class DeviceDatabase {
   private release(): void {
     for (const statement of this.statements.values()) statement.finalize();
     this.statements.clear();
+    this.mark.close();
     this.database.close();
   }
 }

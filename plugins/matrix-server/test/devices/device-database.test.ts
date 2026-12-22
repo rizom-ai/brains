@@ -5,10 +5,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   DeviceDatabase,
+  DeviceProcessError,
   StoreBusyError,
   StoreDamagedError,
   type DeviceDatabaseOptions,
 } from "../../src/devices/store/device-database";
+import { LibraryTurns } from "../../src/devices/store/library-turns";
 import {
   StoreFactory,
   type StoreDatabase,
@@ -74,7 +76,11 @@ describe("a device's database", () => {
     const folder = join(directory, "people");
     expect((await stat(folder)).mode & 0o777).toBe(0o700);
     const files = await readdir(folder);
-    expect(files.sort()).toEqual(["ada.sqlite", "ada.sqlite-wal"]);
+    expect(files.sort()).toEqual([
+      "ada.sqlite",
+      "ada.sqlite-at-work",
+      "ada.sqlite-wal",
+    ]);
     for (const file of files) {
       expect((await stat(join(folder, file))).mode & 0o777).toBe(0o600);
     }
@@ -120,6 +126,58 @@ describe("a device's database", () => {
 
     await device.close();
     expect(open().read("position")).toBe("s1");
+  });
+
+  it("knows, once it is open again, that the crypto library ended the process", async () => {
+    const crashed = open();
+    expect(crashed.interrupted).toBe(false);
+    await crashed.unit(() => undefined);
+    await crashed
+      .unit(() => {
+        crashed.run("INSERT INTO app VALUES ('position', 'half')");
+        throw new WebAssembly.RuntimeError("unreachable");
+      })
+      .then(
+        () => expect.unreachable(),
+        (error: unknown) => expect(error).toBeInstanceOf(DeviceProcessError),
+      );
+    await crashed.close();
+
+    const after = open();
+    expect(after.interrupted).toBe(true);
+    expect(after.read("position")).toBeUndefined();
+    await after.close();
+    expect(open().interrupted).toBe(false);
+  });
+
+  it("does not blame the person's data for a disk that is full", async () => {
+    const device = open();
+    device.run("PRAGMA max_page_count = 1");
+    await device.write({ position: "x".repeat(100_000) }).then(
+      () => expect.unreachable(),
+      () => undefined,
+    );
+    await device.close();
+    expect(open().interrupted).toBe(false);
+  });
+
+  it("lets no other store work on once the crypto library crashed", async () => {
+    const turns = new LibraryTurns();
+    const ada = open({ turns });
+    const bob = open({ turns, path: join(directory, "bob.sqlite") });
+    const crash = ada.unit(() => {
+      throw new WebAssembly.RuntimeError("unreachable");
+    });
+    const next = bob.write({ position: "s1" });
+    for (const unit of [crash, next]) {
+      await unit.then(
+        () => expect.unreachable(),
+        (error: unknown) => expect(error).toBeInstanceOf(DeviceProcessError),
+      );
+    }
+    await bob.close();
+    const reopened = open({ path: join(directory, "bob.sqlite") });
+    expect(reopened.interrupted).toBe(false);
   });
 
   it("stops when a unit never ends", async () => {

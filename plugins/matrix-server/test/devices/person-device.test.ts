@@ -2,14 +2,23 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { copyFile, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { removeStore } from "../../src/devices/device-store";
 import {
   PersonDevice,
   type OpenedDevice,
 } from "../../src/devices/person-device";
 import type { OpenDevice, RoomUpdate } from "../../src/devices/protocol";
-import { StoreBusyError } from "../../src/devices/store/device-database";
+import {
+  StoreBusyError,
+  type DeviceDatabaseOptions,
+} from "../../src/devices/store/device-database";
 import { installIndexedDb } from "../../src/devices/store/indexed-db";
+import {
+  OlmMachine,
+  type RoomKeyImportResult,
+} from "@matrix-org/matrix-sdk-crypto-wasm";
 import { FakeHomeserver } from "./fake-homeserver";
+import { addOldKeys, keysInStore } from "./old-keys";
 import { newDevice, until } from "./people";
 import { Phone } from "./phone";
 
@@ -40,18 +49,24 @@ function person(matrixUserId: string, recoveryKey?: string): OpenDevice {
 const storeOf = (who: OpenDevice): string =>
   join(directory, `${who.matrixUserId.slice(1)}.sqlite`);
 
-function open(who: OpenDevice): Promise<OpenedDevice> {
+function open(
+  who: OpenDevice,
+  store: Partial<DeviceDatabaseOptions> = {},
+): Promise<OpenedDevice> {
   return PersonDevice.open({
     ...who,
     storeKey: new Uint8Array(Buffer.from(who.storeKey, "base64")),
     factory,
-    store: { path: storeOf(who) },
+    store: { path: storeOf(who), ...store },
     logger: { warn: (): void => undefined },
   });
 }
 
-async function run(who: OpenDevice): Promise<PersonDevice> {
-  const opened = await open(who);
+async function run(
+  who: OpenDevice,
+  store: Partial<DeviceDatabaseOptions> = {},
+): Promise<PersonDevice> {
+  const opened = await open(who, store);
   if (opened.status !== "running") throw new Error(`Is ${opened.status}`);
   running.push(opened.device);
   return opened.device;
@@ -91,7 +106,7 @@ describe("the brain's device on a person's account", () => {
 
     // The recovery key is all a new device needs to be trusted.
     const second = person(ADA, ada.recoveryKey);
-    await rm(storeOf(ada));
+    await removeStore(storeOf(ada));
     await run(second);
     expect(homeserver.isCrossSigned(ADA, second.deviceId)).toBe(true);
   });
@@ -126,7 +141,7 @@ describe("the brain's device on a person's account", () => {
   it("leaves an account alone whose keys another app holds", async () => {
     await run(person(ADA));
     const other = { ...person(ADA), matrixUserId: ADA };
-    await rm(storeOf(other));
+    await removeStore(storeOf(other));
 
     expect((await open(other)).status).toBe("elsewhere");
     expect(await Bun.file(storeOf(other)).exists()).toBe(false);
@@ -259,7 +274,7 @@ describe("the brain's device on a person's account", () => {
     await say(old, roomId, "from before");
     await until(() => homeserver.backedUp(ADA).length > 0);
     await old.close();
-    await rm(storeOf(ada));
+    await removeStore(storeOf(ada));
 
     const renewed = await run(person(ADA, ada.recoveryKey));
     expect(await read(renewed, roomId)).toEqual(["from before"]);
@@ -345,5 +360,140 @@ describe("the brain's device on a person's account", () => {
     expect((await device.ended).reason).toBe("signed-out");
     await device.close();
     expect((await open(ada)).status).toBe("signed-out");
+  });
+});
+
+describe("a long history in the key backup", () => {
+  /** Someone with this many old keys, and a new device for them. */
+  async function withHistory(
+    count: number,
+  ): Promise<{ who: OpenDevice; roomId: string; first: PersonDevice }> {
+    const ada = person(ADA);
+    const first = await run(ada);
+    const roomId = homeserver.createRoom([ADA]);
+    await say(first, roomId, "from before");
+    await until(() => homeserver.backedUp(ADA).length > 0);
+    await addOldKeys(homeserver, ADA, count);
+    const who = { ...person(ADA, ada.recoveryKey), matrixUserId: ADA };
+    return { who, roomId, first };
+  }
+
+  /** A device beside the first, with a store of its own. */
+  const beside = (who: OpenDevice): Partial<DeviceDatabaseOptions> => ({
+    path: storeOf({ ...who, matrixUserId: `@${who.deviceId}:test` }),
+  });
+  const storedBeside = (who: OpenDevice): number =>
+    keysInStore(storeOf({ ...who, matrixUserId: `@${who.deviceId}:test` }));
+
+  const importKeys = OlmMachine.prototype.importBackedUpRoomKeys;
+  afterEach(() => {
+    OlmMachine.prototype.importBackedUpRoomKeys = importKeys;
+  });
+
+  /** Be told how many keys the library is about to take in. */
+  function beforeImport(told: (count: number) => void): void {
+    OlmMachine.prototype.importBackedUpRoomKeys = function (
+      rooms,
+      ...rest
+    ): Promise<RoomKeyImportResult> {
+      told([...rooms.values()].reduce((sum, { size }) => sum + size, 0));
+      return importKeys.call(this, rooms, ...rest);
+    };
+  }
+
+  it("comes in behind a device that already runs, without holding the process up", async () => {
+    const { who, roomId, first } = await withHistory(1_000);
+    // A slow server, where all of them in one piece would take 3 seconds.
+    beforeImport((count) => Bun.sleepSync(count * 3));
+    let longest = 0;
+    let last = performance.now();
+    const beat = setInterval(() => {
+      longest = Math.max(longest, performance.now() - last);
+      last = performance.now();
+    }, 5);
+    const device = await run(who, { ...beside(who), unitLimitMs: 1_500 });
+    expect(device.takingOldKeys).toBe(true);
+
+    await say(first, roomId, "from now");
+    expect(await until(() => device.inSync)).toBe(true);
+    expect(await read(device, roomId)).toEqual(["from before", "from now"]);
+    expect(device.takingOldKeys).toBe(true);
+    expect(await until(() => !device.takingOldKeys, Date.now() + 50_000)).toBe(
+      true,
+    );
+    clearInterval(beat);
+    await device.close();
+    expect(storedBeside(who)).toBe(1_001);
+    expect(longest).toBeLessThan(1_000);
+  }, 60_000);
+
+  it("goes on where it stopped", async () => {
+    const { who } = await withHistory(3_000);
+    let commits = 0;
+    const store = { ...beside(who), onCommit: (): void => void commits++ };
+    const device = await run(who, store);
+    await until(() => commits > 60);
+    await device.close();
+    const before = storedBeside(who);
+    expect(before).toBeGreaterThan(200);
+    expect(before).toBeLessThan(3_000);
+
+    let taken = 0;
+    beforeImport((count) => (taken += count));
+    const again = await run(who, store);
+    await until(() => !again.takingOldKeys, Date.now() + 50_000);
+    await again.close();
+    expect(storedBeside(who)).toBe(3_001);
+    expect(taken).toBe(3_001 - before);
+  }, 60_000);
+
+  it("does not have a room read again for every few keys, only once at the end", async () => {
+    const { who } = await withHistory(1_000);
+    const device = await run(who, beside(who));
+    await until(() => device.inSync);
+    const updates: RoomUpdate[] = [];
+    device.watch("!old0:test", (update) => updates.push(update));
+    await until(() => !device.takingOldKeys, Date.now() + 20_000);
+    await Bun.sleep(20);
+    expect(updates).toEqual([{ type: "changed" }]);
+  }, 30_000);
+
+  it("leaves out an entry that does not open", async () => {
+    const { who, roomId } = await withHistory(8);
+    homeserver.addToBackup(ADA, roomId, {
+      broken: {
+        session_data: { ephemeral: "no", mac: "key", ciphertext: "at all" },
+      },
+      "of another form": { session_data: null },
+    });
+    const device = await run(who, beside(who));
+    await until(() => !device.takingOldKeys);
+    await device.close();
+    expect(storedBeside(who)).toBe(9);
+  });
+
+  it("is let go when the person's app replaced the backup meanwhile", async () => {
+    const { who } = await withHistory(8);
+    homeserver.failing = (request): boolean => {
+      if (request === "GET /room_keys/keys") {
+        homeserver.failing = undefined;
+        homeserver.replaceBackup(ADA, { public_key: "of another app" });
+      }
+      return false;
+    };
+    const device = await run(who, beside(who));
+    expect(await until(() => !device.takingOldKeys)).toBe(true);
+    expect(device.inSync).toBe(true);
+  });
+
+  it("is asked for again when the homeserver was away", async () => {
+    const { who } = await withHistory(8);
+    let refused = 0;
+    homeserver.failing = (request): boolean =>
+      request === "GET /room_keys/keys" && refused++ < 1;
+    const device = await run(who, beside(who));
+    expect(await until(() => !device.takingOldKeys)).toBe(true);
+    await device.close();
+    expect(storedBeside(who)).toBe(9);
   });
 });

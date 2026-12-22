@@ -87,6 +87,12 @@ export interface PersonDevicesDeps {
   onStarted?: ((userId: string, session: PersonSession) => void) | undefined;
 }
 
+class HeldBackError extends Error {
+  constructor() {
+    super("The crypto library failed on this device's data; it has to wait");
+  }
+}
+
 /** How often the brain looks for people who came, went or were suspended. */
 const PEOPLE_ROUND_MS = 60_000;
 
@@ -108,7 +114,9 @@ const FAILURE_LIMIT = 3;
  * - a device whose store or session is gone, and one from before devices had
  *   a store, is replaced by a new one that takes the person's keys with the
  *   recovery key. The old one is removed once the new one runs;
- * - a store another process holds, as during a deploy, is waited for.
+ * - a store another process holds, as during a deploy, is waited for;
+ * - a person whose data ended the process is held back there for a while, and
+ *   counts as failing until their device runs again.
  */
 export class PersonDevices {
   private readonly deps: PersonDevicesDeps;
@@ -247,7 +255,12 @@ export class PersonDevices {
         await this.start(userId);
         this.failures.delete(userId);
       } catch (error) {
-        const count = (failure?.count ?? 0) + 1;
+        const failed = (failure?.count ?? 0) + 1;
+        // Whoever is held back has failed often enough to be mentioned.
+        const count =
+          error instanceof HeldBackError
+            ? Math.max(failed, FAILURE_LIMIT)
+            : failed;
         const wait = Math.min(RETRY_MS * 2 ** (count - 1), RETRY_CAP_MS);
         this.failures.set(userId, { count, retryAt: this.deps.now() + wait });
         this.deps.logger.warn("Could not start a person's Matrix device", {
@@ -300,8 +313,9 @@ export class PersonDevices {
   private async opened(
     userId: string,
     device: Device,
-    status: "running" | "busy" | "elsewhere",
+    status: "running" | "busy" | "elsewhere" | "held-back",
   ): Promise<void> {
+    if (status === "held-back") throw new HeldBackError();
     const { store } = this.deps;
     const { matrixUserId, deviceId, accessToken, previousToken } = device;
     // The brain before this one still runs it; the next round asks again.

@@ -6,23 +6,36 @@ import {
   StoreDamagedError,
   type DeviceDatabaseOptions,
 } from "./store/device-database";
+import { heldBack } from "./store/hold-back";
+import { WORK_MARK_SUFFIX } from "./store/work-mark";
 
 export interface DeviceStoreOptions extends Omit<
   CryptoMachineOptions,
   "database"
 > {
   store: DeviceDatabaseOptions;
+  /** How long someone waits at first whose data ended the process. */
+  holdBackMs?: number | undefined;
   logger: {
     warn(message: string, context?: Record<string, unknown>): void;
   };
 }
 
-/** Open the device's own store; nothing when what is there cannot be used. */
+export type OpenedStore =
+  | { status: "open"; database: DeviceDatabase; machine: CryptoMachine }
+  /** What is there cannot be used, or its owner has to wait. */
+  | { status: "unusable" | "held-back" };
+
+/** Open the device's own store. */
 export async function openStore(
   options: DeviceStoreOptions,
-): Promise<{ database: DeviceDatabase; machine: CryptoMachine } | undefined> {
+): Promise<OpenedStore> {
   const database = await openDatabase(options.store);
-  if (!database) return undefined;
+  if (!database) return { status: "unusable" };
+  if (await heldBack(database, options.holdBackMs)) {
+    await database.close();
+    return { status: "held-back" };
+  }
   try {
     // A store of an earlier device of the person makes room for this one.
     const owner = database.read("device");
@@ -31,7 +44,7 @@ export async function openStore(
     }
     await database.write({ device: options.deviceId });
     const machine = await CryptoMachine.open({ ...options, database });
-    return { database, machine };
+    return { status: "open", database, machine };
   } catch (error) {
     if (error instanceof DeviceProcessError) throw error;
     await database.close();
@@ -39,7 +52,7 @@ export async function openStore(
       error,
     });
     await removeStore(options.store.path);
-    return undefined;
+    return { status: "unusable" };
   }
 }
 
@@ -58,7 +71,7 @@ async function openDatabase(
 /** Delete a store's file with what SQLite keeps beside it. */
 export async function removeStore(path: string): Promise<void> {
   await Promise.all(
-    ["", "-wal", "-shm", "-journal"].map((suffix) =>
+    ["", "-wal", "-shm", "-journal", WORK_MARK_SUFFIX].map((suffix) =>
       rm(`${path}${suffix}`, { force: true }),
     ),
   );

@@ -185,6 +185,14 @@ export class FakeHomeserver {
     backups.push({ version: `${backups.length + 1}`, auth, rooms: {} });
   }
 
+  /** Room keys another device of the person's backed up. */
+  addToBackup(userId: string, roomId: string, sessions: Json): void {
+    const backup = this.account(userId).backups.at(-1);
+    if (!backup) throw new Error("There is no key backup");
+    const room = (backup.rooms[roomId] ??= { sessions: {} });
+    Object.assign(room.sessions, sessions);
+  }
+
   /** What the account's key backup says of itself. */
   backupAuth(userId: string): Json {
     return this.account(userId).backups.at(-1)?.auth ?? {};

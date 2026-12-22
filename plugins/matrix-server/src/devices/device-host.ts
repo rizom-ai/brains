@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { KeyedSerialQueue } from "@brains/utils/serial-queue";
+import { KeyedSerialQueue, SerialQueue } from "@brains/utils/serial-queue";
 import { sha256Hex } from "@brains/utils/hash";
 import { removeStore } from "./device-store";
 import { PersonDevice } from "./person-device";
@@ -11,6 +11,7 @@ import type {
 } from "./protocol";
 import { DeviceProcessError, StoreBusyError } from "./store/device-database";
 import type { StoreFactory } from "./store/indexed-db";
+import { LibraryTurns } from "./store/library-turns";
 
 export interface DeviceHostOptions {
   /** The private directory of the stores. */
@@ -20,6 +21,7 @@ export interface DeviceHostOptions {
     info(message: string, context?: Record<string, unknown>): void;
     warn(message: string, context?: Record<string, unknown>): void;
   };
+  holdBackMs?: number | undefined;
   /** The process cannot go on, and has to start afresh from the disk. */
   onFatal(error: unknown): void;
 }
@@ -32,6 +34,8 @@ export class DeviceHost {
   private readonly changes = new KeyedSerialQueue();
   /** Everyone whose device was opened here, so closing waits for them all. */
   private readonly opened = new Set<string>();
+  private readonly turns = new LibraryTurns();
+  private readonly histories = new SerialQueue();
   private closing = false;
 
   constructor(options: DeviceHostOptions) {
@@ -61,7 +65,12 @@ export class DeviceHost {
           const opened = await PersonDevice.open({
             ...input,
             storeKey: new Uint8Array(Buffer.from(input.storeKey, "base64")),
-            store: { path: this.storePath(matrixUserId) },
+            store: {
+              path: this.storePath(matrixUserId),
+              turns: this.turns,
+            },
+            histories: this.histories,
+            holdBackMs: this.options.holdBackMs,
             factory: this.options.factory,
             logger: this.options.logger,
           });

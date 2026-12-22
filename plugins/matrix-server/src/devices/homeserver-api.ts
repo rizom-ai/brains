@@ -26,6 +26,14 @@ export class HomeserverError extends Error {
   }
 }
 
+interface RequestOptions {
+  query?: Query | undefined;
+  /** An object, or JSON the crypto library made. */
+  body?: unknown;
+  signal?: AbortSignal;
+  limitMs?: number;
+}
+
 export interface HomeserverApiOptions {
   homeserverUrl: string;
   accessToken: string;
@@ -47,14 +55,33 @@ export class HomeserverApi {
   async request(
     method: "GET" | "POST" | "PUT",
     path: readonly string[],
-    options: {
-      query?: Query | undefined;
-      /** An object, or JSON the crypto library made. */
-      body?: unknown;
-      signal?: AbortSignal;
-      limitMs?: number;
-    } = {},
+    options: RequestOptions = {},
   ): Promise<unknown> {
+    const response = await this.fetch(method, path, options);
+    // Some answers have nothing in them.
+    return response.json().catch(() => undefined);
+  }
+
+  /** As a GET, but undefined for what does not exist. */
+  async find(path: readonly string[], query: Query = {}): Promise<unknown> {
+    return orMissing(this.request("GET", path, { query }));
+  }
+
+  /** As `find`, for an answer too large to parse at once. */
+  findText(
+    path: readonly string[],
+    options: RequestOptions,
+  ): Promise<string | undefined> {
+    return orMissing(
+      this.fetch("GET", path, options).then((response) => response.text()),
+    );
+  }
+
+  private async fetch(
+    method: string,
+    path: readonly string[],
+    options: RequestOptions,
+  ): Promise<Response> {
     const query = new URLSearchParams(
       Object.entries(options.query ?? {}).flatMap(([name, value]) =>
         value === undefined ? [] : [[name, value]],
@@ -76,21 +103,21 @@ export class HomeserverApi {
           : { body: typeof body === "string" ? body : JSON.stringify(body) }),
       },
     );
-    const answer: unknown = await response.json().catch(() => undefined);
-    if (response.ok) return answer;
-    const { errcode } = errorSchema.catch({}).parse(answer);
+    if (response.ok) return response;
+    const { errcode } = errorSchema
+      .catch({})
+      .parse(await response.json().catch(() => undefined));
     throw new HomeserverError(method, response.status, errcode);
   }
+}
 
-  /** As a GET, but undefined for what does not exist. */
-  async find(path: readonly string[], query: Query = {}): Promise<unknown> {
-    try {
-      return await this.request("GET", path, { query });
-    } catch (error) {
-      if (error instanceof HomeserverError && error.status === 404) {
-        return undefined;
-      }
-      throw error;
+async function orMissing<T>(answer: Promise<T>): Promise<T | undefined> {
+  try {
+    return await answer;
+  } catch (error) {
+    if (error instanceof HomeserverError && error.status === 404) {
+      return undefined;
     }
+    throw error;
   }
 }

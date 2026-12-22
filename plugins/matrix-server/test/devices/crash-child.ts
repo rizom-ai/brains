@@ -1,7 +1,10 @@
 import { join } from "node:path";
 import type { OpenDevice } from "../../src/devices/protocol";
 import { z } from "@brains/utils/zod";
-import { PersonDevice } from "../../src/devices/person-device";
+import {
+  PersonDevice,
+  type PersonDeviceOptions,
+} from "../../src/devices/person-device";
 import { installIndexedDb } from "../../src/devices/store/indexed-db";
 
 /**
@@ -41,8 +44,10 @@ export const reportSchema: z.ZodType<Report> = z.object({
 if (import.meta.main) {
   const errand = errandSchema.parse(JSON.parse(process.argv[2] ?? ""));
   let commits = 0;
-  const opened = await PersonDevice.open({
+  const options: PersonDeviceOptions = {
     ...errand,
+    // The run before may have been killed at work: no need to wait here.
+    holdBackMs: 0,
     storeKey: new Uint8Array(Buffer.from(errand.storeKey, "base64")),
     factory: installIndexedDb(),
     store: {
@@ -53,12 +58,15 @@ if (import.meta.main) {
       },
     },
     logger: { warn: (message, context) => console.error(message, context) },
-  });
+  };
+  const first = await PersonDevice.open(options);
+  const opened =
+    first.status === "held-back" ? await PersonDevice.open(options) : first;
   const messages: (string | null)[] = [];
   if (opened.status === "running") {
     const { device } = opened;
     const { roomId, message } = errand;
-    while (!device.inSync) await Bun.sleep(5);
+    while (!device.inSync || device.takingOldKeys) await Bun.sleep(5);
     if (roomId && message) {
       await device.send({
         roomId,

@@ -386,6 +386,29 @@ describe("the brain's devices on people's accounts", () => {
     expect(world.running.size).toBe(1);
   });
 
+  it("says at once that someone is held back, and goes on asking for them", async () => {
+    const world = new World({ ada: inUse });
+    world.people = active("ada", "bob");
+    world.answer = ({ matrixUserId }): OpenedStatus =>
+      matrixUserId === "@ada:brain" ? "held-back" : "running";
+    await world.devices.round();
+    expect([...world.running.keys()]).toEqual(["@bob:brain"]);
+    expect(world.devices.health()).toEqual({
+      status: "degraded",
+      message: "1 of people's Matrix devices do not start",
+    });
+    expect(world.held("ada")).toEqual(inUse);
+
+    world.answer = (): OpenedStatus => "running";
+    world.now += 60_000;
+    await world.devices.round();
+    expect([...world.running.keys()].sort()).toEqual([
+      "@ada:brain",
+      "@bob:brain",
+    ]);
+    expect(world.devices.health().status).toBe("healthy");
+  });
+
   it("says when the devices do not run", async () => {
     const world = new World();
     world.people = active("ada");

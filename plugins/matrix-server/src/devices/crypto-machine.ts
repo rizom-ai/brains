@@ -15,10 +15,7 @@ import {
 } from "@matrix-org/matrix-sdk-crypto-wasm";
 import { SerialQueue } from "@brains/utils/serial-queue";
 import type { HomeserverApi } from "./homeserver-api";
-import {
-  DeviceProcessError,
-  type DeviceDatabase,
-} from "./store/device-database";
+import type { DeviceDatabase } from "./store/device-database";
 import type { StoreFactory } from "./store/indexed-db";
 
 /** A request the crypto library asks to have sent. */
@@ -80,7 +77,7 @@ export class CryptoMachine {
     options.factory.attach(name, options.database);
     const detach = (): void => options.factory.detach(name);
     try {
-      const machine = await inUnit(options.database, async () =>
+      const machine = await options.database.unit(async () =>
         OlmMachine.initFromStore(
           new UserId(options.matrixUserId),
           new DeviceId(options.deviceId),
@@ -101,7 +98,7 @@ export class CryptoMachine {
 
   /** One call, or a few that belong together; no network inside. */
   call<T>(work: (machine: OlmMachine) => Promise<T> | T): Promise<T> {
-    return inUnit(this.database, () => work(this.machine));
+    return this.database.unit(() => work(this.machine));
   }
 
   /** Send what the library has waiting: keys, signatures, answers to others. */
@@ -142,22 +139,6 @@ export class CryptoMachine {
   private async sendWaiting(): Promise<void> {
     const requests = await this.call((machine) => machine.outgoingRequests());
     for (const request of requests) await this.send(request);
-  }
-}
-
-async function inUnit<T>(
-  database: DeviceDatabase,
-  work: () => Promise<T> | T,
-): Promise<T> {
-  try {
-    return await database.unit(work);
-  } catch (error) {
-    if (error instanceof WebAssembly.RuntimeError) {
-      throw new DeviceProcessError("The crypto library crashed", {
-        cause: error,
-      });
-    }
-    throw error;
   }
 }
 
