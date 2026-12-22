@@ -26,6 +26,12 @@ type Action =
       confirmation: string;
     }
   | {
+      action: "grant-group";
+      groupId: string;
+      operationId: string;
+      confirmation: string;
+    }
+  | {
       action: "revoke";
       grantId: string;
       operationId: string;
@@ -39,6 +45,10 @@ interface Panel {
   confirmation: string;
   candidates: { personId: string; name: string; role: string }[];
   readers: { grantId: string; name: string; role: string }[];
+  /** Groups not yet given this record, each with who is in it now. */
+  groups: { groupId: string; name: string; members: string[] }[];
+  /** Groups given this record: whoever is in one reads it. */
+  groupReaders: { grantId: string; name: string; members: string[] }[];
 }
 
 interface Audience {
@@ -190,7 +200,14 @@ export function entitySharingOf(
       );
       if (!target)
         return record.visibility === "public" && action.action === "prepare"
-          ? { additional: false, confirmation: "", candidates: [], readers: [] }
+          ? {
+              additional: false,
+              confirmation: "",
+              candidates: [],
+              readers: [],
+              groups: [],
+              groupReaders: [],
+            }
           : null;
       const actor = principal.userId;
       const confirmation = digestJson(
@@ -210,6 +227,7 @@ export function entitySharingOf(
           ),
       );
       const store = auth.entityReadGrants;
+      const groups = await auth.peopleGroups.list();
       let changedGrantId: string | undefined;
       let notified: boolean | undefined;
       const stillCurrent = async (): Promise<boolean> =>
@@ -231,6 +249,20 @@ export function entitySharingOf(
           );
           changedGrantId = outcome.grantId;
           notified = outcome.notified;
+        } else if (action.action === "grant-group") {
+          if (!groups.some((group) => group.id === action.groupId)) return null;
+          const outcome = await store.apply(
+            actor,
+            {
+              action: "grant-group",
+              ...target,
+              operationId: action.operationId,
+              groupId: action.groupId,
+            },
+            stillCurrent,
+          );
+          changedGrantId = outcome.grantId;
+          notified = outcome.notified;
         } else {
           await store.apply(actor, {
             ...target,
@@ -244,10 +276,35 @@ export function entitySharingOf(
       // An entity replacement concurrent with auth.db never inherits access.
       if (!(await stillCurrent())) return null;
       const names = readerNames(people);
-      const granted = new Set(grants.map((grant) => grant.personId));
+      const granted = new Set(
+        grants.flatMap((grant) => ("personId" in grant ? grant.personId : [])),
+      );
+      const grantedGroups = new Map(
+        grants.flatMap((grant) =>
+          "groupId" in grant ? [[grant.groupId, grant.id] as const] : [],
+        ),
+      );
+      const active = new Set(
+        people
+          .filter((person) => person.status === "active")
+          .map((person) => person.personId),
+      );
+      // Only an active account reads; the rest of a group is not listed.
+      const membersOf = (group: (typeof groups)[number]): string[] =>
+        group.memberPersonIds.flatMap((id) =>
+          active.has(id) ? (names.get(id) ?? []) : [],
+        );
+      const viaGroup = new Set(
+        groups.flatMap((group) =>
+          grantedGroups.has(group.id) ? group.memberPersonIds : [],
+        ),
+      );
       return {
         confirmation,
-        additional: eligible.some((person) => granted.has(person.personId)),
+        additional: eligible.some(
+          (person) =>
+            granted.has(person.personId) || viaGroup.has(person.personId),
+        ),
         ...(changedGrantId && { changedGrantId }),
         ...(notified !== undefined && { notified }),
         candidates: eligible
@@ -257,7 +314,8 @@ export function entitySharingOf(
             name: names.get(person.personId) ?? person.displayName,
             role: person.role,
           })),
-        readers: grants.map((grant) => {
+        readers: grants.flatMap((grant) => {
+          if (!("personId" in grant)) return [];
           const user = people.find(
             (person) => person.personId === grant.personId,
           );
@@ -266,6 +324,19 @@ export function entitySharingOf(
             name: names.get(grant.personId) ?? "Unavailable account",
             role: user?.status === "active" ? user.role : "suspended",
           };
+        }),
+        groups: groups
+          .filter((group) => !grantedGroups.has(group.id))
+          .map((group) => ({
+            groupId: group.id,
+            name: group.name,
+            members: membersOf(group),
+          })),
+        groupReaders: groups.flatMap((group) => {
+          const grantId = grantedGroups.get(group.id);
+          return grantId
+            ? { grantId, name: group.name, members: membersOf(group) }
+            : [];
         }),
       };
     },
@@ -292,6 +363,12 @@ export function entitySharingOf(
         const grants = await store.readers(principal.userId, target);
         if (!grants.length) return null;
         const names = readerNames(await authority(principal).listUsers());
+        const groups = new Map(
+          (await authority(principal).peopleGroups.list()).map((group) => [
+            group.id,
+            `${group.name} (group)`,
+          ]),
+        );
         return {
           acknowledgement: digestJson([
             target,
@@ -300,7 +377,10 @@ export function entitySharingOf(
             grants.map((grant) => grant.id).sort(),
           ]),
           ending: grants.map(
-            (grant) => names.get(grant.personId) ?? "Unavailable account",
+            (grant) =>
+              ("personId" in grant
+                ? names.get(grant.personId)
+                : groups.get(grant.groupId)) ?? "Unavailable account",
           ),
         };
       }

@@ -16,6 +16,7 @@ import type { AuthBrainAnchorConfigKind } from "@brains/contracts";
 import { AuthAdministrationService } from "./administration-service";
 import { AuthAuditStore } from "./audit-store";
 import { EntityReadGrantStore } from "./entity-read-grant-store";
+import { PeopleGroupStore } from "./people-group-store";
 import { sendGrantNotice } from "./entity-grant-notice";
 import { RuntimeAuthorizationCodeStore } from "./auth-code-store";
 import { RuntimeOAuthClientStore } from "./client-store";
@@ -791,6 +792,10 @@ export class AuthRuntime {
 
   getEntityReadGrants(): EntityReadGrantStore {
     return new EntityReadGrantStore(this.runtimeDatabase.db);
+  }
+
+  getPeopleGroups(): PeopleGroupStore {
+    return new PeopleGroupStore(this.runtimeDatabase.db);
   }
 
   async notifyReader(

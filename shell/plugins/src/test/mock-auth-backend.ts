@@ -26,6 +26,10 @@ export function createMockAuthBackend(
       audience: unstubbed("audience"),
       apply: unstubbed("apply"),
     },
+    peopleGroups: {
+      list: unstubbed("peopleGroups.list"),
+      apply: unstubbed("peopleGroups.apply"),
+    },
     listUsers: unstubbed("listUsers"),
     listAdminUsers: unstubbed("listAdminUsers"),
     getBrainAnchor: unstubbed("getBrainAnchor"),

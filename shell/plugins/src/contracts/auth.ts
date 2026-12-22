@@ -22,6 +22,7 @@ import type {
   AuthMutationContext,
   AuthPrincipal,
   EntityReadGrantAccess,
+  PeopleGroupAccess,
   CreateInvitationRequest,
   GrantA2APeerTrustInput,
   InviteExternalPeerPersonRequest,
@@ -66,6 +67,7 @@ export interface AuthBackend {
   ): Promise<AuthIdentityAccessResolution>;
 
   readonly entityReadGrants: EntityReadGrantAccess;
+  readonly peopleGroups: PeopleGroupAccess;
   listUsers(): Promise<AuthPrincipal[]>;
   listAdminUsers(): Promise<AuthAdminUserSummary[]>;
   getBrainAnchor(): Promise<AuthBrainAnchorSummary>;

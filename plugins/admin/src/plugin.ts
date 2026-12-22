@@ -15,6 +15,12 @@ import {
   confirmManualDelivery,
   invitationsRead,
 } from "./invitations-workspace";
+import {
+  addGroupMember,
+  createPeopleGroup,
+  deletePeopleGroup,
+  removeGroupMember,
+} from "./group-actions";
 import { linkExternalPeer, peersRead } from "./peer-tab-provider";
 import {
   attachPersonIdentity,
@@ -72,7 +78,7 @@ const adminPackage: ServicePackageDefinition<typeof adminConfigSchema> =
       // the same handlers; setup links stay in Studio, never in its words.
       operations: (context) => {
         const runtime = serviceRuntime(context);
-        const { people, invitations, peers } = context.state.handlers;
+        const { people, groups, invitations, peers } = context.state.handlers;
         return [
           peopleRead.bind(context, ({ caller, input }) =>
             people.read(caller, input),
@@ -117,6 +123,24 @@ const adminPackage: ServicePackageDefinition<typeof adminConfigSchema> =
             context,
             ({ caller, input }) => people.unlinkPeer(caller, input),
             ({ input }) => people.prepareUnlinkPeer(input),
+          ),
+          createPeopleGroup.bind(context, ({ caller, input }) =>
+            groups.create(caller, input),
+          ),
+          deletePeopleGroup.bind(
+            context,
+            ({ caller, input }) => groups.remove(caller, input),
+            ({ input }) => groups.prepareRemove(input),
+          ),
+          addGroupMember.bind(
+            context,
+            ({ caller, input }) => groups.addMember(caller, input),
+            ({ input }) => groups.prepareAddMember(input),
+          ),
+          removeGroupMember.bind(
+            context,
+            ({ caller, input }) => groups.removeMember(caller, input),
+            ({ input }) => groups.prepareRemoveMember(input),
           ),
           linkExternalPeer.bind(
             context,

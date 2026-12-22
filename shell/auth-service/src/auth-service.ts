@@ -12,6 +12,7 @@ import type {
   AuthMutationContext,
   AuthPrincipal,
   EntityReadGrantAccess,
+  PeopleGroupAccess,
   CreateInvitationRequest,
   GrantA2APeerTrustInput,
   InviteExternalPeerPersonRequest,
@@ -479,7 +480,7 @@ export class AuthService implements AuthBackend {
     apply: (actor, input, stillCurrent) =>
       this.withReadGrants(async (store) => {
         const outcome = await store.apply(actor, input);
-        if (input.action !== "grant" || !outcome.changed || outcome.replayed)
+        if (input.action === "revoke" || !outcome.changed || outcome.replayed)
           return outcome;
         // Delivery is best effort, outside the grant transaction. Without an
         // instance check we cannot safely notify about a delayed grant.
@@ -490,6 +491,21 @@ export class AuthService implements AuthBackend {
           : false;
         return { ...outcome, notified };
       }),
+  };
+
+  private withPeopleGroups<T>(
+    run: (store: PeopleGroupAccess) => Promise<T>,
+  ): Promise<T> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return run(this.runtime.getPeopleGroups());
+    });
+  }
+
+  readonly peopleGroups: PeopleGroupAccess = {
+    list: () => this.withPeopleGroups((store) => store.list()),
+    apply: (actor, operation) =>
+      this.withPeopleGroups((store) => store.apply(actor, operation)),
   };
 
   async listUsers(): Promise<AuthPrincipal[]> {

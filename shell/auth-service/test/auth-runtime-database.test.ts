@@ -27,9 +27,12 @@ const currentAuthTableNames = [
   "auth_invitation_delivery_attempts",
   "auth_invitations",
   "auth_people",
+  "auth_people_group_members",
+  "auth_people_groups",
   "auth_sessions",
   "auth_users",
   "entity_grant_receipts",
+  "entity_group_read_grants",
   "entity_read_grants",
   "interface_anchor_bindings",
   "interface_principal_grants",
@@ -319,7 +322,7 @@ describe("AuthRuntimeDatabase", () => {
       const migrations = await second.client.execute(
         "SELECT hash, created_at FROM __drizzle_migrations",
       );
-      expect(migrations.rows).toHaveLength(19);
+      expect(migrations.rows).toHaveLength(20);
       expect(
         migrations.rows.every(
           (migration) => Number(migration["created_at"]) > 0,
