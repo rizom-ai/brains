@@ -38,7 +38,7 @@ Chat holds rooms, direct messages, and a person's chats with the brain:
 
 A people group (#1814) says who; a room is where.
 
-- **A group can have a room,** switched on for the group. Its members are the group's members, live: joining or leaving the group does the same in the room. _Everyone_ is the group of all active people.
+- **A group can have a room,** switched on for the group. Its members are the group's members, live: joining or leaving the group does the same in the room. _Everyone_ is the group of all active Trusted and Admin people; a Public account is an outsider's.
 - **A room needs no group.** A few people open one about a topic without an admin; if it lasts, it can become a group's room.
 - **The room knows what the group knows.** There the brain may also use records shared with that group.
 - **Someone who joins a group later** reads the records already shared with it, past decisions included, but not the room's earlier messages.
@@ -80,9 +80,9 @@ The rule above, in every shared place the brain is in now.
 
 ### 2. One team room in Studio
 
-_Everyone_ exists from the start, holds each active person and the brain, and follows the People page. In Chat a person reads and writes in it, replies, shares files, mentions the brain and sees what is new, alongside people in Element.
+_Everyone_ exists from the start, holds each active Trusted and Admin person and the brain, and follows the People page. In Chat a person reads and writes in it, replies, shares files, mentions the brain and sees what is new, alongside people in Element.
 
-**The room is built** (`plugins/matrix-server/README.md`, _The team's room_): people in Element are in it. Reading and writing in Studio comes next.
+**The room is built** (`plugins/matrix-server/README.md`, _The team's room_): people in Element are in it. **Studio's Chat reads and writes in it** through each person's own device, with new messages arriving live. Replies, sending files, mentioning the brain and seeing what is new come next.
 
 **The devices are built** (`plugins/matrix-server/README.md`, _People's devices_). They have a store on disk and run in a process of their own beside the brain, which a room in Studio sends, reads and follows through. Two routes were tried with twenty people's devices in one encrypted room, on two cores shared with the homeserver:
 

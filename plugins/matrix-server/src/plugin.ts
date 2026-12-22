@@ -13,6 +13,11 @@ import {
   authIdentityLinkedChannel,
   type AuthIdentitySummary,
   BRAIN_BOT_LOCALPART,
+  roomReadContract,
+  roomSendContract,
+  roomsListContract,
+  roomWaitContract,
+  type RoomPerson,
   matrixBotCredentialsContract,
   notificationsSendContract,
 } from "@brains/contracts";
@@ -71,6 +76,7 @@ import {
   PersonDevices,
   personStateSchema,
 } from "./person-devices";
+import { TeamRooms, type RoomAccount, type Team } from "./team-rooms";
 import { signInAsPerson, type PersonSession } from "./person-sign-in";
 import { forwardingRoutes, wellKnownRoutes } from "./routes";
 import { inviteToSharedRooms } from "./shared-room-invites";
@@ -811,6 +817,7 @@ export function createMatrixServerPackage(
           const teamMember = async (person: {
             userId: string;
             status: string;
+            role: string;
           }): Promise<TeamMember> => {
             const [state, identities] = await Promise.all([
               peopleState.get(person.userId),
@@ -820,7 +827,8 @@ export function createMatrixServerPackage(
               .filter(({ type, revokedAt }) => type === "matrix" && !revokedAt)
               .flatMap(({ label }) => label ?? []);
             return {
-              active: person.status === "active",
+              // A public account is an outsider's: what the team says is not theirs.
+              active: person.status === "active" && person.role !== "public",
               accounts: [
                 ...new Set([...(state ? [state.matrixUserId] : []), ...linked]),
               ],
@@ -842,6 +850,41 @@ export function createMatrixServerPackage(
             namespace: "matrix-server.everyone-room",
             schema: roomClaimSchema,
           });
+          let team: Team | undefined;
+          const rooms = new TeamRooms({
+            brain: (): RoomPerson => ({
+              id: botUserId,
+              name: runtime.identity.get().name,
+            }),
+            team: (): Team | undefined => team,
+            account: async (userId): Promise<RoomAccount | undefined> => {
+              const state = await peopleState.get(userId);
+              if (!state) return undefined;
+              const { matrixUserId } = state;
+              return {
+                matrixUserId,
+                access:
+                  state.keys === "elsewhere"
+                    ? "keys-elsewhere"
+                    : devices.runs(userId)
+                      ? "ready"
+                      : "starting",
+              };
+            },
+            devices: deviceProcess,
+          });
+          runtime.answer(roomsListContract, async ({ request }) => ({
+            rooms: await rooms.list(request.userId),
+          }));
+          runtime.answer(roomReadContract, ({ request }) =>
+            rooms.read(request),
+          );
+          runtime.answer(roomSendContract, async ({ request }) => ({
+            messageId: await rooms.send(request),
+          }));
+          runtime.answer(roomWaitContract, async ({ request }) => ({
+            seen: await rooms.wait(request),
+          }));
           const everyoneRounds = new SerialQueue();
           const tendEveryoneRoom = (): Promise<void> =>
             everyoneRounds.run(async () => {
@@ -852,13 +895,13 @@ export function createMatrixServerPackage(
               try {
                 const bot = await botSession;
                 if (!bot) return;
-                await keepEveryoneRoom({
+                const users = await auth.listUsers();
+                const members = await Promise.all(users.map(teamMember));
+                const kept = await keepEveryoneRoom({
                   request: bot.request.bind(bot),
                   botUserId,
                   serverName: config.serverName,
-                  people: await Promise.all(
-                    (await auth.listUsers()).map(teamMember),
-                  ),
+                  people: members,
                   mayMake: () =>
                     claimRoomMaking(
                       {
@@ -872,6 +915,21 @@ export function createMatrixServerPackage(
                     ),
                   failed,
                 });
+                team = kept && {
+                  ...kept,
+                  people: users.flatMap((user, index) => {
+                    const { active, accounts } = members[index] ?? {};
+                    return active && accounts?.length
+                      ? [
+                          {
+                            userId: user.userId,
+                            name: user.displayName,
+                            accounts,
+                          },
+                        ]
+                      : [];
+                  }),
+                };
               } catch (error) {
                 failed(error);
               }

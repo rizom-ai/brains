@@ -23,6 +23,13 @@ import {
   type EntryLinkResolution,
   type FormTrialRequest,
   type FormTrialResponse,
+  roomPageSchema,
+  roomSendContract,
+  roomsListContract,
+  roomWaitContract,
+  type Room,
+  type RoomPageView,
+  type RoomSendInput,
 } from "@brains/contracts";
 import {
   formFileResponseSchema,
@@ -712,6 +719,47 @@ export class StudioApi {
         this.path(`entry-link?address=${encodeURIComponent(address)}`),
       ),
     );
+  }
+
+  /** The rooms this person talks in; none in a brain that carries none. */
+  async listRooms(): Promise<Room[]> {
+    return roomsListContract.response.parse(
+      await this.requestJson<unknown>(this.path("rooms")),
+    ).rooms;
+  }
+
+  async readRoom(
+    roomId: string,
+    page: { before?: string | undefined },
+    signal?: AbortSignal,
+  ): Promise<RoomPageView> {
+    const query = new URLSearchParams({ room: roomId });
+    if (page.before) query.set("before", page.before);
+    return roomPageSchema.parse(
+      await this.requestJson<unknown>(this.path(`room-messages?${query}`), {
+        ...(signal && { signal }),
+      }),
+    );
+  }
+
+  /** Resolves when the room has news since `seen`, or after a while. */
+  async waitForRoom(
+    roomId: string,
+    seen: string | undefined,
+    signal: AbortSignal,
+  ): Promise<string> {
+    const query = new URLSearchParams({ room: roomId, ...(seen && { seen }) });
+    return roomWaitContract.response.parse(
+      await this.requestJson<unknown>(this.path(`room-news?${query}`), {
+        signal,
+      }),
+    ).seen;
+  }
+
+  async sendToRoom(message: RoomSendInput): Promise<string> {
+    return roomSendContract.response.parse(
+      await this.sendJson<unknown>(this.path("room-messages"), message),
+    ).messageId;
   }
 
   async fetchSyncStatus(): Promise<SyncStatus> {

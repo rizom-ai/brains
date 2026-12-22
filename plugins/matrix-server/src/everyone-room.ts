@@ -70,11 +70,12 @@ type RoomState = z.output<typeof stateSchema>;
  * Only the bot can bring someone in, since a stranger would lower what the
  * brain may say there. Whoever leaves by themselves stays out.
  *
- * Returns the room, or nothing while there is none the brain can vouch for.
+ * Returns the room and which accounts left it by themselves, or nothing while
+ * there is no room the brain can vouch for.
  */
 export async function keepEveryoneRoom(
   input: EveryoneRoomInput,
-): Promise<string | undefined> {
+): Promise<{ roomId: string; left: string[] } | undefined> {
   const { request, botUserId, people } = input;
   const existing = await findRoom(input);
   if (!existing && !(await input.mayMake())) return undefined;
@@ -89,8 +90,11 @@ export async function keepEveryoneRoom(
     return undefined;
   }
   // A brain always has someone; an empty list is no reason to empty the room.
-  if (people.length === 0) return roomId;
   const members = new Map(membersOf(state));
+  const left = [...members]
+    .filter(([, { leftByChoice }]) => leftByChoice)
+    .map(([id]) => id);
+  if (people.length === 0) return { roomId, left };
   const active = people.filter((person) => person.active);
   const wanted = new Set([
     botUserId,
@@ -107,7 +111,7 @@ export async function keepEveryoneRoom(
     ),
     ...active.map((person) => attempt(bringIn(input, roomId, person, members))),
   ]);
-  return roomId;
+  return { roomId, left };
 }
 
 interface Membership {

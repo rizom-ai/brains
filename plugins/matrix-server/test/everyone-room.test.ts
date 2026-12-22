@@ -134,8 +134,9 @@ beforeEach(() => {
 });
 
 const problems: unknown[] = [];
-const keep = (...people: TeamMember[]): Promise<string | undefined> =>
-  keepEveryoneRoom({
+let left: string[] | undefined;
+const keep = async (...people: TeamMember[]): Promise<string | undefined> => {
+  const kept = await keepEveryoneRoom({
     request: server.asBot,
     botUserId: BOT,
     serverName: "brain",
@@ -143,6 +144,9 @@ const keep = (...people: TeamMember[]): Promise<string | undefined> =>
     mayMake: () => claimRoomMaking(claims, () => now),
     failed: (error) => void problems.push(error),
   });
+  left = kept?.left;
+  return kept?.roomId;
+};
 
 const membership = (id: string): string | undefined =>
   server.rooms.get(server.aliases.get(ALIAS) ?? "")?.members.get(id)
@@ -248,6 +252,7 @@ describe("the team's room", () => {
     });
     await keep(member("ada"), member("bob"));
     expect(membership("@bob:brain")).toBe("leave");
+    expect(left).toEqual(["@bob:brain"]);
   });
 
   it("brings nobody into a room of the same name that is someone else's", async () => {

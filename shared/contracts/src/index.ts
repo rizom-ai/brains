@@ -764,6 +764,25 @@ export {
   type ReasoningEffort,
 } from "./reasoning-effort";
 export {
+  ROOM_MESSAGE_MAX_LENGTH,
+  roomPageSchema,
+  roomReadContract,
+  roomSchema,
+  roomSendContract,
+  roomSendInputSchema,
+  roomsListContract,
+  roomWaitContract,
+  type Room,
+  type RoomAccess,
+  type RoomMessageView,
+  type RoomPageView,
+  type RoomPerson,
+  type RoomReadRequest,
+  type RoomSendInput,
+  type RoomSendRequest,
+  type RoomWaitRequest,
+} from "./rooms";
+export {
   BRAIN_BOT_LOCALPART,
   matrixEncryptContract,
   type MatrixEncryptAnswer,

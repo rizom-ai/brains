@@ -95,6 +95,28 @@ function apiRouteRequests(): RouteRequest[] {
         }),
     },
     {
+      routePath: "/studio/api/rooms",
+      request: (cookie) => request("/studio/api/rooms", { cookie }),
+    },
+    {
+      routePath: "/studio/api/room-messages",
+      request: (cookie) => request("/studio/api/room-messages", { cookie }),
+    },
+    {
+      routePath: "/studio/api/room-news",
+      request: (cookie) => request("/studio/api/room-news", { cookie }),
+    },
+    {
+      routePath: "/studio/api/room-messages",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-messages", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/shared-records",
       request: (cookie) => request("/studio/api/shared-records", { cookie }),
     },
