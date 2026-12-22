@@ -7,7 +7,10 @@ import type {
   IRuntimeStateNamespace,
   IRuntimeStateStore,
 } from "@brains/sdk/internal/service-runtime";
-import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
+import type {
+  WebRouteDefinition,
+  WebRouteTransportContext,
+} from "@brains/sdk/internal/interface-runtime";
 import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import { OUTLINES_NAMESPACE } from "./outline";
@@ -196,8 +199,7 @@ export class PaperstageUse {
       method: "POST",
       public: true,
       preview: true,
-      handler: (request, transport) =>
-        this.record(request, transport?.remoteAddress),
+      handler: (request, transport) => this.record(request, transport),
     };
   }
 
@@ -206,8 +208,11 @@ export class PaperstageUse {
    * event from the brain's own page, if its network's hour has room. A play
    * counts only for a talk the brain has. The answer says nothing either way.
    */
-  async record(request: Request, peer: string | undefined): Promise<Response> {
-    const network = visitorNetwork(request, peer, USE_EVENTS_PATH);
+  async record(
+    request: Request,
+    transport: WebRouteTransportContext | undefined,
+  ): Promise<Response> {
+    const network = visitorNetwork(request, transport, USE_EVENTS_PATH);
     if (network instanceof Response) return network;
     const text = await request.text().catch(() => "");
     if (text.length > MAX_EVENT_BYTES)

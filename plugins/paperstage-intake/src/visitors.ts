@@ -1,9 +1,5 @@
-import {
-  DEFAULT_TRUSTED_PROXY,
-  isPrivatePeer,
-  peerNetwork,
-  visitorAddress,
-} from "@brains/utils/network";
+import { isPrivatePeer, peerNetwork } from "@brains/utils/network";
+import type { WebRouteTransportContext } from "@brains/sdk/internal/interface-runtime";
 import type {
   IRuntimeStateNamespace,
   IRuntimeStateStore,
@@ -135,24 +131,23 @@ export class VisitorLedger {
 /**
  * The visitor's network, for a POST from the brain's own page at `path`;
  * or the answer that refuses it: another path, another site's page, or a
- * peer with no network.
+ * request with no visitor address.
  */
 export function visitorNetwork(
   request: Request,
-  peer: string | undefined,
+  transport: WebRouteTransportContext | undefined,
   path: string,
 ): string | Response {
-  const url = visitorUrl(request, peer);
+  const url = visitorUrl(request, transport);
   if (url.pathname !== path) return answer(404, { error: "not-found" });
   if (
     request.headers.get("origin") !== url.origin ||
     request.headers.get("sec-fetch-site") === "cross-site"
   )
     return answer(403, { error: "denied" });
-  // Paperstage runs behind Cloudflare, the deployment's default; it reads the
-  // headers itself rather than the host's resolved visitor address.
+  // The address the host resolved through the brain's configured proxy.
   return (
-    peerNetwork(visitorAddress(peer, request.headers, DEFAULT_TRUSTED_PROXY)) ??
+    peerNetwork(transport?.visitorAddress ?? transport?.remoteAddress) ??
     answer(403, { error: "denied" })
   );
 }
@@ -161,11 +156,14 @@ export function visitorNetwork(
  * The URL the visitor used. The brain's own proxy, a private peer, forwards
  * https as plain http and says so; nothing is taken from a public peer.
  */
-export function visitorUrl(request: Request, peer: string | undefined): URL {
+export function visitorUrl(
+  request: Request,
+  transport: WebRouteTransportContext | undefined,
+): URL {
   const url = new URL(request.url);
   if (
     url.protocol === "http:" &&
-    isPrivatePeer(peer) &&
+    isPrivatePeer(transport?.remoteAddress) &&
     request.headers.get("x-forwarded-proto")?.trim().toLowerCase() === "https"
   )
     url.protocol = "https:";

@@ -78,7 +78,7 @@ describe("tidying an outline into layers", () => {
     const { tidying, queued, jobs, paid } = setup();
     const started = await tidying.start(
       post("/paperstage/tidy", { outline: OUTLINE, stage: "paper" }),
-      "203.0.113.5",
+      { remoteAddress: "203.0.113.5" },
     );
     expect(started.status).toBe(202);
     const { id } = await read(started);
@@ -112,15 +112,15 @@ describe("tidying an outline into layers", () => {
               prompt: "A talk on why cities should plant more trees",
               stage: "paper",
             }),
-            "203.0.113.5",
+            { remoteAddress: "203.0.113.5" },
           )
         : tidying.start(
             post("/paperstage/tidy", { outline: OUTLINE, stage: "paper" }),
-            "203.0.113.5",
+            { remoteAddress: "203.0.113.5" },
           ));
     const over = await tidying.start(
       post("/paperstage/tidy", { outline: OUTLINE, stage: "paper" }),
-      "203.0.113.5",
+      { remoteAddress: "203.0.113.5" },
     );
     expect(over.status).toBe(429);
     expect((await read(over)).error).toBe("rate-limited");
@@ -130,13 +130,13 @@ describe("tidying an outline into layers", () => {
     const { tidying, queued } = setup(0);
     const spent = await tidying.start(
       post("/paperstage/tidy", { outline: OUTLINE, stage: "paper" }),
-      "203.0.113.5",
+      { remoteAddress: "203.0.113.5" },
     );
     expect(spent.status).toBe(429);
     expect((await read(spent)).error).toBe("spent");
     const empty = await tidying.start(
       post("/paperstage/tidy", { outline: "", stage: "paper" }),
-      "203.0.113.5",
+      { remoteAddress: "203.0.113.5" },
     );
     expect(empty.status).toBe(400);
     expect(queued).toEqual([]);

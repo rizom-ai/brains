@@ -11,7 +11,10 @@ import type {
   IRuntimeStateStore,
   ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
-import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
+import type {
+  WebRouteDefinition,
+  WebRouteTransportContext,
+} from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import { aheadOf } from "./job-place";
 import { busPaidCalls, type PaidCalls } from "./paid-calls";
@@ -128,14 +131,16 @@ export class OutlineWriting {
       method: "POST",
       public: true,
       preview: true,
-      handler: (request, transport) =>
-        this.start(request, transport?.remoteAddress),
+      handler: (request, transport) => this.start(request, transport),
     };
   }
 
   /** `POST /paperstage/write` `{prompt, stage}`: queue an outline, if the limits allow. */
-  async start(request: Request, peer: string | undefined): Promise<Response> {
-    const network = visitorNetwork(request, peer, WRITE_PATH);
+  async start(
+    request: Request,
+    transport: WebRouteTransportContext | undefined,
+  ): Promise<Response> {
+    const network = visitorNetwork(request, transport, WRITE_PATH);
     if (network instanceof Response) return network;
     const body: unknown = await request.json().catch(() => null);
     const input = writeOutlineInputSchema.safeParse(body);

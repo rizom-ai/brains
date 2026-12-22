@@ -3,7 +3,10 @@ import type {
   IRuntimeStateNamespace,
   IRuntimeStateStore,
 } from "@brains/sdk/internal/service-runtime";
-import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
+import type {
+  WebRouteDefinition,
+  WebRouteTransportContext,
+} from "@brains/sdk/internal/interface-runtime";
 import { sha256Hex } from "@brains/utils/hash";
 import {
   MAIL_FONT,
@@ -220,8 +223,7 @@ export class DrawAccess {
       method: "POST",
       public: true,
       preview: true,
-      handler: (request, transport) =>
-        this.requestLink(request, transport?.remoteAddress),
+      handler: (request, transport) => this.requestLink(request, transport),
     };
   }
 
@@ -232,8 +234,7 @@ export class DrawAccess {
       method: "POST",
       public: true,
       preview: true,
-      handler: (request, transport) =>
-        this.useCode(request, transport?.remoteAddress, "draw"),
+      handler: (request, transport) => this.useCode(request, transport, "draw"),
     };
   }
 
@@ -246,23 +247,21 @@ export class DrawAccess {
         public: true,
         preview: true,
         handler: (request, transport) =>
-          this.useCode(request, transport?.remoteAddress, "sign-in"),
+          this.useCode(request, transport, "sign-in"),
       },
       {
         path: SIGN_IN_PATH,
         method: "POST",
         public: true,
         preview: true,
-        handler: (request, transport) =>
-          this.requestSignIn(request, transport?.remoteAddress),
+        handler: (request, transport) => this.requestSignIn(request, transport),
       },
       {
         path: SIGN_OUT_PATH,
         method: "POST",
         public: true,
         preview: true,
-        handler: (request, transport) =>
-          this.signOut(request, transport?.remoteAddress),
+        handler: (request, transport) => this.signOut(request, transport),
       },
     ];
   }
@@ -270,16 +269,16 @@ export class DrawAccess {
   /** `POST /paperstage/draw/access` `{email, news}`: mail a link, if the limits allow. */
   async requestLink(
     request: Request,
-    peer: string | undefined,
+    transport: WebRouteTransportContext | undefined,
   ): Promise<Response> {
-    const network = visitorNetwork(request, peer, ACCESS_PATH);
+    const network = visitorNetwork(request, transport, ACCESS_PATH);
     if (network instanceof Response) return network;
     const body: unknown = await request.json().catch(() => null);
     const asked = z
       .object({ email: z.email().max(254), news: z.boolean() })
       .safeParse(body);
     if (!asked.success) return answer(400, { error: "invalid-email" });
-    const sent = await this.mailLink(request, peer, network, {
+    const sent = await this.mailLink(request, transport, network, {
       email: asked.data.email.trim(),
       news: asked.data.news,
       purpose: "draw",
@@ -298,9 +297,9 @@ export class DrawAccess {
    */
   async requestSignIn(
     request: Request,
-    peer: string | undefined,
+    transport: WebRouteTransportContext | undefined,
   ): Promise<Response> {
-    const network = visitorNetwork(request, peer, SIGN_IN_PATH);
+    const network = visitorNetwork(request, transport, SIGN_IN_PATH);
     if (network instanceof Response) return network;
     const form = new URLSearchParams(
       (await request.text().catch(() => "")).slice(0, 2048),
@@ -315,7 +314,7 @@ export class DrawAccess {
     const mine = (query: string): Response =>
       see(`${MINE_PATH}?${query}${edit ? `&edit=${edit}` : ""}`);
     if (!email.success) return mine("error=invalid-email");
-    const sent = await this.mailLink(request, peer, network, {
+    const sent = await this.mailLink(request, transport, network, {
       email: email.data,
       news: false,
       purpose: "sign-in",
@@ -327,13 +326,16 @@ export class DrawAccess {
   }
 
   /** `POST /paperstage/signout`: this browser is no one again. */
-  async signOut(request: Request, peer: string | undefined): Promise<Response> {
-    const network = visitorNetwork(request, peer, SIGN_OUT_PATH);
+  async signOut(
+    request: Request,
+    transport: WebRouteTransportContext | undefined,
+  ): Promise<Response> {
+    const network = visitorNetwork(request, transport, SIGN_OUT_PATH);
     if (network instanceof Response) return network;
     const value = cookieOf(request);
     if (value) await this.drawers.delete(sha256Hex(value));
     const secure =
-      visitorUrl(request, peer).protocol === "https:" ? "; Secure" : "";
+      visitorUrl(request, transport).protocol === "https:" ? "; Secure" : "";
     return see(MINE_PATH, {
       "Set-Cookie": `${COOKIE}=; Path=${PASTE_PAGE_PATH}; Max-Age=0; HttpOnly${secure}; SameSite=Lax`,
     });
@@ -346,7 +348,7 @@ export class DrawAccess {
    */
   private async mailLink(
     request: Request,
-    peer: string | undefined,
+    transport: WebRouteTransportContext | undefined,
     network: string,
     link: {
       email: string;
@@ -371,7 +373,7 @@ export class DrawAccess {
       codeHash: codeHash(key, code),
       tries: 0,
     });
-    const url = visitorUrl(request, peer);
+    const url = visitorUrl(request, transport);
     const path = link.purpose === "draw" ? VERIFY_PATH : SIGN_IN_VERIFY_PATH;
     const sent = await this.runtime
       .sendLink(
@@ -403,9 +405,9 @@ export class DrawAccess {
   async verify(
     request: Request,
     opened: LinkPurpose = "draw",
-    peer?: string,
+    transport?: WebRouteTransportContext,
   ): Promise<Response> {
-    const url = visitorUrl(request, peer);
+    const url = visitorUrl(request, transport);
     const token = url.searchParams.get("t") ?? "";
     const key = sha256Hex(token);
     const link = token ? await this.links.get(key) : null;
@@ -429,11 +431,11 @@ export class DrawAccess {
    */
   async useCode(
     request: Request,
-    peer: string | undefined,
+    transport: WebRouteTransportContext | undefined,
     purpose: LinkPurpose,
   ): Promise<Response> {
     const path = purpose === "draw" ? DRAW_CODE_PATH : SIGN_IN_CODE_PATH;
-    const network = visitorNetwork(request, peer, path);
+    const network = visitorNetwork(request, transport, path);
     if (network instanceof Response) return network;
     const wrong = (): Response =>
       purpose === "draw"
@@ -461,7 +463,7 @@ export class DrawAccess {
     await this.pending.delete(sha256Hex(waiting ?? ""));
     const cookie = await this.signIn(
       link,
-      visitorUrl(request, peer).protocol === "https:",
+      visitorUrl(request, transport).protocol === "https:",
     );
     await this.runtime.signedIn?.("code");
     if (purpose === "sign-in") return see(landing(link), cookie);

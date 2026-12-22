@@ -17,7 +17,10 @@ import type {
   IRuntimeStateStore,
   ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
-import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
+import type {
+  WebRouteDefinition,
+  WebRouteTransportContext,
+} from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import type { DrawAccess } from "./access";
 import { DRAW_LIMITS, DRAWS_NAMESPACE, drawRecordSchema } from "./draw";
@@ -175,8 +178,7 @@ export class PieceRedrawing {
       method: "POST",
       public: true,
       preview: true,
-      handler: (request, transport) =>
-        this.start(request, transport?.remoteAddress),
+      handler: (request, transport) => this.start(request, transport),
     };
   }
 
@@ -255,8 +257,11 @@ export class PieceRedrawing {
    * has none yet; one drawn or on its way is reported, not drawn again.
    * Stops at the first limit, keeping what it queued.
    */
-  async start(request: Request, peer: string | undefined): Promise<Response> {
-    const network = visitorNetwork(request, peer, REDRAW_PATH);
+  async start(
+    request: Request,
+    transport: WebRouteTransportContext | undefined,
+  ): Promise<Response> {
+    const network = visitorNetwork(request, transport, REDRAW_PATH);
     if (network instanceof Response) return network;
     const parsed = startSchema.safeParse(
       await request.json().catch(() => null),
