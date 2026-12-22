@@ -29,7 +29,11 @@ import {
 } from "./directory-sync-plugins";
 import { startGitBrokerHost } from "../src/lib/broker/host";
 import { gitBrokerSocketPath } from "../src/lib/broker/server";
-import { GIT_CONNECT_REFUSED } from "../src/lib/git-connect-refusal";
+import {
+  GIT_CONNECT_REFUSED,
+  GIT_CONNECT_REFUSED_AT_SYNC,
+  GIT_NOT_CONNECTED_YET,
+} from "../src/lib/git-connect-refusal";
 import type { DirectorySyncConfigInput } from "../src/types";
 import { runGit } from "./git/real-git";
 
@@ -165,6 +169,58 @@ async function connectionHealth(harness: Harness): Promise<unknown> {
     .getChecks();
   return checks.find(({ name }) => name === "directory-sync:git-connection");
 }
+
+/** The status tool's git block, as an admin reads it. */
+async function gitStatus(tools: Started["tools"]): Promise<unknown> {
+  const status = tools.find((tool) => tool.name === "directory-sync_status");
+  if (!status) throw new Error("No status tool");
+  const answer = await status.handler(
+    {},
+    {
+      interfaceType: "test",
+      actor: { kind: "user", userId: "test-user" },
+      userPermissionLevel: "admin",
+    },
+  );
+  return z
+    .looseObject({ data: z.looseObject({ git: z.unknown() }) })
+    .parse(answer).data.git;
+}
+
+describe("what an operator reads while Git is not connected", () => {
+  // Each says what happened, whether Git sync runs, and what to do.
+  it.each([
+    {
+      text: GIT_CONNECT_REFUSED_AT_SYNC,
+      says: [
+        "Git sync is on",
+        "not connected to this repository",
+        "reached",
+        "both hold content",
+        "nothing was merged, pushed or deleted",
+        "plugins.directory-sync.git.whenBothHaveContent",
+        "keep-brain",
+        "keep-repository",
+        "empty repository",
+      ],
+      never: ["Git sync is off", "could not be reached"],
+    },
+    {
+      text: GIT_NOT_CONNECTED_YET,
+      says: [
+        "not connected yet",
+        "could not be reached",
+        "tries again at every sync",
+        "plugins.directory-sync.git.whenBothHaveContent",
+      ],
+      never: ["Git sync is off", "both hold content"],
+    },
+  ])("$text", ({ text, says, never }) => {
+    expect(text.length).toBeLessThanOrEqual(400);
+    for (const part of says) expect(text).toContain(part);
+    for (const part of never) expect(text).not.toContain(part);
+  });
+});
 
 describe("a start that refuses to connect the repository", () => {
   it("names both sides and every way forward, within a recorded issue", () => {
@@ -318,13 +374,17 @@ describe("a sync that refuses on first reaching the repository", () => {
     });
     const plugin = createDirectorySyncPlugin(config);
     cleanups.push(() => plugin.shutdown());
-    await harness.installPlugin(plugin);
+    const { tools } = await harness.installPlugin(plugin);
     await plugin.ready();
     const registration = studio.registered.at(-1);
     if (!registration) throw new Error("Content sync was not registered");
     expect(plugin.hasGitSync()).toBe(true);
     expect(await connectionHealth(harness)).toMatchObject({
       status: "healthy",
+    });
+    expect(await gitStatus(tools)).toMatchObject({
+      connected: false,
+      notConnected: GIT_NOT_CONNECTED_YET,
     });
 
     // The repository appears, holding a README as GitHub creates it.
@@ -351,11 +411,18 @@ describe("a sync that refuses on first reaching the repository", () => {
     await syncNow(harness, registration);
 
     expect(existsSync(join(checkout, "README.md"))).toBe(false);
-    expect(await connectionIssues(harness)).toEqual([GIT_CONNECT_REFUSED]);
+    // Git sync stays on: the refusal says so, not that Git is off.
+    expect(await connectionIssues(harness)).toEqual([
+      GIT_CONNECT_REFUSED_AT_SYNC,
+    ]);
     expect(await connectionHealth(harness)).toEqual({
       name: "directory-sync:git-connection",
       status: "degraded",
-      message: GIT_CONNECT_REFUSED,
+      message: GIT_CONNECT_REFUSED_AT_SYNC,
+    });
+    expect(await gitStatus(tools)).toMatchObject({
+      connected: false,
+      notConnected: GIT_CONNECT_REFUSED_AT_SYNC,
     });
 
     // Emptied, the repository takes the brain's history when next reached.

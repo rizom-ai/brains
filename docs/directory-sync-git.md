@@ -131,9 +131,11 @@ repository has history, the brain holds no files
 repository has history, the brain holds files
   -> whenBothHaveContent: refuse (default)
        nothing is merged or pushed and the sync fails with the refusal;
-       as at a refused start, it stands under Content sync and degrades
-       directory-sync:git-connection until a sync or start connects;
-       every later sync refuses again, and the next start runs without Git
+       Git sync stays on, not connected to this repository: the refusal
+       replaces "not connected yet" in git.notConnected and Content sync,
+       stands there and degrades directory-sync:git-connection until a
+       sync or start connects; every later sync refuses again, and the
+       next start runs without Git
   -> whenBothHaveContent: keep-brain
        the repository's history is merged in with the brain's files as the
        result (git merge -s ours) and pushed; both histories stay

@@ -22,7 +22,7 @@ import {
   type DirectorySyncOperationStatusService,
 } from "./directory-sync-operation-status";
 import { runSync, syncAction } from "./sync-operations";
-import { GIT_NOT_CONNECTED_YET } from "./git-connect-refusal";
+import { notConnectedReason } from "./git-connect-refusal";
 
 export interface DirectorySyncWorkspaceAction {
   type: "sync";
@@ -273,9 +273,27 @@ const directorySyncWorkspace = defineStudioWorkspace({
       },
       ...changedFileBlocks,
     ];
+    // Not reached, or reached and refused: the notice says which, in the
+    // words sync status uses, and stands for a refusal's recorded issue.
+    const refused = issueGroups.has("connection");
+    const notConnected: SyncRegionBlock[] =
+      data.git && !data.git.connected
+        ? [
+            {
+              type: "notice",
+              id: "sync-not-connected",
+              title: refused
+                ? "Repository connection refused"
+                : "Repository not connected yet",
+              text: notConnectedReason(refused),
+              tone: "warn",
+            },
+          ]
+        : [];
     // One visible exception per operation; every recorded diagnostic remains available.
     const blockers: SyncRegionBlock[] = [...issueGroups.entries()].flatMap(
       ([kind, issues]) => {
+        if (kind === "connection" && notConnected.length > 0) return [];
         const ordered = [...issues].sort(
           (a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt),
         );
@@ -320,18 +338,6 @@ const directorySyncWorkspace = defineStudioWorkspace({
         ];
       },
     );
-    const notConnected: SyncRegionBlock[] =
-      data.git && !data.git.connected && !issueGroups.has("connection")
-        ? [
-            {
-              type: "notice",
-              id: "sync-not-connected",
-              title: "Repository not connected yet",
-              text: GIT_NOT_CONNECTED_YET,
-              tone: "warn",
-            },
-          ]
-        : [];
     const blocks: SyncViewBlock[] = [
       ...notConnected,
       ...blockers,

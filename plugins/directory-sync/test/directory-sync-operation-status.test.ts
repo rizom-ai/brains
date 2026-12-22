@@ -13,7 +13,7 @@ import type {
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import { DirectorySyncOperationStatusService } from "../src/lib/directory-sync-operation-status";
-import { GIT_CONNECT_REFUSED } from "../src/lib/git-connect-refusal";
+import { GIT_CONNECT_REFUSED_AT_SYNC } from "../src/lib/git-connect-refusal";
 
 function createContext(): ServicePluginContext {
   return {
@@ -72,11 +72,16 @@ describe("DirectorySyncOperationStatusService", () => {
     const service = createService(createContext());
     const refused = await service.startRun("manual", "pulling");
     if (!refused) throw new Error("Expected a tracked run");
-    await service.failRun(refused, `Failed to sync: ${GIT_CONNECT_REFUSED}`);
+    await service.failRun(
+      refused,
+      `Failed to sync: ${GIT_CONNECT_REFUSED_AT_SYNC}`,
+    );
     expect(
       (await service.getSnapshot()).issues.map(({ kind }) => kind),
     ).toEqual(["connection"]);
-    expect(await service.connectionRefusal()).toContain(GIT_CONNECT_REFUSED);
+    expect(await service.connectionRefusal()).toContain(
+      GIT_CONNECT_REFUSED_AT_SYNC,
+    );
 
     for (const _ of Array.from({ length: 10 })) {
       const watched = await service.startRun("watcher", "importing");
@@ -86,7 +91,9 @@ describe("DirectorySyncOperationStatusService", () => {
     const imported = await service.startRun("watcher", "importing");
     if (!imported) throw new Error("Expected a tracked run");
     await service.completeRun(imported, "Imported");
-    expect(await service.connectionRefusal()).toContain(GIT_CONNECT_REFUSED);
+    expect(await service.connectionRefusal()).toContain(
+      GIT_CONNECT_REFUSED_AT_SYNC,
+    );
 
     const pulled = await service.startRun("periodic", "pulling");
     if (!pulled) throw new Error("Expected a tracked run");

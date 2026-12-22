@@ -11,7 +11,7 @@ import { z } from "@brains/utils/zod";
 import { isAbsolute, relative } from "path";
 import type { ExportResult, ImportResult } from "../types";
 import { DEFAULT_GIT_TIMEOUT_MS } from "./git-options";
-import { GIT_CONNECT_REFUSED } from "./git-connect-refusal";
+import { GIT_CONNECT_REFUSED_AT_SYNC } from "./git-connect-refusal";
 
 const runSourceSchema: z.ZodEnum<{
   manual: "manual";
@@ -492,7 +492,9 @@ export class DirectorySyncOperationStatusService {
       // A sync that first reached the repository and refused to connect it
       // is the refusal a start makes, and stands as that one does.
       this.prependIssue(status, {
-        kind: message.includes(GIT_CONNECT_REFUSED) ? "connection" : kind,
+        kind: message.includes(GIT_CONNECT_REFUSED_AT_SYNC)
+          ? "connection"
+          : kind,
         message: safeMessage,
       });
       delete status.activeRun;

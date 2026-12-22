@@ -2,6 +2,7 @@ import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import type { DirectorySyncContext } from "../src/lib/sync-context";
 import { syncContextOn } from "./sync-runtime";
 import { describe, expect, it, mock } from "bun:test";
+import { z } from "@brains/utils/zod";
 import {
   createServicePluginContext,
   type StudioWorkspaceActor,
@@ -17,7 +18,7 @@ import {
 import { DirectorySyncOperationStatusService } from "../src/lib/directory-sync-operation-status";
 import { DirectorySyncWorkspaceProvider } from "../src/lib/studio-workspace";
 import {
-  GIT_CONNECT_REFUSED,
+  GIT_CONNECT_REFUSED_AT_SYNC,
   GIT_NOT_CONNECTED_YET,
 } from "../src/lib/git-connect-refusal";
 import { createMockDirectorySync, createMockGitSync } from "./fixtures";
@@ -367,15 +368,31 @@ describe("directory-sync Studio workspace", () => {
     expect(rendered).toContain('"id":"sync-not-connected"');
     expect(rendered).toContain(GIT_NOT_CONNECTED_YET);
 
-    // Reached and refused, the refusal says why instead.
+    // Reached and refused, the notice says so in the refusal's own words,
+    // once: the standing issue is that notice.
     await operationStatus.recordIssue({
       kind: "connection",
-      message: GIT_CONNECT_REFUSED,
+      message: GIT_CONNECT_REFUSED_AT_SYNC,
     });
-    const refused = JSON.stringify(await registration.dataProvider(adminActor));
+    const refusedView = z
+      .object({
+        view: z.object({
+          blocks: z.array(z.looseObject({ id: z.string() })),
+        }),
+      })
+      .parse(await registration.dataProvider(adminActor));
+    const refused = JSON.stringify(refusedView);
     expect(refused).toContain('"label":"State","value":"Not connected yet"');
-    expect(refused).toContain("Repository connection needs attention");
-    expect(refused).not.toContain('"id":"sync-not-connected"');
+    expect(refused.split(GIT_CONNECT_REFUSED_AT_SYNC)).toHaveLength(2);
+    expect(
+      refusedView.view.blocks.find(({ id }) => id === "sync-not-connected"),
+    ).toMatchObject({
+      title: "Repository connection refused",
+      text: GIT_CONNECT_REFUSED_AT_SYNC,
+    });
+    expect(
+      refusedView.view.blocks.some(({ id }) => id === "sync-issues-connection"),
+    ).toBe(false);
   });
 
   it("routes Sync now through the shared queued request and enforces admin permission", async () => {

@@ -11,7 +11,7 @@ import { z } from "@brains/utils/zod";
 import type { IDirectorySync, IGitSync } from "../types";
 import type { DirectorySyncOperationStatusService } from "./directory-sync-operation-status";
 import { requestDirectorySync } from "./request-directory-sync";
-import { GIT_NOT_CONNECTED_YET } from "./git-connect-refusal";
+import { notConnectedReason } from "./git-connect-refusal";
 import type { DirectorySyncCore } from "./sync-context";
 
 /**
@@ -232,8 +232,14 @@ export async function readStatus(
           behind: git.behind,
           remote: git.remote,
           connected: git.connected,
+          // Not reached, or reached and refused by a sync since.
           ...(git.isRepo && !git.connected
-            ? { notConnected: GIT_NOT_CONNECTED_YET }
+            ? {
+                notConnected: notConnectedReason(
+                  snapshot?.issues.some(({ kind }) => kind === "connection") ??
+                    false,
+                ),
+              }
             : {}),
         }
       : refusal
