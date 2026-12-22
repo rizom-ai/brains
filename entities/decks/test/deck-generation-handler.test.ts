@@ -3,7 +3,10 @@ import { createPluginHarness } from "@brains/plugins/test";
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { ContentGenerationConfig, JobHandler } from "@brains/plugins";
 import type { StyleGuideEntity } from "@brains/style-guide";
-import { createMockProgressReporter } from "@brains/test-utils";
+import {
+  BODY_OPENING_BLOCK_CASES,
+  createMockProgressReporter,
+} from "@brains/test-utils";
 import { decksPlugin } from "./decks-plugin";
 
 /** A job the decks queued for themselves, as the runtime queues it. */
@@ -121,4 +124,32 @@ describe("the deck generation", () => {
       expect(handler.validateAndParse({ skipAi: "not-a-boolean" })).toBeNull();
     });
   });
+
+  // The deck is asked for a title, a description and its slides, never for
+  // frontmatter: whatever the slides open with is the deck's text.
+  it.each(BODY_OPENING_BLOCK_CASES)(
+    "keeps written slides that open with %s as the deck's text",
+    async (_name, body) => {
+      harness.getMockShell().generateContent = async (): Promise<unknown> => ({
+        title: "Generated Deck",
+        content: body,
+        description: "Generated description",
+      });
+
+      expect(await run({ prompt: "A deck" })).toMatchObject({ success: true });
+
+      const [deck, ...others] = await harness.getEntityService().listEntities({
+        entityType: "deck",
+        options: { filter: { visibilityScope: "restricted" } },
+      });
+      expect(others).toEqual([]);
+      expect(deck?.content.trim()).toBe(body.trim());
+      expect(deck?.metadata).toMatchObject({
+        title: "Generated Deck",
+        status: "draft",
+        description: "Generated description",
+      });
+      expect(deck?.metadata).not.toHaveProperty("key");
+    },
+  );
 });

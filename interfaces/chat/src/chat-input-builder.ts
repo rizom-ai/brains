@@ -2,11 +2,17 @@ import {
   chatAttachmentFromUpload,
   getMessageUploadKind,
   isMessageUploadDeclaredSizeAllowed,
+  messageTextUploadMaxBytes,
+  messageUploadMaxBytesFor,
   normalizeMessageUploadMediaType,
   sanitizeUploadFilename,
   validateMessageUpload,
   type ChatAttachment,
 } from "@brains/sdk/internal/interface-runtime";
+import {
+  createSafePublicFetch,
+  type ResolveHostname,
+} from "@brains/utils/safe-public-fetch";
 import type { Message } from "chat";
 import type { ChatThread, ChatUploadStore } from "./types";
 
@@ -15,6 +21,9 @@ export interface AgentInput {
   attachments: ChatAttachment[];
   notices: string[];
 }
+
+const ATTACHMENT_DOWNLOAD_TIMEOUT_MS = 60_000;
+const ATTACHMENT_DOWNLOAD_MAX_REDIRECTS = 3;
 
 interface ThreadIdParts {
   guildId?: string;
@@ -36,6 +45,8 @@ interface ChatInputBuilderDeps {
   };
   /** Downloads URL-only attachments. Defaults to the global fetch. */
   fetch?: ChatFetch | undefined;
+  /** Looks up a URL-only attachment's host. Defaults to the system resolver. */
+  resolveHostname?: ResolveHostname | undefined;
 }
 
 /**
@@ -92,7 +103,12 @@ export class ChatInputBuilder {
       }
 
       try {
-        const content = await this.readAttachmentData(attachment);
+        const content = await this.readAttachmentData(
+          attachment,
+          uploadKind === "text"
+            ? messageTextUploadMaxBytes
+            : messageUploadMaxBytesFor(mediaType),
+        );
         if (!content) continue;
         const validation = validateMessageUpload({
           filename,
@@ -133,6 +149,7 @@ export class ChatInputBuilder {
 
   private async readAttachmentData(
     attachment: Message["attachments"][number],
+    maxResponseBytes: number,
   ): Promise<Buffer | undefined> {
     if (attachment.fetchData) {
       // Adapters may deliver the bytes as a Buffer or a bare ArrayBuffer.
@@ -141,7 +158,17 @@ export class ChatInputBuilder {
     }
     if (!attachment.url) return undefined;
 
-    const response = await (this.deps.fetch ?? fetch)(attachment.url);
+    // The link comes from the platform's event, which a sender can sway, so
+    // it is fetched as an untrusted address: HTTPS only, never a loopback or
+    // private host at any redirect, and no more bytes than an upload may hold.
+    const publicFetch = createSafePublicFetch({
+      fetchFn: this.deps.fetch,
+      resolveHostname: this.deps.resolveHostname,
+      timeoutMs: ATTACHMENT_DOWNLOAD_TIMEOUT_MS,
+      maxResponseBytes,
+      maxRedirects: ATTACHMENT_DOWNLOAD_MAX_REDIRECTS,
+    });
+    const response = await publicFetch(attachment.url);
     if (!response.ok) {
       throw new Error(
         `Attachment download failed with status ${response.status}`,

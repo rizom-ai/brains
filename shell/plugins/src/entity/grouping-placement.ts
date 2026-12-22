@@ -88,7 +88,11 @@ const quoted = (values: readonly string[]): string =>
 
 export interface GroupingPlacement {
   readonly entityType: string;
-  /** What the generation wrote, with any frontmatter it stated. */
+  /**
+   * The document the generation's text is written as: a body it wrote,
+   * framed as one stating no header, or a document it built. Its header is
+   * read for a membership; a body's opening block is text.
+   */
   readonly content: string;
   /** The allocated placeholder's document, when the generation fills one. */
   readonly heldContent?: string | undefined;

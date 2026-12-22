@@ -496,7 +496,11 @@ describe("declarative message interfaces", () => {
             channel: { id: string; threadId?: string };
             text: string;
             attachments?: () => Promise<
-              readonly { name: string; mediaType: string; url: string }[]
+              readonly {
+                name: string;
+                mediaType: string;
+                read: () => Promise<Uint8Array>;
+              }[]
             >;
           }): Promise<void>;
         }
@@ -512,7 +516,8 @@ describe("declarative message interfaces", () => {
       {
         name: "saved.txt",
         mediaType: "text/plain",
-        url: "data:text/plain,saved%20attachment",
+        read: async (): Promise<Uint8Array> =>
+          new TextEncoder().encode("saved attachment"),
       },
     ]);
     const definition = defineMessageInterface(

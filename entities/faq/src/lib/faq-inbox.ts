@@ -32,7 +32,7 @@ const MAX_ALTERNATIVES = 9;
 
 function parse(record: unknown): ParsedFaq {
   const entity = faqSchema.parse(record);
-  return { entity, ...readFaq(entity) };
+  return { entity, ...readFaq(entity, "body") };
 }
 
 function asked(count: number): string {

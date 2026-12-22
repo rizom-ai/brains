@@ -168,7 +168,9 @@ describe("asking a peer for one shared entity", () => {
 
     expect(result).toEqual({ status: "found", entity: served() });
     const sent = network.requests.find((request) => request.method === "POST");
-    expect(sent?.url).toBe(`https://${PEER}/a2a`);
+    // Sent to the address the host was checked at, the name in the Host header.
+    expect(sent?.url).toBe("https://93.184.216.34/a2a");
+    expect(sent?.headers.get("host")).toBe(PEER);
     expect(sent?.headers.get("x-a2a-extensions")).toBe(
       ENTITY_SHARING_EXTENSION_URI,
     );

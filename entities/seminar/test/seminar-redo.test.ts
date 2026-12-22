@@ -138,7 +138,7 @@ describe("redoing a draft seminar", () => {
     expect(asked).toEqual([]);
     const [seminar] = saved;
     if (!seminar) throw new Error("nothing saved");
-    const read = readSeminar(seminar);
+    const read = readSeminar(seminar, "body");
     expect(read.turns).toEqual([...openings, ...firstExchange]);
     expect(read.closing).toEqual({
       text: "The second closing.",
@@ -154,7 +154,7 @@ describe("redoing a draft seminar", () => {
 
     const [seminar] = saved;
     if (!seminar) throw new Error("nothing saved");
-    const read = readSeminar(seminar);
+    const read = readSeminar(seminar, "body");
     expect(read.turns.slice(0, 2)).toEqual(openings);
     expect(
       read.turns.slice(2).map(({ round, speaker }) => [round, speaker]),

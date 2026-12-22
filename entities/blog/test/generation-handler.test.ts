@@ -3,7 +3,10 @@ import { createPluginHarness } from "@brains/plugins/test";
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { ContentGenerationConfig, JobHandler } from "@brains/plugins";
 import type { StyleGuideEntity } from "@brains/style-guide";
-import { createMockProgressReporter } from "@brains/test-utils";
+import {
+  BODY_OPENING_BLOCK_CASES,
+  createMockProgressReporter,
+} from "@brains/test-utils";
 import { blogPlugin } from "./blog-plugin";
 import { createMockPost } from "./fixtures/blog-entities";
 
@@ -295,4 +298,28 @@ describe("the post generation", () => {
       error: "AI generation failed",
     });
   });
+
+  // The post is asked for a title, an excerpt and a markdown body, never for
+  // frontmatter: whatever the body opens with is the post's text.
+  it.each(BODY_OPENING_BLOCK_CASES)(
+    "keeps a written body that opens with %s as the post's text",
+    async (_name, body) => {
+      harness.getMockShell().generateContent = async (): Promise<unknown> => ({
+        title: "Generated Title",
+        content: body,
+        excerpt: "Generated excerpt",
+      });
+
+      expect(await run({ prompt: "A post" })).toMatchObject({ success: true });
+
+      const post = await stored("Generated Title");
+      expect(String(post["content"]).trim()).toBe(body.trim());
+      expect(post).toMatchObject({
+        title: "Generated Title",
+        status: "draft",
+        excerpt: "Generated excerpt",
+      });
+      expect(post).not.toHaveProperty("key");
+    },
+  );
 });

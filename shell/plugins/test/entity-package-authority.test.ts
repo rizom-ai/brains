@@ -81,7 +81,7 @@ const memo = defineEntity({
         seen.push({ job: "draft", notes });
         return {
           success: true,
-          content: notes.join(","),
+          body: notes.join(","),
           metadata: { title: "Drafted" },
         };
       },
@@ -91,7 +91,7 @@ const memo = defineEntity({
       generate: async (_context) => ({
         success: true,
         id: "render",
-        content: "Rendered",
+        body: "Rendered",
         metadata: { title: "Render" },
         linkInto: {
           entityType: "memo",
@@ -108,7 +108,7 @@ const memo = defineEntity({
       seen.push({ job: "generation", notes });
       return {
         success: true,
-        content: notes.join(","),
+        body: notes.join(","),
         metadata: { title: "Prompted" },
       };
     },
@@ -158,7 +158,7 @@ const digest = defineEntity({
       return {
         success: true,
         id: "digest",
-        content: "Digest",
+        body: "Digest",
         metadata: { title: "Digest" },
       };
     },
@@ -232,7 +232,7 @@ const brief = defineEntity({
     generate: async (_context) => ({
       success: true,
       id: "brief",
-      content: "Brief",
+      body: "Brief",
       metadata: { title: "Brief" },
     }),
   },
@@ -252,7 +252,7 @@ const notice = defineEntity({
     generate: async (_context) => ({
       success: true,
       id: "notice",
-      content: "Notice",
+      body: "Notice",
       metadata: { title: "Notice" },
       visibility: "public",
     }),

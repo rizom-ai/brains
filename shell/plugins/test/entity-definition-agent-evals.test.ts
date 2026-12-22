@@ -215,7 +215,7 @@ describe("declared scheduled generation", () => {
         generate: async ({ input }) => ({
           success: true,
           id: `digest-${input.sourceEntityId ?? "batch"}`,
-          content: "Digest",
+          body: "Digest",
           metadata: {
             title: "Digest",
             ...(input.sourceEntityType && {

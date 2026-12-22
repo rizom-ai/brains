@@ -125,7 +125,7 @@ const held = async (
   await holdSeminar(built.deps, { question: QUESTION, language: "English" });
   const [seminar] = built.stored;
   if (!seminar) throw new Error("no seminar written");
-  return { ...built, turns: readSeminar(seminar).turns };
+  return { ...built, turns: readSeminar(seminar, "body").turns };
 };
 
 describe("a seminar as an exchange", () => {

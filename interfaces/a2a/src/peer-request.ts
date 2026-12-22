@@ -1,6 +1,7 @@
 import type { SharedEntityAskResponse } from "@brains/contracts";
 import { fetchVerifiedAgentCard } from "@brains/sdk/internal/interface-runtime";
 import { getErrorMessage } from "@brains/utils/error";
+import { createPinnedPublicFetch } from "@brains/utils/safe-public-fetch";
 import type { A2AClientDeps } from "./client";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -76,7 +77,13 @@ export async function postToPeer<Early = never>(
   await deps.requestSigner?.({ method: "POST", url: card.url, headers, body });
 
   try {
-    const response = await fetchFn(card.url, {
+    // The card's host was checked public, but a second lookup could answer
+    // otherwise: the request goes only to an address checked as it is sent.
+    const peerFetch = createPinnedPublicFetch({
+      fetchFn,
+      resolveHostname: deps.resolveHostname,
+    });
+    const response = await peerFetch(card.url, {
       method: "POST",
       headers,
       body,

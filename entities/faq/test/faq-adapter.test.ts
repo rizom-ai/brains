@@ -14,7 +14,7 @@ const { adapter } = faqType();
 const faqAdapter = {
   createFaqContent: faqDocument,
   parseFaqContent: (markdown: string): ReturnType<typeof readFaq> =>
-    readFaq({ content: markdown }),
+    readFaq({ content: markdown }, "document"),
   fromMarkdown: (markdown: string): ReturnType<typeof adapter.fromMarkdown> =>
     adapter.fromMarkdown(markdown),
   toMarkdown: (entity: FaqEntity): string => adapter.toMarkdown(entity),

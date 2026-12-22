@@ -467,7 +467,7 @@ describe("a generation links into a declared target through the real service", (
       generate: async ({ input }) => ({
         success: true,
         id: `render-${input.mode}`,
-        content: "rendered",
+        body: "rendered",
         metadata: { title: "Render" },
         linkInto:
           input.mode === "cover"
@@ -581,7 +581,7 @@ describe("a generation refuses a link its declared target cannot hold", () => {
       generate: async () => ({
         success: true,
         id: "render-plain-1",
-        content: "rendered",
+        body: "rendered",
         metadata: { title: "Render" },
         linkInto: { entityType: "plain", entityId: "page", list: "renders" },
       }),

@@ -11,7 +11,11 @@ import {
 } from "@brains/sdk/internal/interface-runtime";
 import { runWithInterruptibleTimeout } from "./client-lifecycle";
 import { getErrorMessage } from "@brains/utils/error";
-import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
+import {
+  createPinnedPublicFetch,
+  UnsafePublicResourceError,
+  type ResolveHostname,
+} from "@brains/utils/safe-public-fetch";
 import {
   SourceCitationSchema,
   a2aPeerAnswerSchema,
@@ -573,7 +577,8 @@ async function cancelReader(
 function isRetryableNetworkError(error: unknown): boolean {
   if (
     error instanceof A2ARequestTimeoutError ||
-    error instanceof A2AStreamIdleTimeoutError
+    error instanceof A2AStreamIdleTimeoutError ||
+    error instanceof UnsafePublicResourceError
   ) {
     return false;
   }
@@ -680,6 +685,12 @@ export async function executeAgentCall(
   options: ExecuteAgentCallOptions = {},
 ): Promise<ToolResponse> {
   const fetchFn = deps.fetch ?? globalThis.fetch;
+  // The card's host was checked public, but a second lookup could answer
+  // otherwise: the message goes only to an address checked as it is sent.
+  const peerFetch = createPinnedPublicFetch({
+    fetchFn,
+    resolveHostname: deps.resolveHostname,
+  });
   const signal = options.signal;
   signal?.throwIfAborted();
   const networkOptions: Required<A2ANetworkOptions> = {
@@ -775,7 +786,7 @@ export async function executeAgentCall(
       await sendMessage(
         verified.card.url,
         input.message,
-        fetchFn,
+        peerFetch,
         deps.requestSigner,
         networkOptions,
         signal,
@@ -842,7 +853,7 @@ export async function executeAgentCall(
     await sendMessage(
       verified.card.url,
       input.message,
-      fetchFn,
+      peerFetch,
       deps.requestSigner,
       networkOptions,
       signal,

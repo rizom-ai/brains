@@ -198,7 +198,7 @@ export function paperstageResult(
   const title = input.title ?? written.title;
   return {
     success: true,
-    content: written.content.trim(),
+    body: written.content.trim(),
     metadata: {
       title,
       slug: slugify(title),

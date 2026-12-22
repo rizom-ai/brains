@@ -47,7 +47,7 @@ const polished = defineEntity({
         : {
             success: true,
             id: "polished",
-            content: "Worked out",
+            body: "Worked out",
             metadata: { title: "Polished" },
           };
     },
@@ -64,7 +64,7 @@ const digest = defineEntity({
     generate: async () => ({
       success: true,
       id: "digest",
-      content: "Summed up",
+      body: "Summed up",
       metadata: { title: "Digest" },
     }),
   },
