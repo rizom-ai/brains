@@ -1,10 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { createLocalJWKSet, jwtVerify } from "jose";
+import { isBrainBotUserId } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type { ClientMetadataFetch } from "./client-metadata-document";
 import { safeRelativeReturnTo } from "./http-responses";
 import { isSecureRequest } from "./issuer";
+import { MATRIX_USER_ID_CLAIM } from "./openid-claims";
 import {
   checkPublicHttpsUrl,
   connectToChecked,
@@ -17,6 +19,8 @@ import { getCookie } from "./session-store";
 export const BRAIN_SIGN_IN_CLIENT_PATH = "/auth/brain-sign-in/client.json";
 export const BRAIN_SIGN_IN_START_PATH = "/auth/brain-sign-in/start";
 export const BRAIN_SIGN_IN_CALLBACK_PATH = "/auth/brain-sign-in/callback";
+
+const MATRIX_USER_ID = /^@([a-z0-9._=/+-]{1,200}):([a-z0-9.-]+(?::[0-9]+)?)$/;
 
 const BINDING_COOKIE = "brains_brain_sign_in";
 const PENDING_TTL_MS = 10 * 60 * 1000;
@@ -38,6 +42,30 @@ export interface LinkedBrainAccount {
   subject: string;
   /** How the account reads on the Account page, e.g. ada@a.example. */
   label: string;
+  /** What that brain says is their Matrix account, not yet checked. */
+  matrixUserId?: unknown;
+}
+
+/** Why a Matrix account another brain named was not taken over. */
+export type MatrixIgnoredReason = "malformed" | "foreign_server" | "bot";
+
+/**
+ * The Matrix account a brain names, when that brain can speak for it: only
+ * one on the homeserver at its own domain. Anything else would let a brain
+ * claim an account someone else runs.
+ */
+export function matrixAccountFrom(
+  issuer: string,
+  claim: unknown,
+): { matrixUserId: string } | { ignored: MatrixIgnoredReason } {
+  const [, localpart, server] =
+    (typeof claim === "string" ? MATRIX_USER_ID.exec(claim) : null) ?? [];
+  if (typeof claim !== "string" || !localpart || !server) {
+    return { ignored: "malformed" };
+  }
+  if (server !== new URL(issuer).host) return { ignored: "foreign_server" };
+  if (isBrainBotUserId(claim)) return { ignored: "bot" };
+  return { matrixUserId: claim };
 }
 
 export interface BrainSignInOptions {
@@ -53,6 +81,17 @@ export interface BrainSignInOptions {
     issuer: string,
     subject: string,
   ): Promise<{ userId: string } | { refused: "unlinked" | "inactive" }>;
+  /** Links the Matrix account that brain speaks for. Never throws. */
+  linkMatrixAccount(
+    userId: string,
+    account: LinkedBrainAccount,
+    matrixUserId: string,
+  ): Promise<void>;
+  recordMatrixIgnored(
+    reason: MatrixIgnoredReason,
+    userId: string,
+    issuer: string,
+  ): Promise<void>;
   /** Starts this brain's own session for the person. */
   createSession(userId: string, request: Request): Promise<{ cookie: string }>;
   recordFailure(reason: string, issuer: string | undefined): Promise<void>;
@@ -133,6 +172,8 @@ const idTokenClaimsSchema = z.looseObject({
   nonce: z.string().optional(),
   name: z.string().optional(),
   preferred_username: z.string().optional(),
+  // Checked on its own: a claim this brain cannot use never stops a sign-in.
+  [MATRIX_USER_ID_CLAIM]: z.unknown().optional(),
 });
 
 /**
@@ -362,6 +403,7 @@ export class BrainSignIn {
           `Your ${otherHost} account could not be linked. Try again, or ask an admin.`,
         );
       }
+      await this.syncMatrixAccount(userId, account);
       return { ok: true, location: pending.returnTo, cookies: clear };
     }
 
@@ -377,12 +419,32 @@ export class BrainSignIn {
           : `This ${otherHost} account is not linked to an account here.`,
       );
     }
+    // Each sign-in brings it up to date: the link may be older than the
+    // account there.
+    await this.syncMatrixAccount(linked.userId, account);
     const session = await this.options.createSession(linked.userId, request);
     return {
       ok: true,
       location: pending.returnTo,
       cookies: [...clear, session.cookie],
     };
+  }
+
+  private async syncMatrixAccount(
+    userId: string,
+    account: LinkedBrainAccount,
+  ): Promise<void> {
+    if (account.matrixUserId === undefined) return;
+    const matrix = matrixAccountFrom(account.issuer, account.matrixUserId);
+    if ("ignored" in matrix) {
+      await this.options.recordMatrixIgnored(
+        matrix.ignored,
+        userId,
+        account.issuer,
+      );
+      return;
+    }
+    await this.options.linkMatrixAccount(userId, account, matrix.matrixUserId);
   }
 
   private async discover(issuer: string): Promise<BrainEndpoints> {
@@ -482,6 +544,7 @@ export class BrainSignIn {
       label: claims.preferred_username
         ? `${claims.preferred_username}@${host}`
         : host,
+      matrixUserId: claims[MATRIX_USER_ID_CLAIM],
     };
   }
 

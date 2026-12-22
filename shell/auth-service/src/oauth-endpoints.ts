@@ -1,3 +1,4 @@
+import { MATRIX_USER_ID_CLAIM } from "./openid-claims";
 import { randomUUID } from "node:crypto";
 import type { Clock } from "@brains/utils/effect";
 import {
@@ -100,6 +101,8 @@ export interface OAuthEndpointsOptions {
 export interface OpenIdProfile {
   name: string;
   preferredUsername: string;
+  /** Their account on this brain's own homeserver, once they proved it. */
+  matrixUserId?: string;
 }
 
 /**
@@ -124,9 +127,15 @@ function hasScope(scope: string | undefined, name: string): boolean {
 function profileClaims(
   profile: OpenIdProfile | undefined,
   scope: string | undefined,
-): { name?: string; preferred_username?: string } {
+): Record<string, string> {
   return profile && hasScope(scope, "profile")
-    ? { name: profile.name, preferred_username: profile.preferredUsername }
+    ? {
+        name: profile.name,
+        preferred_username: profile.preferredUsername,
+        ...(profile.matrixUserId
+          ? { [MATRIX_USER_ID_CLAIM]: profile.matrixUserId }
+          : {}),
+      }
     : {};
 }
 

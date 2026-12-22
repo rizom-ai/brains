@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
-import { afterEach, beforeEach, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -831,6 +831,7 @@ it("lists linked brains and starts linking the one whose domain is typed", async
       ...snapshot,
       linkedBrains: [
         {
+          id: "aid_home",
           issuer: "https://home.example",
           host: "home.example",
           label: "mira@home.example",
@@ -859,6 +860,74 @@ it("lists linked brains and starts linking the one whose domain is typed", async
       },
     },
   ]);
+});
+
+describe("removing a linked brain", () => {
+  const home = {
+    id: "aid_home",
+    issuer: "https://home.example",
+    host: "home.example",
+    label: "mira@home.example",
+    linkedAt: 1,
+  };
+
+  it("says what ends, and removes it only once that is confirmed", async () => {
+    const sent: Array<{ path: string; body: unknown }> = [];
+    const passkey = {
+      id: "own",
+      credentialBackedUp: true,
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    await mountAccount(
+      { ...snapshot, passkeys: [passkey], linkedBrains: [home] },
+      sent,
+    );
+    const row = [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        "#account-linked-brains button",
+      ),
+    ].find((button) => button.textContent === "Remove");
+    if (!row) throw Error("Missing Remove");
+
+    await act(async () => row.click());
+
+    for (const ended of [
+      "signs you out everywhere",
+      "Claude connections",
+      "app passwords",
+      "Matrix account",
+    ]) {
+      expect(document.body.textContent).toContain(ended);
+    }
+    expect(sent).toEqual([]);
+
+    await press("Remove brain");
+    expect(sent).toEqual([
+      {
+        path: "/auth/account/mutations",
+        body: {
+          action: "removeLinkedBrain",
+          confirmation: "removeLinkedBrain",
+          linkedBrainId: "aid_home",
+        },
+      },
+    ]);
+  });
+
+  it("offers no Remove for the only way in, and says why", async () => {
+    await mountAccount({ ...snapshot, passkeys: [], linkedBrains: [home] }, []);
+
+    const buttons = [
+      ...document.querySelectorAll(
+        "#account-linked-brains button, #account-sign-in [data-account-passkey] button",
+      ),
+    ].map((button) => button.textContent);
+    expect(buttons).toEqual(["Link a brain"]);
+    expect(document.body.textContent).toContain(
+      "your last way to sign in can't be removed",
+    );
+  });
 });
 
 it("removes a remembered sign-in approval only once it is confirmed", async () => {

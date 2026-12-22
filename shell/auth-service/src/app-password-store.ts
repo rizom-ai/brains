@@ -48,6 +48,8 @@ export interface AppPasswordPersistence {
   /** A person's passwords that are not revoked, newest first; expired ones included. */
   list(userId: string): Promise<AppPasswordRecord[]>;
   revoke(userId: string, id: string): Promise<boolean>;
+  /** Ends every app password the person has. */
+  revokeAll(userId: string): Promise<number>;
   resolve(
     username: string,
     password: string,
@@ -116,6 +118,20 @@ export class RuntimeAppPasswordStore implements AppPasswordPersistence {
       )
       .returning({ id: authAppPasswords.id });
     return revoked.length > 0;
+  }
+
+  async revokeAll(userId: string): Promise<number> {
+    const revoked = await this.database.db
+      .update(authAppPasswords)
+      .set({ revokedAt: this.now() })
+      .where(
+        and(
+          eq(authAppPasswords.userId, userId),
+          isNull(authAppPasswords.revokedAt),
+        ),
+      )
+      .returning({ id: authAppPasswords.id });
+    return revoked.length;
   }
 
   async resolve(

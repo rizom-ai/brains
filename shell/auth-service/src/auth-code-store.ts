@@ -46,6 +46,8 @@ export interface AuthorizationCodePersistence {
   consumeCode(
     input: ConsumeAuthorizationCodeInput,
   ): Promise<AuthorizationCodeRecord>;
+  /** Ends the codes a person approved and no client redeemed yet. */
+  revokeCodesForSubject(subject: string): Promise<number>;
 }
 
 async function pkceS256(verifier: string): Promise<string> {
@@ -140,6 +142,20 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
       expires_at: row.expiresAt,
       consumed_at: now,
     };
+  }
+
+  async revokeCodesForSubject(subject: string): Promise<number> {
+    const revoked = await this.database.db
+      .update(oauthAuthCodes)
+      .set({ consumedAt: nowSeconds() })
+      .where(
+        and(
+          eq(oauthAuthCodes.userId, subject),
+          isNull(oauthAuthCodes.consumedAt),
+        ),
+      )
+      .returning({ codeHash: oauthAuthCodes.codeHash });
+    return revoked.length;
   }
 }
 

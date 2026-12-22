@@ -17,5 +17,5 @@ maturity:
     note: one workspace per brain
   - part: Matrix
     tag: Pilot
-checkedAt: 0.2.0-alpha.1144 # Attachment download review: a Discord or Slack attachment that arrives as a link is downloaded only from a public address; Matrix attachments are not read; the surface is unchanged.
+checkedAt: 0.2.0-alpha.1150 # Attachment download review: a Discord or Slack attachment that arrives as a link is downloaded only from a public address; Matrix attachments are not read; the surface is unchanged. Linked brain Matrix review: a person's Matrix account on a brain they linked is theirs here too, without the one-time link; that link stays for accounts elsewhere.
 ---

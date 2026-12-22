@@ -74,6 +74,11 @@ const accountMutationSchema = z.union([
     confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval),
     clientId: z.string().trim().min(1).max(2_000),
   }),
+  z.strictObject({
+    action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.removeLinkedBrain),
+    confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.removeLinkedBrain),
+    linkedBrainId: z.string().trim().min(1).max(200),
+  }),
 ]);
 
 const pluginSettingsMutationSchema = z.union([
@@ -219,6 +224,16 @@ async function handleAccountMutation(
         parsed.data.clientId,
       );
       return accountResponse(await accountSnapshot(context));
+    case "removeLinkedBrain": {
+      const revoked = await context.service.removeLinkedBrain(
+        context.account,
+        parsed.data.linkedBrainId,
+      );
+      return withClearedSessionCookies(
+        privateJsonResponse({ revoked, signedOut: true }),
+        request,
+      );
+    }
     case "revokeAllSessions": {
       const revoked = await context.service.revokeAllSessions(context.account);
       return withClearedSessionCookies(

@@ -9,6 +9,8 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import {
   a2aPeerTrustChangedChannel,
+  authIdentityLinkedChannel,
+  type AuthIdentitySummary,
   BRAIN_BOT_LOCALPART,
   matrixBotCredentialsContract,
   notificationsSendContract,
@@ -82,6 +84,20 @@ const MATRIX_WORKSPACE_PATH =
 type ServiceAuth = NonNullable<
   ReturnType<ReturnType<typeof serviceRuntime>["auth"]>
 >;
+
+/** The host of the linked brain an identity came with, if one brought it. */
+function brainItCameWith(
+  identity: AuthIdentitySummary,
+  identities: readonly AuthIdentitySummary[],
+): string | undefined {
+  const issuer = identities.find(
+    (candidate) =>
+      candidate.type === "oauth" &&
+      !candidate.revokedAt &&
+      identity.evidence.some((item) => item.sourceId === candidate.id),
+  )?.issuer;
+  return issuer && URL.canParse(issuer) ? new URL(issuer).host : undefined;
+}
 
 /** How long a person's new device waits for them to compare emoji. */
 const APPROVAL_TIMEOUT_MS = 5 * 60_000;
@@ -328,34 +344,54 @@ export function createMatrixServerPackage(
               },
               { actorUserId: userId },
             );
-            // The new account picks up where the person already is. A room it
-            // misses can still invite it; the link stands either way.
-            try {
-              const bot = await botSession;
-              if (!bot) return;
-              const accounts = (await requireAuth().listUserIdentities(userId))
-                .filter(
-                  (identity) =>
-                    identity.type === "matrix" &&
-                    !identity.revokedAt &&
-                    identity.label !== undefined &&
-                    identity.label !== matrixUserId,
-                )
-                .map((identity) => identity.label ?? "");
-              await inviteToSharedRooms({
-                bot,
-                botUserId,
-                personAccounts: accounts,
-                newAccount: matrixUserId,
-              });
-            } catch (error) {
-              runtime.logger.warn(
-                "Could not invite a linked Matrix account to the person's rooms",
-                { error, userId },
-              );
-            }
+            await inviteLinkedAccount(userId, matrixUserId);
           },
         });
+        // The new account picks up where the person already is. A room it
+        // misses can still invite it; the link stands either way.
+        const inviteLinkedAccount = async (
+          userId: string,
+          matrixUserId: string,
+        ): Promise<void> => {
+          try {
+            const bot = await botSession;
+            if (!bot) return;
+            const accounts = (await requireAuth().listUserIdentities(userId))
+              .filter(
+                (identity) =>
+                  identity.type === "matrix" &&
+                  !identity.revokedAt &&
+                  identity.label !== undefined &&
+                  identity.label !== matrixUserId,
+              )
+              .map((identity) => identity.label ?? "");
+            await inviteToSharedRooms({
+              bot,
+              botUserId,
+              personAccounts: accounts,
+              newAccount: matrixUserId,
+            });
+          } catch (error) {
+            runtime.logger.warn(
+              "Could not invite a linked Matrix account to the person's rooms",
+              { error, userId },
+            );
+          }
+        };
+        // An account that came with a brain the person linked is invited as
+        // one they linked by hand is.
+        runtime.listen(
+          authIdentityLinkedChannel,
+          async ({ payload }) => {
+            if (payload.type !== "matrix") return;
+            const identity = (
+              await requireAuth().listUserIdentities(payload.userId)
+            ).find((candidate) => candidate.id === payload.identityId);
+            if (!identity?.label || identity.revokedAt) return;
+            await inviteLinkedAccount(payload.userId, identity.label);
+          },
+          { mode: "observe" },
+        );
         const requireAuth = (): ServiceAuth => {
           const auth = runtime.auth();
           if (!auth) throw new Error("This brain runs without sign-in");
@@ -366,8 +402,9 @@ export function createMatrixServerPackage(
           approvals: deps.approvals ?? approvals,
           links,
           linked: {
-            list: async (userId): Promise<LinkedAccount[]> =>
-              (await requireAuth().listUserIdentities(userId))
+            list: async (userId): Promise<LinkedAccount[]> => {
+              const identities = await requireAuth().listUserIdentities(userId);
+              return identities
                 .filter(
                   (identity) =>
                     identity.type === "matrix" &&
@@ -375,10 +412,15 @@ export function createMatrixServerPackage(
                     identity.label !== undefined &&
                     !identity.label.endsWith(`:${config.serverName}`),
                 )
-                .map((identity) => ({
-                  id: identity.id,
-                  matrixUserId: identity.label ?? "",
-                })),
+                .map((identity) => {
+                  const brain = brainItCameWith(identity, identities);
+                  return {
+                    id: identity.id,
+                    matrixUserId: identity.label ?? "",
+                    ...(brain ? { brain } : {}),
+                  };
+                });
+            },
             unlink: (userId, id): Promise<void> =>
               requireAuth().detachOwnIdentity({ userId, identityId: id }),
           },

@@ -32,6 +32,7 @@ import type { AuthUser } from "./runtime-schema";
 import type { AuthUserStore } from "./user-store";
 import { nowSeconds } from "@brains/utils/date";
 import type { SignInApprovalStore } from "./sign-in-approval-store";
+import type { LinkedBrainRemoval, LinkedBrains } from "./linked-brains";
 
 export interface AuthAccountContext {
   userId: string;
@@ -48,6 +49,7 @@ export interface AuthAccountServiceOptions {
   passkeys: PasskeyService;
   audit: AuthAuditStore;
   signInApprovals: Pick<SignInApprovalStore, "list" | "forget">;
+  linkedBrains: Pick<LinkedBrains, "remove">;
   isChannelTypeRegistered?: (channelType: string) => boolean;
 }
 
@@ -64,6 +66,7 @@ export class AuthAccountService {
     SignInApprovalStore,
     "list" | "forget"
   >;
+  private readonly linkedBrains: Pick<LinkedBrains, "remove">;
   private readonly isChannelTypeRegistered:
     ((channelType: string) => boolean) | undefined;
 
@@ -77,6 +80,7 @@ export class AuthAccountService {
     this.passkeys = options.passkeys;
     this.audit = options.audit;
     this.signInApprovals = options.signInApprovals;
+    this.linkedBrains = options.linkedBrains;
     this.isChannelTypeRegistered = options.isChannelTypeRegistered;
   }
 
@@ -179,7 +183,7 @@ export class AuthAccountService {
     credentialId: string,
   ): Promise<AuthAccountSnapshot> {
     await this.requireActiveUser(context.userId);
-    await this.credentials.revokeOwnedPasskeyIfAnotherRemains(
+    await this.credentials.revokeOwnedPasskeyIfWayInRemains(
       credentialId,
       context.userId,
     );
@@ -263,6 +267,30 @@ export class AuthAccountService {
       targetId: clientId,
     });
     return this.getSnapshot(context);
+  }
+
+  /**
+   * Removes a brain the person signs in through. It ends all their access,
+   * this session included: the brain may be what started it.
+   */
+  async removeLinkedBrain(
+    context: AuthAccountContext,
+    linkedBrainId: string,
+  ): Promise<LinkedBrainRemoval> {
+    await this.requireActiveUser(context.userId);
+    const removal = await this.linkedBrains.remove({
+      userId: context.userId,
+      linkId: linkedBrainId,
+    });
+    if (!removal) throw new Error("Linked brain not found");
+    await this.audit.append({
+      actorUserId: context.userId,
+      action: "auth.account.linked_brain_removed",
+      targetType: "identity",
+      targetId: linkedBrainId,
+      metadata: { ...removal },
+    });
+    return removal;
   }
 
   async revokeSession(
@@ -426,6 +454,7 @@ function linkedBrainSummary(
   const host = hostOf(identity.issuer);
   return [
     {
+      id: identity.id,
       issuer: identity.issuer,
       host,
       label: identity.label?.trim() ? identity.label.trim() : host,

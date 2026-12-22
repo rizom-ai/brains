@@ -153,7 +153,7 @@ export const detachPersonIdentity: PersonAction<
   typeof identityIdInputSchema
 > = defineAction({
   name: "detach-person-identity",
-  description: `Detach a channel identity from a person: identityId is the identity's id in admin_people. ${PERSON}`,
+  description: `Detach a linked identity from a person: identityId is the identity's id in admin_people. Detaching a linked brain also ends all their sessions, Claude connections and app passwords, and is refused while it is their only way to sign in. ${PERSON}`,
   destructive: true,
   permission: "admin",
   confirmation: { kind: "prepared" },
