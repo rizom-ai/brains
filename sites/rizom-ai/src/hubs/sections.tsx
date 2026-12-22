@@ -15,7 +15,6 @@ import {
   Study,
   studySchema,
 } from "../method/sections";
-import { challengeSection } from "./challenge";
 import { HubPlate } from "./figure";
 
 const research = studySchema.extend({
@@ -66,5 +65,4 @@ export const hubsSections: SiteSectionGroup = sectionGroup("hubs", {
     title: "Living memory",
     description: "Keeping the hub's map current",
   }),
-  challenge: challengeSection,
 });
