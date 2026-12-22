@@ -117,7 +117,6 @@ describe("the site-builder package's registered surface", () => {
 
   it("registers its build actions and its three resources", async () => {
     const { capabilities } = await installed();
-    // The preview requires login by default, so its build is admins' too.
     expect(
       capabilities.tools.map((tool) => ({
         name: tool.name,
@@ -125,7 +124,7 @@ describe("the site-builder package's registered surface", () => {
         cli: tool.cli,
       })),
     ).toEqual([
-      { name: "site-builder_act", visibility: "admin", cli: undefined },
+      { name: "site-builder_act", visibility: "trusted", cli: undefined },
     ]);
     const action = capabilities.tools[0]?.inputSchema["action"];
     if (!action) throw new Error("site-builder_act names no actions");
