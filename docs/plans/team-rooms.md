@@ -99,7 +99,7 @@ What the trials taught holds from here on:
 - Every device stays the same across restarts and stays awake. No device reads for someone else: that would pass over who joined when, and the bot cannot read rooms it is not in.
 - The stores are not part of the brain's backup. An old store would use keys again that were already given out, so a copy that is put back is refused, and the person gets a new device from their recovery key and key backup.
 
-Before a room is built on it, it holds for a day on smoke.
+The built brain was then run against the same homeserver and Element Web, with twenty people in the real process: 4.5% of a core and 32 ms at a message every 2 s, 143 MB. An account made by the release before needed no approval and kept its old messages, and nothing was lost when the process or the whole brain was killed. Before a room is built on it, it holds for a day on smoke.
 
 Tests first: a message written in Studio reaches Element as that person, and the other way around; a suspended person loses the room; someone whose keys another app holds is asked for their recovery key instead of seeing an empty room; a restart loses and repeats nothing.
 

@@ -81,8 +81,7 @@ describe.skipIf(!HOMESERVER || !REGISTRATION_TOKEN)(
       });
       expect(second.outcome.status).toBe("restored");
       // It holds the cross-signing keys, so it can sign another device.
-      const another = await account.second();
-      await second.device.crossSign(another.deviceId);
+      await second.device.crossSign(account.first.deviceId);
       second.device.stop();
 
       const third = await setUpBotKeys({

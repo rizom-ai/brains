@@ -15,7 +15,7 @@
 - **A chat ready to use.** The brain opens each person's direct chat with its bot, once, from its device on their account: private, encrypted and listed among their direct chats, as when they start one in a Matrix app. It waits until the chat interface says it answers direct messages. Someone who already has a room with only the bot keeps that one, and a chat someone leaves does not come back. Not for people whose keys another app holds: the brain has no session on their account. A direct chat the bot invited them to, as delivery does, is accepted for them and encrypted first, if only the two of them are in it. A chat that will not open is tried again after a minute, then ever less often, at most hourly.
 - **Locally.** The `matrix` test app runs it all beside a local homeserver from `scripts/local-homeserver.ts`.
 
-Verified against Tuwunel 2.0.0, from an empty directory, and live on smoke and rizom-team: federation between them and their shared rooms, a peer brain's bot answering only when it mentions this brain, and passkey sign-in from a Matrix client.
+Verified against Tuwunel 2.0.0, from an empty directory, with Element Web 1.12.38, and live on smoke and rizom-team: federation between them and their shared rooms, a peer brain's bot answering only when it mentions this brain, and passkey sign-in from a Matrix client.
 
 ## People's devices
 
