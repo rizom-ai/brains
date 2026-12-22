@@ -41,6 +41,7 @@ What is not covered: a copy of a store taken after the last mark and put back wi
 - **The room.** Encrypted, by invitation, and readable from the moment someone is invited. The brain makes it when there is none. It finds it by its address, `#everyone:<server>`, and uses it only when its own bot made it. During a deploy two brains run; the one that claims the making first makes it.
 - **Who is in it.** Every minute, and when a person's device first runs, the members are put in step with the People page. Someone with a Public account is not in it: they see only what is shared with them. The brain's device joins for the person; linked accounts on other servers are invited. Someone suspended, removed or made Public is taken out on every account, and comes back with their access.
 - **Only the brain brings people in.** A stranger would lower what the brain may say there, so members cannot invite, remove or ban.
+- **In Studio.** `src/team-rooms.ts` answers the rooms contract (`shared/contracts/src/rooms.ts`) through each person's own device. How far they read is their `m.fully_read` mark; the read receipt it sends is private.
 - **Leaving.** Someone who leaves, or turns the invitation down, is not brought back.
 
 ## Risks

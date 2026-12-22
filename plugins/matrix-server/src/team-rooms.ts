@@ -4,6 +4,7 @@ import type {
   RoomPageView,
   RoomPerson,
   RoomReadRequest,
+  RoomSeenRequest,
   RoomSendRequest,
   RoomWaitRequest,
 } from "@brains/contracts";
@@ -31,6 +32,11 @@ export interface TeamRoomsDeps {
   /** The person's account here, and whether the brain can read with it. */
   account(userId: string): Promise<RoomAccount | undefined>;
   devices: Pick<DeviceProcess, "send" | "read" | "watch">;
+  /** How far they read a room, which all their Matrix apps share. */
+  readMark: {
+    get(userId: string, roomId: string): Promise<string | undefined>;
+    set(userId: string, roomId: string, messageId: string): Promise<void>;
+  };
   /** How long a wait lasts without news. */
   waitMs?: number;
   /** How long a room is followed after the last wait. */
@@ -71,12 +77,17 @@ export class TeamRooms {
     const account = await this.deps.account(userId);
     const access = account?.access ?? "starting";
     const left = account && team.left.includes(account.matrixUserId);
+    const unread =
+      account && access === "ready" && !left
+        ? await this.unread(userId, account.matrixUserId, team)
+        : undefined;
     const brain = this.deps.brain();
     return [
       {
         id: team.roomId,
         name: ROOM_NAME,
         access: left && access !== "keys-elsewhere" ? "left" : access,
+        ...(unread !== undefined && { unread }),
         people: [
           { ...brain, is: "brain" },
           ...team.people.flatMap((person): RoomPerson[] => {
@@ -110,15 +121,61 @@ export class TeamRooms {
   }
 
   async send(input: RoomSendRequest): Promise<string> {
-    const { userId, roomId, sendId, text } = input;
-    const { matrixUserId } = await this.enter(userId, roomId);
+    const { userId, roomId, sendId, text, mentions = [], replyTo } = input;
+    const { matrixUserId, team } = await this.enter(userId, roomId);
+    const brain = this.deps.brain().id;
+    const mentioned = mentions.flatMap(
+      (id) =>
+        team.people.find(({ accounts }) => accounts.includes(id))?.accounts ??
+        (id === brain ? [id] : []),
+    );
     return this.deps.devices.send({
       matrixUserId,
       roomId,
       transactionId: `studio-${sendId}`,
       type: "m.room.message",
-      content: { msgtype: "m.text", body: text },
+      content: {
+        msgtype: "m.text",
+        body: text,
+        // Also when there is nobody: without it, apps guess from the text.
+        "m.mentions": mentioned.length > 0 ? { user_ids: mentioned } : {},
+        ...(replyTo && {
+          "m.relates_to": { "m.in_reply_to": { event_id: replyTo } },
+        }),
+      },
     });
+  }
+
+  async seen({ userId, roomId, messageId }: RoomSeenRequest): Promise<void> {
+    await this.enter(userId, roomId);
+    await this.deps.readMark.set(userId, roomId, messageId);
+  }
+
+  /** What others said since they last looked or wrote, at most a page. */
+  private async unread(
+    userId: string,
+    matrixUserId: string,
+    team: Team,
+  ): Promise<number | undefined> {
+    const { devices, readMark } = this.deps;
+    const { roomId } = team;
+    try {
+      const [mark, page] = await Promise.all([
+        readMark.get(userId, roomId),
+        devices.read({ matrixUserId, roomId, limit: PAGE_SIZE }),
+      ]);
+      const own =
+        team.people.find((person) => person.userId === userId)?.accounts ?? [];
+      const read = page.messages.findIndex(
+        ({ eventId, sender }) => eventId === mark || own.includes(sender),
+      );
+      const since = read < 0 ? page.messages : page.messages.slice(0, read);
+      return messagesOf(since, team).length;
+    } catch {
+      // Opening the room says why it cannot be reached; the list is still
+      // worth showing without a count.
+      return undefined;
+    }
   }
 
   async wait({ userId, roomId, seen }: RoomWaitRequest): Promise<string> {
@@ -227,6 +284,7 @@ const contentSchema = z.object({
     .object({
       rel_type: z.string().optional(),
       event_id: z.string().optional(),
+      "m.in_reply_to": z.object({ event_id: z.string() }).optional(),
     })
     .optional()
     .catch(undefined),
@@ -241,8 +299,11 @@ function messagesOf(page: RoomMessage[], team: Team): RoomMessageView[] {
   const edits = new Map<string, string>();
   const shown = page.flatMap((message): RoomMessageView[] => {
     const { eventId: id, sender, sentAt, type } = message;
-    const view = (body: RoomMessageView["body"]): RoomMessageView[] => [
-      { id, from: from(sender), sentAt, body },
+    const view = (
+      body: RoomMessageView["body"],
+      replyTo?: string,
+    ): RoomMessageView[] => [
+      { id, from: from(sender), sentAt, body, ...(replyTo && { replyTo }) },
     ];
     if (type === "m.room.encrypted") return view({ kind: "unreadable" });
     if (type !== "m.room.message") return [];
@@ -263,10 +324,19 @@ function messagesOf(page: RoomMessage[], team: Team): RoomMessageView[] {
     }
     // Only its writer can edit a message.
     const edit = edits.get(`${sender} ${id}`);
+    const answers =
+      relation?.rel_type === undefined
+        ? relation?.["m.in_reply_to"]?.event_id
+        : undefined;
+    const text = edit ?? data.body;
     return view(
-      edit === undefined
-        ? { kind: "text", text: data.body }
-        : { kind: "text", text: edit, edited: true },
+      {
+        kind: "text",
+        // Older apps begin an answer with a copy of what it answers.
+        text: answers ? text.replace(/^(?:>.*\n)+\n?/, "") : text,
+        ...(edit !== undefined && { edited: true }),
+      },
+      answers,
     );
   });
   return shown.reverse();

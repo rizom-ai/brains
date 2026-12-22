@@ -14,6 +14,7 @@ import {
   type AuthIdentitySummary,
   BRAIN_BOT_LOCALPART,
   roomReadContract,
+  roomSeenContract,
   roomSendContract,
   roomsListContract,
   roomWaitContract,
@@ -114,6 +115,7 @@ function brainItCameWith(
 /** The longest the bot waits when its homeserver limits its sign-ins. */
 const LOGIN_RETRY_CAP_MS = 2 * 60_000;
 
+const readMarkSchema = z.object({ event_id: z.string() });
 const rateLimitSchema = z.object({
   retry_after_ms: z.number().default(LOGIN_RETRY_CAP_MS),
 });
@@ -814,6 +816,14 @@ export function createMatrixServerPackage(
             },
           });
           /** What a person has on Matrix: here, and on servers they linked. */
+          const requestAs = (
+            session: Pick<PersonSession, "accessToken">,
+          ): BotSession["request"] =>
+            personRequest({
+              homeserverUrl: config.homeserverUrl,
+              session,
+              fetch: fetchFn,
+            });
           const teamMember = async (person: {
             userId: string;
             status: string;
@@ -836,11 +846,11 @@ export function createMatrixServerPackage(
                 device: {
                   matrixUserId: state.matrixUserId,
                   join: async (roomId): Promise<void> => {
-                    await personRequest({
-                      homeserverUrl: config.homeserverUrl,
-                      session: state,
-                      fetch: fetchFn,
-                    })("POST", `/join/${encodeURIComponent(roomId)}`, {});
+                    await requestAs(state)(
+                      "POST",
+                      `/join/${encodeURIComponent(roomId)}`,
+                      {},
+                    );
                   },
                 },
               }),
@@ -872,6 +882,36 @@ export function createMatrixServerPackage(
               };
             },
             devices: deviceProcess,
+            readMark: {
+              get: async (userId, roomId): Promise<string | undefined> => {
+                const state = await peopleState.get(userId);
+                if (state?.keys !== "held") return undefined;
+                const mark = await requestAs(state)(
+                  "GET",
+                  `/user/${encodeURIComponent(state.matrixUserId)}/rooms/${encodeURIComponent(roomId)}/account_data/m.fully_read`,
+                  undefined,
+                  [404],
+                );
+                return readMarkSchema.safeParse(mark).data?.event_id;
+              },
+              set: async (userId, roomId, messageId): Promise<void> => {
+                const state = await peopleState.get(userId);
+                if (state?.keys !== "held") return;
+                await requestAs(state)(
+                  "POST",
+                  `/rooms/${encodeURIComponent(roomId)}/read_markers`,
+                  {
+                    "m.fully_read": messageId,
+                    // Clears the count in their other apps, and tells nobody.
+                    "m.read.private": messageId,
+                  },
+                );
+              },
+            },
+          });
+          runtime.answer(roomSeenContract, async ({ request }) => {
+            await rooms.seen(request);
+            return { marked: true as const };
           });
           runtime.answer(roomsListContract, async ({ request }) => ({
             rooms: await rooms.list(request.userId),

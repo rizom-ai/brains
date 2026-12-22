@@ -29,7 +29,14 @@ let older: RoomMessageView[];
 let version: number;
 let wake: () => void;
 let refuse: boolean;
-let sent: { roomId: string; sendId: string; text: string }[];
+let sent: {
+  roomId: string;
+  sendId: string;
+  text: string;
+  mentions?: string[];
+  replyTo?: string;
+}[];
+let seen: string[];
 
 const said = (id: string, from: string, text: string): RoomMessageView => ({
   id,
@@ -62,6 +69,10 @@ const api = new StudioApi({
     }
     if (init?.method === "POST") {
       const message = JSON.parse(String(init.body));
+      if (url.pathname.endsWith("/room-seen")) {
+        seen.push(message.messageId);
+        return Response.json({ marked: true });
+      }
       sent.push(message);
       if (refuse) return Response.json({ error: "no" }, { status: 503 });
       const id = `$${message.sendId}`;
@@ -104,7 +115,7 @@ const button = (label: string): HTMLButtonElement => {
   return found;
 };
 
-async function write(text: string): Promise<void> {
+async function type(text: string): Promise<HTMLTextAreaElement> {
   const field = document.querySelector("textarea");
   if (!field) throw new Error("No message field");
   await act(async () => {
@@ -112,8 +123,14 @@ async function write(text: string): Promise<void> {
       windowInstance.HTMLTextAreaElement.prototype,
       "value",
     )?.set?.call(field, text);
+    field.setSelectionRange(text.length, text.length);
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  return field;
+}
+
+async function write(text: string): Promise<void> {
+  await type(text);
   const send = document.querySelector<HTMLButtonElement>(
     'button[aria-label="Send message"]',
   );
@@ -125,6 +142,7 @@ beforeEach(() => {
   windowInstance = new Window({ url: "http://brain.test/chat" });
   restoreGlobals = installDomGlobals(windowInstance, {
     Event: windowInstance.Event,
+    KeyboardEvent: windowInstance.KeyboardEvent,
     HTMLFormElement: windowInstance.HTMLFormElement,
     ResizeObserver: windowInstance.ResizeObserver,
     MutationObserver: windowInstance.MutationObserver,
@@ -135,6 +153,7 @@ beforeEach(() => {
   wake = (): void => {};
   refuse = false;
   sent = [];
+  seen = [];
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -193,6 +212,63 @@ describe("a room in Studio", () => {
     expect(shown()).not.toContain("Earlier messages");
   });
 
+  it("suggests names after an @, and tells who is meant", async () => {
+    await show();
+    const field = await type("Ask @ro");
+    expect(document.querySelector('[role="option"]')?.textContent).toBe(
+      "@Rover",
+    );
+    await act(async () => {
+      field.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+    // Where the next key lands, without waiting for anything.
+    expect(field.selectionStart).toBe("Ask @Rover ".length);
+    await settle();
+    // Enter picked the name, and sent nothing.
+    expect(field.value).toBe("Ask @Rover ");
+    expect(sent).toEqual([]);
+    await write("Ask @Rover what is new");
+    expect(sent).toMatchObject([{ mentions: ["@_brain:brain"] }]);
+  });
+
+  it("answers a message, and shows what was answered", async () => {
+    await show();
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>('button[aria-label="Reply to Bob"]')
+        ?.click(),
+    );
+    await write("Morning to you");
+    expect(sent).toMatchObject([
+      { text: "Morning to you", replyTo: "$1", mentions: ["@bob:brain"] },
+    ]);
+    expect(shown()).not.toContain("Don’t reply");
+    await act(async () =>
+      happens({ ...said("$5", "@bob:brain", "Good"), replyTo: "$1" }),
+    );
+    await settle();
+    expect(document.querySelector(".studio-room-quote")?.textContent).toContain(
+      "Bob: Morning",
+    );
+  });
+
+  it("marks what is on the page as seen, and nothing while on another page", async () => {
+    await show();
+    expect(seen).toEqual(["$1"]);
+    await act(async () =>
+      root.render(
+        <StudioApiProvider api={api}>
+          <StudioRoom room={ROOM} phoneHidden={true} onBack={() => {}} />
+        </StudioApiProvider>,
+      ),
+    );
+    await act(async () => happens(said("$2", "@bob:brain", "Later")));
+    await settle();
+    expect(seen).toEqual(["$1"]);
+  });
+
   it("starts from the newest page when more came than one page holds", async () => {
     await show();
     // The laptop slept: nothing on the newest page is known here.
@@ -227,7 +303,9 @@ describe("a room in Studio", () => {
       );
     await list([]);
     expect(shown()).toBe("");
-    await list([ROOM]);
+    await list([{ ...ROOM, unread: 2 }]);
+    // The open room shows its messages, and no count.
+    expect(shown()).not.toContain("new message");
     const link = document.querySelector("button");
     expect(link?.getAttribute("aria-current")).toBe("true");
     await act(async () => link?.click());

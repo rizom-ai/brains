@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
   roomReadContract,
+  roomSeenContract,
   roomSendContract,
   roomsListContract,
   roomWaitContract,
@@ -83,7 +84,14 @@ describe("rooms in Studio", () => {
     carries(roomReadContract.name, { messages: [], before: "older" });
     carries(roomWaitContract.name, { seen: "2" });
     carries(roomSendContract.name, { messageId: "$1" });
-    const message = { roomId: ROOM, sendId: SEND_ID, text: "hi" };
+    carries(roomSeenContract.name, { marked: true });
+    const message = {
+      roomId: ROOM,
+      sendId: SEND_ID,
+      text: "hi",
+      mentions: ["@bob:brain"],
+      replyTo: "$0",
+    };
     await call("rooms");
     expect((await call(`room-messages?${query}&before=x`)).body).toEqual({
       messages: [],
@@ -97,11 +105,13 @@ describe("rooms in Studio", () => {
       (await call("room-messages", { body: { ...message, userId: "bob" } }))
         .body,
     ).toEqual({ messageId: "$1" });
+    await call("room-seen", { body: { roomId: ROOM, messageId: "$1" } });
     expect(asked).toEqual([
       { userId: "ada" },
       { userId: "ada", roomId: ROOM, before: "x" },
       { userId: "ada", roomId: ROOM, seen: "1" },
       { ...message, userId: "ada" },
+      { userId: "ada", roomId: ROOM, messageId: "$1" },
     ]);
   });
 

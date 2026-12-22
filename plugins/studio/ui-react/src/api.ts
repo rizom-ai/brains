@@ -29,6 +29,7 @@ import {
   roomWaitContract,
   type Room,
   type RoomPageView,
+  type RoomSeenInput,
   type RoomSendInput,
 } from "@brains/contracts";
 import {
@@ -754,6 +755,11 @@ export class StudioApi {
         signal,
       }),
     ).seen;
+  }
+
+  /** Everything up to this message was seen, here and in other apps. */
+  async markRoomSeen(input: RoomSeenInput): Promise<void> {
+    await this.sendJson<unknown>(this.path("room-seen"), input);
   }
 
   async sendToRoom(message: RoomSendInput): Promise<string> {

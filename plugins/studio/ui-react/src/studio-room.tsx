@@ -3,13 +3,28 @@ import {
   ROOM_MESSAGE_MAX_LENGTH,
   type Room,
   type RoomMessageView,
+  type RoomPerson,
 } from "@brains/contracts";
 import { Button, useFollowTail } from "@brains/app-ui-react";
-import { useRef, useState, type FormEvent, type ReactElement } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactElement,
+} from "react";
+import {
+  completeMention,
+  mentionedIn,
+  mentionSuggestions,
+} from "./room-mentions";
+import { flushSync } from "react-dom";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { usePublishPhoneBar } from "./phone-bar";
 import { useStudioApi } from "./studio-api-context";
 import { StudioPhoneIcon } from "./studio-phone-icon";
-import { useRoom } from "./use-room";
+import { useRoom, type RoomDraft } from "./use-room";
 
 /** Text not sent yet, by room, while Studio stays open. */
 const drafts = new Map<string, string>();
@@ -20,8 +35,22 @@ export function StudioRoom(props: {
   /** Hidden on a phone while the conversations are the screen. */
   phoneHidden: boolean;
   onBack: () => void;
+  /** Everything in the room was seen. */
+  onSeen?: () => void;
 }): ReactElement {
-  const { room } = props;
+  const { room, phoneHidden, onBack } = props;
+  // On a phone the top bar is the room's head, leading back to the list.
+  const [owner] = useState(() => Symbol("room"));
+  usePublishPhoneBar(
+    owner,
+    phoneHidden
+      ? null
+      : {
+          title: room.name,
+          mode: "focused",
+          back: { label: "Conversations", onBack },
+        },
+  );
   return (
     <section
       className={chatClass(
@@ -31,7 +60,13 @@ export function StudioRoom(props: {
       )}
       aria-label={`${room.name} room`}
     >
-      <header className={chatClass("", chatLayout.threadHead)}>
+      <header
+        className={chatClass(
+          "",
+          chatLayout.threadHead,
+          chatLayout.phoneGoneFlex,
+        )}
+      >
         <Button
           type="button"
           variant="ghost"
@@ -51,7 +86,12 @@ export function StudioRoom(props: {
         </div>
       </header>
       {room.access === "ready" ? (
-        <RoomTalk key={room.id} room={room} />
+        <RoomTalk
+          key={room.id}
+          room={room}
+          hidden={props.phoneHidden}
+          onSeen={props.onSeen}
+        />
       ) : (
         <p role="status" className={chatClass("", chatLayout.empty)}>
           {CLOSED[room.access]}
@@ -68,8 +108,18 @@ const CLOSED: Record<Exclude<Room["access"], "ready">, string> = {
     "Another Matrix app holds the keys to your messages, so you can read this room there and not here.",
 };
 
-function RoomTalk({ room }: { room: Room }): ReactElement {
-  const open = useRoom(useStudioApi(), room.id);
+function RoomTalk({
+  room,
+  hidden,
+  onSeen,
+}: {
+  room: Room;
+  hidden: boolean;
+  onSeen: (() => void) | undefined;
+}): ReactElement {
+  const api = useStudioApi();
+  const open = useRoom(api, room.id);
+  const [answering, setAnswering] = useState<string>();
   const { messages, outgoing } = open;
   const last = messages?.at(-1)?.id;
   const { ref, onScroll, awayFromLatest, jumpToLatest } = useFollowTail({
@@ -81,6 +131,27 @@ function RoomTalk({ room }: { room: Room }): ReactElement {
     id.replace(/^@/, "").split(":")[0] ??
     id;
   const you = room.people.find(({ is }) => is === "you")?.id;
+  const brain = room.people.find(({ is }) => is === "brain")?.id;
+  const quoteOf = (id: string): string => {
+    const message = messages?.find((one) => one.id === id);
+    return message
+      ? `${message.from === you ? "You" : nameOf(message.from)}: ${bodyText(message.body)}`
+      : "An earlier message";
+  };
+
+  // Seen is what stood on a page someone could look at.
+  const isVisible = usePageVisible();
+  const seen = isVisible && !hidden && !awayFromLatest ? last : undefined;
+  const seenChanged = useRef(onSeen);
+  seenChanged.current = onSeen;
+  useEffect(() => {
+    if (!seen) return;
+    api.markRoomSeen({ roomId: room.id, messageId: seen }).then(
+      () => seenChanged.current?.(),
+      // The next message, or the next visit, marks it again.
+      () => undefined,
+    );
+  }, [api, room.id, seen]);
   return (
     <>
       <div
@@ -121,13 +192,17 @@ function RoomTalk({ room }: { room: Room }): ReactElement {
               message={message}
               name={nameOf(message.from)}
               own={message.from === you}
+              isBrain={message.from === brain}
+              answers={message.replyTo && quoteOf(message.replyTo)}
+              onAnswer={() => setAnswering(message.id)}
             />
           ))}
-          {outgoing.map(({ sendId, text, state }) => (
+          {outgoing.map(({ sendId, text, state, replyTo }) => (
             <article
               key={sendId}
               className={chatClass("", chatLayout.turn, chatLayout.userTurn)}
             >
+              {replyTo && <Quote text={quoteOf(replyTo)} />}
               <p className={chatClass("", chatLayout.paragraph)}>{text}</p>
               {state === "failed" ? (
                 <Button
@@ -162,7 +237,23 @@ function RoomTalk({ room }: { room: Room }): ReactElement {
           The room cannot be reached. Trying again…
         </p>
       )}
-      <RoomComposer room={room} onSend={open.send} />
+      <RoomComposer
+        room={room}
+        answering={answering && quoteOf(answering)}
+        onStopAnswering={() => setAnswering(undefined)}
+        onSend={(text) => {
+          const answered = messages?.find(({ id }) => id === answering)?.from;
+          const mentions = new Set(mentionedIn(text, room.people));
+          // Whoever is answered hears of it, the brain included.
+          if (answered && answered !== you) mentions.add(answered);
+          open.send({
+            text,
+            ...(mentions.size > 0 && { mentions: [...mentions] }),
+            ...(answering && { replyTo: answering }),
+          });
+          setAnswering(undefined);
+        }}
+      />
     </>
   );
 }
@@ -171,6 +262,11 @@ function RoomMessage(props: {
   message: RoomMessageView;
   name: string;
   own: boolean;
+  /** The brain writes its answer in parts, which is no edit to people. */
+  isBrain: boolean;
+  /** What it answers, in short. */
+  answers: string | undefined;
+  onAnswer: () => void;
 }): ReactElement {
   const { body, sentAt } = props.message;
   const at = new Date(sentAt);
@@ -194,7 +290,19 @@ function RoomMessage(props: {
             timeStyle: "short",
           })}
         </time>
+        {!props.own && body.kind !== "removed" && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`Reply to ${props.name}`}
+            onClick={props.onAnswer}
+          >
+            Reply
+          </Button>
+        )}
       </header>
+      {props.answers && <Quote text={props.answers} />}
       <p
         className={chatClass(
           "",
@@ -203,10 +311,33 @@ function RoomMessage(props: {
         )}
       >
         {bodyText(body)}
-        {body.kind === "text" && body.edited && " (edited)"}
+        {body.kind === "text" && body.edited && !props.isBrain && " (edited)"}
       </p>
     </article>
   );
+}
+
+const QUOTE_LENGTH = 140;
+
+function Quote({ text }: { text: string }): ReactElement {
+  const line = text.replace(/\s+/g, " ");
+  return (
+    <small className={chatClass("studio-room-quote", chatLayout.excerpt)}>
+      ↪ {line.length > QUOTE_LENGTH ? `${line.slice(0, QUOTE_LENGTH)}…` : line}
+    </small>
+  );
+}
+
+function usePageVisible(): boolean {
+  const [isVisible, setVisible] = useState(
+    () => document.visibilityState === "visible",
+  );
+  useEffect(() => {
+    const look = (): void => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", look);
+    return (): void => document.removeEventListener("visibilitychange", look);
+  }, []);
+  return isVisible;
 }
 
 function bodyText(body: RoomMessageView["body"]): string {
@@ -224,11 +355,60 @@ function bodyText(body: RoomMessageView["body"]): string {
 
 function RoomComposer(props: {
   room: Room;
-  onSend: (text: string) => void;
+  /** What the message answers, in short. */
+  answering: string | undefined;
+  onStopAnswering: () => void;
+  onSend: (text: RoomDraft["text"]) => void;
 }): ReactElement {
-  const { id, name } = props.room;
+  const { id, name, people } = props.room;
   const [text, setText] = useState(() => drafts.get(id) ?? "");
   const form = useRef<HTMLFormElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [suggested, setSuggested] = useState<RoomPerson[]>([]);
+  const [chosen, setChosen] = useState(0);
+  useEffect(() => {
+    if (props.answering) field.current?.focus();
+  }, [props.answering]);
+  const suggest = (value: string, cursor: number): void => {
+    setSuggested(mentionSuggestions(value, cursor, people));
+    setChosen(0);
+  };
+  const pick = (person: RoomPerson): void => {
+    const cursor = field.current?.selectionStart ?? text.length;
+    const next = completeMention(text, cursor, person.name);
+    // At once, or what is typed next lands in the wrong place.
+    flushSync(() => {
+      change(next.text);
+      setSuggested([]);
+    });
+    field.current?.focus();
+    field.current?.setSelectionRange(next.cursor, next.cursor);
+  };
+  const onKeyDown = (event: KeyboardEvent): void => {
+    // Enter that picks a character in an input method sends nothing.
+    if (event.nativeEvent.isComposing) return;
+    const person = suggested[chosen];
+    if (person) {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (step) {
+        event.preventDefault();
+        setChosen((chosen + step + suggested.length) % suggested.length);
+        return;
+      }
+      if (event.key === "Escape") {
+        setSuggested([]);
+        return;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault();
+        pick(person);
+        return;
+      }
+    }
+    if (event.key !== "Enter" || event.shiftKey) return;
+    event.preventDefault();
+    form.current?.requestSubmit();
+  };
   const change = (value: string): void => {
     setText(value);
     drafts.set(id, value);
@@ -238,9 +418,49 @@ function RoomComposer(props: {
     if (!text.trim()) return;
     props.onSend(text.trim());
     change("");
+    setSuggested([]);
   };
   return (
     <div className={chatClass("", chatLayout.composer)}>
+      {suggested.length > 0 && (
+        <div
+          id="room-people"
+          role="listbox"
+          aria-label="People to mention"
+          className={chatClass("", chatLayout.actions)}
+        >
+          {suggested.map((person, index) => (
+            <Button
+              key={person.id}
+              id={`room-person-${index}`}
+              type="button"
+              role="option"
+              tabIndex={-1}
+              size="sm"
+              variant={index === chosen ? "default" : "secondary"}
+              aria-selected={index === chosen}
+              // Keeps the cursor in the message.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => pick(person)}
+            >
+              @{person.name}
+            </Button>
+          ))}
+        </div>
+      )}
+      {props.answering && (
+        <div className={chatClass("", chatLayout.actions)}>
+          <Quote text={props.answering} />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={props.onStopAnswering}
+          >
+            Don’t reply
+          </Button>
+        </div>
+      )}
       <form
         ref={form}
         onSubmit={submit}
@@ -252,20 +472,24 @@ function RoomComposer(props: {
         )}
       >
         <textarea
+          ref={field}
           aria-label={`Message ${name}`}
+          aria-autocomplete="list"
+          {...(suggested.length > 0 && {
+            "aria-controls": "room-people",
+            "aria-activedescendant": `room-person-${chosen}`,
+          })}
           placeholder={`Message ${name}`}
           value={text}
           maxLength={ROOM_MESSAGE_MAX_LENGTH}
           rows={1}
           className={chatClass("", chatLayout.input)}
-          onChange={(event) => change(event.target.value)}
-          onKeyDown={(event) => {
-            // Enter that picks a character in an input method sends nothing.
-            if (event.key !== "Enter" || event.shiftKey) return;
-            if (event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            form.current?.requestSubmit();
+          onChange={({ target }) => {
+            change(target.value);
+            suggest(target.value, target.selectionStart);
           }}
+          onBlur={() => setSuggested([])}
+          onKeyDown={onKeyDown}
         />
         <Button
           type="submit"
@@ -294,7 +518,7 @@ export function RoomList(props: {
   return (
     <section aria-label="Rooms">
       <h3 className={chatClass("", chatLayout.dayLabel)}>Rooms</h3>
-      {props.rooms.map(({ id, name, people }) => {
+      {props.rooms.map(({ id, name, people, unread = 0 }) => {
         const active = id === props.activeRoomId;
         return (
           <div key={id} className={chatClass("", chatLayout.sessionRow)}>
@@ -311,6 +535,17 @@ export function RoomList(props: {
               <strong className={chatClass("", chatLayout.sessionTitle)}>
                 {name}
               </strong>
+              {unread > 0 && !active && (
+                <small
+                  className={chatClass(
+                    "studio-room-unread",
+                    chatLayout.sessionNote,
+                    chatLayout.reviewFlag,
+                  )}
+                >
+                  {unread === 1 ? "1 new message" : `${unread} new messages`}
+                </small>
+              )}
               <small className={chatClass("", chatLayout.sessionNote)}>
                 {people.length === 1 ? "1 member" : `${people.length} members`}
               </small>

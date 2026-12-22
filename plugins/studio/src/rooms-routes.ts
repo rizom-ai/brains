@@ -1,5 +1,7 @@
 import {
   roomReadContract,
+  roomSeenContract,
+  roomSeenInputSchema,
   roomSendContract,
   roomSendInputSchema,
   roomsListContract,
@@ -60,6 +62,22 @@ export function roomsRoutes({
         ? answer(await ask().request(roomWaitContract, parsed.data))
         : invalid();
     }),
+    api(
+      "POST",
+      "room-seen",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access) => {
+        const parsed = roomSeenInputSchema.safeParse(
+          await request.json().catch(() => null),
+        );
+        const { userId } = access.principal;
+        return parsed.success
+          ? answer(
+              await ask().request(roomSeenContract, { ...parsed.data, userId }),
+            )
+          : invalid();
+      },
+    ),
     api(
       "POST",
       "room-messages",

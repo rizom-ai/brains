@@ -176,7 +176,7 @@ Build details, routes and automation follow under **Technical**.
 - Actions the brain proposes, such as saving or changing an entry, wait for your approval in the conversation. Each request expires after 15 minutes. Ask again if you still want the action. If you disconnect after approving, check the conversation for the result before trying again.
 - **History** lists past conversations. A conversation can be renamed, archived or deleted.
 
-**Rooms** stand above your conversations on a brain with a Matrix homeserver. _Everyone_ holds the brain and every active Trusted and Admin person. Write there as yourself; people who use Element or another Matrix app are in the same room, and new messages arrive by themselves. Files show by name; open them in your Matrix app. A message that could not be sent stays with **Try again**.
+**Rooms** stand above your conversations on a brain with a Matrix homeserver. _Everyone_ holds the brain and every active Trusted and Admin person. Write there as yourself; people who use Element or another Matrix app are in the same room, and new messages arrive by themselves. Type **@** and a name to mention someone; mention the brain, or reply to it, and it answers in the room with what everyone there may see. The list shows how many messages are new. What you read in Studio counts as read in your Matrix app too, and nobody is told. Files show by name; open them in your Matrix app. A message that could not be sent stays with **Try again**.
 
 Chat opens your own conversations. Admins monitor [Guest Ask](#guest-ask) separately in **Brain → Access & visitors → Visitor questions**.
 

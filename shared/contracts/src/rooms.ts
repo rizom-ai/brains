@@ -34,12 +34,18 @@ export interface Room {
   name: string;
   access: RoomAccess;
   people: RoomPerson[];
+  /**
+   * How many messages of others are new to them, at most a page; absent
+   * where the brain cannot tell.
+   */
+  unread?: number | undefined;
 }
 export const roomSchema: z.ZodType<Room, Room> = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   access: z.enum(["ready", "starting", "left", "keys-elsewhere"]),
   people: z.array(roomPersonSchema),
+  unread: z.number().int().min(0).optional(),
 });
 
 export interface RoomMessageView {
@@ -47,6 +53,8 @@ export interface RoomMessageView {
   /** A person's id; someone not among the room's people has left it. */
   from: string;
   sentAt: number;
+  /** The message it answers. */
+  replyTo?: string | undefined;
   body:
     | { kind: "text"; text: string; edited?: boolean | undefined }
     | { kind: "file"; name: string }
@@ -59,6 +67,7 @@ const roomMessageSchema: z.ZodType<RoomMessageView, RoomMessageView> = z.object(
     id: z.string().min(1),
     from: z.string().min(1),
     sentAt: z.number(),
+    replyTo: z.string().optional(),
     body: z.discriminatedUnion("kind", [
       z.object({
         kind: z.literal("text"),
@@ -87,17 +96,24 @@ export const ROOM_MESSAGE_MAX_LENGTH = 20_000;
 
 const userId = z.string().min(1);
 const roomId = z.string().min(1).max(500);
+const messageId = z.string().min(1).max(500);
 
 export interface RoomSendInput {
   roomId: string;
   /** Made once per message: sent again with it, a message arrives once. */
   sendId: string;
   text: string;
+  /** The ids of the room's people it is meant for. */
+  mentions?: string[] | undefined;
+  /** The message it answers. */
+  replyTo?: string | undefined;
 }
 const sendShape = {
   roomId,
   sendId: z.uuid(),
   text: z.string().trim().min(1).max(ROOM_MESSAGE_MAX_LENGTH),
+  mentions: z.array(z.string().min(1).max(300)).max(100).optional(),
+  replyTo: messageId.optional(),
 };
 export const roomSendInputSchema: z.ZodType<RoomSendInput, RoomSendInput> =
   z.object(sendShape);
@@ -144,6 +160,27 @@ export const roomSendContract: BusContract<
   channel: "rooms:send",
   request: z.object({ userId, ...sendShape }),
   response: z.object({ messageId: z.string().min(1) }),
+  delivery: "request",
+});
+
+export interface RoomSeenInput {
+  roomId: string;
+  /** The newest message they saw. */
+  messageId: string;
+}
+const seenShape = { roomId, messageId };
+export const roomSeenInputSchema: z.ZodType<RoomSeenInput, RoomSeenInput> =
+  z.object(seenShape);
+export type RoomSeenRequest = RoomSeenInput & { userId: string };
+/** They saw the room up to a message, wherever else they read it too. */
+export const roomSeenContract: BusContract<
+  z.ZodType<RoomSeenRequest, RoomSeenRequest>,
+  z.ZodType<{ marked: true }, { marked: true }>,
+  "request"
+> = defineBusContract({
+  channel: "rooms:seen",
+  request: z.object({ userId, ...seenShape }),
+  response: z.object({ marked: z.literal(true) }),
   delivery: "request",
 });
 

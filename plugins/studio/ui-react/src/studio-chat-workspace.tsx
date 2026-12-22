@@ -569,6 +569,7 @@ export function StudioChatWorkspace(
                     room={openRoom}
                     phoneHidden={chatSessions.conversationsOpen}
                     onBack={() => chatSessions.setConversationsOpen(true)}
+                    onSeen={() => void roomsQuery.refetch()}
                   />
                 ) : (
                   <section

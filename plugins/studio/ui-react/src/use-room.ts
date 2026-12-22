@@ -1,11 +1,17 @@
-import type { RoomMessageView, RoomPageView } from "@brains/contracts";
+import type {
+  RoomMessageView,
+  RoomPageView,
+  RoomSendInput,
+} from "@brains/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StudioApi } from "./api";
 
+/** What a person says: the text, who it is meant for and what it answers. */
+export type RoomDraft = Pick<RoomSendInput, "text" | "mentions" | "replyTo">;
+
 /** A message of the person's that the room does not show yet. */
-export interface OutgoingMessage {
+export interface OutgoingMessage extends RoomDraft {
   sendId: string;
-  text: string;
   state: "sending" | "sent" | "failed";
   /** The room's own id for it, once it was sent. */
   messageId?: string | undefined;
@@ -20,7 +26,7 @@ export interface OpenRoom {
   /** Whether the room could not be reached the last time. */
   away: boolean;
   readOlder: () => void;
-  send: (text: string) => void;
+  send: (draft: RoomDraft) => void;
   /** Send again what failed; it still arrives once. */
   retry: (sendId: string) => void;
 }
@@ -84,7 +90,7 @@ export function useRoom(
   }, [api, roomId, retryMs, take]);
 
   const deliver = useCallback(
-    async (sendId: string, text: string): Promise<void> => {
+    async (sendId: string, draft: RoomDraft): Promise<void> => {
       const update = (change: Partial<OutgoingMessage>): void =>
         setOutgoing((waiting) =>
           waiting.map((one) =>
@@ -93,10 +99,16 @@ export function useRoom(
         );
       update({ state: "sending" });
       try {
-        const messageId = await api.sendToRoom({ roomId, sendId, text });
+        const messageId = await api.sendToRoom({
+          roomId,
+          sendId,
+          ...draft,
+        });
         update({ state: "sent", messageId });
         take(await api.readRoom(roomId, {}));
       } catch {
+        // Not sent, whatever the reason: the message says so and stays, to be
+        // tried again. Once sent, only reading failed, which the room shows.
         setOutgoing((waiting) =>
           waiting.map((one) =>
             one.sendId === sendId && one.state === "sending"
@@ -127,17 +139,19 @@ export function useRoom(
         .catch(() => setAway(true))
         .finally(() => setReadingOlder(false));
     },
-    send: (text): void => {
+    send: (draft): void => {
       const sendId = crypto.randomUUID();
       setOutgoing((waiting) => [
         ...waiting,
-        { sendId, text, state: "sending" },
+        { ...draft, sendId, state: "sending" },
       ]);
-      void deliver(sendId, text);
+      void deliver(sendId, draft);
     },
     retry: (sendId): void => {
       const message = outgoing.find((one) => one.sendId === sendId);
-      if (message) void deliver(sendId, message.text);
+      if (!message) return;
+      const { text, mentions, replyTo } = message;
+      void deliver(sendId, { text, mentions, replyTo });
     },
   };
 }

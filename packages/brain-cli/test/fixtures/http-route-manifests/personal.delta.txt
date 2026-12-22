@@ -112,6 +112,7 @@
 + studio|handler|POST|/studio/api/refine|exact|true
 + studio|handler|POST|/studio/api/related-entries|exact|true
 + studio|handler|POST|/studio/api/room-messages|exact|true
++ studio|handler|POST|/studio/api/room-seen|exact|true
 + studio|handler|POST|/studio/api/shared-chat|exact|true
 + studio|handler|POST|/studio/api/shared-search|exact|true
 + studio|handler|POST|/studio/api/upload|exact|true
