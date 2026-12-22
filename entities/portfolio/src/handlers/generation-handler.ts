@@ -104,7 +104,7 @@ export const projectGeneration: EntityGenerationDeclaration<
     return {
       success: true,
       id: slug,
-      content: projectBody({
+      body: projectBody({
         context: generated.context,
         problem: generated.problem,
         solution: generated.solution,
