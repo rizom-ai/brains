@@ -1,5 +1,16 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1165
+
+### Patch Changes
+
+- [#1849](https://github.com/rizom-ai/brains/pull/1849) [`7a5a795`](https://github.com/rizom-ai/brains/commit/7a5a7953dbb8f0212fdbc6a2189a72071afa4212) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A review can finish with its first answer, without waiting for a follow-up decision. Follow-ups leave completed reviews alone; ask to run one again for a fresh assessment. Afterward, ask to change the owner or due date of an existing Board card and confirm the changes together. The Board rejects stale edits and won't track its own Inbox items as new cards. The opportunity agenda asks for your reason before recording a pass. A skipped or failed single change no longer reads as a completed action in chat.
+- Updated dependencies [[`7a5a795`](https://github.com/rizom-ai/brains/commit/7a5a7953dbb8f0212fdbc6a2189a72071afa4212)]:
+  - @brains/contracts@0.2.0-alpha.1165
+  - @brains/sdk@0.2.0-alpha.1165
+  - @brains/content-formatters@0.2.0-alpha.1165
+  - @brains/utils@0.2.0-alpha.1165
+
 ## 0.2.0-alpha.1164
 
 ### Patch Changes
