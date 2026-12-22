@@ -63,7 +63,7 @@ const memo = defineEntity({
         return entityRuntime(context).deduplicated({
           success: true,
           id: "taken",
-          content: context.input.prompt,
+          body: context.input.prompt,
           metadata: { title: "A Taken Memo" },
         });
       },

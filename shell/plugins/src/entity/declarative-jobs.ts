@@ -10,6 +10,7 @@ import {
   type ContentVisibility,
 } from "@brains/entity-service";
 import { getErrorMessage } from "@brains/utils/error";
+import { headerlessDocument } from "@brains/utils/markdown-frontmatter";
 import { parseWithSchema } from "@brains/utils/parse-schema";
 import { isPlainRecord } from "@brains/utils/predicates";
 import type { ProgressReporter } from "@brains/utils/progress";
@@ -34,6 +35,7 @@ import type {
   EntityGenerationContext,
   EntityGenerationDeclaration,
   EntityGenerationLink,
+  EntityGenerationText,
 } from "./entity-definition-contract";
 import { groupingChoiceSchema, placeInGrouping } from "./grouping-placement";
 import {
@@ -102,6 +104,21 @@ function allocatedEntityId(data: unknown): string | undefined {
     ? entityId.trim()
     : undefined;
 }
+
+/**
+ * A generation's text as the document it is written as, read from the form
+ * it states: a body framed as a document stating no header, so nothing it
+ * opens with is read as one, or the document it built, as it is. Exactly one
+ * of the two; an untyped generation can send neither or both.
+ */
+const generatedDocumentSchema = z.union([
+  z
+    .object({ body: z.string(), document: z.never().optional() })
+    .transform(({ body }) => headerlessDocument(body)),
+  z
+    .object({ document: z.string(), body: z.never().optional() })
+    .transform(({ document }) => document),
+]);
 
 type LinkedContent = GeneratedContent & {
   readonly linkInto: EntityGenerationLink;
@@ -353,7 +370,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     const title =
       typeof metadata["title"] === "string" ? metadata["title"] : undefined;
     const placed = await this.placed(
-      result.content,
+      this.generatedDocument(result),
       allocated?.content,
       title,
       input,
@@ -374,6 +391,19 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
       ...(entityId === undefined &&
         isDeduplicated(result) && { createOptions: { deduplicateId: true } }),
     };
+  }
+
+  /**
+   * The document a generation's text is written as (`generatedDocumentSchema`);
+   * a body's fields travel as the result's metadata. A result that states
+   * neither form, or both, fails.
+   */
+  private generatedDocument(text: EntityGenerationText): string {
+    const written = generatedDocumentSchema.safeParse(text);
+    if (written.success) return written.data;
+    this.failEarly(
+      `${this.jobTypeName} returned its text as neither a body nor a document: a generation returns \`body\` (text it wrote) or \`document\` (a whole document it built), not both`,
+    );
   }
 
   protected override async afterCreate(

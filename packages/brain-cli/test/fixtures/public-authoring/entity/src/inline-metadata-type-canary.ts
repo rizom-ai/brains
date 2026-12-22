@@ -30,7 +30,7 @@ export const draft = defineEntity({
     input: z.object({ topic: z.string() }),
     generate: async ({ input }) => ({
       success: true,
-      content: input.topic,
+      body: input.topic,
       metadata: { status: "ready", tags: [input.topic] },
     }),
   },
@@ -71,7 +71,7 @@ export const titledDraft = defineEntity({
     input: z.object({}),
     generate: async () => ({
       success: true,
-      content: "",
+      body: "",
       metadata: { status: "ready" },
     }),
   },
@@ -107,7 +107,7 @@ export const invalidInlineGeneration = defineEntity({
     // @ts-expect-error An inline literal is still one the schema must accept.
     generate: async () => ({
       success: true,
-      content: "",
+      body: "",
       metadata: { status: "published" },
     }),
   },
@@ -144,7 +144,7 @@ export const conditionalLabels = defineEntity({
     // @ts-expect-error An array literal under a conditional widens.
     generate: async ({ input }) => ({
       success: true,
-      content: "",
+      body: "",
       metadata: { labels: input.fresh ? ["new"] : [] },
     }),
   },
@@ -158,7 +158,7 @@ export const chosenLabels = defineEntity({
     input: z.object({ fresh: z.boolean() }),
     generate: async ({ input }) => ({
       success: true,
-      content: "",
+      body: "",
       metadata: input.fresh ? { labels: ["new"] } : { labels: [] },
     }),
   },

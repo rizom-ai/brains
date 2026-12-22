@@ -4,6 +4,7 @@ import type {
   EntityGroupingCatalog,
 } from "@brains/entity-service";
 import {
+  BODY_OPENING_BLOCK_CASES,
   createMockProgressReporter,
   createSilentLogger,
 } from "@brains/test-utils";
@@ -29,6 +30,7 @@ type Harness = ReturnType<typeof createPluginHarness>;
 const briefInput = z.object({
   prompt: z.string().optional(),
   placed: z.boolean().optional(),
+  body: z.string().optional(),
 });
 
 const brief = defineEntity({
@@ -41,9 +43,10 @@ const brief = defineEntity({
     generate: async ({ input }) => ({
       success: true,
       id: "brief",
-      content: input.placed
-        ? "---\nclients:\n  - Acme\n---\nWorked out."
-        : "Worked out.",
+      // A placed brief is a document it built, its membership in its header.
+      ...(input.placed
+        ? { document: "---\nclients:\n  - Acme\n---\nWorked out." }
+        : { body: input.body ?? "Worked out." }),
       metadata: { title: "Lighthouse budget" },
     }),
   },
@@ -58,7 +61,7 @@ const memo = defineEntity({
     generate: async () => ({
       success: true,
       id: "memo",
-      content: "Jotted.",
+      body: "Jotted.",
       metadata: { title: "A memo" },
     }),
   },
@@ -299,4 +302,28 @@ describe("a generation of a type that may float free", () => {
     expect((await stored(harness, "memo", "memo"))?.content).toBe("Jotted.");
     expect(asked).toEqual([]);
   });
+});
+
+// A generated body is the entry's text, whatever it opens with: placing it
+// reads no membership out of it, and the brain reads all of it.
+describe("a generated body that opens with ---", () => {
+  it.each(BODY_OPENING_BLOCK_CASES)(
+    "is placed as text when it opens with %s",
+    async (_name, body) => {
+      const { harness, asked } = await install([projects], {
+        grouping: "projects",
+        value: "Lighthouse",
+      });
+
+      expect(await generate(harness, "brief", { body })).toMatchObject({
+        success: true,
+      });
+
+      const saved = await stored(harness, "brief", "brief");
+      const document = readMarkdownFrontmatter(saved?.content ?? "");
+      expect(document.data).toEqual({ projects: ["Lighthouse"] });
+      expect(document.content.trim()).toBe(body.trim());
+      expect(asked[0]?.prompt).toContain(body.trim());
+    },
+  );
 });

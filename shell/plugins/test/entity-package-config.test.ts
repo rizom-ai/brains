@@ -218,7 +218,7 @@ function promptGeneration(
     input: promptInput,
     generate: async ({ input }) => ({
       success: true,
-      content: `${input.prompt} (${token})`,
+      body: `${input.prompt} (${token})`,
       metadata: { title: "Generated" },
     }),
   };
