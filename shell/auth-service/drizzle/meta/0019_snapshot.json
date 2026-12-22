@@ -185,24 +185,18 @@
       "indexes": {
         "idx_person_identity_claims_active_key": {
           "name": "idx_person_identity_claims_active_key",
-          "columns": [
-            "identity_key_hash"
-          ],
+          "columns": ["identity_key_hash"],
           "isUnique": true,
           "where": "revoked_at IS NULL"
         },
         "idx_person_identity_claims_key": {
           "name": "idx_person_identity_claims_key",
-          "columns": [
-            "identity_key_hash"
-          ],
+          "columns": ["identity_key_hash"],
           "isUnique": false
         },
         "idx_person_identity_claims_person_id": {
           "name": "idx_person_identity_claims_person_id",
-          "columns": [
-            "person_id"
-          ],
+          "columns": ["person_id"],
           "isUnique": false
         }
       },
@@ -211,12 +205,8 @@
           "name": "person_identity_claims_person_id_auth_people_id_fk",
           "tableFrom": "person_identity_claims",
           "tableTo": "auth_people",
-          "columnsFrom": [
-            "person_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -286,17 +276,12 @@
       "indexes": {
         "idx_auth_identity_evidence_claim_id": {
           "name": "idx_auth_identity_evidence_claim_id",
-          "columns": [
-            "claim_id"
-          ],
+          "columns": ["claim_id"],
           "isUnique": false
         },
         "idx_auth_identity_evidence_verified": {
           "name": "idx_auth_identity_evidence_verified",
-          "columns": [
-            "claim_id",
-            "assurance"
-          ],
+          "columns": ["claim_id", "assurance"],
           "isUnique": false
         }
       },
@@ -305,12 +290,8 @@
           "name": "auth_identity_evidence_claim_id_person_identity_claims_id_fk",
           "tableFrom": "auth_identity_evidence",
           "tableTo": "person_identity_claims",
-          "columnsFrom": [
-            "claim_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["claim_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -374,9 +355,7 @@
       "indexes": {
         "idx_auth_people_profile_entity_id": {
           "name": "idx_auth_people_profile_entity_id",
-          "columns": [
-            "profile_entity_id"
-          ],
+          "columns": ["profile_entity_id"],
           "isUnique": true
         }
       },
@@ -455,23 +434,17 @@
       "indexes": {
         "idx_auth_users_canonical_id": {
           "name": "idx_auth_users_canonical_id",
-          "columns": [
-            "canonical_id"
-          ],
+          "columns": ["canonical_id"],
           "isUnique": true
         },
         "idx_auth_users_person_id": {
           "name": "idx_auth_users_person_id",
-          "columns": [
-            "person_id"
-          ],
+          "columns": ["person_id"],
           "isUnique": true
         },
         "idx_auth_users_username": {
           "name": "idx_auth_users_username",
-          "columns": [
-            "username"
-          ],
+          "columns": ["username"],
           "isUnique": true
         }
       },
@@ -480,12 +453,8 @@
           "name": "auth_users_person_id_auth_people_id_fk",
           "tableFrom": "auth_users",
           "tableTo": "auth_people",
-          "columnsFrom": [
-            "person_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -559,10 +528,7 @@
       "indexes": {
         "idx_interface_anchor_bindings_active_principal": {
           "name": "idx_interface_anchor_bindings_active_principal",
-          "columns": [
-            "interface_type",
-            "principal_key_hash"
-          ],
+          "columns": ["interface_type", "principal_key_hash"],
           "isUnique": true,
           "where": "revoked_at IS NULL"
         }
@@ -648,10 +614,7 @@
       "indexes": {
         "idx_interface_principal_grants_active_principal": {
           "name": "idx_interface_principal_grants_active_principal",
-          "columns": [
-            "interface_type",
-            "principal_key_hash"
-          ],
+          "columns": ["interface_type", "principal_key_hash"],
           "isUnique": true,
           "where": "revoked_at IS NULL"
         }
@@ -719,9 +682,7 @@
       "indexes": {
         "idx_person_external_peers_person_id": {
           "name": "idx_person_external_peers_person_id",
-          "columns": [
-            "person_id"
-          ],
+          "columns": ["person_id"],
           "isUnique": false
         }
       },
@@ -730,12 +691,8 @@
           "name": "person_external_peers_person_id_auth_people_id_fk",
           "tableFrom": "person_external_peers",
           "tableTo": "auth_people",
-          "columnsFrom": [
-            "person_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -743,12 +700,8 @@
           "name": "person_external_peers_created_by_user_id_auth_users_id_fk",
           "tableFrom": "person_external_peers",
           "tableTo": "auth_users",
-          "columnsFrom": [
-            "created_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -832,9 +785,7 @@
       "indexes": {
         "idx_auth_app_passwords_user_id": {
           "name": "idx_auth_app_passwords_user_id",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -843,12 +794,8 @@
           "name": "auth_app_passwords_user_id_auth_users_id_fk",
           "tableFrom": "auth_app_passwords",
           "tableTo": "auth_users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -925,16 +872,12 @@
       "indexes": {
         "idx_auth_sessions_user_id": {
           "name": "idx_auth_sessions_user_id",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         },
         "idx_auth_sessions_notification_device": {
           "name": "idx_auth_sessions_notification_device",
-          "columns": [
-            "notification_device"
-          ],
+          "columns": ["notification_device"],
           "isUnique": true
         }
       },
@@ -943,12 +886,8 @@
           "name": "auth_sessions_user_id_auth_users_id_fk",
           "tableFrom": "auth_sessions",
           "tableTo": "auth_users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1041,9 +980,7 @@
       "indexes": {
         "idx_passkey_credentials_user_id": {
           "name": "idx_passkey_credentials_user_id",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -1052,12 +989,8 @@
           "name": "passkey_credentials_user_id_auth_users_id_fk",
           "tableFrom": "passkey_credentials",
           "tableTo": "auth_users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1101,9 +1034,7 @@
       "indexes": {
         "idx_setup_token_deliveries_token_hash": {
           "name": "idx_setup_token_deliveries_token_hash",
-          "columns": [
-            "token_hash"
-          ],
+          "columns": ["token_hash"],
           "isUnique": false
         }
       },
@@ -1112,22 +1043,15 @@
           "name": "setup_token_deliveries_token_hash_setup_tokens_token_hash_fk",
           "tableFrom": "setup_token_deliveries",
           "tableTo": "setup_tokens",
-          "columnsFrom": [
-            "token_hash"
-          ],
-          "columnsTo": [
-            "token_hash"
-          ],
+          "columnsFrom": ["token_hash"],
+          "columnsTo": ["token_hash"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "setup_token_deliveries_token_hash_recipient_hash_pk": {
-          "columns": [
-            "token_hash",
-            "recipient_hash"
-          ],
+          "columns": ["token_hash", "recipient_hash"],
           "name": "setup_token_deliveries_token_hash_recipient_hash_pk"
         }
       },
@@ -1197,16 +1121,12 @@
       "indexes": {
         "idx_setup_tokens_target_user_id": {
           "name": "idx_setup_tokens_target_user_id",
-          "columns": [
-            "target_user_id"
-          ],
+          "columns": ["target_user_id"],
           "isUnique": false
         },
         "idx_setup_tokens_delivery_claim_id": {
           "name": "idx_setup_tokens_delivery_claim_id",
-          "columns": [
-            "delivery_claim_id"
-          ],
+          "columns": ["delivery_claim_id"],
           "isUnique": false
         }
       },
@@ -1215,12 +1135,8 @@
           "name": "setup_tokens_target_user_id_auth_users_id_fk",
           "tableFrom": "setup_tokens",
           "tableTo": "auth_users",
-          "columnsFrom": [
-            "target_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["target_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1228,12 +1144,8 @@
           "name": "setup_tokens_delivery_claim_id_person_identity_claims_id_fk",
           "tableFrom": "setup_tokens",
           "tableTo": "person_identity_claims",
-          "columnsFrom": [
-            "delivery_claim_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["delivery_claim_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1296,9 +1208,7 @@
       "indexes": {
         "idx_webauthn_challenges_user_id": {
           "name": "idx_webauthn_challenges_user_id",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -1307,12 +1217,8 @@
           "name": "webauthn_challenges_user_id_auth_users_id_fk",
           "tableFrom": "webauthn_challenges",
           "tableTo": "auth_users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1403,9 +1309,7 @@
       "indexes": {
         "idx_oauth_auth_codes_client_id": {
           "name": "idx_oauth_auth_codes_client_id",
-          "columns": [
-            "client_id"
-          ],
+          "columns": ["client_id"],
           "isUnique": false
         }
       },
@@ -1414,12 +1318,8 @@
           "name": "oauth_auth_codes_client_id_oauth_clients_client_id_fk",
           "tableFrom": "oauth_auth_codes",
           "tableTo": "oauth_clients",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "client_id"
-          ],
+          "columnsFrom": ["client_id"],
+          "columnsTo": ["client_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1427,12 +1327,8 @@
           "name": "oauth_auth_codes_user_id_auth_users_id_fk",
           "tableFrom": "oauth_auth_codes",
           "tableTo": "auth_users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1549,9 +1445,7 @@
       "indexes": {
         "idx_oauth_refresh_tokens_user_id": {
           "name": "idx_oauth_refresh_tokens_user_id",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -1560,12 +1454,8 @@
           "name": "oauth_refresh_tokens_client_id_oauth_clients_client_id_fk",
           "tableFrom": "oauth_refresh_tokens",
           "tableTo": "oauth_clients",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "client_id"
-          ],
+          "columnsFrom": ["client_id"],
+          "columnsTo": ["client_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1573,12 +1463,8 @@
           "name": "oauth_refresh_tokens_user_id_auth_users_id_fk",
           "tableFrom": "oauth_refresh_tokens",
           "tableTo": "auth_users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1618,22 +1504,15 @@
           "name": "oauth_sign_in_approvals_user_id_auth_users_id_fk",
           "tableFrom": "oauth_sign_in_approvals",
           "tableTo": "auth_users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "oauth_sign_in_approvals_user_id_client_id_pk": {
-          "columns": [
-            "user_id",
-            "client_id"
-          ],
+          "columns": ["user_id", "client_id"],
           "name": "oauth_sign_in_approvals_user_id_client_id_pk"
         }
       },
@@ -1689,9 +1568,7 @@
       "indexes": {
         "idx_oauth_signing_keys_active_purpose": {
           "name": "idx_oauth_signing_keys_active_purpose",
-          "columns": [
-            "purpose"
-          ],
+          "columns": ["purpose"],
           "isUnique": true,
           "where": "status = 'active'"
         }
@@ -1766,9 +1643,7 @@
       "indexes": {
         "idx_auth_account_plugin_settings_actor_id": {
           "name": "idx_auth_account_plugin_settings_actor_id",
-          "columns": [
-            "actor_id"
-          ],
+          "columns": ["actor_id"],
           "isUnique": false
         }
       },
@@ -1777,23 +1652,15 @@
           "name": "auth_account_plugin_settings_actor_id_auth_users_id_fk",
           "tableFrom": "auth_account_plugin_settings",
           "tableTo": "auth_users",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "auth_account_plugin_settings_package_name_definition_id_actor_id_pk": {
-          "columns": [
-            "package_name",
-            "definition_id",
-            "actor_id"
-          ],
+          "columns": ["package_name", "definition_id", "actor_id"],
           "name": "auth_account_plugin_settings_package_name_definition_id_actor_id_pk"
         }
       },
@@ -1861,9 +1728,7 @@
       "indexes": {
         "idx_auth_audit_events_actor_user_id": {
           "name": "idx_auth_audit_events_actor_user_id",
-          "columns": [
-            "actor_user_id"
-          ],
+          "columns": ["actor_user_id"],
           "isUnique": false
         }
       },
@@ -1872,12 +1737,8 @@
           "name": "auth_audit_events_actor_user_id_auth_users_id_fk",
           "tableFrom": "auth_audit_events",
           "tableTo": "auth_users",
-          "columnsFrom": [
-            "actor_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1978,9 +1839,7 @@
       "indexes": {
         "idx_auth_people_group_members_person": {
           "name": "idx_auth_people_group_members_person",
-          "columns": [
-            "person_id"
-          ],
+          "columns": ["person_id"],
           "isUnique": false
         }
       },
@@ -1989,12 +1848,8 @@
           "name": "auth_people_group_members_group_id_auth_people_groups_id_fk",
           "tableFrom": "auth_people_group_members",
           "tableTo": "auth_people_groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2002,22 +1857,15 @@
           "name": "auth_people_group_members_person_id_auth_people_id_fk",
           "tableFrom": "auth_people_group_members",
           "tableTo": "auth_people",
-          "columnsFrom": [
-            "person_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
         "auth_people_group_members_group_id_person_id_pk": {
-          "columns": [
-            "group_id",
-            "person_id"
-          ],
+          "columns": ["group_id", "person_id"],
           "name": "auth_people_group_members_group_id_person_id_pk"
         }
       },
@@ -2059,9 +1907,7 @@
       "indexes": {
         "idx_auth_people_groups_name": {
           "name": "idx_auth_people_groups_name",
-          "columns": [
-            "lower(\"name\")"
-          ],
+          "columns": ["lower(\"name\")"],
           "isUnique": true
         }
       },
@@ -2171,21 +2017,12 @@
       "indexes": {
         "idx_entity_group_read_grants_group_instance": {
           "name": "idx_entity_group_read_grants_group_instance",
-          "columns": [
-            "group_id",
-            "entity_type",
-            "entity_id",
-            "sharing_key"
-          ],
+          "columns": ["group_id", "entity_type", "entity_id", "sharing_key"],
           "isUnique": true
         },
         "idx_entity_group_read_grants_instance": {
           "name": "idx_entity_group_read_grants_instance",
-          "columns": [
-            "entity_type",
-            "entity_id",
-            "sharing_key"
-          ],
+          "columns": ["entity_type", "entity_id", "sharing_key"],
           "isUnique": false
         }
       },
@@ -2194,12 +2031,8 @@
           "name": "entity_group_read_grants_group_id_auth_people_groups_id_fk",
           "tableFrom": "entity_group_read_grants",
           "tableTo": "auth_people_groups",
-          "columnsFrom": [
-            "group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["group_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2264,21 +2097,12 @@
       "indexes": {
         "idx_entity_read_grants_person_instance": {
           "name": "idx_entity_read_grants_person_instance",
-          "columns": [
-            "person_id",
-            "entity_type",
-            "entity_id",
-            "sharing_key"
-          ],
+          "columns": ["person_id", "entity_type", "entity_id", "sharing_key"],
           "isUnique": true
         },
         "idx_entity_read_grants_instance": {
           "name": "idx_entity_read_grants_instance",
-          "columns": [
-            "entity_type",
-            "entity_id",
-            "sharing_key"
-          ],
+          "columns": ["entity_type", "entity_id", "sharing_key"],
           "isUnique": false
         }
       },
@@ -2287,12 +2111,8 @@
           "name": "entity_read_grants_person_id_auth_people_id_fk",
           "tableFrom": "entity_read_grants",
           "tableTo": "auth_people",
-          "columnsFrom": [
-            "person_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2378,16 +2198,12 @@
       "indexes": {
         "idx_auth_invitation_delivery_attempts_invitation_id": {
           "name": "idx_auth_invitation_delivery_attempts_invitation_id",
-          "columns": [
-            "invitation_id"
-          ],
+          "columns": ["invitation_id"],
           "isUnique": false
         },
         "idx_auth_invitation_delivery_attempts_state": {
           "name": "idx_auth_invitation_delivery_attempts_state",
-          "columns": [
-            "state"
-          ],
+          "columns": ["state"],
           "isUnique": false
         }
       },
@@ -2396,12 +2212,8 @@
           "name": "auth_invitation_delivery_attempts_invitation_id_auth_invitations_id_fk",
           "tableFrom": "auth_invitation_delivery_attempts",
           "tableTo": "auth_invitations",
-          "columnsFrom": [
-            "invitation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invitation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2409,12 +2221,8 @@
           "name": "auth_invitation_delivery_attempts_setup_token_hash_setup_tokens_token_hash_fk",
           "tableFrom": "auth_invitation_delivery_attempts",
           "tableTo": "setup_tokens",
-          "columnsFrom": [
-            "setup_token_hash"
-          ],
-          "columnsTo": [
-            "token_hash"
-          ],
+          "columnsFrom": ["setup_token_hash"],
+          "columnsTo": ["token_hash"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2533,30 +2341,22 @@
       "indexes": {
         "idx_auth_invitations_idempotency_key": {
           "name": "idx_auth_invitations_idempotency_key",
-          "columns": [
-            "idempotency_key_hash"
-          ],
+          "columns": ["idempotency_key_hash"],
           "isUnique": true
         },
         "idx_auth_invitations_current_setup_token": {
           "name": "idx_auth_invitations_current_setup_token",
-          "columns": [
-            "current_setup_token_hash"
-          ],
+          "columns": ["current_setup_token_hash"],
           "isUnique": true
         },
         "idx_auth_invitations_user_id": {
           "name": "idx_auth_invitations_user_id",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         },
         "idx_auth_invitations_state": {
           "name": "idx_auth_invitations_state",
-          "columns": [
-            "state"
-          ],
+          "columns": ["state"],
           "isUnique": false
         }
       },
@@ -2565,12 +2365,8 @@
           "name": "auth_invitations_user_id_auth_users_id_fk",
           "tableFrom": "auth_invitations",
           "tableTo": "auth_users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2578,12 +2374,8 @@
           "name": "auth_invitations_delivery_claim_id_person_identity_claims_id_fk",
           "tableFrom": "auth_invitations",
           "tableTo": "person_identity_claims",
-          "columnsFrom": [
-            "delivery_claim_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["delivery_claim_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2591,12 +2383,8 @@
           "name": "auth_invitations_current_setup_token_hash_setup_tokens_token_hash_fk",
           "tableFrom": "auth_invitations",
           "tableTo": "setup_tokens",
-          "columnsFrom": [
-            "current_setup_token_hash"
-          ],
-          "columnsTo": [
-            "token_hash"
-          ],
+          "columnsFrom": ["current_setup_token_hash"],
+          "columnsTo": ["token_hash"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2604,12 +2392,8 @@
           "name": "auth_invitations_created_by_user_id_auth_users_id_fk",
           "tableFrom": "auth_invitations",
           "tableTo": "auth_users",
-          "columnsFrom": [
-            "created_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }

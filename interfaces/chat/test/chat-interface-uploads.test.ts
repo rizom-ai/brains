@@ -7,6 +7,7 @@ import type {
 import {
   createChatPlugin,
   MockChatSdk,
+  baseMatrixConfig,
   baseSlackConfig,
   stubFetch,
   createMessage,
@@ -170,6 +171,85 @@ describe("ChatInterface uploads", () => {
     expect(
       suite.agentService.chat.mock.calls[0]?.[2]?.attachments,
     ).toBeUndefined();
+  });
+
+  it("stores a trusted person's Matrix file and keeps it for the question that follows", async () => {
+    suite.harness.setPermissionService(
+      new PermissionService({
+        rules: [{ pattern: "matrix:*", level: "trusted" }],
+      }),
+    );
+    const fetchData = mock(() => Promise.resolve(Buffer.from("secret")));
+    await suite.harness.installPlugin(
+      createChatPlugin({ adapters: { matrix: baseMatrixConfig } }),
+    );
+    const chat = MockChatSdk.instances[0];
+    const thread = createThread({
+      id: "matrix:!room%3Abrain.example.com",
+      channelId: "matrix:!room%3Abrain.example.com",
+      isDM: true,
+      adapter: { name: "matrix" },
+    });
+
+    await chat?.handlers.directMessages[0]?.(
+      thread,
+      createMessage({
+        text: "",
+        isMention: false,
+        attachments: [
+          { name: "secret.txt", mimeType: "text/plain", size: 6, fetchData },
+        ],
+      }),
+      thread,
+    );
+    await chat?.handlers.directMessages[0]?.(
+      thread,
+      createMessage({ text: "What does it say?", isMention: false }),
+      thread,
+    );
+
+    expect(fetchData).toHaveBeenCalledTimes(1);
+    const file = expect.objectContaining({
+      filename: "secret.txt",
+      source: expect.objectContaining({ kind: "upload" }),
+    });
+    expect(suite.agentService.chat.mock.calls[0]?.[2]?.attachments).toEqual([
+      file,
+    ]);
+    expect(suite.agentService.chat.mock.calls[1]?.[0]).toBe(
+      "What does it say?",
+    );
+    expect(suite.agentService.chat.mock.calls[1]?.[2]?.attachments).toEqual([
+      file,
+    ]);
+  });
+
+  it("does not fetch Matrix files for public users", async () => {
+    const fetchData = mock(() => Promise.resolve(Buffer.from("secret")));
+    await suite.harness.installPlugin(
+      createChatPlugin({ adapters: { matrix: baseMatrixConfig } }),
+    );
+    const thread = createThread({
+      id: "matrix:!room%3Abrain.example.com",
+      channelId: "matrix:!room%3Abrain.example.com",
+      isDM: true,
+      adapter: { name: "matrix" },
+    });
+
+    await MockChatSdk.instances[0]?.handlers.directMessages[0]?.(
+      thread,
+      createMessage({
+        text: "Read this",
+        isMention: false,
+        attachments: [
+          { name: "secret.txt", mimeType: "text/plain", size: 6, fetchData },
+        ],
+      }),
+      thread,
+    );
+
+    expect(suite.agentService.chat).toHaveBeenCalledTimes(1);
+    expect(fetchData).not.toHaveBeenCalled();
   });
 
   it("passes trusted text file uploads as durable native attachments", async () => {
