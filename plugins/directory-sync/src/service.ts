@@ -114,6 +114,7 @@ export class DirectorySyncService {
   private watcherOwned = false;
   private gitBackgroundStarted = false;
   private entityExportDispatcher: DurableEntityExportDispatcher | undefined;
+  private stopInitialSync?: () => Promise<void>;
   /** Shared through runtime-state: a pull records, a delete job completes. */
   private readonly pendingDeletes: PendingDeleteRegistry;
   /** Set when this start refused to connect the configured repository. */
@@ -515,7 +516,7 @@ export class DirectorySyncService {
     );
 
     if (this.config.initialSync) {
-      setupInitialSync({
+      this.stopInitialSync = setupInitialSync({
         context,
         getDirectorySync: () => this.requireDirectorySync(),
         config: this.config,
@@ -591,6 +592,7 @@ export class DirectorySyncService {
   /** When the package shuts down, where the class's onShutdown ran. */
   async shutdown(): Promise<void> {
     try {
+      await this.stopInitialSync?.();
       await this.workspaceProvider?.unregisterStudioWorkspace();
     } finally {
       await this.stopGeneration(this.runtime, this.directorySync, this.gitSync);
