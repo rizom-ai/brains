@@ -187,6 +187,77 @@ describe("private sharing notices", () => {
     ).toHaveLength(1);
   });
 
+  it("tells each member of a group once, and no one who has left it", async () => {
+    await verify();
+    const second = await service.createUser({
+      displayName: "Second reader",
+      role: "public",
+    });
+    await service.attachIdentity({
+      userId: second.userId,
+      type: "email",
+      subject: "second@example.test",
+      verifiedAt: Date.now(),
+    });
+    const left = await service.createUser({
+      displayName: "Former member",
+      role: "public",
+    });
+    await service.attachIdentity({
+      userId: left.userId,
+      type: "email",
+      subject: "left@example.test",
+      verifiedAt: Date.now(),
+    });
+    const unreachable = await service.createUser({
+      displayName: "No channel",
+      role: "public",
+    });
+    const group = await service.peopleGroups.apply(admin.userId, {
+      action: "create",
+      name: "Board",
+    });
+    for (const { personId } of [reader, second, left, unreachable])
+      await service.peopleGroups.apply(admin.userId, {
+        action: "add-member",
+        groupId: group.id,
+        personId,
+      });
+    await service.peopleGroups.apply(admin.userId, {
+      action: "remove-member",
+      groupId: group.id,
+      personId: left.personId,
+    });
+    const share = (
+      operationId: string,
+    ): ReturnType<typeof service.entityReadGrants.apply> =>
+      service.entityReadGrants.apply(
+        admin.userId,
+        { action: "grant-group", operationId, ...target, groupId: group.id },
+        current,
+      );
+    const shared = await share("board");
+    expect(shared.notified).toBe(true);
+    expect(
+      deliveries.map(({ recipient, idempotencyKey }) => ({
+        recipient,
+        idempotencyKey,
+      })),
+    ).toEqual([
+      {
+        recipient: address,
+        idempotencyKey: `${shared.grantId}:${reader.personId}`,
+      },
+      {
+        recipient: "second@example.test",
+        idempotencyKey: `${shared.grantId}:${second.personId}`,
+      },
+    ]);
+    expect((await share("board")).replayed).toBe(true);
+    expect((await share("board-again")).notified).toBeUndefined();
+    expect(deliveries).toHaveLength(2);
+  });
+
   it("uses a verified Matrix user ID for private delivery", async () => {
     await verify("matrix", "@reader:example.test");
     expect((await grant("one")).notified).toBe(true);

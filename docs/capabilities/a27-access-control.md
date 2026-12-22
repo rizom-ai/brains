@@ -2,8 +2,8 @@
 id: A27
 theme: Multiple people on one brain
 title: Access control per item and per action
-canDo: Control who can read, create, update, delete, extract and publish. Give one person read-only access to any content record, such as a note, post, Board card, image, PDF or EPUB, without changing their role or the item’s visibility.
-feature: Built-in visibility (`public` / `shared` / `restricted`) and roles (Public / Trusted / Admin), plus Studio read grants for active accounts
+canDo: Control who can read, create, update, delete, extract and publish. Give one person, or a named group of people, read-only access to any content record, such as a note, post, Board card, image, PDF or EPUB, without changing their role or the item’s visibility.
+feature: Built-in visibility (`public` / `shared` / `restricted`) and roles (Public / Trusted / Admin), plus Studio read grants for active accounts and for groups of them
 # Guide review: confirmation still checks the caller and preserves the record's visibility.
 packages:
   - "@brains/entity-service"
@@ -18,5 +18,8 @@ maturity:
   - part: individual read access in Studio
     tag: Pilot
     note: Readers read and search under Library → Shared with me. Private chat also requires existing Chat access and an encryption key.
-checkedAt: 0.2.0-alpha.1143 # Accepting text grants no write authority. Recovery rechecks conversation and entry access. The public overview and its reading screens use the same anonymous projections. Studio write permissions are unchanged. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save. Update review: a replacement leaves brain-owned fields as stored. Brain sign-in review: a sign-in through a linked brain is governed by the person's role and status on this brain, as for a passkey. Account sections review: plugins can add a section to Account, and the Matrix page moved there from Brain; this capability's surface is unchanged. Body form review: an entry read as its body is never read for a header, whatever it opens with; this capability's surface is unchanged. Read form review: interface and projection reads offer the read form, and the unused base entity display template is gone; this capability's surface is unchanged.
+  - part: read access for a group
+    tag: Pilot
+    note: Groups are managed under Administration → Groups. Membership is live. A person added to a group later is not sent a notice.
+checkedAt: 0.2.0-alpha.1144 # Share offers groups. Roles and visibility checks are unchanged.
 ---

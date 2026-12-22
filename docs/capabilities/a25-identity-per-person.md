@@ -10,5 +10,5 @@ bundles: [web]
 docs: [docs/studio, guides/team]
 maturity: Shipped
 note: less mileage than the single-user path
-checkedAt: 0.2.0-alpha.1135
+checkedAt: 0.2.0-alpha.1144 # A group names people for sharing. Logins, roles and personal settings are unchanged.
 ---

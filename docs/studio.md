@@ -25,7 +25,7 @@ On a personal brain the owner is also the **Anchor**, the person the brain speak
 
 ### Shared with me
 
-An Admin can open any saved content record, such as a note, post, Board card, opportunity, image, PDF or EPUB, choose **Share** and give an active account read access. An invitation alone does not share anything. Open **Library → Shared with me** to read and search items shared with you individually. They open read-only and formatted, and do not become editable or appear on other shelves just because someone shared them.
+An Admin can open any saved content record, such as a note, post, Board card, opportunity, image, PDF or EPUB, choose **Share** and give an active account read access. An invitation alone does not share anything. **Share** also offers the groups an Admin has set up under **Administration → Groups**: sharing with a group gives read access to everyone in it, including people added to the group later, and removing someone from the group ends it for them. Open **Library → Shared with me** to read and search items shared with you or with a group you are in. They open read-only and formatted, and do not become editable or appear on other shelves just because someone shared them.
 
 A Public account’s Library also lists the brain’s published public content by type, read-only. Drafts and records that are not public never appear there.
 
@@ -196,8 +196,9 @@ Pages in Brain:
   - Save changes for the next full restart, or use **Apply now** when the operator permits it. This briefly interrupts service for everyone and applies **all** saved changes, including key rotations. If a job or indexing is in progress, your changes stay saved. Use **Review and apply** when the Brain is idle. Otherwise ask the operator to restart web and worker together.
 - **Connections** (Admin): manage [shared bots and outgoing email](./interface-setup.md#shared-connections-in-studio) and [newsletter delivery](./publishing-integrations.md#newsletter). **Add connection** lists available services, grouped by purpose. Choose a service, test access, review and connect. You can add multiple named Discord bots with separate channels. Choose **Manage** on an account to edit, pause, resume or disconnect just that account. Pausing keeps credentials; disconnecting forgets them but does not revoke them with the provider. Neither deletes existing content. A started listener or a successful check does not confirm delivery. Personal grants stay separate.
 - **Content sync** (Admin): check directory and Git status, review recorded issues and run **Sync now**. If your operator has approved a repository, set up [private GitHub sync](./directory-sync-git.md#connect-a-private-github-repository-in-studio) under **Connections → Add connection → GitHub**. Repository readers can see restricted files and history. Back up first, then restart the Brain after connecting.
-- **Administration** (Admin), with three tabs:
+- **Administration** (Admin), with four tabs:
   - **People**: everyone with access, their role, connected channels and status, and the brain's relationships with peer brains.
+  - **Groups**: named sets of people, such as Board, to share records with at once. Create a group, add people with an active account and remove them again. Whoever is in a group reads every record shared with it. Deleting a group ends that access for all its members.
   - **Invitations**: **Add a person** invites someone as Admin or Trusted. Pending and past invitations are listed, with **Resend** and **Cancel**. With **Automatic** delivery the brain sends the link itself; with **Manual** delivery, copy the link the invitation shows, send it yourself and choose **Confirm delivered**.
   - **Access activity**: the access audit log.
 - **History** (Trusted): what happened over the last week. Repeated saves of one entry read once, and a run of the same change reads as one line.

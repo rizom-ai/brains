@@ -6,6 +6,8 @@
 
 An Admin can open any saved content record, such as a note, refined note, post, link, Board card, opportunity, image, PDF or EPUB, choose **Share**, and grant **Can read** to an active account that cannot already read it by role. Private memory (summaries, decisions, insights, mail and drafts) and system records are never shared. In **Documents**, choose **Upload as → Restricted** before uploading a file for individual readers. **Public** makes the file readable by everyone, not just people you select.
 
+To share with several people at once, create a group under **Administration → Groups**, add its members and choose the group in **Share**. The dialog lists who is in the group before you confirm. Membership is live: someone added to the group later reads everything already shared with it, and someone removed from it stops reading those records unless they are also shared with that person directly. Removing the group from a record, or deleting the group, ends the access for every member.
+
 For a new reader, use **Administration → Invitations → Add a person** and choose **Public**. Wait for them to register a passkey, then share the item. The invitation itself grants no access and does not make them assignable to work.
 
 Studio sends a generic notice to a verified email address or private Matrix DM when available. It links to **Library → Shared with me** without identifying the item. If Studio reports **Shared, not notified**, pass along the sign-in link shown in the dialog. The link grants nothing.

@@ -11,5 +11,5 @@ packages:
 bundles: [web, core]
 docs: [docs/drive-and-obsidian]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1135
+checkedAt: 0.2.0-alpha.1144 # The drive reads by role and app password, never by group grant.
 ---

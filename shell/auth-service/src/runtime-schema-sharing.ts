@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -89,6 +90,115 @@ export const entityReadGrants: EntityReadGrantsTable = sqliteTable(
       table.sharingKey,
     ),
     index("idx_entity_read_grants_instance").on(
+      table.entityType,
+      table.entityId,
+      table.sharingKey,
+    ),
+  ],
+);
+
+export type AuthPeopleGroupsTable = AuthTable<
+  "auth_people_groups",
+  {
+    id: AuthTextColumn<"auth_people_groups", "id", true, true>;
+    name: AuthTextColumn<"auth_people_groups", "name", true>;
+    createdBy: AuthTextColumn<"auth_people_groups", "created_by", true>;
+    createdAt: AuthIntegerColumn<"auth_people_groups", "created_at", true>;
+  }
+>;
+
+/** A named set of people. The name grants nothing until a record is shared. */
+export const authPeopleGroups: AuthPeopleGroupsTable = sqliteTable(
+  "auth_people_groups",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    // Attribution survives deletion of the creating Admin.
+    createdBy: text("created_by").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("idx_auth_people_groups_name").on(sql`lower(${table.name})`),
+  ],
+);
+
+export type AuthPeopleGroupMembersTable = AuthTable<
+  "auth_people_group_members",
+  {
+    id: AuthTextColumn<"auth_people_group_members", "id", true>;
+    groupId: AuthTextColumn<"auth_people_group_members", "group_id", true>;
+    personId: AuthTextColumn<"auth_people_group_members", "person_id", true>;
+    addedBy: AuthTextColumn<"auth_people_group_members", "added_by", true>;
+    createdAt: AuthIntegerColumn<
+      "auth_people_group_members",
+      "created_at",
+      true
+    >;
+  }
+>;
+
+/**
+ * Membership is live: it decides who reads the group's records right now.
+ * Each stay has its own ID, so leaving and rejoining starts a new one.
+ */
+export const authPeopleGroupMembers: AuthPeopleGroupMembersTable = sqliteTable(
+  "auth_people_group_members",
+  {
+    id: text("id").notNull(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => authPeopleGroups.id, { onDelete: "cascade" }),
+    personId: text("person_id")
+      .notNull()
+      .references(() => authPeople.id, { onDelete: "cascade" }),
+    addedBy: text("added_by").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.groupId, table.personId] }),
+    index("idx_auth_people_group_members_person").on(table.personId),
+  ],
+);
+
+export type EntityGroupReadGrantsTable = AuthTable<
+  "entity_group_read_grants",
+  {
+    id: AuthTextColumn<"entity_group_read_grants", "id", true, true>;
+    groupId: AuthTextColumn<"entity_group_read_grants", "group_id", true>;
+    entityType: AuthTextColumn<"entity_group_read_grants", "entity_type", true>;
+    entityId: AuthTextColumn<"entity_group_read_grants", "entity_id", true>;
+    sharingKey: AuthTextColumn<"entity_group_read_grants", "sharing_key", true>;
+    grantedBy: AuthTextColumn<"entity_group_read_grants", "granted_by", true>;
+    createdAt: AuthIntegerColumn<
+      "entity_group_read_grants",
+      "created_at",
+      true
+    >;
+  }
+>;
+
+/** One record shared with a group: whoever is in it reads, no one else. */
+export const entityGroupReadGrants: EntityGroupReadGrantsTable = sqliteTable(
+  "entity_group_read_grants",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => authPeopleGroups.id, { onDelete: "cascade" }),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id").notNull(),
+    sharingKey: text("sharing_key").notNull(),
+    grantedBy: text("granted_by").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("idx_entity_group_read_grants_group_instance").on(
+      table.groupId,
+      table.entityType,
+      table.entityId,
+      table.sharingKey,
+    ),
+    index("idx_entity_group_read_grants_instance").on(
       table.entityType,
       table.entityId,
       table.sharingKey,
