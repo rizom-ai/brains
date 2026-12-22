@@ -116,7 +116,7 @@ plugins:
     mode: basic # default; set to debug for local/operator inspection
 ```
 
-### Stdio MCP
+### <a name="stdio-mcp"></a>Stdio MCP
 
 When an MCP client launches a brain that does not host HTTP (for example, `bundles: [core]`), MCP uses stdio by default. Only protocol messages go to stdout; logs go to stderr. To use stdio even when the brain hosts HTTP, set:
 
