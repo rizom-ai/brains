@@ -1,5 +1,17 @@
 # @brains/web-chat
 
+## 0.2.0-alpha.1149
+
+### Patch Changes
+
+- [#1818](https://github.com/rizom-ai/brains/pull/1818) [`91c57ce`](https://github.com/rizom-ai/brains/commit/91c57cee97286bc6e8858efe03acde9fab8374c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Fix Studio Chat draft sync and canvas recovery behind HTTPS proxies. Check requests against the public origin instead of the internal HTTP address.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1149
+  - @brains/app-ui-react@0.2.0-alpha.1149
+  - @brains/console-theme@0.2.0-alpha.1149
+  - @brains/contracts@0.2.0-alpha.1149
+  - @brains/utils@0.2.0-alpha.1149
+
 ## 0.2.0-alpha.1148
 
 ### Patch Changes

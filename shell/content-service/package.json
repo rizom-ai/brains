@@ -1,6 +1,6 @@
 {
   "name": "@brains/content-service",
-  "version": "0.2.0-alpha.1148",
+  "version": "0.2.0-alpha.1149",
   "description": "Content coordination and provider management service for the Brain system",
   "keywords": [
     "content-generation",
