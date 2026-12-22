@@ -13,5 +13,5 @@ packages:
 bundles: [team]
 docs: [docs/brain-model]
 maturity: Pilot
-checkedAt: 0.2.0-alpha.1143 # Memory excerpt review: excerpts and list items keep the text between two horizontal rules; this capability's surface is unchanged. Generated note review: a generated body that opens with a `---` line stays the note's text; this capability's surface is unchanged.
+checkedAt: 0.2.0-alpha.1143 # Memory excerpt review: excerpts and list items keep the text between two horizontal rules; this capability's surface is unchanged. Generated note review: a generated body that opens with a `---` line stays the note's text; this capability's surface is unchanged. Generated refined note review: a refined note written from a body that opens with a `---` block keeps that block as its text; this capability's surface is unchanged.
 ---
