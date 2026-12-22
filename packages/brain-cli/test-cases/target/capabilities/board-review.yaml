@@ -10,7 +10,7 @@ setup:
     channelId: board-review,
   }
 turns:
-  - userMessage: Start playbook board-review. What's holding up the library launch on our board?
+  - userMessage: Let's do our weekly board review. What's holding up the library launch?
     successCriteria:
       expectedTools:
         - toolName: playbook_manage
