@@ -113,6 +113,11 @@ describe("DashboardPlugin", () => {
       expect(response?.status).toBe(200);
       expect(response?.headers.get("content-type")).toContain("text/html");
       expect(response?.headers.get("cache-control")).toBe("private, no-store");
+      // No other site may frame the page and overlay a click on it.
+      expect(response?.headers.get("x-frame-options")).toBe("DENY");
+      expect(response?.headers.get("content-security-policy")).toBe(
+        "frame-ancestors 'none'",
+      );
       const html = await response?.text();
       expect(html).toContain("Test Owner");
       expect(html).toContain("What I hold");

@@ -217,6 +217,9 @@ export function createEditorRoutes(
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
+          // No other site may frame Studio and overlay a click on it.
+          "X-Frame-Options": "DENY",
+          "Content-Security-Policy": "frame-ancestors 'none'",
         },
       },
     );

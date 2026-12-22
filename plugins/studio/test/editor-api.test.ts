@@ -582,6 +582,22 @@ describe("studio editor shell", () => {
     expect(html).toContain('rel="manifest" href="/studio/app.webmanifest"');
   });
 
+  it("refuses to be framed, so no other site can overlay a click on Studio", async () => {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    const plugin = await registerPlugin(shell);
+
+    const response = await findRoute(plugin, "/studio").handler(
+      apiRequest("/studio", { cookie }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("content-security-policy")).toBe(
+      "frame-ancestors 'none'",
+    );
+  });
+
   it("serves native Studio Chat at the canonical /chat URL without redirecting", async () => {
     const shell = createEditorTestShell();
     const getPluginWebRoutes = shell.getPluginWebRoutes.bind(shell);
