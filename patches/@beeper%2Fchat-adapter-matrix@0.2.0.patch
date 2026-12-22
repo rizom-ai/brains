@@ -35,6 +35,15 @@ index 0ac94bc51269da01b9237cb342909673b8222b1b..dc3b694f4a20da1f90c2b5c2c1da3a09
      readonly userName: string;
      private readonly baseURL;
      private readonly auth;
+@@ -148,7 +161,7 @@
+     postChannelMessage(channelId: string, message: AdapterPostableMessage): Promise<RawMessage<MatrixEvent>>;
+     editMessage(threadId: string, messageId: string, message: AdapterPostableMessage): Promise<RawMessage<MatrixEvent>>;
+     deleteMessage(threadId: string, messageId: string): Promise<void>;
+-    addReaction(threadId: string, messageId: string, emoji: EmojiValue | string): Promise<void>;
++    addReaction(threadId: string, messageId: string, emoji: EmojiValue | string): Promise<string>;
+     removeReaction(threadId: string, messageId: string, emoji: EmojiValue | string): Promise<void>;
+     startTyping(threadId: string): Promise<void>;
+     openDM(userId: string): Promise<string>;
 diff --git a/dist/index.js b/dist/index.js
 index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a726c8f63e 100644
 --- a/dist/index.js
@@ -85,7 +94,15 @@ index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a7
    renderFormatted(content) {
      return stringifyMarkdown(content);
    }
-@@ -1220,7 +1231,9 @@ var MatrixAdapter = class {
+@@ -682,6 +693,7 @@ var MatrixAdapter = class {
+     );
+     const key = this.myReactionKey(threadId, messageId, rawEmoji);
+     this.myReactionByKey.set(key, response.event_id);
++    return response.event_id;
+   }
+   async removeReaction(threadId, messageId, emoji) {
+     const rawEmoji = this.rawEmoji(emoji);
+@@ -1220,7 +1232,9 @@ var MatrixAdapter = class {
        return resolved2;
      }
      const restored = await this.loadPersistedSession();
@@ -96,7 +113,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a7
        try {
          const whoami = await this.lookupWhoAmIFromAccessToken(restored.accessToken);
          const deviceID2 = await this.resolveDeviceID(
-@@ -1728,7 +1741,12 @@ var MatrixAdapter = class {
+@@ -1728,7 +1742,12 @@ var MatrixAdapter = class {
        return;
      }
      const inviter = event.getSender();
@@ -110,7 +127,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a7
        this.logger.info("Declined Matrix invite due to invite auto-join policy", {
          roomId: roomID,
          inviter
-@@ -1737,6 +1755,14 @@ var MatrixAdapter = class {
+@@ -1737,6 +1756,14 @@ var MatrixAdapter = class {
      }
      try {
        await this.joinRoomWithRetry(roomID);
@@ -125,7 +142,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a7
        this.logger.info("Accepted Matrix invite", {
          roomId: roomID,
          inviter
-@@ -2679,10 +2705,41 @@ ${suffix}` : suffix;
+@@ -2679,10 +2706,41 @@ ${suffix}` : suffix;
      }
      return null;
    }

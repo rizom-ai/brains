@@ -19,6 +19,7 @@ import {
   type MessageTransportSend,
   extractCaptureableUrls,
   getToolStatusKey,
+  shuttingDownChannel,
   type ChannelDeliveryInput,
   type ChannelDeliveryResult,
   type DaemonHealth,
@@ -55,7 +56,11 @@ import {
 } from "./owner-chat";
 import { DiscordGatewayLoop } from "./discord-gateway-loop";
 import { SlackSocketLoop } from "./slack-socket-loop";
-import { ChatSdkAppHost, type ChatSdkApp } from "./chat-sdk-app";
+import {
+  ChatSdkAppHost,
+  type BuiltChatApp,
+  type ChatSdkApp,
+} from "./chat-sdk-app";
 import { createChatSdkApp, type MatrixCredentials } from "./chat-sdk";
 import { SubscriptionRouter } from "./subscription-router";
 import { ChatInputBuilder, type ChatFetch } from "./chat-input-builder";
@@ -283,6 +288,13 @@ export function createChatInterface(
         debug: (message: string): void => logger.debug(message),
         error: (message: string): void => logger.error(message),
       };
+      const expectsTurn: ChatTurnController["expectsTurn"] = (
+        thread,
+        message,
+      ) => turnController.expectsTurn(thread, message);
+      // Delegated connections keep what their platform said out of the log.
+      const privateWaitingWarning = (message: string): void =>
+        logger.warn(message);
       const discord = new DiscordConnection({
         runtime,
         config,
@@ -297,7 +309,7 @@ export function createChatInterface(
             gatewayRestartDelayMs: config.gatewayRestartDelayMs,
             logger: listenerLogger,
           });
-          const app = createChatSdkApp({
+          const { app, waiting } = createChatSdkApp({
             userName: config.userName,
             discord: adapter,
             ownerDiscordWarning: (message): void => logger.warn(message),
@@ -306,9 +318,13 @@ export function createChatInterface(
             gatewayLoop: listener,
             slackSocketLoop: state.slackSocketLoop,
             runtimeState: runtime.classRuntimeState,
+            expectsTurn: (thread, message) =>
+              controller.expectsTurn(thread, message),
+            waitingWarning: privateWaitingWarning,
+            fetch: deps.fetch,
           });
           const owner = adapter.applicationId;
-          new ChatTurnController({
+          const controller = new ChatTurnController({
             ...turnDeps,
             owner,
             config: {
@@ -319,8 +335,9 @@ export function createChatInterface(
                 },
               },
             },
-          }).registerHandlers(app);
-          return { app, listener };
+          });
+          controller.registerHandlers(app);
+          return { app, waiting, listener };
         },
       });
       const slack = new ChatSlot<OwnerSlack>(
@@ -330,7 +347,7 @@ export function createChatInterface(
             restartDelayMs: config.gatewayRestartDelayMs,
             logger: listenerLogger,
           });
-          const app = createChatSdkApp({
+          const { app, waiting } = createChatSdkApp({
             userName: config.userName,
             discord: undefined,
             slack: value.adapter,
@@ -340,15 +357,17 @@ export function createChatInterface(
             gatewayLoop: state.gatewayLoop,
             slackSocketLoop: listener,
             runtimeState: runtime.classRuntimeState,
+            expectsTurn,
+            waitingWarning: privateWaitingWarning,
           });
           turnController.registerHandlers(app);
-          return { app, listener };
+          return { app, waiting, listener };
         },
         () => threadRegistry.clearPlatform("slack"),
       );
       const matrixSlot = new ChatSlot<MatrixChatAdapterConfig>(
         (matrix): ChatSession => {
-          const app = createChatSdkApp({
+          const { app, waiting } = createChatSdkApp({
             userName: config.userName,
             discord: undefined,
             slack: undefined,
@@ -360,9 +379,11 @@ export function createChatInterface(
             // Delegated bots must already belong to the approved rooms.
             acceptMatrixInvite: async (invite) =>
               Boolean(invite.inviter && invite.isDirect && matrix.allowDMs),
+            expectsTurn,
+            waitingWarning: privateWaitingWarning,
           });
           turnController.registerHandlers(app);
-          return { app };
+          return { app, waiting };
         },
         () => threadRegistry.clearPlatform("matrix"),
       );
@@ -447,7 +468,7 @@ export function createChatInterface(
         }),
         chatApp: new ChatSdkAppHost({
           slack: config.adapters.slack,
-          buildApp: (runtimeState): ChatSdkApp =>
+          buildApp: (runtimeState): BuiltChatApp =>
             createChatSdkApp({
               userName: config.userName,
               discord: config.adapters.discord,
@@ -465,6 +486,10 @@ export function createChatInterface(
               gatewayLoop: state.gatewayLoop,
               slackSocketLoop: state.slackSocketLoop,
               runtimeState,
+              expectsTurn,
+              waitingWarning: (message, details): void =>
+                logger.warn(message, details),
+              fetch: deps.fetch,
             }),
         }),
         matrixCredentials,
@@ -516,6 +541,7 @@ export function createChatInterface(
             if (config.adapters.discord) state.gatewayLoop.start();
             if (config.adapters.slack?.mode === "socket")
               state.slackSocketLoop.start();
+            void state.chatApp.answerLeftWaiting();
           },
           baseDelayMs: Math.max(1, config.gatewayRestartDelayMs),
           maxDelayMs: CHAT_START_RETRY_MAX_MS,
@@ -613,6 +639,17 @@ export function createChatInterface(
           state.chatApp.build(runtime.classRuntimeState),
         );
       }
+
+      // Heard before the brain interrupts its running turns: the messages
+      // waiting behind them are answered while the platforms can be reached.
+      runtime.listen(shuttingDownChannel, async () => {
+        await Promise.all([
+          state.chatApp.leave(),
+          discord.leave(),
+          slack.leave(),
+          matrixSlot.leave(),
+        ]);
+      });
 
       // Another plugin's note for a configured space, e.g. the cards a
       // channel pickup added; posted where the chat app runs.
@@ -770,6 +807,7 @@ export function createChatInterface(
         stop: async (): Promise<void> => {
           state.appStart.stop();
           await state.appStart.settled();
+          await state.chatApp.leave();
           await state.connections.stop();
           await state.discord.stop();
           await state.gatewayLoop.stop();

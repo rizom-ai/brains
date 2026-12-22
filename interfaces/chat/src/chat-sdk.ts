@@ -1,6 +1,6 @@
 import type { ClassRuntimeState } from "@brains/sdk/internal/interface-runtime";
 import type { EncryptingMatrixClient } from "./matrix-encryption";
-import { Chat, type Adapter } from "chat";
+import { Chat, type Adapter, type Message } from "chat";
 import { createDiscordAdapter } from "@chat-adapter/discord";
 import { OwnerDiscordAdapter } from "./owner-discord-adapter";
 import { createSlackAdapter } from "@chat-adapter/slack";
@@ -11,6 +11,7 @@ import { createMemoryState } from "@chat-adapter/state-memory";
 import { createChatSubscriptionStateAdapter } from "./subscription-state";
 import type {
   ChatAdapterMap,
+  ChatThread,
   DiscordChatAdapter,
   SlackChatAdapter,
 } from "./types";
@@ -19,13 +20,19 @@ import type {
   MatrixChatAdapterConfig,
   SlackChatAdapterConfig,
 } from "./config";
-import type { ChatSdkApp } from "./chat-sdk-app";
+import type { BuiltChatApp } from "./chat-sdk-app";
+import type { ChatFetch } from "./chat-input-builder";
 import type { MatrixInvite } from "./matrix-invites";
+import { createWaitingMessageActions } from "./waiting-message-actions";
+import {
+  WaitingMessages,
+  createWaitingMessageStores,
+} from "./waiting-messages";
 
 /**
  * Ordinary turns have a step limit, not a wall-clock deadline. Allow three
  * minutes per step at the default ten steps, instead of the SDK's 90 seconds
- * for the whole turn. The SDK has no eviction or expiry callback.
+ * for the whole turn.
  */
 export const QUEUED_MESSAGE_TTL_MS: number = 10 * 3 * 60_000;
 
@@ -58,6 +65,11 @@ interface CreateChatSdkAppOptions {
   gatewayLoop: { setAdapter(adapter: DiscordChatAdapter): void };
   slackSocketLoop: { setAdapter(adapter: SlackChatAdapter): void };
   runtimeState: ClassRuntimeState;
+  /** Whether a message waiting behind a turn is one the brain will answer. */
+  expectsTurn: (thread: ChatThread, message: Message) => Promise<boolean>;
+  /** Told what could not be done for a waiting message. */
+  waitingWarning: (message: string, details: Record<string, unknown>) => void;
+  fetch?: ChatFetch | undefined;
 }
 
 function requireConfigValue(
@@ -69,7 +81,9 @@ function requireConfigValue(
 }
 
 /** Build one Chat SDK app for all configured chat adapters. */
-export function createChatSdkApp(options: CreateChatSdkAppOptions): ChatSdkApp {
+export function createChatSdkApp(
+  options: CreateChatSdkAppOptions,
+): BuiltChatApp {
   const { discord, slack, matrix } = options;
   const discordAdapter = discord
     ? options.ownerDiscordWarning
@@ -185,6 +199,43 @@ export function createChatSdkApp(options: CreateChatSdkAppOptions): ChatSdkApp {
     ...(slack ? (["slack"] as const) : []),
     ...(matrix ? (["matrix"] as const) : []),
   ];
+  const waiting = new WaitingMessages({
+    stores: createWaitingMessageStores(options.runtimeState),
+    instance: crypto.randomUUID(),
+    actions: createWaitingMessageActions({
+      adapter: (platform): Adapter | undefined =>
+        platform === "discord"
+          ? compatibleDiscordAdapter
+          : platform === "slack"
+            ? compatibleSlackAdapter
+            : matrixAdapter,
+      thread: (threadId) => app.thread(threadId),
+      discordBotToken: discord?.botToken,
+      fetchFn: options.fetch ?? fetch,
+      wait: (ms) => Bun.sleep(ms),
+    }),
+    bots: {
+      ...(discord ? { discord: `discord:${discord.applicationId}` } : {}),
+      ...(slack
+        ? {
+            slack: options.ownerSlack
+              ? `slack:${options.ownerSlack.teamId}:${options.ownerSlack.botUserId}`
+              : "slack",
+          }
+        : {}),
+      ...(matrix ? { matrix: `matrix:${matrix.userId}` } : {}),
+    },
+    expectsTurn: (message): Promise<boolean> =>
+      options.expectsTurn(app.thread(message.threadId), message),
+    now: Date.now,
+    wait: (ms): Promise<void> => Bun.sleep(ms),
+    every: (ms, run): (() => void) => {
+      const timer = setInterval(run, ms);
+      timer.unref();
+      return (): void => clearInterval(timer);
+    },
+    warn: options.waitingWarning,
+  });
   const state =
     enabledPlatforms.length > 0
       ? createChatSubscriptionStateAdapter(
@@ -192,6 +243,7 @@ export function createChatSdkApp(options: CreateChatSdkAppOptions): ChatSdkApp {
           enabledPlatforms,
           createMemoryState(),
           !privateLogger,
+          waiting,
         )
       : createMemoryState();
 
@@ -200,7 +252,7 @@ export function createChatSdkApp(options: CreateChatSdkAppOptions): ChatSdkApp {
     (options.ownerDiscordWarning
       ? privateChatLogger(options.ownerDiscordWarning)
       : undefined);
-  return new Chat({
+  const app = new Chat({
     ...(appLogger ? { logger: appLogger } : {}),
     userName: options.userName,
     adapters,
@@ -216,4 +268,5 @@ export function createChatSdkApp(options: CreateChatSdkAppOptions): ChatSdkApp {
       : {}),
     state,
   });
+  return { app, waiting };
 }

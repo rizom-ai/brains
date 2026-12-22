@@ -3,7 +3,11 @@ import { describe, it, expect, mock } from "bun:test";
 import type { Mock } from "bun:test";
 import type { WebRouteDefinition } from "@brains/plugins";
 import { caughtError } from "@brains/test-utils";
-import { ChatSdkAppHost, type ChatSdkApp } from "../src/chat-sdk-app";
+import {
+  ChatSdkAppHost,
+  type BuiltChatApp,
+  type ChatSdkApp,
+} from "../src/chat-sdk-app";
 import type { SlackChatAdapterConfig } from "../src/config";
 
 // No module mocks: ChatSdkAppHost imports no SDK at runtime, and the app it
@@ -61,10 +65,16 @@ function makeApp(options?: {
 }): {
   discordApp: ChatSdkAppHost;
   app: FakeApp;
-  buildApp: Mock<() => ChatSdkApp>;
+  buildApp: Mock<() => BuiltChatApp>;
 } {
   const app = options?.app ?? createFakeApp();
-  const buildApp = mock(() => app);
+  const buildApp = mock(() => ({
+    app,
+    waiting: {
+      answerLeftWaiting: (): Promise<void> => Promise.resolve(),
+      leave: (): Promise<void> => Promise.resolve(),
+    },
+  }));
   const discordApp = new ChatSdkAppHost({
     slack: options && "slack" in options ? options.slack : SLACK_CONFIG,
     buildApp,
