@@ -8,17 +8,18 @@ import { methodRoute } from "./method/copy";
 type Sections = NonNullable<RouteDefinitionInput["sections"]>;
 
 // The Foundation's home: its chapters in order. The ids are content identity
-// (site-content/foundation/<chapter>.md). The seven illustrated chapters end
-// at Why; the board takes the full width after the drawing, and the layout
+// (site-content/foundation/<chapter>.md). The eight illustrated chapters end
+// at the founding supporters; the board takes the full width after the drawing, and the layout
 // closes the page with the newsletter.
 const FOUNDATION_CHAPTERS = [
   "opening",
   "hero",
+  "brain",
   "writing",
   "mission",
   "events",
-  "support",
   "why",
+  "support",
   "board",
 ];
 

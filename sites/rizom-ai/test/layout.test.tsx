@@ -116,7 +116,7 @@ describe("the story shell", () => {
   test("the homepage is told beside the Foundation's drawing, with its reading thread", () => {
     const html = renderChrome("/");
     expect(html).toContain(
-      '<figure class="figure commons-org" data-stage="0" data-stages="7"',
+      '<figure class="figure commons-org" data-stage="0" data-stages="8"',
     );
     expect(html).toContain('class="chapters"');
     expect(html).toContain('class="rail"');

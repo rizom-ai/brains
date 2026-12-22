@@ -9,8 +9,8 @@ import { FOUNDATION_STYLESHEET_PATH } from "./styles";
 
 /**
  * The Foundation's home, rizom.ai's homepage, told as a story beside its
- * drawing (see ./organism): the opening, the case, the writing, the mission,
- * events, the founding supporters, why a foundation and the board; the
+ * drawing (see ./organism): the opening, the case, what a Brain is, the writing,
+ * the mission, events, why a foundation, the founding supporters and the board; the
  * layout closes it with the newsletter (see ../site-layout). Each
  * chapter is authored from one zod schema; its words live in the brain as
  * site-content/foundation/<chapter>.md and start from ./home-copy. The
@@ -89,6 +89,55 @@ function Hero({
       {body.map((paragraph) => (
         <p key={paragraph}>{paragraph}</p>
       ))}
+      <p className="doors-in">
+        {doors.map((door) => (
+          <a key={door.href + door.label} href={door.href}>
+            {door.label}
+          </a>
+        ))}
+      </p>
+    </section>
+  );
+}
+
+/* ============ what a Brain is ============ */
+
+const brainSchema = z.object({
+  cap: z.string(),
+  headline: z.string(),
+  body: z.array(z.string()).min(1),
+  /** One question, the Brain's answer and where to check it. */
+  example: z.object({
+    label: z.string(),
+    question: z.string(),
+    answer: z.string(),
+    source: doorSchema,
+  }),
+  doors: z.array(doorSchema).default([]),
+});
+
+function Brain({
+  cap,
+  headline,
+  body,
+  example,
+  doors,
+}: z.infer<typeof brainSchema>): JSX.Element {
+  return (
+    <section id="brain" className="chapter" data-title="What a Brain is">
+      <p className="eyebrow">{cap}</p>
+      <h2>{emphasize(headline)}</h2>
+      {body.map((paragraph) => (
+        <p key={paragraph}>{paragraph}</p>
+      ))}
+      <figure className="asked-once">
+        <figcaption>{example.label}</figcaption>
+        <p className="asked-once__question">{example.question}</p>
+        <blockquote>{example.answer}</blockquote>
+        <p className="asked-once__source">
+          <a href={example.source.href}>{example.source.label}</a>
+        </p>
+      </figure>
       <p className="doors-in">
         {doors.map((door) => (
           <a key={door.href + door.label} href={door.href}>
@@ -313,6 +362,10 @@ export const foundationSections: SiteSectionGroup = sectionGroup("foundation", {
   hero: defineSection(heroSchema, Hero, {
     title: "The case",
     description: "The case, the lede and the doors",
+  }),
+  brain: defineSection(brainSchema, Brain, {
+    title: "What a Brain is",
+    description: "What a Brain is, with one question answered from a note",
   }),
   mission: defineSection(missionSchema, Mission, {
     title: "Mission",
