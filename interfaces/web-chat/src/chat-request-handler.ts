@@ -1,5 +1,7 @@
 import {
   STUDIO_ENTRY_CONTEXT_SOURCE,
+  STUDIO_PROJECT_SOURCE,
+  projectEntryItem,
   parseStudioEntryContextItemId,
   studioApprovalRequested,
   studioEntryContextContract,
@@ -258,8 +260,15 @@ export class ChatRequestHandler {
     permissionLevel: UserPermissionLevel,
     signal: AbortSignal,
   ): Promise<ChatAttachment | Response> {
-    if (sourceId === STUDIO_ENTRY_CONTEXT_SOURCE) {
-      const entry = await this.readEntryContext(itemId, permissionLevel);
+    if (
+      sourceId === STUDIO_ENTRY_CONTEXT_SOURCE ||
+      sourceId === STUDIO_PROJECT_SOURCE
+    ) {
+      const entry = await this.readEntryContext(
+        sourceId,
+        itemId,
+        permissionLevel,
+      );
       return entry ? entryContextAttachment(entry) : inboxContextUnavailable();
     }
     const source = this.runtime.inbox.getSource(sourceId);
@@ -303,10 +312,15 @@ export class ChatRequestHandler {
    * permission level; null when it is unreadable or Studio is not installed.
    */
   private async readEntryContext(
+    sourceId: string,
     itemId: string,
     permissionLevel: UserPermissionLevel,
   ): Promise<StudioEntryContext> {
-    const entry = parseStudioEntryContextItemId(itemId);
+    const entry = parseStudioEntryContextItemId(
+      sourceId === STUDIO_PROJECT_SOURCE
+        ? (projectEntryItem(itemId) ?? "")
+        : itemId,
+    );
     if (!entry) return null;
     const result = await this.runtime
       .request(studioEntryContextContract, {
@@ -332,9 +346,13 @@ export class ChatRequestHandler {
         permissionLevel,
         signal,
       }): Promise<boolean> => {
-        if (sourceId === STUDIO_ENTRY_CONTEXT_SOURCE)
+        if (
+          sourceId === STUDIO_ENTRY_CONTEXT_SOURCE ||
+          sourceId === STUDIO_PROJECT_SOURCE
+        )
           return (
-            (await this.readEntryContext(itemId, permissionLevel)) !== null
+            (await this.readEntryContext(sourceId, itemId, permissionLevel)) !==
+            null
           );
         const source = this.runtime.inbox.getSource(sourceId);
         if (!source?.resolveDetail) return false;

@@ -1,6 +1,8 @@
 /** @jsxImportSource react */
+import { Button } from "@brains/app-ui-react";
 import { useQuery } from "@tanstack/react-query";
-import type { ReactElement } from "react";
+import { lazy, Suspense, useState, type ReactElement } from "react";
+import type { ProjectInput } from "./studio-project";
 import { studioEntityPath } from "../../src/studio-paths";
 import type { CollectionMembersPage } from "./api";
 import { isPlainLinkClick } from "./link-click";
@@ -10,7 +12,8 @@ import { editorClassName, editorStyles } from "./studio-editor.styles";
 import { libraryStyles } from "./studio-library.styles";
 import { getStudioRouterBasePath } from "./studio-router";
 import { typographyStyles } from "./studio-typography.styles";
-import { entityTitle, formatUpdated } from "./ui-utils";
+import { entityTitle, formatUpdated, studioPrincipalId } from "./ui-utils";
+const Project = lazy(() => import("./studio-project"));
 
 /** The entries an opened collection holds, each a link that opens it. */
 export function CollectionMembersList(props: {
@@ -79,19 +82,59 @@ export function CollectionMembersList(props: {
 export function StudioCollectionMembers(props: {
   entityType: string;
   entityId: string;
+  project?: ProjectInput | undefined;
   onOpen: (entityId: string, entityType: string) => void;
 }): ReactElement | null {
   const api = useStudioApi();
-  const { data } = useQuery({
+  const [open, setOpen] = useState(false);
+  const [selected, select] = useState<string[]>([]);
+  const [goal, setGoal] = useState("");
+  const { data, isError, refetch } = useQuery({
     queryKey: [
       "studio",
       "collection-members",
       props.entityType,
       props.entityId,
+      studioPrincipalId(),
     ],
     queryFn: () => api.fetchCollectionMembers(props.entityType, props.entityId),
   });
+  if (isError)
+    return (
+      <p role="alert">
+        Could not load members.{" "}
+        <Button type="button" onClick={() => void refetch()}>
+          Retry
+        </Button>
+      </p>
+    );
   return data ? (
-    <CollectionMembersList page={data} onOpen={props.onOpen} />
+    <>
+      {props.project && (
+        <details
+          className={editorClassName("", styles.section)}
+          onToggle={(event) => setOpen(event.currentTarget.open)}
+        >
+          <summary className={editorClassName("", styles.summary)}>
+            Project workspace
+          </summary>
+          {open && (
+            <Suspense fallback={<p role="status">Opening project…</p>}>
+              <Project
+                {...props.project}
+                entityType={props.entityType}
+                entityId={props.entityId}
+                page={data}
+                selected={selected}
+                select={select}
+                goal={goal}
+                setGoal={setGoal}
+              />
+            </Suspense>
+          )}
+        </details>
+      )}
+      <CollectionMembersList page={data} onOpen={props.onOpen} />
+    </>
   ) : null;
 }

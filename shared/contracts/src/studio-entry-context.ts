@@ -11,6 +11,18 @@ import { defineBusContract, type BusContract } from "./bus-contract";
 /** The context handoff source a conversation about one entry carries. */
 export const STUDIO_ENTRY_CONTEXT_SOURCE = "studio-entry";
 
+/** Independent conversations about the same collection. The thread key is
+ * only for identity; access still depends on reading the entry every turn. */
+export const STUDIO_PROJECT_SOURCE = "studio-project";
+export function projectEntryItem(item: string): string | null {
+  const key = item.slice(0, 36);
+  return item[36] === ":" &&
+    z.uuid().safeParse(key).success &&
+    parseStudioEntryContextItemId(item.slice(37))
+    ? item.slice(37)
+    : null;
+}
+
 const entityTypeSchema = z
   .string()
   .trim()

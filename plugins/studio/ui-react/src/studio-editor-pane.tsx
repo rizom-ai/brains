@@ -67,7 +67,7 @@ import { StudioCollectionMembers } from "./studio-collection-members";
 import { headStyles } from "./studio-page-head.styles";
 import { systemFieldStyles } from "./studio-system-fields.styles";
 import { typographyStyles } from "./studio-typography.styles";
-import { entityTitle } from "./ui-utils";
+import { entityTitle, studioPrincipalId } from "./ui-utils";
 import { useInspectorPreference } from "./use-inspector-preference";
 import { StudioStatus } from "./studio-status";
 import { StudioShortcuts } from "./studio-shortcuts";
@@ -820,6 +820,21 @@ export function StudioEditorPane(
                 {/* A collection lists what it holds below its document. */}
                 {mode.kind === "edit" && props.model.activeType?.collection && (
                   <StudioCollectionMembers
+                    key={JSON.stringify([
+                      studioPrincipalId(),
+                      selectedEntityType,
+                      mode.entity.id,
+                    ])}
+                    project={
+                      canAssist && props.ask?.visitChat
+                        ? {
+                            visit: props.ask.visitChat,
+                            draftStore: props.ask.draftStore,
+                            apiPath: props.ask.chatApiPath,
+                            title: entityTitle(mode.entity),
+                          }
+                        : undefined
+                    }
                     entityType={selectedEntityType}
                     entityId={mode.entity.id}
                     onOpen={props.openEntity}

@@ -1,6 +1,8 @@
 import type { ChatSession } from "@brains/contracts/chat";
 import {
   STUDIO_ENTRY_CONTEXT_SOURCE,
+  STUDIO_PROJECT_SOURCE,
+  projectEntryItem,
   parseStudioEntryContextItemId,
 } from "@brains/contracts/studio-entry-context";
 
@@ -74,8 +76,17 @@ export function conversationEntry(
   session: Conversation,
 ): { entityType: string; entityId: string; title: string } | null {
   const handoff = session.contextHandoff;
-  if (handoff?.sourceId !== STUDIO_ENTRY_CONTEXT_SOURCE) return null;
-  const entry = parseStudioEntryContextItemId(handoff.itemId);
+  if (
+    !handoff ||
+    (handoff.sourceId !== STUDIO_ENTRY_CONTEXT_SOURCE &&
+      handoff.sourceId !== STUDIO_PROJECT_SOURCE)
+  )
+    return null;
+  const entry = parseStudioEntryContextItemId(
+    handoff.sourceId === STUDIO_PROJECT_SOURCE
+      ? (projectEntryItem(handoff.itemId) ?? "")
+      : handoff.itemId,
+  );
   return entry ? { ...entry, title: handoff.titleSeed } : null;
 }
 
