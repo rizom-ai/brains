@@ -362,6 +362,10 @@ async function sendMessage(
           method: "POST",
           headers,
           body,
+          // The card's host was checked public; a redirect could point
+          // anywhere. It comes back as an answer, refused below as any
+          // other non-success status, and is never followed or retried.
+          redirect: "manual",
         },
         options.requestTimeoutMs,
         signal,

@@ -154,7 +154,9 @@ async function load(
   body: unknown,
   options: { cookie?: string } = {},
 ): Promise<Response> {
-  return s.editing.load(post(EDIT_PATH, body, options), peer);
+  return s.editing.load(post(EDIT_PATH, body, options), {
+    remoteAddress: peer,
+  });
 }
 
 async function keepMade(
@@ -164,7 +166,7 @@ async function keepMade(
 ): Promise<Response> {
   return s.editing.keepMade(
     post(MADE_PATH, { secrets }, cookie ? { cookie } : {}),
-    peer,
+    { remoteAddress: peer },
   );
 }
 
@@ -193,7 +195,9 @@ async function save(
   body: unknown,
   options: { cookie?: string; from?: string; peer?: string } = {},
 ): Promise<Response> {
-  return s.editing.save(post(SAVE_PATH, body, options), options.peer ?? peer);
+  return s.editing.save(post(SAVE_PATH, body, options), {
+    remoteAddress: options.peer ?? peer,
+  });
 }
 
 function pageRoute(s: Setup): ReturnType<typeof pastePageRoute> {
@@ -518,7 +522,7 @@ describe("My paperstages", () => {
         { secrets: [secret] },
         { cookie: SIGNED_IN, from: "https://elsewhere.test" },
       ),
-      peer,
+      { remoteAddress: peer },
     );
     expect(forged.status).toBe(403);
     expect((await keepMade(s, ["nope"], SIGNED_IN)).status).toBe(400);
@@ -895,12 +899,14 @@ describe("a paperstage whose body opens with a `---` block", () => {
       const { editing, stored } = await editingOf(body);
       const { markdown, version } = loaded.parse(
         await (
-          await editing.load(post(EDIT_PATH, { key, secret }), peer)
+          await editing.load(post(EDIT_PATH, { key, secret }), {
+            remoteAddress: peer,
+          })
         ).json(),
       );
       const saved = await editing.save(
         post(SAVE_PATH, { key, secret, version, markdown }),
-        peer,
+        { remoteAddress: peer },
       );
       expect(saved.status).toBe(200);
       expect(stored().content).toBe(body);

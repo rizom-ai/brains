@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MarkdownContent } from "@rizom/brain-ui";
 import { parsePaperstage } from "@brains/paperstage-format";
+import { requireSameOriginRequest } from "@brains/sdk/internal/interface-runtime";
 import type { IRuntimeStateNamespace } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import type { PaidCalls } from "./paid-calls";
@@ -153,8 +154,9 @@ export class PaperstageAnswers {
         : json({ ask: false });
     }
     if (!presenter) return json({ error: "Sign in to ask" }, 401);
-    const url = new URL(request.url);
-    if (request.headers.get("origin") !== url.origin)
+    // Compared with the brain's own origin as the browser sees it: behind the
+    // TLS-terminating proxy the request itself arrives as http.
+    if (requireSameOriginRequest(request))
       return json({ error: "Asked from elsewhere" }, 403);
 
     let body: unknown;
