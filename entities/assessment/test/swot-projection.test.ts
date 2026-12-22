@@ -194,6 +194,7 @@ async function runRule(
       getEntityTypes: () => ["agent", "skill", "swot"],
       hasEntityType: () => true,
       getEntityTypeConfig: () => ({}),
+      getEntityReadForm: () => "body",
       isProjectionOwnedEntity: async () => false,
     },
     resolvePrompt: async (reference, fallback) => {

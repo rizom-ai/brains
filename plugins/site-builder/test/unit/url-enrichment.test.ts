@@ -8,7 +8,10 @@ import {
 } from "../../src/lib/content-enrichment";
 import { createSiteBuilderServices } from "../test-helpers";
 import type { EntityDisplayMap } from "../../src/config";
-import { createSilentLogger } from "@brains/test-utils";
+import {
+  BODY_OPENING_BLOCK_CASES,
+  createSilentLogger,
+} from "@brains/test-utils";
 import type {
   ListEntitiesRequest,
   ServicePluginContext,
@@ -633,6 +636,53 @@ coverImageId: project-cover-image
         `data:image/png;base64,${bytes.toString("base64")}`,
       );
     });
+
+    it.each(BODY_OPENING_BLOCK_CASES)(
+      "takes a body's cover and OG images from its fields, under %s",
+      async (_name, body) => {
+        // A declared post reads back as its body, its fields its metadata.
+        spyOn(mockContext.entityService, "getEntityTypes").mockReturnValue([
+          "post",
+        ]);
+        spyOn(mockContext.entityService, "getEntityReadForm").mockReturnValue(
+          "body",
+        );
+        const entity = createTestEntity("post", {
+          id: "post-1",
+          content: body,
+          metadata: {
+            slug: "test-post",
+            coverImageId: "cover-image",
+            ogImageId: "og-image",
+          },
+        });
+        const imageBuildService: SiteImageLookup = {
+          get: (id: string) => ({
+            src: `/images/${id}.png`,
+            width: 800,
+            height: 600,
+          }),
+        };
+
+        const result = z
+          .object({ ogImageUrl: z.string(), coverImageUrl: z.string() })
+          .parse(
+            await enrichWithUrls(entity, {
+              pipelineContext: {
+                services: createSiteBuilderServices(mockContext),
+                entityDisplay,
+              },
+              imageBuildService,
+              siteUrl: "https://example.com",
+            }),
+          );
+
+        expect(result.coverImageUrl).toBe("/images/cover-image.png");
+        expect(result.ogImageUrl).toBe(
+          "https://example.com/images/og-image.png",
+        );
+      },
+    );
 
     it("should resolve absolute ogImageUrl from ogImageId before coverImageId", async () => {
       const content = `---

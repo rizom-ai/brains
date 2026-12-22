@@ -1,9 +1,5 @@
 import type { EntityMarkdownCodec } from "@brains/sdk/entities";
 import {
-  generateMarkdown,
-  parseMarkdown,
-} from "@brains/utils/markdown-frontmatter";
-import {
   noteFrontmatterSchema,
   type NoteMetadata,
   type noteMetadataSchema,
@@ -88,33 +84,3 @@ export const noteMarkdown: EntityMarkdownCodec<typeof noteMetadataSchema> = {
     },
   }),
 };
-
-/**
- * Create note content, preserving existing structure: content with
- * frontmatter gains a title if it lacks one and keeps the rest; content
- * without frontmatter is stored as written. The title is stated when the
- * content has frontmatter.
- */
-export function noteContent(
-  title: string,
-  content: string,
-): {
-  readonly content: string;
-  readonly title: string;
-  readonly titleStated: boolean;
-} {
-  const parsed = parseMarkdown(content);
-  if (Object.keys(parsed.frontmatter).length === 0) {
-    return { content, title, titleStated: false };
-  }
-  const stated = parsed.frontmatter["title"];
-  const kept = typeof stated === "string" ? stated : title;
-  return {
-    content: generateMarkdown(
-      { ...parsed.frontmatter, title: kept },
-      parsed.content,
-    ),
-    title: kept,
-    titleStated: true,
-  };
-}

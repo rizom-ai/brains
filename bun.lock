@@ -2704,7 +2704,6 @@
       "version": "0.2.0-alpha.1106",
       "dependencies": {
         "@brains/assets": "workspace:*",
-        "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
         "@brains/db": "workspace:*",
         "@brains/job-queue": "workspace:*",

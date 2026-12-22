@@ -71,6 +71,7 @@ function createCapturedService(): CapturedService {
     countEntities: async () => 0,
     getEntityCounts: async () => [],
     getEntityTypeConfig: (): EntityTypeConfig => ({}),
+    getEntityReadForm: () => "body",
     fileExtension: (): ".md" | ".yaml" => ".md",
     getWeightMap: () => ({}),
   };

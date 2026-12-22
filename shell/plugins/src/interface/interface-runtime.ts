@@ -196,6 +196,7 @@ export interface InterfaceRuntime {
     | "hasEntityType"
     | "getEntityTypes"
     | "getEntityTypeConfig"
+    | "getEntityReadForm"
     | "listEntities"
     | "getEntity"
     | "search"
@@ -363,6 +364,7 @@ export interface InterfaceRuntimeBinding {
     | "hasEntityType"
     | "getEntityTypes"
     | "getEntityTypeConfig"
+    | "getEntityReadForm"
     | "listEntities"
     | "getEntity"
     | "search"
@@ -497,6 +499,8 @@ function bindInterfaceRuntime(
       getEntityTypes: () => binding.entityReads.getEntityTypes(),
       getEntityTypeConfig: (type: string) =>
         binding.entityReads.getEntityTypeConfig(type),
+      getEntityReadForm: (type: string) =>
+        binding.entityReads.getEntityReadForm(type),
       listEntities: binding.entityReads.listEntities.bind(binding.entityReads),
       getEntity: binding.entityReads.getEntity.bind(binding.entityReads),
       search: binding.entityReads.search.bind(binding.entityReads),

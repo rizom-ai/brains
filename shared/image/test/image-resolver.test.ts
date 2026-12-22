@@ -10,6 +10,7 @@ import {
 } from "../src/lib/image-resolver";
 import type { Image } from "../src/schemas/image";
 import type { BaseEntity } from "@brains/entity-service";
+import { BODY_OPENING_BLOCK_CASES } from "@brains/test-utils";
 
 // Minimal 1x1 pixel PNG (base64)
 const TINY_PNG_BASE64 =
@@ -133,7 +134,7 @@ title: Test
 
 # Test Content`);
 
-    const result = extractCoverImageId(entity);
+    const result = extractCoverImageId(entity, "document");
 
     expect(result).toBe("hero-image");
   });
@@ -145,7 +146,7 @@ title: Test
 
 # Test Content`);
 
-    const result = extractCoverImageId(entity);
+    const result = extractCoverImageId(entity, "document");
 
     expect(result).toBeUndefined();
   });
@@ -153,7 +154,7 @@ title: Test
   it("should return undefined for content without frontmatter", () => {
     const entity = createMockEntity("# Just plain content");
 
-    const result = extractCoverImageId(entity);
+    const result = extractCoverImageId(entity, "document");
 
     expect(result).toBeUndefined();
   });
@@ -161,7 +162,7 @@ title: Test
   it("should handle invalid frontmatter gracefully", () => {
     const entity = createMockEntity("---\ninvalid yaml: [unclosed");
 
-    const result = extractCoverImageId(entity);
+    const result = extractCoverImageId(entity, "document");
 
     expect(result).toBeUndefined();
   });
@@ -186,8 +187,8 @@ describe("frontmatter fences", () => {
       ].join(eol),
     );
 
-    expect(extractCoverImageId(entity)).toBe("hero-image");
-    expect(extractOgImageId(entity)).toBe("post-og-image");
+    expect(extractCoverImageId(entity, "document")).toBe("hero-image");
+    expect(extractOgImageId(entity, "document")).toBe("post-og-image");
   });
 });
 describe("extractOgImageId", () => {
@@ -199,7 +200,7 @@ title: Test
 
 # Test Content`);
 
-    const result = extractOgImageId(entity);
+    const result = extractOgImageId(entity, "document");
 
     expect(result).toBe("post-og-image");
   });
@@ -211,7 +212,44 @@ title: Test
 
 # Test Content`);
 
-    expect(extractOgImageId(entity)).toBeUndefined();
+    expect(extractOgImageId(entity, "document")).toBeUndefined();
+  });
+});
+
+describe("image fields read from a body", () => {
+  it.each(BODY_OPENING_BLOCK_CASES)(
+    "reads the fields, not %s, for cover and OG images",
+    (_name, body) => {
+      const entity = {
+        ...createMockEntity(body),
+        metadata: { coverImageId: "stated-cover", ogImageId: "stated-og" },
+      };
+      expect(extractCoverImageId(entity, "body")).toBe("stated-cover");
+      expect(extractOgImageId(entity, "body")).toBe("stated-og");
+    },
+  );
+
+  it("takes no image from a body that opens with a block naming one", () => {
+    const entity = createMockEntity(
+      "---\ncoverImageId: hero-image\nogImageId: post-og-image\n---\n\nAn example.",
+    );
+    expect(extractCoverImageId(entity, "body")).toBeUndefined();
+    expect(extractOgImageId(entity, "body")).toBeUndefined();
+  });
+
+  it("resolves a body's cover image from its fields", async () => {
+    const shell = createMockShell();
+    shell.addEntities([mockImageEntity]);
+    const entity = {
+      ...createMockEntity("---\ncoverImageId: other\n---\n\nAn example."),
+      metadata: { coverImageId: "hero-image" },
+    };
+    const result = await resolveEntityCoverImage(
+      entity,
+      shell.getEntityService(),
+      "body",
+    );
+    expect(result?.url).toBe(TINY_PNG_DATA_URL);
   });
 });
 
@@ -246,7 +284,7 @@ Content here`);
     const result = setOgImageId(entity, "new-og-image", "document");
 
     expect(result.id).toBe("test-entity-1");
-    expect(extractOgImageId(result)).toBe("new-og-image");
+    expect(extractOgImageId(result, "document")).toBe("new-og-image");
   });
 
   it("removes OG image when null", () => {
@@ -259,7 +297,7 @@ Content here`);
 
     const result = setOgImageId(entity, null, "document");
 
-    expect(extractOgImageId(result)).toBeUndefined();
+    expect(extractOgImageId(result, "document")).toBeUndefined();
   });
 });
 
@@ -274,7 +312,7 @@ Content here`);
     const result = setCoverImageId(entity, "new-cover-image", "document");
 
     expect(result.id).toBe("test-entity-1");
-    expect(extractCoverImageId(result)).toBe("new-cover-image");
+    expect(extractCoverImageId(result, "document")).toBe("new-cover-image");
   });
 
   it("removes cover image when null", () => {
@@ -287,7 +325,7 @@ Content here`);
 
     const result = setCoverImageId(entity, null, "document");
 
-    expect(extractCoverImageId(result)).toBeUndefined();
+    expect(extractCoverImageId(result, "document")).toBeUndefined();
   });
 
   it("preserves other entity properties", () => {
@@ -326,7 +364,11 @@ coverImageId: hero-image
 
 # Test`);
 
-    const result = await resolveEntityCoverImage(entity, imageService());
+    const result = await resolveEntityCoverImage(
+      entity,
+      imageService(),
+      "document",
+    );
 
     expect(result).not.toBeUndefined();
     expect(result?.url).toBe(TINY_PNG_DATA_URL);
@@ -339,7 +381,11 @@ coverImageId: hero-image
       "---\ncoverImageId: hero-image\n--- \n\n# Test",
     );
 
-    const result = await resolveEntityCoverImage(entity, imageService());
+    const result = await resolveEntityCoverImage(
+      entity,
+      imageService(),
+      "document",
+    );
 
     expect(result?.url).toBe(TINY_PNG_DATA_URL);
   });
@@ -351,7 +397,11 @@ title: Test
 
 # Test`);
 
-    const result = await resolveEntityCoverImage(entity, imageService());
+    const result = await resolveEntityCoverImage(
+      entity,
+      imageService(),
+      "document",
+    );
 
     expect(result).toBeUndefined();
   });
@@ -364,7 +414,11 @@ coverImageId: non-existent-image
 # Test`);
 
     // The seeded store has no entity under this id.
-    const result = await resolveEntityCoverImage(entity, imageService());
+    const result = await resolveEntityCoverImage(
+      entity,
+      imageService(),
+      "document",
+    );
 
     expect(result).toBeUndefined();
   });
@@ -372,7 +426,11 @@ coverImageId: non-existent-image
   it("should return undefined for content without frontmatter", async () => {
     const entity = createMockEntity("# Just plain content");
 
-    const result = await resolveEntityCoverImage(entity, imageService());
+    const result = await resolveEntityCoverImage(
+      entity,
+      imageService(),
+      "document",
+    );
 
     expect(result).toBeUndefined();
   });

@@ -7,8 +7,7 @@ describe("a memory record as a widget list item", () => {
       listItemOf(
         {
           id: "d1",
-          content:
-            "---\nstatus: active\n---\n# Ship on Friday\n\nWe agreed to ship. More follows.",
+          content: "# Ship on Friday\n\nWe agreed to ship. More follows.",
         },
         ["#general", ""],
       ),

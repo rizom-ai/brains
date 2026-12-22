@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { BODY_OPENING_BLOCK_CASES } from "@brains/test-utils";
 import { parsePaperstage } from "@brains/paperstage-format";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PaperstageOgCard } from "../src/templates/paperstage-og-image";
@@ -223,6 +224,7 @@ describe("making a paperstage with system_create", () => {
     const made = paperstageFromText(
       "---\ntitle: Owned\nstage: night\n---\n\n# Owned\n\n## One\n\nA.\n",
       undefined,
+      "document",
     );
     expect(made).toMatchObject({
       create: {
@@ -240,10 +242,41 @@ describe("making a paperstage with system_create", () => {
     );
   });
 
+  describe.each(BODY_OPENING_BLOCK_CASES)(
+    "a body that opens with %s",
+    (_name, body) => {
+      // Every line the body holds as text, its rules aside.
+      const textLines = body
+        .split("\n")
+        .filter((line) => line.trim() && !/^---\s*$/.test(line));
+
+      it("is written text, none of it read as fields", () => {
+        const made = paperstageFromText(body, undefined, "body");
+        if (!("create" in made)) throw new Error("no paperstage made");
+        expect(made.create.metadata).not.toHaveProperty("key");
+        expect(made.create.metadata.title).not.toBe("Example");
+        expect(made.create.metadata.status).toBe("draft");
+        for (const line of textLines)
+          expect(made.create.content).toContain(line);
+      });
+
+      it("is a deck's slides, all of them kept", () => {
+        const made = paperstageFromDeck({
+          content: body,
+          metadata: { title: "The pitch" },
+        });
+        if (!("create" in made)) throw new Error("no paperstage made");
+        for (const line of textLines)
+          expect(made.create.content).toContain(line);
+      });
+    },
+  );
+
   it("converts a deck's slides pasted as text", () => {
     const made = paperstageFromText(
       "# Talk\n\n---\n\n# One\n\nA.\n",
       undefined,
+      "body",
     );
     expect("create" in made && made.create.content).toBe(
       "# Talk\n\n## One\n\nA.\n",
