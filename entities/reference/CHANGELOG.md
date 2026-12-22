@@ -1,5 +1,16 @@
 # @brains/reference
 
+## 0.2.0-alpha.1166
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1166
+  - @rizom/brain-ui@0.2.0-alpha.1166
+  - @brains/atproto-client@0.2.0-alpha.1166
+  - @brains/contracts@0.2.0-alpha.1166
+  - @brains/utils@0.2.0-alpha.1166
+
 ## 0.2.0-alpha.1165
 
 ### Patch Changes
