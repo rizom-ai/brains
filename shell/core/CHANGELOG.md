@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- [#1833](https://github.com/rizom-ai/brains/pull/1833) [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's Matrix notifications, invitations and link messages are now encrypted in encrypted rooms. They used to arrive there as plain text, and Element marked them with a red warning. A message that cannot be encrypted is not sent: it is tried again while the bot's encryption is starting, and otherwise fails with a code that says why. Chats the brain opens to deliver a message are encrypted too when it holds the bot's keys. On a first deploy, where the homeserver starts after the brain, the bot now gets its encryption without a restart.
+- Updated dependencies [[`df9e349`](https://github.com/rizom-ai/brains/commit/df9e349f3cb9951c72f1e43c932d72c1ed696bb3), [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b)]:
+  - @brains/contracts@0.2.0-alpha.1155
+  - @brains/atproto-contracts@0.2.0-alpha.1155
+  - @brains/operation-context@0.2.0-alpha.1155
+  - @brains/site-composition@0.2.0-alpha.1155
+  - @brains/http-host@0.2.0-alpha.1155
+  - @brains/plugins@0.2.0-alpha.1155
+  - @brains/templates@0.2.0-alpha.1155
+  - @brains/image@0.2.0-alpha.1155
+  - @brains/recurring-checks@0.2.0-alpha.1155
+  - @brains/utils@0.2.0-alpha.1155
+  - @brains/runtime-state@0.2.0-alpha.1155
+  - @brains/scheduler@0.2.0-alpha.1155
+
 ## 0.2.0-alpha.1154
 
 ### Patch Changes

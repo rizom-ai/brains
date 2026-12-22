@@ -1,5 +1,16 @@
 # @brains/doc
 
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1155
+  - @rizom/brain-ui@0.2.0-alpha.1155
+  - @brains/atproto-contracts@0.2.0-alpha.1155
+  - @brains/docs-chrome@0.2.0-alpha.1155
+  - @brains/utils@0.2.0-alpha.1155
+
 ## 0.2.0-alpha.1154
 
 ### Patch Changes
