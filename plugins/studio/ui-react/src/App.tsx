@@ -159,6 +159,12 @@ export function studioChatSessionId(rawSearch: string): string | null {
   return value && value.length <= 256 ? value : null;
 }
 
+/** The room Chat has open, which takes the place of a conversation. */
+export function studioChatRoomId(rawSearch: string): string | null {
+  const value = new URLSearchParams(rawSearch).get("room")?.trim();
+  return value && value.length <= 500 ? value : null;
+}
+
 const ACCOUNT_ROLES: readonly AuthAccountRole[] = [
   "public",
   "trusted",
@@ -791,6 +797,7 @@ export function App(): ReactElement {
             onNavigationStateChange={setChatNavigation}
             studioBasePath={studioBasePath}
             sessionId={studioChatSessionId(routeSearch)}
+            roomId={studioChatRoomId(routeSearch)}
             types={types}
             workspaces={workspaces}
             handoff={readStudioChatHandoffState(routeState)}

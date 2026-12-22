@@ -81,7 +81,18 @@ export class RoomReader {
       ],
       Promise.resolve([]),
     );
-    return { messages, before: page.end };
+    // The homeserver names a place before the room's first event too.
+    const isStart =
+      page.chunk.length === 0 ||
+      page.chunk.some(({ type }) => type === "m.room.create");
+    return { messages, before: isStart ? undefined : page.end };
+  }
+
+  async find(roomId: string, eventId: string): Promise<RoomMessage> {
+    const event = roomEventSchema.parse(
+      await this.api.request("GET", ["rooms", roomId, "event", eventId]),
+    );
+    return this.message(roomId, event);
   }
 
   async message(roomId: string, event: RoomEvent): Promise<RoomMessage> {

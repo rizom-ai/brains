@@ -25,6 +25,8 @@ export interface ChatSessionsInput {
     Partial<Pick<ChatClient, "syncChat">>;
   queryClient: QueryClient;
   sessionId: string | null;
+  /** Whether a room is open in the place of a conversation. */
+  roomOpen?: boolean;
   studioBasePath: string;
   navigate: (href: string, options?: { preserveWork?: boolean }) => void;
 }
@@ -60,7 +62,7 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
   const { chatClient, queryClient, sessionId, studioBasePath, navigate } =
     input;
   const [conversationsOpen, setConversationsOpen] = useState(
-    sessionId === null,
+    sessionId === null && !input.roomOpen,
   );
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [sessionSearch, setSessionSearch] = useState("");

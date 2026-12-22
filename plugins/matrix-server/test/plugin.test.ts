@@ -13,6 +13,7 @@ import {
 import {
   a2aPeerTrustChangedChannel,
   matrixBotCredentialsContract,
+  roomsListContract,
   type AuthPrincipal,
   type ProvisionOAuthClientInput,
 } from "@brains/contracts";
@@ -49,9 +50,9 @@ type Fetch = (
 ) => Promise<Response>;
 
 /** Waits for the plugin's background work, up to half a second. */
-async function until(done: () => boolean): Promise<void> {
+async function until(done: () => boolean | Promise<boolean>): Promise<void> {
   for (const _ of Array.from({ length: 50 })) {
-    if (done()) return;
+    if (await done()) return;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
@@ -85,6 +86,7 @@ function deviceProcess(): { opened: OpenDevice[]; process: DeviceProcess } {
       approve: unused,
       send: unused,
       read: unused,
+      find: unused,
       watch: (): never => {
         throw new Error("Not part of this test");
       },
@@ -354,6 +356,110 @@ describe("the brain's device on each person's account", () => {
     // The hearts the homeserver put after their name go.
     await until(() => renamed.length > 0);
     expect(renamed).toEqual(['{"displayname":"usr_ada"}']);
+  });
+});
+
+describe("the team's room", () => {
+  it("is made once the devices run, and the person's device joins it", async () => {
+    const callback = "https://brain.example.com/callback";
+    const [bot, ada] = ["@_brain:brain.example.com", "@ada:brain.example.com"];
+    const members = new Map<string, string>();
+    const asked: string[] = [];
+    const { process: devices } = deviceProcess();
+    const { plugins, shell } = await installed({
+      fetch: async (input, init) => {
+        const { pathname } = new URL(String(input));
+        const as = new Headers(init?.headers).get("authorization") ?? "";
+        const body = String(init?.body ?? "");
+        if (pathname.includes("/login/sso/redirect/")) {
+          return new Response(null, {
+            status: 302,
+            headers: { location: "https://brain.example.com/authorize" },
+          });
+        }
+        if (pathname === "/callback") return new Response("?loginToken=LT");
+        if (pathname.includes("/directory/room/")) {
+          return asked.some((what) => what.startsWith("create"))
+            ? Response.json({ room_id: "!team:brain.example.com" })
+            : Response.json({ errcode: "M_NOT_FOUND" }, { status: 404 });
+        }
+        if (pathname.endsWith("/createRoom")) {
+          asked.push(`create as ${as}`);
+          return Response.json({ room_id: "!team:brain.example.com" });
+        }
+        if (pathname.endsWith("/state")) {
+          return Response.json([
+            { type: "m.room.create", state_key: "", sender: bot, content: {} },
+          ]);
+        }
+        if (pathname.endsWith("/invite")) {
+          members.set(
+            z.object({ user_id: z.string() }).parse(JSON.parse(body)).user_id,
+            "invite",
+          );
+          return Response.json({});
+        }
+        if (pathname.includes("/join/")) {
+          asked.push(`join as ${as}`);
+          return Response.json({ room_id: "!team:brain.example.com" });
+        }
+        const isBot = body.includes("m.login.password");
+        return Response.json({
+          user_id: isBot ? bot : ada,
+          access_token: isBot ? "bot" : "ADA",
+          device_id: "DEV",
+        });
+      },
+      auth: {
+        listUsers: async () => [
+          person("usr_ada", "active"),
+          person("usr_bob", "suspended"),
+          // Someone outside the team, who sees only what is shared with them.
+          { ...person("usr_cy", "active"), role: "public" },
+        ],
+        listUserIdentities: async (userId) =>
+          userId === "usr_cy"
+            ? [
+                {
+                  id: "idn_cy",
+                  personId: "prs_usr_cy",
+                  userId,
+                  type: "matrix",
+                  visibility: "private",
+                  evidence: [],
+                  label: "@cy:matrix.org",
+                  createdAt: 0,
+                },
+              ]
+            : [],
+        authorizeForUser: async () => callback,
+      },
+      devices,
+    });
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    await until(() => asked.some((what) => what.startsWith("join")));
+    expect(asked).toContain("create as Bearer bot");
+    expect(asked).toContain("join as Bearer ADA");
+    expect([...members.keys()]).toEqual([ada]);
+    const roomsOf = async (userId: string): Promise<unknown> =>
+      shell.getMessageBus().send({
+        type: roomsListContract.name,
+        payload: { userId },
+        sender: "studio",
+      });
+    await until(async () =>
+      JSON.stringify(await roomsOf("usr_ada")).includes("!team"),
+    );
+    expect(await roomsOf("usr_ada")).toMatchObject({
+      data: {
+        rooms: [
+          { name: "Everyone", people: [{ id: bot }, { id: ada, is: "you" }] },
+        ],
+      },
+    });
+    expect(await roomsOf("usr_cy")).toMatchObject({ data: { rooms: [] } });
   });
 });
 

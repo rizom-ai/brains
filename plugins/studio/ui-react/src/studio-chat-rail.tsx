@@ -65,6 +65,8 @@ export function SessionRail(props: {
   onView: (view: SessionView) => void;
   onNew: () => void;
   onSelect: (id: string) => void;
+  /** What stands above the conversations: the rooms. */
+  above?: ReactElement | null;
   /** Hidden on a phone while a conversation is open over it. */
   phoneHidden?: boolean | undefined;
 }): ReactElement {
@@ -274,6 +276,7 @@ export function SessionRail(props: {
             </div>
           </section>
         )}
+        {props.above}
         {props.loading ? (
           <p className={chatClass("studio-chat-empty", chatLayout.railEmpty)}>
             Loading conversations…

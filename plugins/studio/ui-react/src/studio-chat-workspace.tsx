@@ -18,7 +18,7 @@ import {
   pendingApprovalCount,
   resolvedApprovalRequests,
 } from "./chat-workspace-model";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
   useMemo,
@@ -28,7 +28,10 @@ import {
   type FormEvent,
   type ReactElement,
 } from "react";
-import { STUDIO_CHAT_WORKSPACE_ID } from "../../src/chat-workspace";
+import {
+  STUDIO_CHAT_WORKSPACE_ID,
+  studioRoomPath,
+} from "../../src/chat-workspace";
 import type { EntityDetail, EntityTypeInfo, StudioWorkspaceInfo } from "./api";
 import type { StudioChatHandoff } from "../../src/chat-handoff-contract";
 import { useStudioNavigationCollapsed } from "./studio-navigation-state";
@@ -72,6 +75,7 @@ import { wikiLinkMarkdown } from "@brains/utils/wiki-link";
 import { ChatTasks, TaskCenter } from "./studio-chat-tasks";
 import { Takeaways } from "./studio-chat-takeaways";
 import { SessionRail } from "./studio-chat-rail";
+import { RoomList, StudioRoom } from "./studio-room";
 import {
   focusNextApproval,
   focusThreadComposer,
@@ -101,6 +105,8 @@ export interface StudioChatWorkspaceProps {
     ((state: StudioChatNavigationState) => void) | undefined;
   studioBasePath: string;
   sessionId: string | null;
+  /** The room that is open, in the place of a conversation. */
+  roomId?: string | null;
   types: EntityTypeInfo[];
   workspaces: StudioWorkspaceInfo[];
   handoff: StudioChatHandoff | null;
@@ -148,6 +154,7 @@ export function StudioChatWorkspace(
     chatClient,
     queryClient,
     sessionId: props.sessionId,
+    roomOpen: Boolean(props.roomId),
     studioBasePath: props.studioBasePath,
     navigate: props.navigate,
   });
@@ -220,6 +227,15 @@ export function StudioChatWorkspace(
   const draftPending = composerHasContent || uploadAttempts.length > 0;
   const principal = studioPrincipalId();
   const api = useStudioApi();
+  const roomsQuery = useQuery({
+    queryKey: ["studio", "rooms"],
+    queryFn: () => api.listRooms(),
+    // Until a room is ready it is asked for sooner; people come and go.
+    refetchInterval: ({ state }) =>
+      state.data?.some(({ access }) => access === "starting") ? 5_000 : 60_000,
+  });
+  const rooms = roomsQuery.data ?? [];
+  const openRoom = rooms.find(({ id }) => id === props.roomId);
   const session = props.sessionId;
   const canvas = useMemo(
     () =>
@@ -516,6 +532,17 @@ export function StudioChatWorkspace(
                 }
                 loading={chatSessions.sessionsLoading}
                 sessions={chatSessions.sessions}
+                above={
+                  <RoomList
+                    rooms={rooms}
+                    activeRoomId={props.roomId ?? null}
+                    onSelect={(id) => {
+                      props.navigate(studioRoomPath(id));
+                      chatSessions.setConversationsOpen(false);
+                      closeDisclosures();
+                    }}
+                  />
+                }
                 onNew={() => navigateToSession()}
                 onSelect={(session) => {
                   const match = chatSessions.sessions.find(
@@ -536,361 +563,393 @@ export function StudioChatWorkspace(
                 }}
                 phoneHidden={!chatSessions.conversationsOpen}
               />
-              <section
-                className={chatClass(
-                  "studio-chat-thread",
-                  chatLayout.thread,
-                  chatSessions.conversationsOpen && chatLayout.threadHidden,
-                )}
-                aria-label="Conversation"
-              >
-                <StudioChatThreadHead
-                  sessionId={props.sessionId}
-                  sessions={chatSessions}
-                  tools={(leave) => (
-                    <>
-                      <TaskCenter
-                        client={chatClient}
-                        visit={(id) => leave(() => navigateToSession(id))}
-                      />
-                      <Takeaways
-                        key={draftKey}
-                        messages={visibleMessages}
-                        canCreateGuide={props.types.some(
-                          (type) =>
-                            type.entityType === "playbook" &&
-                            type.capabilities.canCreate &&
-                            type.hasBody,
-                        )}
-                        stageBlocked={stageBlocked}
-                        stage={(prompt) => leave(() => stagePrompt(prompt))}
-                      />
-                    </>
-                  )}
-                  archiving={archiving}
-                  archiveBlocked={archiveBlocked}
-                  draftPending={draftPending}
-                  canvasOpen={canvasOpen}
-                  onArchive={() => void archiveCurrent()}
-                  deletion={deletion}
-                  contextCards={contextCards}
-                  messages={visibleMessages}
-                  bookmarks={bookmarks}
-                  jump={jump}
-                  uploads={sentFiles}
-                  progress={stream?.progress ?? []}
-                  entryHref={(entityType, entityId) =>
-                    entryHref(props.studioBasePath, entityType, entityId)
-                  }
-                  onOpenEntry={(href) => props.navigate(href)}
-                  onAccount={() =>
-                    props.selectWorkspace(STUDIO_ACCOUNT_WORKSPACE_ID)
-                  }
-                  phoneShown={!chatSessions.conversationsOpen}
-                />
-                {!historyFailed && (
-                  <DocumentEditor
-                    key={draftKey}
-                    canvas={canvas}
-                    messages={visibleMessages}
-                    settled={
-                      !sending &&
-                      !stream &&
-                      !interrupted &&
-                      !error &&
-                      !historyOpening &&
-                      !playbook
-                    }
-                    types={props.types}
-                    review={stageBlocked ? undefined : stagePrompt}
+              {props.roomId ? (
+                openRoom ? (
+                  <StudioRoom
+                    room={openRoom}
+                    phoneHidden={chatSessions.conversationsOpen}
+                    onBack={() => chatSessions.setConversationsOpen(true)}
+                    onSeen={() => void roomsQuery.refetch()}
                   />
-                )}
-                <div
-                  ref={threadScrollRef}
-                  tabIndex={0}
-                  role="region"
-                  aria-label="Conversation messages"
-                  onScroll={onThreadScroll}
-                  className={chatClass(
-                    "studio-chat-thread-scroll",
-                    chatLayout.threadScroll,
-                  )}
-                >
-                  <div
+                ) : (
+                  <section
                     className={chatClass(
-                      "studio-chat-manuscript",
-                      chatLayout.manuscript,
+                      "studio-chat-thread",
+                      chatLayout.thread,
+                    )}
+                    aria-label="Room"
+                  >
+                    <p
+                      role="status"
+                      className={chatClass("", chatLayout.empty)}
+                    >
+                      {roomsQuery.isPending
+                        ? "Opening the room…"
+                        : roomsQuery.isError
+                          ? "The rooms cannot be reached. Trying again…"
+                          : "This room is not open to you."}
+                    </p>
+                  </section>
+                )
+              ) : (
+                <section
+                  className={chatClass(
+                    "studio-chat-thread",
+                    chatLayout.thread,
+                    chatSessions.conversationsOpen && chatLayout.threadHidden,
+                  )}
+                  aria-label="Conversation"
+                >
+                  <StudioChatThreadHead
+                    sessionId={props.sessionId}
+                    sessions={chatSessions}
+                    tools={(leave) => (
+                      <>
+                        <TaskCenter
+                          client={chatClient}
+                          visit={(id) => leave(() => navigateToSession(id))}
+                        />
+                        <Takeaways
+                          key={draftKey}
+                          messages={visibleMessages}
+                          canCreateGuide={props.types.some(
+                            (type) =>
+                              type.entityType === "playbook" &&
+                              type.capabilities.canCreate &&
+                              type.hasBody,
+                          )}
+                          stageBlocked={stageBlocked}
+                          stage={(prompt) => leave(() => stagePrompt(prompt))}
+                        />
+                      </>
+                    )}
+                    archiving={archiving}
+                    archiveBlocked={archiveBlocked}
+                    draftPending={draftPending}
+                    canvasOpen={canvasOpen}
+                    onArchive={() => void archiveCurrent()}
+                    deletion={deletion}
+                    contextCards={contextCards}
+                    messages={visibleMessages}
+                    bookmarks={bookmarks}
+                    jump={jump}
+                    uploads={sentFiles}
+                    progress={stream?.progress ?? []}
+                    entryHref={(entityType, entityId) =>
+                      entryHref(props.studioBasePath, entityType, entityId)
+                    }
+                    onOpenEntry={(href) => props.navigate(href)}
+                    onAccount={() =>
+                      props.selectWorkspace(STUDIO_ACCOUNT_WORKSPACE_ID)
+                    }
+                    phoneShown={!chatSessions.conversationsOpen}
+                  />
+                  {!historyFailed && (
+                    <DocumentEditor
+                      key={draftKey}
+                      canvas={canvas}
+                      messages={visibleMessages}
+                      settled={
+                        !sending &&
+                        !stream &&
+                        !interrupted &&
+                        !error &&
+                        !historyOpening &&
+                        !playbook
+                      }
+                      types={props.types}
+                      review={stageBlocked ? undefined : stagePrompt}
+                    />
+                  )}
+                  <div
+                    ref={threadScrollRef}
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Conversation messages"
+                    onScroll={onThreadScroll}
+                    className={chatClass(
+                      "studio-chat-thread-scroll",
+                      chatLayout.threadScroll,
                     )}
                   >
-                    <StudioChatHistoryState
-                      sessionId={props.sessionId}
-                      messageCount={visibleMessages.length}
-                      historyFailed={historyFailed}
-                      historyOpening={historyOpening}
-                      historyReading={historyReading}
-                      hasStoredHistory={hasStoredHistory}
-                      retryHistory={retryHistory}
-                    />
-                    {visibleMessages.map((message, index) => (
-                      <ChatTurn
-                        resolvedApprovals={resolvedApprovals}
-                        key={message.id}
-                        message={message}
-                        activity={activityByMessage.get(message.id)}
-                        context={
-                          <ReplyContext
-                            messages={visibleMessages}
-                            index={index}
-                            linked={
-                              chatSessions.currentSession?.contextHandoff
-                                ?.titleSeed
-                            }
-                          />
-                        }
-                        menu={
-                          props.sessionId &&
-                          message.content.trim() &&
-                          !message.cards?.some((card) =>
-                            resolvedApprovals.has(card),
-                          ) &&
-                          !pendingMessages.includes(message) &&
-                          message.id !== stream?.messageId ? (
-                            <MessageActions
-                              message={message}
-                              previous={visibleMessages[index - 1]}
-                              disabled={stageBlocked}
-                              onDraft={stagePrompt}
-                              bookmarked={bookmarks.includes(message.id)}
-                              toggleBookmark={() => {
-                                if (props.sessionId)
-                                  marks.toggleBookmark(
-                                    props.sessionId,
-                                    message.id,
-                                  );
-                              }}
-                              onRegenerate={
-                                needsApproval ||
-                                playbook ||
-                                draftPending ||
-                                message.cards?.some(
-                                  (card) => card.kind === "tool-approval",
-                                )
-                                  ? undefined
-                                  : (text): void => void sendPrompt(text)
-                              }
-                              onBranch={() => branch(message.id)}
-                            />
-                          ) : null
-                        }
-                        client={chatClient}
-                        disabled={sending}
-                        speaker="Your brain"
-                        reading="manuscript"
-                        onAction={runAction}
-                        onApproval={respondToApproval}
-                        onRevise={revise}
-                      />
-                    ))}
-                    <UncitedLookup lookup={lookup} />
-                    {stream && (
-                      <ChatActivity events={stream.activity} live={sending} />
-                    )}
-                    {stream?.approvals.map((approval) => (
-                      <ApprovalCard
-                        key={approval.approvalId}
-                        approval={approval}
-                        disabled={sending}
-                        onDecision={respondToApproval}
-                        onRevise={revise}
-                      />
-                    ))}
-                    {sending && stream && (
-                      <ChatRunStatus
-                        events={stream.activity}
-                        writing={!!stream.text}
-                      />
-                    )}
-                    {props.sessionId && !historyFailed && !historyOpening && (
-                      <ChatTasks
-                        key={props.sessionId}
-                        session={props.sessionId}
-                        client={chatClient}
-                        jobs={
-                          trackedJobs?.session === props.sessionId
-                            ? trackedJobs.ids
-                            : []
-                        }
-                      />
-                    )}
-                    {interrupted && (
-                      <StudioChatInterruption
-                        interrupted={interrupted}
-                        draftPending={composerHasContent}
-                        restoreBlocked={sending || uploading}
-                        onRestore={(retry) => {
-                          setDraft(retry.text);
-                          setUploads([...retry.uploads]);
-                          focusComposer();
-                        }}
-                      />
-                    )}
-                    {error ? (
-                      <p
-                        className={chatClass(
-                          "studio-chat-error",
-                          chatLayout.empty,
-                          chatLayout.error,
-                        )}
-                        role="alert"
-                      >
-                        {error}
-                      </p>
-                    ) : null}
-                    {/* Trailing anchor; the thread scrolls to its own end. */}
-                    <div />
-                  </div>
-                </div>
-                <StudioChatReviewDialog
-                  reviewPrompt={reviewPrompt}
-                  sending={sending}
-                  uploading={uploading}
-                  setReviewPrompt={setReviewPrompt}
-                  submitPrompt={submitPrompt}
-                />
-                <Composer
-                  awaitingApproval={needsApproval}
-                  referenceContext={
-                    props.canSearchEntries
-                      ? {
-                          draftKey,
-                          session: chatSessions.currentSession,
-                          cards: contextCards,
-                        }
-                      : undefined
-                  }
-                  above={
-                    <>
-                      <ChatDraftSync
-                        key={draftKey}
-                        store={draftStore}
-                        draftKey={draftKey}
-                        session={props.sessionId}
-                        sync={chatClient.syncChat}
-                      />
-                      {pendingCount > 1 &&
-                        requests.length === pendingCount &&
-                        !sending &&
-                        props.sessionId && (
-                          <BatchReview
-                            key={JSON.stringify(requests)}
-                            items={requests}
-                            decide={(selected, approved) => {
-                              if (
-                                !props.sessionId ||
-                                !selected.length ||
-                                hasActiveStream()
-                              )
-                                return;
-                              const parts = selected.flatMap(
-                                (approval) =>
-                                  approvalResponseMessage(approval, approved)
-                                    .parts ?? [],
-                              );
-                              void runStream(props.sessionId, [
-                                { role: "assistant", parts },
-                              ]);
-                            }}
-                          />
-                        )}
-                      {needsApproval && !sending && (
-                        <button
-                          type="button"
-                          className={chatClass(
-                            "studio-chat-review-jump",
-                            chatLayout.reviewJump,
-                          )}
-                          onClick={jumpToApproval}
-                        >
-                          <span>
-                            {pendingCount === 1
-                              ? "1 pending approval"
-                              : `${pendingCount} pending approvals`}
-                          </span>
-                          <strong>
-                            {pendingCount === 1 ? "Review" : "Review next"} ↑
-                          </strong>
-                        </button>
+                    <div
+                      className={chatClass(
+                        "studio-chat-manuscript",
+                        chatLayout.manuscript,
                       )}
-                      {playbook && (
-                        <StudioPlaybookProgress
-                          key={playbook.runId}
-                          progress={playbook}
-                          busy={
-                            sending ||
-                            uploading ||
-                            archiving ||
-                            deletion.deleting
+                    >
+                      <StudioChatHistoryState
+                        sessionId={props.sessionId}
+                        messageCount={visibleMessages.length}
+                        historyFailed={historyFailed}
+                        historyOpening={historyOpening}
+                        historyReading={historyReading}
+                        hasStoredHistory={hasStoredHistory}
+                        retryHistory={retryHistory}
+                      />
+                      {visibleMessages.map((message, index) => (
+                        <ChatTurn
+                          resolvedApprovals={resolvedApprovals}
+                          key={message.id}
+                          message={message}
+                          activity={activityByMessage.get(message.id)}
+                          context={
+                            <ReplyContext
+                              messages={visibleMessages}
+                              index={index}
+                              linked={
+                                chatSessions.currentSession?.contextHandoff
+                                  ?.titleSeed
+                              }
+                            />
                           }
+                          menu={
+                            props.sessionId &&
+                            message.content.trim() &&
+                            !message.cards?.some((card) =>
+                              resolvedApprovals.has(card),
+                            ) &&
+                            !pendingMessages.includes(message) &&
+                            message.id !== stream?.messageId ? (
+                              <MessageActions
+                                message={message}
+                                previous={visibleMessages[index - 1]}
+                                disabled={stageBlocked}
+                                onDraft={stagePrompt}
+                                bookmarked={bookmarks.includes(message.id)}
+                                toggleBookmark={() => {
+                                  if (props.sessionId)
+                                    marks.toggleBookmark(
+                                      props.sessionId,
+                                      message.id,
+                                    );
+                                }}
+                                onRegenerate={
+                                  needsApproval ||
+                                  playbook ||
+                                  draftPending ||
+                                  message.cards?.some(
+                                    (card) => card.kind === "tool-approval",
+                                  )
+                                    ? undefined
+                                    : (text): void => void sendPrompt(text)
+                                }
+                                onBranch={() => branch(message.id)}
+                              />
+                            ) : null
+                          }
+                          client={chatClient}
+                          disabled={sending}
+                          speaker="Your brain"
+                          reading="manuscript"
                           onAction={runAction}
+                          onApproval={respondToApproval}
+                          onRevise={revise}
+                        />
+                      ))}
+                      <UncitedLookup lookup={lookup} />
+                      {stream && (
+                        <ChatActivity events={stream.activity} live={sending} />
+                      )}
+                      {stream?.approvals.map((approval) => (
+                        <ApprovalCard
+                          key={approval.approvalId}
+                          approval={approval}
+                          disabled={sending}
+                          onDecision={respondToApproval}
+                          onRevise={revise}
+                        />
+                      ))}
+                      {sending && stream && (
+                        <ChatRunStatus
+                          events={stream.activity}
+                          writing={!!stream.text}
                         />
                       )}
-                      {draftStore.hasOtherDrafts(draftKey) ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          disabled={
-                            sending || uploading || uploadAttempts.length > 0
+                      {props.sessionId && !historyFailed && !historyOpening && (
+                        <ChatTasks
+                          key={props.sessionId}
+                          session={props.sessionId}
+                          client={chatClient}
+                          jobs={
+                            trackedJobs?.session === props.sessionId
+                              ? trackedJobs.ids
+                              : []
                           }
-                          onClick={() => draftStore.switchDraft(draftKey)}
-                        >
-                          {composerHasContent ? "Switch draft" : "Resume draft"}
-                        </Button>
-                      ) : !playbook &&
-                        starters.length > 0 &&
-                        !composerHasContent ? (
-                        <div
-                          data-studio-chat-starters=""
+                        />
+                      )}
+                      {interrupted && (
+                        <StudioChatInterruption
+                          interrupted={interrupted}
+                          draftPending={composerHasContent}
+                          restoreBlocked={sending || uploading}
+                          onRestore={(retry) => {
+                            setDraft(retry.text);
+                            setUploads([...retry.uploads]);
+                            focusComposer();
+                          }}
+                        />
+                      )}
+                      {error ? (
+                        <p
                           className={chatClass(
-                            "studio-chat-starters",
-                            chatLayout.starters,
+                            "studio-chat-error",
+                            chatLayout.empty,
+                            chatLayout.error,
                           )}
-                          aria-label="Ways to start"
+                          role="alert"
                         >
-                          {starters.map((starter) => (
-                            <button
-                              type="button"
-                              key={starter}
-                              className={chatClass("", chatLayout.starter)}
-                              onClick={() => setDraft(starter)}
-                            >
-                              {starter}
-                            </button>
-                          ))}
-                        </div>
-                      ) : undefined}
-                    </>
-                  }
-                  onJumpToLatest={showJumpToLatest ? jumpToLatest : undefined}
-                  draft={draft}
-                  sending={sending}
-                  uploading={uploading}
-                  uploads={uploads}
-                  uploadAttempts={uploadAttempts}
-                  onRetryUpload={(attempts) => void runUploads(attempts)}
-                  onDismissUpload={dismissAttempt}
-                  onDraft={setDraft}
-                  locked={archiving || deletion.deleting}
-                  onRemoveUpload={(id) =>
-                    setUploads((current) =>
-                      current.filter((upload) => upload.id !== id),
-                    )
-                  }
-                  voiceKey={draftKey}
-                  onFiles={uploadFiles}
-                  onSubmit={submit}
-                  onStop={hasActiveStream() ? stopActiveStream : undefined}
-                />
-              </section>
+                          {error}
+                        </p>
+                      ) : null}
+                      {/* Trailing anchor; the thread scrolls to its own end. */}
+                      <div />
+                    </div>
+                  </div>
+                  <StudioChatReviewDialog
+                    reviewPrompt={reviewPrompt}
+                    sending={sending}
+                    uploading={uploading}
+                    setReviewPrompt={setReviewPrompt}
+                    submitPrompt={submitPrompt}
+                  />
+                  <Composer
+                    awaitingApproval={needsApproval}
+                    referenceContext={
+                      props.canSearchEntries
+                        ? {
+                            draftKey,
+                            session: chatSessions.currentSession,
+                            cards: contextCards,
+                          }
+                        : undefined
+                    }
+                    above={
+                      <>
+                        <ChatDraftSync
+                          key={draftKey}
+                          store={draftStore}
+                          draftKey={draftKey}
+                          session={props.sessionId}
+                          sync={chatClient.syncChat}
+                        />
+                        {pendingCount > 1 &&
+                          requests.length === pendingCount &&
+                          !sending &&
+                          props.sessionId && (
+                            <BatchReview
+                              key={JSON.stringify(requests)}
+                              items={requests}
+                              decide={(selected, approved) => {
+                                if (
+                                  !props.sessionId ||
+                                  !selected.length ||
+                                  hasActiveStream()
+                                )
+                                  return;
+                                const parts = selected.flatMap(
+                                  (approval) =>
+                                    approvalResponseMessage(approval, approved)
+                                      .parts ?? [],
+                                );
+                                void runStream(props.sessionId, [
+                                  { role: "assistant", parts },
+                                ]);
+                              }}
+                            />
+                          )}
+                        {needsApproval && !sending && (
+                          <button
+                            type="button"
+                            className={chatClass(
+                              "studio-chat-review-jump",
+                              chatLayout.reviewJump,
+                            )}
+                            onClick={jumpToApproval}
+                          >
+                            <span>
+                              {pendingCount === 1
+                                ? "1 pending approval"
+                                : `${pendingCount} pending approvals`}
+                            </span>
+                            <strong>
+                              {pendingCount === 1 ? "Review" : "Review next"} ↑
+                            </strong>
+                          </button>
+                        )}
+                        {playbook && (
+                          <StudioPlaybookProgress
+                            key={playbook.runId}
+                            progress={playbook}
+                            busy={
+                              sending ||
+                              uploading ||
+                              archiving ||
+                              deletion.deleting
+                            }
+                            onAction={runAction}
+                          />
+                        )}
+                        {draftStore.hasOtherDrafts(draftKey) ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={
+                              sending || uploading || uploadAttempts.length > 0
+                            }
+                            onClick={() => draftStore.switchDraft(draftKey)}
+                          >
+                            {composerHasContent
+                              ? "Switch draft"
+                              : "Resume draft"}
+                          </Button>
+                        ) : !playbook &&
+                          starters.length > 0 &&
+                          !composerHasContent ? (
+                          <div
+                            data-studio-chat-starters=""
+                            className={chatClass(
+                              "studio-chat-starters",
+                              chatLayout.starters,
+                            )}
+                            aria-label="Ways to start"
+                          >
+                            {starters.map((starter) => (
+                              <button
+                                type="button"
+                                key={starter}
+                                className={chatClass("", chatLayout.starter)}
+                                onClick={() => setDraft(starter)}
+                              >
+                                {starter}
+                              </button>
+                            ))}
+                          </div>
+                        ) : undefined}
+                      </>
+                    }
+                    onJumpToLatest={showJumpToLatest ? jumpToLatest : undefined}
+                    draft={draft}
+                    sending={sending}
+                    uploading={uploading}
+                    uploads={uploads}
+                    uploadAttempts={uploadAttempts}
+                    onRetryUpload={(attempts) => void runUploads(attempts)}
+                    onDismissUpload={dismissAttempt}
+                    onDraft={setDraft}
+                    locked={archiving || deletion.deleting}
+                    onRemoveUpload={(id) =>
+                      setUploads((current) =>
+                        current.filter((upload) => upload.id !== id),
+                      )
+                    }
+                    voiceKey={draftKey}
+                    onFiles={uploadFiles}
+                    onSubmit={submit}
+                    onStop={hasActiveStream() ? stopActiveStream : undefined}
+                  />
+                </section>
+              )}
             </div>
           </main>
         </div>

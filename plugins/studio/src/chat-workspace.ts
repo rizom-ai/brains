@@ -39,6 +39,11 @@ export function studioChatWorkspacePath(
   return `${STUDIO_CHAT_ROUTE_PATH}?${search.toString()}`;
 }
 
+/** A room's address in Chat. */
+export function studioRoomPath(roomId: string): string {
+  return `${STUDIO_CHAT_ROUTE_PATH}?${new URLSearchParams({ room: roomId })}`;
+}
+
 /** Closed host-owned workspace; presence follows the resolved Chat capability. */
 export function listBuiltInStudioChatWorkspaces(
   permissionLevel: UserPermissionLevel,

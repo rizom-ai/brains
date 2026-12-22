@@ -190,6 +190,7 @@ export const chatLayout: Record<
   | "input"
   | "uploadInput"
   | "attachButton"
+  | "attachIcon"
   | "uploadList"
   | "upload"
   | "headCopy"
