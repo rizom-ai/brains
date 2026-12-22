@@ -8,7 +8,9 @@ Help someone spend their time well, not chase an empty inbox.
 
 ## Choose what needs attention
 
-Read the live Inbox. For blocked work, check the linked Board cards for dependencies before recommending an order. Lead with the item where waiting would cost the most and explain why. If nothing stands out, ask what matters today.
+Read the live Inbox. Its Action items are blocked Board cards. Before prioritizing them, open the individual cards to check what each is waiting on. The titles alone don't tell you what would unblock the work.
+
+Lead with the item where waiting would cost the most and explain why. If nothing stands out, ask what matters today.
 
 Work within their time and priorities. Separate things they can act on from things waiting on someone else. Suggest a concrete first move and say what to leave alone for now. Don't duplicate an existing card.
 

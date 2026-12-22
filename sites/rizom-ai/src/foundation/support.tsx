@@ -1,9 +1,24 @@
 /** @jsxImportSource react */
-import type { JSX, ReactNode } from "react";
+import type { JSX } from "react";
 import type { SiteSectionGroup } from "@rizom/site";
 import { defineSection, sectionGroup, z } from "@rizom/site";
-import { Glyph } from "../story/glyph";
+import {
+  ContactPart,
+  contactFormSchema,
+  EmailField,
+  Field,
+  NameField,
+  OrganizationField,
+} from "./contact-part";
 import { inline } from "./inline";
+import {
+  doorSchema,
+  Eyebrow,
+  Part,
+  Picture,
+  pictureSchema,
+  termSchema,
+} from "./parts";
 import { FOUNDATION_STYLESHEET_PATH } from "./styles";
 
 /**
@@ -12,51 +27,6 @@ import { FOUNDATION_STYLESHEET_PATH } from "./styles";
  * holds on the right, down to the pledge form. The signature under it is the
  * reading pages' close.
  */
-
-const doorSchema = z.object({ label: z.string(), href: z.string() });
-const termSchema = z.object({ term: z.string(), text: z.string() });
-const glyphSchema = z.enum(["file", "link", "person", "team", "network"]);
-const pictureSchema = termSchema.extend({ glyph: glyphSchema });
-
-const Eyebrow = ({ children }: { children: string }): JSX.Element => (
-  <p className="sup-eyebrow">{children}</p>
-);
-
-const Picture = ({
-  name,
-}: {
-  name: z.infer<typeof glyphSchema>;
-}): JSX.Element => (
-  <svg className="sup-pic" viewBox="0 0 24 24" aria-hidden="true">
-    <Glyph name={name} />
-  </svg>
-);
-
-/** A part of the page: its heading on the left, what it holds on the right. */
-function Part({
-  label,
-  heading,
-  intro = "",
-  kind,
-  children,
-}: {
-  label: string;
-  heading: string;
-  intro?: string;
-  kind: string;
-  children: ReactNode;
-}): JSX.Element {
-  return (
-    <section className={`sup-sec sup-${kind}`}>
-      <div className="sup-sec__head">
-        <Eyebrow>{label}</Eyebrow>
-        <h2>{heading}</h2>
-        {intro && <p>{inline(intro)}</p>}
-      </div>
-      <div className="sup-sec__body">{children}</div>
-    </section>
-  );
-}
 
 /* ============ the opening, with the ask ============ */
 
@@ -276,7 +246,7 @@ const pledgeSchema = z.object({
   heading: z.string(),
   body: z.array(z.string()).default([]),
   privacy: z.string(),
-  form: z.object({
+  form: contactFormSchema.extend({
     kind: z.string(),
     kinds: z.array(z.string()).min(1),
     name: z.string(),
@@ -284,22 +254,9 @@ const pledgeSchema = z.object({
     email: z.string(),
     message: z.string(),
     placeholder: z.string().default(""),
-    submit: z.string(),
-    topic: z.string(),
-    confirmation: z.string(),
-    error: z.string(),
-    contact: z.string(),
   }),
 });
 
-/**
- * The pledge goes to the brain's contact form at /contact, which takes a
- * name, an email and a message, and only with the token its own page issues.
- * The page's script asks for that token and sends who the visitor writes for
- * and their fund or organization as the first lines of the message. Until
- * the script runs the form stays closed and the link to /contact stands in
- * its place: that form works without script.
- */
 function Pledge({
   label,
   heading,
@@ -307,106 +264,35 @@ function Pledge({
   privacy,
   form,
 }: z.infer<typeof pledgeSchema>): JSX.Element {
-  const contact = `/contact?topic=${encodeURIComponent(form.topic)}`;
   return (
-    <section className="sup-pledge" id="pledge">
-      <div className="sup-pledge__words">
-        <Eyebrow>{label}</Eyebrow>
-        <h2 id="pledge-title">{heading}</h2>
-        {body.map((paragraph) => (
-          <p key={paragraph}>{inline(paragraph)}</p>
-        ))}
-        <p className="sup-pledge__note" id="pledge-privacy">
-          {privacy}
-        </p>
-      </div>
-      <div className="sup-pledge__form">
-        <form
-          id="pledge-form"
-          method="post"
-          action="/contact"
-          aria-labelledby="pledge-title"
-          aria-describedby="pledge-privacy"
-          data-topic={form.topic}
-          hidden
-        >
-          <div className="sup-field">
-            <label htmlFor="pledge-kind">{form.kind}</label>
-            <select id="pledge-kind" name="kind" data-lead={form.kind}>
-              {form.kinds.map((kind) => (
-                <option key={kind}>{kind}</option>
-              ))}
-            </select>
-          </div>
-          <div className="sup-field">
-            <label htmlFor="pledge-name">{form.name}</label>
-            <input
-              id="pledge-name"
-              name="name"
-              type="text"
-              autoComplete="name"
-              maxLength={120}
-              pattern=".*\S.*"
-              required
-            />
-          </div>
-          <div className="sup-field">
-            <label htmlFor="pledge-organization">{form.organization}</label>
-            <input
-              id="pledge-organization"
-              name="organization"
-              type="text"
-              autoComplete="organization"
-              maxLength={200}
-              data-lead={form.organization}
-            />
-          </div>
-          <div className="sup-field">
-            <label htmlFor="pledge-email">{form.email}</label>
-            <input
-              id="pledge-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              maxLength={254}
-              required
-            />
-          </div>
-          <div className="sup-field">
-            <label htmlFor="pledge-message">{form.message}</label>
-            <textarea
-              id="pledge-message"
-              name="message"
-              rows={5}
-              maxLength={3400}
-              placeholder={form.placeholder}
-            />
-          </div>
-          <input
-            className="sup-trap"
-            aria-hidden="true"
-            tabIndex={-1}
-            name="website"
-            autoComplete="off"
-          />
-          <button type="submit" className="sup-button">
-            {form.submit}
-          </button>
-          <p className="sup-pledge__error form__error" role="alert" hidden>
-            {form.error} <a href={contact}>{form.contact}</a>
-          </p>
-        </form>
-        <p className="sup-pledge__notice form__notice" tabIndex={-1} hidden>
-          {form.confirmation}
-        </p>
-        <noscript>
-          <a className="sup-button" href={contact}>
-            {form.contact}
-          </a>
-        </noscript>
-      </div>
-      <script src="/method.js" defer />
-    </section>
+    <ContactPart
+      id="pledge"
+      label={label}
+      heading={heading}
+      body={body}
+      privacy={privacy}
+      form={form}
+    >
+      <Field id="pledge-kind" label={form.kind}>
+        <select id="pledge-kind" name="kind" data-lead={form.kind}>
+          {form.kinds.map((kind) => (
+            <option key={kind}>{kind}</option>
+          ))}
+        </select>
+      </Field>
+      <NameField id="pledge-name" label={form.name} />
+      <OrganizationField id="pledge-organization" label={form.organization} />
+      <EmailField id="pledge-email" label={form.email} />
+      <Field id="pledge-message" label={form.message}>
+        <textarea
+          id="pledge-message"
+          name="message"
+          rows={5}
+          maxLength={3400}
+          placeholder={form.placeholder}
+        />
+      </Field>
+    </ContactPart>
   );
 }
 

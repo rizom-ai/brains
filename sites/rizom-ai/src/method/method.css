@@ -1,4 +1,4 @@
-/* The site supplies the bar, theme and page width. Scope these plates to /method, /hubs and /challenge. */
+/* The site supplies the bar, theme and page width. Scope these plates to /method and /hubs. */
 .method-page {
   --chalk: var(--color-text-on-dark);
   --carbon: var(--color-bg-dark);
@@ -800,41 +800,6 @@
     animation: hub-grow 700ms ease-out both;
   }
 
-  /* /challenge: one form beside its introduction. */
-  &.challenge-page h1 {
-    font-size: clamp(2.4rem, 5vw, 3.6rem);
-    line-height: 1.02;
-    letter-spacing: -0.023em;
-    margin: 0 0 1.2rem;
-  }
-  &.challenge-page .form__field {
-    display: grid;
-    gap: 0.4rem;
-    margin-bottom: 1.1rem;
-  }
-  &.challenge-page .form__field label {
-    font: 500 0.8rem var(--mono);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  &.challenge-page .form__field :is(input, textarea) {
-    width: 100%;
-    min-height: 44px;
-    font: inherit;
-    color: inherit;
-    background: transparent;
-    border: 1px solid var(--rule);
-    border-radius: 3px;
-    padding: 0.6rem 0.8rem;
-  }
-  &.challenge-page .form__field :is(input, textarea):focus {
-    border-color: var(--accent);
-  }
-  &.challenge-page .form__notice {
-    border-left: 2px solid var(--vermilion);
-    padding-left: 1.25rem;
-  }
   .note {
     padding-top: 1.5rem;
     margin-top: 1.5rem;
