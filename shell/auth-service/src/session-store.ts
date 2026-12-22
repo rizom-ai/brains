@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getCookie, hostCookieName } from "./host-cookies";
-import { isSecureRequest } from "./issuer";
+import { isSecureRequest } from "./secure-request";
 import { hashToken } from "./token-hash";
 import {
   and,

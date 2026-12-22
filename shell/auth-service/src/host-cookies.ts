@@ -1,4 +1,4 @@
-import { isSecureRequest } from "./issuer";
+import { isSecureRequest } from "./secure-request";
 
 /** What the cookies were called before the prefix, and the path each was set for. */
 const OLD_COOKIES = [

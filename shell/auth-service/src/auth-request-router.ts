@@ -26,7 +26,7 @@ import {
   withCors,
 } from "./http-responses";
 import { clearOldCookies } from "./host-cookies";
-import { isSecureRequest } from "./issuer";
+import { isSecureRequest } from "./secure-request";
 import { renderBrainSignInFailurePage, renderLoginPage } from "./pages";
 import { PREVIEW_LOGIN_PATH, type PreviewLogin } from "./preview-login";
 import { AuthRouteTable, type AuthRoute } from "./route-table";

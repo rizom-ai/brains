@@ -5,7 +5,7 @@ import { isBrainBotUserId } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type { ClientMetadataFetch } from "./client-metadata-document";
 import { safeRelativeReturnTo } from "./http-responses";
-import { isSecureRequest } from "./issuer";
+import { isSecureRequest } from "./secure-request";
 import { MATRIX_USER_ID_CLAIM } from "./openid-claims";
 import {
   checkPublicHttpsUrl,
