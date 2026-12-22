@@ -276,6 +276,99 @@ describe("Studio sharing with real auth and entity databases", () => {
       records: [],
     });
   });
+  it("shares with a group and follows who is in it", async () => {
+    const adminId = (await auth.listUsers()).find(
+      (user) => user.role === "admin",
+    )?.userId;
+    if (!adminId) throw new Error("Missing Admin");
+    const member = (
+      action: "add-member" | "remove-member",
+      groupId: string,
+      id: string,
+    ): Promise<unknown> =>
+      auth.peopleGroups.apply(adminId, { action, groupId, personId: id });
+    const board = await auth.peopleGroups.apply(adminId, {
+      action: "create",
+      name: "Board",
+    });
+    await member("add-member", board.id, guestId);
+    const groupPanel = panel.extend({
+      additional: z.boolean(),
+      groups: z.array(z.unknown()),
+      groupReaders: z.array(z.unknown()),
+    });
+    const prepared = groupPanel.parse(
+      await (
+        await api("record-sharing", admin, { action: "prepare", ...target })
+      ).json(),
+    );
+    expect(prepared.groups).toEqual([
+      { groupId: board.id, name: "Board", members: ["Guest"] },
+    ]);
+    const send = (body: object): Promise<Response> =>
+      api("record-sharing", admin, {
+        ...target,
+        confirmation: prepared.confirmation,
+        operationId: randomUUID(),
+        ...body,
+      });
+    expect(
+      (await send({ action: "grant-group", groupId: "missing" })).status,
+    ).toBe(409);
+    const shared = groupPanel
+      .extend({ changedGrantId: z.string() })
+      .parse(
+        await (await send({ action: "grant-group", groupId: board.id })).json(),
+      );
+    expect(shared).toMatchObject({
+      additional: true,
+      groups: [],
+      groupReaders: [
+        { grantId: shared.changedGrantId, name: "Board", members: ["Guest"] },
+      ],
+    });
+    const received = async (cookie: string): Promise<unknown> =>
+      (await (await api("shared-records", cookie)).json()).records;
+    // A member's own handle on the group's grant, one per stay in the group.
+    const record = [
+      {
+        grantId: expect.stringContaining(`${shared.changedGrantId}.`),
+        entityType: "note",
+      },
+    ];
+    expect(await received(guest)).toMatchObject(record);
+    const [guestGrant] = z
+      .array(z.object({ grantId: z.string() }))
+      .parse(await received(guest))
+      .map(({ grantId }) => grantId);
+    if (!guestGrant) throw new Error("Missing the guest's grant");
+    const opened = async (cookie: string): Promise<number> =>
+      (await api(`shared-records?grant=${guestGrant}`, cookie)).status;
+    expect(await opened(guest)).toBe(200);
+    expect(await opened(alice)).toBe(404);
+    expect(await received(alice)).toEqual([]);
+
+    // Alice joins after the share and reads what Board already had.
+    await member("add-member", board.id, personId);
+    expect(await received(alice)).toMatchObject(record);
+    await member("remove-member", board.id, guestId);
+    expect(await received(guest)).toEqual([]);
+    expect(await opened(guest)).toBe(404);
+    // Rejoining is a new stay: the earlier handle stays dead.
+    await member("add-member", board.id, guestId);
+    expect(await received(guest)).toMatchObject(record);
+    expect(await opened(guest)).toBe(404);
+
+    const ended = await send({
+      action: "revoke",
+      grantId: shared.changedGrantId,
+    });
+    expect(groupPanel.parse(await ended.json())).toMatchObject({
+      additional: false,
+      groupReaders: [],
+    });
+    expect(await received(alice)).toEqual([]);
+  });
   it("shares any content type by default and never an excluded or system one", async () => {
     const pilot = { entityType: "refined-note", id: "pilot" };
     await service.createEntity({

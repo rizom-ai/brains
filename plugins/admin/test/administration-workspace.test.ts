@@ -173,6 +173,7 @@ describe("Admin-owned Studio Administration workspace", () => {
             defaultTab: "audit",
             tabs: [
               { id: "people", label: "People" },
+              { id: "groups", label: "Groups" },
               { id: "invitations", label: "Invitations" },
               { id: "audit", label: "Access activity" },
             ],
@@ -181,7 +182,7 @@ describe("Admin-owned Studio Administration workspace", () => {
       },
     });
     expect(audit).not.toHaveProperty("view.status");
-    expect(tabIds(audit)).toEqual(["people", "invitations", "audit"]);
+    expect(tabIds(audit)).toEqual(["people", "groups", "invitations", "audit"]);
     expect(rosterLoads).toBe(0);
 
     const people = await workspace.dataProvider(actor, { tab: "people" });

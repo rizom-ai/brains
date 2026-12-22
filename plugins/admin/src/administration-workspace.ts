@@ -24,6 +24,11 @@ import {
   selectPeerTabSections,
   type PeerHandlers,
 } from "./peer-tab-provider";
+import {
+  createGroupHandlers,
+  createGroupsTabSource,
+  type GroupHandlers,
+} from "./groups-tab";
 import { composePeopleTabSections, createPeopleTabSource } from "./people-tab";
 import { createPeopleHandlers, type PeopleHandlers } from "./people-workspace";
 import {
@@ -33,7 +38,7 @@ import {
 import { definedFields } from "@brains/utils/strip-undefined";
 
 const administrationQuerySchema = z.strictObject({
-  tab: z.enum(["people", "invitations", "audit"]).default("people"),
+  tab: z.enum(["people", "groups", "invitations", "audit"]).default("people"),
   selected: z.string().trim().min(1).max(200).optional(),
   state: z.enum(["pending", "history"]).optional(),
   offset: z
@@ -199,6 +204,7 @@ function administrationAttentionItems(counts: {
 /** What Administration and the agent's admin tools run, one place for both. */
 export interface AdminHandlers {
   readonly people: PeopleHandlers;
+  readonly groups: GroupHandlers;
   readonly invitations: InvitationHandlers;
   readonly peers: PeerHandlers;
 }
@@ -208,6 +214,7 @@ export function createAdminHandlers(
 ): AdminHandlers {
   return {
     people: createPeopleHandlers(runtime),
+    groups: createGroupHandlers(runtime),
     invitations: createInvitationHandlers(runtime),
     peers: createPeerHandlers(runtime),
   };
@@ -219,6 +226,7 @@ export async function registerAdministrationWorkspace(
 ): Promise<string | undefined> {
   if (!runtime.studio.isAvailable()) return undefined;
   const peopleSource = createPeopleTabSource(runtime, handlers.people);
+  const groupsSource = createGroupsTabSource(runtime, handlers.groups);
   const invitationsSource = createInvitationsTabSource(
     runtime,
     handlers.invitations,
@@ -227,11 +235,13 @@ export async function registerAdministrationWorkspace(
   const auditSource = createAuditTabSource(runtime);
   const routes = actionRoutes([
     peopleSource,
+    groupsSource,
     invitationsSource,
     peerSource,
     auditSource,
   ]);
   const people = peopleSource.registration;
+  const groups = groupsSource.registration;
   const invitations = invitationsSource.registration;
   const peers = peerSource.registration;
   const audit = auditSource.registration;
@@ -241,6 +251,7 @@ export async function registerAdministrationWorkspace(
     label: "Administration",
     keywords: [
       "People and access settings",
+      "Groups",
       "Invitations",
       "Access activity",
       "Members",
@@ -272,6 +283,7 @@ export async function registerAdministrationWorkspace(
       const query = administrationQuerySchema.parse(rawQuery ?? {});
       let primaryAction: RuntimeOperatorActionControl | undefined;
       let peopleBlocks = inactiveBlocks("People");
+      let groupBlocks = inactiveBlocks("Groups");
       let invitationBlocks = inactiveBlocks("Invitations");
       let auditBlocks = inactiveBlocks("Audit");
 
@@ -310,6 +322,14 @@ export async function registerAdministrationWorkspace(
           peerSections.people,
         );
         peopleBlocks = [...peopleSections.blocks];
+      } else if (query.tab === "groups") {
+        const groupData = await loadChild(
+          groups,
+          actor,
+          { ...(query.selected ? { selected: query.selected } : {}) },
+          signal,
+        );
+        groupBlocks = tabBlocks(groupData.view.blocks, "Groups");
       } else if (query.tab === "invitations") {
         const [invitationData, peerData] = await Promise.all([
           loadChild(
@@ -376,6 +396,7 @@ export async function registerAdministrationWorkspace(
               queryKey: "tab",
               tabs: [
                 { id: "people", label: "People", blocks: peopleBlocks },
+                { id: "groups", label: "Groups", blocks: groupBlocks },
                 {
                   id: "invitations",
                   label: "Invitations",

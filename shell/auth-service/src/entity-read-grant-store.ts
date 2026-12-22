@@ -2,6 +2,7 @@ import {
   entityReadGrantOperationSchema,
   entitySharingTargetSchema,
   type EntityReadGrantOperation as Operation,
+  type EntityReadGrantReader as Reader,
   type EntitySharingTarget as Target,
 } from "@brains/contracts";
 import { digestJson, sha256Hex } from "@brains/utils/hash";
@@ -10,12 +11,13 @@ import { and, eq, type SQL } from "drizzle-orm";
 import { AuthAuditStore } from "./audit-store";
 import type { AuthRuntimeDB } from "./runtime-db";
 import {
+  authPeopleGroupMembers,
+  authPeopleGroups,
   authUsers,
   entityGrantReceipts,
+  entityGroupReadGrants,
   entityReadGrants,
 } from "./runtime-schema";
-
-type Grant = typeof entityReadGrants.$inferSelect;
 
 interface Outcome {
   grantId: string;
@@ -28,6 +30,24 @@ function matchingTarget(target: Target): SQL | undefined {
     eq(entityReadGrants.entityType, target.entityType),
     eq(entityReadGrants.entityId, target.entityId),
     eq(entityReadGrants.sharingKey, target.sharingKey),
+  );
+}
+
+function matchingGroupTarget(target: Target): SQL | undefined {
+  return and(
+    eq(entityGroupReadGrants.entityType, target.entityType),
+    eq(entityGroupReadGrants.entityId, target.entityId),
+    eq(entityGroupReadGrants.sharingKey, target.sharingKey),
+  );
+}
+
+/** A role that reads the record anyway adds no one to its audience. */
+function addsReader(
+  role: (typeof authUsers.$inferSelect)["role"],
+  visibility: "shared" | "restricted",
+): boolean {
+  return (
+    role === "public" || (role === "trusted" && visibility === "restricted")
   );
 }
 
@@ -60,7 +80,7 @@ export class EntityReadGrantStore {
   }
 
   async forPerson(personId: string): Promise<(Target & { grantId: string })[]> {
-    return this.db
+    const own = await this.db
       .select({
         grantId: entityReadGrants.id,
         entityType: entityReadGrants.entityType,
@@ -75,45 +95,111 @@ export class EntityReadGrantStore {
           eq(authUsers.status, "active"),
         ),
       );
+    // Membership is read now, never copied: joining or leaving a group
+    // changes what its records reach from the next read on.
+    const memberships = await this.db
+      .select({
+        grantId: entityGroupReadGrants.id,
+        membershipId: authPeopleGroupMembers.id,
+        entityType: entityGroupReadGrants.entityType,
+        entityId: entityGroupReadGrants.entityId,
+        sharingKey: entityGroupReadGrants.sharingKey,
+      })
+      .from(entityGroupReadGrants)
+      .innerJoin(
+        authPeopleGroupMembers,
+        eq(authPeopleGroupMembers.groupId, entityGroupReadGrants.groupId),
+      )
+      .innerJoin(
+        authUsers,
+        eq(authUsers.personId, authPeopleGroupMembers.personId),
+      )
+      .where(
+        and(
+          eq(authPeopleGroupMembers.personId, personId),
+          eq(authUsers.status, "active"),
+        ),
+      )
+      .orderBy(entityGroupReadGrants.id);
+    // What a member holds is named by this stay in the group. Rejoining is a
+    // new ID, so nothing derived under the earlier one comes back with it.
+    const viaGroups = memberships.map(
+      ({ grantId, membershipId, ...record }) => ({
+        ...record,
+        grantId: `${grantId}.${membershipId}`,
+      }),
+    );
+    // One entry per record: the person's own grant, else their first group's.
+    const byRecord = new Map<string, Target & { grantId: string }>();
+    for (const grant of [...own, ...viaGroups]) {
+      const record = JSON.stringify([
+        grant.entityType,
+        grant.entityId,
+        grant.sharingKey,
+      ]);
+      if (!byRecord.has(record)) byRecord.set(record, grant);
+    }
+    return [...byRecord.values()];
   }
 
   async audience(
     input: Target,
     visibility: "shared" | "restricted",
   ): Promise<string | null> {
+    const target = entitySharingTargetSchema.parse(input);
     const grants = await this.db
       .select({ id: entityReadGrants.id, role: authUsers.role })
       .from(entityReadGrants)
       .innerJoin(authUsers, eq(authUsers.personId, entityReadGrants.personId))
-      .where(
-        and(
-          matchingTarget(entitySharingTargetSchema.parse(input)),
-          eq(authUsers.status, "active"),
-        ),
-      )
+      .where(and(matchingTarget(target), eq(authUsers.status, "active")))
       .orderBy(entityReadGrants.id);
-    const extra = grants.filter(
-      ({ role }) =>
-        role === "public" ||
-        (role === "trusted" && visibility === "restricted"),
-    );
-    return extra.length ? digestJson(extra.map(({ id }) => id)) : null;
+    const members = await this.db
+      .select({
+        id: entityGroupReadGrants.id,
+        personId: authPeopleGroupMembers.personId,
+        role: authUsers.role,
+      })
+      .from(entityGroupReadGrants)
+      .innerJoin(
+        authPeopleGroupMembers,
+        eq(authPeopleGroupMembers.groupId, entityGroupReadGrants.groupId),
+      )
+      .innerJoin(
+        authUsers,
+        eq(authUsers.personId, authPeopleGroupMembers.personId),
+      )
+      .where(and(matchingGroupTarget(target), eq(authUsers.status, "active")))
+      .orderBy(entityGroupReadGrants.id, authPeopleGroupMembers.personId);
+    const extra = grants
+      .filter(({ role }) => addsReader(role, visibility))
+      .map(({ id }) => id);
+    // A group's audience is its members: a new one asks the editor again.
+    const viaGroups = members
+      .filter(({ role }) => addsReader(role, visibility))
+      .map(({ id, personId }) => [id, personId]);
+    if (!viaGroups.length) return extra.length ? digestJson(extra) : null;
+    return digestJson([extra, viaGroups]);
   }
 
-  async readers(
-    actorUserId: string,
-    input: Target,
-  ): Promise<Pick<Grant, "id" | "personId">[]> {
+  async readers(actorUserId: string, input: Target): Promise<Reader[]> {
     const target = entitySharingTargetSchema.parse(input);
     return this.db.transaction(async (tx) => {
       await requireAdmin(tx, actorUserId);
-      return tx
+      const people = await tx
         .select({
           id: entityReadGrants.id,
           personId: entityReadGrants.personId,
         })
         .from(entityReadGrants)
         .where(matchingTarget(target));
+      const groups = await tx
+        .select({
+          id: entityGroupReadGrants.id,
+          groupId: entityGroupReadGrants.groupId,
+        })
+        .from(entityGroupReadGrants)
+        .where(matchingGroupTarget(target));
+      return [...people, ...groups];
     });
   }
 
@@ -144,7 +230,38 @@ export class EntityReadGrantStore {
       const now = Date.now();
       let grantId: string;
       let changed: boolean;
-      if (operation.action === "grant") {
+      let groupId: string | undefined;
+      if (operation.action === "grant-group") {
+        const { entityType, entityId, sharingKey } = operation;
+        groupId = operation.groupId;
+        const [group] = await tx
+          .select({ id: authPeopleGroups.id })
+          .from(authPeopleGroups)
+          .where(eq(authPeopleGroups.id, groupId));
+        if (!group) throw new Error("Group not found");
+        const [existing] = await tx
+          .select({ id: entityGroupReadGrants.id })
+          .from(entityGroupReadGrants)
+          .where(
+            and(
+              eq(entityGroupReadGrants.groupId, groupId),
+              matchingGroupTarget(operation),
+            ),
+          );
+        grantId = existing?.id ?? createPrefixedId("ergg");
+        changed = !existing;
+        if (changed) {
+          await tx.insert(entityGroupReadGrants).values({
+            id: grantId,
+            groupId,
+            entityType,
+            entityId,
+            sharingKey,
+            grantedBy: actorUserId,
+            createdAt: now,
+          });
+        }
+      } else if (operation.action === "grant") {
         const { personId, entityType, entityId, sharingKey } = operation;
         const [recipient] = await tx
           .select({ status: authUsers.status })
@@ -183,7 +300,20 @@ export class EntityReadGrantStore {
             and(eq(entityReadGrants.id, grantId), matchingTarget(operation)),
           )
           .returning({ id: entityReadGrants.id });
-        changed = deleted.length > 0;
+        // A grant ID names one person's grant or one group's, never both.
+        const [ended] = deleted.length
+          ? []
+          : await tx
+              .delete(entityGroupReadGrants)
+              .where(
+                and(
+                  eq(entityGroupReadGrants.id, grantId),
+                  matchingGroupTarget(operation),
+                ),
+              )
+              .returning({ groupId: entityGroupReadGrants.groupId });
+        groupId = ended?.groupId;
+        changed = deleted.length > 0 || ended !== undefined;
       }
       await tx
         .insert(entityGrantReceipts)
@@ -192,11 +322,12 @@ export class EntityReadGrantStore {
         await new AuthAuditStore(tx).append({
           actorUserId,
           action:
-            action === "grant"
-              ? "auth.entity_read.granted"
-              : "auth.entity_read.revoked",
+            action === "revoke"
+              ? "auth.entity_read.revoked"
+              : "auth.entity_read.granted",
           targetType: "entity_read_grant",
           targetId: grantId,
+          ...(groupId && { metadata: { groupId } }),
         });
       }
       return { grantId, changed, replayed: false };

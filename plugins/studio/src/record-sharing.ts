@@ -45,6 +45,10 @@ const requestSchema: z.ZodType<RecordSharingRequest> = z.discriminatedUnion(
       personId: z.string().min(1),
     }),
     confirmed.extend({
+      action: z.literal("grant-group"),
+      groupId: z.string().min(1),
+    }),
+    confirmed.extend({
       action: z.literal("revoke"),
       grantId: z.string().min(1),
     }),
@@ -148,7 +152,7 @@ export async function manageRecordSharing(
     } satisfies RecordSharingPanel);
   };
   try {
-    return input.data.action === "grant"
+    return input.data.action === "grant" || input.data.action === "grant-group"
       ? await withSharingWrite(context, input.data, manage)
       : await manage();
   } catch {

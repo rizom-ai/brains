@@ -87,6 +87,8 @@ it("confirms a named reader and reuses the operation ID after a lost reply", asy
           visibility: "restricted",
           readers: [],
           candidates: [{ personId: "aid", name: "Alice", role: "public" }],
+          groups: [],
+          groupReaders: [],
         });
       if (attempts.length === 2) throw new Error("Connection lost");
       return Response.json({
@@ -97,6 +99,8 @@ it("confirms a named reader and reuses the operation ID after a lost reply", asy
         candidates: [],
         changedGrantId: "new",
         readers: [{ grantId: "new", name: "Alice", role: "public" }],
+        groups: [],
+        groupReaders: [],
       });
     },
   });
@@ -129,7 +133,7 @@ it("confirms a named reader and reuses the operation ID after a lost reply", asy
   );
   if (!picker) throw new Error("Missing account picker");
   await act(async () => {
-    picker.value = "aid";
+    picker.value = "person:aid";
     picker.dispatchEvent(new Event("change", { bubbles: true }));
   });
   await act(async () => buttonNamed("Share · Can read").click());
@@ -148,6 +152,97 @@ it("confirms a named reader and reuses the operation ID after a lost reply", asy
   expect(
     document.querySelector('[aria-label="Remove access for Alice"]'),
   ).not.toBeNull();
+});
+
+it("shares with a group, naming who is in it now and who joins later", async () => {
+  const sent: string[] = [];
+  const base = {
+    confirmation: "k".repeat(64),
+    label: "Note",
+    file: false,
+    title: "Budget",
+    visibility: "restricted",
+    candidates: [],
+    readers: [],
+  };
+  const board = { name: "Board", members: ["Anna", "Ben"] };
+  const entity = {
+    id: "id",
+    entityType: "note",
+    body: "Draft",
+    contentHash: "hash",
+    created: "",
+    updated: "",
+    frontmatter: { visibility: "restricted" },
+  };
+  const api = new StudioApi({
+    basePath: "/tools/studio",
+    fetch: async (_input, init): Promise<Response> => {
+      sent.push(String(init?.body));
+      if (sent.length === 1)
+        return Response.json({
+          ...base,
+          additional: false,
+          groups: [{ groupId: "gid", ...board }],
+          groupReaders: [],
+        });
+      if (sent.length === 2)
+        return Response.json({
+          ...base,
+          additional: true,
+          changedGrantId: "gg",
+          notified: true,
+          groups: [],
+          groupReaders: [{ grantId: "gg", ...board }],
+        });
+      return Response.json({
+        ...base,
+        additional: false,
+        groups: [{ groupId: "gid", ...board }],
+        groupReaders: [],
+      });
+    },
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <RecordSharing
+          entity={entity}
+          dirty={false}
+          onChange={() => undefined}
+        />
+      </StudioApiProvider>,
+    ),
+  );
+  await act(async () => buttonNamed("Share").click());
+  const picker = document.querySelector<HTMLSelectElement>(
+    'select[aria-label="Reader"]',
+  );
+  if (!picker) throw new Error("Missing reader picker");
+  expect(picker.textContent).toContain("Board · 2 members");
+  await act(async () => {
+    picker.value = "group:gid";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(document.body.textContent).toContain(
+    "In Board now: Anna, Ben. Anyone added to Board later can read this too.",
+  );
+  await act(async () => buttonNamed("Share · Can read").click());
+  expect(sent[1]).toContain('"action":"grant-group"');
+  expect(sent[1]).toContain('"groupId":"gid"');
+  expect(document.body.textContent).toContain(
+    "Shared with Board. Members with a verified channel were sent a private notice.",
+  );
+  expect(document.body.textContent).toContain("Group · Can read · Anna, Ben");
+  const remove = document.querySelector<HTMLButtonElement>(
+    '[aria-label="Remove access for Board"]',
+  );
+  if (!remove) throw new Error("Missing group removal");
+  await act(async () => remove.click());
+  expect(sent[2]).toContain('"grantId":"gg"');
+  expect(document.body.textContent).toContain(
+    "Board no longer reads this. Individual access and access by role are unchanged.",
+  );
 });
 
 it("reads just the requested shared note formatted but inert, and drops it when the session changes", async () => {

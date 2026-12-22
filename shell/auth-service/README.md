@@ -78,7 +78,9 @@ Exact grants from `brain.yaml` are first-start bootstrap and explicit recovery i
 
 Ordinary invitations can create Public readers. Peer invitations still require Trusted or Admin. Activation verifies the delivery identity but grants no record access. A separate active Admin action grants read access to an active person and one entity instance. Grants, retry receipts and content-free audit events are private to `auth.db`. Studio rechecks the current instance in the entity store; ordinary role-scoped reads never consult these grants.
 
-Only the transaction that creates a grant triggers a private notice after commit. Delivery rechecks the account, grant, instance and verified destination and uses the grant ID for deduplication. There is no default recipient, automatic resend or rollback on delivery failure. See [Studio sharing](../../plugins/studio/README.md#share-a-note-file-or-reference-page).
+A grant can also name a people group instead of a person. Groups, their members and group grants are private to `auth.db` as well. Membership is read at each access, never copied into grants: a person reads a group's records while they are an active member, from the moment they are added until they are removed or the group is deleted. A person named directly and through a group has one grant per record, their own first. What a member holds through a group is identified per stay in the group, so leaving and rejoining never revives private chat answers from the earlier stay.
+
+Only the transaction that creates a grant triggers a private notice after commit. A group grant notifies each current member once; adding a member later sends no notice. Delivery rechecks the account, grant, instance and verified destination and uses the grant ID for deduplication. There is no default recipient, automatic resend or rollback on delivery failure. See [Studio sharing](../../plugins/studio/README.md#share-a-note-file-or-reference-page).
 
 ## Channel identities
 

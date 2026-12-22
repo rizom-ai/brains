@@ -162,11 +162,15 @@ export function createPeopleHandlers(
   return {
     read: async (caller, normalized): Promise<PeopleData> => {
       const authService = auth();
-      const [configuredAnchor, users, channels] = await Promise.all([
+      const [configuredAnchor, users, channels, groups] = await Promise.all([
         loadBrainAnchor(authService),
         authService.listAdminUsers(),
         authService.listInvitationChannels(),
+        authService.peopleGroups.list(),
       ]);
+      const userIds = new Map(
+        users.map((user) => [user.personId, user.userId]),
+      );
       const people = users.filter((user) => user.status !== "invited");
       const fallbackAnchor =
         people.find((user) => user.isAnchor) ??
@@ -230,6 +234,13 @@ export function createPeopleHandlers(
             },
           ];
         }),
+        groups: groups.map((group) => ({
+          groupId: group.id,
+          name: group.name,
+          memberUserIds: group.memberPersonIds.flatMap(
+            (personId) => userIds.get(personId) ?? [],
+          ),
+        })),
         activeCount: active.length,
         activeAdminCount: active.filter((user) => user.role === "admin").length,
         suspendedCount: people.length - active.length,
