@@ -814,6 +814,57 @@ describe("WebChatPlugin", () => {
     expect(await response.text()).toBe("Source context is unavailable");
   });
 
+  it("syncs drafts and restores canvases through the HTTPS proxy without accepting foreign origins", async () => {
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation("web-a", "web-chat", {
+            personId: trustedPrincipal().personId,
+          }),
+        ],
+        messagesByConversation: { "web-a": [] },
+      }),
+    );
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/continuity", "POST");
+    if (!route) throw new Error("No continuity route");
+    const sync = async (
+      body: object,
+      origin = "https://studio.example",
+    ): Promise<Response> =>
+      route.handler(
+        new Request("http://brain:8080/api/chat/continuity", {
+          method: "POST",
+          headers: {
+            cookie: "session=test",
+            origin,
+            "x-forwarded-proto": "https",
+            "x-forwarded-host": "studio.example",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            expectedUserId: trustedPrincipal().userId,
+            session: "web-a",
+            ...body,
+          }),
+        }),
+      );
+    expect((await sync({}, "https://other.example")).status).toBe(403);
+    expect((await sync({ canvas: null }, "http://brain:8080")).status).toBe(
+      403,
+    );
+    const draft = await sync({
+      draft: { text: "Private draft", revision: "" },
+    });
+    const canvas = await sync({ canvas: null });
+    expect([draft.status, canvas.status]).toEqual([200, 200]);
+    expect(await (await sync({})).json()).toMatchObject({
+      draft: { text: "Private draft" },
+    });
+    expect(await canvas.json()).toMatchObject({ value: null, conflict: false });
+  });
+
   it("shares reading position, pins and draft text without overwriting another device's changes", async () => {
     const plugin = trustedAuthPlugin();
     await harness.installPlugin(plugin);

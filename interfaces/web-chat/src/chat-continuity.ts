@@ -8,9 +8,10 @@ import {
   chatContinuitySchema,
   chatContinuityRequestSchema,
 } from "@brains/contracts/chat";
-import type {
-  ClassRuntimeState,
-  ClassRuntimeStateStore,
+import {
+  requireSameOriginJson,
+  type ClassRuntimeState,
+  type ClassRuntimeStateStore,
 } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import { sha256Hex } from "@brains/utils/hash";
@@ -101,12 +102,16 @@ export async function syncChatState(
   userId: string,
   access: CanvasAccess,
 ): Promise<Response> {
-  const origin = request.headers.get("origin");
-  if (
-    (origin && origin !== new URL(request.url).origin) ||
+  // HTTPS terminates at the proxy. Use the same public origin as the route
+  // guard, not the internal HTTP hop, including for clients without cookies.
+  if (request.headers.has("origin") || request.headers.has("cookie")) {
+    const denied = requireSameOriginJson(request);
+    if (denied) return denied;
+  } else if (
     !request.headers.get("content-type")?.startsWith("application/json")
-  )
+  ) {
     return new Response("Forbidden", { status: 403 });
+  }
   const body: unknown = await request.json().catch(() => null);
   const canvas = chatCanvasRequestSchema.safeParse(body);
   if (canvas.success) return syncCanvas(canvas.data, runtime, userId, access);
