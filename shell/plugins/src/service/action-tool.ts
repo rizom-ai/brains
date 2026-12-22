@@ -214,9 +214,11 @@ export function actionPreview(
       : `${count}, each as listed?`;
   return {
     summary: message ? `${ask} ${message}` : ask,
-    completionSummary: described
-      ? `${count} acted on.`
-      : `${action} · ${count}.`,
+    completionSummary: !described
+      ? `${action} · ${count}.`
+      : items.length === 1 && only
+        ? actionSummaryLine(only).replace(/[?？]+$/u, "")
+        : `${count} acted on.`,
     preview: items
       .map(
         (item, index) =>

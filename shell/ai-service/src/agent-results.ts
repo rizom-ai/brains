@@ -447,6 +447,10 @@ export function extractToolResults(
   };
 }
 
+const startedRunSchema = z.object({
+  activeRun: z.object({ id: z.string().min(1), status: z.literal("active") }),
+});
+
 /**
  * The tools a turn called, in call order, each by name and whether it
  * answered; a refused or failed call keeps its public error code. Arguments
@@ -458,6 +462,14 @@ export function buildTurnToolCalls(
   return toolResults.slice(0, 50).map((result) => ({
     toolName: result.toolName,
     ok: result.error === undefined,
-    ...definedFields({ code: result.error?.code }),
+    ...definedFields({
+      code: result.error?.code,
+      startedRunId:
+        result.toolName === "playbook_manage" &&
+        !result.error &&
+        result.args?.["action"] === "start"
+          ? startedRunSchema.safeParse(result.data).data?.activeRun.id
+          : undefined,
+    }),
   }));
 }

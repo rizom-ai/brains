@@ -107,6 +107,7 @@ export const cardSchema: z.ZodObject<{
 
 export const openCardSchema: z.ZodObject<{
   id: z.ZodString;
+  revision: z.ZodString;
   title: z.ZodString;
   text: z.ZodOptional<z.ZodString>;
   status: typeof actionItemStatusSchema;
@@ -124,6 +125,7 @@ export const openCardSchema: z.ZodObject<{
   >;
 }> = z.object({
   id: z.string(),
+  revision: z.string(),
   title: z.string(),
   /** The card's own words, when they say more than its title. */
   text: z.string().optional(),
@@ -224,6 +226,35 @@ export const boardDrop: BoardStep<"drop"> = defineAction({
   output: moveResultSchema,
 });
 
+export const updateInput: z.ZodObject<{
+  id: z.ZodString;
+  revision: z.ZodString;
+  assigneeId: z.ZodOptional<z.ZodString>;
+  dueDate: z.ZodOptional<z.ZodISODate>;
+}> = z.object({
+  id: z.string().min(1),
+  revision: z
+    .string()
+    .min(1)
+    .describe("Copy open.revision from the card details."),
+  assigneeId: z.string().trim().min(1).max(200).optional(),
+  dueDate: z.iso.date().optional(),
+});
+
+export const boardUpdate: ActionDefinition<
+  "update",
+  typeof updateInput,
+  typeof moveResultSchema
+> = defineAction({
+  name: "update",
+  description:
+    "Change an existing card's dueDate (YYYY-MM-DD), replace its owner (assigneeId from members; for me use `you`), or both together. Open the card first for id and revision. To change only the date, omit assigneeId: the existing owner stays, even if not listed in members. If asked to assign to me but `you` is absent, or a requested owner is missing, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
+  permission: "trusted",
+  confirmation: { kind: "prepared" },
+  input: updateInput,
+  output: moveResultSchema,
+});
+
 export const noteInput: z.ZodObject<{ id: z.ZodString; text: z.ZodString }> =
   z.object({
     id: z.string().describe("The card's id."),
@@ -235,7 +266,8 @@ export const boardNote: ActionDefinition<
   typeof moveResultSchema
 > = defineAction({
   name: "note",
-  description: "Add a note to a card, under the caller's name.",
+  description:
+    "Add a note to a card under the caller's name. A note never changes a deadline or assignment; use update for that.",
   permission: "trusted",
   input: noteInput,
   output: moveResultSchema,
@@ -346,7 +378,7 @@ export const boardRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "Read the Board: the team's action items (cards) in To do, Doing, Blocked and Done, each with its id, status, assignees and due date; the members a card can be assigned to; and `you`, the caller's own member id. Use the listed id and status directly to move a card or add a note. Pass `card` only to read its text and existing notes.",
+    "Read the Board: the team's action items (cards) in To do, Doing, Blocked and Done, each with its id, status, assignees and due date; the members a card can be assigned to; and `you`, the caller's own member id. Use the listed id and status directly to move a card or add a note. Copy the exact id (not a title) into `card` to read its text, notes and open.revision. If `open` is missing you have not read the details: retry with the matching cards[].id. Before prioritizing blocked work, open each blocked card so dependencies aren't guessed from titles.",
   permission: "trusted",
   input: readInput,
   output: readOutput,
