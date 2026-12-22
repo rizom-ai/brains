@@ -9,5 +9,5 @@ packages:
 bundles: [core]
 docs: [docs/directory-sync-git]
 maturity: Production
-checkedAt: 0.2.0-alpha.1137
+checkedAt: 0.2.0-alpha.1148 # Stopping a startup batch observer leaves the import for the next boot.
 ---

@@ -35,6 +35,20 @@ Your note is saved. Ask me to find it again whenever you want to keep writing.
 
 Save this as `playbook/from-thought-to-outline.md` in the brain's content directory. Once imported, ask `Start playbook from-thought-to-outline.` in an admin chat.
 
+## Built-in reviews
+
+When playbooks are enabled, each of these capabilities adds an admin guide. Try one in chat:
+
+| Capability    | Start a review                       | Result                                                                    |
+| ------------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| Unified Inbox | `Start playbook inbox-review.`       | What needs attention today, a first move and what can wait.               |
+| Opportunities | `Start playbook opportunity-review.` | A candidate worth discussing, the trade-off and a recommended next move.  |
+| Action Board  | `Start playbook board-review.`       | A priority for the week, the blocker, who can act and when to check back. |
+
+The reviews use live records. Give a constraint or correct the first suggestion to shape the plan. Finishing a review means the plan was delivered in chat, not that items were cleared, opportunities pursued or cards moved. Ask for those actions separately; normal permissions and approvals apply.
+
+These are ordinary Markdown playbooks, not scheduled jobs. After startup content is imported, only missing guides are seeded. To customize one, edit its stored `playbook/<id>.md` file. A stored guide is never overwritten or removed when capabilities change.
+
 ## Following a run
 
 In an admin conversation, Studio shows the current step above the composer. Expand it to see the steps, skip an optional step, or exit without undoing saved work. Discord, Slack and Matrix show a short line when the step changes instead. Say “skip” on an optional step, “exit the playbook” to end the guide, or ask for its status.

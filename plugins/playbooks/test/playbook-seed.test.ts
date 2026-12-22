@@ -1,11 +1,12 @@
 import { describe, expect, it } from "bun:test";
+import { SYSTEM_CHANNELS } from "@brains/plugins";
 import { playbookSeedContract } from "@brains/contracts";
 import {
   createPluginHarness,
   createServicePluginContext,
   createTempDataDir,
 } from "@brains/plugins/test";
-import { createPlaybookContent } from "../src";
+import { createPlaybookContent, parsePlaybookBody } from "../src";
 import { createPlaybooksPlugins } from "./playbooks-plugins";
 
 /**
@@ -41,18 +42,100 @@ const bundled = createPlaybookContent(
   },
 );
 
-async function installPlaybook(): Promise<
-  ReturnType<typeof createPluginHarness>
-> {
+async function installPlaybook(
+  capability?: string,
+): Promise<ReturnType<typeof createPluginHarness>> {
   const harness = createPluginHarness({
     dataDir: await createTempDataDir("brains-playbook-seed-"),
   });
-  // The playbooks package steward the type: both its plugins install.
+  if (capability) {
+    harness.getMockShell().registerPlugin({
+      id: capability,
+      type: "service",
+      packageName: `@brains/${capability}`,
+      version: "1.0.0",
+      register: async () => ({
+        tools: [],
+        resources: [],
+        commands: [],
+        handlers: [],
+      }),
+    });
+  }
+  // The playbooks package stewards the type: both its plugins install.
   for (const plugin of createPlaybooksPlugins()) {
     await harness.installPlugin(plugin);
   }
   return harness;
 }
+
+describe("operational reviews", () => {
+  const reviews = [
+    ["unified-inbox", "inbox-review"],
+    ["opportunity", "opportunity-review"],
+    ["action-board", "board-review"],
+  ] as const;
+
+  for (const [pluginId, playbookId] of reviews) {
+    it(`seeds only ${playbookId} when only ${pluginId} is installed`, async () => {
+      const harness = await installPlaybook(pluginId);
+      const service = harness.getEntityService();
+      const read = (id: string): ReturnType<typeof service.getEntity> =>
+        service.getEntity({
+          entityType: "playbook",
+          id,
+          visibilityScope: "restricted",
+        });
+      expect(await read(playbookId)).toBeNull();
+      await harness.sendMessage(
+        SYSTEM_CHANNELS.startupContentSettled,
+        {},
+        "shell",
+        true,
+      );
+      for (const [, id] of reviews) {
+        const record = await read(id);
+        if (id !== playbookId) {
+          expect(record).toBeNull();
+          continue;
+        }
+        expect(record?.metadata).toMatchObject({
+          audience: "admin",
+          status: "active",
+        });
+        const body = parsePlaybookBody(record?.content ?? "");
+        expect(body.states[0]?.provenBy).toEqual(["reply"]);
+        expect(body.states[0]?.doneWhen).toHaveLength(1);
+      }
+    });
+  }
+
+  it("keeps the owner's restricted review when startup content settles", async () => {
+    const harness = await installPlaybook("unified-inbox");
+    harness.addEntities([
+      {
+        id: "inbox-review",
+        entityType: "playbook",
+        visibility: "restricted",
+        content: bundled,
+        metadata: { title: "Bundled Guide" },
+      },
+    ]);
+    await harness.sendMessage(
+      SYSTEM_CHANNELS.startupContentSettled,
+      {},
+      "shell",
+      true,
+    );
+    const record = await harness.getEntityService().getEntity({
+      entityType: "playbook",
+      id: "inbox-review",
+      visibilityScope: "restricted",
+      source: true,
+    });
+    expect(record?.content).toBe(bundled);
+  });
+});
 
 describe("seeding a bundled playbook", () => {
   it("creates the playbook where none exists", async () => {

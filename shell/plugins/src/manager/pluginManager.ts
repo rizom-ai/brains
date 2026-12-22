@@ -380,14 +380,9 @@ export class PluginManager implements IPluginManager {
 
   /** Release plugins in reverse initialization order. */
   public async shutdownPlugins(): Promise<void> {
-    const released = new Set<string>();
-    for (const id of [...this.initializedPluginIds].reverse()) {
-      await this.disablePlugin(id);
-      released.add(id);
-    }
-    for (const id of [...this.plugins.keys()].reverse()) {
-      if (!released.has(id)) await this.disablePlugin(id);
-    }
+    const order = new Set([...this.initializedPluginIds].reverse());
+    for (const id of [...this.plugins.keys()].reverse()) order.add(id);
+    await this.pluginLifecycle.shutdownPlugins(order);
     for (const plugin of this.channelOnlyPlugins.splice(0).reverse()) {
       try {
         await plugin.shutdown?.();

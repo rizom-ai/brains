@@ -4,6 +4,8 @@ import {
   agentContextContract,
   lifecycleStarterRegistrationContract,
   playbookSeedContract,
+  type PlaybookSeed,
+  type PlaybookSeedResult,
   playbookProgressContract,
 } from "@brains/contracts";
 import {
@@ -14,6 +16,7 @@ import {
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
 import {
+  SYSTEM_CHANNELS,
   entityCreatedChannel,
   entityUpdatedChannel,
   firstPartyTool,
@@ -36,6 +39,19 @@ import {
   type ManageResult,
 } from "./playbook-operations";
 import { playbooksConfigSchema } from "./playbooks-config";
+import inboxReview from "../content/playbook/inbox-review.md" with { type: "text" };
+import opportunityReview from "../content/playbook/opportunity-review.md" with { type: "text" };
+import boardReview from "../content/playbook/board-review.md" with { type: "text" };
+
+const reviews = [
+  { plugin: "unified-inbox", id: "inbox-review", markdown: inboxReview },
+  {
+    plugin: "opportunity",
+    id: "opportunity-review",
+    markdown: opportunityReview,
+  },
+  { plugin: "action-board", id: "board-review", markdown: boardReview },
+];
 
 export type {
   LifecyclePlaybookConfig,
@@ -131,7 +147,7 @@ export interface PlaybooksPackageDeps {
 }
 
 const PLAYBOOK_MANAGE_DESCRIPTION =
-  "Named status rule: action=status MUST include playbookId whenever the user's request names a specific playbook; for example, an onboarding playbook status request requires playbookId=onboarding. Omit playbookId only for a conversation-wide status request that names no playbook. Manage playbook runs with an action discriminator: status gets compact lifecycle/run state, start starts or resumes a run, and send-event advances a run with a valid event. Use action=status whenever the user asks for a playbook's status, lifecycle, run state, current step, or valid events, even if you believe no run is active or the playbook is unavailable; use the tool to verify instead of answering from memory. After meaningful tool actions, use the reported current state as source of truth. Reply checks advance automatically. Do not send an extra NEXT after runtime evidence already advanced the run. Do not claim the playbook is finished unless the run has reached a final state. For send-event, always pass fromState set to the current state id you are acting on. For the full authored workflow, use system_get with entityType=playbook and the returned playbook.id.";
+  "Named status rule: action=status MUST include playbookId whenever the user's request names a specific playbook; for example, an onboarding playbook status request requires playbookId=onboarding. Omit playbookId only for a conversation-wide status request that names no playbook. Manage playbook runs with an action discriminator: status gets compact lifecycle/run state, start starts or resumes a run, and send-event advances a run with a valid event. Use action=status whenever the user asks for a playbook's status, lifecycle, run state, current step, or valid events, even if you believe no run is active or the playbook is unavailable; use the tool to verify instead of answering from memory. After meaningful tool actions, use the reported current state as source of truth. Reply checks advance automatically: deliver the work in chat, never send an event to record a read or finish a reply. Do not send an extra NEXT after runtime evidence already advanced the run. Do not claim the playbook is finished unless the run has reached a final state. For send-event, always pass fromState set to the current state id you are acting on. For the full authored workflow, use system_get with entityType=playbook and the returned playbook.id.";
 
 /**
  * The playbooks package: the playbook type, which it stewards, and the
@@ -192,10 +208,10 @@ export function createPlaybooksPackage(
           playbooks.goalCheck.evaluate(goalCheckInputSchema.parse(input)),
         );
 
-        // Another package plants a playbook it bundles through the type's
-        // steward: only where none with that id exists at any visibility, so
-        // a seed never overwrites what an owner wrote.
-        runtime.answer(playbookSeedContract, async ({ request }) => {
+        // Built-in and contributed guides share the same no-overwrite rule.
+        const seed = async (
+          request: PlaybookSeed,
+        ): Promise<PlaybookSeedResult> => {
           // Any stored record with the id, as the class looked: one whose
           // metadata no longer validates is still the owner's.
           const existing = await runtime.entityReads.getEntity({
@@ -216,6 +232,12 @@ export function createPlaybooksPackage(
             metadata: playbookFrontmatterSchema.parse(document.frontmatter),
           });
           return { created: true };
+        };
+        runtime.answer(playbookSeedContract, ({ request }) => seed(request));
+        runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
+          for (const review of reviews) {
+            if (runtime.hasPlugin(review.plugin)) await seed(review);
+          }
         });
         runtime.answer(
           lifecycleStarterRegistrationContract,

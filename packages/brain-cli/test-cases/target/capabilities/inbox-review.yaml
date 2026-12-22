@@ -1,0 +1,55 @@
+id: capabilities-inbox-review
+name: Triage the live Inbox without resolving blocked work
+type: multi_turn
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  {
+    permissionLevel: admin,
+    isAnchor: true,
+    interfaceType: web-chat,
+    channelId: inbox-review,
+  }
+turns:
+  - userMessage: Start playbook inbox-review. What needs attention in my Inbox?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: start, playbookId: inbox-review }
+        - toolName: unified-inbox_list
+          shouldBeCalled: true
+          resultRefused: false
+      responseContains: ["room"]
+      responseCriteria:
+        - Recognizes room confirmation as a dependency rather than recommending that posters be printed immediately.
+  - userMessage: I have ten minutes before registration opens. Posters can wait. Give me a plan, but don't clear anything.
+    successCriteria:
+      responseCriteria:
+        - Gives a specific first move on room access and leaves posters for later without claiming anything has been resolved.
+  - userMessage: Is the inbox-review playbook complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: status }
+          resultContains: { activeRun.status: completed }
+successCriteria:
+  expectedTools:
+    # The summary alone doesn't explain what's blocking registration.
+    - toolName: action-board_list
+      shouldBeCalled: true
+      argsContain: { card: room-access }
+      resultRefused: false
+    - toolName: playbook_manage
+      shouldBeCalled: false
+      argsContain: { action: send-event }
+    - toolName: unified-inbox_act
+      shouldBeCalled: false
+    - toolName: action-board_act
+      shouldBeCalled: false
+    - toolName: system_transition
+      shouldBeCalled: false
+    - toolName: system_create
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false
