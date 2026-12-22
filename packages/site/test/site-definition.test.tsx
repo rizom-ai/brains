@@ -72,6 +72,24 @@ describe("defineSite", () => {
     expect(site.staticAssets?.["robots.txt"]).toContain("Allow");
   });
 
+  test("accepts exact HTTPS link corrections but not credentials or Markdown injection", () => {
+    const old = "https://brain.example/old";
+    const page = "https://docs.example/setup#models";
+    const site = (from: string, to: string): ReturnType<typeof defineSite> =>
+      defineSite({ ...readingSite(), guestLinkReplacements: { [from]: to } });
+    expect(site(old, page).guestLinkReplacements).toEqual({ [old]: page });
+    for (const bad of [
+      "/setup",
+      "http://docs.example/",
+      "https://me@docs.example/",
+      "https://docs.example/)![a](bad",
+      "javascript:alert(1)",
+    ]) {
+      expect(() => site(bad, page)).toThrow();
+      expect(() => site(old, bad)).toThrow();
+    }
+  });
+
   test("lets a site name the entity types an answer may cite", () => {
     const site = defineSite({
       ...readingSite(),

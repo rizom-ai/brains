@@ -11,7 +11,10 @@ import { modelPolicySchema } from "@brains/contracts/owner-models";
 import { reasoningEffortSchema } from "@brains/contracts";
 import { dbConfigSchema } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import { entityDisplaySchema } from "@brains/site-composition";
+import {
+  entityDisplaySchema,
+  guestLinkReplacementsSchema,
+} from "@brains/site-composition";
 import { jobSlotsSchema } from "./job-slots";
 import { definedFields } from "@brains/utils/strip-undefined";
 import type {
@@ -111,6 +114,7 @@ export const shellConfigSchema: z.ZodObject<{
   gitBrokerCheckout: z.ZodOptional<z.ZodString>;
   spaces: z.ZodDefault<z.ZodArray<z.ZodString>>;
   siteBaseUrl: z.ZodOptional<z.ZodString>;
+  guestLinkReplacements: typeof guestLinkReplacementsSchema;
   localSiteUrl: z.ZodOptional<z.ZodString>;
   preferLocalUrls: z.ZodDefault<z.ZodBoolean>;
   production: z.ZodDefault<z.ZodBoolean>;
@@ -239,6 +243,7 @@ export const shellConfigSchema: z.ZodObject<{
   gitBrokerCheckout: z.string().min(1).optional(),
   spaces: z.array(z.string()).default([]),
   siteBaseUrl: z.string().optional(),
+  guestLinkReplacements: guestLinkReplacementsSchema,
   localSiteUrl: z.string().optional(),
   preferLocalUrls: z.boolean().default(false),
   /** Whether the runtime environment is production, read by the app layer. */

@@ -78,6 +78,13 @@ export const rizomAiSite: SitePackage = createRizomSite({
     readingSections,
     supportSections,
   ],
+  // Older pages and peer replies still point to these retired destinations.
+  guestLinkReplacements: {
+    "https://rizom.ai/#quickstart":
+      "https://docs.rizom.ai/docs/getting-started#prerequisites",
+    "https://rizom.ai/workshop": "https://rizom.ai/method#method",
+    "https://rizom.work/teams": "https://rizom.work/#teams",
+  },
   // The archive (/writing) reads the plugins' lists through its own
   // datasource (see ./writing-datasource); entityDisplay supplies the labels
   // and detail-page paths the site builder links each piece by. Navigation is hidden — the layout's bar owns the nav, so the

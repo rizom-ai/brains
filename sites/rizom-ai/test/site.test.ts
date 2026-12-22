@@ -77,6 +77,15 @@ describe("@rizom/site-rizom-ai", () => {
     }
   });
 
+  test("points retired guest links at the published audit, team and setup pages", () => {
+    expect(site.guestLinkReplacements).toEqual({
+      "https://rizom.ai/workshop": `https://rizom.ai${site.entityDisplay["site-content"]?.citationPages?.["method:audit"]?.path}`,
+      "https://rizom.work/teams": "https://rizom.work/#teams",
+      "https://rizom.ai/#quickstart":
+        "https://docs.rizom.ai/docs/getting-started#prerequisites",
+    });
+  });
+
   test("has no Work page", () => {
     expect(site.routes.some((route) => route.id === "work")).toBe(false);
   });
