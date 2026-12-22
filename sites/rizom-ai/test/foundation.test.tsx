@@ -308,7 +308,7 @@ describe("the Foundation's pages on rizom.ai", () => {
     expect(html).toContain(
       '<p class="sup-links"><a href="https://github.com/rizom-ai/brains">Read the code on GitHub ↗</a><a href="/ask">Ask the Foundation’s Brain →</a><a href="/#board">Meet the board →</a></p>',
     );
-    expect(html).toContain("public-benefit institution (ANBI)");
+    expect(html).not.toMatch(/ANBI|deductible/);
   });
 
   test("the founding-supporters page ends on the pledge form, the signature and a way back to Common Sense", () => {
