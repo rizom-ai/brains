@@ -298,6 +298,57 @@ describe("Studio workspace query", () => {
   });
 });
 
+describe("Studio workspace refresh", () => {
+  /** Serves a workspace and counts how often it is asked for. */
+  function served(refreshAfterMs?: number): { requests: () => number } {
+    let requests = 0;
+    stubFetch(async () => {
+      requests += 1;
+      return Response.json({
+        workspace: {
+          id: "matrix",
+          rendererName: "DeclarativeOperatorWorkspace",
+          data: {
+            view: { title: "Matrix", blocks: [] },
+            ...(refreshAfterMs === undefined ? {} : { refreshAfterMs }),
+          },
+        },
+      });
+    });
+    return { requests: (): number => requests };
+  }
+
+  it("keeps asking a workspace that refreshes, also when the answer stays the same", async () => {
+    const { requests } = served(10);
+    const client = createStudioQueryClient();
+    const observer = new QueryObserver(
+      client,
+      workspaceQueryOptions(studioApi, "matrix"),
+    );
+    const stop = observer.subscribe(() => undefined);
+    await Bun.sleep(150);
+    stop();
+    client.clear();
+
+    expect(requests()).toBeGreaterThan(3);
+  });
+
+  it("asks once for a workspace that declares no refresh", async () => {
+    const { requests } = served();
+    const client = createStudioQueryClient();
+    const observer = new QueryObserver(
+      client,
+      workspaceQueryOptions(studioApi, "matrix"),
+    );
+    const stop = observer.subscribe(() => undefined);
+    await Bun.sleep(100);
+    stop();
+    client.clear();
+
+    expect(requests()).toBe(1);
+  });
+});
+
 describe("Studio workspace invalidation", () => {
   it("invalidates the acted-on workspace scope and the badge-carrying navigation", async () => {
     const client = createStudioQueryClient();
