@@ -1,5 +1,20 @@
 # @brains/site-organization
 
+## 0.2.0-alpha.1158
+
+### Patch Changes
+
+- Updated dependencies [[`cd0f4b8`](https://github.com/rizom-ai/brains/commit/cd0f4b89a6353f67e75a15d5ae52a9f4bc7e96a5)]:
+  - @brains/contracts@0.2.0-alpha.1158
+  - @brains/agent-discovery@0.2.0-alpha.1158
+  - @brains/faq@0.2.0-alpha.1158
+  - @brains/sdk@0.2.0-alpha.1158
+  - @rizom/brain-ui@0.2.0-alpha.1158
+  - @brains/profile@0.2.0-alpha.1158
+  - @brains/site-atlas@0.2.0-alpha.1158
+  - @brains/site-composition@0.2.0-alpha.1158
+  - @brains/utils@0.2.0-alpha.1158
+
 ## 0.2.0-alpha.1157
 
 ### Patch Changes

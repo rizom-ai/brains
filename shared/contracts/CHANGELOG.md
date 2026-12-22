@@ -1,5 +1,14 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1158
+
+### Patch Changes
+
+- [#1840](https://github.com/rizom-ai/brains/pull/1840) [`cd0f4b8`](https://github.com/rizom-ai/brains/commit/cd0f4b89a6353f67e75a15d5ae52a9f4bc7e96a5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep valid Chat conversations visible when a row is unreadable, report incomplete pages, and retry temporary session, history and draft sync failures without resending messages or actions. Distinguish access problems from connection failures and record signed-in read outcomes without logging conversation data.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1158
+  - @brains/utils@0.2.0-alpha.1158
+
 ## 0.2.0-alpha.1157
 
 ### Patch Changes
