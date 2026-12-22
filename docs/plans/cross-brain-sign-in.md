@@ -2,7 +2,7 @@
 
 ## Status
 
-Phase 1 is built: a person links their brain on the Account page and signs in through it from the login page; the brain signed in through asks by host and remembers the approval. Phases 2 and 3 are not built.
+Phases 1 and 2 are built. A person links their brain on the Account page, which brings their Matrix account there along, and signs in through it from the login page; the brain signed in through asks by host and remembers the approval. They or an admin remove the link, which ends all their access here. Phase 3 is not built.
 
 A person who belongs to several brains signs in to each of them with one identity: their account on a brain they chose. Brain B accepts a sign-in through brain A for a person who linked their A account to their B account. Studio, the drive and Claude all start from that sign-in, so the person needs no passkey on B.
 
@@ -70,7 +70,7 @@ Whoever runs brain A can sign in to brain B as every person on A who linked A to
 
 ## Relation to Matrix identity
 
-The linked brain and a Matrix account are separate claims on the same person, each verified by its own sign-in. A person whose Matrix account lives on A links both to B: A's sign-in here, their Matrix id through the one-time link Matrix sends from the Account page. Both trust the same party, the brain the person chose, so the impersonation statement is the same for both: A's operator can act as the person in B's chat and in B's Studio.
+The linked brain and a Matrix account are separate claims on the same person, each verified by its own sign-in. Linking A brings the person's Matrix account on A along, so one approval links both; an account on a server that is no linked brain still takes the one-time link Matrix sends from the Account page. Both trust the same party, the brain the person chose, so the impersonation statement is the same for both: A's operator can act as the person in B's chat and in B's Studio.
 
 ## What already works
 
@@ -86,15 +86,17 @@ The linked brain and a Matrix account are separate claims on the same person, ea
 
 ### 1. Link your brain and sign in through it
 
-B serves its client metadata document and a callback. On the Account page a signed-in person links a brain by domain; on the login page they sign in through it. A's consent page says "Sign in to <host> as <name>?" for sign-in-only requests, and remembers the approval per person and client; the Account page on A lists remembered approvals and removes them. Linked brains are listed on the Account page with their domain, read-only in this phase. The identity map in `identity-and-trust.md` and the auth-service README gain the brain sign-in.
+B serves its client metadata document and a callback. On the Account page a signed-in person links a brain by domain; on the login page they sign in through it. A's consent page says "Sign in to <host> as <name>?" for sign-in-only requests, and remembers the approval per person and client; the Account page on A lists remembered approvals and removes them. Linked brains are listed on the Account page with their domain. The identity map in `identity-and-trust.md` and the auth-service README gain the brain sign-in.
 
 Tests first: with A and B as two auth-service instances over an injected fetch, linking records a verified `oauth` claim with A's issuer and subject; a signed-out sign-in through A creates a session for that person; a Claude `/authorize` round trip completes from that session; a wrong `state`, `nonce`, audience, issuer or signature is refused; an unlinked issuer is refused before any fetch; a private address is never fetched; the refresh token A issued is revoked after the exchange; a second sign-in through A with a session there needs no approval, and none after the approval is removed.
 
 ### 2. Remove a linked brain
 
-The person removes a linked brain on the Account page, the admin on the People page. Removal ends the person's sessions, Claude connections and app passwords. The last passkey or linked brain cannot be removed.
+The person removes a linked brain on the Account page, the admin on the People page. Removal ends the person's sessions, Claude connections and app passwords. The last passkey or linked brain cannot be removed. An admin's revocation of a passkey stays unconditional, so a stolen one can always go.
 
-Tests first: after removal, a sign-in through that brain is refused and the person's sessions, refresh tokens and app passwords are gone; removing the only remaining way in is refused; a passkey can be removed while a linked brain remains.
+Linking A, and each later sign-in through it, also links the person's Matrix account on A. A names it as `matrix_user_id` under the `profile` scope once its homeserver has proved it; B takes it only when its server name is A's host. It goes with the link, unless the person also linked it by hand.
+
+Tests first: after removal, a sign-in through that brain is refused and the person's sessions, refresh tokens and app passwords are gone; removing the only remaining way in is refused; a passkey can be removed while a linked brain remains; a Matrix account A does not run is ignored; one another person holds stays theirs; one linked by hand survives the removal.
 
 ### 3. Join a brain through your brain
 
@@ -109,7 +111,7 @@ Moving to a personal brain is phases 1 and 2 on each brain: link the personal br
 - **A remembers an approval** per person and client after the first one, listed and removable on A's Account page. Later sign-ins through A need no approval while the person has a session on A.
 - **Removing a linked brain revokes app passwords** with the sessions and Claude connections, so nothing created by whoever held A outlives the link.
 - **B accepts sign-ins through any brain**, not only its peers. The person chose A; B's admin sees each linked brain on the People page and can remove it. Matrix linking accepts any homeserver on the same grounds.
-- **Signing in through A also links the person's Matrix account on A**, as a follow-up to this plan. It replaces Matrix's one-time link for accounts on the signing brain.
+- **Signing in through A also links the person's Matrix account on A**, in phase 2. It replaces Matrix's one-time link for accounts on the signing brain.
 
 ## Not in this plan
 

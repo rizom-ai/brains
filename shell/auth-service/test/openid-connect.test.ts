@@ -174,6 +174,7 @@ describe("OpenID Connect discovery", () => {
         "nonce",
         "name",
         "preferred_username",
+        "matrix_user_id",
       ],
     });
   });

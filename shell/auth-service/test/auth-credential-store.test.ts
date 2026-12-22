@@ -93,17 +93,14 @@ describe("AuthCredentialStore", () => {
 
       let ownershipError: unknown;
       try {
-        await store.revokeOwnedPasskeyIfAnotherRemains(
-          "other-passkey",
-          owner.id,
-        );
+        await store.revokeOwnedPasskeyIfWayInRemains("other-passkey", owner.id);
       } catch (error) {
         ownershipError = error;
       }
       expect(ownershipError).toEqual(new Error("Passkey not found"));
       const results = await Promise.allSettled([
-        store.revokeOwnedPasskeyIfAnotherRemains("owner-one", owner.id),
-        store.revokeOwnedPasskeyIfAnotherRemains("owner-two", owner.id),
+        store.revokeOwnedPasskeyIfWayInRemains("owner-one", owner.id),
+        store.revokeOwnedPasskeyIfWayInRemains("owner-two", owner.id),
       ]);
 
       expect(

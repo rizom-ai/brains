@@ -407,6 +407,11 @@ export {
 } from "./message-channels";
 export { defineChannel, isChannel, type Channel } from "./channel";
 export {
+  authIdentityLinkedChannel,
+  authIdentityLinkedPayloadSchema,
+  type AuthIdentityLinkedPayload,
+} from "./auth-events";
+export {
   ASK_BOX_STATE_KEY,
   askBoxAvailabilityState,
   type AskBoxAvailability,
