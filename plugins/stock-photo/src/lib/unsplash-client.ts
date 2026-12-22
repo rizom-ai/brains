@@ -6,13 +6,30 @@ import type {
   FetchFn,
 } from "./types";
 
+const UNSPLASH_API_ORIGIN = "https://api.unsplash.com";
+
+function isUnsplashApiUrl(value: string): boolean {
+  const url = new URL(value);
+  return url.origin === UNSPLASH_API_ORIGIN && !url.username && !url.password;
+}
+
 /**
- * Unsplash API client implementing StockPhotoProvider.
+ * A URL the API key may go to: HTTPS on api.unsplash.com itself, its default
+ * port, no credentials. A download location arrives as tool input, so it is
+ * checked where it enters and again before the key is attached.
+ */
+export const unsplashApiUrlSchema: z.ZodURL = z
+  .url()
+  .refine(isUnsplashApiUrl, "must be an https://api.unsplash.com/ URL");
+
+/**
+ * Unsplash API client implementing StockPhotoProvider. Every request carries
+ * the API key, so none follows a redirect.
  */
 export class UnsplashClient implements StockPhotoProvider {
   private readonly apiKey: string;
   private readonly fetchFn: FetchFn;
-  private readonly baseUrl = "https://api.unsplash.com";
+  private readonly baseUrl = UNSPLASH_API_ORIGIN;
 
   constructor(apiKey: string, fetchFn: FetchFn) {
     this.apiKey = apiKey;
@@ -32,6 +49,7 @@ export class UnsplashClient implements StockPhotoProvider {
       headers: {
         Authorization: `Client-ID ${this.apiKey}`,
       },
+      redirect: "error",
     });
 
     if (!response.ok) {
@@ -51,11 +69,17 @@ export class UnsplashClient implements StockPhotoProvider {
   }
 
   async triggerDownload(downloadLocation: string): Promise<void> {
+    if (!unsplashApiUrlSchema.safeParse(downloadLocation).success) {
+      throw new Error(
+        "Unsplash download location must be an https://api.unsplash.com/ URL",
+      );
+    }
     try {
       await this.fetchFn(downloadLocation, {
         headers: {
           Authorization: `Client-ID ${this.apiKey}`,
         },
+        redirect: "error",
       });
     } catch {
       // Fire-and-forget per Unsplash ToS

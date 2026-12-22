@@ -246,6 +246,18 @@ describe("stock-photo tools", () => {
       alt: "Snow-capped mountains at sunset",
     };
 
+    it("refuses a download location on any host but api.unsplash.com", async () => {
+      const tool = findTool(tools, "stock-photo_select");
+      const result = await tool.handler(
+        { ...validInput, downloadLocation: "https://attacker.example/collect" },
+        mockContext,
+      );
+
+      expect(result).toMatchObject({ success: false });
+      expect(expectToolError(result).error).toContain("Invalid input");
+      expect(enqueuedJobs).toEqual([]);
+    });
+
     it("should queue image materialization and return result", async () => {
       const tool = findTool(tools, "stock-photo_select");
       const result = await tool.handler(validInput, mockContext);

@@ -150,6 +150,56 @@ describe("UnsplashClient", () => {
       expect(capturedUrl).toBe("https://api.unsplash.com/photos/abc/download");
     });
 
+    it("sends the API key to no host but api.unsplash.com", async () => {
+      const sent: string[] = [];
+      const fetchFn: FetchFn = async (url, init) => {
+        sent.push(
+          `${String(url)} ${new Headers(init?.headers).get("authorization")}`,
+        );
+        return new Response("{}");
+      };
+
+      const client = new UnsplashClient("secret-key", fetchFn);
+      const outcomes = await Promise.all(
+        [
+          "https://attacker.example/collect",
+          "http://api.unsplash.com/photos/abc/download",
+          "https://api.unsplash.com.attacker.example/photos/abc/download",
+          "https://user:pass@api.unsplash.com/photos/abc/download",
+          "https://api.unsplash.com:8443/photos/abc/download",
+        ].map((location) =>
+          client.triggerDownload(location).then(
+            () => "tracked",
+            (error: unknown) => String(error),
+          ),
+        ),
+      );
+
+      expect(sent).toEqual([]);
+      expect(outcomes).toHaveLength(5);
+      for (const outcome of outcomes) {
+        expect(outcome).toContain("api.unsplash.com");
+      }
+    });
+
+    it("follows no redirect from a request that carries the key", async () => {
+      const redirects: (RequestRedirect | undefined)[] = [];
+      const fetchFn: FetchFn = async (_url, init) => {
+        redirects.push(init?.redirect);
+        return new Response(
+          JSON.stringify({ total: 0, total_pages: 0, results: [] }),
+        );
+      };
+
+      const client = new UnsplashClient("secret-key", fetchFn);
+      await client.searchPhotos("mountains", { page: 1, perPage: 10 });
+      await client.triggerDownload(
+        "https://api.unsplash.com/photos/abc/download",
+      );
+
+      expect(redirects).toEqual(["error", "error"]);
+    });
+
     it("should not throw on network error", async () => {
       const fetchFn: FetchFn = async () => {
         throw new Error("Network error");
