@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
-import { setUpPersonKeys } from "../src/person-keys";
+import { setUpBotKeys } from "../src/bot-keys-device";
 import type { PersonSession } from "../src/person-sign-in";
 
 /**
@@ -59,12 +59,12 @@ async function freshAccount(): Promise<{
 }
 
 describe.skipIf(!HOMESERVER || !REGISTRATION_TOKEN)(
-  "setUpPersonKeys, live",
+  "setUpBotKeys, live",
   () => {
     it("sets up an account without keys, then restores them on a new device with the recovery key", async () => {
       const account = await freshAccount();
 
-      const first = await setUpPersonKeys({
+      const first = await setUpBotKeys({
         homeserverUrl: HOMESERVER ?? "",
         session: account.first,
       });
@@ -72,24 +72,20 @@ describe.skipIf(!HOMESERVER || !REGISTRATION_TOKEN)(
       const recoveryKey =
         first.outcome.status === "created" ? first.outcome.recoveryKey : "";
       expect(recoveryKey.split(" ")).toHaveLength(12);
-      const firstCrypto = first.device.client.getCrypto();
-      expect(await firstCrypto?.isCrossSigningReady()).toBe(true);
-      expect(await firstCrypto?.isSecretStorageReady()).toBe(true);
-      expect(await firstCrypto?.getActiveSessionBackupVersion()).not.toBeNull();
       first.device.stop();
 
-      const second = await setUpPersonKeys({
+      const second = await setUpBotKeys({
         homeserverUrl: HOMESERVER ?? "",
         session: await account.second(),
         recoveryKey,
       });
       expect(second.outcome.status).toBe("restored");
-      expect(
-        await second.device.client.getCrypto()?.isCrossSigningReady(),
-      ).toBe(true);
+      // It holds the cross-signing keys, so it can sign another device.
+      const another = await account.second();
+      await second.device.crossSign(another.deviceId);
       second.device.stop();
 
-      const third = await setUpPersonKeys({
+      const third = await setUpBotKeys({
         homeserverUrl: HOMESERVER ?? "",
         session: await account.second(),
       });

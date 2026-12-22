@@ -1,142 +1,430 @@
+import { encodeRecoveryKey } from "matrix-js-sdk/lib/crypto-api/recovery-key.js";
+import { KeyedSingleFlight } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
-import type { PersonKeysOutcome } from "./person-keys";
+import type { DeviceProcess } from "./devices/device-client";
+import type { PendingApproval, RunningDeviceStatus } from "./devices/protocol";
 import type { PersonSession } from "./person-sign-in";
 
+interface HeldKeys {
+  matrixUserId: string;
+  deviceId: string;
+  accessToken: string;
+  recoveryKey: string;
+  /** Opens the device's store. Absent for a device that had none on disk. */
+  storeKey?: string | undefined;
+  /** The session of the device this one replaced, until it is logged out. */
+  previousToken?: string | undefined;
+}
+
 /**
- * What the brain keeps for a person's Matrix account: its own device's
- * session and the recovery key, while it holds the keys; or only that
- * another app set them up, so it leaves the account alone.
+ * What the brain keeps for a person's Matrix account:
+ * - `setting-up`: a device and the recovery key of keys that are being made.
+ * - `held`: the same, once the account has those keys.
+ * - `elsewhere`: another app set the keys up, so it leaves the account alone.
  */
-export const personStateSchema: z.ZodDiscriminatedUnion<
-  [
-    z.ZodObject<{
-      keys: z.ZodLiteral<"held">;
-      matrixUserId: z.ZodString;
-      deviceId: z.ZodString;
-      accessToken: z.ZodString;
-      recoveryKey: z.ZodString;
-    }>,
-    z.ZodObject<{
-      keys: z.ZodLiteral<"elsewhere">;
-      matrixUserId: z.ZodString;
-    }>,
-  ]
-> = z.discriminatedUnion("keys", [
-  z.object({
-    keys: z.literal("held"),
-    matrixUserId: z.string().min(1),
-    deviceId: z.string().min(1),
-    accessToken: z.string().min(1),
-    recoveryKey: z.string().min(1),
-  }),
-  z.object({
-    keys: z.literal("elsewhere"),
-    matrixUserId: z.string().min(1),
-  }),
-]);
+export type PersonState =
+  | ({ keys: "held" } & HeldKeys)
+  | ({ keys: "setting-up" } & HeldKeys)
+  | { keys: "elsewhere"; matrixUserId: string };
 
-export type PersonState = z.output<typeof personStateSchema>;
+const heldKeysShape = {
+  matrixUserId: z.string().min(1),
+  deviceId: z.string().min(1),
+  accessToken: z.string().min(1),
+  recoveryKey: z.string().min(1),
+  storeKey: z.string().min(1).optional(),
+  previousToken: z.string().min(1).optional(),
+};
+export const personStateSchema: z.ZodType<PersonState, PersonState> =
+  z.discriminatedUnion("keys", [
+    z.object({ keys: z.literal("held"), ...heldKeysShape }),
+    z.object({ keys: z.literal("setting-up"), ...heldKeysShape }),
+    z.object({
+      keys: z.literal("elsewhere"),
+      matrixUserId: z.string().min(1),
+    }),
+  ]);
 
-/** The brain's device on a person's account, while it runs. */
-export interface RunningDevice {
-  stop(): void;
+/** The fields of a person's state that are sealed at rest. */
+export const PERSON_SECRETS: readonly string[] = [
+  "recoveryKey",
+  "accessToken",
+  "storeKey",
+  "previousToken",
+];
+
+type Device = Exclude<PersonState, { keys: "elsewhere" }> & {
+  storeKey: string;
+};
+
+export interface PersonStateStore {
+  get(userId: string): Promise<PersonState | null>;
+  set(userId: string, value: PersonState): Promise<void>;
+  setIfNotExists(userId: string, value: PersonState): Promise<boolean>;
+  delete(userId: string): Promise<unknown>;
+  /** Everyone the brain keeps something for. */
+  userIds(): Promise<string[]>;
 }
 
 export interface PersonDevicesDeps {
-  /** The brain's people; only active ones get a device. */
+  homeserverUrl: string;
+  /** The brain's people; only active ones have a device that runs. */
   listPeople(): Promise<{ userId: string; status: string }[]>;
-  store: {
-    get(userId: string): Promise<PersonState | null>;
-    set(userId: string, value: PersonState): Promise<void>;
-  };
+  store: PersonStateStore;
+  process: Pick<
+    DeviceProcess,
+    "status" | "open" | "close" | "remove" | "approve"
+  >;
   signIn(userId: string): Promise<PersonSession>;
-  setUpKeys(input: {
-    session: PersonSession;
-    recoveryKey?: string | undefined;
-  }): Promise<{ outcome: PersonKeysOutcome; device: RunningDevice }>;
   /** End a device's session; the homeserver removes the device with it. */
   logout(accessToken: string): Promise<void>;
+  now(): number;
   logger: {
     info(message: string, context?: Record<string, unknown>): void;
     warn(message: string, context?: Record<string, unknown>): void;
   };
-  /** Told of each device the brain starts on a person's account. */
-  onStarted?:
-    | ((userId: string, device: RunningDevice, session: PersonSession) => void)
-    | undefined;
+  /** Told once of each device, when it first runs. */
+  onStarted?: ((userId: string, session: PersonSession) => void) | undefined;
 }
 
+/** How often the brain looks for people who came, went or were suspended. */
+const PEOPLE_ROUND_MS = 60_000;
+
+const RETRY_MS = 5_000;
+const RETRY_CAP_MS = 5 * 60_000;
+
+/** How long the devices may be away before the brain says so. */
+const AWAY_LIMIT_MS = 60_000;
+/** How often a person's device may fail to start before the brain says so. */
+const FAILURE_LIMIT = 3;
+
 /**
- * The brain's device on each person's Matrix account. A device lives as
- * long as the brain runs; on the next start the brain signs the old one out
- * and takes its place, restoring the person's keys with the held recovery
- * key, so a person's device list holds one "your brain" at a time.
+ * The brain's device on each person's Matrix account. The devices run in a
+ * process of their own; this decides who has one, keeps what opens it, and
+ * puts back what is missing, round after round:
+ *
+ * - a person without a device is signed in as one; the recovery key is kept
+ *   before the account gets keys, so it cannot be lost on the way;
+ * - a device whose store or session is gone, and one from before devices had
+ *   a store, is replaced by a new one that takes the person's keys with the
+ *   recovery key. The old one is removed once the new one runs;
+ * - a store another process holds, as during a deploy, is waited for.
  */
 export class PersonDevices {
   private readonly deps: PersonDevicesDeps;
-  private readonly running = new Map<string, RunningDevice>();
+  private readonly starting = new KeyedSingleFlight<void>();
+  private people: { userId: string; status: string }[] = [];
+  private peopleListedAt = Number.NEGATIVE_INFINITY;
+  private running: RunningDeviceStatus[] = [];
+  private answeredAt: number;
+  /** The Matrix account of each person whose device was started. */
+  private readonly accounts = new Map<string, string>();
+  /** The session `onStarted` was last told of, by person. */
+  private readonly announced = new Map<string, string>();
+  private readonly elsewhere = new Set<string>();
+  private readonly failures = new Map<
+    string,
+    { count: number; retryAt: number }
+  >();
 
   constructor(deps: PersonDevicesDeps) {
     this.deps = deps;
+    this.answeredAt = deps.now();
   }
 
-  /** Make sure every active person has the brain's device, in turn. */
-  async ensureAll(): Promise<void> {
-    const people = await this.deps.listPeople();
-    for (const person of people) {
-      if (person.status !== "active" || this.running.has(person.userId)) {
-        continue;
-      }
-      try {
-        await this.ensure(person.userId);
-      } catch (error) {
-        // The homeserver may be starting; the next round tries again.
-        this.deps.logger.warn("Could not set up Matrix keys for a person", {
-          error,
-          userId: person.userId,
-        });
-      }
-    }
-  }
-
-  private async ensure(userId: string): Promise<void> {
-    const held = await this.deps.store.get(userId);
-    if (held?.keys === "elsewhere") return;
-    if (held) await this.deps.logout(held.accessToken).catch(() => undefined);
-
-    const session = await this.deps.signIn(userId);
-    const { outcome, device } = await this.deps.setUpKeys({
-      session,
-      recoveryKey: held?.recoveryKey,
-    });
-
-    if (outcome.status === "elsewhere") {
-      device.stop();
-      await this.deps.logout(session.accessToken).catch(() => undefined);
-      await this.deps.store.set(userId, {
-        keys: "elsewhere",
-        matrixUserId: session.userId,
-      });
+  /**
+   * Look once at who should have a device and who has one, and see to the
+   * difference. Resolves when that is done; the next round need not wait.
+   */
+  async round(): Promise<void> {
+    try {
+      this.running = await this.deps.process.status();
+      this.answeredAt = this.deps.now();
+    } catch {
+      // The supervisor starts the process again; health says if it stays away.
+      this.running = [];
       return;
     }
+    await this.listPeople();
+    await Promise.all(this.people.map((person) => this.tend(person)));
+  }
 
-    const recoveryKey =
-      outcome.status === "created" ? outcome.recoveryKey : held?.recoveryKey;
-    if (!recoveryKey) {
-      device.stop();
-      throw new Error("Restored keys without a held recovery key");
+  health(): { status: "healthy" | "degraded"; message: string } {
+    if (this.deps.now() - this.answeredAt > AWAY_LIMIT_MS) {
+      return {
+        status: "degraded",
+        message: "The process with people's Matrix devices does not answer",
+      };
     }
-    await this.deps.store.set(userId, {
-      keys: "held",
+    const failing = [...this.failures.values()].filter(
+      ({ count }) => count >= FAILURE_LIMIT,
+    ).length;
+    return failing > 0
+      ? {
+          status: "degraded",
+          message: `${failing} of people's Matrix devices do not start`,
+        }
+      : {
+          status: "healthy",
+          message: `${this.running.length} of people's Matrix devices run`,
+        };
+  }
+
+  /** The new device of the person's that waits for them, if one does. */
+  pending(userId: string): PendingApproval | undefined {
+    return this.runningOf(userId)?.pending;
+  }
+
+  /** The person says the emoji match: their new device is trusted. */
+  confirm(userId: string, id: string): Promise<void> {
+    return this.settle(userId, id, true);
+  }
+
+  /** The person says the emoji differ: their new device is refused. */
+  decline(userId: string, id: string): Promise<void> {
+    return this.settle(userId, id, false);
+  }
+
+  private async settle(
+    userId: string,
+    id: string,
+    matches: boolean,
+  ): Promise<void> {
+    const device = this.runningOf(userId);
+    if (device?.pending?.id !== id) throw new Error("No such device approval");
+    const { matrixUserId } = device;
+    if (!(await this.deps.process.approve({ matrixUserId, id, matches }))) {
+      throw new Error("The device no longer waits for approval");
+    }
+    // Gone from the page at once, not a round later.
+    this.running = this.running.map((one) =>
+      one.matrixUserId === matrixUserId && one.pending?.id === id
+        ? { ...one, pending: undefined }
+        : one,
+    );
+  }
+
+  private runningOf(userId: string): RunningDeviceStatus | undefined {
+    const account = this.accounts.get(userId);
+    return this.running.find(({ matrixUserId }) => matrixUserId === account);
+  }
+
+  private async listPeople(): Promise<void> {
+    const now = this.deps.now();
+    if (now - this.peopleListedAt < PEOPLE_ROUND_MS) return;
+    // Rounds may overlap; only one of them looks at who left.
+    this.peopleListedAt = now;
+    try {
+      this.people = await this.deps.listPeople();
+    } catch (error) {
+      this.peopleListedAt = Number.NEGATIVE_INFINITY;
+      throw error;
+    }
+    // A brain always has someone; an empty list is no reason to delete keys.
+    if (this.people.length === 0) return;
+    const present = new Set(this.people.map(({ userId }) => userId));
+    const gone = (await this.deps.store.userIds()).filter(
+      (userId) => !present.has(userId),
+    );
+    await Promise.all(gone.map((userId) => this.forget(userId)));
+  }
+
+  private async tend(person: {
+    userId: string;
+    status: string;
+  }): Promise<void> {
+    const { userId } = person;
+    const device = this.runningOf(userId);
+    if (person.status !== "active") {
+      if (device) await this.stop(userId, device.matrixUserId);
+      return;
+    }
+    if (device || this.elsewhere.has(userId)) return;
+    const failure = this.failures.get(userId);
+    if (failure && this.deps.now() < failure.retryAt) return;
+    await this.starting.run(userId, async () => {
+      try {
+        await this.start(userId);
+        this.failures.delete(userId);
+      } catch (error) {
+        const count = (failure?.count ?? 0) + 1;
+        const wait = Math.min(RETRY_MS * 2 ** (count - 1), RETRY_CAP_MS);
+        this.failures.set(userId, { count, retryAt: this.deps.now() + wait });
+        this.deps.logger.warn("Could not start a person's Matrix device", {
+          error,
+          userId,
+        });
+      }
+    });
+  }
+
+  private async start(userId: string): Promise<void> {
+    const state = await this.deps.store.get(userId);
+    if (state?.keys === "elsewhere") {
+      this.elsewhere.add(userId);
+      return;
+    }
+    const device =
+      state && hasStore(state) ? state : await this.newDevice(userId, state);
+    if (!device) return;
+    const status = await this.open(device);
+    if (status !== "unusable" && status !== "signed-out") {
+      return this.opened(userId, device, status);
+    }
+    this.deps.logger.info("Replacing a person's Matrix device", {
+      userId,
+      reason: status,
+    });
+    const replacement = await this.newDevice(userId, device);
+    if (!replacement) return;
+    const again = await this.open(replacement);
+    if (again === "unusable" || again === "signed-out") {
+      throw new Error(`The new device is ${again}`);
+    }
+    await this.opened(userId, replacement, again);
+  }
+
+  private open(device: Device): ReturnType<DeviceProcess["open"]> {
+    const { matrixUserId, deviceId, accessToken, recoveryKey, storeKey } =
+      device;
+    return this.deps.process.open({
+      homeserverUrl: this.deps.homeserverUrl,
+      matrixUserId,
+      deviceId,
+      accessToken,
+      recoveryKey,
+      storeKey,
+    });
+  }
+
+  private async opened(
+    userId: string,
+    device: Device,
+    status: "running" | "busy" | "elsewhere",
+  ): Promise<void> {
+    const { store } = this.deps;
+    const { matrixUserId, deviceId, accessToken, previousToken } = device;
+    // The brain before this one still runs it; the next round asks again.
+    if (status === "busy") return;
+    if (status === "elsewhere") {
+      await this.logOut(accessToken);
+      if (previousToken) await this.logOut(previousToken);
+      await store.set(userId, { keys: "elsewhere", matrixUserId });
+      this.elsewhere.add(userId);
+      return;
+    }
+    const previousGone = !previousToken || (await this.logOut(previousToken));
+    if (device.keys === "setting-up" || (previousToken && previousGone)) {
+      await store.set(userId, {
+        ...device,
+        keys: "held",
+        previousToken: previousGone ? undefined : previousToken,
+      });
+    }
+    this.accounts.set(userId, matrixUserId);
+    this.running = [
+      ...this.running.filter((one) => one.matrixUserId !== matrixUserId),
+      { matrixUserId, deviceId, inSync: false },
+    ];
+    if (this.announced.get(userId) === accessToken) return;
+    this.announced.set(userId, accessToken);
+    this.deps.onStarted?.(userId, {
+      userId: matrixUserId,
+      deviceId,
+      accessToken,
+    });
+  }
+
+  /**
+   * Sign the person in as a new device and keep what opens it. Nothing when
+   * another process did so first; the next round then uses that one.
+   */
+  private async newDevice(
+    userId: string,
+    previous: Exclude<PersonState, { keys: "elsewhere" }> | null,
+  ): Promise<Device | undefined> {
+    const session = await this.deps.signIn(userId);
+    const device: Device = {
+      keys: previous?.keys ?? "setting-up",
       matrixUserId: session.userId,
       deviceId: session.deviceId,
       accessToken: session.accessToken,
-      recoveryKey,
-    });
-    this.running.set(userId, device);
-    this.deps.onStarted?.(userId, device, session);
-    if (outcome.status === "created") {
-      this.deps.logger.info("Set up Matrix keys for a person", { userId });
+      recoveryKey: previous?.recoveryKey ?? newRecoveryKey(),
+      storeKey: Buffer.from(
+        crypto.getRandomValues(new Uint8Array(32)),
+      ).toString("base64"),
+      previousToken: previous?.accessToken,
+    };
+    if (previous) {
+      // Only the last one is remembered, so one before it goes now.
+      if (previous.previousToken) await this.logOut(previous.previousToken);
+      await this.deps.store.set(userId, device);
+      return device;
+    }
+    if (await this.deps.store.setIfNotExists(userId, device)) return device;
+    await this.logOut(session.accessToken);
+    const theirs = await this.deps.store.get(userId);
+    return theirs && theirs.keys !== "elsewhere" && hasStore(theirs)
+      ? theirs
+      : undefined;
+  }
+
+  private async stop(userId: string, matrixUserId: string): Promise<void> {
+    try {
+      await this.deps.process.close(matrixUserId);
+    } catch (error) {
+      this.deps.logger.warn("Could not stop a person's Matrix device", {
+        error,
+        userId,
+      });
     }
   }
+
+  /** The person is gone: so are their device, its store and their keys. */
+  private async forget(userId: string): Promise<void> {
+    try {
+      const state = await this.deps.store.get(userId);
+      if (state && state.keys !== "elsewhere") {
+        await this.deps.process.remove(state.matrixUserId);
+        await this.deps.logout(state.accessToken);
+        if (state.previousToken) await this.deps.logout(state.previousToken);
+      }
+      await this.deps.store.delete(userId);
+      this.accounts.delete(userId);
+      this.announced.delete(userId);
+      this.elsewhere.delete(userId);
+      this.failures.delete(userId);
+      this.deps.logger.info("Removed a former person's Matrix keys", {
+        userId,
+      });
+    } catch (error) {
+      // Kept until all of it is gone; the next round tries again.
+      this.deps.logger.warn("Could not remove a former person's Matrix keys", {
+        error,
+        userId,
+      });
+    }
+  }
+
+  private async logOut(accessToken: string): Promise<boolean> {
+    try {
+      await this.deps.logout(accessToken);
+      return true;
+    } catch (error) {
+      this.deps.logger.warn("Could not log a Matrix device out", { error });
+      return false;
+    }
+  }
+}
+
+function hasStore<T extends { storeKey?: string | undefined }>(
+  state: T,
+): state is T & { storeKey: string } {
+  return state.storeKey !== undefined;
+}
+
+function newRecoveryKey(): string {
+  const key = encodeRecoveryKey(crypto.getRandomValues(new Uint8Array(32)));
+  if (!key) throw new Error("No recovery key was made");
+  return key;
 }

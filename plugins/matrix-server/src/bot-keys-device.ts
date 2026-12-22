@@ -1,39 +1,13 @@
 import { ClientEvent, createClient, type MatrixClient } from "matrix-js-sdk";
-import {
-  CryptoEvent,
-  decodeRecoveryKey,
-  VerifierEvent,
-  type VerificationRequest,
-} from "matrix-js-sdk/lib/crypto-api";
+import { decodeRecoveryKey } from "matrix-js-sdk/lib/crypto-api";
 import { logger as matrixSDKLogger } from "matrix-js-sdk/lib/logger";
-import type { SasLike, VerificationRequestLike } from "./device-approvals";
+import type { KeysDevice, KeysOutcome } from "./bot-keys";
 import type { PersonSession } from "./person-sign-in";
 
-/**
- * What the brain found and did on a person's account:
- * - `created`: the account had no keys; the brain set up cross-signing,
- *   secret storage and key backup, and returns the new recovery key.
- * - `restored`: the keys exist and the brain holds their recovery key; its
- *   device took the cross-signing keys from secret storage.
- * - `elsewhere`: another app set the keys up; the brain holds nothing.
- */
-export type PersonKeysOutcome =
-  | { status: "created"; recoveryKey: string }
-  | { status: "restored" }
-  | { status: "elsewhere" };
-
-/** The brain's device on a person's account, while it runs. */
-export interface PersonDevice {
-  readonly client: MatrixClient;
-  stop(): void;
-  /** Sign another device of the account with its cross-signing key. */
-  crossSign(deviceId: string): Promise<void>;
-}
-
-export interface SetUpPersonKeysOptions {
+export interface SetUpBotKeysOptions {
   homeserverUrl: string;
   session: PersonSession;
-  /** The recovery key the brain holds for the person, if any. */
+  /** The recovery key the brain holds for its bot, if any. */
   recoveryKey?: string | undefined;
 }
 
@@ -48,12 +22,13 @@ function quietMatrixSdk(): void {
 }
 
 /**
- * Start the brain's device on a person's account and make sure the
- * account's keys are set up, by the brain when no one has yet.
+ * Start the bot's keys device and make sure its account's keys are set up,
+ * by the brain when no one has yet. It keeps nothing on disk: each start of
+ * the brain gives the bot a fresh one.
  */
-export async function setUpPersonKeys(
-  options: SetUpPersonKeysOptions,
-): Promise<{ outcome: PersonKeysOutcome; device: PersonDevice }> {
+export async function setUpBotKeys(
+  options: SetUpBotKeysOptions,
+): Promise<{ outcome: KeysOutcome; device: KeysDevice }> {
   quietMatrixSdk();
   // The secret storage key in use: the held recovery key, or one the brain
   // creates below. matrix-js-sdk asks for it whenever it reads secrets.
@@ -72,8 +47,7 @@ export async function setUpPersonKeys(
       },
     },
   });
-  const device: PersonDevice = {
-    client,
+  const device: KeysDevice = {
     stop: () => client.stopClient(),
     crossSign: async (deviceId): Promise<void> => {
       const crypto = client.getCrypto();
@@ -133,39 +107,4 @@ async function startSync(client: MatrixClient): Promise<void> {
   });
   await client.startClient({ initialSyncLimit: 1 });
   await prepared;
-}
-
-/**
- * Hand each verification request that reaches the brain's device to
- * `onRequest`, in the shape the brain's approvals use.
- */
-export function watchVerificationRequests(
-  device: PersonDevice,
-  onRequest: (request: VerificationRequestLike) => void,
-): void {
-  device.client.on(CryptoEvent.VerificationRequestReceived, (request) =>
-    onRequest(verificationRequest(request)),
-  );
-}
-
-function verificationRequest(
-  request: VerificationRequest,
-): VerificationRequestLike {
-  return {
-    isSelfVerification: request.isSelfVerification,
-    otherDeviceId: request.otherDeviceId,
-    get verifier(): VerificationRequestLike["verifier"] {
-      const verifier = request.verifier;
-      return verifier
-        ? {
-            on: (_event: "show_sas", handler: (sas: SasLike) => void): void => {
-              verifier.on(VerifierEvent.ShowSas, (sas) => handler(sas));
-            },
-            verify: (): Promise<void> => verifier.verify(),
-          }
-        : undefined;
-    },
-    accept: (): Promise<void> => request.accept(),
-    cancel: (): Promise<void> => request.cancel(),
-  };
 }

@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMatrixServerPackage } from "../src";
 import { personStateSchema, type PersonState } from "../src/person-devices";
-import type { PendingApproval } from "../src/device-approvals";
+import type { PendingApproval } from "../src/devices/protocol";
 import type {
   AttachAuthIdentityInput,
   AuthIdentityLinkedPayload,

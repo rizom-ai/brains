@@ -491,8 +491,8 @@ bundle exec kamal details
 
 A deployed brain runs as a supervisor with child processes that share one log
 stream, so each line a child writes names it: text lines start with `[web]`,
-`[worker]` or `[git-broker]`, and JSON lines (the `logFile` output) carry a
-`role` field. Unlabeled lines come from the supervisor itself, or from
+`[worker]`, `[git-broker]` or `[matrix-devices]`, and JSON lines (the
+`logFile` output) carry a `role` field. Unlabeled lines come from the supervisor itself, or from
 third-party code and Bun writing to the console directly.
 
 ```text

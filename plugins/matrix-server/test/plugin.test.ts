@@ -21,8 +21,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMatrixServerPackage } from "../src";
 import type { MatrixServerDeps } from "../src/plugin";
-import type { PersonSession } from "../src/person-sign-in";
-import type { PersonKeysOutcome } from "../src/person-keys";
+import type { DeviceProcess } from "../src/devices/device-client";
+import type { OpenDevice, OpenedStatus } from "../src/devices/protocol";
+import type { KeysDevice, KeysOutcome } from "../src/bot-keys";
 import { readHomeserverSecrets } from "../src/homeserver-secrets";
 import packageJson from "../package.json";
 import { z } from "@brains/utils/zod";
@@ -55,13 +56,50 @@ async function until(done: () => boolean): Promise<void> {
   }
 }
 
+const keysDevice: KeysDevice = {
+  stop: () => undefined,
+  crossSign: async () => undefined,
+};
+
+/** The process with people's devices: each one that is opened runs. */
+function deviceProcess(): { opened: OpenDevice[]; process: DeviceProcess } {
+  const opened: OpenDevice[] = [];
+  const unused = async (): Promise<never> => {
+    throw new Error("Not part of this test");
+  };
+  return {
+    opened,
+    process: {
+      status: async () =>
+        opened.map(({ matrixUserId, deviceId }) => ({
+          matrixUserId,
+          deviceId,
+          inSync: true,
+        })),
+      open: async (input): Promise<OpenedStatus> => {
+        opened.push(input);
+        return "running";
+      },
+      close: unused,
+      remove: unused,
+      approve: unused,
+      send: unused,
+      read: unused,
+      watch: (): never => {
+        throw new Error("Not part of this test");
+      },
+    },
+  };
+}
+
 async function installed(
   options: {
     brainName?: () => string;
     executionOnly?: boolean;
     fetch?: Fetch;
     auth?: Parameters<typeof createMockAuthBackend>[0];
-    setUpPersonKeys?: MatrixServerDeps["setUpPersonKeys"];
+    setUpBotKeys?: MatrixServerDeps["setUpBotKeys"];
+    devices?: DeviceProcess;
   } = {},
 ): Promise<{
   plugins: Plugin[];
@@ -94,16 +132,17 @@ async function installed(
       fetch:
         options.fetch ??
         (async (): Promise<Response> => Response.json({ access_token: "t" })),
-      // Real key set-up needs a homeserver; by default the bot's and every
-      // person's keys belong to another app, which ends the set-up at once.
-      setUpPersonKeys:
-        options.setUpPersonKeys ??
+      devices: options.devices,
+      // Real key set-up needs a homeserver; by default the bot's keys belong
+      // to another app, which ends the set-up at once.
+      setUpBotKeys:
+        options.setUpBotKeys ??
         (async (): Promise<{
-          outcome: PersonKeysOutcome;
-          device: { stop(): void };
+          outcome: KeysOutcome;
+          device: KeysDevice;
         }> => ({
           outcome: { status: "elsewhere" },
-          device: { stop: (): void => undefined },
+          device: keysDevice,
         })),
     }),
     CONFIG,
@@ -244,7 +283,7 @@ describe("the brain's device on each person's account", () => {
   it("signs each active person in through the homeserver and sets up their keys when the brain is ready", async () => {
     const callback =
       "https://brain.example.com/_matrix/client/unstable/login/sso/callback/matrix-homeserver";
-    const setUps: PersonSession[] = [];
+    const { opened, process: devices } = deviceProcess();
     const renamed: string[] = [];
     const { plugins } = await installed({
       fetch: async (input, init) => {
@@ -295,13 +334,7 @@ describe("the brain's device on each person's account", () => {
           return `${callback}?code=C&state=S`;
         },
       },
-      setUpPersonKeys: async ({ session }) => {
-        setUps.push(session);
-        return {
-          outcome: { status: "created", recoveryKey: "key" },
-          device: { stop: (): void => undefined },
-        };
-      },
+      devices,
     });
 
     await Promise.all(
@@ -309,21 +342,14 @@ describe("the brain's device on each person's account", () => {
     );
 
     // The round runs in the background, so the brain is ready first.
-    const people = (): PersonSession[] =>
-      setUps.filter(
-        (session) => session.userId !== "@_brain:brain.example.com",
-      );
-    for (const _ of Array.from({ length: 50 })) {
-      if (people().length > 0) break;
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    // The bot's own keys go through the same set-up; these are the people's.
-    expect(
-      setUps.filter(
-        (session) => session.userId !== "@_brain:brain.example.com",
-      ),
-    ).toEqual([
-      { userId: "@ada:brain.example.com", accessToken: "AT", deviceId: "DEV" },
+    await until(() => opened.length > 0);
+    expect(opened).toEqual([
+      expect.objectContaining({
+        homeserverUrl: "http://homeserver.internal:8008",
+        matrixUserId: "@ada:brain.example.com",
+        accessToken: "AT",
+        deviceId: "DEV",
+      }),
     ]);
     // The hearts the homeserver put after their name go.
     await until(() => renamed.length > 0);
@@ -339,7 +365,7 @@ describe("the ready-made chat with the bot", () => {
   }> {
     const callback = "https://brain.example.com/callback";
     const created: string[] = [];
-    let ready = false;
+    const { opened, process: devices } = deviceProcess();
     const { plugins, shell } = await installed({
       fetch: async (input, init) => {
         const { pathname } = new URL(String(input));
@@ -369,18 +395,12 @@ describe("the ready-made chat with the bot", () => {
         listUsers: async () => [person("usr_ada", "active")],
         authorizeForUser: async () => callback,
       },
-      setUpPersonKeys: async ({ session }) => {
-        if (session.userId.startsWith("@ada:")) ready = true;
-        return {
-          outcome: { status: "created", recoveryKey: "key" },
-          device: { stop: (): void => undefined },
-        };
-      },
+      devices,
     });
     await Promise.all(
       plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
     );
-    await until(() => ready);
+    await until(() => opened.length > 0);
     return {
       created,
       chatStarts: async (directMessages): Promise<void> => {
@@ -484,11 +504,11 @@ describe("a homeserver that starts after the brain", () => {
             device_id: "brain-keys-1",
           });
         },
-        setUpPersonKeys: async () => {
+        setUpBotKeys: async () => {
           setUps += 1;
           return {
             outcome: { status: "created", recoveryKey: "BOT KEY" },
-            device: { stop: (): void => undefined },
+            device: keysDevice,
           };
         },
       }),
@@ -536,9 +556,9 @@ describe("the bot's credentials", () => {
             access_token: "t",
             device_id: "brain-keys-1",
           }),
-        setUpPersonKeys: async () => ({
+        setUpBotKeys: async () => ({
           outcome: { status: "created", recoveryKey: "BOT KEY" },
-          device: { stop: (): void => undefined },
+          device: keysDevice,
         }),
       }),
       CONFIG,
@@ -615,11 +635,11 @@ describe("the bot's credentials", () => {
             access_token: "t",
             device_id: "brain-keys-1",
           }),
-        setUpPersonKeys: async () => {
+        setUpBotKeys: async () => {
           keysSetUp += 1;
           return {
             outcome: { status: "created" as const, recoveryKey: "BOT KEY" },
-            device: { stop: (): void => undefined },
+            device: keysDevice,
           };
         },
       }),
@@ -664,11 +684,11 @@ describe("the bot's credentials", () => {
             access_token: "t",
             device_id: "brain-keys-1",
           }),
-        setUpPersonKeys: async () => {
+        setUpBotKeys: async () => {
           await keysReady;
           return {
             outcome: { status: "created" as const, recoveryKey: "BOT KEY" },
-            device: { stop: (): void => undefined },
+            device: keysDevice,
           };
         },
       }),

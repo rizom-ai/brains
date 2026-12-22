@@ -1,5 +1,4 @@
 import { z } from "@brains/utils/zod";
-import type { PersonKeysOutcome } from "./person-keys";
 import type { PersonSession } from "./person-sign-in";
 
 /** Device ids the brain's bot uses for its keys and for chat, per start. */
@@ -33,6 +32,19 @@ export const botKeysStateSchema: z.ZodDiscriminatedUnion<
 
 export type BotKeysState = z.output<typeof botKeysStateSchema>;
 
+/**
+ * What the brain found and did on its bot's account:
+ * - `created`: the account had no keys; the brain set up cross-signing,
+ *   secret storage and key backup, and returns the new recovery key.
+ * - `restored`: the keys exist and the brain holds their recovery key; its
+ *   device took the cross-signing keys from secret storage.
+ * - `elsewhere`: another app set the keys up; the brain holds nothing.
+ */
+export type KeysOutcome =
+  | { status: "created"; recoveryKey: string }
+  | { status: "restored" }
+  | { status: "elsewhere" };
+
 /** The bot's keys device: it holds the cross-signing keys while it runs. */
 export interface KeysDevice {
   stop(): void;
@@ -51,7 +63,7 @@ export interface BotKeysDeps {
   setUpKeys(input: {
     session: PersonSession;
     recoveryKey?: string | undefined;
-  }): Promise<{ outcome: PersonKeysOutcome; device: KeysDevice }>;
+  }): Promise<{ outcome: KeysOutcome; device: KeysDevice }>;
   listDeviceIds(): Promise<string[]>;
   deleteDevice(deviceId: string): Promise<void>;
   newDeviceId(prefix: string): string;

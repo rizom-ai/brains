@@ -4,6 +4,7 @@ import type { ZodType } from "@brains/utils/zod";
 interface KeyedStore<T> {
   get(key: string): Promise<T | null>;
   set(key: string, value: T): Promise<void>;
+  setIfNotExists(key: string, value: T): Promise<boolean>;
 }
 
 /**
@@ -52,6 +53,11 @@ export function sealedFields<T extends object>(
     },
     set: (key, value): Promise<void> =>
       store.set(
+        key,
+        mapFields(value, (field) => sealer.seal(field)),
+      ),
+    setIfNotExists: (key, value): Promise<boolean> =>
+      store.setIfNotExists(
         key,
         mapFields(value, (field) => sealer.seal(field)),
       ),

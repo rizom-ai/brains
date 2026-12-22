@@ -13,7 +13,7 @@ import type { ServiceStudio } from "@brains/sdk/internal/service-runtime";
 import { SdkError } from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
-import type { PendingApproval } from "./device-approvals";
+import type { PendingApproval } from "./devices/protocol";
 import type { PersonState } from "./person-devices";
 
 /** The device approvals the workspace reads and settles, per person. */
@@ -439,7 +439,7 @@ export function matrixHandlers(deps: MatrixWorkspaceDeps): MatrixHandlers {
     account: async (caller, link): Promise<MatrixAccount> => {
       const userId = personId(caller);
       const held = await store.get(userId);
-      if (!held) return { keys: "none" };
+      if (!held || held.keys === "setting-up") return { keys: "none" };
       const linked = await deps.linked.list(userId);
       if (held.keys === "elsewhere") {
         return {
