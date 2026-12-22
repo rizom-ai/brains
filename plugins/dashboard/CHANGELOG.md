@@ -1,5 +1,20 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.1159
+
+### Patch Changes
+
+- [#1841](https://github.com/rizom-ai/brains/pull/1841) [`fbd07a3`](https://github.com/rizom-ai/brains/commit/fbd07a3121f356ab9221d39005dfc04dcb84b076) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give the public Dashboard a compact footer with the published site, About & connect and a back-to-top control that preserves the current reading. Keep version information in System status.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1159
+  - @brains/brand-rizom@0.2.0-alpha.1159
+  - @brains/console-theme@0.2.0-alpha.1159
+  - @brains/contracts@0.2.0-alpha.1159
+  - @brains/operator-view-react@0.2.0-alpha.1159
+  - @brains/site-atlas@0.2.0-alpha.1159
+  - @brains/site-composition@0.2.0-alpha.1159
+  - @brains/utils@0.2.0-alpha.1159
+
 ## 0.2.0-alpha.1158
 
 ### Patch Changes
