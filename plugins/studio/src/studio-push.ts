@@ -37,6 +37,11 @@ const pushRequest = z.discriminatedUnion("action", [
 ]);
 
 const inboxWindowMs = 10 * 60_000;
+/** A refusal other than 404 or 410 may be the request's fault (Apple answers
+ * a bad VAPID token with 403), so a browser is dropped only once its push
+ * service has refused this many deliveries in a row over at least a day. */
+const refusalsBeforeRemoval = 5;
+const refusalSpanMs = 24 * 60 * 60_000;
 const recentLimit = 128;
 const deviceSchema = z.strictObject({
   id: z.string(),
@@ -48,6 +53,10 @@ const deviceSchema = z.strictObject({
   since: z.number(),
   cursors: z.record(z.string(), z.number()),
   inboxSentAt: z.number().optional(),
+  /** Consecutive refused deliveries and when the first of them was. */
+  refusals: z
+    .strictObject({ count: z.number().int().positive(), since: z.number() })
+    .optional(),
   recent: z
     .array(z.tuple([z.string(), z.string()]))
     .max(recentLimit)
@@ -122,6 +131,7 @@ export class StudioPush {
   private readonly sealer: Sealer;
   private readonly deliver: typeof deliverPush;
   private readonly retryDelay: RetryDelay;
+  private readonly now: () => number;
 
   constructor(
     runtime: Runtime,
@@ -129,12 +139,14 @@ export class StudioPush {
     sealer: Sealer,
     deliver: typeof deliverPush = deliverPush,
     retryDelay: RetryDelay = defaultRetryDelay,
+    now: () => number = Date.now,
   ) {
     this.runtime = runtime;
     this.store = store;
     this.sealer = sealer;
     this.deliver = deliver;
     this.retryDelay = retryDelay;
+    this.now = now;
   }
 
   /** Register only on the serving process. A one-time catch-up covers writes
@@ -354,6 +366,32 @@ export class StudioPush {
     );
   }
 
+  /** Count a refusal; drop the browser once refusals have lasted. A delivery
+   * accepted in between starts the count again. */
+  private async refused(device: Device): Promise<void> {
+    const now = this.now();
+    await this.update((devices) =>
+      devices.flatMap((entry) => {
+        if (entry.id !== device.id) return [entry];
+        const count = (entry.refusals?.count ?? 0) + 1;
+        const since = entry.refusals?.since ?? now;
+        return count >= refusalsBeforeRemoval && now - since >= refusalSpanMs
+          ? []
+          : [{ ...entry, refusals: { count, since } }];
+      }),
+    );
+  }
+
+  private async accepted(device: Device): Promise<void> {
+    await this.update((devices) =>
+      devices.map((entry) => {
+        if (entry.id !== device.id) return entry;
+        const { refusals: _, ...rest } = entry;
+        return rest;
+      }),
+    );
+  }
+
   private async active(device: Device): Promise<boolean> {
     const auth = this.runtime.auth();
     if (!auth) return false;
@@ -388,6 +426,8 @@ export class StudioPush {
       subject: auth.getIssuer(),
     });
     if (result === "expired") await this.remove(device);
+    if (result === "refused") await this.refused(device);
+    if (result === "accepted" && device.refusals) await this.accepted(device);
     return result;
   }
 
@@ -470,7 +510,9 @@ export class StudioPush {
             this.runtime.logger.warn("Studio Inbox notification unavailable");
             return "retry" as const;
           });
-          if (result === "retry") for (const id of changed) failed.add(id);
+          // Refused is tried again as before; only lasting refusals drop it.
+          if (result === "retry" || result === "refused")
+            for (const id of changed) failed.add(id);
           if (result !== "accepted") continue;
           inboxSentAt = Date.now();
         }
