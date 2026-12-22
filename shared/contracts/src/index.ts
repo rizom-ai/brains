@@ -52,6 +52,7 @@ export {
   ASK_PAGE_LOCK_ATTRIBUTE,
   ASK_PLACEHOLDER_ATTRIBUTE,
   ASK_FILL_ATTRIBUTE,
+  ASK_DRAFT_KEY,
   ASK_SHEET_HISTORY_KEY,
   ASK_READY_ATTRIBUTE,
   ASK_SEND_ATTRIBUTE,
@@ -405,6 +406,11 @@ export {
   type PublishFailedPayload,
 } from "./message-channels";
 export { defineChannel, isChannel, type Channel } from "./channel";
+export {
+  authIdentityLinkedChannel,
+  authIdentityLinkedPayloadSchema,
+  type AuthIdentityLinkedPayload,
+} from "./auth-events";
 export {
   ASK_BOX_STATE_KEY,
   askBoxAvailabilityState,

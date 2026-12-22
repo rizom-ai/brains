@@ -135,10 +135,10 @@ A new entry of a publishable type starts as a draft. Studio asks only for what t
 
 **Site** (Trusted, with `site-builder`) leads with one sentence on how the preview stands against the live site, links to **Open preview** and **Open live site**, and two actions:
 
-- **Build preview** (Trusted) requests a rebuild of the preview site, which includes drafts. Check the latest build in **Builds** before inspecting the result. Locally, preview uses `http://preview.localhost:8080` and the live build uses `http://localhost:8080` (replace `8080` if configured differently).
+- **Build preview** (Admin while the preview requires login, Trusted when it is public) requests a rebuild of the preview site, which includes drafts. Check the latest build in **Builds** before inspecting the result. Locally, preview uses `http://preview.localhost:8080` and the live build uses `http://localhost:8080` (replace `8080` if configured differently).
 - **Publish site** (Admin) builds and publishes the production site, after a confirmation. Production includes only published entries.
 
-A preview that requires login opens only for admins, so only admins see **Open preview**; the page shows the live site to everyone else. Trusted members can still **Build preview** and check its builds. A public preview is linked for everyone who opens Site.
+A preview that requires login opens only for admins, so only admins see **Open preview** and **Build preview**, and the agent builds it only for them; the page shows the live site and its builds to everyone else. A public preview is linked, and offered to build, for everyone who opens Site.
 
 Build details, routes and automation follow under **Technical**.
 
@@ -211,7 +211,7 @@ Tap your initial → **Your account**. Check your name, role and Brain before ma
 - **Appearance**: choose System, Light or Dark for Studio and Dashboard on this device. This does not change the public website.
 - **Security**: your passkeys and active sessions.
 - **Connected accounts**: linked identities and personal plugin settings, such as your mailbox.
-- **Matrix**: on a brain with its own Matrix server, your Matrix account, your recovery key, new devices waiting for approval, and Matrix accounts from other servers you link here.
+- **Matrix**: on a brain with its own Matrix server, your Matrix account, your recovery key, new devices waiting for approval, and your Matrix accounts elsewhere: the one on a brain you linked comes along by itself, others you link here.
 - **Apps & devices**: installation, **AI tools** for the MCP address, and **Drive** for app passwords. Only available options appear. See [The Drive and Obsidian](./drive-and-obsidian.md).
 
 ### <a name="connect-an-assistant"></a>Connect Claude or ChatGPT
@@ -268,7 +268,11 @@ The dashboard is the brain's public card, at `/` on a brain without a site and a
 
 The overview introduces the Brain in its owner’s words. Visitors can open **Knowledge**, **Network** and **Skills** from the illustrated branches or the menu when those records are available. In **Knowledge**, **Follow a word** shows matching excerpts from different kinds of public records. **About & connect** includes contact routes and system status. Visitors can read published answers and edit example questions without starting a conversation. When `plugins.dashboard.ask` is on and Ask is served, opening **Ask** starts the embedded guest chat.
 
-In **Knowledge**, choose a topic to highlight its entries on the terrain map. **Network** shows nearby Brains and distinguishes pending review from approved connections. The list below the map also identifies sightings through peers. **Connect** lists ways to get in touch. **System** opens to show public health and runtime details.
+In **Knowledge**, choose a topic to highlight its entries on the terrain map. **On this map** links to public readings in that topic. **Further reading** shows other records that mention the topic by name.
+
+**Network** distinguishes approved connections from pending review and sightings through peers. A connected Brain’s profile can show a public skill alongside a reading from this Brain, with the word they have in common highlighted in both excerpts.
+
+When Ask is available, visitors can start with a reading or choose **Use in Ask** on a skill example. They can edit the draft, copy it or keep reading. **Open Ask** takes the question to chat for review, without sending it. If automatic transfer is unavailable, copy and paste the draft instead.
 
 ## Related docs
 

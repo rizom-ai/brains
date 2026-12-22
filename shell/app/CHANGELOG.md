@@ -1,5 +1,68 @@
 # @brains/app
 
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- Updated dependencies [[`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c)]:
+  - @brains/contracts@0.2.0-alpha.1154
+  - @brains/chat-repl@0.2.0-alpha.1154
+  - @brains/sdk@0.2.0-alpha.1154
+  - @brains/site-composition@0.2.0-alpha.1154
+  - @brains/conversation-service@0.2.0-alpha.1154
+  - @brains/core@0.2.0-alpha.1154
+  - @brains/entity-service@0.2.0-alpha.1154
+  - @brains/job-queue@0.2.0-alpha.1154
+  - @brains/mcp-service@0.2.0-alpha.1154
+  - @brains/messaging-service@0.2.0-alpha.1154
+  - @brains/plugins@0.2.0-alpha.1154
+  - @brains/templates@0.2.0-alpha.1154
+  - @brains/theme-base@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+  - @brains/runtime-state@0.2.0-alpha.1154
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/chat-repl@0.2.0-alpha.1153
+  - @brains/sdk@0.2.0-alpha.1153
+  - @brains/site-composition@0.2.0-alpha.1153
+  - @brains/conversation-service@0.2.0-alpha.1153
+  - @brains/core@0.2.0-alpha.1153
+  - @brains/entity-service@0.2.0-alpha.1153
+  - @brains/job-queue@0.2.0-alpha.1153
+  - @brains/mcp-service@0.2.0-alpha.1153
+  - @brains/messaging-service@0.2.0-alpha.1153
+  - @brains/plugins@0.2.0-alpha.1153
+  - @brains/templates@0.2.0-alpha.1153
+  - @brains/theme-base@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+  - @brains/runtime-state@0.2.0-alpha.1153
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @brains/contracts@0.2.0-alpha.1152
+  - @brains/core@0.2.0-alpha.1152
+  - @brains/plugins@0.2.0-alpha.1152
+  - @brains/chat-repl@0.2.0-alpha.1152
+  - @brains/sdk@0.2.0-alpha.1152
+  - @brains/site-composition@0.2.0-alpha.1152
+  - @brains/conversation-service@0.2.0-alpha.1152
+  - @brains/entity-service@0.2.0-alpha.1152
+  - @brains/job-queue@0.2.0-alpha.1152
+  - @brains/mcp-service@0.2.0-alpha.1152
+  - @brains/messaging-service@0.2.0-alpha.1152
+  - @brains/templates@0.2.0-alpha.1152
+  - @brains/theme-base@0.2.0-alpha.1152
+  - @brains/utils@0.2.0-alpha.1152
+  - @brains/runtime-state@0.2.0-alpha.1152
+
 ## 0.2.0-alpha.1151
 
 ### Patch Changes

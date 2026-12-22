@@ -19,11 +19,12 @@ import { personStateSchema, type PersonState } from "../src/person-devices";
 import type { PendingApproval } from "../src/device-approvals";
 import type {
   AttachAuthIdentityInput,
+  AuthIdentityLinkedPayload,
   AuthIdentitySummary,
   AuthPrincipal,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import { toSdkError } from "@brains/contracts";
+import { authIdentityLinkedChannel, toSdkError } from "@brains/contracts";
 import packageJson from "../package.json";
 
 const harnesses: PluginTestHarness<Plugin>[] = [];
@@ -60,6 +61,8 @@ async function fixture(
   attached: AttachAuthIdentityInput[];
   invites: { roomId: string; userId: string }[];
   get(path: string): Promise<Response>;
+  /** Auth-service tells the brain an identity came with a linked brain. */
+  announce(linked: AuthIdentityLinkedPayload): Promise<unknown>;
   sent: { to: string; body: string }[];
   unlinked: { userId: string; identityId: string }[];
   view(userId: string, query?: Record<string, string>): Promise<string>;
@@ -203,6 +206,13 @@ async function fixture(
     unlinked,
     attached,
     invites,
+    announce: (linked): Promise<unknown> =>
+      shell.getMessageBus().send({
+        type: authIdentityLinkedChannel.name,
+        payload: linked,
+        sender: "auth-service",
+        broadcast: true,
+      }),
     get: async (path): Promise<Response> => {
       const url = new URL(path, "https://brain.example.com");
       const route = plugins
@@ -438,6 +448,110 @@ describe("the Matrix workspace", () => {
     expect(await state.view("ada", { link: "linked" })).toContain(
       "Your Matrix account is linked.",
     );
+  });
+
+  describe("an account that came with a linked brain", () => {
+    const identity = (
+      input: Pick<AuthIdentitySummary, "id" | "type" | "label"> & {
+        sourceId: string;
+        issuer?: string;
+      },
+    ): AuthIdentitySummary => ({
+      id: input.id,
+      personId: "prs_ada",
+      userId: "ada",
+      type: input.type,
+      label: input.label,
+      ...(input.issuer ? { issuer: input.issuer } : {}),
+      visibility: "private",
+      evidence: [
+        {
+          sourceKind: "provider",
+          sourceId: input.sourceId,
+          assurance: "verified",
+          verifiedAt: 1,
+        },
+      ],
+      createdAt: 0,
+    });
+    const brain = identity({
+      id: "aid_brain",
+      type: "oauth",
+      label: "ada@home.example",
+      sourceId: "https://home.example",
+      issuer: "https://home.example",
+    });
+    const fromBrain = identity({
+      id: "aid_matrix",
+      type: "matrix",
+      label: "@ada:home.example",
+      sourceId: "aid_brain",
+    });
+    const own = identity({
+      id: "aid_own",
+      type: "matrix",
+      label: "@ada:brain.example.com",
+      sourceId: "matrix-homeserver",
+    });
+
+    it("names the brain, and goes only with it", async () => {
+      const state = await fixture({ ada: HELD }, undefined, [brain, fromBrain]);
+
+      const view = await state.view("ada");
+
+      expect(view).toContain("home.example, the brain you linked");
+      expect(view).toContain("not on a brain you linked");
+      expect(view).not.toContain("aid_matrix");
+      expect(
+        await refusal(state.act("ada", "unlink-account", { id: "aid_matrix" })),
+      ).toContain("Remove home.example under Account → Security");
+      expect(state.unlinked).toEqual([]);
+      expect(
+        await state.tool("ada", "matrix-server_account", {}),
+      ).toMatchObject({
+        success: true,
+        data: {
+          linked: [
+            {
+              id: "aid_matrix",
+              matrixUserId: "@ada:home.example",
+              brain: "home.example",
+            },
+          ],
+        },
+      });
+    });
+
+    it("joins the rooms the person shares with the bot once it is linked", async () => {
+      const state = await fixture(
+        { ada: HELD },
+        undefined,
+        [brain, fromBrain, own],
+        {
+          "!team": [
+            "@_brain:brain.example.com",
+            "@ada:brain.example.com",
+            "@cleo:brain.example.com",
+          ],
+          "!direct": ["@_brain:brain.example.com", "@ada:brain.example.com"],
+        },
+      );
+
+      await state.announce({
+        userId: "ada",
+        identityId: "aid_matrix",
+        type: "matrix",
+      });
+      await state.announce({
+        userId: "ada",
+        identityId: "aid_brain",
+        type: "oauth",
+      });
+
+      expect(state.invites).toEqual([
+        { roomId: "!team", userId: "@ada:home.example" },
+      ]);
+    });
   });
 
   it("records the account when the person opens the link, and invites it into the rooms they share with the bot", async () => {

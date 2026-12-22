@@ -1,5 +1,42 @@
 # @brains/web-chat
 
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- Updated dependencies [[`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c)]:
+  - @brains/contracts@0.2.0-alpha.1154
+  - @brains/sdk@0.2.0-alpha.1154
+  - @brains/app-ui-react@0.2.0-alpha.1154
+  - @brains/console-theme@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- [#1822](https://github.com/rizom-ai/brains/pull/1822) [`d92087b`](https://github.com/rizom-ai/brains/commit/d92087b3ce33c3950c465abdb21563f9589d0f2a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Chat conversations visible when a stored title exceeds the 48-character display limit. Shorten long labels without modifying the original conversations.
+
+- [#1829](https://github.com/rizom-ai/brains/pull/1829) [`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Link Dashboard topics to public readings, show what approved Brains have in common with attributed excerpts, and carry editable questions into Ask without sending them.
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/sdk@0.2.0-alpha.1153
+  - @brains/app-ui-react@0.2.0-alpha.1153
+  - @brains/console-theme@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- [#1825](https://github.com/rizom-ai/brains/pull/1825) [`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep the public sources a visitor's answer used, including pages read directly, cited search results and replies from other Brains. Offer semantic matches separately as related reading, without crediting them on the network or saving them as FAQ sources.
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @brains/contracts@0.2.0-alpha.1152
+  - @brains/sdk@0.2.0-alpha.1152
+  - @brains/app-ui-react@0.2.0-alpha.1152
+  - @brains/console-theme@0.2.0-alpha.1152
+  - @brains/utils@0.2.0-alpha.1152
+
 ## 0.2.0-alpha.1151
 
 ### Patch Changes

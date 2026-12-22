@@ -12,7 +12,7 @@ function drawNetwork(): void {
   const peers = new Map(
     Array.from(
       document.querySelectorAll<HTMLElement>("[data-peer-id]"),
-      (node) => [node.dataset["peerId"], node.id],
+      (node) => [node.dataset["peerId"], node],
     ),
   );
   const title = host.querySelector(".net-reading strong");
@@ -36,12 +36,17 @@ function drawNetwork(): void {
     selected = mark;
     inspect(mark);
     title.textContent = mark?.textContent ?? initial[0] ?? "";
-    copy.textContent = mark?.dataset["description"] ?? initial[1] ?? "";
     const reading =
-      mark?.dataset["status"] === "approved" &&
-      peers.get(mark.dataset["proximityNode"]);
+      mark?.dataset["status"] === "approved"
+        ? peers.get(mark.dataset["proximityNode"])
+        : undefined;
+    copy.textContent =
+      reading?.querySelector("[data-peer-skill]")?.textContent ??
+      mark?.dataset["description"] ??
+      initial[1] ??
+      "";
     link.hidden = !reading;
-    if (reading) link.href = "#" + reading;
+    if (reading) link.href = "#" + reading.id;
     else link.removeAttribute("href");
   }
   for (const mark of marks) {
@@ -49,6 +54,15 @@ function drawNetwork(): void {
     mark.onpointerleave = mark.onblur = (): void => inspect(selected);
     mark.onclick = (): void => select(selected === mark ? undefined : mark);
   }
+  const featured = marks.find((mark) => {
+    const peer = peers.get(mark.dataset["proximityNode"]);
+    return (
+      mark.dataset["status"] === "approved" &&
+      peer?.hasAttribute("data-featured-peer") &&
+      peer.querySelector("[data-peer-skill]")
+    );
+  });
+  if (featured) select(featured);
   host.onkeydown = (event): void => {
     if (event.key === "Escape") select();
   };

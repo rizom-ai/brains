@@ -16,6 +16,8 @@ const publication = z.object({
     .regex(/^[\p{L}\p{N}_-]+$/u),
   publishedAt: z.string().optional(),
   year: z.number().int().optional(),
+  excerpt: z.string().optional(),
+  description: z.string().optional(),
 });
 
 /** Read only types with a public detail route. No content, drafts or private URLs. */
@@ -63,6 +65,9 @@ export async function publishedWorks(
             title,
             url,
             type: display.label,
+            excerpt: (parsed.data.excerpt ?? parsed.data.description)
+              ?.trim()
+              .slice(0, 500),
             ...(Number.isFinite(date) && { year: date }),
           },
         ];
@@ -72,9 +77,55 @@ export async function publishedWorks(
   return works.flat().sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
 }
 
+const reference = z.object({
+  status: z.literal("published"),
+  sourceState: z.literal("active"),
+  title: z.string().trim().min(1),
+  author: z.string().trim().min(1),
+  summary: z.string().optional(),
+  url: z.url({ protocol: /^https?$/ }),
+});
+
+/** Other authors' work can be linked from a map, never offered as the host's own. */
+export async function publishedReferences(
+  reads: Pick<ServiceRuntime["entityReads"], "hasEntityType" | "listEntities">,
+): Promise<PublishedWork[]> {
+  if (!reads.hasEntityType("reference")) return [];
+  const entries = await reads.listEntities({
+    entityType: "reference",
+    options: {
+      filter: {
+        visibilityScope: "public",
+        metadata: { sourceState: "active" },
+      },
+      publishedOnly: true,
+      limit: 200,
+    },
+  });
+  return entries.flatMap((entry) => {
+    const parsed = reference.safeParse(entry.metadata);
+    if (!parsed.success || entry.visibility !== "public") return [];
+    const { title, url, author, summary } = parsed.data;
+    return [
+      {
+        id: `reference:${entry.id}`,
+        title,
+        url,
+        type: `Reference · ${author}`,
+        excerpt: summary?.slice(0, 500),
+      },
+    ];
+  });
+}
+
 export type PortraitData = Pick<
   DashboardRenderInput,
-  "widgets" | "widgetStyles" | "widgetScripts" | "questions" | "works"
+  | "widgets"
+  | "widgetStyles"
+  | "widgetScripts"
+  | "questions"
+  | "works"
+  | "references"
 >;
 
 /** Public page and admin picker use exactly the same anonymous projections. */
@@ -84,7 +135,7 @@ export async function loadPortrait(
   datasource: DashboardDataSource,
   signal: AbortSignal,
 ): Promise<PortraitData> {
-  const [dashboard, questions, works] = await Promise.all([
+  const [dashboard, questions, works, references] = await Promise.all([
     datasource.getDashboardData({
       permissionLevel: "public",
       widgets: registry.list({ permissionLevel: "public" }),
@@ -95,10 +146,15 @@ export async function loadPortrait(
       runtime.logger.warn("Published works unavailable", { error });
       return [];
     }),
+    publishedReferences(runtime.entityReads).catch((error: unknown) => {
+      runtime.logger.warn("Published references unavailable", { error });
+      return [];
+    }),
   ]);
   return {
     ...resolveWidgetsForRender(dashboard.widgets, registry),
     questions: questions.status === "answered" ? questions.data.faqs : [],
     works,
+    references,
   };
 }

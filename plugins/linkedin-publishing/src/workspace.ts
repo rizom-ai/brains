@@ -57,6 +57,28 @@ const querySchema: z.ZodObject<{ connection: ConnectionOutcome }> = z.object({
 
 const connectionSchema = querySchema.shape.connection;
 
+/** Whose page posts appear on: the Anchor's profile or an organization's. */
+export type PublishesAs = "member" | "organization";
+type PublishesAsSchema = z.ZodEnum<{
+  member: "member";
+  organization: "organization";
+}>;
+const publishesAsSchema: PublishesAsSchema = z.enum(["member", "organization"]);
+
+const COPY = {
+  member: {
+    connect:
+      "Connect your LinkedIn account so posts the brain publishes appear on your profile.",
+    connected: "Posts the brain publishes to LinkedIn appear as you.",
+  },
+  organization: {
+    connect:
+      "Connect LinkedIn so posts the brain publishes appear on your organization's page. Sign in to LinkedIn as an admin of the page.",
+    connected:
+      "Posts the brain publishes to LinkedIn appear on your organization's page.",
+  },
+} as const satisfies Record<PublishesAs, Record<string, string>>;
+
 type WorkspaceDataSchema = z.ZodDiscriminatedUnion<
   [
     z.ZodObject<{
@@ -64,11 +86,13 @@ type WorkspaceDataSchema = z.ZodDiscriminatedUnion<
       expired: z.ZodBoolean;
       startUrl: z.ZodString;
       connection: ConnectionOutcome;
+      publishesAs: PublishesAsSchema;
     }>,
     z.ZodObject<{
       status: z.ZodLiteral<"connected">;
       expiresAt: z.ZodOptional<z.ZodString>;
       connection: ConnectionOutcome;
+      publishesAs: PublishesAsSchema;
     }>,
   ]
 >;
@@ -80,17 +104,19 @@ const workspaceDataSchema: WorkspaceDataSchema = z.discriminatedUnion(
       expired: z.boolean(),
       startUrl: z.string(),
       connection: connectionSchema,
+      publishesAs: publishesAsSchema,
     }),
     z.object({
       status: z.literal("connected"),
       expiresAt: z.string().optional(),
       connection: connectionSchema,
+      publishesAs: publishesAsSchema,
     }),
   ],
 );
 type WorkspaceData = z.output<typeof workspaceDataSchema>;
 
-/** Whether the brain can publish to LinkedIn as the Anchor, and until when. */
+/** Whether the brain can publish to LinkedIn, as whom, and until when. */
 export const linkedInPublishingStatus: ReadDefinition<
   "status",
   NoInput,
@@ -98,7 +124,7 @@ export const linkedInPublishingStatus: ReadDefinition<
 > = defineRead({
   name: "status",
   description:
-    "Read whether the brain can publish posts to LinkedIn as the Anchor: connected and until when, or disconnected (or expired) with the URL the Anchor opens to connect.",
+    "Read whether the brain can publish posts to LinkedIn, and whether as the Anchor (member) or on an organization's page: connected and until when, or disconnected (or expired) with the URL the Anchor opens to connect.",
   permission: "admin",
   input: z.object({}),
   output: workspaceDataSchema,
@@ -130,8 +156,7 @@ const publishingWorkspace = defineStudioWorkspace({
       return {
         kicker: "Publishing",
         title: "LinkedIn",
-        description:
-          "Connect your LinkedIn account so posts the brain publishes appear on your profile.",
+        description: COPY[data.publishesAs].connect,
         status: { label: "Not connected", tone: "neutral" },
         blocks: [
           ...connectionNotice(data),
@@ -159,7 +184,7 @@ const publishingWorkspace = defineStudioWorkspace({
     return {
       kicker: "Publishing",
       title: "LinkedIn",
-      description: "Posts the brain publishes to LinkedIn appear as you.",
+      description: COPY[data.publishesAs].connected,
       status: { label: "Connected", tone: "good" },
       blocks: [
         ...connectionNotice(data),
@@ -190,6 +215,7 @@ export interface PublishingWorkspaceDeps {
   connections: LinkedInConnections;
   /** Forgets the Anchor's token and which account connected. */
   forget(userId: string): Promise<void>;
+  publishesAs: PublishesAs;
   /** Absolute URL of the OAuth start route, for Studio's external link. */
   startUrl: string;
   now(): number;
@@ -216,12 +242,14 @@ export function publishingHandlers(
           expired: connection !== null,
           startUrl: deps.startUrl,
           connection: outcome,
+          publishesAs: deps.publishesAs,
         };
       }
       return {
         status: "connected",
         expiresAt: connection.expiresAt,
         connection: outcome,
+        publishesAs: deps.publishesAs,
       };
     },
     disconnect: async (caller): Promise<{ disconnected: boolean }> => {

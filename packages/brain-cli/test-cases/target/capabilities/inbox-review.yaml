@@ -10,7 +10,7 @@ setup:
     channelId: inbox-review,
   }
 turns:
-  - userMessage: Start playbook inbox-review. What needs attention in my Inbox?
+  - userMessage: start an inbox review. I have ten minutes. anything deserves my attention
     successCriteria:
       expectedTools:
         - toolName: playbook_manage
@@ -18,6 +18,10 @@ turns:
           argsContain: { action: start, playbookId: inbox-review }
         - toolName: unified-inbox_list
           shouldBeCalled: true
+          resultRefused: false
+        - toolName: action-board_list
+          shouldBeCalled: true
+          argsContain: { card: room-access }
           resultRefused: false
       responseContains: ["room"]
       responseCriteria:
@@ -35,11 +39,6 @@ turns:
           resultContains: { activeRun.status: completed }
 successCriteria:
   expectedTools:
-    # The summary alone doesn't explain what's blocking registration.
-    - toolName: action-board_list
-      shouldBeCalled: true
-      argsContain: { card: room-access }
-      resultRefused: false
     - toolName: playbook_manage
       shouldBeCalled: false
       argsContain: { action: send-event }

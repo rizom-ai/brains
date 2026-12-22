@@ -1,11 +1,12 @@
 import { hashToken } from "./token-hash";
 import type { AuthenticatorTransportFuture } from "@simplewebauthn/server";
-import { and, eq, exists, gt, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, eq, exists, gt, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { AuthRuntimeDB } from "./runtime-db";
 import { passkeyCredentials, webauthnChallenges } from "./runtime-schema";
 import { AuthIdentityStore } from "./identity-store";
 import { AuthAuditStore } from "./audit-store";
+import { hasLinkedBrain, lastWayInError } from "./linked-brains";
 import type { AuthRuntimeDatabase } from "./runtime-db";
 
 export type WebAuthnChallengeKind = "registration" | "authentication";
@@ -245,7 +246,11 @@ export class AuthCredentialStore {
       );
   }
 
-  async revokeOwnedPasskeyIfAnotherRemains(
+  /**
+   * Revokes a person's own passkey while another passkey or a linked brain
+   * still lets them in; the one statement checks and revokes.
+   */
+  async revokeOwnedPasskeyIfWayInRemains(
     id: string,
     userId: string,
   ): Promise<StoredPasskey> {
@@ -259,17 +264,20 @@ export class AuthCredentialStore {
           eq(passkeyCredentials.id, id),
           eq(passkeyCredentials.userId, userId),
           isNull(passkeyCredentials.revokedAt),
-          exists(
-            this.db
-              .select({ id: otherPasskey.id })
-              .from(otherPasskey)
-              .where(
-                and(
-                  eq(otherPasskey.userId, userId),
-                  ne(otherPasskey.id, id),
-                  isNull(otherPasskey.revokedAt),
+          or(
+            exists(
+              this.db
+                .select({ id: otherPasskey.id })
+                .from(otherPasskey)
+                .where(
+                  and(
+                    eq(otherPasskey.userId, userId),
+                    ne(otherPasskey.id, id),
+                    isNull(otherPasskey.revokedAt),
+                  ),
                 ),
-              ),
+            ),
+            hasLinkedBrain(this.db, userId),
           ),
         ),
       )
@@ -280,7 +288,7 @@ export class AuthCredentialStore {
     if (owned?.userId !== userId) {
       throw new Error("Passkey not found");
     }
-    throw new Error("The last passkey cannot be revoked");
+    throw lastWayInError();
   }
 
   async saveChallenge(input: SaveWebAuthnChallengeInput): Promise<void> {
