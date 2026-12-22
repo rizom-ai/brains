@@ -327,9 +327,10 @@ function compactSearchHit(
 
 /** Change only the model's view. Tool results, cache and citations keep
  * the original records. */
-function localReadOutput(
+function modelReadOutput(
   name: string,
   output: unknown,
+  compact: boolean,
   links?: EntityLinks,
 ): unknown {
   if (name !== "system_search" && name !== "system_get") return output;
@@ -339,7 +340,8 @@ function localReadOutput(
   const withUrl = (hit: unknown): unknown => {
     if (!isPlainRecord(hit)) return hit;
     const sourceUrl = links && publishedSourceUrl(hit["entity"], links);
-    const visible = name === "system_search" ? compactSearchHit(hit) : hit;
+    const visible =
+      compact && name === "system_search" ? compactSearchHit(hit) : hit;
     return sourceUrl ? { ...visible, sourceUrl } : visible;
   };
   if (name === "system_get") return { ...output, data: withUrl(data) };
@@ -484,8 +486,8 @@ export function convertToSDKTools(
       execute: wrappedExecute,
       toModelOutput: ({ output }) =>
         toModelToolOutput(
-          !guest && options.localReads
-            ? localReadOutput(t.name, output, options.entityLinks)
+          guest || options.localReads
+            ? modelReadOutput(t.name, output, !guest, options.entityLinks)
             : output,
         ),
     });

@@ -224,10 +224,14 @@ function linksTo(answer: string, url: string | undefined): boolean {
   // The contract lets a citation carry any address; only a web page is linked.
   const page = httpUrlSchema.safeParse(url);
   if (!page.success) return false;
-  const { pathname } = new URL(page.data);
-  if (pathname.length < 2) return false;
-  const path = escapeRegExp(pathname.replace(/\/+$/, ""));
-  return new RegExp(`${path}(?![\\w-])`).test(answer);
+  const { origin, pathname, search, hash } = new URL(page.data);
+  if (pathname === "/" && !hash && !search) return false;
+  const path = escapeRegExp(pathname + search + hash);
+  // A different host with the same path, or another section on the same
+  // page, is not this citation. Absolute and site-relative links both count.
+  return new RegExp(
+    `(?:^|[\\s(<])(?:${escapeRegExp(origin)})?${path}(?=$|[\\s)>]|[.,;:!?](?:\\s|$))`,
+  ).test(answer);
 }
 
 /**
@@ -468,25 +472,52 @@ export function narrowSearchFallback(
 
 /**
  * What an answer drew on: results it names, links or quotes, however they
- * scored, and what it read directly. Otherwise keep each search's best hits.
+ * scored, and what it read directly. Only member turns fall back to rank.
  */
 export function selectAnswerSources(
   candidates: SourceCandidate[],
   answer: string | undefined,
+  guest?: { question: string; links: EntityLinks | undefined },
 ): SourceCitation[] {
-  const text = answer === undefined ? "" : comparable(answer);
+  // Words in another site's URL do not name a source.
+  const prose = guest ? answer?.replace(/https?:\/\/[^\s)]+/gi, " ") : answer;
+  const text = prose === undefined ? "" : comparable(prose);
+  const question = guest && comparable(guest.question);
+  const cited = ({ citation, rank }: SourceCandidate): boolean => {
+    if (
+      linksTo(answer ?? "", citation.url) ||
+      quotesExcerpt(text, citation.excerpt)
+    )
+      return true;
+    const title = comparable(citation.title ?? "");
+    if (!title.trim() || !text.includes(title)) return false;
+    // Directory search commonly returns the same few names. A name alone
+    // only counts for a profile read directly or asked about by the visitor.
+    if (guest && citation.entityType === "agent")
+      return rank === undefined || !!question?.includes(title);
+    return title.trim().length >= 4;
+  };
+  if (guest) {
+    const peers: SourceCitation[] = [];
+    const local: SourceCitation[] = [];
+    for (const candidate of candidates) {
+      const { citation, rank } = candidate;
+      const type = citation.entityType;
+      if (citation.brain) peers.push(citation);
+      else if (
+        type &&
+        (!guest.links || guest.links.isCitable(type)) &&
+        (!guest.links?.citationPages?.(type) || citation.url) &&
+        ((rank === undefined && type !== "agent") || cited(candidate))
+      )
+        local.push(citation);
+    }
+    return [...peers, ...local];
+  }
   const searched = candidates.filter(
     (candidate) => candidate.rank !== undefined,
   );
-  const citedResults = searched.filter((candidate) => {
-    if (linksTo(answer ?? "", candidate.citation.url)) return true;
-    if (quotesExcerpt(text, candidate.citation.excerpt)) return true;
-    // Optional where the citation type is read through its public contract.
-    const cited: string | undefined = candidate.citation.title;
-    if (cited === undefined) return false;
-    const title = comparable(cited);
-    return title.trim().length >= 4 && text.includes(title);
-  });
+  const citedResults = searched.filter(cited);
   // An answer can cite an update and quote a shorter detail from the old
   // record. Retain both if it also names the topic in that search.
   const chosen =

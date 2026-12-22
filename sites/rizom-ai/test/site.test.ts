@@ -57,6 +57,23 @@ describe("@rizom/site-rizom-ai", () => {
     ]);
   });
 
+  test("only maps authored section ids to their own page, never a generated detail page", () => {
+    const sections = site.entityDisplay["site-content"];
+    expect(sections).toMatchObject({ pages: false, citable: true });
+    const pages = Object.entries(sections?.citationPages ?? {});
+    expect(pages).toHaveLength(7);
+    for (const [key, page] of pages) {
+      const [routeId, sectionId] = key.split(":");
+      const route = site.routes.find((route) => route.id === routeId);
+      expect(
+        route?.sections?.some(
+          (section) => section.id === sectionId && !!section.content,
+        ),
+      ).toBe(true);
+      expect(page.path.split("#")[0]).toBe(route?.path);
+    }
+  });
+
   test("has no Work page", () => {
     expect(site.routes.some((route) => route.id === "work")).toBe(false);
   });

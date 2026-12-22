@@ -86,7 +86,7 @@ To receive setup links and invitations by email instead, set `MAIL_TO` (the addr
 
 For manual delivery, choose **Copy** before closing the result. Send the single-use link privately, then open **Review → Confirm delivered**. The person can’t register until you confirm. Lost the link? **Review → Resend** creates a replacement after confirmation. Pass on the new link instead of the old one.
 
-## Recipes
+## <a name="recipes"></a>Recipes
 
 A recipe chooses a starting set of features. `brain init` writes those bundles to `brain.yaml`. To change them later, edit that file.
 
