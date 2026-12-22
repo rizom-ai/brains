@@ -211,7 +211,7 @@ describe("the declared faq on the entity store", () => {
       }),
     );
     await opened.service.updateEntity({
-      entity: prepareFaqMerge(existing, {
+      entity: prepareFaqMerge(existing, "document", {
         asks: 2,
         alternatives: [{ answer: "Call us." }],
       }),
@@ -229,7 +229,7 @@ describe("the declared faq on the entity store", () => {
       }),
     );
     await opened.service.updateEntity({
-      entity: prepareFaqMerge(old, { asks: 1 }),
+      entity: prepareFaqMerge(old, "document", { asks: 1 }),
     });
     expect(await rowOf(opened, "old")).toEqual(asMain(main.legacyMerged));
   });

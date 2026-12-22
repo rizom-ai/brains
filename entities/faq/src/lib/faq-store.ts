@@ -5,6 +5,7 @@ import {
   type ServiceEntityReads,
   type ServiceEntityWrites,
 } from "@brains/sdk/internal/service-runtime";
+import type { EntityContentForm } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { faqRecord, readFaq } from "./faq-body";
 import {
@@ -120,6 +121,7 @@ export function findSameFaq(
  * differ from it and from its alternatives join the alternatives in the body.
  * False when the FAQ disappeared or its visibility/question no longer matches
  * the snapshot that admitted this merge. A fresh hash grants no wider scope.
+ * The FAQ is read as stored (`source: true`), as `findSameFaq` reads it.
  */
 export async function mergeIntoFaq(
   deps: FaqStoreDeps,
@@ -127,10 +129,10 @@ export async function mergeIntoFaq(
   merge: { asks: number; alternatives?: FaqAlternative[] },
   attemptsLeft: number = MERGE_ATTEMPTS,
 ): Promise<boolean> {
-  const { frontmatter } = readFaq(faq);
+  const { frontmatter } = readFaq(faq, "document");
   const visibility = faq.visibility;
   const result = await deps.entityService.updateEntity({
-    entity: prepareFaqMerge(faq, merge),
+    entity: prepareFaqMerge(faq, "document", merge),
     options: { expectedContentHash: faq.contentHash },
   });
   if (result.skipReason !== "content-conflict") return true;
@@ -147,18 +149,22 @@ export async function mergeIntoFaq(
   const current = read ? faqSchema.parse(read) : null;
   if (
     current?.visibility !== visibility ||
-    readFaq(current).frontmatter.question !== frontmatter.question
+    readFaq(current, "document").frontmatter.question !== frontmatter.question
   )
     return false;
   return mergeIntoFaq(deps, current, merge, attemptsLeft - 1);
 }
 
-/** Prepare once; the caller chooses a single-entity CAS or atomic pair write. */
+/**
+ * Prepare once; the caller chooses a single-entity CAS or atomic pair write.
+ * `form` is the form the caller read the FAQ in.
+ */
 export function prepareFaqMerge(
   faq: FaqEntity,
+  form: EntityContentForm,
   merge: { asks: number; alternatives?: FaqAlternative[] },
 ): FaqEntity {
-  const { frontmatter, answer, sources, alternatives } = readFaq(faq);
+  const { frontmatter, answer, sources, alternatives } = readFaq(faq, form);
   const known = [
     answer,
     ...alternatives.map((alternative) => alternative.answer),

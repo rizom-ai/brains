@@ -30,7 +30,7 @@ function readable(
 ): { faq: FaqEntity; parts: FaqParts } | undefined {
   try {
     const faq = faqSchema.parse(entity);
-    return { faq, parts: readFaq(faq) };
+    return { faq, parts: readFaq(faq, "body") };
   } catch (error) {
     const id =
       typeof entity === "object" && entity !== null && "id" in entity

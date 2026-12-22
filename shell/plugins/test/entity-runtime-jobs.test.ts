@@ -130,7 +130,7 @@ describe("entityRuntime(context) in a generation", () => {
         input: z.object({}),
         generate: async (context) => {
           reached = await reach(entityRuntime(context));
-          return { success: true, content: "Body", metadata: { title: "M" } };
+          return { success: true, body: "Body", metadata: { title: "M" } };
         },
       },
     });
@@ -178,7 +178,7 @@ describe("entityRuntime(context) reads as the run's requester", () => {
         input: z.object({}),
         generate: async (context) => {
           reached = await reach(entityRuntime(context));
-          return { success: true, content: "Body", metadata: { title: "M" } };
+          return { success: true, body: "Body", metadata: { title: "M" } };
         },
       },
     });
@@ -396,7 +396,7 @@ describe("uniqueTitleContext(entityRuntime(context))", () => {
           });
           return {
             success: true,
-            content: "Body",
+            body: "Body",
             metadata: { title: titled },
           };
         },

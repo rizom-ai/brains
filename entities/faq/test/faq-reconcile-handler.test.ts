@@ -127,7 +127,7 @@ describe("FaqReconcileHandler", () => {
     expect(result).toEqual({ outcome: "folded", into: "older" });
     const remaining = await faqs();
     expect(remaining.map((faq) => faq.id)).toEqual(["older"]);
-    const parsed = readFaq(remaining[0] ?? { content: "" });
+    const parsed = readFaq(remaining[0] ?? { content: "" }, "body");
     expect(parsed.answer).toBe("Answer older.");
     expect(remaining[0]?.metadata.asked).toBe(3);
     expect(parsed.alternatives).toEqual([{ answer: "Answer newer." }]);
@@ -180,7 +180,7 @@ describe("FaqReconcileHandler", () => {
     const remaining = await faqs();
     expect(remaining.map((faq) => faq.id)).toEqual(["older"]);
     expect(remaining[0]?.metadata.asked).toBe(5);
-    const parsed = readFaq(remaining[0] ?? { content: "" });
+    const parsed = readFaq(remaining[0] ?? { content: "" }, "body");
     expect(parsed.answer).toBe("Answer older.");
     expect(parsed.alternatives).toEqual([{ answer: "Answer newer." }]);
   });
@@ -309,7 +309,7 @@ describe("FaqReconcileHandler", () => {
     expect(remaining.map((faq) => faq.id)).toEqual(["newer"]);
     expect(remaining[0]?.metadata.asked).toBe(2);
     expect(remaining[0]?.created).toBe("2026-09-02T00:00:00.000Z");
-    expect(readFaq(remaining[0] ?? { content: "" }).answer).toBe(
+    expect(readFaq(remaining[0] ?? { content: "" }, "body").answer).toBe(
       "Answer newer.",
     );
   });

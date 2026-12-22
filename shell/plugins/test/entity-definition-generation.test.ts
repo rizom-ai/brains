@@ -23,6 +23,7 @@ import {
   instantiatePluginPackageDefinition,
   type AnyEntityDefinition,
   type EntityGenerationContext,
+  type EntityGenerationResult,
   type EntityJobContext,
 } from "../src";
 
@@ -228,7 +229,7 @@ describe("declared generation", () => {
           const title = context.input.title ?? "Generated memo";
           return {
             success: true,
-            content: `About: ${context.input.prompt ?? "nothing"}`,
+            body: `About: ${context.input.prompt ?? "nothing"}`,
             metadata: { title },
             resultExtras: { words: 2 },
           };
@@ -420,7 +421,7 @@ describe("declared generation", () => {
           );
           return {
             success: true,
-            content: body,
+            body,
             metadata: { title: input.prompt },
           };
         },
@@ -481,7 +482,7 @@ describe("declared generation", () => {
               { template: "missing", prompt: "x" },
               z.object({}),
             );
-            return { success: true, content: "", metadata: { title: "x" } };
+            return { success: true, body: "", metadata: { title: "x" } };
           },
         },
       }),
@@ -492,6 +493,47 @@ describe("declared generation", () => {
       ).toMatchObject({
         success: false,
       });
+    } finally {
+      await harness.reset();
+    }
+  });
+
+  // An untyped generation can hand back its text in no form, or in both:
+  // the runtime never guesses which it meant.
+  it.each([
+    ["in neither form", { content: "Written" }],
+    ["in both forms", { body: "Written", document: "---\n---\nWritten" }],
+  ])("fails a result that states its text %s", async (_case, text) => {
+    const harness = await install([
+      defineEntity({
+        type: "memo",
+        purpose: "Returns its text as an untyped caller can.",
+        metadata: noteMetadata,
+        generation: {
+          input: z.object({}),
+          // Read unchecked, as a generation written without the types is.
+          generate: async () =>
+            z.custom<EntityGenerationResult>().parse({
+              success: true,
+              ...text,
+              metadata: { title: "Untyped" },
+            }),
+        },
+      }),
+    ]);
+    try {
+      expect(
+        await run(harness, "memo:generation", asPackage({})),
+      ).toMatchObject({
+        success: false,
+        error: expect.stringContaining("neither a body nor a document"),
+      });
+      expect(
+        await harness.getEntityService().listEntities({
+          entityType: "memo",
+          options: { filter: { visibilityScope: "restricted" } },
+        }),
+      ).toEqual([]);
     } finally {
       await harness.reset();
     }
@@ -550,7 +592,7 @@ describe("linking what a generation produced", () => {
       generate: async ({ input }) => ({
         success: true,
         id: `render-${input.target}`,
-        content: "rendered",
+        body: "rendered",
         metadata: { title: "Render" },
         linkInto:
           input.mode === "cover"
@@ -684,7 +726,7 @@ describe("create routes that allocate and delegate", () => {
         input: importInput,
         generate: async ({ input }) => ({
           success: true,
-          content: `Imported ${input.source}`,
+          body: `Imported ${input.source}`,
           metadata: { title: input.source },
         }),
       }),
@@ -937,7 +979,7 @@ describe("create routes that delegate to the type's own generation", () => {
       input: z.object({ prompt: z.string() }),
       generate: async ({ input }) => ({
         success: true,
-        content: `About: ${input.prompt}`,
+        body: `About: ${input.prompt}`,
         metadata: { title: "Written" },
       }),
     },
@@ -1108,7 +1150,7 @@ describe("a delegated job's input", () => {
           seen.push(input.count);
           return {
             success: true,
-            content: `Grew ${input.count}`,
+            body: `Grew ${input.count}`,
             metadata: { title: "Grown" },
           };
         },

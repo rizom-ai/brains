@@ -115,7 +115,7 @@ describe("a FAQ answer reads back as written", () => {
     it(`keeps ${name} written as a document`, async () => {
       await seed("steeping", answer);
 
-      expect(readFaq(await read("steeping"))).toMatchObject({
+      expect(readFaq(await read("steeping"), "body")).toMatchObject({
         answer,
         sources: SOURCES,
       });
@@ -132,7 +132,7 @@ describe("a FAQ answer reads back as written", () => {
         },
       });
 
-      expect(readFaq(await read("steeping"))).toMatchObject({
+      expect(readFaq(await read("steeping"), "body")).toMatchObject({
         answer,
         alternatives: [{ answer }],
         sources: SOURCES,
@@ -148,7 +148,7 @@ describe("a FAQ answer reads back as written", () => {
 
         await service.updateEntity({ entity: { ...before, content: answer } });
 
-        expect(readFaq(await read("steeping")).answer).toBe(answer);
+        expect(readFaq(await read("steeping"), "body").answer).toBe(answer);
       });
   }
 
@@ -167,7 +167,7 @@ describe("a FAQ answer reads back as written", () => {
     });
 
     const stored = await read("steeping");
-    expect(readFaq(stored)).toMatchObject({
+    expect(readFaq(stored, "body")).toMatchObject({
       answer: "Three minutes.",
       sources: SOURCES,
     });
@@ -261,7 +261,7 @@ describe("a FAQ answer reads back as written", () => {
     await service.initialize();
     await seed("steeping");
     const broken = await read("broken");
-    expect(() => readFaq(broken)).toThrow();
+    expect(() => readFaq(broken, "body")).toThrow();
     const warnings: unknown[][] = [];
 
     const updated = await followSourceRename(
@@ -273,7 +273,7 @@ describe("a FAQ answer reads back as written", () => {
     );
 
     expect(updated).toEqual(["steeping"]);
-    expect(readFaq(await read("steeping")).sources).toEqual([
+    expect(readFaq(await read("steeping"), "body").sources).toEqual([
       { id: "note:green-tea", title: "Tea" },
     ]);
     expect(warnings).toHaveLength(1);

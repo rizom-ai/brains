@@ -5,6 +5,7 @@ import type { BaseEntity, ContentVisibility } from "@brains/entity-service";
 import type { ContentGenerationConfig, ToolContext } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 import {
+  BODY_OPENING_BLOCK_CASES,
   createMockProgressReporter,
   createSilentLogger,
 } from "@brains/test-utils";
@@ -248,6 +249,65 @@ describe("the refined note generation", () => {
     expect(configs).toEqual([]);
     expect(await stored("note", "dashboard")).not.toBeNull();
   });
+
+  // The writing is asked for a title, a summary and a markdown body, never
+  // for frontmatter: whatever the body opens with is the refined note's text.
+  describe.each(BODY_OPENING_BLOCK_CASES)(
+    "a written body that opens with %s",
+    (_name, body) => {
+      beforeEach(() => {
+        reply = {
+          title: "Push beats pull",
+          summary: "People use what comes to them.",
+          body,
+        };
+      });
+
+      it("is the refined note's text, none of it read as fields", async () => {
+        const result = await refine({
+          sourceEntityType: "note",
+          sourceEntityIds: ["dashboard"],
+        });
+
+        expect(result).toMatchObject({ success: true });
+        const refined = await stored("refined-note", "push-beats-pull");
+        expect(refined?.content.trim()).toBe(body.trim());
+        expect(refined?.metadata).toEqual({
+          title: "Push beats pull",
+          summary: "People use what comes to them.",
+        });
+      });
+
+      it("is the text of the placeholder it fills", async () => {
+        const now = new Date().toISOString();
+        await harness.getEntityService().createEntity({
+          entity: {
+            id: "worked-out",
+            entityType: "refined-note",
+            content: "",
+            metadata: { title: "Dashboard", summary: "", status: "generating" },
+            visibility: "public",
+            created: now,
+            updated: now,
+          },
+        });
+
+        const result = await refine({
+          entityId: "worked-out",
+          sourceEntityType: "note",
+          sourceEntityIds: ["dashboard"],
+        });
+
+        expect(result).toMatchObject({ success: true });
+        const refined = await stored("refined-note", "worked-out");
+        expect(refined?.content.trim()).toBe(body.trim());
+        expect(refined?.metadata).toEqual({
+          title: "Push beats pull",
+          summary: "People use what comes to them.",
+        });
+      });
+    },
+  );
 
   it("keeps the notes when what the brain wrote has no summary", async () => {
     reply = { title: "Push beats pull", summary: " ", body: "An argument." };

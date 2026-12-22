@@ -91,7 +91,7 @@ export const weeklyReading = defineEntity({
       );
       return {
         success: true,
-        content: body,
+        body,
         metadata: {
           title: "This week",
           sourceEntityType: "bookmark",

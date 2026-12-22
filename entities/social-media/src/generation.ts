@@ -264,7 +264,7 @@ const socialPostGenerationDeclaration: EntityGenerationDeclaration<
     return runtime.deduplicated({
       success: true,
       id: slug,
-      content,
+      body: content,
       metadata: {
         title: finalTitle,
         platform,

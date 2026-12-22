@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
 import type { ContentGenerationConfig, JobHandler } from "@brains/plugins";
-import { createMockProgressReporter } from "@brains/test-utils";
+import {
+  BODY_OPENING_BLOCK_CASES,
+  createMockProgressReporter,
+} from "@brains/test-utils";
 import type { FitCheck } from "../src";
 import { pamphletPlugin } from "./pamphlet-plugin";
 
@@ -213,4 +216,26 @@ describe("fitting a pamphlet to its pages", () => {
       error: expect.stringContaining("cut about 90 words"),
     });
   });
+
+  // The layout is asked for the pamphlet's text, never for frontmatter:
+  // whatever the laid-out text opens with is the pamphlet's text.
+  it.each(BODY_OPENING_BLOCK_CASES)(
+    "keeps laid-out text that opens with %s as the pamphlet's text",
+    async (_name, body) => {
+      harness.getMockShell().generateContent = async (): Promise<unknown> => ({
+        content: body,
+      });
+
+      expect(await fit({}, plain)).toMatchObject({ success: true });
+
+      expect(checked).toEqual([body]);
+      const pamphlet = await stored();
+      expect(String(pamphlet["content"]).trim()).toBe(body.trim());
+      expect(pamphlet).toMatchObject({
+        title: "Common Sense, Again",
+        status: "ready",
+      });
+      expect(pamphlet).not.toHaveProperty("key");
+    },
+  );
 });

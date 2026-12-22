@@ -208,8 +208,9 @@ export function seminarDataSource(
   // What the brain says of itself in a line, for its home page.
   claim: () => string | null = () => null,
 ): EntityDataSourceDefinition<SeminarDefinition, SeminarPage, SeminarListPage> {
+  // An ordinary read: the seminar's body, its fields its metadata.
   const seminarPage = (entity: EntityOf<SeminarDefinition>): SeminarPage =>
-    seminarPageOf(entity.id, readSeminar(entity), order);
+    seminarPageOf(entity.id, readSeminar(entity, "body"), order);
   return defineDataSource({
     id: "entities",
     name: "Seminar DataSource",

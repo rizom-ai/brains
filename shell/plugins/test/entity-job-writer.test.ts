@@ -125,7 +125,7 @@ const entry: EntityDefinition<"ledger-entry", typeof ledgerMetadata> =
       input: z.object({ prompt: z.string() }),
       generate: async ({ entities }) => {
         generationWriter = Object.keys(entities).sort();
-        return { success: true, content: "", metadata: { title: "Generated" } };
+        return { success: true, body: "", metadata: { title: "Generated" } };
       },
     },
   });

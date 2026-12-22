@@ -272,7 +272,7 @@ export const postGeneration: EntityGenerationDeclaration<
     return runtime.deduplicated({
       success: true,
       id: finalTitle,
-      content,
+      body: content,
       metadata: {
         title: finalTitle,
         slug,
