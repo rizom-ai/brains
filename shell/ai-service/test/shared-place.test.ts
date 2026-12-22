@@ -443,6 +443,8 @@ describe("what the brain says about a shared place", () => {
     );
     for (const level of ["public", "trusted"] as const)
       expect(instructions(level)).toContain(`"${alone}"`);
+    // A search that mentions something private is still a search.
+    expect(instructions("public")).toContain("look it up as always");
     // An admin in private sees everything, so may be told.
     expect(instructions("admin")).not.toContain("I can't say whether");
   });
