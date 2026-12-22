@@ -84,6 +84,14 @@ const FOUNDATION_PAGES = [
 ];
 
 describe("the Foundation's pages on rizom.ai", () => {
+  test("Ask cites real chapters on the homepage", () => {
+    const html = renderRoute("foundation");
+    const pages = site.entityDisplay["site-content"]?.citationPages;
+    for (const chapter of ["mission", "why", "board"]) {
+      expect(pages?.[`foundation:${chapter}`]?.path).toBe(`/#${chapter}`);
+      expect(html).toContain(`<section id="${chapter}"`);
+    }
+  });
   test("its home, two reading pages, its writing and its events", () => {
     const paths = Object.fromEntries(
       site.routes.map((entry) => [entry.id, entry.path]),
