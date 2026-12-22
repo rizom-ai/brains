@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { OpenDevice } from "../../src/devices/protocol";
 import { z } from "@brains/utils/zod";
@@ -6,6 +7,7 @@ import {
   type PersonDeviceOptions,
 } from "../../src/devices/person-device";
 import { installIndexedDb } from "../../src/devices/store/indexed-db";
+import { WORK_MARK_SUFFIX } from "../../src/devices/store/work-mark";
 
 /**
  * A device that lives for one errand: open, catch up, send a message, read
@@ -46,8 +48,6 @@ if (import.meta.main) {
   let commits = 0;
   const options: PersonDeviceOptions = {
     ...errand,
-    // The run before may have been killed at work: no need to wait here.
-    holdBackMs: 0,
     storeKey: new Uint8Array(Buffer.from(errand.storeKey, "base64")),
     factory: installIndexedDb(),
     store: {
@@ -59,9 +59,9 @@ if (import.meta.main) {
     },
     logger: { warn: (message, context) => console.error(message, context) },
   };
-  const first = await PersonDevice.open(options);
-  const opened =
-    first.status === "held-back" ? await PersonDevice.open(options) : first;
+  // The kills here are not the library's doing, so nobody waits for them.
+  await rm(`${options.store.path}${WORK_MARK_SUFFIX}`, { force: true });
+  const opened = await PersonDevice.open(options);
   const messages: (string | null)[] = [];
   if (opened.status === "running") {
     const { device } = opened;

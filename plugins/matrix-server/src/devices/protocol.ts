@@ -34,7 +34,7 @@ const openDevice: z.ZodType<OpenDevice> = z.object({
  * - `elsewhere`: another app holds the account's keys.
  * - `unusable`, `signed-out`: the person needs a new device.
  * - `held-back`: the crypto library failed on their data, which ends the
- *   process for everyone. They wait, longer each time it happens.
+ *   process for everyone. They wait, and get a new device the second time.
  */
 export type OpenedStatus =
   "running" | "busy" | "elsewhere" | "unusable" | "signed-out" | "held-back";

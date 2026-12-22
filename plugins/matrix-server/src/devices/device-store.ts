@@ -6,7 +6,7 @@ import {
   StoreDamagedError,
   type DeviceDatabaseOptions,
 } from "./store/device-database";
-import { heldBack } from "./store/hold-back";
+import { admission, TROUBLE } from "./store/hold-back";
 import { WORK_MARK_SUFFIX } from "./store/work-mark";
 
 export interface DeviceStoreOptions extends Omit<
@@ -32,15 +32,20 @@ export async function openStore(
 ): Promise<OpenedStore> {
   const database = await openDatabase(options.store);
   if (!database) return { status: "unusable" };
-  if (await heldBack(database, options.holdBackMs)) {
+  const admitted = await admission(
+    database,
+    options.deviceId,
+    options.holdBackMs,
+  );
+  if (admitted !== "welcome") {
     await database.close();
-    return { status: "held-back" };
+    return { status: admitted };
   }
   try {
     // A store of an earlier device of the person makes room for this one.
     const owner = database.read("device");
     if (owner !== undefined && owner !== options.deviceId) {
-      await database.wipe();
+      await database.wipe(TROUBLE);
     }
     await database.write({ device: options.deviceId });
     const machine = await CryptoMachine.open({ ...options, database });

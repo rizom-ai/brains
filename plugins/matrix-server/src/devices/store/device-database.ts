@@ -198,10 +198,14 @@ export class DeviceDatabase {
     }
   }
 
-  /** Empty the store for another device. */
-  wipe(): Promise<void> {
+  /** Empty the store for another device, but for what is named in `kept`. */
+  wipe(kept: readonly string[]): Promise<void> {
     return this.unit(() => {
-      for (const table of ["app", "idb_database", "idb_record", "idb_index"]) {
+      this.run(
+        "DELETE FROM app WHERE name NOT IN (SELECT value FROM json_each(?))",
+        JSON.stringify(kept),
+      );
+      for (const table of ["idb_database", "idb_record", "idb_index"]) {
         this.run(`DELETE FROM ${table}`);
       }
     });

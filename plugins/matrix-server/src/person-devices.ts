@@ -111,8 +111,8 @@ const FAILURE_LIMIT = 3;
  *
  * - a person without a device is signed in as one; the recovery key is kept
  *   before the account gets keys, so it cannot be lost on the way;
- * - a device whose store or session is gone, and one from before devices had
- *   a store, is replaced by a new one that takes the person's keys with the
+ * - a device whose store or session is gone, one that keeps ending the
+ *   process, and one from before devices had a store, is replaced by a new one that takes the person's keys with the
  *   recovery key. The old one is removed once the new one runs;
  * - a store another process holds, as during a deploy, is waited for;
  * - a person whose data ended the process is held back there for a while, and

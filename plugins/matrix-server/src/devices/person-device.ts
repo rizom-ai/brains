@@ -39,7 +39,7 @@ const OLD_KEYS_RETRY_CAP_MS = 5 * 60_000;
  * - `running`: it runs, with the person's keys, until it is closed.
  * - `elsewhere`: another app holds the keys of the account.
  * - `unusable`: its store is gone, damaged or older than the account knows
- *   it; the person needs a new device.
+ *   it, or keeps ending the process; the person needs a new device.
  * - `signed-out`: its session ended.
  * - `held-back`: its data ended the process before; it has to wait.
  */
