@@ -3,7 +3,7 @@ import { rm, writeFile } from "fs/promises";
 import { join } from "path";
 import type { Logger } from "@brains/utils/logger";
 import { pathExists } from "../fs-utils";
-import { GIT_CONNECT_REFUSED } from "../git-connect-refusal";
+import { GIT_CONNECT_REFUSED_AT_SYNC } from "../git-connect-refusal";
 import type { WhenBothHaveContent } from "../../types/config";
 import { pushGitChanges } from "./git-commit";
 import { runGitCommandWithStallTimeout } from "./git-stall";
@@ -24,7 +24,7 @@ export const KEEP_BRAIN_COMMIT =
 /** A first connection refused on reaching the repository; nothing merged. */
 export class GitConnectRefusedError extends Error {
   constructor() {
-    super(GIT_CONNECT_REFUSED);
+    super(GIT_CONNECT_REFUSED_AT_SYNC);
     this.name = "GitConnectRefusedError";
   }
 }

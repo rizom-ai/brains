@@ -37,6 +37,11 @@ const pushRequest = z.discriminatedUnion("action", [
 ]);
 
 const inboxWindowMs = 10 * 60_000;
+/** A refusal other than 404 or 410 may be the request's fault (Apple answers
+ * a bad VAPID token with 403), so a browser is dropped only once its push
+ * service has refused this many deliveries in a row over at least a day. */
+const refusalsBeforeRemoval = 5;
+const refusalSpanMs = 24 * 60 * 60_000;
 const recentLimit = 128;
 const deviceSchema = z.strictObject({
   id: z.string(),
@@ -94,6 +99,14 @@ function inboxBatch(
 }
 
 const devicesSchema = z.array(deviceSchema).max(256);
+/** Consecutive refused deliveries per registration, and when the first was.
+ * Kept beside the registrations, not in them: a release that does not count
+ * refusals still reads every registration this one writes. */
+const refusalsSchema = z.record(
+  z.string(),
+  z.strictObject({ count: z.number().int().positive(), since: z.number() }),
+);
+type Refusals = z.output<typeof refusalsSchema>;
 const keySchema = z.strictObject({
   publicKey: z.string(),
   privateKey: z.string(),
@@ -122,6 +135,7 @@ export class StudioPush {
   private readonly sealer: Sealer;
   private readonly deliver: typeof deliverPush;
   private readonly retryDelay: RetryDelay;
+  private readonly now: () => number;
 
   constructor(
     runtime: Runtime,
@@ -129,12 +143,14 @@ export class StudioPush {
     sealer: Sealer,
     deliver: typeof deliverPush = deliverPush,
     retryDelay: RetryDelay = defaultRetryDelay,
+    now: () => number = Date.now,
   ) {
     this.runtime = runtime;
     this.store = store;
     this.sealer = sealer;
     this.deliver = deliver;
     this.retryDelay = retryDelay;
+    this.now = now;
   }
 
   /** Register only on the serving process. A one-time catch-up covers writes
@@ -251,32 +267,70 @@ export class StudioPush {
     return this.keys();
   }
 
-  private async read(): Promise<{ stored: string | null; devices: Device[] }> {
-    const stored = await this.store.get("browsers");
-    const devices =
+  private async open<T>(
+    key: "browsers" | "refusals",
+    schema: z.ZodType<T>,
+    empty: T,
+  ): Promise<{ stored: string | null; value: T }> {
+    const stored = await this.store.get(key);
+    const value =
       stored === null
-        ? []
-        : devicesSchema.parse(JSON.parse(this.sealer.open(stored, "browsers")));
-    return { stored, devices };
+        ? empty
+        : schema.parse(JSON.parse(this.sealer.open(stored, key)));
+    return { stored, value };
   }
 
-  /** Apply a change to the latest registrations; a lost race re-reads and
-   * tries again, at most five times in all. */
-  private async update(
-    change: (devices: Device[]) => Device[],
+  private async read(): Promise<{ stored: string | null; devices: Device[] }> {
+    const { stored, value } = await this.open("browsers", devicesSchema, []);
+    return { stored, devices: value };
+  }
+
+  /** Apply a change to the latest sealed record; a lost race re-reads and
+   * tries again, at most five times in all. An unchanged record is not
+   * written. */
+  private async change<T>(
+    key: "browsers" | "refusals",
+    schema: z.ZodType<T>,
+    empty: T,
+    change: (value: T) => T,
     attemptsLeft = 5,
-  ): Promise<void> {
+  ): Promise<T> {
     if (attemptsLeft <= 0)
       throw new Error("Studio notifications changed concurrently");
-    const { stored, devices } = await this.read();
-    const next = devicesSchema.parse(change(devices));
-    const sealed = this.sealer.seal(JSON.stringify(next), "browsers");
+    const { stored, value } = await this.open(key, schema, empty);
+    const next = schema.parse(change(value));
+    const json = JSON.stringify(next);
+    if (json === JSON.stringify(value)) return next;
+    const sealed = this.sealer.seal(json, key);
     const written =
       stored === null
-        ? await this.store.setIfNotExists("browsers", sealed)
-        : await this.store.compareAndSet("browsers", stored, sealed);
-    if (!written) return this.update(change, attemptsLeft - 1);
+        ? await this.store.setIfNotExists(key, sealed)
+        : await this.store.compareAndSet(key, stored, sealed);
+    if (!written)
+      return this.change(key, schema, empty, change, attemptsLeft - 1);
+    return next;
+  }
+
+  /** Apply a change to the latest registrations. A registration it removes
+   * takes its refusal count along; a count left by a lost race or an earlier
+   * release goes at the next change. */
+  private async update(change: (devices: Device[]) => Device[]): Promise<void> {
+    const next = await this.change("browsers", devicesSchema, [], change);
     this.subscribed = next.some((device) => device.inbox);
+    const ids = new Set(next.map(({ id }) => id));
+    await this.refusals((refusals) =>
+      Object.fromEntries(
+        Object.entries(refusals).filter(([id]) => ids.has(id)),
+      ),
+    ).catch(() =>
+      this.runtime.logger.warn("Studio notification refusals not saved"),
+    );
+  }
+
+  private async refusals(
+    change: (refusals: Refusals) => Refusals,
+  ): Promise<Refusals> {
+    return this.change("refusals", refusalsSchema, {}, change);
   }
 
   async handle(request: Request, principal: AuthPrincipal): Promise<Response> {
@@ -354,6 +408,34 @@ export class StudioPush {
     );
   }
 
+  /** Count a refusal; drop the browser once refusals have lasted. A delivery
+   * accepted in between starts the count again. */
+  private async refused(device: Device): Promise<void> {
+    const now = this.now();
+    const refusals = await this.refusals((current) => ({
+      ...current,
+      [device.id]: {
+        count: (current[device.id]?.count ?? 0) + 1,
+        since: current[device.id]?.since ?? now,
+      },
+    }));
+    const refusal = refusals[device.id];
+    if (
+      refusal &&
+      refusal.count >= refusalsBeforeRemoval &&
+      now - refusal.since >= refusalSpanMs
+    )
+      await this.remove(device);
+  }
+
+  private async accepted(device: Device): Promise<void> {
+    await this.refusals((refusals) =>
+      Object.fromEntries(
+        Object.entries(refusals).filter(([id]) => id !== device.id),
+      ),
+    );
+  }
+
   private async active(device: Device): Promise<boolean> {
     const auth = this.runtime.auth();
     if (!auth) return false;
@@ -388,6 +470,8 @@ export class StudioPush {
       subject: auth.getIssuer(),
     });
     if (result === "expired") await this.remove(device);
+    if (result === "refused") await this.refused(device);
+    if (result === "accepted") await this.accepted(device);
     return result;
   }
 
@@ -470,7 +554,9 @@ export class StudioPush {
             this.runtime.logger.warn("Studio Inbox notification unavailable");
             return "retry" as const;
           });
-          if (result === "retry") for (const id of changed) failed.add(id);
+          // Refused is tried again as before; only lasting refusals drop it.
+          if (result === "retry" || result === "refused")
+            for (const id of changed) failed.add(id);
           if (result !== "accepted") continue;
           inboxSentAt = Date.now();
         }
