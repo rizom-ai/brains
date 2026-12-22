@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1169
+
+### Patch Changes
+
+- [#1851](https://github.com/rizom-ai/brains/pull/1851) [`f403d21`](https://github.com/rizom-ai/brains/commit/f403d2193f18103e26b9fc9e3528bde37ccec80f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The files people send in Matrix rooms are now part of the homeserver's backup before each deploy. A new deploy script, `restore-homeserver.ts`, puts the last backup back, and the brain's health says when its homeserver does not answer.
+
 ## 0.2.0-alpha.1168
 
 No changes in this release.
