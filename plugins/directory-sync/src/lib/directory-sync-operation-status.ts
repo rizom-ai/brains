@@ -11,6 +11,7 @@ import { z } from "@brains/utils/zod";
 import { isAbsolute, relative } from "path";
 import type { ExportResult, ImportResult } from "../types";
 import { DEFAULT_GIT_TIMEOUT_MS } from "./git-options";
+import { GIT_CONNECT_REFUSED } from "./git-connect-refusal";
 
 const runSourceSchema: z.ZodEnum<{
   manual: "manual";
@@ -312,6 +313,7 @@ export class DirectorySyncOperationStatusService {
     const now = this.now();
     return this.mutate((status) => {
       if (status.activeRun?.id !== runId) return;
+      if (state !== "pulling") this.leavePulling(status, status.activeRun);
       status.activeRun.state = state;
       status.activeRun.lastProgressAt = new Date(now).toISOString();
       this.lastProgressPersistence.set(runId, now);
@@ -358,6 +360,7 @@ export class DirectorySyncOperationStatusService {
     const now = this.now();
     return this.mutate((status) => {
       if (status.activeRun?.id !== runId) return;
+      this.leavePulling(status, status.activeRun);
       delete status.activeRun.jobId;
       status.activeRun.batchId = batchId;
       status.activeRun.state = "importing";
@@ -486,7 +489,12 @@ export class DirectorySyncOperationStatusService {
       if (active?.id !== runId) return;
       const safeMessage = sanitizeMessage(message);
       this.prependRecent(status, active, "failed", safeMessage);
-      this.prependIssue(status, { kind, message: safeMessage });
+      // A sync that first reached the repository and refused to connect it
+      // is the refusal a start makes, and stands as that one does.
+      this.prependIssue(status, {
+        kind: message.includes(GIT_CONNECT_REFUSED) ? "connection" : kind,
+        message: safeMessage,
+      });
       delete status.activeRun;
     });
     await this.clearProgress(runId);
@@ -616,6 +624,15 @@ export class DirectorySyncOperationStatusService {
     }
   }
 
+  /**
+   * Why the configured repository is not connected, while a refusal stands:
+   * recorded by the start that refused it, or by the sync that did.
+   */
+  async connectionRefusal(): Promise<string | undefined> {
+    const status = await this.store.snapshot();
+    return status.issues.find((issue) => issue.kind === "connection")?.message;
+  }
+
   async getSnapshot(): Promise<DirectorySyncOperationSnapshot> {
     await this.reconcile();
     const status = await this.store.snapshot();
@@ -665,6 +682,7 @@ export class DirectorySyncOperationStatusService {
     await this.mutate((status) => {
       const active = status.activeRun;
       if (active?.id !== runId) return;
+      if (outcome === "succeeded") this.leavePulling(status, active);
       const derivedOutcome =
         active.failed > 0 || active.quarantined > 0 ? "attention" : outcome;
       this.prependRecent(status, active, derivedOutcome, summary);
@@ -708,6 +726,21 @@ export class DirectorySyncOperationStatusService {
       ...status.recentRuns.filter((run) => run.id !== recent.id),
     ].slice(0, 5);
     if (recent.source === "startup") status.lastStartupRun = recent;
+  }
+
+  /**
+   * A Git run leaving its pull without failing reached the repository and
+   * connected it, so a refusal a sync recorded no longer stands. Only Git
+   * runs pull, and a refused start runs without Git, so its refusal stays.
+   */
+  private leavePulling(
+    status: DirectorySyncOperationSnapshot,
+    active: ActiveDirectorySyncRun,
+  ): void {
+    if (active.state !== "pulling") return;
+    status.issues = status.issues.filter(
+      (issue) => issue.kind !== "connection",
+    );
   }
 
   private prependIssue(

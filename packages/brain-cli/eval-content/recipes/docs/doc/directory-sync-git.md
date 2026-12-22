@@ -125,7 +125,7 @@ The setting is read only until the brain has connected: while the directory is n
 
 ### When the first connection cannot reach the repository
 
-The network may be down, the token wrong, or the repository not created yet. directory-sync does not take an unreachable repository for an empty one. It initializes the directory locally and marks the checkout as not connected yet. The brain starts and keeps working on its own content, and commits it locally. `directory-sync_status` reports `git.connected: false` with the reason, and each failed sync records the Git error as an issue under **Content sync**.
+The network may be down, the token wrong, or the repository not created yet. directory-sync does not take an unreachable repository for an empty one. It initializes the directory locally and marks the checkout as not connected yet. The brain starts and keeps working on its own content, and commits it locally. `directory-sync_status` reports `git.connected: false` with the reason, **Content sync** shows the state **Not connected yet**, and each failed sync records the Git error as an issue there.
 
 Every sync tries the repository again: the periodic sync every `syncInterval`, **Sync now**, and each start. The first one that reaches it decides as a first connection, before anything is merged:
 
@@ -139,6 +139,8 @@ repository has history, the brain holds no files
 repository has history, the brain holds files
   -> whenBothHaveContent: refuse (default)
        nothing is merged or pushed and the sync fails with the refusal;
+       as at a refused start, it stands under Content sync and degrades
+       directory-sync:git-connection until a sync or start connects;
        every later sync refuses again, and the next start runs without Git
   -> whenBothHaveContent: keep-brain
        the repository's history is merged in with the brain's files as the

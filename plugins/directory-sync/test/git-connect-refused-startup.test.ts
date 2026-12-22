@@ -9,8 +9,19 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createPluginHarness } from "@brains/plugins/test";
-import { createSilentLogger } from "@brains/test-utils";
+import {
+  type StudioWorkspaceActor,
+  type StudioWorkspaceRegistration,
+} from "@brains/plugins";
+import {
+  createPluginHarness,
+  recordStudioWorkspaces,
+} from "@brains/plugins/test";
+import {
+  createMockProgressReporter,
+  createSilentLogger,
+} from "@brains/test-utils";
+import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import {
   createDirectorySyncPlugin,
@@ -214,6 +225,143 @@ describe("a start that refuses to connect the repository", () => {
     expect(readFileSync(join(checkout, "note", "mine.md"), "utf8")).toBe(
       "Mine\n",
     );
+    expect(await connectionIssues(harness)).toEqual([]);
+    expect(await connectionHealth(harness)).toMatchObject({
+      status: "healthy",
+    });
+  }, 60_000);
+});
+
+/**
+ * A running brain whose first connection could not reach the repository: the
+ * first sync that reaches it finds content on both sides and refuses. That
+ * refusal is the one a start makes, so it is reported the same way.
+ */
+describe("a sync that refuses on first reaching the repository", () => {
+  const admin: StudioWorkspaceActor = {
+    interfaceType: "studio",
+    userId: "operator",
+    actor: { kind: "user", userId: "operator" },
+    userPermissionLevel: "admin",
+    visibilityScope: "restricted",
+    isAnchor: true,
+  };
+
+  /** Sync now, its job run by the worker and its outcome left in the queue. */
+  async function syncNow(
+    harness: Harness,
+    studio: StudioWorkspaceRegistration,
+  ): Promise<void> {
+    await studio.actionHandler?.({ actionId: "sync", input: {} }, admin);
+    const queue = harness.getMockShell().getJobQueueService();
+    const job = (await queue.getActiveJobs()).find(({ type }) =>
+      type.endsWith("sync-request"),
+    );
+    const handler = job ? queue.getHandler(job.type) : undefined;
+    if (!job || !handler) throw new Error("Sync now queued no Git sync");
+    try {
+      const result: unknown = await handler.process(
+        job.data,
+        job.id,
+        createMockProgressReporter(),
+        new AbortController().signal,
+      );
+      Object.assign(job, { status: "completed", result });
+    } catch (error) {
+      Object.assign(job, {
+        status: "failed",
+        lastError: getErrorMessage(error, "Git sync failed"),
+      });
+    }
+    // Studio reads the outcome back, as the serving role does.
+    await studio.dataProvider(admin);
+  }
+
+  it("records the refused start's standing issue and health, until a sync connects", async () => {
+    const root = mkdtempSync(join(tmpdir(), "test-connect-refused-sync-"));
+    cleanups.push(async () => rmSync(root, { recursive: true, force: true }));
+    const checkout = join(root, "checkout");
+    const remotePath = join(root, "remote.git");
+    mkdirSync(join(checkout, "note"), { recursive: true });
+    writeFileSync(join(checkout, "note", "mine.md"), "Mine\n");
+    const socketPath = gitBrokerSocketPath(join(root, "runtime"));
+    const config: DirectorySyncConfigInput = {
+      syncPath: checkout,
+      autoSync: false,
+      initialSync: false,
+      seedContent: false,
+      git: {
+        // Not created yet: the first connection cannot reach it.
+        gitUrl: `file://${remotePath}`,
+        branch: "main",
+        authorName: "Test",
+        authorEmail: "test@example.com",
+        bootstrapFromSeed: false,
+      },
+    };
+    const owner = await startGitBrokerHost({
+      socketPath,
+      cwd: root,
+      dataDir: checkout,
+      pluginConfig: config,
+      logger: createSilentLogger(),
+    });
+    cleanups.push(() => owner.stop());
+    const harness = createPluginHarness<DirectorySyncPlugin>({
+      dataDir: checkout,
+      gitBrokerSocket: socketPath,
+      gitBrokerCheckout: checkout,
+    });
+    cleanups.push(() => harness.reset());
+    const studio = recordStudioWorkspaces(harness.getMockShell(), {
+      host: () => "/studio/workspaces/sync",
+    });
+    const plugin = createDirectorySyncPlugin(config);
+    cleanups.push(() => plugin.shutdown());
+    await harness.installPlugin(plugin);
+    await plugin.ready();
+    const registration = studio.registered.at(-1);
+    if (!registration) throw new Error("Content sync was not registered");
+    expect(plugin.hasGitSync()).toBe(true);
+    expect(await connectionHealth(harness)).toMatchObject({
+      status: "healthy",
+    });
+
+    // The repository appears, holding a README as GitHub creates it.
+    const seed = join(root, "seed");
+    mkdirSync(remotePath);
+    await runGit(["init", "--bare", "--initial-branch=main"], remotePath);
+    await runGit(["clone", remotePath, seed], root);
+    writeFileSync(join(seed, "README.md"), "# Content\n");
+    await runGit(["add", "-A"], seed);
+    await runGit(
+      [
+        "-c",
+        "user.name=Seed",
+        "-c",
+        "user.email=seed@example.com",
+        "commit",
+        "-m",
+        "Initial commit",
+      ],
+      seed,
+    );
+    await runGit(["push", "origin", "HEAD:main"], seed);
+
+    await syncNow(harness, registration);
+
+    expect(existsSync(join(checkout, "README.md"))).toBe(false);
+    expect(await connectionIssues(harness)).toEqual([GIT_CONNECT_REFUSED]);
+    expect(await connectionHealth(harness)).toEqual({
+      name: "directory-sync:git-connection",
+      status: "degraded",
+      message: GIT_CONNECT_REFUSED,
+    });
+
+    // Emptied, the repository takes the brain's history when next reached.
+    await runGit(["update-ref", "-d", "refs/heads/main"], remotePath);
+    await syncNow(harness, registration);
+
     expect(await connectionIssues(harness)).toEqual([]);
     expect(await connectionHealth(harness)).toMatchObject({
       status: "healthy",

@@ -22,6 +22,7 @@ import {
   type DirectorySyncOperationStatusService,
 } from "./directory-sync-operation-status";
 import { runSync, syncAction } from "./sync-operations";
+import { GIT_NOT_CONNECTED_YET } from "./git-connect-refusal";
 
 export interface DirectorySyncWorkspaceAction {
   type: "sync";
@@ -31,6 +32,7 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
   health: z.ZodEnum<{
     healthy: "healthy";
     active: "active";
+    "not-connected": "not-connected";
     attention: "attention";
   }>;
   directory: z.ZodObject<{
@@ -45,6 +47,7 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
     z.ZodObject<{
       branch: z.ZodString;
       remoteLabel: z.ZodOptional<z.ZodString>;
+      connected: z.ZodBoolean;
       hasChanges: z.ZodBoolean;
       ahead: z.ZodNumber;
       behind: z.ZodNumber;
@@ -66,7 +69,7 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
   recentRuns: z.ZodArray<typeof recentDirectorySyncRunSchema>;
   issues: z.ZodArray<typeof directorySyncIssueSchema>;
 }> = z.object({
-  health: z.enum(["healthy", "active", "attention"]),
+  health: z.enum(["healthy", "active", "not-connected", "attention"]),
   directory: z.object({
     displayPath: z.string().min(1),
     exists: z.boolean(),
@@ -79,6 +82,8 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
     .object({
       branch: z.string().min(1),
       remoteLabel: z.string().min(1).optional(),
+      /** False until the checkout has reached its repository once. */
+      connected: z.boolean(),
       hasChanges: z.boolean(),
       ahead: z.number().int().nonnegative(),
       behind: z.number().int().nonnegative(),
@@ -133,6 +138,7 @@ function changeLabel(status: string): string {
 const HEALTH_WORDS: Record<string, string> = {
   healthy: "In order",
   active: "Syncing",
+  "not-connected": "Not connected yet",
   attention: "Needs attention",
 };
 
@@ -314,7 +320,20 @@ const directorySyncWorkspace = defineStudioWorkspace({
         ];
       },
     );
+    const notConnected: SyncRegionBlock[] =
+      data.git && !data.git.connected && !issueGroups.has("connection")
+        ? [
+            {
+              type: "notice",
+              id: "sync-not-connected",
+              title: "Repository not connected yet",
+              text: GIT_NOT_CONNECTED_YET,
+              tone: "warn",
+            },
+          ]
+        : [];
     const blocks: SyncViewBlock[] = [
+      ...notConnected,
       ...blockers,
       {
         type: "columns",
@@ -424,7 +443,10 @@ export class DirectorySyncWorkspaceProvider {
     if (gitSync) {
       try {
         gitStatus = await gitSync.getStatus();
+        // Never reached, a clean checkout is not in order: the failed
+        // sync's issue keeps the reason.
         if (
+          gitStatus.connected &&
           !gitStatus.hasChanges &&
           gitStatus.ahead === 0 &&
           gitStatus.behind === 0
@@ -453,9 +475,11 @@ export class DirectorySyncWorkspaceProvider {
     return directorySyncWorkspaceSnapshotSchema.parse({
       health: operations.activeRun
         ? "active"
-        : operations.issues.length > 0
-          ? "attention"
-          : "healthy",
+        : gitStatus && !gitStatus.connected
+          ? "not-connected"
+          : operations.issues.length > 0
+            ? "attention"
+            : "healthy",
       directory: {
         displayPath: basename(directory.syncPath) || "brain-data",
         exists: directory.exists,
@@ -528,6 +552,7 @@ export class DirectorySyncWorkspaceProvider {
     return {
       branch: status.branch,
       ...(remoteLabel ? { remoteLabel } : {}),
+      connected: status.connected,
       hasChanges: status.hasChanges,
       ahead: status.ahead,
       behind: status.behind,

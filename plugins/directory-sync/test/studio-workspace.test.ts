@@ -16,6 +16,10 @@ import {
 } from "../src/types";
 import { DirectorySyncOperationStatusService } from "../src/lib/directory-sync-operation-status";
 import { DirectorySyncWorkspaceProvider } from "../src/lib/studio-workspace";
+import {
+  GIT_CONNECT_REFUSED,
+  GIT_NOT_CONNECTED_YET,
+} from "../src/lib/git-connect-refusal";
 import { createMockDirectorySync, createMockGitSync } from "./fixtures";
 
 const publicActor: StudioWorkspaceActor = {
@@ -308,6 +312,71 @@ describe("directory-sync Studio workspace", () => {
       expect(serialized).not.toContain('"title":"note/20.md"');
     });
   }
+
+  // The first connection could not reach the repository; every sync tries
+  // again. Studio says so as the state, not only through a failed sync.
+  it("shows a repository not reached yet as not connected yet", async () => {
+    const { context, getRegistration } = await createProviderContext();
+    const operationStatus = new DirectorySyncOperationStatusService(
+      context.runtimeState,
+      context.jobs,
+      context.logger,
+      "/tmp/brain-data",
+    );
+    await operationStatus.initialize();
+    const failed = await operationStatus.startRun("periodic", "pulling");
+    if (!failed) throw new Error("Expected a tracked run");
+    await operationStatus.failRun(
+      failed,
+      `${GIT_NOT_CONNECTED_YET} fatal: repository not found`,
+    );
+    const git = createMockGitSync({
+      getStatus: async () => ({
+        isRepo: true,
+        connected: false,
+        hasChanges: false,
+        branch: "main",
+        ahead: 0,
+        behind: 0,
+        files: [],
+      }),
+    });
+    const provider = new DirectorySyncWorkspaceProvider({
+      context,
+      config: directorySyncConfigSchema.parse({ initialSync: false }),
+      operationStatus,
+      getDirectorySync: (): IDirectorySync => createMockDirectorySync(),
+      getGitSync: (): IGitSync => git,
+    });
+    await provider.registerStudioWorkspace();
+    const registration = getRegistration();
+    if (!registration) throw new Error("Missing sync workspace");
+
+    const snapshot = await provider.getSnapshot();
+    expect(snapshot).toMatchObject({
+      health: "not-connected",
+      git: { connected: false },
+    });
+    // A clean checkout that never reached its repository is not in order:
+    // the sync that failed to reach it keeps its reason.
+    expect(snapshot.issues.map(({ kind }) => kind)).toEqual(["git"]);
+    const rendered = JSON.stringify(
+      await registration.dataProvider(adminActor),
+    );
+    expect(rendered).toContain('"label":"State","value":"Not connected yet"');
+    expect(rendered).toContain('"id":"sync-not-connected"');
+    expect(rendered).toContain(GIT_NOT_CONNECTED_YET);
+
+    // Reached and refused, the refusal says why instead.
+    await operationStatus.recordIssue({
+      kind: "connection",
+      message: GIT_CONNECT_REFUSED,
+    });
+    const refused = JSON.stringify(await registration.dataProvider(adminActor));
+    expect(refused).toContain('"label":"State","value":"Not connected yet"');
+    expect(refused).toContain("Repository connection needs attention");
+    expect(refused).not.toContain('"id":"sync-not-connected"');
+  });
 
   it("routes Sync now through the shared queued request and enforces admin permission", async () => {
     const { context, getRegistration, enqueue } = await createProviderContext();
