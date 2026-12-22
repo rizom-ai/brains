@@ -92,8 +92,15 @@ export interface BrainSignInOptions {
     userId: string,
     issuer: string,
   ): Promise<void>;
-  /** Starts this brain's own session for the person. */
-  createSession(userId: string, request: Request): Promise<{ cookie: string }>;
+  /**
+   * Starts this brain's own session for the person, while the link they
+   * signed in through still stands; undefined once it was removed.
+   */
+  createSession(
+    userId: string,
+    account: LinkedBrainAccount,
+    request: Request,
+  ): Promise<{ cookie: string } | undefined>;
   recordFailure(reason: string, issuer: string | undefined): Promise<void>;
   now?: () => number;
 }
@@ -411,18 +418,25 @@ export class BrainSignIn {
       account.issuer,
       account.subject,
     );
-    if ("refused" in linked) {
-      return fail(
-        linked.refused,
-        linked.refused === "inactive"
-          ? "Your account on this brain is not active."
-          : `This ${otherHost} account is not linked to an account here.`,
+    const unlinked = (): Promise<BrainSignInOutcome> =>
+      fail(
+        "unlinked",
+        `This ${otherHost} account is not linked to an account here.`,
       );
+    if ("refused" in linked) {
+      return linked.refused === "inactive"
+        ? fail("inactive", "Your account on this brain is not active.")
+        : unlinked();
     }
     // Each sign-in brings it up to date: the link may be older than the
     // account there.
     await this.syncMatrixAccount(linked.userId, account);
-    const session = await this.options.createSession(linked.userId, request);
+    const session = await this.options.createSession(
+      linked.userId,
+      account,
+      request,
+    );
+    if (!session) return unlinked();
     return {
       ok: true,
       location: pending.returnTo,

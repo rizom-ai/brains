@@ -3,8 +3,9 @@ import { hashToken } from "./token-hash";
 import { nowSeconds } from "@brains/utils/date";
 import { and, eq, isNull } from "drizzle-orm";
 import { redirectUriMatches } from "./redirect-uri";
-import type { AuthRuntimeDatabase } from "./runtime-db";
-import { oauthAuthCodes } from "./runtime-schema";
+import type { AuthRuntimeDatabase, AuthRuntimeWriter } from "./runtime-db";
+import { authUsers, oauthAuthCodes } from "./runtime-schema";
+import { isLiveSession } from "./session-store";
 
 const AUTH_CODE_TTL_SECONDS = 10 * 60;
 
@@ -30,6 +31,8 @@ export interface CreateAuthorizationCodeInput {
   scope?: string;
   nonce?: string;
   subject: string;
+  /** The session that approves: once it has ended, no code is made. */
+  sessionId?: string;
 }
 
 export interface ConsumeAuthorizationCodeInput {
@@ -46,8 +49,14 @@ export interface AuthorizationCodePersistence {
   consumeCode(
     input: ConsumeAuthorizationCodeInput,
   ): Promise<AuthorizationCodeRecord>;
-  /** Ends the codes a person approved and no client redeemed yet. */
-  revokeCodesForSubject(subject: string): Promise<number>;
+  /**
+   * Ends the codes a person approved, by deleting them: one already redeemed
+   * goes too, so its exchange cannot finish after this.
+   */
+  revokeCodesForSubject(
+    subject: string,
+    writer?: AuthRuntimeWriter,
+  ): Promise<number>;
 }
 
 async function pkceS256(verifier: string): Promise<string> {
@@ -81,9 +90,22 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
       created_at: issuedAt,
       expires_at: issuedAt + AUTH_CODE_TTL_SECONDS,
     };
-    await this.database.db
-      .insert(oauthAuthCodes)
-      .values(codeToRow(record, input.subject));
+    const { sessionId } = input;
+    await this.database.db.transaction(async (tx) => {
+      if (sessionId !== undefined) {
+        const [live] = await tx
+          .select({ id: authUsers.id })
+          .from(authUsers)
+          .where(
+            and(
+              eq(authUsers.id, input.subject),
+              isLiveSession(this.database.db, sessionId),
+            ),
+          );
+        if (!live) throw new SessionEndedError();
+      }
+      await tx.insert(oauthAuthCodes).values(codeToRow(record, input.subject));
+    });
     return record;
   }
 
@@ -144,16 +166,13 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
     };
   }
 
-  async revokeCodesForSubject(subject: string): Promise<number> {
-    const revoked = await this.database.db
-      .update(oauthAuthCodes)
-      .set({ consumedAt: nowSeconds() })
-      .where(
-        and(
-          eq(oauthAuthCodes.userId, subject),
-          isNull(oauthAuthCodes.consumedAt),
-        ),
-      )
+  async revokeCodesForSubject(
+    subject: string,
+    writer: AuthRuntimeWriter = this.database.db,
+  ): Promise<number> {
+    const revoked = await writer
+      .delete(oauthAuthCodes)
+      .where(eq(oauthAuthCodes.userId, subject))
       .returning({ codeHash: oauthAuthCodes.codeHash });
     return revoked.length;
   }
@@ -175,6 +194,14 @@ function codeToRow(
     consumedAt: record.consumed_at ?? null,
     createdAt: record.created_at,
   };
+}
+
+/** The session that asked for a code ended before the code was made. */
+export class SessionEndedError extends Error {
+  constructor() {
+    super("The session that approved this has ended");
+    this.name = "SessionEndedError";
+  }
 }
 
 export class InvalidGrantError extends Error {

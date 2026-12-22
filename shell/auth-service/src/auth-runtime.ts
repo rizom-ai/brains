@@ -75,7 +75,7 @@ import {
 } from "./brain-sign-in";
 import { isSecureRequest } from "./issuer";
 import { SignInApprovalStore } from "./sign-in-approval-store";
-import { LinkedBrains } from "./linked-brains";
+import { isLinkedThrough, LinkedBrains } from "./linked-brains";
 
 export interface AuthRuntimeOptions {
   storageDir: string;
@@ -289,12 +289,21 @@ export class AuthRuntime {
       recordMatrixIgnored: async (reason, userId, issuer): Promise<void> => {
         await this.recordMatrixIgnored(reason, userId, issuer);
       },
-      createSession: async (userId, request): Promise<{ cookie: string }> => {
-        const session = await this.sessionStore.createSession(userId, {
-          browserRequest: request,
-          secure: isSecureRequest(request),
-          userAgent: request.headers.get("user-agent"),
-        });
+      createSession: async (
+        userId,
+        account,
+        request,
+      ): Promise<{ cookie: string } | undefined> => {
+        const session = await this.sessionStore.createSessionWhile(
+          userId,
+          isLinkedThrough(this.runtimeDatabase.db, { userId, ...account }),
+          {
+            browserRequest: request,
+            secure: isSecureRequest(request),
+            userAgent: request.headers.get("user-agent"),
+          },
+        );
+        if (!session) return undefined;
         await this.getAuditStore().append({
           actorUserId: userId,
           action: "auth.brain_sign_in.signed_in",

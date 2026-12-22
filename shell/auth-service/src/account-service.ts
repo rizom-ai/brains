@@ -221,6 +221,7 @@ export class AuthAccountService {
       userId: user.id,
       label: input.label,
       access: input.access,
+      sessionId: context.sessionId,
     });
     await this.audit.append({
       actorUserId: user.id,

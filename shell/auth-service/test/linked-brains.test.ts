@@ -13,6 +13,7 @@ import {
   linkA,
   mutate,
   roundTrip,
+  startAnswerSchema,
   twoBrains,
   type BrainOptions,
   type Brains,
@@ -109,6 +110,68 @@ async function claudeCode(
   };
 }
 
+/** Exchanges the code, and answers how to use the refresh token it gave. */
+async function refreshWith(
+  brains: Brains,
+  connection: { redeem: () => Promise<Response>; clientId: string },
+): Promise<() => Promise<Response>> {
+  const tokens = z
+    .looseObject({ refresh_token: z.string() })
+    .parse(await (await connection.redeem()).json());
+  return () =>
+    brains.b.handleRequest(
+      new Request(`${B}/token`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "refresh_token",
+          client_id: connection.clientId,
+          refresh_token: tokens.refresh_token,
+        }).toString(),
+      }),
+    );
+}
+
+/** A request to B's drive with an app password the person just made. */
+async function appPasswordRequest(brains: Brains): Promise<Request> {
+  const { appPassword } = appPasswordSchema.parse(
+    await (
+      await mutate(brains.browser, B, {
+        action: "createAppPassword",
+        label: "Laptop",
+      })
+    ).json(),
+  );
+  return new Request(`${B}/dav/`, {
+    headers: {
+      authorization: `Basic ${btoa(`${appPassword.username}:${appPassword.password}`)}`,
+    },
+  });
+}
+
+/** Changes a brain's database behind its back; a trigger runs at an exact moment. */
+async function changeDatabase(
+  brains: Brains,
+  issuer: string,
+  statement: string,
+): Promise<void> {
+  const database = new AuthRuntimeDatabase({
+    storageDir: brains.network.storageDirs.get(issuer) ?? "",
+  });
+  await database.start();
+  try {
+    await database.client.execute(statement);
+  } finally {
+    await database.stop();
+  }
+}
+
+/** What a removal does to B's sign-in state, for use inside a trigger. */
+const REMOVAL = `
+  UPDATE person_identity_claims SET revoked_at = 1 WHERE type = 'oauth';
+  UPDATE auth_sessions SET revoked_at = 1;
+  DELETE FROM oauth_auth_codes;`;
+
 describe("removing a linked brain", () => {
   it("signs the person out here and refuses the next sign-in through that brain", async () => {
     const brains = await twoBrains();
@@ -136,43 +199,58 @@ describe("removing a linked brain", () => {
     const brains = await twoBrains();
     await addPasskey(brains.network, B, brains.personOnB, "own");
     await linkA(brains);
-    const { appPassword } = appPasswordSchema.parse(
-      await (
-        await mutate(brains.browser, B, {
-          action: "createAppPassword",
-          label: "Laptop",
-        })
-      ).json(),
-    );
-    const basic = new Request(`${B}/dav/`, {
-      headers: {
-        authorization: `Basic ${btoa(`${appPassword.username}:${appPassword.password}`)}`,
-      },
-    });
+    const basic = await appPasswordRequest(brains);
     expect(await brains.b.resolveAppPassword(basic.clone())).toBeDefined();
     const connected = await claudeCode(brains);
-    const tokens = z
-      .looseObject({ refresh_token: z.string() })
-      .parse(await (await connected.redeem()).json());
+    const refresh = await refreshWith(brains, connected);
     const waiting = await claudeCode(brains);
 
     expect((await removeA(brains)).status).toBe(200);
 
     expect(await brains.b.resolveAppPassword(basic)).toBeUndefined();
     expect((await waiting.redeem()).status).toBe(400);
-    const refreshed = await brains.b.handleRequest(
-      new Request(`${B}/token`, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          grant_type: "refresh_token",
-          client_id: connected.clientId,
-          refresh_token: tokens.refresh_token,
-        }).toString(),
-      }),
-    );
-    expect(refreshed.ok).toBe(false);
+    expect((await refresh()).ok).toBe(false);
   });
+
+  for (const [what, event] of [
+    ["sessions", "UPDATE OF revoked_at ON auth_sessions"],
+    ["Claude's connections", "UPDATE OF revoked_at ON oauth_refresh_tokens"],
+    ["app passwords", "UPDATE OF revoked_at ON auth_app_passwords"],
+    ["unredeemed codes", "DELETE ON oauth_auth_codes"],
+  ] as const) {
+    it(`changes nothing when ending ${what} fails, and ends everything on a retry`, async () => {
+      const brains = await twoBrains();
+      await addPasskey(brains.network, B, brains.personOnB, "own");
+      await linkA(brains);
+      const basic = await appPasswordRequest(brains);
+      const connected = await claudeCode(brains);
+      const refresh = await refreshWith(brains, connected);
+      const waiting = await claudeCode(brains);
+      await changeDatabase(
+        brains,
+        B,
+        `CREATE TRIGGER refuse BEFORE ${event}
+         BEGIN SELECT RAISE(ABORT, 'refused'); END`,
+      );
+
+      expect((await removeA(brains)).ok).toBe(false);
+
+      expect((await account(brains.browser, B)).linkedBrains).toHaveLength(1);
+      expect(await brains.b.resolveAppPassword(basic.clone())).toBeDefined();
+      await changeDatabase(brains, B, "DROP TRIGGER refuse");
+      const retried = await removeA(brains);
+      expect(retried.status).toBe(200);
+      expect(await retried.json()).toMatchObject({
+        revoked: { sessions: 1, refreshTokens: 1, appPasswords: 1 },
+      });
+      expect((await brains.browser.request(`${B}/auth/account`)).status).toBe(
+        401,
+      );
+      expect(await brains.b.resolveAppPassword(basic)).toBeUndefined();
+      expect((await waiting.redeem()).status).toBe(400);
+      expect((await refresh()).ok).toBe(false);
+    });
+  }
 
   it("refuses to remove the only way in, and changes nothing", async () => {
     const brains = await twoBrains();
@@ -276,6 +354,98 @@ describe("removing a linked brain", () => {
 
     expect(refusal).toContain("Account");
     expect((await account(brains.browser, B)).linkedBrains).toHaveLength(1);
+  });
+});
+
+describe("access that finishes while the linked brain is removed", () => {
+  it("leaves no session from a sign-in that had already found the person", async () => {
+    const brains = await matrixBrains();
+    await addPasskey(brains.network, B, brains.personOnB, "own");
+    await linkA(brains);
+    await claimOnA(brains.network, { matrix_user_id: "@ada:other.example" });
+    // B audits the ignored account after it found whom the sign-in is for.
+    await changeDatabase(
+      brains,
+      B,
+      `CREATE TRIGGER remove_link AFTER INSERT ON auth_audit_events
+       WHEN NEW.action = 'auth.brain_sign_in.matrix_ignored'
+       BEGIN ${REMOVAL} END`,
+    );
+
+    const { browser, callback } = await signInThroughA(brains);
+
+    expect(callback?.status).toBe(400);
+    expect(callback?.headers.get("set-cookie")).not.toContain(
+      "brains_auth_session=sess_",
+    );
+    expect((await browser.request(`${B}/auth/account`)).status).toBe(401);
+  });
+
+  it("gives no authorization code for a session that has ended", async () => {
+    const brains = await twoBrains();
+    // B asks A for a sign-in; A remembers the approval just before the code.
+    const start = await brains.browser.request(
+      `${B}/auth/brain-sign-in/start`,
+      {
+        method: "POST",
+        headers: { origin: B, "content-type": "application/json" },
+        body: JSON.stringify({ mode: "link", domain: "a.example" }),
+      },
+    );
+    const { location } = startAnswerSchema.parse(await start.json());
+    const page = await (await brains.browser.request(location)).text();
+    const approval = /name="approval_token" value="([^"]+)"/.exec(page)?.[1];
+    const form = new URL(location).searchParams;
+    form.set("approval_token", approval ?? "");
+    await changeDatabase(
+      brains,
+      A,
+      `CREATE TRIGGER sign_out AFTER INSERT ON oauth_sign_in_approvals
+       BEGIN ${REMOVAL} END`,
+    );
+
+    const approved = await brains.browser.request(`${A}/authorize`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: form.toString(),
+    });
+
+    expect(approved.status).toBe(401);
+    expect(approved.headers.get("location")).toBeNull();
+  });
+
+  it("gives no refresh token for a code redeemed just before", async () => {
+    const brains = await twoBrains();
+    await addPasskey(brains.network, B, brains.personOnB, "own");
+    await linkA(brains);
+    const claude = await claudeCode(brains);
+    await changeDatabase(
+      brains,
+      B,
+      `CREATE TRIGGER remove_link AFTER UPDATE OF consumed_at ON oauth_auth_codes
+       BEGIN ${REMOVAL} END`,
+    );
+
+    const response = await claude.redeem();
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "invalid_grant" });
+  });
+
+  it("makes no app password for a session that has ended", async () => {
+    const brains = await twoBrains();
+    const accounts = brains.b["runtime"].getAccountService();
+    const refusal = await accounts
+      .createAppPassword(
+        { userId: brains.personOnB, sessionId: "ended" },
+        { label: "Laptop", access: "write" },
+      )
+      .then(
+        () => "created",
+        (error: unknown) => String(error),
+      );
+
+    expect(refusal).toContain("no longer signed in");
   });
 });
 
@@ -431,20 +601,16 @@ describe("the Matrix account that comes with a linked brain", () => {
   it("does not fail the sign-in when ignoring it cannot be audited", async () => {
     const brains = await matrixBrains();
     await claimOnA(brains.network, { matrix_user_id: "@ada:other.example" });
-    const database = new AuthRuntimeDatabase({
-      storageDir: brains.network.storageDirs.get(B) ?? "",
-    });
-    await database.start();
-    try {
-      await database.client.execute(`
+    await changeDatabase(
+      brains,
+      B,
+      `
         CREATE TRIGGER reject_ignored_audit
         BEFORE INSERT ON auth_audit_events
         WHEN NEW.action = 'auth.brain_sign_in.matrix_ignored'
         BEGIN SELECT RAISE(ABORT, 'audit rejected'); END
-      `);
-    } finally {
-      await database.stop();
-    }
+      `,
+    );
 
     expect((await linkA(brains))?.headers.get("location")).toBe("/studio");
     expect(await matrixOnB(brains)).toEqual([]);

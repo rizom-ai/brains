@@ -90,6 +90,29 @@ export function hasLinkedBrain(
   );
 }
 
+/** Whether a person's link to one account on a brain stands, as a condition. */
+export function isLinkedThrough(
+  db: AuthRuntimeDB,
+  link: { userId: string; issuer: string; subject: string },
+): SQL {
+  return exists(
+    db
+      .select({ id: authIdentities.id })
+      .from(authIdentities)
+      .innerJoin(authUsers, eq(authUsers.personId, authIdentities.personId))
+      .where(
+        and(
+          eq(
+            authIdentities.identityKeyHash,
+            hashIdentityKey(normalizeIdentityKey({ ...link, type: "oauth" })),
+          ),
+          eq(authUsers.id, link.userId),
+          isLinkedBrain(db),
+        ),
+      ),
+  );
+}
+
 /**
  * Takes away what came with these linked brains: a Matrix account no other
  * evidence names goes with the brain; one the person also linked by hand
@@ -174,9 +197,10 @@ export class LinkedBrains {
   /**
    * Removes a person's linked brain with the Matrix account that came with
    * it, and ends their sessions, Claude connections and app passwords, so
-   * nothing started through that brain outlives the link. The one statement
-   * that removes the link also checks another way in remains, so two
-   * removals at once cannot take both. Answers undefined when the person has
+   * nothing started through that brain outlives the link. All of it happens in
+   * one transaction: when any part fails the link stands, and removing it
+   * again ends everything. The one statement that removes the link also
+   * checks another way in remains, so two removals at once cannot take both. Answers undefined when the person has
    * no such linked brain.
    */
   async remove(input: {
@@ -185,7 +209,7 @@ export class LinkedBrains {
   }): Promise<LinkedBrainRemoval | undefined> {
     const { userId, linkId } = input;
     const other = alias(authIdentities, "other_linked_brain");
-    const removed = await this.db.transaction(async (tx) => {
+    return this.db.transaction(async (tx) => {
       const [link] = await tx
         .select({ personId: authIdentities.personId })
         .from(authIdentities)
@@ -198,7 +222,7 @@ export class LinkedBrains {
           ),
         )
         .limit(1);
-      if (!link) return false;
+      if (!link) return undefined;
       const revoked = await tx
         .update(authIdentities)
         .set({ revokedAt: Date.now() })
@@ -242,17 +266,16 @@ export class LinkedBrains {
         .returning({ id: authIdentities.id });
       if (revoked.length === 0) throw lastWayInError();
       await detachIdentitiesFromLinks(tx, [linkId]);
-      return true;
+      await this.authCodes.revokeCodesForSubject(userId, tx);
+      return {
+        sessions: await this.sessions.revokeSessionsForSubject(userId, tx),
+        refreshTokens: await this.refreshTokens.revokeTokensForSubject(
+          userId,
+          tx,
+        ),
+        appPasswords: await this.appPasswords.revokeAll(userId, tx),
+      };
     });
-    if (!removed) return undefined;
-
-    await this.authCodes.revokeCodesForSubject(userId);
-    const [sessions, refreshTokens, appPasswords] = await Promise.all([
-      this.sessions.revokeSessionsForSubject(userId),
-      this.refreshTokens.revokeTokensForSubject(userId),
-      this.appPasswords.revokeAll(userId),
-    ]);
-    return { sessions, refreshTokens, appPasswords };
   }
 
   /**
