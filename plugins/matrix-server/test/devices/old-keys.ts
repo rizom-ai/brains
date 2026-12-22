@@ -4,8 +4,8 @@ import {
   PkEncryption,
 } from "@matrix-org/matrix-sdk-crypto-wasm";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { Database } from "bun:sqlite";
 import { z } from "@brains/utils/zod";
+import { DeviceDatabase } from "../../src/devices/store/device-database";
 import type { FakeHomeserver } from "./fake-homeserver";
 
 const unpadded = (bytes: Uint8Array): string =>
@@ -79,17 +79,11 @@ export async function addOldKeys(
 }
 
 /** How many room keys are in the store of a device that is closed. */
-export function keysInStore(path: string): number {
-  const store = new Database(path);
-  const { count } = z
-    .object({ count: z.number() })
-    .parse(
-      store
-        .query(
-          "SELECT count(*) AS count FROM idb_record WHERE store LIKE '%inbound_group_sessions%'",
-        )
-        .get(),
-    );
-  store.close();
-  return count;
+export async function keysInStore(path: string): Promise<number> {
+  const store = new DeviceDatabase({ path });
+  const keys = store.all(
+    "SELECT count(*) AS count FROM idb_record WHERE store LIKE '%inbound_group_sessions%'",
+  )[0];
+  await store.close();
+  return z.object({ count: z.number() }).parse(keys).count;
 }

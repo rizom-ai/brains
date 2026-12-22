@@ -133,7 +133,7 @@ export async function sweepHistory(options: {
       };
       const { crashed } = await runErrand({ ...device, crashAt });
       const { status } = await runErrand(device);
-      const kept = keysInStore(join(directory, "store.sqlite"));
+      const kept = await keysInStore(join(directory, "store.sqlite"));
       return {
         crashed,
         failures: [

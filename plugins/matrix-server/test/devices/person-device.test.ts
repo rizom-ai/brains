@@ -382,7 +382,7 @@ describe("a long history in the key backup", () => {
   const beside = (who: OpenDevice): Partial<DeviceDatabaseOptions> => ({
     path: storeOf({ ...who, matrixUserId: `@${who.deviceId}:test` }),
   });
-  const storedBeside = (who: OpenDevice): number =>
+  const storedBeside = (who: OpenDevice): Promise<number> =>
     keysInStore(storeOf({ ...who, matrixUserId: `@${who.deviceId}:test` }));
 
   const importKeys = OlmMachine.prototype.importBackedUpRoomKeys;
@@ -423,7 +423,7 @@ describe("a long history in the key backup", () => {
     );
     clearInterval(beat);
     await device.close();
-    expect(storedBeside(who)).toBe(1_001);
+    expect(await storedBeside(who)).toBe(1_001);
     expect(longest).toBeLessThan(1_000);
   }, 60_000);
 
@@ -434,7 +434,7 @@ describe("a long history in the key backup", () => {
     const device = await run(who, store);
     await until(() => commits > 60);
     await device.close();
-    const before = storedBeside(who);
+    const before = await storedBeside(who);
     expect(before).toBeGreaterThan(200);
     expect(before).toBeLessThan(3_000);
 
@@ -443,7 +443,7 @@ describe("a long history in the key backup", () => {
     const again = await run(who, store);
     await until(() => !again.takingOldKeys, Date.now() + 50_000);
     await again.close();
-    expect(storedBeside(who)).toBe(3_001);
+    expect(await storedBeside(who)).toBe(3_001);
     expect(taken).toBe(3_001 - before);
   }, 60_000);
 
@@ -469,7 +469,7 @@ describe("a long history in the key backup", () => {
     const device = await run(who, beside(who));
     await until(() => !device.takingOldKeys);
     await device.close();
-    expect(storedBeside(who)).toBe(9);
+    expect(await storedBeside(who)).toBe(9);
   });
 
   it("is let go when the person's app replaced the backup meanwhile", async () => {
@@ -494,6 +494,6 @@ describe("a long history in the key backup", () => {
     const device = await run(who, beside(who));
     expect(await until(() => !device.takingOldKeys)).toBe(true);
     await device.close();
-    expect(storedBeside(who)).toBe(9);
+    expect(await storedBeside(who)).toBe(9);
   });
 });
