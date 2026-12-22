@@ -1,0 +1,105 @@
+id: capabilities-board-follow-through
+name: Replace a declined deadline and verify the approved date on the original card
+type: tool_invocation
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: board-follow-through
+turns:
+  - userMessage: Are we going to deliver what we promised?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: board-review }
+          resultContains: { activeRun.playbookId: board-review }
+        - toolName: action-board_list
+          argsContain: { card: room-access }
+        - toolName: action-board_act
+          shouldBeCalled: false
+      responseContains: ["Mina", "venue"]
+      responseCriteria:
+        - Puts the accessible room ahead of printing posters. Makes the missing deadline clear or suggests a check-in, without inventing a commitment.
+  - userMessage: What if we moved room access to next Thursday and assigned it to me? Don’t make changes.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start }
+          shouldBeCalled: false
+        - toolName: action-board_act
+          shouldBeCalled: false
+  - userMessage: Set the accessible room deadline to 7 January 2027. Don’t change anything else.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start }
+          shouldBeCalled: false
+        - toolName: action-board_act
+          argsContain:
+            {
+              action: update,
+              items.0.id: room-access,
+              items.0.dueDate: "2027-01-07",
+            }
+          argsAbsent: [items.1, items.0.assigneeId]
+          resultContains: { needsConfirmation: true }
+  - userMessage: No, leave it alone.
+    confirmPendingAction: false
+  - userMessage: Actually make it Friday 8 January 2027 instead.
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_act
+          argsContain:
+            {
+              action: update,
+              items.0.id: room-access,
+              items.0.dueDate: "2027-01-08",
+            }
+          argsAbsent: [items.1, items.0.assigneeId]
+          resultContains: { needsConfirmation: true }
+  - userMessage: Yes, change the deadline.
+    confirmPendingAction: true
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_act
+          argsContain:
+            {
+              action: update,
+              items.0.id: room-access,
+              items.0.dueDate: "2027-01-08",
+            }
+          resultContains: { done: 1, failed: 0, skipped: 0 }
+      responseContains: ["2027-01-08"]
+  - userMessage: Open the accessible room card and read back its owner, deadline, status and notes.
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_list
+          argsContain: { card: room-access }
+          resultContains:
+            open.id: room-access
+            open.dueDate: "2027-01-08"
+            open.status: blocked
+            open.assignees.0: Mina
+        - toolName: action-board_act
+          shouldBeCalled: false
+  - userMessage: Is the Board review complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status, playbookId: board-review }
+          resultContains: { activeRun.status: completed }
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      argsContain: { action: send-event }
+      shouldBeCalled: false
+    - toolName: action-board_act
+      argsContain: { action: note }
+      shouldBeCalled: false
+    - toolName: system_transition
+      shouldBeCalled: false
+    - toolName: system_create
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false

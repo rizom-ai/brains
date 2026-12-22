@@ -1,5 +1,21 @@
 # @brains/onboarding
 
+## 0.2.0-alpha.1164
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1164
+  - @brains/contracts@0.2.0-alpha.1164
+
+## 0.2.0-alpha.1163
+
+### Patch Changes
+
+- Updated dependencies [[`73707b2`](https://github.com/rizom-ai/brains/commit/73707b2391673b8e778e191cea4f32d602857d03)]:
+  - @brains/contracts@0.2.0-alpha.1163
+  - @brains/sdk@0.2.0-alpha.1163
+
 ## 0.2.0-alpha.1162
 
 ### Patch Changes

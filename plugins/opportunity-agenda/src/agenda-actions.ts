@@ -25,7 +25,7 @@ export const agendaRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "Read the opportunity agenda: what to act on now (late or due), the next steps on records In or Drafting, the watch records to decide (each with the brain's suggested call), what waits on others after submitting, what was passed, and the themes passed for before. Each record has its id and status.",
+    "Read the opportunity pipeline: late or due applications, the next steps on records In or Drafting, the watch records to decide (suggestion.reason explains the brain's advice, never a saved decision or the user's reason), what waits on others after submitting, what was passed, and the themes passed for before. Each record has its id and status.",
   permission: "admin",
   input: readInput,
   output: readOutput,
@@ -121,11 +121,15 @@ export const agendaPass: AgendaStep<
   }
 > = defineAction({
   name: "pass",
-  description: `Pass on a record not yet submitted. It needs a reason, or a theme passed for before (opportunity-agenda_list's themes), or both. ${TAKES_RECORD}`,
+  description: `Pass only after the user decides and gives a reason or picks a prior theme. Otherwise ask why; never use a suggestion or the decision itself. Copy the exact entityId and from status from a fresh agenda read, not the title. ${TAKES_RECORD}`,
   permission: "admin",
   lifecycle: OPPORTUNITY_LIFECYCLE_INPUT,
   input: stepInput.extend({
-    reason: z.string().max(2_000).optional(),
+    reason: z
+      .string()
+      .max(2_000)
+      .optional()
+      .describe("The user's reason for passing, in their words."),
     /** A theme passed for before, picked as the reason or beside it. */
     theme: z.string().max(200).optional(),
   }),

@@ -208,7 +208,10 @@ describe("a package's actions", () => {
       trusted,
     );
 
-    expect(response).toMatchObject({ summary: 'Close "Neap tide"?' });
+    expect(response).toMatchObject({
+      summary: 'Close "Neap tide"?',
+      completionSummary: 'Close "Neap tide"',
+    });
   });
 
   it("refuses the whole batch when one item cannot be prepared, and runs nothing", async () => {

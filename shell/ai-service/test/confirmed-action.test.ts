@@ -51,6 +51,37 @@ describe("buildConfirmedActionResult", () => {
     });
   });
 
+  test.each(["skipped", "failed"])(
+    "a %s item is not a completed change",
+    (status) => {
+      const message = "The record changed. Review it again.";
+      const result = buildConfirmedActionResult(
+        {
+          ...pending,
+          summary: "Change the deadline?",
+          completionSummary: "Deadline changed.",
+        },
+        {
+          success: true,
+          data: {
+            done: 0,
+            skipped: Number(status === "skipped"),
+            failed: Number(status === "failed"),
+            results: [{ item: 1, status, message }],
+          },
+          completionDetail: `1 ${status}.\nItem 1: ${message}`,
+        },
+      );
+      expect(result.resultText).toBe(
+        `Failed: Change the deadline\n\n${message}`,
+      );
+      expect(result.cards[0]).toMatchObject({
+        state: "output-error",
+        error: message,
+      });
+    },
+  );
+
   test("shows what the action verified after its completion", () => {
     const result = buildConfirmedActionResult(pending, {
       success: true,

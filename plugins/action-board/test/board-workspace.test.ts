@@ -17,6 +17,7 @@ import { z } from "@brains/utils/zod";
 import { actionItemAdapter } from "@brains/action-items";
 import { registerBoardWorkspace } from "../src/board-workspace";
 import type { Tool, ToolContext } from "@brains/plugins";
+import { openCardSchema, type OpenCard } from "../src/board-actions";
 import { boardContextFor, createActionBoardPlugins } from "./board-plugins";
 import {
   actionItemSchema,
@@ -957,6 +958,12 @@ async function statusOf(
   )?.metadata.status;
 }
 
+async function openRoom(list: Tool): Promise<OpenCard> {
+  const read = await list.handler({ card: "room" }, alexInMatrix);
+  return z.object({ data: z.object({ open: openCardSchema }) }).parse(read).data
+    .open;
+}
+
 describe("the agent's Board tools", () => {
   it("reads the cards, the members, and which member the caller is", async () => {
     const context = await brain([
@@ -1036,6 +1043,111 @@ describe("the agent's Board tools", () => {
       dueDate: "2026-12-18",
       assignedTo: [{ name: "Sam Rivera", id: "user:u-sam" }],
     });
+  });
+
+  it("confirms and applies the owner and due date together on the same blocked card", async () => {
+    const context = await brain([
+      {
+        id: "room",
+        text: "Book the room",
+        status: "blocked",
+        assignee: "Sam Rivera",
+        notes: "- Call tomorrow",
+      },
+    ]);
+    const { list, act } = await boardTools(context);
+    const { revision } = await openRoom(list);
+    const item = {
+      id: "room",
+      revision,
+      dueDate: "2027-01-07",
+      assigneeId: "u-alex",
+    };
+    const asked = await act.handler(
+      { action: "update", items: [item] },
+      alexInMatrix,
+    );
+    if (!("needsConfirmation" in asked)) throw new Error("Not asked");
+    expect(asked.preview).toContain("Book the room");
+    expect(asked.preview).toContain("Alex Morgan");
+    expect(asked.preview).toContain("2027-01-07");
+    expect(await openRoom(list)).toMatchObject({
+      revision,
+      assignees: ["Sam Rivera"],
+    });
+    expect(await act.handler(asked.args, alexInMatrix)).toMatchObject({
+      data: { done: 1 },
+    });
+    expect(await openRoom(list)).toMatchObject({
+      status: "blocked",
+      assignees: ["Alex Morgan"],
+      dueDate: "2027-01-07",
+      notes: "- Call tomorrow",
+    });
+    expect(
+      await act.handler({ action: "update", items: [item] }, alexInMatrix),
+    ).toMatchObject({ success: false });
+  });
+
+  it("does not apply a partial, unauthorized or stale change", async () => {
+    const context = await brain([
+      { id: "room", text: "Book the room", status: "open" },
+    ]);
+    const { list, act } = await boardTools(context);
+    const { revision } = await openRoom(list);
+    const ask = (fields: Record<string, string>): ReturnType<Tool["handler"]> =>
+      act.handler(
+        { action: "update", items: [{ id: "room", revision, ...fields }] },
+        alexInMatrix,
+      );
+    const dueDate = "2027-01-07";
+    for (const fields of [
+      {},
+      { dueDate, assigneeId: "u-guest" },
+      { dueDate: "2027-02-30" },
+      { dueDate, id: "missing" },
+    ]) {
+      expect(await ask(fields)).toMatchObject({ success: false });
+    }
+    const asked = await ask({ dueDate });
+    if (!("needsConfirmation" in asked)) throw new Error("Not asked");
+    expect(asked.preview).toContain("owner: unassigned (unchanged)");
+    await act.handler(
+      { action: "note", items: [{ id: "room", text: "New information" }] },
+      alexInMatrix,
+    );
+    expect(await act.handler(asked.args, alexInMatrix)).toMatchObject({
+      data: { done: 0, skipped: 1 },
+    });
+    expect((await openRoom(list)).dueDate).toBeUndefined();
+  });
+
+  it("does not track an action item from the Inbox as a second card", async () => {
+    const context = await brain([
+      { id: "room", text: "Book the room", status: "blocked" },
+    ]);
+    const { act } = await boardTools(context);
+    await act.handler(
+      {
+        action: "track",
+        items: [
+          {
+            sourceId: "action-items",
+            entityType: "action-item",
+            entityId: "room",
+            title: "Book the room",
+            text: "Book the room",
+          },
+        ],
+      },
+      alexInMatrix,
+    );
+    expect(
+      await context.entityService.listEntities({
+        entityType: "action-item",
+        options: { filter: { visibilityScope: "shared" } },
+      }),
+    ).toHaveLength(1);
   });
 
   it("moves several cards on one confirmation", async () => {
