@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1148
+
+### Patch Changes
+
+- [#1816](https://github.com/rizom-ai/brains/pull/1816) [`979c660`](https://github.com/rizom-ai/brains/commit/979c66062670b581cc20c549046a3f5a6351f0ec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every fetch to an address someone else named now connects to the address that was checked. This covers Agent Cards, peer directories, standing JWKS, atproto discovery and did:web, PLC and PDS refresh, Bluesky web fetches, references, stock-photo images, HTTP-signature key fetches, chat attachments, brain sign-in, and OAuth client metadata documents. Each hop, redirects included, looks its host up once and refuses it unless every address is public. It then connects to the first of those addresses, keeping the name in the Host header and as the TLS server name, so the certificate is still verified against the name. Before, the check and the connection looked the name up separately, so a host whose DNS answer changed between the two could reach a private address.
+
+  Brain sign-in and client metadata documents now use the shared address check. They also refuse the special-purpose ranges it refuses, such as 6to4, Teredo and documentation addresses. A sign-in to a brain whose name cannot be looked up now ends as unreachable instead of failing with an unexplained error.
+
+  A guarded fetch now takes only a URL string or URL. Before, it sent only the URL and `init` of a `Request` it was given, silently dropping the request's method, headers, body and signal. Passing a `Request` is now a type error, and an untyped caller that passes one gets a `TypeError` before anything is sent.
+
+- [#1816](https://github.com/rizom-ai/brains/pull/1816) [`36670db`](https://github.com/rizom-ai/brains/commit/36670db5c1e872f83ca6b3e411a203da35c6b054) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `stock-photo_select` now takes a download location only on `https://api.unsplash.com/`, and the select-photo job checks it again. The Unsplash client sends its API key to no other host, refuses a download location anywhere else, and follows no redirect from a request that carries the key, search included. Before, the download location from the tool's input was fetched with the key in its `Authorization` header, wherever it pointed and wherever it redirected.
+
 ## 0.2.0-alpha.1147
 
 ### Patch Changes

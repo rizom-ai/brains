@@ -1,5 +1,15 @@
 # @brains/stock-photo
 
+## 0.2.0-alpha.1148
+
+### Patch Changes
+
+- [#1816](https://github.com/rizom-ai/brains/pull/1816) [`36670db`](https://github.com/rizom-ai/brains/commit/36670db5c1e872f83ca6b3e411a203da35c6b054) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `stock-photo_select` now takes a download location only on `https://api.unsplash.com/`, and the select-photo job checks it again. The Unsplash client sends its API key to no other host, refuses a download location anywhere else, and follows no redirect from a request that carries the key, search included. Before, the download location from the tool's input was fetched with the key in its `Authorization` header, wherever it pointed and wherever it redirected.
+- Updated dependencies [[`979c660`](https://github.com/rizom-ai/brains/commit/979c66062670b581cc20c549046a3f5a6351f0ec)]:
+  - @brains/utils@0.2.0-alpha.1148
+  - @brains/sdk@0.2.0-alpha.1148
+  - @brains/image@0.2.0-alpha.1148
+
 ## 0.2.0-alpha.1147
 
 ### Patch Changes
