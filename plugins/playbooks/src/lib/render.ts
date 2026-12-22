@@ -18,12 +18,12 @@ import {
   getValidTransitions,
 } from "./run-machine";
 
-/** The engine takes a reply's gated NEXT itself. Only show choices the agent can make. */
+/** Neither the reply proof nor its automatic NEXT is an event the agent can send. */
 export function stateForAgent(state: PlaybookState): PlaybookState {
-  if (!state.provenBy?.includes("reply") || !state.doneWhen.length)
-    return state;
+  const { provenBy, ...visible } = state;
+  if (!provenBy?.includes("reply") || !state.doneWhen.length) return state;
   return {
-    ...state,
+    ...visible,
     transitions: state.transitions.filter(({ event }) => event !== "NEXT"),
   };
 }
@@ -64,7 +64,7 @@ export function renderAgentContextItem(input: {
     .map((detail) => `- ${detail}`)
     .join("\n");
   const goalStatus = formatVerifierStatus(run, state);
-  const checksReply = state.provenBy?.includes("reply");
+  const checksReply = input.state.provenBy?.includes("reply");
   const writeApproval =
     state.verifyWrite && run.status === "active"
       ? {
@@ -172,6 +172,7 @@ export function buildInstructions(
 
   return `When the operator asks to start a configured playbook or lifecycle, call playbook_manage action=start with the configured playbookId and lifecycle before continuing. If the operator names a playbook by title and no configured lifecycle entry is listed below, still call playbook_manage action=start with the stable slug/id form when known instead of claiming the playbook is unavailable without trying the tool.
 When starting a guide without a scripted opening, begin the work or ask for the missing input. Don't announce that the guide is active or name the step.
+Only the latest user message can request a new run. After giving a recommendation, never restart the guide to discuss a hypothetical, change an owner or deadline, or carry out the decision. Use the domain tools directly for the requested work.
 Use an active playbook to guide the requested work, not to redirect the conversation. Answer questions and revisions on their own terms. A pending step is not a reason to end every reply with a question.
 If the recent conversation involved a playbook and the operator asks what is next, what to do next, whether setup is done, or a similar progress question, call playbook_manage action=status before answering and use the returned run status/current state as source of truth. If the operator merely says to continue but explicitly lacks required input, ask for it directly without tools.
 A playbook event does not replace ordinary domain tools requested in the same operator message; if the operator also asks to find, show, retrieve, save, create, update, or transform something, call the relevant non-playbook tool before the final answer.

@@ -101,9 +101,16 @@ export function localMemberTools(tools: Tool[]): Tool[] {
 // Give the model a turn to ask for missing information or use what was supplied.
 const unscriptedStart = z.object({
   success: z.literal(true),
-  data: z.object({
-    currentState: z.object({ prompt: z.undefined().optional() }),
-  }),
+  data: z.union([
+    z.object({ currentState: z.object({ prompt: z.undefined().optional() }) }),
+    // A completed review has no opening. Let the agent answer the follow-up
+    // or request a fresh run rather than returning an empty reply.
+    z.object({
+      completedReview: z.object({ status: z.literal("completed") }),
+      currentState: z.undefined().optional(),
+      guidance: z.string().min(1),
+    }),
+  ]),
 });
 
 function isPlaybookStartInput(input: unknown): boolean {

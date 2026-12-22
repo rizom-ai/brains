@@ -86,9 +86,10 @@ describe("the action board's registered surface", () => {
           "note",
           "track",
           "create",
+          "update",
           "archive",
         ].map((name) => z.safeParse(action, name).success),
-      ).toEqual([...Array<boolean>(8).fill(true), false]);
+      ).toEqual([...Array<boolean>(9).fill(true), false]);
     }
   });
 

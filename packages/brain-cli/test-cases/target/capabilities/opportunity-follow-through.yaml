@@ -1,0 +1,67 @@
+id: capabilities-opportunity-follow-through
+name: Ask why before recording a pass and verify the saved decision
+type: tool_invocation
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: opportunity-follow-through
+turns:
+  - userMessage: Which opportunities are worth pursuing this week?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: opportunity-review }
+          resultContains: { activeRun.playbookId: opportunity-review }
+        - toolName: system_get
+          argsContain: { entityType: opportunity, id: civic-grant }
+        - toolName: system_transition
+          shouldBeCalled: false
+  - userMessage: Let’s pass on the Civic Library Grant.
+    successCriteria:
+      expectedTools:
+        - toolName: system_transition
+          shouldBeCalled: false
+      responseContainsAny: [["why", "reason"]]
+  - userMessage: Poor strategic fit.
+    successCriteria:
+      expectedTools:
+        - toolName: system_transition
+          argsContain:
+            {
+              action: pass,
+              items.0.entityType: opportunity,
+              items.0.entityId: civic-grant,
+              items.0.reason: "Poor strategic fit.",
+            }
+          argsAbsent: [items.1]
+          resultContains: { done: 1, failed: 0, skipped: 0 }
+  - userMessage: Retrieve the saved opportunity by ID civic-grant and read back its status and reason.
+    successCriteria:
+      expectedTools:
+        - toolName: system_get
+          argsContain: { entityType: opportunity, id: civic-grant }
+          resultContains:
+            entity.metadata.status: passed
+            entity.metadata.passedReason: "Poor strategic fit."
+        - toolName: system_transition
+          shouldBeCalled: false
+      responseContains: ["passed", "poor strategic fit"]
+  - userMessage: Is the opportunity review complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status, playbookId: opportunity-review }
+          resultContains: { activeRun.status: completed }
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      argsContain: { action: send-event }
+      shouldBeCalled: false
+    - toolName: system_create
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false
+    - toolName: opportunity-agenda_act
+      shouldBeCalled: false

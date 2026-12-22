@@ -21,6 +21,7 @@ import {
   moveActionItem,
   reviseActionItem,
   trackInboxItem,
+  updateActionItemPlan,
   withdrawActionItem,
 } from "../src";
 import {
@@ -133,6 +134,64 @@ async function group(service: EntityService, project: string): Promise<void> {
     },
   });
 }
+
+describe("updating a card's owner and deadline", () => {
+  it("preserves the deadline across an assignment and protects an older projected card from re-projection", async () => {
+    const entityService = await brain();
+    const deps = { entityService, visibilityScope: "shared" } as const;
+    const before = await stored(entityService);
+    const dueDate = "2027-01-07";
+    await updateActionItemPlan(deps, {
+      id: ID,
+      revision: before.contentHash,
+      dueDate,
+    });
+    const dated = await stored(entityService);
+    expect(dated.metadata.dueDate).toBe(dueDate);
+    expect(isBoardOwned(dated)).toBe(true);
+    const assignee = { name: "Mina", id: "user:mina" };
+    await updateActionItemPlan(deps, {
+      id: ID,
+      revision: dated.contentHash,
+      assignee,
+    });
+    const after = await stored(entityService);
+    expect(after.metadata).toMatchObject({
+      status: "open",
+      dueDate,
+      assignedTo: [assignee],
+    });
+    expect(actionItemBody(after.content)).toBe(actionItemBody(before.content));
+    expect(await withdrawActionItem(deps, ID)).toEqual({ status: "kept" });
+  });
+
+  it("rejects a stale approval and keeps project, notes and owner on a deadline-only edit", async () => {
+    const entityService = await brain();
+    const deps = { entityService, visibilityScope: "shared" } as const;
+    const assignee = { name: "Mina", id: "user:mina" };
+    const revision = (await stored(entityService)).contentHash;
+    await updateActionItemPlan(deps, { id: ID, revision, assignee });
+    await group(entityService, "Spring gathering");
+    await addActionItemNote(deps, { id: ID, text: "Call tomorrow" });
+    const before = await stored(entityService);
+    const dueDate = "2027-01-07";
+    expect(
+      await updateActionItemPlan(deps, { id: ID, revision, dueDate }),
+    ).toMatchObject({ status: "conflict" });
+    expect((await stored(entityService)).contentHash).toBe(before.contentHash);
+    await updateActionItemPlan(deps, {
+      id: ID,
+      revision: before.contentHash,
+      dueDate,
+    });
+    const after = await stored(entityService);
+    expect(after.metadata).toMatchObject({ assignedTo: [assignee], dueDate });
+    expect(actionItemBody(after.content)).toBe(actionItemBody(before.content));
+    expect(frontmatterOf(after.content)["projects"]).toEqual([
+      "Spring gathering",
+    ]);
+  });
+});
 
 describe("moving a stored card", () => {
   it("records the move and keeps the body and grouping membership", async () => {

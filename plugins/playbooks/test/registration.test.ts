@@ -119,6 +119,7 @@ describe("the playbooks package's registered surface", () => {
             "fromState",
             "lifecycle",
             "playbookId",
+            "repeatAfter",
             "runId",
           ],
         },

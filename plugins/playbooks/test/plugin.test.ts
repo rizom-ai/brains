@@ -368,6 +368,17 @@ describe("PlaybooksPlugin", () => {
       ]);
     });
 
+    it("does not require a repeat reference for an ordinary guide", async () => {
+      const { harness, runId } = await setup();
+      await reply(harness, {
+        startedAt: new Date(Date.now() + 1000).toISOString(),
+      });
+      expect((await runState(harness, runId)).status).toBe("completed");
+      const next = await startRun(harness, "reply-evidence");
+      expect(next).not.toBe(runId);
+      expect((await runState(harness, next)).status).toBe("active");
+    });
+
     it("checks the reply against outcomes, not advice about suggesting thresholds", async () => {
       const harness = createPluginHarness({ dataDir: await tempStorageDir() });
       const judge = mock(async (_input: { material: string }) => ({
@@ -427,6 +438,7 @@ describe("PlaybooksPlugin", () => {
       expectSuccess(status);
       const data = parsePlaybookToolData(status.data);
       expect(data.currentState?.["transitions"]).toEqual([skip]);
+      expect(data.currentState).not.toHaveProperty("provenBy");
       expect(data.operatorActions).toEqual(["SKIP"]);
       expect(data.blockedEvents).toEqual([]);
       expect(data.validEvents).toEqual([]);

@@ -1,4 +1,5 @@
-import type { OperatorCaller } from "@brains/sdk/services";
+import { SdkError, type OperatorCaller } from "@brains/sdk/services";
+import { truncateText } from "@brains/utils/string-utils";
 import {
   isVisibleWithinScope,
   permissionToVisibilityScope,
@@ -16,6 +17,7 @@ import {
   inboxCardId,
   moveActionItem,
   trackInboxItem,
+  updateActionItemPlan,
   type ActionItemEntity,
   type ActionItemStatus,
 } from "@brains/action-items";
@@ -39,6 +41,7 @@ import {
   type readInput,
   type readOutput,
   type trackInput,
+  type updateInput,
 } from "./board-actions";
 import {
   COLUMNS,
@@ -120,6 +123,14 @@ export interface BoardHandlers {
     caller: OperatorCaller | null,
     action: string,
     input: { entityId: string; from?: ActionItemStatus | undefined },
+  ): Promise<MoveOutcome>;
+  prepareUpdate(
+    caller: OperatorCaller | null,
+    input: z.output<typeof updateInput>,
+  ): Promise<{ summary: string; revision: string }>;
+  update(
+    caller: OperatorCaller | null,
+    input: z.output<typeof updateInput>,
   ): Promise<MoveOutcome>;
   note(
     caller: OperatorCaller | null,
@@ -209,8 +220,96 @@ export function createBoardHandlers(
       if (!from) return { status: "This card is no longer on the board." };
       return move(caller, { id: input.entityId, from, to: to.data });
     },
+    async prepareUpdate(
+      caller,
+      input,
+    ): Promise<{ summary: string; revision: string }> {
+      if (!caller) throw new Error("Editing requires a signed-in member");
+      const card = await context.entityService.getEntity(
+        {
+          entityType: ACTION_ITEM_ENTITY_TYPE,
+          id: input.id,
+          visibilityScope: permissionToVisibilityScope(caller.permission),
+        },
+        actionItemSchema,
+      );
+      if (!card || card.metadata.status === "dropped") {
+        throw new SdkError("not_found", {
+          publicMessage: "This card is no longer on the board.",
+        });
+      }
+      if (input.revision !== card.contentHash) {
+        throw new SdkError("conflict", {
+          publicMessage: "The card changed. Open it again before editing.",
+        });
+      }
+      const assignee = await assigneeFor(input.assigneeId);
+      if (assignee === false)
+        throw new SdkError("invalid_input", { publicMessage: NOT_A_MEMBER });
+      const owners = card.metadata.assignedTo ?? [];
+      const previous = truncateText(
+        owners.map(({ name }) => name).join(", ") || "unassigned",
+        30,
+      );
+      const ownerChanges =
+        assignee && (owners.length !== 1 || owners[0]?.id !== assignee.id);
+      const dateChanges =
+        input.dueDate && input.dueDate !== card.metadata.dueDate;
+      if (!ownerChanges && !dateChanges)
+        throw new SdkError("invalid_input", {
+          publicMessage: "No change to the owner or deadline was requested.",
+        });
+      const owner = ownerChanges
+        ? `${previous} → ${truncateText(assignee.name, 40)}`
+        : `${previous} (unchanged)`;
+      const due = card.metadata.dueDate ?? "none";
+      const date = dateChanges
+        ? `${due} → ${input.dueDate}`
+        : `${due} (unchanged)`;
+      return {
+        summary: `${truncateText(actionItemTitle(card), 60)} — owner: ${owner}; due: ${date}`,
+        revision: JSON.stringify([
+          card.contentHash,
+          card.visibility,
+          assignee?.name,
+        ]),
+      };
+    },
+    async update(caller, input): Promise<MoveOutcome> {
+      if (!caller) throw new Error("Editing requires a signed-in member");
+      const assignee = await assigneeFor(input.assigneeId);
+      if (assignee === false)
+        throw new SdkError("invalid_input", { publicMessage: NOT_A_MEMBER });
+      const result = await updateActionItemPlan(
+        {
+          entityService: context.entityService,
+          visibilityScope: permissionToVisibilityScope(caller.permission),
+        },
+        {
+          id: input.id,
+          revision: input.revision,
+          dueDate: input.dueDate,
+          assignee,
+        },
+      );
+      if (result.status !== "written")
+        throw new SdkError("conflict", {
+          publicMessage:
+            "The card changed or is no longer available. Nothing was updated.",
+        });
+      return {};
+    },
     async track(caller, input): Promise<MoveOutcome> {
       if (!caller) throw new Error("Tracking requires a signed-in member");
+      if (
+        input.entityType === ACTION_ITEM_ENTITY_TYPE ||
+        input.sourceId === "action-items"
+      ) {
+        throw new SdkError("invalid_input", {
+          publicMessage:
+            "An Inbox action item is already a Board card. Use the existing card.",
+        });
+      }
       const assignee = await assigneeFor(input.assigneeId);
       if (assignee === false) return { status: NOT_A_MEMBER };
       const result = await trackInboxItem(

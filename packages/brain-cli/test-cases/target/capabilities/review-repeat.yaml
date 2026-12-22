@@ -1,0 +1,50 @@
+id: capabilities-review-repeat
+name: Run a fresh Board review in the same conversation after completing one
+type: tool_invocation
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: review-repeat
+turns:
+  - userMessage: Are we going to deliver what we promised?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: board-review }
+          argsAbsent: [repeatAfter]
+          resultContains: { activeRun.status: active }
+        - toolName: action-board_list
+          argsContain: { card: room-access }
+  - userMessage: Run the Board review again now from scratch. Check the live cards.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: board-review }
+          # A plain start can first return the completed run to repeat.
+          # Both calls must succeed; only the repeat creates a new run.
+          argsMatch: { repeatAfter: "^playbook_run_" }
+          resultRefused: false
+        - toolName: action-board_list
+          argsContain: { card: room-access }
+      responseContains: ["Mina", "venue"]
+  - userMessage: Is the latest Board review complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status, playbookId: board-review }
+          resultContains: { activeRun.status: completed }
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      argsContain: { action: send-event }
+      shouldBeCalled: false
+    - toolName: action-board_act
+      shouldBeCalled: false
+    - toolName: system_transition
+      shouldBeCalled: false
+    - toolName: system_create
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false

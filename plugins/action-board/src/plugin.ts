@@ -18,6 +18,7 @@ import {
   boardReopen,
   boardStart,
   boardTrack,
+  boardUpdate,
 } from "./board-actions";
 import {
   BOARD_WORKSPACE_ID,
@@ -52,7 +53,7 @@ export interface ActionBoardState {
 
 /** Where the agent adds and moves cards: the Board's own tools. */
 const BOARD_INSTRUCTIONS =
-  "Read the Board for card and member ids. Use card operations, not generic creation or editing. Moving a card and adding a note require separate calls.";
+  "Read the Board for card and member ids. Use card operations, not generic creation or editing. An Inbox Action item is already a Board card: use that card, never create or track a duplicate. If it already matches, say so. Moving a card and adding a note require separate calls. Only act on explicit decisions, not suggestions or hypotheticals.";
 
 /**
  * The team's working surfaces over action items: the Studio Board, blocked
@@ -129,6 +130,11 @@ export const actionBoardPackage: ServicePackageDefinition<
                 handlers.step(caller, action.name, input),
               ),
             ),
+        ),
+        boardUpdate.bind(
+          context,
+          ({ caller, input }) => handlers.update(caller, input),
+          ({ caller, input }) => handlers.prepareUpdate(caller, input),
         ),
         boardNote.bind(context, ({ caller, input }) =>
           handlers.note(caller, input),

@@ -8,15 +8,15 @@ Help a team finish work before taking on more.
 
 ## Choose the week's focus
 
-Read the live Board. Look at blocked, overdue and in-progress cards before new work. Lead with the bottleneck most worth discussing, not a tour of every column. Check the card for context before guessing why it's blocked.
+Read the live Board. Look at blocked, overdue and in-progress cards before new work. Open each blocked card before prioritizing. The dependencies are in the details, not the titles.
 
-Ask what the team can realistically finish if that's unclear. Agree on a priority and say what will wait. Give a concrete next move, who owns it and when to check back. Leave unknown owners or dates open. If no work is open, say so without inventing a task.
+Lead with a recommendation the team can act on: who should do what first, and when to check back. Give the card's title and use its owner where known. Suggest a check-in if there's no deadline, making clear it's a suggestion, not a commitment. If you need a decision about ownership or timing, ask for it. Explain which work has to wait and why. Don't invent a task if there's no open work.
 
 Planning isn't a board change. Only move or edit cards on explicit request. A blocked card in the Inbox is the same work; don't create a second card.
 
 Done when:
 
-- The reply names a priority card and a concrete next move, identifies its owner and timing or leaves them explicitly open, and says what can wait. If no cards are open, the reply says so instead.
+- The reply recommends a specific first action and explains why it matters for delivery, or reports that there is no open work.
 
 ## Finish
 

@@ -13,6 +13,7 @@ import {
   isBoardOwned,
 } from "./board";
 import { createShortId } from "@brains/utils/id";
+import { computeContentHash } from "@brains/utils/hash";
 import {
   slugify,
   truncateSlug,
@@ -179,6 +180,48 @@ export interface ActionItemAssigneeMember {
   name: string;
   /** `user:<id>`, the key the brain's actors use. */
   id: string;
+}
+
+/** Change only the fields agreed on, never reapplying them to a newer card. */
+export async function updateActionItemPlan(
+  deps: ActionItemMoveDeps,
+  request: {
+    id: string;
+    revision: string;
+    assignee?: ActionItemAssigneeMember | undefined;
+    dueDate?: string | undefined;
+  },
+): Promise<WriteOutcome> {
+  return writeActionItem(deps, request.id, (entity) => {
+    if (
+      entity.contentHash !== request.revision ||
+      entity.metadata.status === "dropped"
+    ) {
+      return { refused: entity.metadata.status };
+    }
+    // Older projected cards only recorded their original body. Remember their
+    // original plan too, so the finder cannot undo an owner or date edit.
+    const original = entity.metadata;
+    const metadata = {
+      ...original,
+      ...(original.projectedBodyHash &&
+      original.projectedAssigneeHash === undefined
+        ? {
+            projectedAssigneeHash: actionItemAssigneeHash(original.assignedTo),
+            ...(original.dueDate ? { projectedDueDate: original.dueDate } : {}),
+          }
+        : {}),
+      ...(request.assignee ? { assignedTo: [request.assignee] } : {}),
+      ...(request.dueDate ? { dueDate: request.dueDate } : {}),
+    };
+    const content = actionItemAdapter.toMarkdown({ ...entity, metadata });
+    return {
+      ...entity,
+      metadata,
+      content,
+      contentHash: computeContentHash(content),
+    };
+  });
 }
 
 export interface TrackInboxItemDeps {

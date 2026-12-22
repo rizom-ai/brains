@@ -47,6 +47,14 @@ When playbooks are enabled, each of these capabilities adds an admin guide. Ask 
 
 The reviews use live records. Give a constraint or correct the first suggestion to shape the plan. Finishing a review means the plan was delivered in chat, not that items were cleared, opportunities pursued or cards moved. Ask for those actions separately; normal permissions and approvals apply.
 
+A follow-up question doesn't reopen a completed review. Ask “Run the Board review again” for a fresh look at live records. In the same conversation, `playbook_manage` returns a `completedReview` summary on a plain `start`; to deliberately repeat it, pass `completedReview.id` as `repeatAfter` with `action: start` and the same `playbookId`.
+
+For example, after a review:
+
+- “Add a note to that blocked card.” The Inbox item and Board card are the same work.
+- “Pass on this grant. Poor strategic fit.” Give the reason you want kept with the decision.
+- “Assign that card to me and make it due Thursday.” Check the proposed owner and date together before approving. If the card has changed, review the latest version first.
+
 These are ordinary Markdown playbooks, not scheduled jobs. After startup content is imported, only missing guides are seeded. To customize one, edit its stored `playbook/<id>.md` file. A stored guide is never overwritten or removed when capabilities change.
 
 ## Following a run
@@ -63,6 +71,8 @@ Progress belongs to the conversation, not the person across platforms. Linear gu
 - **An optional step:** put `This step is optional.` on its own line before `Done when:`. Still provide a completion condition. The user can explicitly skip instead.
 
 `Say:` gives exact wording, useful for the opening question. Other paragraphs before `Done when:` guide the assistant. Use the final section for closing words, not more tasks. To branch, use the more detailed `## Steps` format with `###` headings and `Choices:`.
+
+A reply can satisfy the first step in the same turn that starts the run. The host must link that start to the exact run. A reply that moves the run to another step cannot also prove that next step.
 
 The reply check doesn't see the whole conversation. If the outcome calls for a case against someone's preferred option, ask the assistant to name that preference as it makes the counterargument. Otherwise a reader of the reply alone may not know which side is the alternative.
 

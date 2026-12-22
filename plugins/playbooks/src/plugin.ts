@@ -86,6 +86,13 @@ import {
 const manageInputSchema = {
   action: z.enum(["status", "start", "send-event"]),
   runId: z.string().min(1).optional(),
+  repeatAfter: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Only for an explicit request to run a completed review again. Copy the completed run ID from status. Omit for first starts and all follow-ups.",
+    ),
   playbookId: z
     .string()
     .min(1)
@@ -189,6 +196,7 @@ export function createPlaybooksPackage(
             operations ??= new PlaybookOperations({
               config,
               store: new PlaybookRunStore(runtime.classRuntimeState),
+              reviewIds: new Set(reviews.map(({ id }) => id)),
               goalCheck: deps.goalCheck ?? createJudgeGoalCheck(runtime),
               logger: runtime.logger,
               readPlaybook: async (
@@ -264,6 +272,7 @@ export function createPlaybooksPackage(
           items: await playbooks.agentContext(
             request.conversationId,
             request.phase,
+            request.userPermissionLevel === "admin",
           ),
         }));
         runtime.answer(playbookProgressContract, async ({ request }) =>
@@ -308,7 +317,7 @@ export function createPlaybooksPackage(
               `${id.replaceAll("-", " ")} → playbookId=${id}: ${intent}`,
           );
         const reviewStarts = reviewNames.length
-          ? `To explain a review or how to start one, inspect it with action=status and its playbookId, never action=start. For a request to run a review or make one of these judgments about current work, call action=start first, even without the words “review” or “playbook”: ${reviewNames.join("; ")}. Follow the guide and open the individual records it calls for, not just summaries. Don't start for lists, counts, facts, general advice, specific edits, follow-ups to an active review, or when the user declines. `
+          ? `To explain a review or how to start one, inspect it with action=status and its playbookId, never action=start. For a request to run a review or make one of these judgments about current work, call action=start first, even without the words “review” or “playbook”: ${reviewNames.join("; ")}. Follow the guide and open the individual records it calls for, not just summaries. Don't start for lists, counts, facts, general advice or when the user declines. Acting on advice is NOT a new review: for edits, decisions and corrections use the record's own tools directly, even after the review completes. `
           : "";
         return [
           firstPartyTool(
