@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1156
+
+### Patch Changes
+
+- [#1831](https://github.com/rizom-ai/brains/pull/1831) [`d87ecee`](https://github.com/rizom-ai/brains/commit/d87ecee69e54e74d0f25cd9aacdb73fd18eefb0e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On Discord, Slack and Matrix, a message sent while the brain is still answering is now marked with ⏳ until the brain picks it up. A message that is left out, because more than five were waiting, it waited over 30 minutes or the brain restarted, now gets a reply: "I didn't get to this one. Send it again if it still matters." Before, it was dropped without a word. Slack apps need the `reactions:write` scope and Discord bots the Add Reactions permission for the mark; the reply works without them.
+
+  During a deploy, the old and the new container no longer both answer a Discord or Matrix message: the new one does. In a followed thread where the brain needs a mention, a mention that waited behind a message without one is now answered.
+
+- [#1826](https://github.com/rizom-ai/brains/pull/1826) [`2bb665c`](https://github.com/rizom-ai/brains/commit/2bb665c6654f5cf1caf01794a937237b8776f665) Thanks [@yeehaa123](https://github.com/yeehaa123)! - **Everyone signs in once more after this upgrade.** That is everyone who uses Studio, the dashboard or chat, and every Paperstage visitor who signed in by email. Passkeys, accounts, connected AI apps, app passwords and notifications stay as they are.
+
+  The brain's sign-in cookies now carry the `__Host-` prefix, so a browser takes them only from the brain's own address: another site under the same parent domain can no longer plant a session in someone's browser. Cookies under the old names no longer sign anyone in, and the brain clears them when a browser still sends one. A brain on plain `http://localhost` keeps the unprefixed names.
+
 ## 0.2.0-alpha.1155
 
 ### Patch Changes
