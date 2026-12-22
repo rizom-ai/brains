@@ -99,6 +99,9 @@ Library keeps the same order on desktop and phone. **Your content** starts with 
 
 - Search within a collection by title or content. Use **Filters** on a phone to change visibility or sort order. In a flat list, the count and page controls sit together. **Compact** hides excerpts and covers where available.
 - A collection type, such as a series or a topic, lists its members when opened, and its row says how many it holds ("12 posts").
+- Where Ask is available, expand **Project workspace** above Members. The collection is the project: its saved document is the brief, and Chat reads it again at your current access on each project turn. Unsaved edits and member documents are not automatically attached.
+- Write instructions and select up to 12 listed members, then choose **New project chat**. The instructions and links go into a draft that can sync before sending. Review it in Chat. Each new chat is separate, and the collection link takes you back.
+- Resume active project chats and conversations about the collection or its listed members. Pin a conversation to keep it first here and in Chat. Expand **Bookmarks** to review saved passages from recent history, including decisions. Approval and browser-tracked job counts tell you where to return; opening a conversation never approves anything. Removing a member does not delete its conversation.
 - **Images** is a grid of the brain's images, each marked when it has no alt text. Opening one shows its title and alt text to edit and the entries that use it. Images can be uploaded there.
 - **Groups** appear when the brain defines groupings (see [Brain](#brain)). Each group lists its values and the entries that carry each one, across types.
 - **LinkedIn** (Anchor only, with the `linkedin-import` add-on) fills the Anchor profile from LinkedIn; see [Publishing Integrations](./publishing-integrations.md#linkedin-profile-import).
