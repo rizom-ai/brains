@@ -24,6 +24,7 @@ import {
   brainOwnedChangeError,
   buildUpdateDiff,
   describeStoredChange,
+  editStoredDocument,
   hasBrainOwnedFields,
   requiredUpdateActionsOf,
   resolveReplacementContent,
@@ -61,6 +62,8 @@ interface NormalizedOperation {
   operation: UpdateOperation;
   /** A user-message source pinned to the text it resolved to. */
   source?: UserMessageSource;
+  /** The stored document an edit of the header changes, for the preview. */
+  editedDocument?: string;
 }
 
 /**
@@ -87,15 +90,34 @@ async function normalizeOperation(
   const requested = input.operation;
   if (requested.fields !== undefined)
     return { operation: { kind: "fields", fields: requested.fields } };
-  // Edits patch the content as it was read, which stays what it was.
-  if (requested.edits !== undefined)
+  // Edits quote the stored document, as system_get shows it.
+  if (requested.edits !== undefined) {
+    if (
+      services.entityService.getEntityReadForm(entity.entityType) === "document"
+    )
+      return {
+        operation: {
+          kind: "content",
+          content: applyContentEdits(entity.content, requested.edits),
+          form: "document",
+        },
+      };
+    const stored = await services.entityService.getEntity({
+      entityType: entity.entityType,
+      id: entity.id,
+      visibilityScope: permissionToVisibilityScope(context.userPermissionLevel),
+      source: true,
+    });
+    if (stored?.contentHash !== entity.contentHash)
+      return failure(
+        "Entity was modified while the edits were read. Read it again before requesting an update.",
+      );
+    const operation = editStoredDocument(stored.content, requested.edits);
     return {
-      operation: {
-        kind: "content",
-        content: applyContentEdits(entity.content, requested.edits),
-        form: services.entityService.getEntityReadForm(entity.entityType),
-      },
+      operation,
+      ...(operation.form === "document" && { editedDocument: stored.content }),
     };
+  }
   if (requested.content !== undefined)
     return withReplacementContent(services, entity, requested.content, "body");
   if (requested.document !== undefined)
@@ -280,7 +302,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
   const proposeUpdate = (
     input: UpdateInput,
     entity: BaseEntity,
-    { operation, source }: NormalizedOperation,
+    { operation, source, editedDocument }: NormalizedOperation,
   ): ToolResponse => {
     // Approval replays the exact typed operation. Edits stay compact and are
     // reapplied against the reviewed content hash; a user-message source
@@ -290,7 +312,13 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       toolName: "system_update",
       summary: `Update "${getEntityDisplayLabel(entity)}"?`,
       completionSummary: `Updated ${humanizeEntityType(entity.entityType)}.`,
-      preview: buildUpdateDiff(entity, operation, entityRegistry),
+      preview: buildUpdateDiff(
+        editedDocument === undefined
+          ? entity
+          : { ...entity, content: editedDocument },
+        operation,
+        entityRegistry,
+      ),
       args: confirmationGate.buildArgs((confirmationToken) => ({
         ...input,
         ...(source ? { operation: { source } } : {}),

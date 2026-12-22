@@ -12,9 +12,11 @@ import {
   instantiatePluginPackageDefinition,
 } from "@brains/plugins";
 import { createMockShell, isDeclaredEntityType } from "@brains/plugins/test";
+import type { ToolContext } from "@brains/mcp-service";
 import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { createEntityUpdateTool } from "../../src/system/entity-update-tool";
+import { createEntityReadTools } from "../../src/system/entity-read-tools";
 import { createMockSystemServices } from "./mock-services";
 import { createRefusingEmbeddingService } from "@brains/entity-service/test";
 
@@ -40,6 +42,9 @@ afterEach(async () => {
 async function fixture(): Promise<{
   service: EntityService;
   update: (operation: Record<string, unknown>) => Promise<unknown>;
+  propose: (operation: Record<string, unknown>) => Promise<unknown>;
+  /** The text system_get shows for the brief. */
+  read: () => Promise<string>;
 }> {
   const directory = await createTestDirectory();
   cleanup = directory.cleanup;
@@ -80,20 +85,33 @@ async function fixture(): Promise<{
       metadata: { title: "The round", summary: "What the round asks." },
     },
   });
-  const tool = createEntityUpdateTool(
-    createMockSystemServices({
-      entityRegistry: registry,
-      entityService: created,
-    }),
+  const services = createMockSystemServices({
+    entityRegistry: registry,
+    entityService: created,
+  });
+  const tool = createEntityUpdateTool(services);
+  const get = createEntityReadTools(services).find(
+    ({ name }) => name === "system_get",
   );
+  if (!get) throw new Error("system_get is missing");
+  const context: ToolContext = {
+    interfaceType: "test",
+    actor: { kind: "user", userId: "editor" },
+    userPermissionLevel: "admin",
+  };
   const exec = (input: Record<string, unknown>): Promise<unknown> =>
-    tool.handler(input, {
-      interfaceType: "test",
-      actor: { kind: "user", userId: "editor" },
-      userPermissionLevel: "admin",
-    });
+    tool.handler(input, context);
   return {
     service: created,
+    propose: (operation): Promise<unknown> =>
+      exec({ entityType: "brief", id: "round", operation }),
+    read: async (): Promise<string> =>
+      z
+        .object({
+          data: z.object({ entity: z.object({ content: z.string() }) }),
+        })
+        .parse(await get.handler({ entityType: "brief", id: "round" }, context))
+        .data.entity.content,
     update: async (operation): Promise<unknown> => {
       const proposed = await exec({
         entityType: "brief",
@@ -192,6 +210,84 @@ describe("changing the text of a declared type that states its title and summary
     expect(replaced.metadata).toMatchObject({
       title: "The round",
       summary: "What the round asks.",
+    });
+  });
+});
+
+describe("edits quoting the text system_get shows", () => {
+  it("adds a line after a last line quoted with its line break", async () => {
+    const { service: current, update, read } = await fixture();
+    const lastLine = "The current proposal is EUR 500k.\n";
+    expect((await read()).endsWith(lastLine)).toBe(true);
+
+    const outcome = await update({
+      edits: [{ oldText: lastLine, newText: `${lastLine}\nSee also: plan.\n` }],
+    });
+
+    expect(outcome).toMatchObject({ success: true });
+    expect((await stored(current)).content).toBe(
+      "# The round\n\nThe current proposal is EUR 500k.\n\nSee also: plan.",
+    );
+    expect((await stored(current)).metadata).toMatchObject({
+      title: "The round",
+      summary: "What the round asks.",
+    });
+  });
+
+  it("matches text that runs from the header into the body", async () => {
+    const { service: current, update } = await fixture();
+
+    const outcome = await update({
+      edits: [
+        { oldText: "---\n# The round", newText: "---\nIntro.\n\n# The round" },
+      ],
+    });
+
+    expect(outcome).toMatchObject({ success: true });
+    expect((await stored(current)).content).toStartWith(
+      "Intro.\n\n# The round",
+    );
+  });
+
+  it("changes a header field an edit quotes", async () => {
+    const { service: current, update } = await fixture();
+
+    const outcome = await update({
+      edits: [
+        {
+          oldText: "summary: What the round asks.",
+          newText: "summary: What it asks now.",
+        },
+      ],
+    });
+
+    expect(outcome).toMatchObject({ success: true });
+    const edited = await stored(current);
+    expect(edited.metadata["summary"]).toBe("What it asks now.");
+    expect(edited.content).toContain("EUR 500k");
+  });
+
+  it("previews only the header line an edit changes", async () => {
+    const { propose } = await fixture();
+
+    expect(
+      await propose({
+        edits: [{ oldText: "What the round asks.", newText: "What it asks." }],
+      }),
+    ).toMatchObject({
+      needsConfirmation: true,
+      preview: "- summary: What the round asks.\n+ summary: What it asks.",
+    });
+  });
+
+  it("names the text an edit did not find", async () => {
+    const { update } = await fixture();
+
+    expect(
+      await update({ edits: [{ oldText: "EUR 900k", newText: "nothing" }] }),
+    ).toMatchObject({
+      success: false,
+      error: expect.stringContaining('"EUR 900k"'),
     });
   });
 });

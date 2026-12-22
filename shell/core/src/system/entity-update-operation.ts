@@ -24,7 +24,8 @@ import { setCoverImageId, setOgImageId } from "@brains/image";
 import { z } from "@brains/utils/zod";
 import { getErrorMessage } from "@brains/utils/error";
 import type { SystemServices } from "./types";
-import type { UpdateOperationInput } from "./schemas";
+import type { ContentEdit, UpdateOperationInput } from "./schemas";
+import { applyContentEdits } from "./content-edits";
 import { notSettableError } from "./field-changes";
 
 /**
@@ -591,6 +592,27 @@ export function resolveReplacementContent(
     content: storedFrontmatter + text,
     form: "document",
   };
+}
+
+/**
+ * Edits applied to the stored document of a type read as its body alone:
+ * the text system_get shows, header and final line break included. Edits that
+ * leave the header as it was replace the body, in the form it is read.
+ */
+export function editStoredDocument(
+  document: string,
+  edits: ContentEdit[],
+): Extract<UpdateOperation, { kind: "content" }> {
+  const edited = applyContentEdits(document, edits);
+  const header = FRONTMATTER_BLOCK.exec(document)?.[0] ?? "";
+  return edited.startsWith(header) &&
+    (header !== "" || !FRONTMATTER_BLOCK.test(edited))
+    ? {
+        kind: "content",
+        content: edited.slice(header.length).trim(),
+        form: "body",
+      }
+    : { kind: "content", content: edited, form: "document" };
 }
 
 function validateContentReplacement(
