@@ -25,7 +25,9 @@ import {
   botKeysStateSchema,
   type BotKeysState,
   type KeysDevice,
+  type KeysOutcome,
 } from "./bot-keys";
+import { setUpBotKeys, type SetUpBotKeysOptions } from "./bot-keys-device";
 import { sealedFields } from "./sealed-state";
 import { BotSession } from "./bot-session";
 import {
@@ -37,7 +39,7 @@ import {
   readHomeserverSecrets,
   type HomeserverSecrets,
 } from "./homeserver-secrets";
-import { DeviceApprovals } from "./device-approvals";
+import { connectDevices, type DeviceProcess } from "./devices/device-client";
 import {
   linkRouteHandler,
   MATRIX_LINK_PATH,
@@ -58,17 +60,10 @@ import {
 } from "./matrix-workspace";
 import { PeerRooms } from "./peer-rooms";
 import {
+  PERSON_SECRETS,
   PersonDevices,
   personStateSchema,
-  type RunningDevice,
 } from "./person-devices";
-import {
-  setUpPersonKeys,
-  watchVerificationRequests,
-  type PersonDevice,
-  type PersonKeysOutcome,
-  type SetUpPersonKeysOptions,
-} from "./person-keys";
 import { signInAsPerson, type PersonSession } from "./person-sign-in";
 import { forwardingRoutes, wellKnownRoutes } from "./routes";
 import { inviteToSharedRooms } from "./shared-room-invites";
@@ -103,9 +98,6 @@ function brainItCameWith(
   return issuer && URL.canParse(issuer) ? new URL(issuer).host : undefined;
 }
 
-/** How long a person's new device waits for them to compare emoji. */
-const APPROVAL_TIMEOUT_MS = 5 * 60_000;
-
 /** The longest the bot waits when its homeserver limits its sign-ins. */
 const LOGIN_RETRY_CAP_MS = 2 * 60_000;
 
@@ -134,14 +126,15 @@ const botLoginSchema = z.object({
  */
 const SEALING_PURPOSE = "matrix-server held keys";
 
-/** How often the brain looks for people whose Matrix keys it has not set up. */
-const PEOPLE_ROUND_MS = 60_000;
+/** How often the brain looks whether each person's device runs. */
+const DEVICES_ROUND_MS = 2_000;
 
 export const matrixServerConfigSchema: z.ZodObject<{
   homeserverUrl: z.ZodURL;
   serverName: z.ZodString;
   publicBaseUrl: z.ZodOptional<z.ZodURL>;
   dataDir: z.ZodString;
+  devicesSocket: z.ZodOptional<z.ZodString>;
 }> = z.strictObject({
   homeserverUrl: z
     .url()
@@ -159,6 +152,13 @@ export const matrixServerConfigSchema: z.ZodObject<{
     .min(1)
     .describe(
       "The directory the brain shares with the homeserver, where the brain writes its configuration",
+    ),
+  devicesSocket: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Where the process with people's Matrix devices listens; set by the brain's supervisor",
     ),
 });
 
@@ -179,13 +179,15 @@ export interface MatrixServerDeps {
     ((matrixUserId: string, body: string) => Promise<void>) | undefined;
   /** Replaces the device approvals the Matrix workspace reads and settles. */
   approvals?: ApprovalsLike | undefined;
-  /** Replaces the Matrix key set-up, which needs a real homeserver. */
-  setUpPersonKeys?:
-    | ((input: SetUpPersonKeysOptions) => Promise<{
-        outcome: PersonKeysOutcome;
-        device: RunningDevice;
+  /** Replaces the set-up of the bot's keys, which needs a real homeserver. */
+  setUpBotKeys?:
+    | ((input: SetUpBotKeysOptions) => Promise<{
+        outcome: KeysOutcome;
+        device: KeysDevice;
       }>)
     | undefined;
+  /** Replaces the process that runs people's Matrix devices. */
+  devices?: DeviceProcess | undefined;
 }
 
 /**
@@ -299,20 +301,8 @@ export function createMatrixServerPackage(
           schema: personStateSchema,
         });
         const peopleState = sealer
-          ? sealedFields(
-              peopleRows,
-              sealer,
-              ["recoveryKey", "accessToken"],
-              personStateSchema,
-            )
+          ? sealedFields(peopleRows, sealer, PERSON_SECRETS, personStateSchema)
           : peopleRows;
-        // A person's new devices wait here for them to compare emoji.
-        const approvals = new DeviceApprovals({
-          pollMs: 500,
-          timeoutMs: APPROVAL_TIMEOUT_MS,
-          now: Date.now,
-          logger: runtime.logger,
-        });
         // A person's Matrix accounts on other servers, linked by a one-time
         // link the brain's bot sends to the account.
         const links = new MatrixLinks({
@@ -410,9 +400,19 @@ export function createMatrixServerPackage(
           if (!auth) throw new Error("This brain runs without sign-in");
           return auth;
         };
+        // The devices on people's accounts, once the brain is ready.
+        let people: PersonDevices | undefined;
+        const requirePeople = (): PersonDevices => {
+          if (!people) throw new Error("People's Matrix devices do not run");
+          return people;
+        };
         const workspaceDeps: MatrixWorkspaceDeps = {
           store: peopleState,
-          approvals: deps.approvals ?? approvals,
+          approvals: deps.approvals ?? {
+            pending: (userId) => people?.pending(userId),
+            confirm: (userId, id) => requirePeople().confirm(userId, id),
+            decline: (userId, id) => requirePeople().decline(userId, id),
+          },
           links,
           linked: {
             list: async (userId): Promise<LinkedAccount[]> => {
@@ -697,21 +697,12 @@ export function createMatrixServerPackage(
             setUpKeys: async ({
               session,
               recoveryKey,
-            }): Promise<{ outcome: PersonKeysOutcome; device: KeysDevice }> => {
-              const { outcome, device } = await (
-                deps.setUpPersonKeys ?? setUpPersonKeys
-              )({ homeserverUrl: config.homeserverUrl, session, recoveryKey });
-              return {
-                outcome,
-                device: {
-                  stop: (): void => device.stop(),
-                  crossSign: async (deviceId): Promise<void> => {
-                    if (isPersonDevice(device))
-                      await device.crossSign(deviceId);
-                  },
-                },
-              };
-            },
+            }): Promise<{ outcome: KeysOutcome; device: KeysDevice }> =>
+              (deps.setUpBotKeys ?? setUpBotKeys)({
+                homeserverUrl: config.homeserverUrl,
+                session,
+                recoveryKey,
+              }),
             listDeviceIds: async (): Promise<string[]> =>
               (await botSession)?.listDeviceIds() ?? [],
             deleteDevice: async (deviceId): Promise<void> => {
@@ -749,8 +740,22 @@ export function createMatrixServerPackage(
           // their identity instead of to create a recovery key.
           const auth = runtime.auth();
           if (!auth) return;
+          const deviceProcess =
+            deps.devices ??
+            (config.devicesSocket
+              ? connectDevices(config.devicesSocket)
+              : undefined);
+          if (!deviceProcess) {
+            runtime.logger.warn(
+              "This start of the brain runs without people's Matrix devices; `brain start` runs them",
+            );
+            return;
+          }
           const fetchFn = deps.fetch ?? fetch;
-          const people = new PersonDevices({
+          const devices = new PersonDevices({
+            homeserverUrl: config.homeserverUrl,
+            process: deviceProcess,
+            now: Date.now,
             listPeople: async (): Promise<
               { userId: string; status: string }[]
             > =>
@@ -758,7 +763,15 @@ export function createMatrixServerPackage(
                 userId: person.userId,
                 status: person.status,
               })),
-            store: peopleState,
+            store: {
+              ...peopleState,
+              delete: async (userId): Promise<void> => {
+                await brainChats.delete(userId);
+                await peopleRows.delete(userId);
+              },
+              userIds: async (): Promise<string[]> =>
+                (await peopleRows.list()).map(({ key }) => key),
+            },
             signIn: (userId): Promise<PersonSession> =>
               signInAsPerson({
                 homeserverUrl: config.homeserverUrl,
@@ -767,49 +780,35 @@ export function createMatrixServerPackage(
                 deviceName: "your brain",
                 fetch: fetchFn,
               }),
-            setUpKeys: ({
-              session,
-              recoveryKey,
-            }): Promise<{
-              outcome: PersonKeysOutcome;
-              device: RunningDevice;
-            }> =>
-              (deps.setUpPersonKeys ?? setUpPersonKeys)({
-                homeserverUrl: config.homeserverUrl,
-                session,
-                recoveryKey,
-              }),
             logout: async (accessToken): Promise<void> => {
-              await fetchFn(
-                `${config.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/v3/logout`,
-                {
-                  method: "POST",
-                  headers: { authorization: `Bearer ${accessToken}` },
-                },
-              );
-            },
-            logger: runtime.logger,
-            onStarted: (userId, device, session): void => {
-              void cleanName(userId, session);
-              openChat(userId, session);
-              if (isPersonDevice(device)) {
-                watchVerificationRequests(device, (request) =>
-                  approvals.received(userId, request),
-                );
+              const response = await fetchFn(`${homeserverBase}/logout`, {
+                method: "POST",
+                headers: { authorization: `Bearer ${accessToken}` },
+              });
+              // 401: the session is gone already.
+              if (!response.ok && response.status !== 401) {
+                throw new Error(`Matrix logout failed: ${response.status}`);
               }
             },
+            logger: runtime.logger,
+            onStarted: (userId, session): void => {
+              void cleanName(userId, session);
+              openChat(userId, session);
+            },
           });
+          people = devices;
+          runtime.operationalHealth("matrix-devices", () => devices.health());
           const round = async (): Promise<void> => {
             try {
-              await people.ensureAll();
+              await devices.round();
             } catch (error) {
-              runtime.logger.warn("Could not list people for Matrix keys", {
+              runtime.logger.warn("Could not look after Matrix devices", {
                 error,
               });
             }
           };
           void round();
-          setInterval(() => void round(), PEOPLE_ROUND_MS).unref();
+          setInterval(() => void round(), DEVICES_ROUND_MS).unref();
         });
 
         return {
@@ -869,7 +868,3 @@ export function createMatrixServerPackage(
 export const matrixServerPackage: ServicePackageDefinition<
   typeof matrixServerConfigSchema
 > = createMatrixServerPackage();
-
-function isPersonDevice(device: RunningDevice): device is PersonDevice {
-  return "client" in device;
-}

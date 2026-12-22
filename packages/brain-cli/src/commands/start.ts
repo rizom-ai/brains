@@ -26,6 +26,7 @@ import {
   resolveGitBrokerEntrypointPath,
   supervisedGitBrokerSpec,
 } from "../lib/git-broker-spec";
+import { resolveMatrixDevicesSpec } from "../lib/matrix-devices-spec";
 import { withGitBrokerSidecar } from "../lib/git-broker-sidecar";
 import type { GitBrokerChildDependencies } from "../lib/git-broker-child";
 import { servesMcpOverStdio } from "../lib/stdio-protocol";
@@ -155,6 +156,12 @@ export async function start(
           resolveGitBrokerEntrypointPath(entrypointPath);
         return await superviseRuntimeChildren(cwd, entrypointPath, {
           stdioProtocol,
+          matrixDevices: resolveMatrixDevicesSpec(
+            cwd,
+            config,
+            entrypointPath,
+            process.env,
+          ),
           ...dependencies,
           ...(gitBroker
             ? {

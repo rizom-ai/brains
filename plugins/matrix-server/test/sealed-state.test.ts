@@ -26,6 +26,7 @@ function memoryStore<T>(): {
   rows: Map<string, T>;
   get(key: string): Promise<T | null>;
   set(key: string, value: T): Promise<void>;
+  setIfNotExists(key: string, value: T): Promise<boolean>;
 } {
   const rows = new Map<string, T>();
   return {
@@ -33,6 +34,11 @@ function memoryStore<T>(): {
     get: async (key): Promise<T | null> => rows.get(key) ?? null,
     set: async (key, value): Promise<void> => {
       rows.set(key, value);
+    },
+    setIfNotExists: async (key, value): Promise<boolean> => {
+      if (rows.has(key)) return false;
+      rows.set(key, value);
+      return true;
     },
   };
 }

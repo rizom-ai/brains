@@ -29,6 +29,7 @@ function jobKey(client: ChatClient, session: string): string | null {
 export async function taskThreads(
   client: Pick<ChatClient, "listSessions">,
   signal: AbortSignal,
+  onPartial?: () => void,
 ): Promise<ChatSession[]> {
   const seen = new Map<string, ChatSession>();
   for (let offset = 0; ; offset += 25) {
@@ -45,6 +46,7 @@ export async function taskThreads(
       },
     );
     signal.throwIfAborted();
+    if (omitted) onPartial?.();
     const before = seen.size;
     for (const thread of page) seen.set(thread.id, thread);
     if (page.length + omitted < 25 || before === seen.size)
@@ -73,6 +75,9 @@ export function taskPages(
   return pages;
 }
 
+export function trackedJobCount(client: ChatClient, session: string): number {
+  return load(jobKey(client, session)).length;
+}
 interface TaskCenterProps {
   client: ChatClient;
   visit: (session: string) => void;

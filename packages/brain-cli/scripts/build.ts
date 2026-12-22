@@ -393,6 +393,12 @@ const brokerBuild = bundle({
   writeFileSync(outFile, `#!/usr/bin/env bun\n${stripped}`);
 });
 
+const matrixDevicesBuild = bundle({
+  name: "matrix-devices",
+  source: join(import.meta.dir, "..", "src", "matrix-devices-entrypoint.ts"),
+  sourcemap: "none",
+});
+
 const cliBuild = bundle({
   name: "brain",
   source: join(import.meta.dir, "entrypoint.ts"),
@@ -417,6 +423,7 @@ const libraryBuild = bundleLibraries();
 // Declarations only need source files; run them concurrently with bundling.
 await Promise.all([
   brokerBuild,
+  matrixDevicesBuild,
   cliBuild,
   libraryBuild,
   emitLibraryDeclarations(),
@@ -516,6 +523,7 @@ function reportSize(name: string): void {
 
 reportSize("brain");
 reportSize("git-broker");
+reportSize("matrix-devices");
 for (const entry of libraryEntries) {
   reportSize(entry.name);
 }

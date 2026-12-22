@@ -92,6 +92,13 @@
       "range": ""
     },
     {
+      "label": "Pin the Matrix crypto library: people's devices keep their keys through it, and each upgrade runs the crash sweep of plugins/matrix-server first",
+      "packages": ["@brains/matrix-server", "@rizom/brain"],
+      "dependencies": ["@matrix-org/matrix-sdk-crypto-wasm"],
+      "dependencyTypes": ["prod"],
+      "range": ""
+    },
+    {
       "label": "Use caret ranges for all dependencies",
       "dependencies": ["**"],
       "dependencyTypes": ["dev", "prod", "peer"],
