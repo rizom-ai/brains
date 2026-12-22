@@ -66,7 +66,7 @@ function sources(
   };
 }
 
-describe("a visitor's answer's sources", () => {
+describe("related reading for a visitor", () => {
   it("are the pieces of work the site cites closest to the answer", async () => {
     // The note, social post and topic are close too, but are not pieces the
     // site offers as sources.
@@ -99,30 +99,53 @@ describe("a visitor's answer's sources", () => {
     });
   });
 
-  it("links a directory match to its published profile, not its RPC endpoint or a peer byline", async () => {
+  it("does not let a high-scoring directory profile crowd out an essay", async () => {
     const profile = result("agent", "docs.example", 0.8, {
       name: "Docs",
       slug: "docs-example",
       url: "https://docs.example/a2a",
     });
     const request = { answer: "Read the documentation." };
-    const [source] = await sources([profile]).find(request);
-    expect(source).toEqual({
-      id: "agent:docs.example",
-      title: "Docs",
-      source: "agent",
-      entityType: "agent",
-      entityId: "docs.example",
-      url: "https://yeehaa.io/agents/docs-example",
+    expect(await sources([profile]).find(request)).toEqual([]);
+    const matches = await sources([
+      profile,
+      result("post", "example", 0.71),
+    ]).find(request);
+    expect(matches.map((item) => item.id)).toEqual(["post:example"]);
+  });
+
+  it("links only explicitly mapped, public sections and ignores metadata URLs", async () => {
+    const find = createGuestAnswerSources({
+      entityService: {
+        search: async () => [
+          result("site-content", "layout:copy", 0.99, {
+            url: "https://other.test/",
+          }),
+          result("site-content", "foundation:why", 0.98, { status: "draft" }),
+          result("site-content", "foundation:why", 0.72, {
+            url: "https://other.test/",
+          }),
+        ],
+      },
+      siteBaseUrl: "example.test",
+      isCitable: () => true,
+      urlFor: () => {
+        throw new Error("no generated section pages");
+      },
+      citationPages: () => ({
+        "foundation:why": { title: "Why a foundation", path: "/#why" },
+      }),
     });
-    const [unlinked] = await sources([profile], {}).find(request);
-    expect(unlinked).toEqual({
-      id: "agent:docs.example",
-      title: "Docs",
-      source: "agent",
-      entityType: "agent",
-      entityId: "docs.example",
-    });
+    expect(await find({ answer: "A commons." })).toEqual([
+      {
+        id: "site-content:foundation:why",
+        source: "site-content",
+        entityType: "site-content",
+        entityId: "foundation:why",
+        title: "Why a foundation",
+        url: "https://example.test/#why",
+      },
+    ]);
   });
 
   it("carry the title an entry gives its page, as a book section's siglum", async () => {
@@ -158,16 +181,9 @@ describe("a visitor's answer's sources", () => {
     }
   });
 
-  it("leave out an address when the site has none", async () => {
+  it("does not recommend unlinked records", async () => {
     const { find } = sources(found, {});
-    const [first] = await find({ answer: "Storage is not memory." });
-    expect(first).toEqual({
-      id: "post:hiding",
-      title: "Hiding in Plain Sight",
-      source: "post",
-      entityType: "post",
-      entityId: "hiding",
-    });
+    expect(await find({ answer: "Storage is not memory." })).toEqual([]);
   });
 
   it("stay close to the closest one, so a loose match does not light up", async () => {

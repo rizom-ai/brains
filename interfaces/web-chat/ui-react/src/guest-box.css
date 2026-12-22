@@ -389,6 +389,17 @@
   color: var(--ask-muted);
   cursor: pointer;
 }
+:where([data-ask-styled] .brain-box-reading) {
+  padding-top: 0;
+}
+:where([data-ask-styled] .brain-box-reading > summary) {
+  padding-block: 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+:where([data-ask-styled] .brain-box-reading .brain-box-sources) {
+  margin-top: 0;
+}
 :where([data-ask-styled] .web-chat-sources-kicker) {
   font-family: var(--ask-label);
   font-size: 10px;
