@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1150
+
+### Patch Changes
+
+- [#1817](https://github.com/rizom-ai/brains/pull/1817) [`96b2c38`](https://github.com/rizom-ai/brains/commit/96b2c38a9a207faa5116098a7cbd93fcc608dfcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep entity types available while the brain stops so directory sync can write pending Markdown files, including newly installed guides, before shutdown finishes. Stop polling unfinished startup imports before closing the database, without reporting them as failed.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1150
+  - @brains/content-formatters@0.2.0-alpha.1150
+  - @brains/contracts@0.2.0-alpha.1150
+  - @brains/site-composition@0.2.0-alpha.1150
+  - @brains/utils@0.2.0-alpha.1150
+  - @brains/ai-service@0.2.0-alpha.1150
+  - @brains/content-service@0.2.0-alpha.1150
+  - @brains/conversation-service@0.2.0-alpha.1150
+  - @brains/entity-service@0.2.0-alpha.1150
+  - @brains/identity-service@0.2.0-alpha.1150
+  - @brains/job-queue@0.2.0-alpha.1150
+  - @brains/mcp-service@0.2.0-alpha.1150
+  - @brains/messaging-service@0.2.0-alpha.1150
+  - @brains/recurring-checks@0.2.0-alpha.1150
+  - @brains/runtime-state@0.2.0-alpha.1150
+  - @brains/templates@0.2.0-alpha.1150
+
 ## 0.2.0-alpha.1149
 
 ### Patch Changes

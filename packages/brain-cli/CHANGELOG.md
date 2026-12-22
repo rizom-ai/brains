@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1150
+
+### Patch Changes
+
+- [#1817](https://github.com/rizom-ai/brains/pull/1817) [`96b2c38`](https://github.com/rizom-ai/brains/commit/96b2c38a9a207faa5116098a7cbd93fcc608dfcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brains with playbooks now include an Inbox review, an opportunity review and a board review when the corresponding capabilities are installed. Start one in admin chat to decide what deserves attention, what can wait and what to do next. Reviews don't run on a schedule or replace guides you've already written.
+
+- [#1817](https://github.com/rizom-ai/brains/pull/1817) [`96b2c38`](https://github.com/rizom-ai/brains/commit/96b2c38a9a207faa5116098a7cbd93fcc608dfcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep entity types available while the brain stops so directory sync can write pending Markdown files, including newly installed guides, before shutdown finishes. Stop polling unfinished startup imports before closing the database, without reporting them as failed.
+
 ## 0.2.0-alpha.1149
 
 ### Patch Changes

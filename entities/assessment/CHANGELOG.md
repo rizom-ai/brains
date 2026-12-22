@@ -1,5 +1,14 @@
 # @brains/assessment
 
+## 0.2.0-alpha.1150
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1150
+  - @brains/content-formatters@0.2.0-alpha.1150
+  - @brains/utils@0.2.0-alpha.1150
+
 ## 0.2.0-alpha.1149
 
 ### Patch Changes
