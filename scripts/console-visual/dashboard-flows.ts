@@ -186,6 +186,34 @@ async function verifyExplorer(
         true,
     ),
   );
+  await evaluatePage(page, () => {
+    const example =
+      document.querySelector<HTMLTextAreaElement>("#skills textarea");
+    if (!example) throw new Error("Missing skill example");
+    example.value = "How would this work for our team?";
+    example.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await clickSelector(page, "#skills [data-use-example]");
+  await waitForPage("editable, unsent question", () =>
+    evaluatePage(
+      page,
+      () =>
+        document.querySelector<HTMLTextAreaElement>("dialog[open] textarea")
+          ?.value === "How would this work for our team?" &&
+        location.hash === "#skills",
+    ),
+  );
+  await clickSelector(page, "dialog [data-close-draft]");
+  await waitForPage("return to skill without losing edits", () =>
+    evaluatePage(
+      page,
+      () =>
+        !history.state?.readingDraft &&
+        !document.querySelector("dialog[open]") &&
+        document.querySelector<HTMLTextAreaElement>("#skills-0 textarea")
+          ?.value === "How would this work for our team?",
+    ),
+  );
   await clickSelector(page, "#skills .brain-back");
   await waitForPage("return to profile", () =>
     evaluatePage(
