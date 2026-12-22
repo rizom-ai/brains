@@ -81,14 +81,16 @@ const counts = (measures: Measures, id: string): [number, number, number] => {
 describe("counting what the browser does", () => {
   it("counts a save from the fixed list, by UTC day, and answers with nothing", async () => {
     const s = setup();
-    const response = await s.use.record(event({ kind: "download" }), PEER);
+    const response = await s.use.record(event({ kind: "download" }), {
+      remoteAddress: PEER,
+    });
     expect(response.status).toBe(204);
     expect(response.headers.get("set-cookie")).toBeNull();
     expect(response.headers.get("cache-control")).toBe("no-store");
-    await s.use.record(event({ kind: "pdf-print" }), PEER);
-    await s.use.record(event({ kind: "pdf-phone" }), PEER);
+    await s.use.record(event({ kind: "pdf-print" }), { remoteAddress: PEER });
+    await s.use.record(event({ kind: "pdf-phone" }), { remoteAddress: PEER });
     s.clock.now = NOON + DAY;
-    await s.use.record(event({ kind: "download" }), PEER);
+    await s.use.record(event({ kind: "download" }), { remoteAddress: PEER });
     const { measures } = await loadUse(sources(s.state), NOON + DAY);
     expect(counts(measures, "download")).toEqual([2, 2, 2]);
     expect(counts(measures, "pdf-print")).toEqual([1, 1, 1]);
@@ -98,15 +100,18 @@ describe("counting what the browser does", () => {
 
   it("refuses a kind off the list, and any other site's page", async () => {
     const s = setup();
-    expect((await s.use.record(event({ kind: "secret" }), PEER)).status).toBe(
-      400,
-    );
-    expect((await s.use.record(event("not json"), PEER)).status).toBe(400);
+    expect(
+      (await s.use.record(event({ kind: "secret" }), { remoteAddress: PEER }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await s.use.record(event("not json"), { remoteAddress: PEER })).status,
+    ).toBe(400);
     expect(
       (
         await s.use.record(
           event({ kind: "download" }, { origin: "https://elsewhere.test" }),
-          PEER,
+          { remoteAddress: PEER },
         )
       ).status,
     ).toBe(403);
@@ -116,11 +121,16 @@ describe("counting what the browser does", () => {
 
   it("refuses a server-side kind from the browser", async () => {
     const s = setup();
-    expect((await s.use.record(event({ kind: "made" }), PEER)).status).toBe(
-      400,
-    );
     expect(
-      (await s.use.record(event({ kind: "signin-link" }), PEER)).status,
+      (await s.use.record(event({ kind: "made" }), { remoteAddress: PEER }))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await s.use.record(event({ kind: "signin-link" }), {
+          remoteAddress: PEER,
+        })
+      ).status,
     ).toBe(400);
   });
 
@@ -131,17 +141,23 @@ describe("counting what the browser does", () => {
     }).reduce<Promise<number[]>>(
       async (statuses) => [
         ...(await statuses),
-        (await s.use.record(event({ kind: "video" }), PEER)).status,
+        (await s.use.record(event({ kind: "video" }), { remoteAddress: PEER }))
+          .status,
       ],
       Promise.resolve([]),
     );
     expect(sent.every((status) => status === 204)).toBe(true);
-    expect((await s.use.record(event({ kind: "video" }), PEER)).status).toBe(
-      429,
-    );
+    expect(
+      (await s.use.record(event({ kind: "video" }), { remoteAddress: PEER }))
+        .status,
+    ).toBe(429);
     // Another network has its own hour.
     expect(
-      (await s.use.record(event({ kind: "video" }), "198.51.100.4")).status,
+      (
+        await s.use.record(event({ kind: "video" }), {
+          remoteAddress: "198.51.100.4",
+        })
+      ).status,
     ).toBe(204);
   });
 
@@ -153,14 +169,19 @@ describe("counting what the browser does", () => {
       { visitor: "abc" },
     ]) {
       expect(
-        (await s.use.record(event({ kind: "first-change", ...extra }), PEER))
-          .status,
+        (
+          await s.use.record(event({ kind: "first-change", ...extra }), {
+            remoteAddress: PEER,
+          })
+        ).status,
       ).toBe(400);
     }
-    await s.use.record(event({ kind: "editor-open" }), PEER);
-    await s.use.record(event({ kind: "first-change" }), PEER);
+    await s.use.record(event({ kind: "editor-open" }), { remoteAddress: PEER });
+    await s.use.record(event({ kind: "first-change" }), {
+      remoteAddress: PEER,
+    });
     s.clock.now = Date.parse("2026-12-11T00:00:00Z");
-    await s.use.record(event({ kind: "editor-open" }), PEER);
+    await s.use.record(event({ kind: "editor-open" }), { remoteAddress: PEER });
     await s.use.made(PASTED);
     await s.use.made(PASTED);
     const { measures, milestonesSince } = await loadUse(
@@ -180,7 +201,7 @@ describe("counting what the browser does", () => {
   it("counts public talks by title but only aggregates shared links sent by older pages", async () => {
     const s = setup();
     const play = (path: string): Promise<Response> =>
-      s.use.record(event({ kind: "played", path }), PEER);
+      s.use.record(event({ kind: "played", path }), { remoteAddress: PEER });
     await play(`/paperstage/${KEY}`);
     await play(`/paperstage/${KEY}`);
     await play("/paperstages/a-talk");
@@ -205,10 +226,9 @@ describe("counting what the browser does", () => {
     );
     for (const [i, id] of ids.entries())
       for (const _ of Array.from({ length: i + 1 }))
-        await many.record(
-          event({ kind: "played", path: `/${id}` }),
-          `198.51.${i}.1`,
-        );
+        await many.record(event({ kind: "played", path: `/${id}` }), {
+          remoteAddress: `198.51.${i}.1`,
+        });
     const { played } = await loadUse(
       sources(s.state, {
         titleOf: async (id) => (id === "talk-11" ? undefined : `Talk ${id}`),
@@ -306,7 +326,7 @@ describe("counting what the brain does", () => {
         headers: { origin: ORIGIN, "content-type": "application/json" },
         body: JSON.stringify({ email: "one@example.com" }),
       }),
-      PEER,
+      { remoteAddress: PEER },
     );
     const shown = await loadUse(
       sources(s.state, {

@@ -168,7 +168,7 @@ describe("drawing a talk's pictures in another family", () => {
     const { redrawing, queued } = setup({ person: "p1" });
     const response = await redrawing.start(
       ask({ ids: ["pit-bin"], family: "cut-paper", stage: "theatre" }),
-      "203.0.113.9",
+      { remoteAddress: "203.0.113.9" },
     );
     expect(response.status).toBe(202);
     expect(queued).toMatchObject([
@@ -178,7 +178,7 @@ describe("drawing a talk's pictures in another family", () => {
       (
         await redrawing.start(
           ask({ ids: ["pit-bin"], family: "cut-paper", stage: "Not A Stage" }),
-          "203.0.113.9",
+          { remoteAddress: "203.0.113.9" },
         )
       ).status,
     ).toBe(400);
@@ -188,7 +188,7 @@ describe("drawing a talk's pictures in another family", () => {
     const { redrawing, queued } = setup();
     const response = await redrawing.start(
       ask({ ids: ["org-tree"], family: "print" }),
-      "203.0.113.9",
+      { remoteAddress: "203.0.113.9" },
     );
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ error: "email-needed" });
@@ -206,7 +206,7 @@ describe("drawing a talk's pictures in another family", () => {
         ids: ["org-tree", DRAWN, "pit-bin", "private-photo"],
         family: "print",
       }),
-      "203.0.113.9",
+      { remoteAddress: "203.0.113.9" },
     );
 
     expect(response.status).toBe(202);
@@ -233,9 +233,11 @@ describe("drawing a talk's pictures in another family", () => {
   it("does not queue a drawing already on its way", async () => {
     const { redrawing, queued } = setup({ person: "p1" });
     const body = { ids: [DRAWN], family: "flat" };
-    await redrawing.start(ask(body), "203.0.113.9");
+    await redrawing.start(ask(body), { remoteAddress: "203.0.113.9" });
     const again = startedSchema.parse(
-      await (await redrawing.start(ask(body), "203.0.113.9")).json(),
+      await (
+        await redrawing.start(ask(body), { remoteAddress: "203.0.113.9" })
+      ).json(),
     );
     expect(again.drawings).toEqual([
       { from: DRAWN, id: `${DRAWN}--flat`, status: "drawing" },
@@ -249,7 +251,7 @@ describe("drawing a talk's pictures in another family", () => {
       await (
         await redrawing.start(
           ask({ ids: [DRAWN, "org-tree"], family: "flat" }),
-          "203.0.113.9",
+          { remoteAddress: "203.0.113.9" },
         )
       ).json(),
     );
@@ -265,10 +267,9 @@ describe("drawing a talk's pictures in another family", () => {
     });
     const started = startedSchema.parse(
       await (
-        await redrawing.start(
-          ask({ ids: [DRAWN], family: "flat" }),
-          "203.0.113.9",
-        )
+        await redrawing.start(ask({ ids: [DRAWN], family: "flat" }), {
+          remoteAddress: "203.0.113.9",
+        })
       ).json(),
     );
     expect(queued).toEqual([]);
@@ -280,15 +281,17 @@ describe("drawing a talk's pictures in another family", () => {
     const { redrawing } = setup({ person: "p1" });
     expect(
       (
-        await redrawing.start(
-          ask({ ids: [DRAWN], family: "one-ink" }),
-          "203.0.113.9",
-        )
+        await redrawing.start(ask({ ids: [DRAWN], family: "one-ink" }), {
+          remoteAddress: "203.0.113.9",
+        })
       ).status,
     ).toBe(400);
     expect(
-      (await redrawing.start(ask({ ids: [], family: "print" }), "203.0.113.9"))
-        .status,
+      (
+        await redrawing.start(ask({ ids: [], family: "print" }), {
+          remoteAddress: "203.0.113.9",
+        })
+      ).status,
     ).toBe(400);
   });
 });
@@ -296,7 +299,9 @@ describe("drawing a talk's pictures in another family", () => {
 describe("a redraw's progress and file", () => {
   it("reports waiting, then drawn with the drawing's own URL, and serves a flat one as SVG", async () => {
     const { redrawing, drawing, records } = setup({ person: "p1" });
-    await redrawing.start(ask({ ids: [DRAWN], family: "flat" }), "203.0.113.9");
+    await redrawing.start(ask({ ids: [DRAWN], family: "flat" }), {
+      remoteAddress: "203.0.113.9",
+    });
     const id = `${DRAWN}--flat`;
     const poll = (): Promise<Response> =>
       drawing.progress(new Request(`${ORIGIN}/paperstage/draw/${id}`));

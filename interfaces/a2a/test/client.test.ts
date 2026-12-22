@@ -1216,6 +1216,59 @@ describe("A2A Client", () => {
       expect(result).toHaveProperty("data.response", "slow ok");
     });
 
+    for (const target of [
+      "http://127.0.0.1:8080/internal",
+      "https://other.example/a2a",
+    ]) {
+      it(`follows no redirect from the peer's endpoint, here to ${target}`, async () => {
+        const contacted: string[] = [];
+        const stream = createStreamFetch([
+          { state: "completed", final: true, text: "From elsewhere" },
+        ]);
+        // As fetch does: "follow" (the default) fetches the location,
+        // "manual" hands back the redirect, "error" refuses it.
+        const fetchFn = async (
+          url: string | URL | Request,
+          init?: RequestInit,
+        ): Promise<Response> => {
+          contacted.push(String(url));
+          if (!init?.method || init.method === "GET") return stream(url, init);
+          if (String(url) !== "https://remote.example.com/a2a") {
+            return stream(url, init);
+          }
+          const redirect = new Response(null, {
+            status: 307,
+            headers: { location: target },
+          });
+          if (init.redirect === "manual") return redirect;
+          if (init.redirect === "error") throw new TypeError("redirect");
+          return fetchFn(target, init);
+        };
+
+        const tool = createAgentCallTool({
+          resolveHostname: resolvePublicHost,
+          fetch: fetchFn,
+          entityService: createSavedAgentEntityService(),
+          isContactApproved: async () => true,
+        });
+        const result = await tool.handler(
+          { agent: "remote.example.com", message: "hello" },
+          testToolContext,
+        );
+
+        expect(contacted).not.toContain(target);
+        // Refused as the peer's answer: the signed request is not sent again.
+        expect(
+          contacted.filter((url) => url === "https://remote.example.com/a2a"),
+        ).toHaveLength(1);
+        expect(result).toHaveProperty("success", false);
+        expect(result).toHaveProperty(
+          "error",
+          "Remote agent returned HTTP 307",
+        );
+      });
+    }
+
     it("should not retry client HTTP errors", async () => {
       let postAttempts = 0;
       const fetchFn = async (

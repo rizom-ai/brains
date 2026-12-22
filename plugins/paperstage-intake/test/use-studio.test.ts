@@ -119,7 +119,7 @@ describe("Paperstage use in Studio", () => {
 
   it("shows each count as it stands, for all time, a week and a month", async () => {
     const { use, view } = await studio();
-    await use.record(event("download"), "203.0.113.9");
+    await use.record(event("download"), { remoteAddress: "203.0.113.9" });
     await use.count("signin-code");
     const shown = await view();
     const table = shown.blocks.find((block) => block.id === "paperstage-use");
@@ -146,7 +146,7 @@ describe("Paperstage use in Studio", () => {
       "step-changed",
       "link-copied",
     ])
-      await use.record(event(kind), "203.0.113.9");
+      await use.record(event(kind), { remoteAddress: "203.0.113.9" });
     const show = async (period: string): Promise<string> =>
       JSON.stringify(
         await workspace.dataProvider(

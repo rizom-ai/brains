@@ -42,7 +42,7 @@ export async function seedPaperstageCounts(
         },
         body: JSON.stringify({ email: `member${i}@example.com` }),
       }),
-      `198.51.${i}.7`,
+      { remoteAddress: `198.51.${i}.7` },
     );
   }
 }

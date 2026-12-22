@@ -101,7 +101,6 @@ export function pastePageRoute(
     handler: async (request, transport): Promise<Response> => {
       const url = new URL(request.url);
       const segment = url.pathname.slice(PASTE_PAGE_PATH.length + 1);
-      const peer = transport?.remoteAddress;
       // The editor moved to the top level; links to its old address follow it.
       if (segment === "new")
         return new Response(null, {
@@ -128,9 +127,9 @@ export function pastePageRoute(
       if (access && segment === "draw/access") return access.status(request);
       if (waitlist && segment === "waitlist") return waitlist.notice();
       if (access && segment === "draw/verify")
-        return access.verify(request, "draw", peer);
+        return access.verify(request, "draw", transport);
       if (access && segment === "signin/verify")
-        return access.verify(request, "sign-in", peer);
+        return access.verify(request, "sign-in", transport);
       if (editing && segment === "mine")
         return new Response(
           minePage({

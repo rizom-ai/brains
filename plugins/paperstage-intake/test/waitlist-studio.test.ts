@@ -88,7 +88,7 @@ async function studio(
         },
         body: JSON.stringify({ email }),
       }),
-      `198.51.${i}.7`,
+      { remoteAddress: `198.51.${i}.7` },
     );
   const workspace = workspaces.find(
     (registered) => registered.id === "paperstage-waitlist:paid-waitlist",

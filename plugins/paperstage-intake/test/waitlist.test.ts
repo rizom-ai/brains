@@ -57,7 +57,9 @@ async function joined(
   email: string,
   peer = PEER,
 ): Promise<{ status: number; body: unknown }> {
-  const response = await s.waitlist.join(join({ email }), peer);
+  const response = await s.waitlist.join(join({ email }), {
+    remoteAddress: peer,
+  });
   expect(response.headers.get("cache-control")).toBe("no-store");
   return { status: response.status, body: await response.json() };
 }
@@ -124,11 +126,11 @@ describe("the paid waitlist", () => {
       status: 400,
       body: { error: "invalid-email" },
     });
-    const bad = await s.waitlist.join(join({}), PEER);
+    const bad = await s.waitlist.join(join({}), { remoteAddress: PEER });
     expect(bad.status).toBe(400);
     const elsewhere = await s.waitlist.join(
       join({ email: "reader@example.com" }, { origin: "https://evil.test" }),
-      PEER,
+      { remoteAddress: PEER },
     );
     expect(elsewhere.status).toBe(403);
     expect(await s.waitlist.count()).toMatchObject({ waiting: 0 });
