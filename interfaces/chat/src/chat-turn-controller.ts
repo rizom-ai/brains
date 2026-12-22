@@ -52,6 +52,7 @@ import {
   isAllowedChannel,
   isKnownBot,
   isMentionOf,
+  nativeChannelId,
   shouldHandleChatAction,
   shouldRouteChatMessage,
 } from "./discord-routing";
@@ -62,6 +63,7 @@ import {
   type Place,
   type PlacedThread,
 } from "./place-level";
+import { matrixClientOf } from "./matrix-client";
 import type { PromptActionStore } from "./prompt-action-store";
 import { handleSpaceNoticeAction } from "./space-notice";
 import type { ChannelNames } from "./channel-names";
@@ -150,6 +152,14 @@ export class ChatTurnController {
 
   registerHandlers(app: ChatSdkApp): void {
     app.onDirectMessage(async (thread, message, _channel, context) => {
+      const policy = this.getPlatformConfig(thread);
+      // A private Matrix chat can gain members and stay the same room.
+      if (
+        this.getPlatform(thread) === "matrix" &&
+        policy?.requireMention &&
+        batchToAnswer(thread, message, context, policy)
+      )
+        await this.deps.subscriptionRouter.rememberDirect(thread);
       await this.handleRoutedMessage(thread, message, context);
     });
 
@@ -170,11 +180,7 @@ export class ChatTurnController {
           thread,
           batch.message,
         );
-      } else if (
-        (platform === "slack" || platform === "matrix") &&
-        batch &&
-        !thread.isDM
-      ) {
+      } else if (platform === "slack" && batch && !thread.isDM) {
         await this.deps.subscriptionRouter.subscribeThread(thread);
       }
       await this.handleRoutedMessage(thread, message, context);
@@ -494,7 +500,25 @@ export class ChatTurnController {
     } finally {
       endTurn();
       this.deps.host.endProcessingInput();
+      await this.stopTyping(input.thread);
     }
+  }
+
+  /** Matrix keeps showing it for a while after the answer; others do not. */
+  private async stopTyping(thread: ChatThread): Promise<void> {
+    if (!this.getPlatformConfig(thread)?.showTypingIndicator) return;
+    const roomId = nativeChannelId(thread.id);
+    const client =
+      this.getPlatform(thread) === "matrix"
+        ? matrixClientOf(thread.adapter)
+        : undefined;
+    if (!client || !roomId) return;
+    await client.sendTyping(roomId, false, 0).catch((error: unknown) =>
+      this.deps.logger.debug("Typing indicator could not be stopped", {
+        error,
+        channelId: thread.id,
+      }),
+    );
   }
 
   private async postTurnError(

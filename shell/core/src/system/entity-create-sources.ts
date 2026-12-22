@@ -28,6 +28,7 @@ import {
   guardError,
   guardRefusal,
   isUploadRefInConversation,
+  notFoundHere,
   type Guarded,
 } from "./tool-helpers";
 import type {
@@ -99,7 +100,7 @@ async function resolveEntitySource(
       label: "Source entity",
     },
   );
-  if (!result.ok) return guardError(result.error);
+  if (!result.ok) return guardError(notFoundHere(result.error, toolContext));
   const { entity } = result;
   // A type read as its body hands back text alone, whatever it opens with.
   const content =

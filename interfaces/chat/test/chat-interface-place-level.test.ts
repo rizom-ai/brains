@@ -15,6 +15,7 @@ import {
   setupChatInterfaceTest,
   type MockAuthPrincipal,
   type MockMessage,
+  type MockSentMessage,
   type MockThread,
 } from "./harness/chat-interface-harness";
 import { ROOM, matrixRoom } from "./harness/matrix-room";
@@ -250,6 +251,101 @@ describe("ChatInterface keeps to the place's level", () => {
       "approval-1",
       expected,
     );
+  });
+
+  describe("an approval nothing came of", () => {
+    /** An approval asked for in the thread, its card, and ways to answer. */
+    async function asked(): Promise<{
+      thread: MockThread;
+      card: MockSentMessage;
+      press: (actionId: string) => Promise<void>;
+    }> {
+      link({ "user-789": "admin" });
+      await suite.harness.installPlugin(createPlugin({ teamChannels: [] }));
+      const thread = createThread();
+      const card = createSentMessage("approval-card");
+      thread.post.mockImplementation(async () => card);
+      suite.agentService.chat.mockResolvedValueOnce({
+        text: "Confirmation required.",
+        usage,
+        pendingConfirmations: [
+          {
+            id: "approval-1",
+            toolName: "system_delete",
+            summary: 'Delete "Lantern budget"?',
+            args: {},
+          },
+        ],
+      });
+      await mention(thread);
+      thread.post.mockClear();
+      const answer = MockChatSdk.instances[0]?.handlers.actions[0];
+      if (!answer) throw new Error("No approval handler");
+      return {
+        thread,
+        card,
+        press: (actionId) =>
+          answer.handler({
+            actionId,
+            value: "approval-1",
+            messageId: "m-1",
+            threadId: thread.id,
+            raw: {},
+            adapter: { name: "discord" },
+            thread,
+            user: createMessage().author,
+            openModal: async () => undefined,
+          }),
+      };
+    }
+
+    const expired =
+      "That approval has expired. Please request the action again.";
+
+    for (const [way, confirmed] of [
+      ["text", true],
+      ["text", false],
+      ["button", true],
+      ["button", false],
+    ] as const) {
+      it(`says once that it expired, without what it was, for a ${confirmed ? "yes" : "no"} by ${way}`, async () => {
+        const { thread, card, press } = await asked();
+        suite.agentService.confirmPendingAction.mockResolvedValueOnce({
+          text: expired,
+          approvalState: "expired",
+          usage,
+        });
+
+        await (way === "text"
+          ? mention(thread, createMessage({ text: confirmed ? "yes" : "no" }))
+          : press(confirmed ? "approval.confirm" : "approval.cancel"));
+
+        expect(thread.post.mock.calls).toEqual([[expired]]);
+        expect(card.edit).toHaveBeenCalledTimes(1);
+        const shown = JSON.stringify(card.edit.mock.calls);
+        expect(shown).toContain("Approval expired");
+        expect(shown).not.toContain("Lantern");
+        expect(shown).not.toMatch(/confirmed|declined/i);
+      });
+    }
+
+    it("stays open when someone who may not answer it tries", async () => {
+      const { thread, card, press } = await asked();
+      suite.agentService.confirmPendingAction.mockResolvedValueOnce({
+        text: "You are not authorized to confirm this pending action.",
+        approvalState: "waiting",
+        usage,
+      });
+
+      await press("approval.confirm");
+      expect(thread.post.mock.calls).toEqual([
+        ["You are not authorized to confirm this pending action."],
+      ]);
+      expect(card.edit).not.toHaveBeenCalled();
+
+      await press("approval.confirm");
+      expect(suite.agentService.confirmPendingAction).toHaveBeenCalledTimes(2);
+    });
   });
 
   const secretImage = {

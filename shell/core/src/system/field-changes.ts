@@ -1,5 +1,8 @@
 import { toStrictModelSchema } from "@brains/ai-service";
-import type { IEntityRegistry } from "@brains/entity-service";
+import {
+  canonicalContentVisibilitySchema,
+  type IEntityRegistry,
+} from "@brains/entity-service";
 import type { Tool } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
 import { isPlainRecord } from "@brains/utils/predicates";
@@ -98,6 +101,7 @@ export function fieldChangeListSchema(
     const settable = fieldsOn(registry, type, options.on);
     for (const [name, field] of Object.entries(settable?.shape ?? {})) {
       if (options.omit?.includes(name)) continue;
+      if (options.on === "update" && name === "visibility") continue;
       const value = valueOf(field);
       const json = value && jsonOf(value);
       if (!value || !json || !strictValue(json)) continue;
@@ -135,6 +139,16 @@ export function fieldChangeListSchema(
       value: options.on === "update" ? value.nullable() : value,
     });
   });
+  // Every entity has a visibility, though no frontmatter schema lists it.
+  if (options.on === "update")
+    changes.push(
+      z.strictObject({
+        name: z.literal("visibility"),
+        value: canonicalContentVisibilitySchema.describe(
+          "Who may see the entity, of every type: public for everyone, shared for the team, restricted for admins only.",
+        ),
+      }),
+    );
   const [first, ...rest] = changes;
   return z.array(
     first ? (rest.length > 0 ? z.union([first, ...rest]) : first) : z.never(),
@@ -293,7 +307,7 @@ export function updateModelInput(
               on: "update",
               ...(neverWrites && { neverWrites }),
             }).describe(
-              "Change frontmatter or metadata fields, one { name, value } per field changed. Use this for status, title, coverImageId, ogImageId, and metadata changes such as approving an agent. To set an existing image as an entity cover, change coverImageId to that image id. To remove a field, such as a cover image, give it the value null, not an empty string. Do not use fields for anchor-profile; anchor-profile updates require the document operation.",
+              "Change frontmatter or metadata fields, one { name, value } per field changed. Use this for status, title, visibility, coverImageId, ogImageId, and metadata changes such as approving an agent. Who may see an entity, as in 'make it visible to the team', is visibility, not status. To set an existing image as an entity cover, change coverImageId to that image id. To remove a field, such as a cover image, give it the value null, not an empty string. Do not use fields for anchor-profile; anchor-profile updates require the document operation.",
             ),
           }),
           z.strictObject({ content: required(content) }),

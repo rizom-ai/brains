@@ -7,7 +7,10 @@ import { OwnerDiscordAdapter } from "./owner-discord-adapter";
 import { createSlackAdapter } from "@chat-adapter/slack";
 import { OwnerSlackAdapter, privateChatLogger } from "./owner-slack-adapter";
 import type { OwnerSlack } from "./owner-chat";
-import { createMatrixAdapter } from "@beeper/chat-adapter-matrix";
+import {
+  createMatrixAdapter,
+  type MatrixAdapter,
+} from "@beeper/chat-adapter-matrix";
 import { createMemoryState } from "@chat-adapter/state-memory";
 import { createChatSubscriptionStateAdapter } from "./subscription-state";
 import type {
@@ -24,6 +27,9 @@ import type {
 import type { BuiltChatApp } from "./chat-sdk-app";
 import type { ChatFetch } from "./chat-input-builder";
 import type { MatrixInvite } from "./matrix-invites";
+import { matrixClientOf, type MatrixRoomClient } from "./matrix-client";
+import { limitRoomHistory } from "./matrix-history";
+import { isChatOfTwo } from "./matrix-room";
 import { createWaitingMessageActions } from "./waiting-message-actions";
 import {
   WaitingMessages,
@@ -45,6 +51,8 @@ export interface MatrixCredentials {
   recoveryKey?: string | undefined;
   /** The bot's client, once the chat runs; set when the adapter is built. */
   client?: (() => EncryptingMatrixClient | undefined) | undefined;
+  /** The same client, for what the brain asks of its rooms. */
+  rooms?: (() => MatrixRoomClient | undefined) | undefined;
 }
 
 interface CreateChatSdkAppOptions {
@@ -142,7 +150,7 @@ export function createChatSdkApp(
   // The Matrix adapter syncs from initialize() onward, reconnecting on its
   // own, so it needs no listener loop. It logs in with the bot's password
   // once and keeps the session in the chat state, which persists its keys.
-  const createdMatrixAdapter = matrix
+  const createdMatrixAdapter: MatrixAdapter | undefined = matrix
     ? createMatrixAdapter({
         baseURL: matrix.baseUrl,
         ...(privateLogger ? { logger: privateLogger } : {}),
@@ -181,7 +189,15 @@ export function createChatSdkApp(
             options.acceptMatrixInvite ??
             ((invite): Promise<boolean> =>
               Promise.resolve(invite.isDirect && matrix.allowDMs)),
+          // At once, before the person writes their first question there.
+          joined: async (roomID): Promise<void> => {
+            const client =
+              createdMatrixAdapter && matrixClientOf(createdMatrixAdapter);
+            if (client) await limitRoomHistory(client, roomID, matrix.userId);
+          },
         },
+        isDirect: (room): boolean =>
+          isChatOfTwo({ ...room, bot: matrix.userId }),
         // matrix-js-sdk logs every request at debug; the brain log keeps warnings.
         matrixSDKLogLevel: "warn",
       })
@@ -189,6 +205,8 @@ export function createChatSdkApp(
   if (createdMatrixAdapter && options.matrixCredentials) {
     options.matrixCredentials.client = (): EncryptingMatrixClient | undefined =>
       createdMatrixAdapter.getClient();
+    options.matrixCredentials.rooms = (): MatrixRoomClient | undefined =>
+      matrixClientOf(createdMatrixAdapter);
   }
   // Under exactOptionalPropertyTypes, the Chat SDK adapters' botUserId
   // (string | undefined) does not satisfy Adapter's optional botUserId (absent

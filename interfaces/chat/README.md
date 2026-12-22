@@ -138,8 +138,8 @@ Use `discord:*` and `slack:*` permission rules for their respective adapters. Op
 `src/place-level.ts` reads who can read along, anew for every answer, and passes it to the agent as the turn's `audience`. The agent answers with the lower of the asker's level and the place's; the coordinator applies the same level to files, cards and later job results, and holds an answer back when more people can read along by the time it is ready.
 
 - **Discord and Slack:** `teamChannels` lists the channels only the team can read. Unset, the brain's `spaces` count as the team's. Every other channel, and a Slack group message, is public.
-- **Matrix:** the room's members decide, invited ones included, read from the homeserver each time. When that fails, the room is public.
-- **Direct messages** keep the asker's own level. On Matrix that means exactly the bot and one person, whatever the room is marked as.
+- **Matrix:** the room's members decide, invited ones included, read from the homeserver each time. When that fails, the room is public. `src/matrix-history.ts` sets a private room's history to begin at the invitation, on joining, at start and before each answer, where the bot's power level allows it: with `shared` history, Matrix apps pass earlier keys on to whoever is invited.
+- **Direct messages** keep the asker's own level. On Matrix that means exactly the bot and one person, whatever the room is marked as; the same count decides whether a message needs a mention.
 
 See [what the brain shows in a shared place](../../docs/interface-setup.md#what-the-brain-shows-in-a-shared-place).
 

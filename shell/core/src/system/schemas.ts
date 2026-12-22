@@ -241,6 +241,7 @@ export const createPreferredSourceInputSchema: z.ZodDiscriminatedUnion<
     StrictObjectSchema<{
       kind: z.ZodLiteral<"prior-response">;
       messageId: z.ZodOptional<z.ZodString>;
+      startsWith: z.ZodOptional<z.ZodString>;
     }>,
     StrictObjectSchema<{
       kind: z.ZodLiteral<"entity">;
@@ -324,6 +325,13 @@ export const createPreferredSourceInputSchema: z.ZodDiscriminatedUnion<
         .min(1)
         .optional()
         .describe("Stored assistant message ID; omit for latest savable"),
+      startsWith: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          "The opening words of the response, copied exactly, to save one that is not the latest, such as 'your first answer'; omit for latest savable",
+        ),
     })
     .strict(),
   z

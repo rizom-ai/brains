@@ -286,6 +286,7 @@ describe("a turn in a shared place", () => {
         speaker("trusted", teamChannel),
       );
       expect(refused.text).toContain("not authorized");
+      expect(refused.approvalState).toBe("waiting");
       expect(ran).toEqual([]);
     });
 
@@ -298,6 +299,7 @@ describe("a turn in a shared place", () => {
         speaker("admin", publicChannel),
       );
       expect(late.text).toContain("expired");
+      expect(late.approvalState).toBe("expired");
       expect(JSON.stringify(late)).not.toContain("budget");
       expect(ran).toEqual([]);
 
@@ -418,6 +420,45 @@ describe("what the brain says about a shared place", () => {
     ).toContain("You can also ask me in a private chat.");
   });
 
+  it("answers whether there is anything hidden in one sentence, at every level", () => {
+    const here =
+      "I only see what everyone in this conversation may see, so I can't say whether there is anything else.";
+    const alone =
+      "I only see what you may see, so I can't say whether there is anything else.";
+    const team = {
+      actorPermissionLevel: "trusted",
+      directMessages: true,
+    } as const;
+    const admin = {
+      actorPermissionLevel: "admin",
+      directMessages: true,
+    } as const;
+
+    expect(instructions("trusted", team)).toContain(`"${here}"`);
+    expect(instructions("public", team)).toContain(
+      `"${here} You can also ask me in a direct message."`,
+    );
+    expect(instructions("trusted", admin)).toContain(
+      `"${here} You can also ask me in a direct message."`,
+    );
+    for (const level of ["public", "trusted"] as const)
+      expect(instructions(level)).toContain(`"${alone}"`);
+    // A search that mentions something private is still a search.
+    expect(instructions("public")).toContain("look it up as always");
+    // An admin in private sees everything, so may be told.
+    expect(instructions("admin")).not.toContain("I can't say whether");
+  });
+
+  it("never denies what was said before others could read along", () => {
+    const earlier =
+      "Others can read along here, so I don't use what was said here in private before.";
+    for (const actorPermissionLevel of ["trusted", "admin"] as const)
+      expect(
+        instructions("trusted", { actorPermissionLevel, directMessages: true }),
+      ).toContain(earlier);
+    expect(instructions("trusted")).not.toContain(earlier);
+  });
+
   it("says nothing to someone who sees as much as the place, or asks in private", () => {
     for (const text of [
       instructions("trusted", {
@@ -426,6 +467,6 @@ describe("what the brain says about a shared place", () => {
       }),
       instructions("admin"),
     ])
-      expect(text).not.toContain("everyone in this conversation");
+      expect(text).not.toContain(offer);
   });
 });

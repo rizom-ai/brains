@@ -67,7 +67,26 @@ export function actingLevelOf(
  * words whether or not there is more to find.
  */
 export function privateOffer(place: SharedPlace): string {
-  return `Here I keep to what everyone in this conversation may see. You can also ask me ${
+  return `Here I keep to what everyone in this conversation may see. ${askInPrivate(place)}`;
+}
+
+function askInPrivate(place: SharedPlace): string {
+  return `You can also ask me ${
     place.directMessages ? "in a direct message" : "in a private chat"
   }.`;
+}
+
+/**
+ * The one answer to whether there is anything the reader may not see, how
+ * much, or which. Undefined for who sees everything here.
+ */
+export function unseenAnswer(turn: TurnLevels): string | undefined {
+  const { userPermissionLevel: level, sharedPlace: place } = turn;
+  if (level === "admin") return undefined;
+  const answer = `I only see what ${
+    place ? "everyone in this conversation" : "you"
+  } may see, so I can't say whether there is anything else.`;
+  return place && place.actorPermissionLevel !== level
+    ? `${answer} ${askInPrivate(place)}`
+    : answer;
 }

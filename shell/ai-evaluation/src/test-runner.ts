@@ -489,6 +489,7 @@ export class TestRunner implements ITestRunner {
 
     return {
       userPermissionLevel,
+      ...(testCase.setup?.audience && { audience: testCase.setup.audience }),
       ...(testCase.setup?.isAnchor !== undefined
         ? { isAnchor: testCase.setup.isAnchor }
         : {}),

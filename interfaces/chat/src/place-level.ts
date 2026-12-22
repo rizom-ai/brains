@@ -16,6 +16,8 @@ import {
   nativeChannelId,
   type RoutedThread,
 } from "./discord-routing";
+import { matrixClientOf } from "./matrix-client";
+import { limitRoomHistory } from "./matrix-history";
 import { readMatrixRoom } from "./matrix-room";
 
 export type ChatAudience = NonNullable<ChatContext["audience"]>;
@@ -107,10 +109,19 @@ export class PlaceLevels {
     const roomId = nativeChannelId(thread.id);
     if (!bot || !roomId) return shared(policy, false);
     try {
-      const room = readMatrixRoom(
-        await readRoomState(thread.adapter, roomId),
-        bot,
+      const client = matrixClientOf(thread.adapter);
+      if (!client) throw new Error("The Matrix client is not running");
+      // The room's state from its homeserver, not from what the bot last synced.
+      const state = await client.roomState(roomId);
+      // Before anything is said here, for whoever is invited later.
+      await limitRoomHistory(client, roomId, bot, state).catch(
+        (error: unknown) =>
+          this.deps.logger.debug("Could not limit a Matrix room's history", {
+            error,
+            channelId: thread.id,
+          }),
       );
+      const room = readMatrixRoom(state, bot);
       // A room people may join by themselves is as open as its door.
       if (
         !room?.closedHistory ||
@@ -120,7 +131,7 @@ export class PlaceLevels {
       const [person, ...rest] = room.others;
       if (person && rest.length === 0) return { kind: "private", person };
       const known = await Promise.all(
-        room.others.map((userId) => this.isKnownMember(userId, bot)),
+        room.others.map((userId) => this.isTeammate(userId, bot)),
       );
       return shared(policy, known.length > 0 && known.every(Boolean));
     } catch (error) {
@@ -133,11 +144,11 @@ export class PlaceLevels {
   }
 
   /**
-   * Whether a member may see what the team shares. The permission rules speak
+   * Whether a Matrix user may see what the team shares. The permission rules speak
    * for people on the bot's own server only: someone from another server, and
    * another brain, is unknown until linked to a person here.
    */
-  private async isKnownMember(userId: string, bot: string): Promise<boolean> {
+  async isTeammate(userId: string, bot: string): Promise<boolean> {
     const identity = await resolveChatIdentity(
       this.deps.permissions,
       "matrix",
@@ -168,25 +179,6 @@ function shared(policy: PlacePolicy | undefined, team: boolean): Place {
 
 function serverOf(userId: string): string {
   return userId.slice(userId.indexOf(":") + 1);
-}
-
-/** The room's state from its homeserver, not from what the bot last synced. */
-async function readRoomState(
-  adapter: object,
-  roomId: string,
-): Promise<unknown> {
-  if (!("getClient" in adapter) || typeof adapter.getClient !== "function")
-    throw new Error("The Matrix adapter has no client");
-  const client: unknown = adapter.getClient();
-  if (
-    typeof client !== "object" ||
-    client === null ||
-    !("roomState" in client) ||
-    typeof client.roomState !== "function"
-  )
-    throw new Error("The Matrix client is not running");
-  const state: unknown = await client.roomState(roomId);
-  return state;
 }
 
 /** What an answer to `userId` there must keep to; undefined in private. */

@@ -37,6 +37,16 @@ export class SubscriptionRouter {
     await this.subscribeThread(thread);
   }
 
+  /**
+   * Remember a private chat as one where everything is meant for the brain,
+   * so that when more people join, it says once that it needs a mention.
+   */
+  async rememberDirect(thread: ChatThread): Promise<void> {
+    const subscription = await this.getSubscriptions(thread)?.get(thread.id);
+    if (!subscription || subscription.routingMode === "mention-required")
+      await this.subscribeThread(thread);
+  }
+
   async subscribeThread(thread: ChatThread): Promise<void> {
     try {
       await thread.subscribe();
@@ -121,6 +131,8 @@ export class SubscriptionRouter {
   private async shouldRequireMentionInSubscribedThread(
     thread: ChatThread,
   ): Promise<boolean> {
+    // Matrix says who is in a room, and one that is a chat of two is a DM.
+    if (this.deps.getPlatform(thread) === "matrix") return true;
     try {
       const participants = await thread.getParticipants();
       const humanParticipants = participants.filter(

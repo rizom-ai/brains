@@ -314,6 +314,10 @@ export class ChatCardBuilder {
     return { type: "card", title: "Approval required", children };
   }
 
+  buildExpiredApprovalCard(): CardElement {
+    return { type: "card", title: "Approval expired", children: [] };
+  }
+
   buildResolvedApprovalCard(
     summary: string,
     resolution: { title: string; detail: string },

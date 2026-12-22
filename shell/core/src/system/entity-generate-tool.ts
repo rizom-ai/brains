@@ -7,7 +7,7 @@ import {
   permissionToVisibilityScope,
   resolveEntityOrError,
 } from "@brains/entity-service";
-import type { Tool, ToolResponse } from "@brains/mcp-service";
+import type { Tool, ToolContext, ToolResponse } from "@brains/mcp-service";
 import { slugify, truncateSlug } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
 import { generateInputSchema, createOutputSchema } from "./schemas";
@@ -28,13 +28,12 @@ import {
   guardError,
   guardRefusal,
   normalizeOptionalString,
+  notFoundHere,
   resolveCreateTarget,
   type FailedCreateTarget,
   type Guarded,
 } from "./tool-helpers";
 import { getErrorMessage } from "@brains/utils/error";
-
-type VisibilityScope = ReturnType<typeof permissionToVisibilityScope>;
 
 /**
  * The entities a generation is written from, one type and one or more
@@ -116,19 +115,25 @@ async function resolveGenerateSources(
   services: SystemServices,
   entityType: string,
   ids: readonly string[],
-  visibilityScope: VisibilityScope,
+  context: ToolContext,
 ): Promise<Guarded<WrittenFrom["entries"]>> {
   const resolved = await Promise.all(
     ids.map((id) =>
       resolveEntityOrError(
         services.entityService,
         { entityType, identifier: id },
-        { visibilityScope, logger: services.logger },
+        {
+          visibilityScope: permissionToVisibilityScope(
+            context.userPermissionLevel,
+          ),
+          logger: services.logger,
+        },
       ),
     ),
   );
   const missing = resolved.find((result) => !result.ok);
-  if (missing) return guardError(missing.error, "source-not-found");
+  if (missing)
+    return guardError(notFoundHere(missing.error, context), "source-not-found");
   const entries = resolved.flatMap((result) =>
     result.ok
       ? [
@@ -206,15 +211,18 @@ function usedUpSourceRefusal(
 async function resolveEntityRef(
   services: SystemServices,
   ref: EntityRef,
-  visibilityScope: VisibilityScope,
+  context: ToolContext,
   code: string,
 ): Promise<Guarded<EntityRef>> {
   const result = await resolveEntityOrError(
     services.entityService,
     { entityType: ref.entityType, identifier: ref.entityId },
-    { visibilityScope, logger: services.logger },
+    {
+      visibilityScope: permissionToVisibilityScope(context.userPermissionLevel),
+      logger: services.logger,
+    },
   );
-  if (!result.ok) return guardError(result.error, code);
+  if (!result.ok) return guardError(notFoundHere(result.error, context), code);
   return { kind: "ok", value: { ...ref, entityId: result.entity.id } };
 }
 
@@ -232,12 +240,12 @@ async function resolveSourceAttachment(
   services: SystemServices,
   source: EntityRef,
   attachmentType: string,
-  visibilityScope: VisibilityScope,
+  context: ToolContext,
 ): Promise<Guarded<ResolvedSourceAttachment>> {
   const resolved = await resolveEntityRef(
     services,
     source,
-    visibilityScope,
+    context,
     "source-not-found",
   );
   if (resolved.kind === "error") return resolved;
@@ -427,7 +435,7 @@ interface ResolvedGenerateOperation {
 async function resolveGenerateOperation(
   services: SystemServices,
   operation: GenerateToolInput["operation"],
-  visibilityScope: VisibilityScope,
+  context: ToolContext,
 ): Promise<Guarded<ResolvedGenerateOperation>> {
   const title = normalizeOptionalString(operation.title);
 
@@ -450,7 +458,7 @@ async function resolveGenerateOperation(
               operation.source.entityId,
               ...(operation.additionalSourceIds ?? []),
             ],
-            visibilityScope,
+            context,
           )
         : undefined;
     if (sources?.kind === "error") return sources;
@@ -510,7 +518,7 @@ async function resolveGenerateOperation(
     const target = await resolveEntityRef(
       services,
       operation.target,
-      visibilityScope,
+      context,
       "target-not-found",
     );
     if (target.kind === "error") return target;
@@ -534,7 +542,7 @@ async function resolveGenerateOperation(
     services,
     operation.source,
     operation.attachmentType,
-    visibilityScope,
+    context,
   );
   if (resolved.kind === "error") return resolved;
   const { sourceAttachment, metadata } = resolved.value;
@@ -564,17 +572,13 @@ async function prepareGenerate(
   toolContext: GenerateToolContext,
 ): Promise<Guarded<PreparedGenerate>> {
   const operation = input.operation;
-  const visibilityScope = permissionToVisibilityScope(
-    toolContext.userPermissionLevel,
-  );
-
   const usedUpRefusal = usedUpSourceRefusal(services, operation, toolContext);
   if (usedUpRefusal) return guardRefusal(usedUpRefusal);
 
   const resolved = await resolveGenerateOperation(
     services,
     operation,
-    visibilityScope,
+    toolContext,
   );
   if (resolved.kind === "error") return resolved;
   const { createInput, sourceAttachment, writtenFrom } = resolved.value;

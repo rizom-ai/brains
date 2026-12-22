@@ -15,6 +15,7 @@ function decide(
   return matrixInviteDecision({
     allowDMs: options.allowDMs ?? true,
     peerTrust: () => (options.withAuth === false ? undefined : trust),
+    isTeammate: async (userId) => userId === "@mira:brain.example",
   })({ roomID: "!r:host.example", ...invite });
 }
 
@@ -34,6 +35,15 @@ describe("which Matrix invites the bot accepts", () => {
   it("accepts a room invite from a trusted peer's bot", async () => {
     expect(
       await decide({ inviter: "@_brain:host.example", isDirect: false }),
+    ).toBe(true);
+  });
+
+  it("accepts a room invite from a teammate, whether or not DMs are allowed", async () => {
+    expect(
+      await decide(
+        { inviter: "@mira:brain.example", isDirect: false },
+        { allowDMs: false },
+      ),
     ).toBe(true);
   });
 

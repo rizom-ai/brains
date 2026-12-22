@@ -145,6 +145,7 @@ export interface MatrixAdapterFactoryConfig {
     userID: string;
   };
   userName?: string;
+  isDirect?: (room: { memberCount: number; memberIDs: string[] }) => boolean;
   inviteAutoJoin?: {
     inviterAllowlist?: string[];
     accept?: (invite: {
@@ -152,6 +153,7 @@ export interface MatrixAdapterFactoryConfig {
       inviter: string | undefined;
       isDirect: boolean;
     }) => Promise<boolean>;
+    joined?: (roomID: string) => Promise<void>;
   };
   matrixSDKLogLevel?: string;
 }
