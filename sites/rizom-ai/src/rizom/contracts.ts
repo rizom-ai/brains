@@ -4,6 +4,7 @@ import type {
   RouteDefinitionInput,
   RuntimeScript,
   SiteContent,
+  SiteDefinition,
   SiteLayoutInfo,
   SiteLayoutProps,
   SiteLayoutCopy,
@@ -83,6 +84,7 @@ export interface SitePackage {
   themeOverride?: string | undefined;
   headScripts?: string[] | undefined;
   entityDisplay: Record<string, EntityDisplayEntry>;
+  guestLinkReplacements?: SiteDefinition["guestLinkReplacements"];
   staticAssets?: Record<string, string> | undefined;
   /** The layout's own words, kept in the brain. */
   layoutCopy?: SiteLayoutCopy | undefined;

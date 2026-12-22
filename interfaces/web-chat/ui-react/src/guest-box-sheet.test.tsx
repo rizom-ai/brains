@@ -630,6 +630,15 @@ describe("sources from other brains", () => {
               brain: { name: "Jo" },
             },
             {
+              id: "agent:jo.example",
+              source: "agent",
+              entityType: "agent",
+              entityId: "jo.example",
+              title: "Jo",
+              url: "https://jo.example/",
+              brain: { name: "Jo", url: "https://jo.example/" },
+            },
+            {
               id: "agent:docs.example",
               source: "agent",
               entityType: "agent",
@@ -686,6 +695,14 @@ describe("sources from other brains", () => {
     expect(profile?.hasAttribute("data-ask-brain")).toBe(false);
     expect(profile?.textContent).toContain("Profile");
     expect(profile?.querySelector("a")?.textContent).toBe("Docs");
+    const peer = host.querySelector(
+      `[${ASK_SOURCE_ATTRIBUTE}="agent:jo.example"]`,
+    );
+    expect(peer?.textContent).toBe("Jo");
+    expect(peer?.getAttribute("data-ask-brain")).toBe("Jo");
+    expect(peer?.querySelector("a")?.getAttribute("href")).toBe(
+      "https://jo.example/",
+    );
     const row = host.querySelector(`[${ASK_SOURCE_ATTRIBUTE}="post:handoffs"]`);
     expect(row?.getAttribute("data-ask-brain")).toBe("Becca");
     expect(row?.querySelector(".brain-box-source-brain")?.textContent).toBe(

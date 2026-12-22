@@ -82,6 +82,52 @@ describe("choosePeers", () => {
     ]);
   });
 
+  it("routes setup to the specialist, not peers advertising the same chat and search tools", () => {
+    const tools = ["chat", "system_search", "network_ask"].map((name) => ({
+      name,
+      description:
+        "Chat, search, link to documentation and ask the network without an API key.",
+      tags: [],
+    }));
+    const docs = peer(
+      "docs.example",
+      [
+        {
+          name: "Set Up and Operate Brains",
+          description: "Guide installation and configuration.",
+          tags: [],
+        },
+      ],
+      { about: "Maintains the documentation." },
+    );
+    const general = peer(
+      "team.example",
+      [
+        {
+          name: "Shared brains",
+          description: "Retain team expertise",
+          tags: [],
+        },
+      ],
+      { about: "Organize and link information." },
+    );
+    expect(
+      choosePeers(
+        "Can I run a Brain without a cloud API key for chat and search? Please link to the setup documentation.",
+        [
+          general,
+          ...["a", "b", "c"].map((id) =>
+            peer(`${id}.example`, tools, { distance: 0.1 }),
+          ),
+          docs,
+        ],
+      ),
+    ).toEqual([docs]);
+    expect(
+      choosePeers("How can I link a shared brain?", [general, docs]),
+    ).toEqual([general]);
+  });
+
   it("falls back to the two nearest peers when nothing matches", () => {
     const chosen = choosePeers("What is the weather on Mars?", [
       { ...coder, distance: 0.2 },

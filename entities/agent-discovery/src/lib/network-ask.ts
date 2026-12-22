@@ -46,6 +46,8 @@ const STOP_WORDS = new Set([
   "have",
   "how",
   "into",
+  "need",
+  "please",
   "should",
   "than",
   "that",
@@ -72,6 +74,7 @@ function words(text: string): Set<string> {
   return new Set(
     text
       .toLowerCase()
+      .replace(/\bset[ -]+up\b/g, "setup")
       .split(/[^\p{L}\p{N}]+/u)
       .filter((word) => word.length >= 3 && !STOP_WORDS.has(word))
       .map((word) =>
@@ -80,19 +83,33 @@ function words(text: string): Set<string> {
   );
 }
 
-/** How much a peer's skills share with the question: tags over skill text over the about. */
-function matchScore(question: Set<string>, peer: PeerCandidate): number {
+/** Count skill matches separately so a biography alone can't crowd out specialists. */
+function matchScore(
+  question: Set<string>,
+  peer: PeerCandidate,
+): { skill: number; total: number } {
   const tags = words(peer.skills.flatMap((skill) => skill.tags).join(" "));
+  // Older A2A cards list the runtime's public tools in place of skills.
+  // Being able to call system_search isn't expertise in configuring search.
   const skillText = words(
-    peer.skills.map((skill) => `${skill.name} ${skill.description}`).join(" "),
+    peer.skills
+      .filter(
+        ({ name, tags }) =>
+          tags.length > 0 ||
+          !/^(?:chat|confirm|network_ask|system_\w+)$/.test(name),
+      )
+      .map((skill) => `${skill.name} ${skill.description}`)
+      .join(" "),
   );
   const about = words(peer.about);
-  return Array.from(question).reduce(
-    (score, word) =>
-      score +
-      (tags.has(word) ? 3 : skillText.has(word) ? 2 : about.has(word) ? 1 : 0),
-    0,
-  );
+  let skill = 0;
+  let background = 0;
+  for (const word of question) {
+    if (tags.has(word)) skill += 3;
+    else if (skillText.has(word)) skill += 2;
+    else if (about.has(word)) background++;
+  }
+  return { skill, total: skill + background };
 }
 
 function byDistanceThenId(left: PeerCandidate, right: PeerCandidate): number {
@@ -113,7 +130,8 @@ export interface PeerRouting {
 
 /**
  * The peers a question goes to: approved only, the best skill matches (at
- * most three, each above a minimum), or the two nearest when nothing matches.
+ * most three, each above a minimum). Only if no skill qualifies can the
+ * about text bring a peer over that minimum. Otherwise use the two nearest.
  * A brain that asks all its approved peers asks them whatever they match,
  * the nearest first and three at most.
  */
@@ -126,12 +144,15 @@ export function choosePeers(
   if (routing.askAllApproved === true)
     return [...approved].sort(byDistanceThenId).slice(0, MAX_ASKED_PEERS);
   const asked = words(question);
-  const matched = approved
-    .map((peer) => ({ peer, score: matchScore(asked, peer) }))
-    .filter(({ score }) => score >= MIN_MATCH_SCORE)
+  const scored = approved.map((peer) => ({ peer, ...matchScore(asked, peer) }));
+  const hasSpecialist = scored.some(({ skill }) => skill >= MIN_MATCH_SCORE);
+  const matched = scored
+    .filter(
+      ({ skill, total }) => (hasSpecialist ? skill : total) >= MIN_MATCH_SCORE,
+    )
     .sort(
       (left, right) =>
-        right.score - left.score || byDistanceThenId(left.peer, right.peer),
+        right.total - left.total || byDistanceThenId(left.peer, right.peer),
     )
     .slice(0, MAX_ASKED_PEERS)
     .map(({ peer }) => peer);
