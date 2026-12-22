@@ -502,7 +502,6 @@ export function App(): ReactElement {
 
   useStudioRouteEffects({
     history: router.history,
-    queryClient,
     studioBasePath,
     routeTarget,
     routePathname,
@@ -517,7 +516,6 @@ export function App(): ReactElement {
     entityCollectionQuery,
     entityListOffset,
     entityListTotal,
-    declarativeWorkspaceData,
     initialUrlWorkspaceQuery,
     setActiveWorkspaceId,
     setEntityType,
