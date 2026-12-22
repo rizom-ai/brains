@@ -8,6 +8,7 @@ import {
   branchChatSessionRequestSchema,
   chatContextHandoffResponseSchema,
   chatContextHandoffRequestSchema,
+  chatSessionSchema,
   chatSessionsResponseSchema,
   chatSessionListQuerySchema,
   deleteChatSessionResponseSchema,
@@ -71,8 +72,21 @@ export async function handleSessionsRequest(
       ? { personId: access.personId }
       : {}),
   });
-  const sessions = await Promise.all(
+  const rows = await Promise.allSettled(
     conversations.map(async (conversation) => {
+      // Never turn a malformed identifier into a link to a different thread.
+      const id = chatSessionSchema.shape.id.safeParse(conversation.id);
+      if (!id.success || id.data !== conversation.id) return null;
+      const lastActiveAt = [
+        conversation.lastActiveAt,
+        conversation.updatedAt,
+        conversation.createdAt,
+        conversation.startedAt,
+      ].find(
+        (value) =>
+          chatSessionSchema.shape.lastActiveAt.safeParse(value).success,
+      );
+      if (!lastActiveAt) return null;
       const contextHandoff = chatContextHandoffRequestSchema.safeParse(
         coerceConversationMetadata(conversation.metadata)["contextHandoff"],
       );
@@ -97,10 +111,12 @@ export async function handleSessionsRequest(
             .slice(start, start + 160)
             .replace(/\s+/g, " ")
             .trim();
-          match = {
+          const candidate = chatSessionSchema.shape.match.safeParse({
             messageId: message.id,
             excerpt: `${start ? "…" : ""}${snippet}${text.length > start + 160 ? "…" : ""}`,
-          };
+          });
+          if (candidate.success && candidate.data?.messageId === message.id)
+            match = candidate.data;
         }
       }
       const pending = new Set<string>();
@@ -113,21 +129,35 @@ export async function handleSessionsRequest(
           if (card.state.startsWith("output-")) pending.delete(key);
         }
       }
-      return {
+      const row = chatSessionSchema.safeParse({
         id: conversation.id,
         ...(pending.size ? { pendingApprovals: pending.size } : {}),
         title: getConversationTitle(conversation, opening),
         ...(match ? { match } : {}),
-        lastActiveAt: conversation.lastActiveAt,
+        lastActiveAt,
         ...(query.archived ? { archived: true } : {}),
         ...(contextHandoff.success
           ? { contextHandoff: contextHandoff.data }
           : {}),
-      };
+      });
+      return row.success ? row.data : null;
     }),
   );
-
-  return Response.json(chatSessionsResponseSchema.parse({ sessions }));
+  const sessions = rows.flatMap((row) =>
+    row.status === "fulfilled" && row.value ? [row.value] : [],
+  );
+  // A failed history read must not hide unrelated conversations, nor should a
+  // complete outage look like a new account with an empty history.
+  if (rows.length && !sessions.length)
+    return new Response("Session list unavailable", { status: 503 });
+  return Response.json(chatSessionsResponseSchema.parse({ sessions }), {
+    headers: {
+      "Cache-Control": "private, no-store",
+      ...(sessions.length < rows.length
+        ? { "X-Chat-Omitted": String(rows.length - sessions.length) }
+        : {}),
+    },
+  });
 }
 
 // Branch only the visible text. Never clone an approval, an upload capability,

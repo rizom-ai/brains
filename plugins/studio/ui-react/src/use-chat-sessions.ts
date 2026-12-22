@@ -3,6 +3,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { ChatClient, ChatSession } from "@brains/contracts/chat";
 import { studioChatWorkspacePath } from "../../src/chat-workspace";
 import { studioChatKeys, type SessionView } from "./studio-chat-contracts";
+import { chatRecoveryMessage, retryChatRead } from "./chat-recovery";
 import { useChatMarks, type ChatMarks } from "./use-chat-marks";
 
 /** How long a search box sits still before it becomes a request. */
@@ -13,6 +14,7 @@ export interface ChatSessionControls {
   search: string;
   view: SessionView;
   error: string | null;
+  omitted: number;
   onRetry: () => void;
   onSearch: (value: string) => void;
   onView: (view: SessionView) => void;
@@ -85,7 +87,13 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
   const { focus, offset, archived, query } = sessionView;
   // A focused list is paged after filtering. Stop reading at a full page,
   // or as soon as the user changes the query. The ordinary list stays one request.
+  const [incomplete, setIncomplete] = useState<{
+    view: SessionView;
+    count: number;
+  }>();
+  const omitted = incomplete?.view === sessionView ? incomplete.count : 0;
   const sessionsQuery = useQuery({
+    retry: retryChatRead,
     queryKey: [
       ...studioChatKeys.sessions,
       sessionView,
@@ -93,16 +101,36 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
       ...(focus === "bookmarked" ? [marks.bookmarks] : []),
     ],
     queryFn: async ({ signal }): Promise<ChatSession[]> => {
-      if (!focus) return chatClient.listSessions({ query, archived, offset });
+      let skipped = 0;
+      const finish = (items: ChatSession[]): ChatSession[] => {
+        if (!signal.aborted)
+          setIncomplete(
+            skipped ? { view: sessionView, count: skipped } : undefined,
+          );
+        return items;
+      };
+      if (!focus)
+        return finish(
+          await chatClient.listSessions({ query, archived, offset }, (n) => {
+            skipped = n;
+          }),
+        );
       const found: ChatSession[] = [];
       const seen = new Set<string>();
       for (let cursor = 0; found.length < offset + 25; cursor += 25) {
         signal.throwIfAborted();
-        const page = await chatClient.listSessions({
-          query,
-          archived,
-          offset: cursor,
-        });
+        let missing = 0;
+        const page = await chatClient.listSessions(
+          {
+            query,
+            archived,
+            offset: cursor,
+          },
+          (n) => {
+            missing = n;
+          },
+        );
+        skipped += missing;
         const before = seen.size;
         for (const session of page) {
           if (seen.has(session.id)) continue;
@@ -118,9 +146,9 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
           )
             found.push(session);
         }
-        if (page.length < 25 || seen.size === before) break;
+        if (page.length + missing < 25 || seen.size === before) break;
       }
-      return found.slice(offset, offset + 25);
+      return finish(found.slice(offset, offset + 25));
     },
   });
   const sessions = sessionsQuery.data ?? [];
@@ -175,7 +203,12 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
       marks,
       search: sessionSearch,
       view: sessionView,
-      error: sessionsQuery.error ? "Sessions could not be loaded." : null,
+      omitted: focus ? 0 : omitted,
+      error: sessionsQuery.error
+        ? chatRecoveryMessage(sessionsQuery.error, "Sessions")
+        : omitted
+          ? "Some conversations could not be loaded. Retry to check for missing sessions."
+          : null,
       onRetry: (): void => {
         void sessionsQuery.refetch();
       },

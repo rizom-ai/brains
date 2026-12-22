@@ -101,14 +101,14 @@ export function DocumentEditor({
   settled,
   review,
 }: EditorProps & { types: EntityTypeInfo[] }): ReactElement | null {
-  const { document, status } = useSyncExternalStore(
+  const { document, status, notice } = useSyncExternalStore(
     canvas.subscribe,
     canvas.snapshot,
   );
   if (!document)
     return status === "failed" ? (
       <div role="status" className={chatClass("", chatLayout.actions)}>
-        Couldn’t restore the canvas.
+        {notice}
         <Button
           type="button"
           size="sm"
@@ -295,7 +295,7 @@ function Editor({
           : conflict
             ? "Canvas changed on another device"
             : status === "failed"
-              ? "Canvas sync unavailable"
+              ? canvas.snapshot().notice
               : status === "too-large"
                 ? "Over 250,000 characters · not synced"
                 : status === "local"

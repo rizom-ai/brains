@@ -89,7 +89,10 @@ export interface ChatClient {
     request: ChatMessageRequest,
     options?: { signal?: AbortSignal | undefined },
   ): Promise<Response>;
-  listSessions(query?: ChatSessionListQuery): Promise<ChatSession[]>;
+  listSessions(
+    query?: ChatSessionListQuery,
+    onOmitted?: (count: number) => void,
+  ): Promise<ChatSession[]>;
   syncChat(input: ChatContinuityRequest): Promise<ChatContinuity>;
   syncCanvas(input: ChatCanvasRequest): Promise<ChatCanvasResponse>;
   getMessages(conversationId: string): Promise<ChatHistoryMessage[]>;
@@ -220,6 +223,7 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
     url: string,
     schema: z.ZodType<T>,
     init?: RequestInit,
+    onHeaders?: (headers: Headers) => void,
   ): Promise<T> {
     const response = await fetchFn(url, {
       ...init,
@@ -239,6 +243,7 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
     if (!parsed.success) {
       throw new ChatApiError(operation, 502, "invalid-response");
     }
+    onHeaders?.(response.headers);
     return parsed.data;
   }
 
@@ -316,6 +321,7 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
     },
     async listSessions(
       options: ChatSessionListQuery = {},
+      onOmitted?: (count: number) => void,
     ): Promise<ChatSession[]> {
       const query = chatSessionListQuerySchema.parse(options);
       const params = new URLSearchParams();
@@ -328,6 +334,16 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
         "list sessions",
         `${paths.sessions}${suffix}`,
         chatSessionsResponseSchema,
+        undefined,
+        (headers) => {
+          const omitted = Number(headers.get("X-Chat-Omitted"));
+          if (
+            Number.isInteger(omitted) &&
+            omitted > 0 &&
+            omitted <= query.limit
+          )
+            onOmitted?.(omitted);
+        },
       );
       return response.sessions;
     },

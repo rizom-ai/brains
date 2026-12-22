@@ -384,6 +384,50 @@ describe("rich dialogue in Studio Chat", () => {
     expect(writes[0]).toContain("Edited");
   });
 
+  it("does not restore sent text after losing a write response and clearing the composer", async () => {
+    const host = document.createElement("div");
+    host.setAttribute("data-studio-root", "");
+    host.setAttribute("data-studio-principal-id", "account");
+    document.body.append(host);
+    const previous = chatFetch;
+    let dropped = false;
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input) !== "/api/chat/continuity")
+        return previous(input, init);
+      const body = String(init?.body);
+      if (body.includes('"canvas"'))
+        return Response.json({ value: null, revision: "", conflict: false });
+      if (body.includes('"draft"') && !dropped) {
+        dropped = true;
+        throw new TypeError("response dropped");
+      }
+      return Response.json({
+        since: 1,
+        pins: [],
+        read: [],
+        conflict: dropped && body.includes('"draft"'),
+        draft: dropped
+          ? { revision: "new", text: "Just sent" }
+          : { revision: "old", text: "" },
+      });
+    };
+    const store = new StudioChatDraftStore();
+    await mountChat(store);
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    await act(async () => {
+      store.update(key, { text: "Just sent" });
+      window.dispatchEvent(new window.Event("focus"));
+    });
+    await act(async () => {
+      store.update(key, { text: "" });
+      window.dispatchEvent(new window.Event("online"));
+    });
+    expect(store.read(key).text).toBe("");
+    expect(document.body.textContent).toContain(
+      "Draft changed on another device",
+    );
+  });
+
   it("asks before restoring local text over a draft cleared elsewhere", async () => {
     const host = document.createElement("div");
     host.setAttribute("data-studio-root", "");
@@ -1772,7 +1816,59 @@ describe("native Studio Chat workspace", () => {
     expect(document.activeElement).toBe(scroll);
   });
 
-  it("retries a failed history read without sending a message or hiding the composer", async () => {
+  it("recovers a temporary history and draft outage without sending a message", async () => {
+    const host = document.createElement("div");
+    host.setAttribute("data-studio-root", "");
+    host.setAttribute("data-studio-principal-id", "account");
+    document.body.append(host);
+    const previous = chatFetch;
+    let reads = 0,
+      drafts = 0,
+      sends = 0;
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input) === "/api/chat") sends++;
+      if (String(input).startsWith("/api/chat/messages?id=")) {
+        reads++;
+        return reads === 1
+          ? new Response(null, { status: 503 })
+          : Response.json({
+              messages: [
+                { id: "m1", role: "assistant", content: "Recovered history" },
+              ],
+            });
+      }
+      if (String(input) === "/api/chat/continuity") {
+        const body = String(init?.body);
+        if (body.includes('"canvas"'))
+          return Response.json({ value: null, revision: "", conflict: false });
+        if (body.includes('"session"') && ++drafts === 1)
+          throw new TypeError("Private network detail");
+        return Response.json({
+          since: 1,
+          pins: [],
+          read: [],
+          conflict: false,
+          draft: { revision: "1", text: "Recovered draft" },
+        });
+      }
+      return previous(input, init);
+    };
+    const store = new StudioChatDraftStore();
+    await mountChat(store);
+    expect(document.body.textContent).toContain("Retrying…");
+    expect(document.body.textContent).not.toContain("Private network detail");
+    await act(async () => {
+      await Bun.sleep(1150);
+    });
+    await settle();
+    expect(
+      store.read(studioChatDraftKey("/api/chat", "conversation-1")).text,
+    ).toBe("Recovered draft");
+    expect(document.body.textContent).toContain("Recovered history");
+    expect([reads, drafts, sends]).toEqual([2, 2, 0]);
+  });
+
+  it("retries a refused history read only on request without sending a message or hiding the composer", async () => {
     const previous = chatFetch;
     let reads = 0;
     let sends = 0;
@@ -1784,7 +1880,7 @@ describe("native Studio Chat workspace", () => {
       if (String(input).startsWith("/api/chat/messages?id=")) {
         reads += 1;
         return reads === 1
-          ? new Response("Unavailable", { status: 503 })
+          ? new Response("Forbidden", { status: 403 })
           : Response.json({
               messages: [
                 {
