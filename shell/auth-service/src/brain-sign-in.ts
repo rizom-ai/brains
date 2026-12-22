@@ -6,9 +6,12 @@ import type { ClientMetadataFetch } from "./client-metadata-document";
 import { safeRelativeReturnTo } from "./http-responses";
 import { isSecureRequest } from "./issuer";
 import {
-  isPublicDestination,
-  type ResolvedAddress,
-} from "./public-destination";
+  checkPublicHttpsUrl,
+  connectToChecked,
+  UnsafePublicResourceError,
+  type CheckedPublicUrl,
+} from "@brains/utils/safe-public-fetch";
+import type { ResolvedAddress } from "./public-destination";
 import { getCookie } from "./session-store";
 
 export const BRAIN_SIGN_IN_CLIENT_PATH = "/auth/brain-sign-in/client.json";
@@ -503,30 +506,48 @@ export class BrainSignIn {
     }
   }
 
-  /** A request to another brain: to a public address, without redirects. */
+  /**
+   * A request to another brain: to a public address, without redirects, and
+   * sent to the address the check found, never to a fresh lookup of the name.
+   */
   private async request(url: string, init: RequestInit): Promise<Response> {
     const target = new URL(url);
-    if (
-      target.protocol !== "https:" ||
-      !(await isPublicDestination(target, this.network.resolveAddresses))
-    ) {
-      throw new BrainSignInError(
-        `${target.host} is not on the public internet. Sign in with your passkey instead.`,
-        400,
-        "private_destination",
-      );
-    }
+    const checked = await this.checkPublic(target);
     try {
-      return await this.network.fetch(target, {
-        ...init,
-        redirect: "manual",
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
+      return await connectToChecked(
+        checked,
+        {
+          ...init,
+          redirect: "manual",
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        },
+        this.network.fetch,
+      );
     } catch {
       throw new BrainSignInError(
         `${target.host} could not be reached. Sign in with your passkey instead.`,
         400,
         "unreachable",
+      );
+    }
+  }
+
+  private async checkPublic(target: URL): Promise<CheckedPublicUrl> {
+    try {
+      return await checkPublicHttpsUrl(target, async (hostname) =>
+        (await this.network.resolveAddresses(hostname)).map(
+          ({ address }) => address,
+        ),
+      );
+    } catch (error) {
+      throw new BrainSignInError(
+        error instanceof UnsafePublicResourceError
+          ? `${target.host} is not on the public internet. Sign in with your passkey instead.`
+          : `${target.host} could not be reached. Sign in with your passkey instead.`,
+        400,
+        error instanceof UnsafePublicResourceError
+          ? "private_destination"
+          : "unreachable",
       );
     }
   }

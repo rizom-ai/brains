@@ -11,6 +11,7 @@ import type { AgentToolsConfigInput } from "../src";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import { agentEntitySchema } from "../src/schemas/agent";
 import { createTestAgent } from "./fixtures/agent";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 interface MockHost {
   directory?: unknown;
@@ -24,8 +25,8 @@ function createMockNetwork(hosts: Record<string, MockHost>): {
   const calls: string[] = [];
   return {
     calls,
-    fetch: async (url: string | URL | Request): Promise<Response> => {
-      const urlString = typeof url === "string" ? url : url.toString();
+    fetch: async (url, init): Promise<Response> => {
+      const urlString = requestedUrl(url, init).toString();
       calls.push(urlString);
       const { hostname, pathname } = new URL(urlString);
       const host = hosts[hostname];
@@ -596,7 +597,7 @@ describe("agent_scan_directories", () => {
   it("asks no directory or card on a private address, nor where a redirect points inside", async () => {
     const asked: string[] = [];
     const fetch: FetchLike = async (input, init) => {
-      const url = String(input);
+      const url = requestedUrl(input, init).toString();
       asked.push(url);
       const { hostname, pathname } = new URL(url);
       if (pathname === "/.well-known/agent-directory.json") {

@@ -11,6 +11,7 @@ import {
   verifyStatement,
   type HttpSignatureRequest,
 } from "../src/index";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 function createKeys(): {
   privateJwk: JsonWebKey;
@@ -327,7 +328,10 @@ describe("JWKS resolution", () => {
     const requested: { url: string; redirect: unknown }[] = [];
     const resolver = new JwksResolver({
       fetch: async (input, init): Promise<Response> => {
-        requested.push({ url: String(input), redirect: init?.redirect });
+        requested.push({
+          url: requestedUrl(input, init).toString(),
+          redirect: init?.redirect,
+        });
         return new Response(null, {
           status: 302,
           headers: {
@@ -391,8 +395,8 @@ describe("JWKS resolution", () => {
     const { publicJwk } = createKeys();
     const fetched: string[] = [];
     const resolver = new JwksResolver({
-      fetch: async (input): Promise<Response> => {
-        fetched.push(new URL(String(input)).hostname);
+      fetch: async (input, init): Promise<Response> => {
+        fetched.push(requestedUrl(input, init).hostname);
         return Response.json({ keys: [publicJwk] });
       },
       resolveHostname: publicHost,

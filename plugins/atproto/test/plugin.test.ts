@@ -10,6 +10,7 @@ import {
   type AtprotoBrainCardRecord,
 } from "@brains/atproto-contracts";
 import { type AtprotoPdsClientLike } from "../src";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 /**
  * What the plugin's own did.json routes must put on the wire. Parsing rather
@@ -30,9 +31,10 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function createResolverFetch(): (
   input: string | URL | Request,
+  init?: RequestInit,
 ) => Promise<Response> {
-  return mock(async (input: string | URL | Request) => {
-    const url = String(input);
+  return mock(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = requestedUrl(input, init).toString();
     if (url.includes("com.atproto.identity.resolveHandle")) {
       return jsonResponse({ did: "did:plc:test" });
     }

@@ -15,6 +15,7 @@ import {
   fetchResolvedEntry,
   fetchSharedEntityListing,
 } from "../src/shared-entity-client";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 const PEER = "peer.example";
 const PRICING = "---\ntitle: Pricing\n---\nWhat we charge.";
@@ -110,6 +111,8 @@ function peer(
     async (url: string | URL | Request, init?: RequestInit) => {
       const request = new Request(url, init);
       requests.push(request);
+      // By name: the guard sends each request to the address it checked.
+      const named = requestedUrl(request);
       if (request.url.endsWith("/.well-known/agent-card.json")) {
         return Response.json({
           name: "Peer",
@@ -125,9 +128,7 @@ function peer(
       if (request.url.endsWith("/.well-known/jwks.json")) {
         return Response.json({
           keys: [
-            request.url.includes(PEER)
-              ? peerKey.publicJwk
-              : strangerKey.publicJwk,
+            named.host === PEER ? peerKey.publicJwk : strangerKey.publicJwk,
           ],
         });
       }

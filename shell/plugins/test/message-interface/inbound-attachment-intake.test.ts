@@ -6,6 +6,7 @@ import {
   type InboundAttachmentNetwork,
 } from "../../src/message-interface/inbound-attachment-intake";
 import type { ScopedRuntimeUploadStore } from "../../src/service/upload-registry";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 const store: Pick<ScopedRuntimeUploadStore, "save"> = {
   save: async (input) => ({
@@ -35,7 +36,7 @@ function serving(
 ): ReturnType<typeof mock<FetchLike>> {
   const fetchFn: ReturnType<typeof mock<FetchLike>> = mock<FetchLike>(
     async (input, init): Promise<Response> => {
-      const url = String(input instanceof Request ? input.url : input);
+      const url = requestedUrl(input, init).toString();
       const answer =
         routes[url]?.() ?? new Response("missing", { status: 404 });
       const location = answer.headers.get("location");

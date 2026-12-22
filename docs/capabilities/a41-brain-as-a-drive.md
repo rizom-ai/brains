@@ -11,5 +11,5 @@ packages:
 bundles: [web, core]
 docs: [docs/drive-and-obsidian]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1135
+checkedAt: 0.2.0-alpha.1145 # Pinned fetch review: brain sign-in and client metadata documents connect to the address they checked; this capability's surface is unchanged.
 ---

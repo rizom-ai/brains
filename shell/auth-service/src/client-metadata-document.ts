@@ -3,10 +3,12 @@ import { z } from "@brains/utils/zod";
 import { applicationTypeRedirectRefusal } from "./redirect-uri";
 import type { RegisteredOAuthClient } from "./types";
 import {
-  isLocalHostname,
-  isPublicDestination,
-  type ResolvedAddress,
-} from "./public-destination";
+  checkPublicHttpsUrl,
+  connectToChecked,
+  UnsafePublicResourceError,
+  type CheckedPublicUrl,
+} from "@brains/utils/safe-public-fetch";
+import { isLocalHostname, type ResolvedAddress } from "./public-destination";
 
 const MAX_DOCUMENT_BYTES = 5 * 1024;
 const MAX_REDIRECTS = 3;
@@ -119,13 +121,17 @@ export class ClientMetadataDocumentResolver {
         redirectCount <= MAX_REDIRECTS;
         redirectCount += 1
       ) {
-        await this.assertPublicDestination(url);
-        response = await this.fetchDocument(url, {
-          method: "GET",
-          headers: { accept: "application/json, application/*+json" },
-          redirect: "manual",
-          signal,
-        });
+        // Sent to the address the check found, never to a fresh lookup.
+        response = await connectToChecked(
+          await this.checkPublicDestination(url),
+          {
+            method: "GET",
+            headers: { accept: "application/json, application/*+json" },
+            redirect: "manual",
+            signal,
+          },
+          this.fetchDocument,
+        );
 
         if (!isRedirect(response.status)) break;
         if (redirectCount === MAX_REDIRECTS) {
@@ -207,8 +213,13 @@ export class ClientMetadataDocumentResolver {
     return parsed.data;
   }
 
-  private async assertPublicDestination(url: URL): Promise<void> {
-    if (!(await isPublicDestination(url, this.resolveAddresses))) {
+  private async checkPublicDestination(url: URL): Promise<CheckedPublicUrl> {
+    try {
+      return await checkPublicHttpsUrl(url, async (hostname) =>
+        (await this.resolveAddresses(hostname)).map(({ address }) => address),
+      );
+    } catch (error) {
+      if (!(error instanceof UnsafePublicResourceError)) throw error;
       throw new ClientMetadataDocumentError(
         isLocalHostname(url.hostname)
           ? "Client metadata document URL must use a public host"

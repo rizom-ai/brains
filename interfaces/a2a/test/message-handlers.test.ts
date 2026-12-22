@@ -11,29 +11,35 @@ import {
   a2aEntrySearchContract,
   a2aTurnContract,
 } from "@brains/contracts";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 function mockA2AFetch(): ReturnType<typeof mock> {
-  return mock(async (input: string | URL | Request): Promise<Response> => {
-    const url = String(input);
-    if (url.endsWith("/.well-known/agent-card.json")) {
-      const origin = url.replace("/.well-known/agent-card.json", "");
+  return mock(
+    async (
+      input: string | URL | Request,
+      init?: RequestInit,
+    ): Promise<Response> => {
+      const url = requestedUrl(input, init).toString();
+      if (url.endsWith("/.well-known/agent-card.json")) {
+        const origin = url.replace("/.well-known/agent-card.json", "");
+        return new Response(
+          JSON.stringify({ name: "Remote", url: `${origin}/a2a` }),
+        );
+      }
       return new Response(
-        JSON.stringify({ name: "Remote", url: `${origin}/a2a` }),
-      );
-    }
-    return new Response(
-      `data: ${JSON.stringify({
-        result: {
-          final: true,
-          status: {
-            state: "completed",
-            message: { parts: [{ kind: "text", text: "Agent answer" }] },
+        `data: ${JSON.stringify({
+          result: {
+            final: true,
+            status: {
+              state: "completed",
+              message: { parts: [{ kind: "text", text: "Agent answer" }] },
+            },
           },
-        },
-      })}\n\n`,
-      { headers: { "Content-Type": "text/event-stream" } },
-    );
-  });
+        })}\n\n`,
+        { headers: { "Content-Type": "text/event-stream" } },
+      );
+    },
+  );
 }
 
 /** The peers an admin approved contacting; the others are only saved. */
@@ -290,42 +296,47 @@ describe("A2A network ask channel", () => {
   ];
 
   function citingFetch(cited: unknown[] = sources): ReturnType<typeof mock> {
-    return mock(async (input: string | URL | Request): Promise<Response> => {
-      const url = String(input);
-      if (url.endsWith("/.well-known/agent-card.json")) {
-        const origin = url.replace("/.well-known/agent-card.json", "");
+    return mock(
+      async (
+        input: string | URL | Request,
+        init?: RequestInit,
+      ): Promise<Response> => {
+        const url = requestedUrl(input, init).toString();
+        if (url.endsWith("/.well-known/agent-card.json")) {
+          const origin = url.replace("/.well-known/agent-card.json", "");
+          return new Response(
+            JSON.stringify({ name: "Remote", url: `${origin}/a2a` }),
+          );
+        }
+        const events = [
+          {
+            result: {
+              kind: "artifact-update",
+              taskId: "t",
+              artifact: {
+                artifactId: "a",
+                name: "sources",
+                parts: [{ kind: "data", data: { sources: cited } }],
+              },
+            },
+          },
+          {
+            result: {
+              kind: "status-update",
+              final: true,
+              status: {
+                state: "completed",
+                message: { parts: [{ kind: "text", text: "Cited answer" }] },
+              },
+            },
+          },
+        ];
         return new Response(
-          JSON.stringify({ name: "Remote", url: `${origin}/a2a` }),
+          events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""),
+          { headers: { "Content-Type": "text/event-stream" } },
         );
-      }
-      const events = [
-        {
-          result: {
-            kind: "artifact-update",
-            taskId: "t",
-            artifact: {
-              artifactId: "a",
-              name: "sources",
-              parts: [{ kind: "data", data: { sources: cited } }],
-            },
-          },
-        },
-        {
-          result: {
-            kind: "status-update",
-            final: true,
-            status: {
-              state: "completed",
-              message: { parts: [{ kind: "text", text: "Cited answer" }] },
-            },
-          },
-        },
-      ];
-      return new Response(
-        events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""),
-        { headers: { "Content-Type": "text/event-stream" } },
-      );
-    });
+      },
+    );
   }
 
   /** A peer that never answers: the request settles only when it is aborted. */
@@ -452,28 +463,33 @@ describe("A2A network ask channel", () => {
 
   /** A peer that turns the question down with `text`. */
   function refusingFetch(text: string): ReturnType<typeof mock> {
-    return mock(async (input: string | URL | Request): Promise<Response> => {
-      const url = String(input);
-      if (url.endsWith("/.well-known/agent-card.json")) {
-        const origin = url.replace("/.well-known/agent-card.json", "");
+    return mock(
+      async (
+        input: string | URL | Request,
+        init?: RequestInit,
+      ): Promise<Response> => {
+        const url = requestedUrl(input, init).toString();
+        if (url.endsWith("/.well-known/agent-card.json")) {
+          const origin = url.replace("/.well-known/agent-card.json", "");
+          return new Response(
+            JSON.stringify({ name: "Remote", url: `${origin}/a2a` }),
+          );
+        }
         return new Response(
-          JSON.stringify({ name: "Remote", url: `${origin}/a2a` }),
-        );
-      }
-      return new Response(
-        `data: ${JSON.stringify({
-          result: {
-            kind: "status-update",
-            final: true,
-            status: {
-              state: "failed",
-              message: { parts: [{ kind: "text", text }] },
+          `data: ${JSON.stringify({
+            result: {
+              kind: "status-update",
+              final: true,
+              status: {
+                state: "failed",
+                message: { parts: [{ kind: "text", text }] },
+              },
             },
-          },
-        })}\n\n`,
-        { headers: { "Content-Type": "text/event-stream" } },
-      );
-    });
+          })}\n\n`,
+          { headers: { "Content-Type": "text/event-stream" } },
+        );
+      },
+    );
   }
 
   it("treats a peer's refusal as no answer, in the peer's words", async () => {

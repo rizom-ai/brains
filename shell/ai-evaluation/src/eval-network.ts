@@ -6,6 +6,7 @@ import {
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import type { FetchLike } from "@brains/utils/fetch-like";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 import {
   createFakePeerFetch,
   isFakePeerHost,
@@ -168,7 +169,9 @@ export function createEvalNetworkFetch(options: EvalNetworkOptions): FetchLike {
       : new URL(options.remoteUrl).host;
   const external: FetchLike = (input, init) => {
     const request = new Request(input, init);
-    const { host, hostname } = new URL(request.url);
+    // The public-address guard sends to the address it checked, the name in
+    // the Host header: the request is the named host's.
+    const { host, hostname } = requestedUrl(request);
     const provider = providers[host];
     if (provider) return Promise.resolve(provider(request));
     if (host === EVAL_LINK_READER_HOST)
