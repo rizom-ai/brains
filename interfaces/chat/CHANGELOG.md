@@ -1,5 +1,15 @@
 # @brains/chat
 
+## 0.2.0-alpha.1146
+
+### Patch Changes
+
+- [#1815](https://github.com/rizom-ai/brains/pull/1815) [`1bf335e`](https://github.com/rizom-ai/brains/commit/1bf335ed94d2b253519abe30e638ad5eb28bc3e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A chat attachment that arrives as a link, and a message interface's linked inbound attachment, are now downloaded only from a public `https` address. A link to a loopback or private address, or one that redirects to one, is skipped with "Could not read file upload" instead of being fetched, and a download stops at the upload limit even when the platform declares no size. Each download gives up after a minute.
+- Updated dependencies [[`064180b`](https://github.com/rizom-ai/brains/commit/064180b2b55ce1e43399b332ae72113368d71f14), [`1bf335e`](https://github.com/rizom-ai/brains/commit/1bf335ed94d2b253519abe30e638ad5eb28bc3e0)]:
+  - @brains/utils@0.2.0-alpha.1146
+  - @brains/sdk@0.2.0-alpha.1146
+  - @brains/contracts@0.2.0-alpha.1146
+
 ## 0.2.0-alpha.1145
 
 ### Patch Changes
