@@ -11,5 +11,5 @@ bundles: [federation, core]
 docs: [docs/agent-discovery]
 maturity: Pilot
 note: not yet run between live brains
-checkedAt: 0.2.0-alpha.1132 # Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
+checkedAt: 0.2.0-alpha.1149 # Topic readings link only active public published references, credited to their authors. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

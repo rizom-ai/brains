@@ -5,6 +5,7 @@ import {
   ASK_COVER_ATTRIBUTE,
   ASK_COVER_STYLE,
   ASK_FILL_ATTRIBUTE,
+  ASK_DRAFT_KEY,
   ASK_BOX_ATTRIBUTE,
   ASK_READY_ATTRIBUTE,
   ASK_PAGE_LOCK_ATTRIBUTE,
@@ -157,6 +158,40 @@ describe("shared Ask box boot", () => {
         'link[href="/ask/assets/guest.css?v=v1"]',
       ).length,
     ).toBeLessThanOrEqual(1);
+  });
+
+  it("takes a fresh dashboard draft once, without requesting a send", () => {
+    const target = `https://brain.test/ask#${ASK_DRAFT_KEY}=test`;
+    window.history.replaceState(null, "", target);
+    const draft = "How could this work for my team?";
+    window.sessionStorage.setItem(
+      ASK_DRAFT_KEY,
+      JSON.stringify({ target, at: Date.now(), draft }),
+    );
+    boot();
+    expect(Reflect.get(input(), "value")).toBe(draft);
+    expect(Reflect.get(input(), "readOnly")).toBe(false);
+    expect(window.sessionStorage.getItem(ASK_DRAFT_KEY)).toBeNull();
+    expect(window.location.href).toBe("https://brain.test/ask");
+  });
+
+  it("ignores a fragment alone, a different destination and an expired handoff", () => {
+    const target = `https://brain.test/ask#${ASK_DRAFT_KEY}=test`;
+    window.history.replaceState(null, "", target);
+    for (const value of [
+      null,
+      { target: target + "other", at: Date.now() },
+      { target, at: Date.now() - 61000 },
+    ]) {
+      if (value)
+        window.sessionStorage.setItem(
+          ASK_DRAFT_KEY,
+          JSON.stringify({ ...value, draft: "Do not fill" }),
+        );
+      boot();
+      expect(Reflect.get(input(), "value")).toBe("");
+      expect(guestStylesheet()).toBe(false);
+    }
   });
 
   it("starts connecting on focus without sending", () => {

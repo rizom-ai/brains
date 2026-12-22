@@ -24,7 +24,9 @@ export interface Reading {
   title: string;
   description?: string | undefined;
   zone?: string;
-  entries?: string[];
+  memberIds?: readonly string[];
+  home?: string | undefined;
+  capabilities?: { title: string; description: string }[];
   tags?: readonly string[] | undefined;
   examples?: readonly string[] | undefined;
   sources?: PublishedQuestion["sources"];
@@ -47,7 +49,7 @@ function topicReadings(
   const topics = new Map(
     (listed?.items ?? []).map((item) => [`topic:${item.id}`, item]),
   );
-  const points = new Map(map?.points.map((point) => [point.id, point.label]));
+  const points = new Map(map?.points.map((point) => [point.id, point.zoneId]));
   const ranked = sortTerritories(map?.zones ?? []).map((zone) => {
     const item = topics.get(zone.id);
     topics.delete(zone.id);
@@ -56,7 +58,10 @@ function topicReadings(
       title: item?.title ?? zone.label,
       description: item?.description,
       zone: zone.id,
-      entries: zone.memberIds.flatMap((id) => points.get(id) ?? []),
+      memberIds: zone.memberIds.filter(
+        (id) =>
+          points.has(id) && (!points.get(id) || points.get(id) === zone.id),
+      ),
     };
   });
   return [
@@ -75,20 +80,42 @@ function peers(input: Data, network: RadialMapBlock | undefined): Reading[] {
     "agent-discovery",
     "agent-network",
   );
-  const list =
-    widget &&
-    widgetPanelBlocks(widget).find(
-      (block) => block.type === "list" && block.id === "agents",
-    );
+  const blocks = widget ? widgetPanelBlocks(widget) : [];
+  const list = blocks.find(
+    (block) => block.type === "list" && block.id === "agents",
+  );
+  const skills = blocks.find(
+    (block) => block.type === "list" && block.id === "network-skills",
+  );
+  const listed = new Set<string>();
   const records = new Map<string, Reading>();
   if (list?.type === "list") {
     for (const row of list.items) {
+      listed.add(row.id);
       if (row.badges?.some((badge) => badge.label === "approved"))
         records.set(row.id, {
           id: row.id,
           title: row.title,
           description: row.description,
           tags: row.tags,
+          home: row.link?.kind === "external" ? row.link.href : undefined,
+        });
+    }
+  }
+  // The agent widget keys advertised skills by peer id and ordinal, not display name.
+  if (skills?.type === "list") {
+    for (const row of skills.items) {
+      if (
+        !row.description ||
+        !/:\d+$/.test(row.id) ||
+        row.id.startsWith("brain:")
+      )
+        continue;
+      const peer = records.get(row.id.slice(0, row.id.lastIndexOf(":")));
+      if (peer)
+        (peer.capabilities ??= []).push({
+          title: row.title,
+          description: row.description,
         });
     }
   }
@@ -96,7 +123,7 @@ function peers(input: Data, network: RadialMapBlock | undefined): Reading[] {
     if (
       point.kind === "sighting" ||
       point.status !== "approved" ||
-      records.has(point.id)
+      listed.has(point.id)
     )
       continue;
     records.set(point.id, {

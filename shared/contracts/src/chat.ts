@@ -151,6 +151,7 @@ export function isPeerMessageTool(name: string): boolean {
 
 export {
   ASK_SOURCES_EVENT,
+  ASK_DRAFT_KEY,
   askSourcesDetailSchema,
   type AskSourcesDetail,
 } from "./ask-box";

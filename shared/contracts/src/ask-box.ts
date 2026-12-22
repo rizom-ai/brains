@@ -116,6 +116,10 @@ export const ASK_PLACEHOLDER_ATTRIBUTE = "data-ask-placeholder";
  */
 export const ASK_FILL_ATTRIBUTE = "data-ask-fill";
 
+/** One unsent Dashboard → Ask draft, scoped to a tab and an exact destination.
+ * The fragment carries only a random marker, never the visitor's words. */
+export const ASK_DRAFT_KEY = "brain-ask-draft";
+
 /**
  * The key an open sheet marks its history entry with, holding the page's
  * scroll position. A page loaded on such an entry (a reload with the sheet
