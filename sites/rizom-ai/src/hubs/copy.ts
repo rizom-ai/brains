@@ -237,7 +237,7 @@ export const hubsRoute: RouteDefinitionInput = {
         title: "One challenge, and the people around the hub.",
         body: [
           "An organization brings a challenge and pays for six months of work on it. Startups and freelancers from the hub’s community work on it together, and the organization keeps the result in a Brain of its own.",
-          "The hub brings the space and the community. Before a lab starts, monthly meetings gather people around challenges, and the project’s Brain suggests who should be at the next one. The meetings start in April 2027, some at Microlab Eindhoven and some online, and the first lab follows from them.",
+          "The hub brings the space and the community. Before a lab starts, monthly meetings gather people around challenges, and the project’s Brain suggests who should be at the next one. The meetings start in April 2027, some in person and some online, and the first lab follows from them.",
           "Does your organization depend on platforms it has no say over? Bring that challenge to a meeting.",
         ],
         links: [{ label: "Bring a challenge", href: "/challenge" }],

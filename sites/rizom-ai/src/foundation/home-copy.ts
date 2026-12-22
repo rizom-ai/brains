@@ -48,7 +48,7 @@ export const homeCopy: Record<string, JsonObject> = {
       {
         name: "As a gift",
         note: "once, or yearly for five years",
-        text: "A person or an organization gives once or commits to a fixed amount each year for five years. For Dutch taxpayers the five-year form is fully deductible; the Foundation is applying for recognition as a public-benefit institution (ANBI).",
+        text: "A person or an organization gives once or commits to a fixed amount each year for five years.",
       },
       {
         name: "As a sponsor",

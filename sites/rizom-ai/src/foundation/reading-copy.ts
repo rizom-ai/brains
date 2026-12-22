@@ -316,7 +316,7 @@ export const supportParts: SectionDefinitionInput[] = [
         {
           glyph: "person",
           term: "As a gift",
-          text: "Anyone, a person or an organization, can give once or commit to a fixed amount each year for five years. The five-year form is a periodic gift: it is set down in a short written agreement with the Foundation, and for Dutch taxpayers it is fully deductible, without the threshold that applies to one-off gifts. The Foundation is applying for recognition as a public-benefit institution (ANBI), effective from its founding date. Once that is granted, gifts made from the start are deductible, and companies can deduct a gift from their corporate tax within the usual limits.",
+          text: "Anyone, a person or an organization, can give once or commit to a fixed amount each year for five years. The five-year form is set down in a short written agreement with the Foundation.",
         },
         {
           glyph: "team",

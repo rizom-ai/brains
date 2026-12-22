@@ -297,9 +297,9 @@ describe("the hubs page", () => {
 
   test("the lab chapter names its meetings once and leads to the challenge form", () => {
     expect(element("#lab").textContent).toContain(
-      "The meetings start in April 2027, some at Microlab Eindhoven and some online, and the first lab follows from them.",
+      "The meetings start in April 2027, some in person and some online, and the first lab follows from them.",
     );
-    expect(pages["/hubs"].split("Microlab Eindhoven")).toHaveLength(2);
+    expect(pages["/hubs"]).not.toContain("Microlab");
     expect(element("#lab").textContent).toContain(
       "Does your organization depend on platforms it has no say over? Bring that challenge to a meeting.",
     );
