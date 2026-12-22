@@ -88,6 +88,13 @@ export class RoomReader {
     return { messages, before: isStart ? undefined : page.end };
   }
 
+  async find(roomId: string, eventId: string): Promise<RoomMessage> {
+    const event = roomEventSchema.parse(
+      await this.api.request("GET", ["rooms", roomId, "event", eventId]),
+    );
+    return this.message(roomId, event);
+  }
+
   async message(roomId: string, event: RoomEvent): Promise<RoomMessage> {
     const { event_id: eventId, sender, origin_server_ts: sentAt } = event;
     const clear =

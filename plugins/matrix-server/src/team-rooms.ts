@@ -1,9 +1,18 @@
+import {
+  encryptMatrixMedia,
+  type MatrixMediaSource,
+} from "@brains/utils/matrix-media";
+import { ROOM_FILE_MAX_BYTES } from "@brains/contracts";
 import type {
   Room,
+  RoomFile,
+  RoomFileRequest,
+  RoomFileSendRequest,
   RoomMessageView,
   RoomPageView,
   RoomPerson,
   RoomReadRequest,
+  RoomSeenRequest,
   RoomSendRequest,
   RoomWaitRequest,
 } from "@brains/contracts";
@@ -30,7 +39,21 @@ export interface TeamRoomsDeps {
   team(): Team | undefined;
   /** The person's account here, and whether the brain can read with it. */
   account(userId: string): Promise<RoomAccount | undefined>;
-  devices: Pick<DeviceProcess, "send" | "read" | "watch">;
+  devices: Pick<DeviceProcess, "send" | "read" | "find" | "watch">;
+  /** Files as the homeserver keeps them, fetched and given as the person. */
+  media: {
+    upload(userId: string, data: Uint8Array<ArrayBuffer>): Promise<string>;
+    /** Opened too, where its message has a key. */
+    download(
+      userId: string,
+      source: MatrixMediaSource,
+    ): Promise<Uint8Array<ArrayBuffer>>;
+  };
+  /** How far they read a room, which all their Matrix apps share. */
+  readMark: {
+    get(userId: string, roomId: string): Promise<string | undefined>;
+    set(userId: string, roomId: string, messageId: string): Promise<void>;
+  };
   /** How long a wait lasts without news. */
   waitMs?: number;
   /** How long a room is followed after the last wait. */
@@ -71,12 +94,17 @@ export class TeamRooms {
     const account = await this.deps.account(userId);
     const access = account?.access ?? "starting";
     const left = account && team.left.includes(account.matrixUserId);
+    const unread =
+      account && access === "ready" && !left
+        ? await this.unread(userId, account.matrixUserId, team)
+        : undefined;
     const brain = this.deps.brain();
     return [
       {
         id: team.roomId,
         name: ROOM_NAME,
         access: left && access !== "keys-elsewhere" ? "left" : access,
+        ...(unread !== undefined && { unread }),
         people: [
           { ...brain, is: "brain" },
           ...team.people.flatMap((person): RoomPerson[] => {
@@ -110,15 +138,101 @@ export class TeamRooms {
   }
 
   async send(input: RoomSendRequest): Promise<string> {
-    const { userId, roomId, sendId, text } = input;
-    const { matrixUserId } = await this.enter(userId, roomId);
+    const { userId, roomId, sendId, text, mentions = [], replyTo } = input;
+    const { matrixUserId, team } = await this.enter(userId, roomId);
+    const brain = this.deps.brain().id;
+    const mentioned = mentions.flatMap(
+      (id) =>
+        team.people.find(({ accounts }) => accounts.includes(id))?.accounts ??
+        (id === brain ? [id] : []),
+    );
     return this.deps.devices.send({
       matrixUserId,
       roomId,
       transactionId: `studio-${sendId}`,
       type: "m.room.message",
-      content: { msgtype: "m.text", body: text },
+      content: {
+        msgtype: "m.text",
+        body: text,
+        // Also when there is nobody: without it, apps guess from the text.
+        "m.mentions": mentioned.length > 0 ? { user_ids: mentioned } : {},
+        ...(replyTo && {
+          "m.relates_to": { "m.in_reply_to": { event_id: replyTo } },
+        }),
+      },
     });
+  }
+
+  async sendFile(input: RoomFileSendRequest): Promise<string> {
+    const { userId, roomId, sendId, name, mediaType, data } = input;
+    const { matrixUserId } = await this.enter(userId, roomId);
+    const sealed = await encryptMatrixMedia(data);
+    const url = await this.deps.media.upload(userId, sealed.data);
+    return this.deps.devices.send({
+      matrixUserId,
+      roomId,
+      transactionId: `studio-${sendId}`,
+      type: "m.room.message",
+      content: {
+        msgtype: fileType(mediaType),
+        body: name,
+        filename: name,
+        info: { mimetype: mediaType, size: data.byteLength },
+        file: { ...sealed.file, url },
+        "m.mentions": {},
+      },
+    });
+  }
+
+  /** Nothing for a message without a file, or with one that is too large. */
+  async file({
+    userId,
+    roomId,
+    messageId,
+  }: RoomFileRequest): Promise<RoomFile | undefined> {
+    const { matrixUserId } = await this.enter(userId, roomId);
+    const message = await this.deps.devices.find({
+      matrixUserId,
+      roomId,
+      eventId: messageId,
+    });
+    const file = fileOf(message);
+    if (!file || (file.view.bytes ?? 0) > ROOM_FILE_MAX_BYTES) return undefined;
+    const { name, mediaType = "application/octet-stream" } = file.view;
+    const data = await this.deps.media.download(userId, file.source);
+    return { name, mediaType, data };
+  }
+
+  async seen({ userId, roomId, messageId }: RoomSeenRequest): Promise<void> {
+    await this.enter(userId, roomId);
+    await this.deps.readMark.set(userId, roomId, messageId);
+  }
+
+  /** What others said since they last looked or wrote, at most a page. */
+  private async unread(
+    userId: string,
+    matrixUserId: string,
+    team: Team,
+  ): Promise<number | undefined> {
+    const { devices, readMark } = this.deps;
+    const { roomId } = team;
+    try {
+      const [mark, page] = await Promise.all([
+        readMark.get(userId, roomId),
+        devices.read({ matrixUserId, roomId, limit: PAGE_SIZE }),
+      ]);
+      const own =
+        team.people.find((person) => person.userId === userId)?.accounts ?? [];
+      const read = page.messages.findIndex(
+        ({ eventId, sender }) => eventId === mark || own.includes(sender),
+      );
+      const since = read < 0 ? page.messages : page.messages.slice(0, read);
+      return messagesOf(since, team).length;
+    } catch {
+      // Opening the room says why it cannot be reached; the list is still
+      // worth showing without a count.
+      return undefined;
+    }
   }
 
   async wait({ userId, roomId, seen }: RoomWaitRequest): Promise<string> {
@@ -222,16 +336,65 @@ class RoomFeed {
 const contentSchema = z.object({
   msgtype: z.string().optional(),
   body: z.string().optional(),
+  filename: z.string().optional().catch(undefined),
+  url: z.string().optional().catch(undefined),
+  file: z.looseObject({ url: z.string() }).optional().catch(undefined),
+  info: z
+    .object({
+      mimetype: z.string().optional().catch(undefined),
+      size: z.number().min(0).optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
   "m.new_content": z.object({ body: z.string() }).optional().catch(undefined),
   "m.relates_to": z
     .object({
       rel_type: z.string().optional(),
       event_id: z.string().optional(),
+      "m.in_reply_to": z.object({ event_id: z.string() }).optional(),
     })
     .optional()
     .catch(undefined),
 });
 const FILE_TYPES = ["m.file", "m.image", "m.video", "m.audio"];
+
+function fileType(mediaType: string): string {
+  const [kind] = mediaType.split("/");
+  const type = `m.${kind}`;
+  return FILE_TYPES.includes(type) ? type : "m.file";
+}
+
+/** A name from someone else's app, cut short without half a character. */
+function fileName(name = ""): string {
+  return Buffer.from(name.trim().slice(0, 255)).toString() || "file";
+}
+
+/** The file a message carries: what to show of it, and where it is kept. */
+function fileOf({ type, content }: RoomMessage):
+  | {
+      view: Extract<RoomMessageView["body"], { kind: "file" }>;
+      source: MatrixMediaSource;
+    }
+  | undefined {
+  const { data } = contentSchema.safeParse(content);
+  if (type !== "m.room.message" || !FILE_TYPES.includes(data?.msgtype ?? "")) {
+    return undefined;
+  }
+  const { mimetype, size } = data?.info ?? {};
+  return {
+    view: {
+      kind: "file",
+      // Beside a file name, the body is what the sender says about it.
+      name: fileName(data?.filename ?? data?.body),
+      ...(mimetype && { mediaType: mimetype.slice(0, 200) }),
+      ...(size !== undefined && { bytes: size }),
+    },
+    source: {
+      url: data?.file?.url ?? data?.url ?? "",
+      ...(data?.file && { file: data.file }),
+    },
+  };
+}
 
 /** A page of the homeserver's, newest first, as people read it. */
 function messagesOf(page: RoomMessage[], team: Team): RoomMessageView[] {
@@ -241,8 +404,11 @@ function messagesOf(page: RoomMessage[], team: Team): RoomMessageView[] {
   const edits = new Map<string, string>();
   const shown = page.flatMap((message): RoomMessageView[] => {
     const { eventId: id, sender, sentAt, type } = message;
-    const view = (body: RoomMessageView["body"]): RoomMessageView[] => [
-      { id, from: from(sender), sentAt, body },
+    const view = (
+      body: RoomMessageView["body"],
+      replyTo?: string,
+    ): RoomMessageView[] => [
+      { id, from: from(sender), sentAt, body, ...(replyTo && { replyTo }) },
     ];
     if (type === "m.room.encrypted") return view({ kind: "unreadable" });
     if (type !== "m.room.message") return [];
@@ -258,15 +424,23 @@ function messagesOf(page: RoomMessage[], team: Team): RoomMessageView[] {
       return [];
     }
     if (data?.body === undefined) return view({ kind: "removed" });
-    if (FILE_TYPES.includes(data.msgtype ?? "")) {
-      return view({ kind: "file", name: data.body });
-    }
+    const file = fileOf(message);
+    if (file) return view(file.view);
     // Only its writer can edit a message.
     const edit = edits.get(`${sender} ${id}`);
+    const answers =
+      relation?.rel_type === undefined
+        ? relation?.["m.in_reply_to"]?.event_id
+        : undefined;
+    const text = edit ?? data.body;
     return view(
-      edit === undefined
-        ? { kind: "text", text: data.body }
-        : { kind: "text", text: edit, edited: true },
+      {
+        kind: "text",
+        // Older apps begin an answer with a copy of what it answers.
+        text: answers ? text.replace(/^(?:>.*\n)+\n?/, "") : text,
+        ...(edit !== undefined && { edited: true }),
+      },
+      answers,
     );
   });
   return shown.reverse();

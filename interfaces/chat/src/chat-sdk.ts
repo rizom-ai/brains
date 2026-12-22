@@ -1,6 +1,10 @@
 import type { ClassRuntimeState } from "@brains/sdk/internal/interface-runtime";
 import type { EncryptingMatrixClient } from "./matrix-encryption";
-import { downloadMatrixMedia, encryptMatrixMedia } from "./matrix-media";
+import {
+  downloadMatrixMedia,
+  encryptMatrixMedia,
+} from "@brains/utils/matrix-media";
+import { messageUploadLargestMaxBytes } from "@brains/sdk/internal/interface-runtime";
 import { Chat, type Adapter, type Message } from "chat";
 import { createDiscordAdapter } from "@chat-adapter/discord";
 import { OwnerDiscordAdapter } from "./owner-discord-adapter";
@@ -178,7 +182,10 @@ export function createChatSdkApp(
         // Files, read and sent: what the adapter lacks for encrypted rooms.
         media: {
           download: (source, session): Promise<Buffer> =>
-            downloadMatrixMedia(source, session),
+            downloadMatrixMedia(source, {
+              ...session,
+              maxBytes: messageUploadLargestMaxBytes,
+            }),
           encrypt: encryptMatrixMedia,
         },
         userName: options.userName,

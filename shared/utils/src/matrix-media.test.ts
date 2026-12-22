@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { downloadMatrixMedia, encryptMatrixMedia } from "../src/matrix-media";
+import { downloadMatrixMedia, encryptMatrixMedia } from "./matrix-media";
 
 const HOMESERVER = "https://brain.test";
 const MEDIA_URL = "mxc://friend.test/abc123";
@@ -17,6 +17,7 @@ function homeserver(
     options: {
       baseUrl: `${HOMESERVER}/`,
       accessToken: "bot-token",
+      maxBytes: 1_000,
       fetch: async (input, requestInit): Promise<Response> => {
         asked.push({ url: String(input), init: requestInit });
         return new Response(body, init);

@@ -86,6 +86,7 @@ function deviceProcess(): { opened: OpenDevice[]; process: DeviceProcess } {
       approve: unused,
       send: unused,
       read: unused,
+      find: unused,
       watch: (): never => {
         throw new Error("Not part of this test");
       },

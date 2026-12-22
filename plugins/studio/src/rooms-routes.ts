@@ -1,10 +1,18 @@
+import { formatContentDispositionHeader } from "@brains/sdk/internal/interface-runtime";
 import {
+  ROOM_FILE_MAX_BYTES,
+  ROOM_IMAGE_TYPES,
+  roomFileContract,
+  roomFileSendContract,
   roomReadContract,
+  roomSeenContract,
+  roomSeenInputSchema,
   roomSendContract,
   roomSendInputSchema,
   roomsListContract,
   roomWaitContract,
   type BusResult,
+  type RoomFile,
 } from "@brains/contracts";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { jsonResponse } from "./editor-response";
@@ -60,6 +68,64 @@ export function roomsRoutes({
         ? answer(await ask().request(roomWaitContract, parsed.data))
         : invalid();
     }),
+    api("GET", "room-file", { level: "trusted" }, async (request, access) => {
+      const query = new URL(request.url).searchParams;
+      const parsed = roomFileContract.schema.safeParse({
+        userId: access.principal.userId,
+        roomId: query.get("room"),
+        messageId: query.get("message"),
+      });
+      if (!parsed.success) return invalid();
+      const result = await ask().request(roomFileContract, parsed.data);
+      if (result.status !== "answered") return answer(result);
+      const { file } = result.data;
+      return file
+        ? fileResponse(file)
+        : jsonResponse({ error: "There is no file to open here" }, 404);
+    }),
+    api(
+      "POST",
+      "room-files",
+      { level: "trusted", sameOrigin: "request" },
+      async (request, access) => {
+        const declared = Number(request.headers.get("content-length"));
+        // Refused before the body is read.
+        if (declared > ROOM_FILE_MAX_BYTES + FORM_ALLOWANCE_BYTES) {
+          return tooLarge();
+        }
+        const form = await request.formData().catch(() => undefined);
+        const file = form?.get("file");
+        if (!form || !(file instanceof File)) return invalid();
+        if (file.size > ROOM_FILE_MAX_BYTES) return tooLarge();
+        const parsed = roomFileSendContract.schema.safeParse({
+          userId: access.principal.userId,
+          roomId: form.get("room"),
+          sendId: form.get("sendId"),
+          name: file.name,
+          mediaType: file.type || "application/octet-stream",
+          data: new Uint8Array(await file.arrayBuffer()),
+        });
+        return parsed.success
+          ? answer(await ask().request(roomFileSendContract, parsed.data))
+          : invalid();
+      },
+    ),
+    api(
+      "POST",
+      "room-seen",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access) => {
+        const parsed = roomSeenInputSchema.safeParse(
+          await request.json().catch(() => null),
+        );
+        const { userId } = access.principal;
+        return parsed.success
+          ? answer(
+              await ask().request(roomSeenContract, { ...parsed.data, userId }),
+            )
+          : invalid();
+      },
+    ),
     api(
       "POST",
       "room-messages",
@@ -77,6 +143,34 @@ export function roomsRoutes({
       },
     ),
   ];
+}
+
+/** Room for the form around the file. */
+const FORM_ALLOWANCE_BYTES = 64 * 1024;
+
+const tooLarge = (): Response =>
+  jsonResponse(
+    {
+      error: `This file is too large: the limit is ${ROOM_FILE_MAX_BYTES / 1024 / 1024} MB.`,
+    },
+    413,
+  );
+
+/** Somebody else's file, on Studio's own address: never run, only kept. */
+function fileResponse({ name, mediaType, data }: RoomFile): Response {
+  const isShown = ROOM_IMAGE_TYPES.includes(mediaType);
+  return new Response(data, {
+    headers: {
+      "Content-Type": isShown ? mediaType : "application/octet-stream",
+      "Content-Disposition": formatContentDispositionHeader({
+        disposition: isShown ? "inline" : "attachment",
+        filename: name,
+      }),
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, max-age=300",
+    },
+  });
 }
 
 const invalid = (): Response =>

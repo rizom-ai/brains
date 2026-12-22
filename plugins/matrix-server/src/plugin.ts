@@ -14,6 +14,10 @@ import {
   type AuthIdentitySummary,
   BRAIN_BOT_LOCALPART,
   roomReadContract,
+  ROOM_FILE_MAX_BYTES,
+  roomFileContract,
+  roomFileSendContract,
+  roomSeenContract,
   roomSendContract,
   roomsListContract,
   roomWaitContract,
@@ -21,6 +25,11 @@ import {
   matrixBotCredentialsContract,
   notificationsSendContract,
 } from "@brains/contracts";
+import {
+  downloadMatrixMedia,
+  uploadMatrixMedia,
+  type MatrixMediaSession,
+} from "@brains/utils/matrix-media";
 import { SerialQueue } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
 import { ensureBotAccount, type MatrixFetch } from "./bot-account";
@@ -114,6 +123,7 @@ function brainItCameWith(
 /** The longest the bot waits when its homeserver limits its sign-ins. */
 const LOGIN_RETRY_CAP_MS = 2 * 60_000;
 
+const readMarkSchema = z.object({ event_id: z.string() });
 const rateLimitSchema = z.object({
   retry_after_ms: z.number().default(LOGIN_RETRY_CAP_MS),
 });
@@ -814,6 +824,14 @@ export function createMatrixServerPackage(
             },
           });
           /** What a person has on Matrix: here, and on servers they linked. */
+          const requestAs = (
+            session: Pick<PersonSession, "accessToken">,
+          ): BotSession["request"] =>
+            personRequest({
+              homeserverUrl: config.homeserverUrl,
+              session,
+              fetch: fetchFn,
+            });
           const teamMember = async (person: {
             userId: string;
             status: string;
@@ -836,11 +854,11 @@ export function createMatrixServerPackage(
                 device: {
                   matrixUserId: state.matrixUserId,
                   join: async (roomId): Promise<void> => {
-                    await personRequest({
-                      homeserverUrl: config.homeserverUrl,
-                      session: state,
-                      fetch: fetchFn,
-                    })("POST", `/join/${encodeURIComponent(roomId)}`, {});
+                    await requestAs(state)(
+                      "POST",
+                      `/join/${encodeURIComponent(roomId)}`,
+                      {},
+                    );
                   },
                 },
               }),
@@ -851,6 +869,16 @@ export function createMatrixServerPackage(
             schema: roomClaimSchema,
           });
           let team: Team | undefined;
+          const mediaAs = async (
+            userId: string,
+          ): Promise<MatrixMediaSession & { fetch: MatrixFetch }> => {
+            const state = await peopleState.get(userId);
+            if (state?.keys !== "held") {
+              throw new Error("The brain has no session of theirs");
+            }
+            const { homeserverUrl: baseUrl } = config;
+            return { baseUrl, accessToken: state.accessToken, fetch: fetchFn };
+          };
           const rooms = new TeamRooms({
             brain: (): RoomPerson => ({
               id: botUserId,
@@ -872,6 +900,56 @@ export function createMatrixServerPackage(
               };
             },
             devices: deviceProcess,
+            media: {
+              upload: async (userId, data): Promise<string> =>
+                uploadMatrixMedia(data, await mediaAs(userId)),
+              download: async (
+                userId,
+                source,
+              ): Promise<Uint8Array<ArrayBuffer>> =>
+                Uint8Array.from(
+                  await downloadMatrixMedia(source, {
+                    ...(await mediaAs(userId)),
+                    maxBytes: ROOM_FILE_MAX_BYTES,
+                  }),
+                ),
+            },
+            readMark: {
+              get: async (userId, roomId): Promise<string | undefined> => {
+                const state = await peopleState.get(userId);
+                if (state?.keys !== "held") return undefined;
+                const mark = await requestAs(state)(
+                  "GET",
+                  `/user/${encodeURIComponent(state.matrixUserId)}/rooms/${encodeURIComponent(roomId)}/account_data/m.fully_read`,
+                  undefined,
+                  [404],
+                );
+                return readMarkSchema.safeParse(mark).data?.event_id;
+              },
+              set: async (userId, roomId, messageId): Promise<void> => {
+                const state = await peopleState.get(userId);
+                if (state?.keys !== "held") return;
+                await requestAs(state)(
+                  "POST",
+                  `/rooms/${encodeURIComponent(roomId)}/read_markers`,
+                  {
+                    "m.fully_read": messageId,
+                    // Clears the count in their other apps, and tells nobody.
+                    "m.read.private": messageId,
+                  },
+                );
+              },
+            },
+          });
+          runtime.answer(roomFileSendContract, async ({ request }) => ({
+            messageId: await rooms.sendFile(request),
+          }));
+          runtime.answer(roomFileContract, async ({ request }) => ({
+            file: await rooms.file(request),
+          }));
+          runtime.answer(roomSeenContract, async ({ request }) => {
+            await rooms.seen(request);
+            return { marked: true as const };
           });
           runtime.answer(roomsListContract, async ({ request }) => ({
             rooms: await rooms.list(request.userId),

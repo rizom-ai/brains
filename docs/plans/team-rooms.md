@@ -82,7 +82,7 @@ The rule above, in every shared place the brain is in now.
 
 _Everyone_ exists from the start, holds each active Trusted and Admin person and the brain, and follows the People page. In Chat a person reads and writes in it, replies, shares files, mentions the brain and sees what is new, alongside people in Element.
 
-**The room is built** (`plugins/matrix-server/README.md`, _The team's room_): people in Element are in it. **Studio's Chat reads and writes in it** through each person's own device, with new messages arriving live. Replies, sending files, mentioning the brain and seeing what is new come next.
+**The room is built** (`plugins/matrix-server/README.md`, _The team's room_): people in Element are in it. **Studio's Chat reads and writes in it** through each person's own device, with new messages arriving live. People reply, mention each other and the brain, and see what is new; how far someone read is Matrix's own mark, shared with Element. They send files and open them, up to what the homeserver takes.
 
 **The devices are built** (`plugins/matrix-server/README.md`, _People's devices_). They have a store on disk and run in a process of their own beside the brain, which a room in Studio sends, reads and follows through. Two routes were tried with twenty people's devices in one encrypted room, on two cores shared with the homeserver:
 

@@ -68,6 +68,9 @@ export async function serveDevices(
       "/read": call(deviceCalls.read, ({ matrixUserId, ...page }) =>
         host.use(matrixUserId, (device) => device.readRoom(page)),
       ),
+      "/find": call(deviceCalls.find, ({ matrixUserId, ...message }) =>
+        host.use(matrixUserId, (device) => device.findMessage(message)),
+      ),
       "/watch": {
         POST: async (request): Promise<Response> =>
           watch(request, host).catch((error: unknown) =>
