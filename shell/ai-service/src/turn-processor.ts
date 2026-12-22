@@ -17,7 +17,8 @@ import {
 } from "./openai-guest-pricing";
 import type { AgentContextItem } from "@brains/contracts";
 import {
-  getGuestSourceCards,
+  getGuestDisplayCards,
+  RELATED_READING_ID,
   guestInterfaceType,
   type GuestExecutionPolicy,
   type GuestTurnSettlement,
@@ -559,8 +560,8 @@ export class TurnProcessor {
     };
   }
 
-  /** A visitor's sources are the public pages closest to the answer, when found. */
-  private async withGuestAnswerSources(
+  /** A search made after generation can suggest reading, never evidence. */
+  private async withRelatedReading(
     cards: StructuredChatCard[],
     answer: string,
   ): Promise<StructuredChatCard[]> {
@@ -569,15 +570,11 @@ export class TurnProcessor {
     try {
       const pages = await find({ answer });
       if (!pages.length) return cards;
-      // A nearby directory profile is not evidence that a peer answered.
-      // Keep explicit peer credits ahead of local pages, not inferred peers.
-      const peers = getGuestSourceCards(cards).flatMap((card) =>
-        card.sources.filter((source) => source.brain),
-      );
-      return withAnswerSources(cards, [
-        ...peers,
-        ...pages.filter((page) => !peers.length || page.entityType !== "agent"),
-      ]);
+      const reading = getGuestDisplayCards([
+        ...cards,
+        { kind: "sources", id: RELATED_READING_ID, sources: pages },
+      ]).find((card) => card.id === RELATED_READING_ID);
+      return reading ? [...cards, reading] : cards;
     } catch (error) {
       // The answer stands without them; its lookups' sources remain.
       this.deps.logger.warn("Guest answer sources unavailable", {
@@ -597,6 +594,7 @@ export class TurnProcessor {
       result.text,
       this.deps.entityLinks,
       this.deps.entityReadForm,
+      turn.guest ? turn.input.message : undefined,
     );
     return turn.guest
       ? this.recordGuestResponse(turn, result, extracted)
@@ -619,7 +617,7 @@ export class TurnProcessor {
     const responseCards =
       result.guestScreening?.outcome === "refused"
         ? cards
-        : await this.withGuestAnswerSources(cards, result.text);
+        : await this.withRelatedReading(cards, result.text);
     const responseText =
       result.text.trim().length > 0
         ? result.text

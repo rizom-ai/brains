@@ -11,5 +11,5 @@ packages:
 bundles: [web, core]
 docs: [docs/drive-and-obsidian]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1150 # Pinned fetch review: brain sign-in and client metadata documents connect to the address they checked; this capability's surface is unchanged. Session cookie review: sign-in cookies are bound to the brain's own host, so everyone signs in once more after the upgrade; what this capability offers is unchanged.
+checkedAt: 0.2.0-alpha.1154 # Pinned fetch review: brain sign-in and client metadata documents connect to the address they checked; this capability's surface is unchanged. Session cookie review: sign-in cookies are bound to the brain's own host, so everyone signs in once more after the upgrade; what this capability offers is unchanged.
 ---

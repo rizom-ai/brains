@@ -20,13 +20,13 @@ The Anchor connects LinkedIn for publishing from Studio with one click. The brai
 ## Non-goals
 
 - **Unattended renewal.** Standard apps get no refresh tokens. The plan shortens renewal to one click and makes it visible; it does not remove it.
-- **The Community Management API.** Not applied for. It would bring year-long refresh tokens, but needs a company page and LinkedIn's review, to save one click every 60 days.
-- **Organization posting.** It needs `w_organization_social`, which only the Community Management API grants. `organizationId` is removed with the static token; posts publish as the Anchor.
+- **The Community Management API's refresh tokens.** They would save one click every 60 days on brains whose app has that product.
 - **Other platforms.** The connection is LinkedIn's. Provider-neutral pieces stay where the broker already keeps them.
 - **Merging the import and publishing connections.** They differ in scope and app. Sharing code, not tokens.
 
 ## Decisions
 
+- **An organization's page is a mode of the connection.** With `plugins.linkedin-publishing.organizationId`, consent asks for `w_organization_social` instead, on an app with the Community Management API, and the token answer names the organization the post goes out as. Each mode keeps its own connection.
 - **A service plugin owns the connection.** `social-media` is a declarative entity package and registers no routes, account settings or workspaces. A small service plugin in the `publishing` bundle owns the connection and hands `social-media` the token resolver.
 - **Share the OAuth mechanics, not the token.** Move the authorization-code client, the account-settings store and the route builder out of `linkedin-import` into a shared LinkedIn module, parameterized by scope set and settings id. `linkedin-import` keeps `r_dma_portability_3rd_party`; publishing uses `openid profile w_member_social` on its own LinkedIn app. Each stores its own token under its own account-settings definition.
 - **The token belongs to the Anchor.** Posts publish as the member who consented. Like import, only the Anchor connects, and the token is kept encrypted in the Anchor's account settings. It never reaches the browser.

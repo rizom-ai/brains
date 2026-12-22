@@ -35,6 +35,9 @@ function toml(value: string): string {
  * Tuwunel's default of five successful sign-ins per account would refuse
  * on a quick restart. Twenty, then one every twenty seconds, keeps it
  * working; the limits on wrong passwords and per address stay as they are.
+ *
+ * Tuwunel puts 💕 after every new account's name by default; an account here
+ * shows the name the person or brain has.
  */
 export function renderHomeserverConfig(input: HomeserverConfigInput): string {
   const origin = input.publicBaseUrl.replace(/\/+$/, "");
@@ -59,6 +62,9 @@ signal_execute = ["server backup-database"]
 [global.rate_limiting.login.account]
 burst_count = 20
 per_second = 0.05
+
+[global.registration]
+displayname_suffix = ""
 
 [[global.identity_provider]]
 brand = "brain"

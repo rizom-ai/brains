@@ -209,9 +209,8 @@ export interface AgentConfig {
   /** Optional resolver for prior uploads stored in conversation metadata. */
   uploadAttachmentResolver?: UploadAttachmentResolver;
   /**
-   * Optional finder of the public pages closest to a visitor's answer, which
-   * become its sources. Guest turns only; without it, or when it fails, an
-   * answer's sources are what its lookups returned.
+   * Optional finder of related public reading for a visitor. These matches
+   * are recommendations only and must not replace the answer's sources.
    */
   guestAnswerSources?: (request: {
     answer: string;

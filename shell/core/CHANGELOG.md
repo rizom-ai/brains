@@ -1,5 +1,60 @@
 # @brains/core
 
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/atproto-contracts@0.2.0-alpha.1153
+  - @brains/operation-context@0.2.0-alpha.1153
+  - @brains/site-composition@0.2.0-alpha.1153
+  - @brains/http-host@0.2.0-alpha.1153
+  - @brains/plugins@0.2.0-alpha.1153
+  - @brains/templates@0.2.0-alpha.1153
+  - @brains/image@0.2.0-alpha.1153
+  - @brains/recurring-checks@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+  - @brains/runtime-state@0.2.0-alpha.1153
+  - @brains/scheduler@0.2.0-alpha.1153
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- [#1825](https://github.com/rizom-ai/brains/pull/1825) [`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep the public sources a visitor's answer used, including pages read directly, cited search results and replies from other Brains. Offer semantic matches separately as related reading, without crediting them on the network or saving them as FAQ sources.
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @brains/contracts@0.2.0-alpha.1152
+  - @brains/plugins@0.2.0-alpha.1152
+  - @brains/atproto-contracts@0.2.0-alpha.1152
+  - @brains/operation-context@0.2.0-alpha.1152
+  - @brains/site-composition@0.2.0-alpha.1152
+  - @brains/http-host@0.2.0-alpha.1152
+  - @brains/templates@0.2.0-alpha.1152
+  - @brains/image@0.2.0-alpha.1152
+  - @brains/recurring-checks@0.2.0-alpha.1152
+  - @brains/utils@0.2.0-alpha.1152
+  - @brains/runtime-state@0.2.0-alpha.1152
+  - @brains/scheduler@0.2.0-alpha.1152
+
+## 0.2.0-alpha.1151
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1151
+  - @brains/contracts@0.2.0-alpha.1151
+  - @brains/image@0.2.0-alpha.1151
+  - @brains/operation-context@0.2.0-alpha.1151
+  - @brains/site-composition@0.2.0-alpha.1151
+  - @brains/utils@0.2.0-alpha.1151
+  - @brains/http-host@0.2.0-alpha.1151
+  - @brains/plugins@0.2.0-alpha.1151
+  - @brains/recurring-checks@0.2.0-alpha.1151
+  - @brains/runtime-state@0.2.0-alpha.1151
+  - @brains/scheduler@0.2.0-alpha.1151
+  - @brains/templates@0.2.0-alpha.1151
+
 ## 0.2.0-alpha.1150
 
 ### Patch Changes

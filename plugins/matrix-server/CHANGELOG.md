@@ -1,5 +1,34 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- [#1827](https://github.com/rizom-ai/brains/pull/1827) [`0f18ef4`](https://github.com/rizom-ai/brains/commit/0f18ef430801a0176b49964202b328a905349f03) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Matrix bot shows under the brain's own name instead of "_brain 💕", and follows when the brain is renamed. The homeserver no longer adds 💕 to the names of new accounts, and the brain removes it from names the homeserver assigned earlier, for people whose Matrix keys it holds. Names people chose themselves stay as they are.
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/sdk@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @brains/contracts@0.2.0-alpha.1152
+  - @brains/sdk@0.2.0-alpha.1152
+  - @brains/utils@0.2.0-alpha.1152
+
+## 0.2.0-alpha.1151
+
+### Patch Changes
+
+- [#1821](https://github.com/rizom-ai/brains/pull/1821) [`9847eae`](https://github.com/rizom-ai/brains/commit/9847eaed30cac8f9aa9507d7cd498a2b1a67cb43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new Matrix device now appears on the Matrix page by itself. Before, the page had to be reloaded to show the emoji, while the request expires after minutes. The page asks again every three seconds while it is visible, and at once when you return to the tab. Studio now applies a plugin page's declared refresh wherever the page is drawn, on the Account too, and keeps refreshing when an answer brings nothing new.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1151
+  - @brains/contracts@0.2.0-alpha.1151
+  - @brains/utils@0.2.0-alpha.1151
+
 ## 0.2.0-alpha.1150
 
 ### Patch Changes

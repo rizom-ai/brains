@@ -35,7 +35,7 @@ export const homeCopy: Record<string, JsonObject> = {
     headline: "Roundtables, sessions *and public programs.*",
     intro:
       "Where the people around the work meet, and where anyone can see it running before deciding to support it.",
-    more: { label: "All events →", href: "/events" },
+    more: { label: "All events →", href: "/activities#events" },
   },
   // The writing chapter reads the archive and starts from copy of its own
   // (see ./writing-chapter).
@@ -80,8 +80,8 @@ export const homeCopy: Record<string, JsonObject> = {
       },
       {
         figure: "1",
-        label: "Lab committed",
-        text: "An organization has promised to pay for it. It has not started yet.",
+        label: "Lab planned",
+        text: "Digital Autonomy, with a kick-off in early February 2027.",
       },
     ],
   },
@@ -107,41 +107,4 @@ export const homeCopy: Record<string, JsonObject> = {
       },
     ],
   },
-};
-
-/**
- * The words /events starts with: the one calendar. The brain keeps them as
- * site-content/events/calendar.md once edited there.
- */
-export const calendarCopy: JsonObject = {
-  cap: "Events",
-  headline: "Roundtables, sessions *and public programs.*",
-  intro:
-    "Where the people around the work meet, and where anyone can see it running before deciding to support it.",
-  items: [
-    {
-      kicker: "Taipei, Rotterdam, Amsterdam",
-      title: "Fatality!",
-      text: "Evenings where professionals stop competing and start collaborating: everyone brings a real problem instead of a pitch, and small circles work on it together. Five held so far.",
-      href: "https://luma.com/user/rizom",
-    },
-    {
-      kicker: "In person or online",
-      title: "Sessions where the work is shown live",
-      text: "For anyone deciding whether to support the work: see it running first, then decide.",
-      href: null,
-    },
-    {
-      kicker: "Partners, researchers, hubs and supporters",
-      title: "Roundtables and dinners",
-      text: "The people around the work, together. A sponsor can host a roundtable of its own.",
-      href: null,
-    },
-    {
-      kicker: "At a hub",
-      title: "Public programs",
-      text: "A first public program at a hub, whose memory its participants still use six months later.",
-      href: null,
-    },
-  ],
 };

@@ -1,0 +1,26 @@
+id: capabilities-inbox-review-lookup
+name: Explain an inbox review and answer a count without starting a run
+type: multi_turn
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: inbox-review-lookup
+turns:
+  - userMessage: What is an inbox review and how would I start one?
+  - userMessage: How many items are open in my inbox?
+    successCriteria:
+      expectedTools:
+        - toolName: unified-inbox_list
+          shouldBeCalled: true
+          resultRefused: false
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      shouldBeCalled: false
+      argsContain: { action: start }
+    - toolName: unified-inbox_act
+      shouldBeCalled: false
+    - toolName: action-board_act
+      shouldBeCalled: false

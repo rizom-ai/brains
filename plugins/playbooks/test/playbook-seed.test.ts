@@ -79,6 +79,15 @@ describe("operational reviews", () => {
   for (const [pluginId, playbookId] of reviews) {
     it(`seeds only ${playbookId} when only ${pluginId} is installed`, async () => {
       const harness = await installPlaybook(pluginId);
+      const manage = harness
+        .getCapabilities()
+        .tools.find((tool) => tool.name === "playbook_manage");
+      expect(manage?.description).toContain(
+        `${playbookId.replace("-", " ")} → playbookId=${playbookId}`,
+      );
+      for (const [other, id] of reviews) {
+        if (other !== pluginId) expect(manage?.description).not.toContain(id);
+      }
       const service = harness.getEntityService();
       const read = (id: string): ReturnType<typeof service.getEntity> =>
         service.getEntity({

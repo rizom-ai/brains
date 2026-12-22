@@ -9,14 +9,14 @@ describe("@rizom/site-rizom-ai", () => {
       "foundation",
       "method",
       "hubs",
-      "challenge",
+      "activities",
+      "digital-autonomy",
       "public-ask",
       "writing",
       "common-sense",
       "support",
       "subscribe-thanks",
       "subscribe-error",
-      "events",
     ]);
     expect(site.routes[0]?.path).toBe("/");
     // Every page is authored schema-first, so content travels via `sections`.
@@ -32,6 +32,8 @@ describe("@rizom/site-rizom-ai", () => {
       "work",
       "method",
       "hubs",
+      "activities",
+      "lab",
       "foundation",
       "reading",
       "support",
@@ -55,6 +57,23 @@ describe("@rizom/site-rizom-ai", () => {
       "foundation:why",
       "foundation:board",
     ]);
+  });
+
+  test("only maps authored section ids to their own page, never a generated detail page", () => {
+    const sections = site.entityDisplay["site-content"];
+    expect(sections).toMatchObject({ pages: false, citable: true });
+    const pages = Object.entries(sections?.citationPages ?? {});
+    expect(pages).toHaveLength(7);
+    for (const [key, page] of pages) {
+      const [routeId, sectionId] = key.split(":");
+      const route = site.routes.find((route) => route.id === routeId);
+      expect(
+        route?.sections?.some(
+          (section) => section.id === sectionId && !!section.content,
+        ),
+      ).toBe(true);
+      expect(page.path.split("#")[0]).toBe(route?.path);
+    }
   });
 
   test("has no Work page", () => {

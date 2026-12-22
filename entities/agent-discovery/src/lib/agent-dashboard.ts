@@ -70,6 +70,10 @@ const agentNetworkWidget = defineDashboardWidget({
                   id: agent.id,
                   title: agent.name,
                   description: agent.description,
+                  ...(agent.home &&
+                    agent.status === "approved" && {
+                      link: { external: agent.home },
+                    }),
                   tags: agent.tags,
                   filterValues: [agent.kind],
                   ...(agent.status === "discovered"
@@ -138,6 +142,7 @@ const agentNetworkWidget = defineDashboardWidget({
                 items: data.skills.map((skill) => ({
                   id: skill.id,
                   title: skill.name,
+                  description: skill.description,
                   tags: skill.tags,
                   filterValues: selectSkillFilterValues(
                     skill.tags,

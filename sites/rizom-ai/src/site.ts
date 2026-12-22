@@ -16,6 +16,9 @@ import { methodSections } from "./method/sections";
 import methodStyles from "./method/method.css" with { type: "text" };
 import methodScript from "./method/method.boot.js" with { type: "text" };
 import { hubsSections } from "./hubs/sections";
+import { activitiesSections, labSections } from "./activities/sections";
+import { activitiesWritingTemplate } from "./activities/writing";
+import { movedPages } from "./moved";
 import { foundationSections } from "./foundation/home";
 import { foundationWritingTemplate } from "./foundation/writing-chapter";
 import { foundationOrganism } from "./foundation/organism";
@@ -44,6 +47,7 @@ export const rizomAiSite: SitePackage = createRizomSite({
     [FOUNDATION_STYLESHEET_PATH]: foundationStyles,
     "/styles/method.css": methodStyles,
     "/method.js": methodScript,
+    ...movedPages,
   },
   runtime: {
     contentNamespace: "rizom",
@@ -51,6 +55,7 @@ export const rizomAiSite: SitePackage = createRizomSite({
       opening: openingTemplate,
       writing: writingTemplate,
       "foundation-writing": foundationWritingTemplate,
+      "activities-writing": activitiesWritingTemplate,
       asked: askedTemplate,
       "ask-room": askRoomTemplate,
     },
@@ -67,6 +72,8 @@ export const rizomAiSite: SitePackage = createRizomSite({
     workSections,
     methodSections,
     hubsSections,
+    activitiesSections,
+    labSections,
     foundationSections,
     readingSections,
     supportSections,
@@ -80,6 +87,27 @@ export const rizomAiSite: SitePackage = createRizomSite({
     post: { label: "Essay", citable: true, navigation: { show: false } },
     deck: { label: "Talk", citable: true, navigation: { show: false } },
     agent: { label: "Agent", citable: true, navigation: { show: false } },
+    // Section ids are storage keys, not necessarily the anchors on the page.
+    "site-content": {
+      label: "Section",
+      pages: false,
+      citable: true,
+      citationPages: {
+        "foundation:mission": { title: "Mission", path: "/#mission" },
+        "foundation:why": { title: "Why a foundation", path: "/#why" },
+        "foundation:board": { title: "Foundation board", path: "/#board" },
+        "method:research": {
+          title: "Research behind the method",
+          path: "/method#science",
+        },
+        "method:check": { title: "Team exercise", path: "/method#exercise" },
+        "method:audit": { title: "Knowledge audit", path: "/method#method" },
+        "method:memory": {
+          title: "Living memory",
+          path: "/method#living-memory",
+        },
+      },
+    },
   },
 });
 

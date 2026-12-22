@@ -4642,6 +4642,40 @@ describe("WebChatPlugin", () => {
     });
   });
 
+  it("lists every session when a stored title exceeds the display limit", async () => {
+    const prefix = "x".repeat(46);
+    const titles = [
+      `${prefix}🌱 longer stored title`,
+      "a".repeat(48),
+      "Renamed thread",
+    ];
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: titles.map((title, index) =>
+          makeConversation(`web-${index}`, "web-chat", {
+            metadata: JSON.stringify({ title }),
+          }),
+        ),
+        messagesByConversation: {},
+      }),
+    );
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/sessions", "GET");
+    if (!route) throw new Error("Missing session list route");
+    const response = await route.handler(
+      new Request("http://brain/api/chat/sessions"),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      sessions: [
+        { title: `${prefix}…` },
+        { title: titles[1] },
+        { title: titles[2] },
+      ],
+    });
+  });
+
   it("uses renamed session titles from conversation metadata", async () => {
     const shell = harness.getMockShell();
     shell.setConversationService(

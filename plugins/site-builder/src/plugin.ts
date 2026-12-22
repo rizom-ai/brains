@@ -45,7 +45,6 @@ import { resolveSiteMetadata } from "./lib/site-metadata";
 import { SiteBuildStatusService } from "./lib/site-build-status";
 import {
   SiteWorkspaceProvider,
-  buildPreview,
   buildProduction,
   requestPreviewBuild,
   requestProductionBuild,
@@ -464,7 +463,7 @@ export function createSiteBuilderPackage(
         return [
           ...(config.previewOutputDir
             ? [
-                buildPreview.bind(context, ({ permissions }) =>
+                state.workspace.buildPreview.bind(context, ({ permissions }) =>
                   requestPreviewBuild(requestBuild, permissions),
                 ),
               ]

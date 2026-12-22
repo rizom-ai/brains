@@ -26,6 +26,8 @@ export {
 export {
   CHAT_CONVERSATION_ID_HEADER,
   getGuestSourceCards,
+  getGuestDisplayCards,
+  RELATED_READING_ID,
   guestChatHistoryResponseSchema,
   guestChatMessageRequestSchema,
   guestChatRefusalSchema,
@@ -151,6 +153,7 @@ export function isPeerMessageTool(name: string): boolean {
 
 export {
   ASK_SOURCES_EVENT,
+  ASK_DRAFT_KEY,
   askSourcesDetailSchema,
   type AskSourcesDetail,
 } from "./ask-box";

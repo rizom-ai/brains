@@ -1510,6 +1510,41 @@ describe("initPilotRepo", () => {
     );
   });
 
+  it("adds the LinkedIn publishing app's secret to a fleet generated before it existed", async () => {
+    const root = await createTempDir("brains-ops-init-");
+    const repo = join(root, "rover-pilot");
+    await initPilotRepo(repo);
+
+    const removed: Array<[string, string]> = [
+      [
+        join(repo, ".env.schema"),
+        "\n# LinkedIn publishing app (optional, per-user)\n# Comes from the decrypted users/<handle>.secrets.yaml.age file when configured.\n# @sensitive\nLINKEDIN_PUBLISHING_CLIENT_SECRET=\n",
+      ],
+      [
+        join(repo, "deploy", "kamal", "deploy.yml"),
+        "    - LINKEDIN_PUBLISHING_CLIENT_SECRET\n",
+      ],
+      [
+        join(repo, "deploy", "scripts", "decrypt-user-secrets.ts"),
+        '// Secret of the LinkedIn app the user\'s brain publishes with (optional; from\n// the user\'s encrypted secrets file).\nwriteSecretGitHubEnv(\n  "LINKEDIN_PUBLISHING_CLIENT_SECRET",\n  secrets["linkedinPublishingClientSecret"],\n);\n',
+      ],
+    ];
+    const canonical = await Promise.all(
+      removed.map(([path]) => readFile(path, "utf8")),
+    );
+    for (const [path, snippet] of removed) {
+      const current = await readFile(path, "utf8");
+      expect(current).toContain(snippet);
+      await writeFile(path, current.replace(snippet, ""));
+    }
+
+    await initPilotRepo(repo);
+
+    expect(
+      await Promise.all(removed.map(([path]) => readFile(path, "utf8"))),
+    ).toEqual(canonical);
+  });
+
   it("adds each brain's encryption key to a fleet generated before it existed", async () => {
     const root = await createTempDir("brains-ops-init-");
     const repo = join(root, "rover-pilot");

@@ -16,5 +16,5 @@ maturity:
   - part: local models
     tag: Pilot
     note: Deployments pull selected models on the verified host; enrollment does not configure model credentials. Local member Chat can use shorter tool descriptions without changing permissions. Anchor Chat can prepare at startup on a local loopback runtime. Leave this off on shared or metered runtimes.
-checkedAt: 0.2.0-alpha.1143 # Body form review: an entry read as its body is never read for a header, whatever it opens with; this capability's surface is unchanged.
+checkedAt: 0.2.0-alpha.1152 # Guest page links use the same public routes with local and hosted models. Body form review: an entry read as its body is never read for a header, whatever it opens with; this capability's surface is unchanged.
 ---

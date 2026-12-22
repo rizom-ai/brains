@@ -449,6 +449,11 @@ describe("SiteBuilderTestPlugin", () => {
   });
 
   it("admits policy-enabled Trusted preview without granting production", async () => {
+    // A public preview opens for everyone, so its build is offered by policy.
+    await harness.reset();
+    harness = createPluginHarness<SiteBuilderTestPlugin>({
+      previewRequiresLogin: false,
+    });
     const studio = recordStudioWorkspaces(harness.getMockShell(), {
       host: () => "/studio/workspaces/site",
     });
@@ -526,7 +531,7 @@ describe("SiteBuilderTestPlugin", () => {
     { previewRequiresLogin: true, trustedSeesPreview: false },
     { previewRequiresLogin: false, trustedSeesPreview: true },
   ])(
-    "offers Open preview only to who can open it (login required: $previewRequiresLogin)",
+    "offers Open preview and its build only to who can open it (login required: $previewRequiresLogin)",
     async ({ previewRequiresLogin, trustedSeesPreview }) => {
       await harness.reset();
       harness = createPluginHarness<SiteBuilderTestPlugin>({
@@ -593,8 +598,38 @@ describe("SiteBuilderTestPlugin", () => {
       expect(JSON.stringify(trusted).includes('"label":"Open preview"')).toBe(
         trustedSeesPreview,
       );
-      // The build stays theirs either way.
-      expect(JSON.stringify(trusted)).toContain('"actionId":"build-preview"');
+      expect(JSON.stringify(admin)).toContain('"actionId":"build-preview"');
+      // A preview they cannot open is not theirs to build either.
+      expect(
+        JSON.stringify(trusted).includes('"actionId":"build-preview"'),
+      ).toBe(trustedSeesPreview);
+      const trustedBuild = registration.actionHandler?.(
+        { actionId: "build-preview", input: {} },
+        trustedWorkspaceActor,
+      );
+      if (trustedSeesPreview) {
+        expect(await trustedBuild).toEqual({
+          accepted: true,
+          environment: "preview",
+        });
+      } else {
+        await expect(trustedBuild).rejects.toThrow("minimum permission");
+      }
+      // The agent's tool agrees: offered to and run for the same callers.
+      const actTool = harness
+        .getCapabilities()
+        .tools.find(({ name }) => name === "site-builder_act");
+      expect(actTool?.visibility).toBe(
+        trustedSeesPreview ? "trusted" : "admin",
+      );
+      const agentBuild = await harness.executeTool(
+        "site-builder_act",
+        { action: "build-preview", items: [{}] },
+        { userPermissionLevel: "trusted" },
+      );
+      expect(
+        JSON.stringify(agentBuild).includes("needs admin permission"),
+      ).toBe(!trustedSeesPreview);
       // Site health is an admin widget: a Trusted viewer gets none of it.
       await expect(widgetFor("trusted")).rejects.toThrow("minimum permission");
     },
@@ -614,7 +649,8 @@ describe("SiteBuilderTestPlugin", () => {
     const [tool] = capabilities.tools;
 
     expect(toolNames).toEqual(["site-builder_act"]);
-    expect(tool?.visibility).toBe("trusted");
+    // The preview requires login by default, so both builds are admins'.
+    expect(tool?.visibility).toBe("admin");
     expect(tool?.sideEffects).toBe("writes");
   });
 

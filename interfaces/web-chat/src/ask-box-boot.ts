@@ -3,6 +3,7 @@ import {
   ASK_COVER_ATTRIBUTE,
   ASK_COVER_STYLE,
   ASK_FILL_ATTRIBUTE,
+  ASK_DRAFT_KEY,
   ASK_PAGE_LOCK_ATTRIBUTE,
   ASK_READY_ATTRIBUTE,
   ASK_SEND_ATTRIBUTE,
@@ -11,6 +12,7 @@ import {
   ASK_SHEET_MEDIA,
   ASK_STATUS_ATTRIBUTE,
 } from "@brains/contracts";
+import { takeAskDraft } from "./ask-draft";
 
 /**
  * Shared progressive enhancement for every Ask box host a site renders (see
@@ -206,6 +208,15 @@ export function askBoxBootScript(version: string): string {
     host.setAttribute("${ASK_READY_ATTRIBUTE}", "");
     live.push({ host: host, open: open });
   });
+  if (live.length && !marked) {
+    var incoming = (${takeAskDraft.toString()})(${JSON.stringify(ASK_DRAFT_KEY)});
+    var field = live[0].host.querySelector("textarea");
+    if (incoming && !field.value) {
+      field.value = incoming;
+      field.focus();
+      void live[0].open();
+    }
+  }
   // A suggested question goes into the first live box's draft and opens the
   // box; the visitor still sends it. The mounted box keeps a textarea of
   // its own, set through the prototype so it sees the new value.
