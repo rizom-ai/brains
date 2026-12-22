@@ -46,6 +46,10 @@ export function useSharingState(
   };
 }
 
+function memberCount(members: readonly string[]): string {
+  return members.length === 1 ? "1 member" : `${members.length} members`;
+}
+
 /** A save refused over additional readers: confirm it once access is reviewed. */
 export function AudienceReviewDialog({
   titleId,
@@ -104,6 +108,9 @@ export function RecordSharing({
   const noun = panel?.label.toLowerCase() ?? "item";
   const isPublic =
     (panel?.visibility ?? entity.frontmatter["visibility"]) === "public";
+  const chosenGroup = panel?.groups.find(
+    (group) => `group:${group.groupId}` === selected,
+  );
   async function send(input: RecordSharingRequest): Promise<void> {
     setBusy(true);
     setError(undefined);
@@ -114,6 +121,23 @@ export function RecordSharing({
       setSelected("");
       setRetry(undefined);
       onChange(updated.additional);
+      const group = updated.groupReaders.find(
+        (reader) => reader.grantId === updated.changedGrantId,
+      );
+      if (input.action === "grant-group" && group)
+        setNotice(
+          updated.notified ? (
+            `Shared with ${group.name}. Members with a verified channel were sent a private notice.`
+          ) : (
+            <>
+              {updated.notified === false
+                ? `Shared with ${group.name}, no one notified.`
+                : "Already shared. No new notice was sent."}{" "}
+              Send its members this sign-in link:{" "}
+              <a href={api.sharedWithMeHref()}>Library → Shared with me</a>.
+            </>
+          ),
+        );
       if (
         input.action === "grant" &&
         updated.readers.some(
@@ -133,8 +157,16 @@ export function RecordSharing({
             </>
           ),
         );
-      if (input.action === "revoke")
-        setNotice("Individual access removed. Access by role is unchanged.");
+      if (input.action === "revoke") {
+        const ended = panel?.groupReaders.find(
+          (reader) => reader.grantId === input.grantId,
+        );
+        setNotice(
+          ended
+            ? `${ended.name} no longer reads this. Individual access and access by role are unchanged.`
+            : "Individual access removed. Access by role is unchanged.",
+        );
+      }
     } catch (error) {
       setError(errorMessage(error));
       setRetry(input);
@@ -187,7 +219,7 @@ export function RecordSharing({
           {panel && !retry && (
             <>
               {!isPublic &&
-                (panel.candidates.length ? (
+                (panel.candidates.length || panel.groups.length ? (
                   <div className={cx("", s.inline)}>
                     <select
                       aria-label="Reader"
@@ -199,24 +231,54 @@ export function RecordSharing({
                       }
                     >
                       <option value="">Choose a reader…</option>
-                      {panel.candidates.map((person) => (
-                        <option key={person.personId} value={person.personId}>
-                          {person.name} · {person.role}
-                        </option>
-                      ))}
+                      {panel.groups.length > 0 && (
+                        <optgroup label="Groups">
+                          {panel.groups.map((group) => (
+                            <option
+                              key={group.groupId}
+                              value={`group:${group.groupId}`}
+                            >
+                              {group.name} · {memberCount(group.members)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {panel.candidates.length > 0 && (
+                        <optgroup label="People">
+                          {panel.candidates.map((person) => (
+                            <option
+                              key={person.personId}
+                              value={`person:${person.personId}`}
+                            >
+                              {person.name} · {person.role}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
                     </select>
                     <Button
                       type="button"
                       disabled={busy || !selected}
-                      onClick={() =>
-                        void send({
+                      onClick={() => {
+                        const confirmed = {
                           ...target,
-                          action: "grant",
                           confirmation: panel.confirmation,
                           operationId: crypto.randomUUID(),
-                          personId: selected,
-                        })
-                      }
+                        };
+                        void send(
+                          chosenGroup
+                            ? {
+                                ...confirmed,
+                                action: "grant-group",
+                                groupId: chosenGroup.groupId,
+                              }
+                            : {
+                                ...confirmed,
+                                action: "grant",
+                                personId: selected.slice("person:".length),
+                              },
+                        );
+                      }}
                     >
                       Share · Can read
                     </Button>
@@ -226,14 +288,48 @@ export function RecordSharing({
                     No other active accounts need access.
                   </p>
                 ))}
+              {chosenGroup && (
+                <p role="status" className={cx("", s.note)}>
+                  {chosenGroup.members.length
+                    ? `In ${chosenGroup.name} now: ${chosenGroup.members.join(", ")}.`
+                    : `No one is in ${chosenGroup.name} yet.`}{" "}
+                  Anyone added to {chosenGroup.name} later can read this too.
+                </p>
+              )}
               {!isPublic && (
                 <p className={cx("", s.note)}>
                   Not listed? Invite them as Public in Administration →
                   Invitations. Share here after they set up a passkey.
                 </p>
               )}
-              {panel.readers.length > 0 && (
+              {(panel.readers.length > 0 || panel.groupReaders.length > 0) && (
                 <AccountRows>
+                  {panel.groupReaders.map((group) => (
+                    <AccountRow
+                      key={group.grantId}
+                      name={group.name}
+                      detail={`Group · Can read · ${group.members.join(", ") || "no members yet"}`}
+                      action={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          disabled={busy}
+                          aria-label={`Remove access for ${group.name}`}
+                          onClick={() =>
+                            void send({
+                              ...target,
+                              action: "revoke",
+                              confirmation: panel.confirmation,
+                              operationId: crypto.randomUUID(),
+                              grantId: group.grantId,
+                            })
+                          }
+                        >
+                          Remove
+                        </Button>
+                      }
+                    />
+                  ))}
                   {panel.readers.map((person) => (
                     <AccountRow
                       key={person.grantId}

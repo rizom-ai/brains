@@ -216,6 +216,13 @@ type PeopleDataSchema = Strict<{
     administeredBy: z.ZodNumber;
   }>;
   people: z.ZodArray<PersonSchema>;
+  groups: z.ZodArray<
+    Strict<{
+      groupId: z.ZodString;
+      name: z.ZodString;
+      memberUserIds: z.ZodArray<z.ZodString>;
+    }>
+  >;
   activeCount: z.ZodNumber;
   activeAdminCount: z.ZodNumber;
   suspendedCount: z.ZodNumber;
@@ -265,6 +272,13 @@ export const peopleDataSchema: PeopleDataSchema = z.strictObject({
     administeredBy: z.number().int().nonnegative(),
   }),
   people: z.array(personSchema),
+  groups: z.array(
+    z.strictObject({
+      groupId: z.string(),
+      name: z.string(),
+      memberUserIds: z.array(z.string()),
+    }),
+  ),
   activeCount: z.number().int().nonnegative(),
   activeAdminCount: z.number().int().nonnegative(),
   suspendedCount: z.number().int().nonnegative(),
@@ -281,7 +295,7 @@ export const peopleRead: ReadDefinition<
 > = defineRead({
   name: "people",
   description:
-    "Read the people with access to this brain: each one's userId, role, status, passkeys, linked channel identities and external brain peers, plus the brain's anchor, how many are active, and the channel types an identity can be attached on. Pass selected, a userId, to mark one. Change them with admin_act.",
+    "Read the people with access to this brain: each one's userId, role, status, passkeys, linked channel identities and external brain peers, plus the groups records are shared with and who is in each, the brain's anchor, how many are active, and the channel types an identity can be attached on. Pass selected, a userId, to mark one. Change them with admin_act.",
   permission: "admin",
   input: peopleQuerySchema,
   output: peopleDataSchema,

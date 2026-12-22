@@ -65,11 +65,20 @@ import {
   entityReadGrants,
   type EntityGrantReceiptsTable,
   entityGrantReceipts,
+  type AuthPeopleGroupsTable,
+  authPeopleGroups,
+  type AuthPeopleGroupMembersTable,
+  authPeopleGroupMembers,
+  type EntityGroupReadGrantsTable,
+  entityGroupReadGrants,
 } from "./runtime-schema-sharing";
 
 export const authRuntimeSchema: {
   entityReadGrants: EntityReadGrantsTable;
   entityGrantReceipts: EntityGrantReceiptsTable;
+  authPeopleGroups: AuthPeopleGroupsTable;
+  authPeopleGroupMembers: AuthPeopleGroupMembersTable;
+  entityGroupReadGrants: EntityGroupReadGrantsTable;
   a2aPeerTrust: A2aPeerTrustTable;
   authAccessSeedState: AuthAccessSeedStateTable;
   authAccountPluginSettings: AuthAccountPluginSettingsTable;
@@ -95,6 +104,9 @@ export const authRuntimeSchema: {
 } = {
   entityReadGrants,
   entityGrantReceipts,
+  authPeopleGroups,
+  authPeopleGroupMembers,
+  entityGroupReadGrants,
   a2aPeerTrust,
   authAccessSeedState,
   authAccountPluginSettings,

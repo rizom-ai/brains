@@ -81,6 +81,13 @@ export const entityReadGrantOperationSchema: z.ZodDiscriminatedUnion<
     >,
     Strict<
       EntitySharingTargetShape & {
+        action: z.ZodLiteral<"grant-group">;
+        operationId: z.ZodString;
+        groupId: z.ZodString;
+      }
+    >,
+    Strict<
+      EntitySharingTargetShape & {
         action: z.ZodLiteral<"revoke">;
         operationId: z.ZodString;
         grantId: z.ZodString;
@@ -93,6 +100,12 @@ export const entityReadGrantOperationSchema: z.ZodDiscriminatedUnion<
     operationId: z.string().min(1),
     personId: z.string().min(1),
   }),
+  // Every current and later member of the group reads the record.
+  entitySharingTargetSchema.extend({
+    action: z.literal("grant-group"),
+    operationId: z.string().min(1),
+    groupId: z.string().min(1),
+  }),
   entitySharingTargetSchema.extend({
     action: z.literal("revoke"),
     operationId: z.string().min(1),
@@ -104,14 +117,23 @@ export type EntityReadGrantOperation = z.output<
   typeof entityReadGrantOperationSchema
 >;
 
+/** Who a grant names: one person, or a group and whoever is in it. */
+export type EntityReadGrantReader =
+  { id: string; personId: string } | { id: string; groupId: string };
+
 export interface EntityReadGrantAccess {
+  /**
+   * A person's own grants and those of every group they are in now, one per
+   * record. What a member holds through a group has its own ID for that stay
+   * in the group: it is never the group grant's ID, and rejoining changes it.
+   */
   forPerson(
     personId: string,
   ): Promise<(EntitySharingTarget & { grantId: string })[]>;
   readers(
     actorUserId: string,
     target: EntitySharingTarget,
-  ): Promise<{ id: string; personId: string }[]>;
+  ): Promise<EntityReadGrantReader[]>;
   /** An opaque change detector for an editor, never a list or count. */
   audience(
     target: EntitySharingTarget,
@@ -129,6 +151,62 @@ export interface EntityReadGrantAccess {
     /** Only a newly committed grant attempts delivery. */
     notified?: boolean;
   }>;
+}
+
+/** A named set of people an Admin shares records with at once. */
+export interface PeopleGroup {
+  id: string;
+  name: string;
+  /** Everyone in the group, whatever their account's status. */
+  memberPersonIds: string[];
+}
+
+/** One Admin change to a group or to who is in it. */
+export const peopleGroupOperationSchema: z.ZodDiscriminatedUnion<
+  [
+    Strict<{ action: z.ZodLiteral<"create">; name: z.ZodString }>,
+    Strict<{ action: z.ZodLiteral<"delete">; groupId: z.ZodString }>,
+    Strict<{
+      action: z.ZodLiteral<"add-member">;
+      groupId: z.ZodString;
+      personId: z.ZodString;
+    }>,
+    Strict<{
+      action: z.ZodLiteral<"remove-member">;
+      groupId: z.ZodString;
+      personId: z.ZodString;
+    }>,
+  ]
+> = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("create"),
+    name: z.string().trim().min(1).max(80),
+  }),
+  z.strictObject({
+    action: z.literal("delete"),
+    groupId: z.string().min(1),
+  }),
+  z.strictObject({
+    action: z.literal("add-member"),
+    groupId: z.string().min(1),
+    personId: z.string().min(1),
+  }),
+  z.strictObject({
+    action: z.literal("remove-member"),
+    groupId: z.string().min(1),
+    personId: z.string().min(1),
+  }),
+]);
+
+export type PeopleGroupOperation = z.output<typeof peopleGroupOperationSchema>;
+
+export interface PeopleGroupAccess {
+  list(): Promise<PeopleGroup[]>;
+  /** The group after the change; a deleted group as it last was. */
+  apply(
+    actorUserId: string,
+    operation: PeopleGroupOperation,
+  ): Promise<PeopleGroup>;
 }
 
 export interface AuthMutationContext {
