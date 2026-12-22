@@ -28,4 +28,17 @@ plugins:
       redirectUri: https://your-brain.example/linkedin/publishing/oauth/callback
 ```
 
+### Posting as an organization
+
+Set `organizationId`, the number in the page's admin URL (quoted), to post on an organization's LinkedIn page instead of the Anchor's profile:
+
+```yaml
+plugins:
+  linkedin-publishing:
+    organizationId: "12345"
+    oauth: # as above
+```
+
+The app then needs the **Community Management API** product instead, which LinkedIn reviews. Consent asks for `w_organization_social` only, and whoever connects must be an admin of the page. The token answer carries the organization, so `social-media` needs no `organizationId` of its own. The two modes keep separate connections: after a switch, the Anchor connects again.
+
 Without `oauth` the plugin registers nothing. Account settings need `BRAIN_ENCRYPTION_KEY`. LinkedIn tokens last 60 days; reconnecting before they expire skips LinkedIn's consent screen.

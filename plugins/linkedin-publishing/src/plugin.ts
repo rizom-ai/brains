@@ -18,6 +18,7 @@ import {
   isExpired,
   LinkedInConnections,
   LinkedInOAuthClient,
+  ORGANIZATION_PUBLISHING_SCOPES,
   PUBLISHING_SCOPES,
   type LinkedInFetch,
   type OAuthPaths,
@@ -28,6 +29,7 @@ import {
   linkedInPublishingStatus,
   publishingHandlers,
   registerPublishingWorkspace,
+  type PublishesAs,
   type PublishingHandlers,
 } from "./workspace";
 import packageJson from "../package.json";
@@ -40,6 +42,7 @@ const PATHS: OAuthPaths = {
 
 const DEFAULT_WORKSPACE_URL = "/studio";
 const ACCOUNT_KEY = "account";
+const ORGANIZATION_ACCOUNT_KEY = "organization-account";
 
 const oauthConfigSchema: z.ZodObject<{
   clientId: z.ZodString;
@@ -65,11 +68,19 @@ const oauthConfigSchema: z.ZodObject<{
 
 export const linkedInPublishingConfigSchema: z.ZodObject<{
   oauth: z.ZodOptional<typeof oauthConfigSchema>;
+  organizationId: z.ZodOptional<z.ZodString>;
 }> = z.object({
   oauth: oauthConfigSchema
     .optional()
     .describe(
-      "The instance's own LinkedIn app with Share on LinkedIn and Sign In with OpenID Connect, separate from the profile import's app",
+      "The instance's own LinkedIn app, separate from the profile import's app: with Share on LinkedIn and Sign In with OpenID Connect, or with the Community Management API to post as an organization",
+    ),
+  organizationId: z
+    .string()
+    .regex(/^\d+$/)
+    .optional()
+    .describe(
+      "The number of the LinkedIn organization whose page posts appear on, instead of the Anchor's own profile",
     ),
 });
 
@@ -104,23 +115,38 @@ export function createLinkedInPublishingPackage(
       id: "linkedin-publishing",
       config: linkedInPublishingConfigSchema,
       setup: (context): LinkedInPublishingState => {
-        const { oauth } = context.config;
+        const { oauth, organizationId } = context.config;
         if (!oauth) return { routes: [] };
         if (new URL(oauth.redirectUri).pathname !== PATHS.callback) {
           throw new Error(
             `linkedin-publishing: oauth.redirectUri must end at ${PATHS.callback}`,
           );
         }
+        // A member's token cannot post as an organization, nor the other way
+        // round, so each keeps its own connection when the config changes.
+        const publishesAs: PublishesAs = organizationId
+          ? "organization"
+          : "member";
+        const accountKey = organizationId
+          ? ORGANIZATION_ACCOUNT_KEY
+          : ACCOUNT_KEY;
         const runtime = serviceRuntime(context);
         const connections = new LinkedInConnections(
           runtime.accountSettings,
           { pluginId: runtime.pluginId, packageName: packageJson.name },
-          {
-            definitionId: "linkedin-publishing",
-            title: "LinkedIn publishing",
-            description:
-              "The LinkedIn connection the brain publishes your posts with. Connect from LinkedIn in Studio's Publish section.",
-          },
+          organizationId
+            ? {
+                definitionId: "linkedin-organization-publishing",
+                title: "LinkedIn page publishing",
+                description:
+                  "The LinkedIn connection the brain publishes to your organization's page with. Connect from LinkedIn in Studio's Publish section.",
+              }
+            : {
+                definitionId: "linkedin-publishing",
+                title: "LinkedIn publishing",
+                description:
+                  "The LinkedIn connection the brain publishes your posts with. Connect from LinkedIn in Studio's Publish section.",
+              },
         );
         const account = runtime.classRuntimeState.scoped({
           namespace: "linkedin-publishing.connection",
@@ -128,7 +154,7 @@ export function createLinkedInPublishingPackage(
         });
 
         const token = async (): Promise<LinkedInPublishingToken> => {
-          const connected = await account.get(ACCOUNT_KEY);
+          const connected = await account.get(accountKey);
           if (!connected) return { status: "not-connected" };
           // Posts publish as the Anchor: a connection made by someone who is
           // no longer the Anchor, or no longer active, publishes nothing.
@@ -140,7 +166,11 @@ export function createLinkedInPublishingPackage(
           const connection = await connections.get(connected.userId);
           if (!connection) return { status: "not-connected" };
           if (isExpired(connection, now())) return { status: "expired" };
-          return { status: "connected", accessToken: connection.accessToken };
+          return {
+            status: "connected",
+            accessToken: connection.accessToken,
+            ...(organizationId ? { organizationId } : {}),
+          };
         };
         // Posts may publish in a job worker; the token answers there too.
         runtime.answer(linkedInPublishingTokenContract, token, {
@@ -151,8 +181,9 @@ export function createLinkedInPublishingPackage(
           connections,
           forget: async (userId: string): Promise<void> => {
             await connections.forget(userId);
-            await account.delete(ACCOUNT_KEY);
+            await account.delete(accountKey);
           },
+          publishesAs,
           startUrl: new URL(PATHS.start, oauth.redirectUri).toString(),
           now,
         };
@@ -174,7 +205,12 @@ export function createLinkedInPublishingPackage(
             mode: {
               kind: "direct",
               oauth: new LinkedInOAuthClient(
-                { ...oauth, scopes: PUBLISHING_SCOPES },
+                {
+                  ...oauth,
+                  scopes: organizationId
+                    ? ORGANIZATION_PUBLISHING_SCOPES
+                    : PUBLISHING_SCOPES,
+                },
                 deps.fetch,
               ),
             },
@@ -182,7 +218,7 @@ export function createLinkedInPublishingPackage(
             connections: {
               save: async (userId, linkedInToken): Promise<void> => {
                 await connections.save(userId, linkedInToken);
-                await account.set(ACCOUNT_KEY, { userId });
+                await account.set(accountKey, { userId });
               },
             },
             resolveSession: async (request) =>
