@@ -1,7 +1,7 @@
 {
   "name": "@brains/template-definitions",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1146",
+  "version": "0.2.0-alpha.1147",
   "dependencies": {
     "@brains/content-formatters": "workspace:*",
     "@brains/contracts": "workspace:*",

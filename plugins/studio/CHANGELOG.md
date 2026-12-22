@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1147
+
+### Patch Changes
+
+- [#1813](https://github.com/rizom-ai/brains/pull/1813) [`c9accbc`](https://github.com/rizom-ai/brains/commit/c9accbc4a724827b2ebf6665434efdec970c5f62) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio no longer keeps a browser's notification subscription forever when its push service refuses every delivery with a status other than 404 or 410. A subscription refused five times in a row over at least a day is dropped, as a gone one already was; a delivery accepted in between starts the count again. The count survives a restart and is kept apart from the browser registrations, which an earlier release still reads unchanged. A push service that is briefly unavailable (408, 429 or a 5xx answer) never drops a subscription.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1147
+  - @brains/app-ui-react@0.2.0-alpha.1147
+  - @brains/brand-rizom@0.2.0-alpha.1147
+  - @brains/console-theme@0.2.0-alpha.1147
+  - @brains/contracts@0.2.0-alpha.1147
+  - @brains/document@0.2.0-alpha.1147
+  - @brains/installable@0.2.0-alpha.1147
+  - @brains/operator-view-react@0.2.0-alpha.1147
+  - @brains/utils@0.2.0-alpha.1147
+
 ## 0.2.0-alpha.1146
 
 ### Patch Changes

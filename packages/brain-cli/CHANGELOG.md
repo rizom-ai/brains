@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1147
+
+### Patch Changes
+
+- [#1813](https://github.com/rizom-ai/brains/pull/1813) [`a3ca389`](https://github.com/rizom-ai/brains/commit/a3ca389a05f2745521c01b6eed545ac95eb81a01) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's **Content sync** page now shows a Git repository the brain has not reached yet as the state **Not connected yet**, with the reason, instead of only through a failed sync's issue, which opening the page could clear. A sync that first reaches the repository and refuses to connect it, because the repository and the brain both hold content, is now reported as a refused start is: a standing issue and a degraded `directory-sync:git-connection` health check, instead of a plain Git issue. Its message says that Git sync stays on but is not connected to this repository, and `directory-sync_status` (`git.notConnected`) and Studio give that refusal instead of saying the repository could not be reached. Both clear once a sync or a start connects.
+
+- [#1813](https://github.com/rizom-ai/brains/pull/1813) [`c9accbc`](https://github.com/rizom-ai/brains/commit/c9accbc4a724827b2ebf6665434efdec970c5f62) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio no longer keeps a browser's notification subscription forever when its push service refuses every delivery with a status other than 404 or 410. A subscription refused five times in a row over at least a day is dropped, as a gone one already was; a delivery accepted in between starts the count again. The count survives a restart and is kept apart from the browser registrations, which an earlier release still reads unchanged. A push service that is briefly unavailable (408, 429 or a 5xx answer) never drops a subscription.
+
 ## 0.2.0-alpha.1146
 
 ### Patch Changes
