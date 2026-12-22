@@ -246,7 +246,8 @@ function answerPeer(peer: FakePeer, request: Request): Promise<Response> {
 
 /**
  * A fetch that answers `peers`' hosts over HTTPS in process and hands every
- * other request to `fallback`.
+ * other request to `fallback`. A request a brain sends to the address a
+ * peer's name resolved to, the name in its Host header, is the peer's too.
  */
 export function createFakePeerFetch(
   peers: readonly FakePeer[],
@@ -256,7 +257,11 @@ export function createFakePeerFetch(
   return (input, init) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
-    const peer = url.protocol === "https:" ? byHost.get(url.host) : undefined;
+    const host =
+      url.hostname === SEED_PEER_ADDRESS
+        ? (request.headers.get("host") ?? url.host)
+        : url.host;
+    const peer = url.protocol === "https:" ? byHost.get(host) : undefined;
     return peer ? answerPeer(peer, request) : fallback(input, init);
   };
 }

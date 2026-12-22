@@ -129,7 +129,8 @@ describe("a message interface's inbound attachments", () => {
         {
           name: "notes.txt",
           mediaType: "text/plain",
-          url: "data:text/plain,saved%20attachment",
+          read: async (): Promise<Uint8Array> =>
+            new TextEncoder().encode("saved attachment"),
         },
       ],
     });
@@ -254,6 +255,27 @@ describe("a message interface's inbound attachments", () => {
     expect(turnOf(opened).attachments).toEqual([]);
     expect(opened.sent[0]).toBe(
       "Some uploads were skipped:\n- Could not read file upload: both.txt",
+    );
+  });
+
+  it("are never fetched from a link to a non-public address", async () => {
+    const opened = await openRoom();
+    await opened.receiver.receiveAuthenticated({
+      sender: admin,
+      channel: room,
+      text: "Read this",
+      attachments: async () => [
+        {
+          name: "notes.txt",
+          mediaType: "text/plain",
+          url: "http://127.0.0.1:9/notes.txt",
+        },
+      ],
+    });
+
+    expect(turnOf(opened).attachments).toEqual([]);
+    expect(opened.sent[0]).toBe(
+      "Some uploads were skipped:\n- Could not read file upload: notes.txt",
     );
   });
 

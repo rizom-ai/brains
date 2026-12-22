@@ -268,7 +268,13 @@ describe("agent_call agent resolution", () => {
     expect(String(fetchFn.mock.calls[0]?.[0])).toBe(
       "https://yeehaa.io/.well-known/agent-card.json",
     );
-    expect(String(fetchFn.mock.calls[1]?.[0])).toBe("https://yeehaa.io/a2a");
+    // Sent to the address the host was checked at, the name in the Host header.
+    expect(String(fetchFn.mock.calls[1]?.[0])).toBe(
+      "https://93.184.216.34/a2a",
+    );
+    expect(new Headers(fetchFn.mock.calls[1]?.[1]?.headers).get("host")).toBe(
+      "yeehaa.io",
+    );
   });
 
   it("refuses a peer whose entry says approved when no admin approved it", async () => {
@@ -417,7 +423,13 @@ describe("agent_call agent resolution", () => {
     expect(String(fetchFn.mock.calls[0]?.[0])).toBe(
       "https://unknown.io/.well-known/agent-card.json",
     );
-    expect(String(fetchFn.mock.calls[1]?.[0])).toBe("https://unknown.io/a2a");
+    // Sent to the address the host was checked at, the name in the Host header.
+    expect(String(fetchFn.mock.calls[1]?.[0])).toBe(
+      "https://93.184.216.34/a2a",
+    );
+    expect(new Headers(fetchFn.mock.calls[1]?.[1]?.headers).get("host")).toBe(
+      "unknown.io",
+    );
     if (!("success" in result) || result.success !== true) {
       throw new Error("Expected successful tool response");
     }
@@ -469,7 +481,13 @@ describe("agent_call agent resolution", () => {
     expect(String(fetchFn.mock.calls[0]?.[0])).toBe(
       "https://unknown.io/.well-known/agent-card.json",
     );
-    expect(String(fetchFn.mock.calls[1]?.[0])).toBe("https://unknown.io/a2a");
+    // Sent to the address the host was checked at, the name in the Host header.
+    expect(String(fetchFn.mock.calls[1]?.[0])).toBe(
+      "https://93.184.216.34/a2a",
+    );
+    expect(new Headers(fetchFn.mock.calls[1]?.[1]?.headers).get("host")).toBe(
+      "unknown.io",
+    );
     if (!("success" in result) || result.success !== true) {
       throw new Error("Expected successful tool response");
     }

@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fetchVerifiedAgentCard } from "@brains/plugins";
+import { createPinnedPublicFetch } from "@brains/utils/safe-public-fetch";
 import {
   createFakePeerFetch,
   readSeedPeers,
@@ -196,6 +197,34 @@ describe("fake A2A peers for evals", () => {
         },
       },
     ]);
+  });
+
+  it("answers an ask sent, as a brain sends it, to the peer's checked address", async () => {
+    const pinnedFetch = createPinnedPublicFetch({
+      fetchFn: createFakePeerFetch([peer], unreachable),
+      resolveHostname: async () => [SEED_PEER_ADDRESS],
+    });
+    const response = await pinnedFetch("https://yeehaa.example/a2a", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: "rpc-2",
+        method: "message/stream",
+        params: {
+          message: {
+            kind: "message",
+            messageId: "m-2",
+            role: "user",
+            parts: [{ kind: "text", text: "Hello" }],
+          },
+        },
+      }),
+    });
+    expect(response.headers.get("content-type")).toBe("text/event-stream");
+    expect(await response.text()).toContain(
+      "the eval's stand-in for yeehaa.example",
+    );
   });
 
   it("answers anything else on a peer host with 404", async () => {

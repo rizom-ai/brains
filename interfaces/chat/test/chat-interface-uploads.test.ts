@@ -29,6 +29,11 @@ const retiredDiscordUploadStoreScope: RuntimeUploadScopeOptions = {
   routePath: "/api/webhooks/chat/discord/uploads",
 };
 
+type Fetch = (
+  input: string | URL | Request,
+  init?: RequestInit,
+) => Promise<Response>;
+
 describe("ChatInterface uploads", () => {
   const suite = setupChatInterfaceTest();
 
@@ -454,6 +459,130 @@ describe("ChatInterface uploads", () => {
         },
       },
     ]);
+  });
+
+  describe("a URL-only attachment", () => {
+    /** Answers like a real fetch: it follows a redirect unless told not to. */
+    function serve(
+      routes: Record<string, () => Response>,
+    ): ReturnType<typeof mock<Fetch>> {
+      const fetchMock = mock<Fetch>(
+        async (
+          input: string | URL | Request,
+          init?: RequestInit,
+        ): Promise<Response> => {
+          const url = String(input instanceof Request ? input.url : input);
+          const answer =
+            routes[url]?.() ?? new Response("missing", { status: 404 });
+          const location = answer.headers.get("location");
+          if (location && init?.redirect !== "manual") {
+            return fetchMock(location, init);
+          }
+          return answer;
+        },
+      );
+      stubFetch(fetchMock);
+      return fetchMock;
+    }
+
+    async function send(
+      url: string,
+      size?: number,
+    ): Promise<ReturnType<typeof createThread>["post"]> {
+      suite.harness.setPermissionService(
+        new PermissionService({
+          rules: [{ pattern: "discord:*", level: "trusted" }],
+        }),
+      );
+      await suite.harness.installPlugin(createPlugin());
+      const thread = createThread();
+      await MockChatSdk.instances[0]?.handlers.mentions[0]?.(
+        thread,
+        createMessage({
+          text: "Can you summarize this PDF?",
+          attachments: [
+            {
+              name: "primer.pdf",
+              mimeType: "application/pdf",
+              ...(size === undefined ? {} : { size }),
+              url,
+            },
+          ],
+        }),
+      );
+      return thread.post;
+    }
+
+    const pdf = Buffer.from("%PDF-1.7 internal attachment");
+
+    it("is never downloaded from a private address", async () => {
+      const fetchMock = serve({
+        "https://files.internal.example/primer.pdf": () => new Response(pdf),
+      });
+
+      const post = await send("https://files.internal.example/primer.pdf");
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(post).toHaveBeenNthCalledWith(
+        1,
+        "Some uploads were skipped:\n- Could not read file upload: primer.pdf",
+      );
+      expect(
+        suite.agentService.chat.mock.calls[0]?.[2]?.attachments,
+      ).toBeUndefined();
+    });
+
+    it("does not follow a redirect to a private address", async () => {
+      const fetchMock = serve({
+        "https://cdn.discordapp.com/attachments/primer.pdf": () =>
+          new Response(null, {
+            status: 302,
+            headers: { location: "https://files.internal.example/primer.pdf" },
+          }),
+        "https://files.internal.example/primer.pdf": () => new Response(pdf),
+      });
+
+      const post = await send(
+        "https://cdn.discordapp.com/attachments/primer.pdf",
+      );
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenNthCalledWith(
+        1,
+        "Some uploads were skipped:\n- Could not read file upload: primer.pdf",
+      );
+      expect(
+        suite.agentService.chat.mock.calls[0]?.[2]?.attachments,
+      ).toBeUndefined();
+    });
+
+    it("is cut off at the upload limit when it declares no size", async () => {
+      // 128 chunks of 64 KiB, past the 5,000,000-byte file limit.
+      const chunk = new Uint8Array(64 * 1024);
+      let pulled = 0;
+      serve({
+        "https://cdn.discordapp.com/attachments/primer.pdf": () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              pull(controller): void {
+                pulled += 1;
+                if (pulled > 128) controller.close();
+                else controller.enqueue(chunk);
+              },
+            }),
+          ),
+      });
+
+      const post = await send(
+        "https://cdn.discordapp.com/attachments/primer.pdf",
+      );
+
+      expect(pulled).toBeLessThan(80);
+      expect(post).toHaveBeenNthCalledWith(
+        1,
+        "Some uploads were skipped:\n- Could not read file upload: primer.pdf",
+      );
+    });
   });
 
   it("reports unsupported, oversized, and spoofed uploads", async () => {
