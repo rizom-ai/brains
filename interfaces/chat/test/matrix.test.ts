@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { matrixBotCredentialsContract } from "@brains/contracts";
+import {
+  matrixBotCredentialsContract,
+  matrixEncryptContract,
+} from "@brains/contracts";
 import { chatConfigFromEnv } from "../src/config-from-env";
 import { chatConfigSchema } from "../src/config";
 import { toPlatformPostOutput } from "../src/chat-output";
@@ -137,6 +140,9 @@ describe("Matrix in the chat interface", () => {
       if (url.pathname.includes("/send/")) {
         return Response.json({ event_id: "$sent" });
       }
+      if (url.pathname.includes("/state/m.room.encryption")) {
+        return Response.json({ errcode: "M_NOT_FOUND" }, { status: 404 });
+      }
       return Response.json({});
     };
     const plugin = createChatPlugin(
@@ -165,6 +171,7 @@ describe("Matrix in the chat interface", () => {
       "GET /_matrix/client/v3/user/@_brain:brain.example.com/account_data/m.direct",
       "POST /_matrix/client/v3/createRoom",
       "PUT /_matrix/client/v3/user/@_brain:brain.example.com/account_data/m.direct",
+      "GET /_matrix/client/v3/rooms/!dm:brain.example.com/state/m.room.encryption/",
       "PUT /_matrix/client/v3/rooms/!dm:brain.example.com/send/m.room.message/delivery-1",
     ]);
     expect(MockChatSdk.instances).toHaveLength(0);
@@ -522,8 +529,42 @@ describe("Matrix on the brain's own homeserver", () => {
     });
   });
 
-  it("delivers with that password in the worker too", async () => {
+  it("tells delivery the bot has no encryption when it got no key, and fails until it knows", async () => {
+    const bus = suite.harness.getMockShell().getMessageBus();
+    const ask = (): Promise<unknown> =>
+      bus.send({
+        type: matrixEncryptContract.name,
+        payload: { recipient: "@alice:other.example" },
+        sender: "chat",
+      });
     answerCredentials();
+    await suite.harness.installPlugin(
+      createChatPlugin(
+        { adapters: { matrix: withoutPassword } },
+        undefined,
+        loginAccepted,
+      ),
+    );
+    expect(await ask()).toMatchObject({ success: false });
+
+    await suite.harness
+      .getMockShell()
+      .getDaemonRegistry()
+      .getByPlugin("chat")[0]
+      ?.daemon.start();
+    expect(await ask()).toEqual({ success: true, data: { status: "off" } });
+  });
+
+  it("delivers with that password in the worker too, encrypted by the process that can", async () => {
+    answerCredentials();
+    suite.harness
+      .getMockShell()
+      .getMessageBus()
+      .subscribe(matrixEncryptContract.name, async () => ({
+        success: true,
+        data: { status: "encrypted", content: { ciphertext: "sealed" } },
+      }));
+    const sent: string[] = [];
     const logins: unknown[] = [];
     const plugin = createChatPlugin(
       { adapters: { matrix: withoutPassword } },
@@ -540,6 +581,9 @@ describe("Matrix on the brain's own homeserver", () => {
           }
           if (path.endsWith("/createRoom")) {
             return Response.json({ room_id: "!dm:brain.example.com" });
+          }
+          if (path.includes("/send/")) {
+            sent.push(`${path.split("/").at(-2)} ${String(init?.body)}`);
           }
           return Response.json({ event_id: "$sent" });
         },
@@ -559,6 +603,7 @@ describe("Matrix on the brain's own homeserver", () => {
     });
 
     expect(result).toEqual({ status: "sent", providerDeliveryId: "$sent" });
+    expect(sent).toEqual(['m.room.encrypted {"ciphertext":"sealed"}']);
     expect(logins[0]).toMatchObject({ password: "from-homeserver" });
   });
 });

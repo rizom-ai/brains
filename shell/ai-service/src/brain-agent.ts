@@ -312,10 +312,9 @@ export function createBrainAgentFactory(
           {
             ...toolOptions,
             ...(capabilities.provider === "local" &&
-              !guest && {
-                localReads: true,
-                ...(config.entityLinks && { entityLinks: config.entityLinks }),
-              }),
+              !guest && { localReads: true }),
+            ...((guest || capabilities.provider === "local") &&
+              config.entityLinks && { entityLinks: config.entityLinks }),
           },
         );
 

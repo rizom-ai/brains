@@ -368,6 +368,8 @@ export function extractToolResults(
   links?: EntityLinks,
   /** How an entity type's reads hand its content back, so a source quotes its text. */
   readForm?: EntityReadForm,
+  /** Present only on a public visitor turn. */
+  guestQuestion?: string,
 ): ExtractedResults {
   const toolResults: ToolResultData[] = [];
   const cards: StructuredChatCard[] = [];
@@ -427,7 +429,13 @@ export function extractToolResults(
   }
 
   const sourcesCard = buildToolSourcesCard(
-    selectAnswerSources(sourceCandidates, answer),
+    selectAnswerSources(
+      sourceCandidates,
+      answer,
+      guestQuestion === undefined
+        ? undefined
+        : { question: guestQuestion, links },
+    ),
   );
   if (sourcesCard) cards.push(sourcesCard);
 

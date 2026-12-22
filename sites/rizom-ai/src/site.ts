@@ -80,6 +80,27 @@ export const rizomAiSite: SitePackage = createRizomSite({
     post: { label: "Essay", citable: true, navigation: { show: false } },
     deck: { label: "Talk", citable: true, navigation: { show: false } },
     agent: { label: "Agent", citable: true, navigation: { show: false } },
+    // Section ids are storage keys, not necessarily the anchors on the page.
+    "site-content": {
+      label: "Section",
+      pages: false,
+      citable: true,
+      citationPages: {
+        "foundation:mission": { title: "Mission", path: "/#mission" },
+        "foundation:why": { title: "Why a foundation", path: "/#why" },
+        "foundation:board": { title: "Foundation board", path: "/#board" },
+        "method:research": {
+          title: "Research behind the method",
+          path: "/method#science",
+        },
+        "method:check": { title: "Team exercise", path: "/method#exercise" },
+        "method:audit": { title: "Knowledge audit", path: "/method#method" },
+        "method:memory": {
+          title: "Living memory",
+          path: "/method#living-memory",
+        },
+      },
+    },
   },
 });
 

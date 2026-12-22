@@ -16,11 +16,7 @@ import {
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { ensureBotAccount, type MatrixFetch } from "./bot-account";
-import {
-  BRAIN_CHAT_CLAIM_MS,
-  brainChatStateSchema,
-  openBrainChat,
-} from "./brain-chat";
+import { brainChatStateSchema, keepOpening, openBrainChat } from "./brain-chat";
 import { personRequest } from "./person-request";
 import {
   BotKeys,
@@ -160,6 +156,8 @@ export interface MatrixServerState {
 
 export interface MatrixServerDeps {
   fetch?: MatrixFetch | undefined;
+  /** How long to wait before trying the bot's account again. */
+  botRetryDelayMs?: number | undefined;
   /** Replaces the bot's direct message that carries a link. */
   sendMatrixMessage?:
     ((matrixUserId: string, body: string) => Promise<void>) | undefined;
@@ -404,18 +402,18 @@ export function createMatrixServerPackage(
           schema: brainChatStateSchema,
         });
         // People find their chat with the brain ready in any Matrix app.
-        const openChat = async (
-          userId: string,
-          session: PersonSession,
-        ): Promise<void> => {
-          await directMessagesAnswered;
-          try {
-            const outcome = await openBrainChat({
+        const openChat = keepOpening<PersonSession>({
+          open: async (userId, session) => {
+            await directMessagesAnswered;
+            const bot = await botSession;
+            if (!bot) throw new Error("The Matrix bot has no password yet");
+            return openBrainChat({
               request: personRequest({
                 homeserverUrl: config.homeserverUrl,
                 session,
                 fetch: deps.fetch ?? fetch,
               }),
+              botRequest: bot.request.bind(bot),
               personUserId: session.userId,
               botUserId,
               store: {
@@ -428,20 +426,13 @@ export function createMatrixServerPackage(
               },
               now: Date.now,
             });
-            if (outcome === "busy") {
-              setTimeout(
-                () => void openChat(userId, session),
-                BRAIN_CHAT_CLAIM_MS,
-              ).unref();
-            }
-          } catch (error) {
-            // The next start picks it up where this one stopped.
-            runtime.logger.warn("Could not open a person's chat with the bot", {
-              error,
-              userId,
-            });
-          }
-        };
+          },
+          failed: (error, userId): void =>
+            runtime.logger.warn(
+              "Could not open a person's chat with the bot; trying again later",
+              { error, userId },
+            ),
+        });
         let workspacePath = MATRIX_WORKSPACE_PATH;
         runtime.registered(async () => {
           workspacePath =
@@ -561,6 +552,10 @@ export function createMatrixServerPackage(
             },
           });
 
+          let botExists: () => void = () => undefined;
+          const botAccount = new Promise<void>((resolve) => {
+            botExists = resolve;
+          });
           const ensureBot = async (): Promise<void> => {
             try {
               const outcome = await ensureBotAccount({
@@ -576,13 +571,17 @@ export function createMatrixServerPackage(
                 });
               }
               void nameBot();
+              botExists();
             } catch (error) {
               // The homeserver may still be starting; the chat adapter retries
               // its own login, and this asks again until the bot exists.
               runtime.logger.warn("Matrix bot account not ready yet", {
                 error,
               });
-              setTimeout(() => void ensureBot(), BOT_RETRY_DELAY_MS).unref();
+              setTimeout(
+                () => void ensureBot(),
+                deps.botRetryDelayMs ?? BOT_RETRY_DELAY_MS,
+              ).unref();
             }
           };
           await ensureBot();
@@ -681,8 +680,12 @@ export function createMatrixServerPackage(
             logger: runtime.logger,
           });
           // In the background: the set-up may wait on the homeserver, and the
-          // brain must not wait for it to become ready.
-          void botKeys.start().then(chatEncryptionReady, (error: unknown) => {
+          // brain must not wait for it to become ready. On a first deploy the
+          // homeserver starts after the brain, so this waits for the account:
+          // tried too early it would fail, and leave the bot without encryption
+          // until the next start.
+          const encryption = botAccount.then(() => botKeys.start());
+          void encryption.then(chatEncryptionReady, (error: unknown) => {
             runtime.logger.warn(
               "Could not set up the Matrix bot's encryption; its chat runs without it",
               { error },
@@ -746,7 +749,7 @@ export function createMatrixServerPackage(
             logger: runtime.logger,
             onStarted: (userId, device, session): void => {
               void cleanName(userId, session);
-              void openChat(userId, session);
+              openChat(userId, session);
               if (isPersonDevice(device)) {
                 watchVerificationRequests(device, (request) =>
                   approvals.received(userId, request),

@@ -467,6 +467,63 @@ describe("rooms for trusted peers, as the plugin hears them", () => {
   });
 });
 
+describe("a homeserver that starts after the brain", () => {
+  it("still gives the bot its encryption, once its account can be made", async () => {
+    const CONFIG = await freshConfig();
+    const shell = createMockShell({ encryptionKey: KEYS_SECRET });
+    let up = false;
+    let setUps = 0;
+    const plugins = instantiatePluginPackageDefinition(
+      createMatrixServerPackage({
+        botRetryDelayMs: 5,
+        fetch: async (): Promise<Response> => {
+          if (!up) throw new Error("ECONNREFUSED");
+          return Response.json({
+            user_id: "@_brain:brain.example.com",
+            access_token: "t",
+            device_id: "brain-keys-1",
+          });
+        },
+        setUpPersonKeys: async () => {
+          setUps += 1;
+          return {
+            outcome: { status: "created", recoveryKey: "BOT KEY" },
+            device: { stop: (): void => undefined },
+          };
+        },
+      }),
+      CONFIG,
+      { name: packageJson.name, version: packageJson.version },
+      { pluginId: "matrix-server" },
+    );
+    await registerAll(shell, plugins);
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    const ask = async (): Promise<string> =>
+      JSON.stringify(
+        await shell.getMessageBus().send({
+          type: matrixBotCredentialsContract.name,
+          payload: { purpose: "chat" },
+          sender: "chat",
+        }),
+      );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Undecided, so the chat asks again instead of starting without it.
+    expect(await ask()).toContain('"success":false');
+
+    up = true;
+    let answer = "";
+    for (const _ of Array.from({ length: 50 })) {
+      answer = await ask();
+      if (answer.includes("BOT KEY")) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(answer).toContain("BOT KEY");
+    expect(setUps).toBe(1);
+  });
+});
+
 describe("the bot's credentials", () => {
   it("are answered in the main process and in the job worker alike", async () => {
     const CONFIG = await freshConfig();

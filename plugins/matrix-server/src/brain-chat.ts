@@ -39,6 +39,49 @@ export interface BrainChatStore {
 /** How long a claim holds before the brain that made it counts as stopped. */
 export const BRAIN_CHAT_CLAIM_MS = 60_000;
 
+/** The longest wait between tries to open a chat that will not open. */
+const MAX_RETRY_MS = 60 * 60_000;
+
+/**
+ * Opens people's chats and keeps at it while one will not open: ever less
+ * often, at most hourly, with one warning. A person has one try or one timer
+ * at a time, however often their device starts, and a try uses the session of
+ * the latest start.
+ */
+export function keepOpening<Session>(options: {
+  open: (userId: string, session: Session) => Promise<"done" | "busy">;
+  /** Told of the first failure only. */
+  failed: (error: unknown, userId: string) => void;
+  later?: (run: () => void, delayMs: number) => void;
+}): (userId: string, session: Session) => void {
+  const later =
+    options.later ??
+    ((run, delayMs): void => void setTimeout(run, delayMs).unref());
+  const sessions = new Map<string, { session: Session }>();
+  const attempt = async (userId: string, failures: number): Promise<void> => {
+    const latest = sessions.get(userId);
+    if (!latest) return;
+    try {
+      if ((await options.open(userId, latest.session)) === "done") {
+        sessions.delete(userId);
+        return;
+      }
+      later(() => void attempt(userId, failures), BRAIN_CHAT_CLAIM_MS);
+    } catch (error) {
+      if (failures === 0) options.failed(error, userId);
+      later(
+        () => void attempt(userId, failures + 1),
+        Math.min(BRAIN_CHAT_CLAIM_MS * 2 ** failures, MAX_RETRY_MS),
+      );
+    }
+  };
+  return (userId, session): void => {
+    const underway = sessions.has(userId);
+    sessions.set(userId, { session });
+    if (!underway) void attempt(userId, 0);
+  };
+}
+
 /** Marks the rooms the brain makes, to find one it had no time to list. */
 const MARKER = "ai.rizom.brain_chat";
 
@@ -47,6 +90,7 @@ const membersSchema = z.object({
   chunk: z.array(
     z.object({
       state_key: z.string(),
+      sender: z.string(),
       content: z.object({ membership: z.string() }),
     }),
   ),
@@ -61,7 +105,8 @@ const createdRoomSchema = z.object({ room_id: z.string().min(1) });
  * Open a person's direct chat with the brain's bot, once, from their own
  * account and the way a Matrix app does it: private, encrypted, the bot
  * invited, and listed among their direct chats. The bot joins direct invites
- * by itself. Someone who already has a room with only the bot keeps that one.
+ * by itself. Someone who already has a room with only the bot keeps that one,
+ * and one the bot invited them to, as delivery does, is accepted for them.
  *
  * "busy" means another brain process has this in hand, as during a deploy;
  * ask again after BRAIN_CHAT_CLAIM_MS in case that one stopped.
@@ -69,12 +114,14 @@ const createdRoomSchema = z.object({ room_id: z.string().min(1) });
 export async function openBrainChat(input: {
   /** Requests on the person's account. */
   request: BotSession["request"];
+  /** Requests as the bot. */
+  botRequest: BotSession["request"];
   personUserId: string;
   botUserId: string;
   store: BrainChatStore;
   now: () => number;
 }): Promise<"done" | "busy"> {
-  const { request, personUserId, botUserId, store } = input;
+  const { request, botRequest, personUserId, botUserId, store } = input;
   const held = await store.get();
   if (held?.status === "done") return "done";
   if (held && input.now() - held.since < BRAIN_CHAT_CLAIM_MS) return "busy";
@@ -86,7 +133,15 @@ export async function openBrainChat(input: {
   if (!claimed) return "busy";
 
   const existing = await roomWithBot(request, personUserId, botUserId);
-  if (!existing) {
+  const invited = existing
+    ? undefined
+    : await invitedByBot(botRequest, personUserId, botUserId);
+  if (invited) {
+    // Joined last, so that a brain that stops before finds it pending again.
+    await encryptRoom(botRequest, invited);
+    await listAsDirect(request, personUserId, botUserId, invited);
+    await request("POST", `/join/${encodeURIComponent(invited)}`, {});
+  } else if (!existing) {
     const { room_id: roomId } = createdRoomSchema.parse(
       await request("POST", "/createRoom", {
         is_direct: true,
@@ -132,21 +187,77 @@ async function roomWithBot(
     await request("GET", "/joined_rooms"),
   );
   for (const roomId of rooms) {
-    const { chunk } = membersSchema.parse(
+    const members = membersSchema.parse(
       await request("GET", `/rooms/${encodeURIComponent(roomId)}/members`),
     );
-    const present = chunk
-      .filter(({ content }) => ["join", "invite"].includes(content.membership))
-      .map((member) => member.state_key);
-    if (
-      present.length === 2 &&
-      present.includes(personUserId) &&
-      present.includes(botUserId)
-    ) {
-      return roomId;
-    }
+    if (onlyTwo(members, personUserId, botUserId)) return roomId;
   }
   return undefined;
+}
+
+type Members = z.output<typeof membersSchema>;
+
+/** The person's membership, in a room that holds them, the bot and no one else. */
+function onlyTwo(
+  { chunk }: Members,
+  personUserId: string,
+  botUserId: string,
+): Members["chunk"][number] | undefined {
+  const present = chunk.filter(({ content }) =>
+    ["join", "invite"].includes(content.membership),
+  );
+  return present.length === 2 &&
+    present.some((member) => member.state_key === botUserId)
+    ? present.find((member) => member.state_key === personUserId)
+    : undefined;
+}
+
+/**
+ * The newest direct chat the bot invited the person to that they have not
+ * answered. Asked of the bot, which sees who is in the room before the person
+ * joins it.
+ */
+async function invitedByBot(
+  botRequest: BotSession["request"],
+  personUserId: string,
+  botUserId: string,
+): Promise<string | undefined> {
+  const direct = directRoomsSchema.parse(
+    (await botRequest(
+      "GET",
+      `/user/${encodeURIComponent(botUserId)}/account_data/m.direct`,
+      undefined,
+      [404],
+    )) ?? {},
+  );
+  for (const roomId of [...(direct[personUserId] ?? [])].reverse()) {
+    // The bot may have left a room it still lists.
+    const members = await botRequest(
+      "GET",
+      `/rooms/${encodeURIComponent(roomId)}/members`,
+      undefined,
+      [403, 404],
+    );
+    if (members === undefined) continue;
+    const person = onlyTwo(
+      membersSchema.parse(members),
+      personUserId,
+      botUserId,
+    );
+    if (person?.content.membership === "invite" && person.sender === botUserId)
+      return roomId;
+  }
+  return undefined;
+}
+
+/** Turn a room's encryption on, as its creator the bot, unless it is. */
+async function encryptRoom(
+  botRequest: BotSession["request"],
+  roomId: string,
+): Promise<void> {
+  const path = `/rooms/${encodeURIComponent(roomId)}/state/m.room.encryption/`;
+  if ((await botRequest("GET", path, undefined, [404])) !== undefined) return;
+  await botRequest("PUT", path, { algorithm: "m.megolm.v1.aes-sha2" });
 }
 
 async function madeByBrain(

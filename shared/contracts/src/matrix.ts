@@ -57,6 +57,74 @@ export const matrixBotCredentialsContract: BusContract<
   delivery: "request",
 });
 
+type MatrixEncryptRequestSchema = z.ZodObject<{
+  recipient: z.ZodString;
+  message: z.ZodOptional<
+    z.ZodObject<{
+      roomId: z.ZodString;
+      content: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+    }>
+  >;
+}>;
+type MatrixEncryptAnswerSchema = z.ZodDiscriminatedUnion<
+  [
+    z.ZodObject<{ status: z.ZodLiteral<"ready"> }>,
+    z.ZodObject<{
+      status: z.ZodLiteral<"encrypted">;
+      content: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+    }>,
+    z.ZodObject<{ status: z.ZodLiteral<"off"> }>,
+    z.ZodObject<{ status: z.ZodLiteral<"no-device"> }>,
+  ]
+>;
+
+const matrixEncryptRequestSchema: MatrixEncryptRequestSchema = z.object({
+  /** Who must be able to read it: one Matrix user id. */
+  recipient: z.string().min(1),
+  /** Left out to ask only whether a message to them could be encrypted. */
+  message: z
+    .object({
+      roomId: z.string().min(1),
+      content: z.record(z.string(), z.unknown()),
+    })
+    .optional(),
+});
+
+const matrixEncryptAnswerSchema: MatrixEncryptAnswerSchema =
+  z.discriminatedUnion("status", [
+    z.object({ status: z.literal("ready") }),
+    /** The content of the `m.room.encrypted` event to send in the room. */
+    z.object({
+      status: z.literal("encrypted"),
+      content: z.record(z.string(), z.unknown()),
+    }),
+    /** The bot chats without encryption. */
+    z.object({ status: z.literal("off") }),
+    /** The recipient has no device that could ever read it. */
+    z.object({ status: z.literal("no-device") }),
+  ]);
+
+/**
+ * Encrypt a message from the brain's bot. Only the main process holds the
+ * bot's crypto, so a job worker's request crosses to it; the asker sends the
+ * result itself, which keeps its own protection against sending twice. Fails
+ * while the bot's encryption is still starting: ask again later, and never
+ * send the message unencrypted instead.
+ */
+export const matrixEncryptContract: BusContract<
+  MatrixEncryptRequestSchema,
+  MatrixEncryptAnswerSchema,
+  "request"
+> = defineBusContract({
+  channel: "matrix:encrypt",
+  request: matrixEncryptRequestSchema,
+  response: matrixEncryptAnswerSchema,
+  delivery: "request",
+});
+
+export type MatrixEncryptRequest = z.output<typeof matrixEncryptRequestSchema>;
+export type MatrixEncryptAnswer = z.output<typeof matrixEncryptAnswerSchema>;
+
 /** The localpart every brain's bot uses, so a peer's bot is `@_brain:<peer>`. */
 export const BRAIN_BOT_LOCALPART = "_brain";
 

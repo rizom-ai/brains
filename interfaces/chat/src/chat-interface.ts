@@ -1,8 +1,10 @@
 import {
   matrixBotCredentialsContract,
+  matrixEncryptContract,
   spaceNoticeContract,
   type AgentResponse,
   type MatrixBotCredentials,
+  type MatrixEncryptAnswer,
 } from "@brains/contracts";
 import {
   interfaceRuntime,
@@ -64,6 +66,7 @@ import {
   MatrixDelivery,
   checkMatrixLogin,
 } from "./matrix-delivery";
+import { encryptAsBot } from "./matrix-encryption";
 import { matrixInviteDecision } from "./matrix-invites";
 import type { ChatIdentityAccess } from "./chat-identity";
 import {
@@ -132,7 +135,7 @@ async function homeserverBotCredentials(
 function matrixDelivery(
   config: MatrixChatAdapterConfig,
   fetchFn: ChatFetch | undefined,
-  askPassword: () => Promise<string>,
+  runtime: Pick<InterfaceRuntime, "request">,
 ): {
   isAvailable(): Promise<boolean>;
   send(input: ChannelDeliveryInput): Promise<ChannelDeliveryResult>;
@@ -140,7 +143,25 @@ function matrixDelivery(
   const delivery = new MatrixDelivery({
     baseUrl: config.baseUrl,
     userId: config.userId,
-    password: config.password ?? askPassword,
+    // A password of its own means a homeserver that is not the brain's, where
+    // the bot has no encryption. On the brain's own, the main process holds
+    // the bot's crypto and answers a job worker too.
+    ...(config.password
+      ? { password: config.password }
+      : {
+          password: (): Promise<string> => homeserverBotPassword(runtime),
+          encryption: {
+            encrypt: async (
+              request,
+            ): Promise<MatrixEncryptAnswer | undefined> => {
+              const answer = await runtime.request(
+                matrixEncryptContract,
+                request,
+              );
+              return answer.status === "answered" ? answer.data : undefined;
+            },
+          },
+        }),
     ...(fetchFn ? { fetch: fetchFn } : {}),
   });
   return {
@@ -632,6 +653,19 @@ export function createChatInterface(
           request,
         );
       });
+      // Delivery's messages in encrypted rooms, from here and from the job
+      // worker: only this process holds the bot's crypto.
+      if (config.adapters.matrix) {
+        runtime.answer(matrixEncryptContract, async ({ request }) => {
+          if (matrixCredentials.password === undefined) {
+            throw new Error("The Matrix bot has no credentials yet");
+          }
+          if (!matrixCredentials.recoveryKey) return { status: "off" };
+          const client = matrixCredentials.client?.();
+          if (!client) throw new Error("The Matrix bot is not running yet");
+          return encryptAsBot(client, request);
+        });
+      }
       return state;
     },
   });
@@ -678,8 +712,10 @@ export function createChatInterface(
               // Straight to the homeserver: the worker delivers too, and no
               // Matrix sync runs there.
               delivery: config.adapters.matrix
-                ? matrixDelivery(config.adapters.matrix, deps.fetch, () =>
-                    homeserverBotPassword(interfaceRuntime(context)),
+                ? matrixDelivery(
+                    config.adapters.matrix,
+                    deps.fetch,
+                    interfaceRuntime(context),
                   )
                 : ownerMatrixDelivery(
                     interfaceRuntime(context),
