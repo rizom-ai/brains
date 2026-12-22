@@ -78,7 +78,7 @@ export async function reconcileFaq(
     });
     signal?.throwIfAborted();
     if (!same) return { outcome: "unique" };
-    const question = readFaq(same).frontmatter.question;
+    const question = readFaq(same, "document").frontmatter.question;
     const attempt = async (
       attemptsLeft: number,
     ): Promise<FaqReconcileResult> => {
@@ -94,7 +94,7 @@ export async function reconcileFaq(
       const destination = faqSchema.parse(target.entity);
       if (
         destination.visibility !== faq.visibility ||
-        readFaq(destination).frontmatter.question !== question
+        readFaq(destination, "document").frontmatter.question !== question
       )
         return { outcome: "changed" };
       // Either member's job folds the pair; this job's FAQ stays at the
@@ -104,7 +104,10 @@ export async function reconcileFaq(
       const [away, stays] = foldsInto(faq, destination)
         ? [mine, theirs]
         : [theirs, mine];
-      const { frontmatter, answer, alternatives } = readFaq(away.faq);
+      const { frontmatter, answer, alternatives } = readFaq(
+        away.faq,
+        "document",
+      );
       try {
         await deps.entityService.foldEntity({
           source: {
@@ -113,7 +116,7 @@ export async function reconcileFaq(
             expectedRevision: away.revision,
           },
           targetRevision: stays.revision,
-          entity: prepareFaqMerge(stays.faq, {
+          entity: prepareFaqMerge(stays.faq, "document", {
             asks: frontmatter.asked,
             alternatives: [{ answer }, ...alternatives],
           }),

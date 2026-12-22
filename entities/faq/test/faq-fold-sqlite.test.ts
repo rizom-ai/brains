@@ -34,7 +34,7 @@ describe("FAQ reconciliation with atomic SQLite folding", () => {
       spyOn(service, "foldEntity").mockImplementationOnce(async (request) => {
         const current = await readFold(service, id);
         if (!current) throw new Error("Missing fixture");
-        const parsed = readFaq(current);
+        const parsed = readFaq(current, "body");
         const fields = { ...parsed.frontmatter, status: "published" as const };
         await service.updateEntity({
           entity: {
@@ -89,7 +89,7 @@ describe("FAQ reconciliation with atomic SQLite folding", () => {
     expect(await readFold(service, "source")).toBeNull();
     const target = await readFold(service, "target");
     expect(target?.metadata.asked).toBe(5);
-    expect(readFaq(target ?? { content: "" })).toMatchObject({
+    expect(readFaq(target ?? { content: "" }, "body")).toMatchObject({
       answer: "Answer target",
       alternatives: [{ answer: "Answer source" }],
     });
@@ -161,7 +161,7 @@ describe("FAQ reconciliation with atomic SQLite folding", () => {
     expect(await readFold(service, "source")).toBeNull();
     const target = await readFold(service, "target");
     expect(target?.metadata.asked).toBe(7);
-    expect(readFaq(target ?? { content: "" })).toMatchObject({
+    expect(readFaq(target ?? { content: "" }, "body")).toMatchObject({
       answer: "Edited answer",
       alternatives: [{ answer: "Answer source" }],
     });

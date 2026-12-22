@@ -199,7 +199,7 @@ describe("FaqCaptureHandler", () => {
       expect(result).toEqual({ captured: true, entityId: SLUG, merged: false });
       const [faq] = await capturedFaqs();
       expect(faq?.visibility).toBe(visibility);
-      const parsed = readFaq(faq ?? { content: "" });
+      const parsed = readFaq(faq ?? { content: "" }, "body");
       expect(parsed.frontmatter).toEqual({
         question: "How do I publish a draft post?",
         status: "draft",
@@ -252,7 +252,7 @@ describe("FaqCaptureHandler", () => {
       { entityType: "faq", options: { filter: { visibilityScope: "public" } } },
       faqSchema,
     );
-    expect(readFaq(faq ?? { content: "" }).sources).toEqual([
+    expect(readFaq(faq ?? { content: "" }, "body").sources).toEqual([
       {
         id: "post:handoffs",
         title: "Handoffs between teams",
@@ -391,7 +391,7 @@ describe("FaqCaptureHandler", () => {
     const faqs = await capturedFaqs();
     expect(faqs).toHaveLength(1);
     expect(faqs[0]?.metadata.asked).toBe(2);
-    const parsed = readFaq(faqs[0] ?? { content: "" });
+    const parsed = readFaq(faqs[0] ?? { content: "" }, "body");
     expect(parsed.answer).toBe("Choose Publish in Studio.");
     expect(parsed.alternatives).toEqual([
       { answer: "Open the post in Studio and choose Publish." },
@@ -406,7 +406,7 @@ describe("FaqCaptureHandler", () => {
 
     const [faq] = await capturedFaqs();
     expect(faq?.metadata.asked).toBe(2);
-    expect(readFaq(faq ?? { content: "" }).alternatives).toEqual([]);
+    expect(readFaq(faq ?? { content: "" }, "body").alternatives).toEqual([]);
   });
 
   for (const [existing, level] of [
@@ -466,7 +466,7 @@ describe("FaqCaptureHandler", () => {
         // Another capture job merges its reply into the same FAQ first.
         const [current] = await capturedFaqs();
         if (!current) throw new Error("Expected the seeded FAQ");
-        const parsed = readFaq(current);
+        const parsed = readFaq(current, "body");
         const frontmatter = { ...parsed.frontmatter, asked: 2 };
         await update({
           entity: {
@@ -491,7 +491,7 @@ describe("FaqCaptureHandler", () => {
     });
     const [faq] = await capturedFaqs();
     expect(faq?.metadata.asked).toBe(3);
-    expect(readFaq(faq ?? { content: "" }).alternatives).toEqual([
+    expect(readFaq(faq ?? { content: "" }, "body").alternatives).toEqual([
       { answer: "Another answer." },
       { answer: "Open the post in Studio and choose Publish." },
     ]);

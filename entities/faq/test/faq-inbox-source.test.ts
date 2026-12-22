@@ -60,7 +60,7 @@ describe("FAQ inbox", () => {
       faqSchema,
     );
     if (!faq) return null;
-    const parsed = readFaq(faq);
+    const parsed = readFaq(faq, "body");
     return {
       status: parsed.frontmatter.status,
       answer: parsed.answer,

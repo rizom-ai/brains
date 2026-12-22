@@ -65,7 +65,7 @@ export type FaqSectionData = z.output<typeof faqSectionSchema>;
 
 /** A FAQ as the section shows it. */
 function faqItem(entity: FaqEntity): FaqItem {
-  const { answer, sources } = readFaq(entity);
+  const { answer, sources } = readFaq(entity, "body");
   return {
     id: entity.id,
     question: entity.metadata.question,

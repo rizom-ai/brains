@@ -156,7 +156,7 @@ describe("FAQ merge retry eligibility with real SQLite", () => {
     const stored = await read();
     expect(stored.visibility).toBe("restricted");
     expect(stored.metadata.asked).toBe(3);
-    expect(readFaq(stored)).toMatchObject({
+    expect(readFaq(stored, "body")).toMatchObject({
       answer: "Separately reviewed answer",
       alternatives: [{ answer: "PRIVATE_MERGE_TEST_MARKER" }],
     });
