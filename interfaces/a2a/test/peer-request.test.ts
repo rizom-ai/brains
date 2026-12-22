@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { A2AClientDeps, FetchFn } from "../src/client";
 import { postToPeer } from "../src/peer-request";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 /** A test's peers are in no DNS; each resolves to a public address. */
 const resolvePublicHost = async (): Promise<string[]> => ["93.184.216.34"];
@@ -20,7 +21,10 @@ function network(endpoint: () => Promise<Response>): {
   const sent: Sent[] = [];
   const fetch: FetchFn = async (input, init) => {
     const url = String(input);
-    if (url === CARD_URL) return Response.json({ name: "Peer", url: ENDPOINT });
+    // The card is asked by name, sent to the address the name was checked at.
+    if (requestedUrl(input, init).toString() === CARD_URL) {
+      return Response.json({ name: "Peer", url: ENDPOINT });
+    }
     sent.push({ url, init });
     return endpoint();
   };
@@ -137,7 +141,7 @@ describe("postToPeer", () => {
     let cardServed = false;
     const { fetch: serve, sent } = network(async () => Response.json({}));
     const fetch: FetchFn = async (input, init) => {
-      if (String(input) === CARD_URL) cardServed = true;
+      if (requestedUrl(input, init).toString() === CARD_URL) cardServed = true;
       return serve(input, init);
     };
 

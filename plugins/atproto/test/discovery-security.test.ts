@@ -10,6 +10,7 @@ import {
   type AtprotoPdsClientLike,
 } from "@brains/atproto-contracts";
 import { AtprotoIdentityResolver } from "../src/identity-resolver";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 const repoDid = "did:plc:peer";
 
@@ -50,28 +51,33 @@ function card(
 function identityFetch(
   pdsEndpoint = "https://pds.example.com",
 ): ReturnType<typeof mock> {
-  return mock(async (input: string | URL | Request): Promise<Response> => {
-    const url = String(input);
-    if (url === "https://plc.directory/did%3Aplc%3Apeer") {
-      return Response.json({
-        id: repoDid,
-        service: [
-          {
-            id: "#atproto_pds",
-            type: "AtprotoPersonalDataServer",
-            serviceEndpoint: pdsEndpoint,
-          },
-        ],
-      });
-    }
-    if (url === "https://peer.example.com/.well-known/did.json") {
-      return Response.json({
-        id: "did:web:peer.example.com",
-        alsoKnownAs: [`at://${repoDid}`],
-      });
-    }
-    return new Response("not found", { status: 404 });
-  });
+  return mock(
+    async (
+      input: string | URL | Request,
+      init?: RequestInit,
+    ): Promise<Response> => {
+      const url = requestedUrl(input, init).toString();
+      if (url === "https://plc.directory/did%3Aplc%3Apeer") {
+        return Response.json({
+          id: repoDid,
+          service: [
+            {
+              id: "#atproto_pds",
+              type: "AtprotoPersonalDataServer",
+              serviceEndpoint: pdsEndpoint,
+            },
+          ],
+        });
+      }
+      if (url === "https://peer.example.com/.well-known/did.json") {
+        return Response.json({
+          id: "did:web:peer.example.com",
+          alsoKnownAs: [`at://${repoDid}`],
+        });
+      }
+      return new Response("not found", { status: 404 });
+    },
+  );
 }
 
 function publicResolver(): Promise<string[]> {

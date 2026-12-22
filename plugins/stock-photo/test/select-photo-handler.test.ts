@@ -8,6 +8,7 @@ import type { StockPhotoEntityWriter } from "../src/lib/set-cover-image";
 import { z } from "@brains/utils/zod";
 import {
   selectPhotoJob,
+  selectPhotoJobSchema,
   type SelectPhotoHandlerDeps,
   type SelectPhotoJobData,
 } from "../src/handlers/select-photo-handler";
@@ -240,5 +241,13 @@ describe("the select-photo job", () => {
       }),
       stagedAsset: expect.objectContaining({ ref }),
     });
+  });
+});
+
+describe("the select-photo job's input", () => {
+  it("takes a download location only on api.unsplash.com", () => {
+    const job = { ...jobData, downloadLocation: "https://attacker.example/x" };
+    expect(selectPhotoJobSchema.safeParse(job).success).toBe(false);
+    expect(selectPhotoJobSchema.safeParse(jobData).success).toBe(true);
   });
 });

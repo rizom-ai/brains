@@ -9,6 +9,7 @@ import type { FetchLike } from "@brains/utils/fetch-like";
 import { createReferencePackage, type ReferenceNetwork } from "../src";
 import { sourceCheckStore } from "../src/lib/recheck";
 import packageJson from "../package.json";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 export const AUTHOR_REPO = "did:plc:author";
 export const AUTHOR_PDS = "https://pds.author.example";
@@ -94,8 +95,8 @@ export function authorRepo(
     tombstoned: false,
     accountError: undefined,
     urls: [],
-    fetch: async (request) => {
-      const url = new URL(String(request));
+    fetch: async (request, init) => {
+      const url = requestedUrl(request, init);
       repo.urls.push(url.toString());
       if (url.pathname === "/xrpc/com.atproto.identity.resolveHandle") {
         return url.searchParams.get("handle") === repo.handle

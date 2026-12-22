@@ -149,6 +149,57 @@ describe("ClientMetadataDocumentResolver", () => {
     expect(fetched).toBe(false);
   });
 
+  it("fetches the document from the address it checked, never from a later lookup", async () => {
+    // DNS rebinding: public when checked, private for any later lookup.
+    let lookups = 0;
+    const sent: { url: string; host: string | null }[] = [];
+    const resolver = new ClientMetadataDocumentResolver({
+      fetch: (input, init): Promise<Response> => {
+        sent.push({
+          url: String(input),
+          host: new Headers(init?.headers).get("host"),
+        });
+        return Promise.resolve(metadataResponse());
+      },
+      resolveAddresses: (): Promise<ResolvedAddress[]> => {
+        lookups += 1;
+        return Promise.resolve(
+          lookups === 1 ? PUBLIC_ADDRESS : [{ address: "10.0.0.1", family: 4 }],
+        );
+      },
+    });
+
+    await resolver.resolve(CLIENT_ID);
+
+    expect(lookups).toBe(1);
+    expect(sent).toEqual([
+      {
+        url: "https://93.184.216.34/oauth/metadata.json",
+        host: "client.example",
+      },
+    ]);
+  });
+
+  it("refuses a host with any non-public address among several", async () => {
+    let fetched = false;
+    const resolver = new ClientMetadataDocumentResolver({
+      fetch: (): Promise<Response> => {
+        fetched = true;
+        return Promise.resolve(metadataResponse());
+      },
+      resolveAddresses: (): Promise<ResolvedAddress[]> =>
+        Promise.resolve([
+          { address: "93.184.216.34", family: 4 },
+          { address: "fd00::1", family: 6 },
+        ]),
+    });
+
+    expect(
+      (await rejectedError(resolver.resolve(CLIENT_ID))).message,
+    ).toContain("non-public network address");
+    expect(fetched).toBe(false);
+  });
+
   it("validates every redirect destination before following it", async () => {
     let fetchCount = 0;
     const resolver = new ClientMetadataDocumentResolver({

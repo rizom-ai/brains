@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { isIP } from "node:net";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { z } from "@brains/utils/zod";
 import { AuthService } from "../src";
@@ -27,19 +28,40 @@ type Intercept = (
   answer: () => Promise<Response>,
 ) => Promise<Response>;
 
-/** The network between brains: every request B or A sends to another brain. */
+/**
+ * The network between brains: every request B or A sends to another brain.
+ * A request sent to an address goes to the brain its Host header names. One
+ * sent to a name is looked up again to connect, as fetch would, and that
+ * lookup answers `connectAnswer`.
+ */
 class Network {
+  /** Each request, by the URL its Host header names. */
   readonly fetched: string[] = [];
+  /** Each request, by the URL it was sent to. */
+  readonly sentTo: string[] = [];
+  /** The private addresses a request was connected to. */
+  readonly reachedPrivate: string[] = [];
   readonly brains = new Map<string, AuthService>();
   intercept: Intercept | undefined;
+  connectAnswer = PUBLIC_ADDRESS;
 
   readonly fetch = async (
     input: string | URL | Request,
     init?: RequestInit,
   ): Promise<Response> => {
-    const request = new Request(input, init);
-    this.fetched.push(request.url);
-    const brain = this.brains.get(new URL(request.url).host);
+    const sent = new Request(input, init);
+    this.sentTo.push(sent.url);
+    const named = new URL(sent.url);
+    const host = sent.headers.get("host");
+    if (isIP(named.hostname.replace(/^\[(.*)\]$/, "$1"))) {
+      if (host) named.host = host;
+    } else if (this.connectAnswer !== PUBLIC_ADDRESS) {
+      this.reachedPrivate.push(this.connectAnswer);
+      return new Response("Internal service", { status: 200 });
+    }
+    this.fetched.push(named.toString());
+    const request = new Request(named, sent);
+    const brain = this.brains.get(named.host);
     if (!brain) return new Response("Unknown host", { status: 502 });
     const answer = (): Promise<Response> =>
       brain.handleRequest(request.clone());
@@ -48,12 +70,17 @@ class Network {
 
   readonly resolveAddresses = async (
     hostname: string,
-  ): Promise<{ address: string; family: number }[]> => [
-    {
-      address: hostname === "internal.example" ? "10.0.0.5" : PUBLIC_ADDRESS,
-      family: 4,
-    },
-  ];
+  ): Promise<{ address: string; family: number }[]> => {
+    if (hostname === "gone.example") {
+      throw new Error(`getaddrinfo ENOTFOUND ${hostname}`);
+    }
+    return [
+      {
+        address: hostname === "internal.example" ? "10.0.0.5" : PUBLIC_ADDRESS,
+        family: 4,
+      },
+    ];
+  };
 }
 
 async function makeBrain(
@@ -324,6 +351,22 @@ describe("linking a brain", () => {
     expect(refresh.status).toBe(400);
   });
 
+  it("sends every request to the address its host was checked at, never a later answer", async () => {
+    const brains = await twoBrains();
+    // DNS rebinding: each name answers public to the check, private to a
+    // lookup made again to connect.
+    brains.network.connectAnswer = "10.0.0.5";
+
+    const callback = await linkA(brains);
+
+    expect(brains.network.reachedPrivate).toEqual([]);
+    expect(callback?.status).toBe(302);
+    expect(brains.network.sentTo.length).toBeGreaterThan(0);
+    for (const url of brains.network.sentTo) {
+      expect(new URL(url).hostname).toBe(PUBLIC_ADDRESS);
+    }
+  });
+
   it("never fetches a brain at a private address", async () => {
     const brains = await twoBrains();
 
@@ -336,6 +379,19 @@ describe("linking a brain", () => {
     expect(
       brains.network.fetched.some((url) => url.includes("internal.example")),
     ).toBe(false);
+  });
+
+  it("answers that a brain whose name does not resolve could not be reached", async () => {
+    const brains = await twoBrains();
+
+    const { start } = await roundTrip(brains.browser, {
+      mode: "link",
+      domain: "gone.example",
+    });
+
+    expect(start.status).toBe(400);
+    expect(await start.json()).toMatchObject({ error: "unreachable" });
+    expect(brains.network.sentTo).toEqual([]);
   });
 
   it("refuses an A account already linked to another person on B, and records it", async () => {

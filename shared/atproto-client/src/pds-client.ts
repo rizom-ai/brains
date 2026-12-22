@@ -1,6 +1,7 @@
 import type { AtprotoBlobRef } from "@brains/atproto-contracts";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import { z } from "@brains/utils/zod";
+import type { GuardedFetch } from "@brains/utils/safe-public-fetch";
 
 export interface AtprotoSession {
   did: string;
@@ -28,7 +29,7 @@ export interface AtprotoPdsClientConfig {
   pdsEndpoint: string;
   identifier: string;
   appPassword: string;
-  fetch?: FetchLike;
+  fetch?: GuardedFetch;
   requestTimeoutMs?: number;
 }
 
@@ -36,7 +37,10 @@ export interface AtprotoPdsClientConfig {
 // never hold either open indefinitely.
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 
-function withRequestTimeout(fetchFn: FetchLike, timeoutMs: number): FetchLike {
+function withRequestTimeout(
+  fetchFn: GuardedFetch,
+  timeoutMs: number,
+): GuardedFetch {
   return (input, init) =>
     fetchFn(input, {
       ...init,
@@ -231,7 +235,7 @@ export class AtprotoPdsClient {
   private readonly pdsEndpoint: string;
   private readonly identifier: string;
   private readonly appPassword: string;
-  private readonly fetchFn: FetchLike;
+  private readonly fetchFn: GuardedFetch;
   private session?: AtprotoSession;
 
   constructor(config: AtprotoPdsClientConfig) {

@@ -15,6 +15,7 @@ import {
   createPinnedPublicFetch,
   UnsafePublicResourceError,
   type ResolveHostname,
+  type GuardedFetch,
 } from "@brains/utils/safe-public-fetch";
 import {
   SourceCitationSchema,
@@ -320,7 +321,7 @@ function isExactDomainLikeAgentId(agentId: string): boolean {
 async function sendMessage(
   endpointUrl: string,
   message: string,
-  fetchFn: FetchFn,
+  fetchFn: GuardedFetch,
   requestSigner: A2ARequestSigner | undefined,
   options: Required<A2ANetworkOptions>,
   signal?: AbortSignal,
@@ -526,7 +527,7 @@ class A2AStreamIdleTimeoutError extends Error {
 }
 
 async function fetchWithTimeout(
-  fetchFn: FetchFn,
+  fetchFn: GuardedFetch,
   url: string,
   init: RequestInit,
   timeoutMs: number,

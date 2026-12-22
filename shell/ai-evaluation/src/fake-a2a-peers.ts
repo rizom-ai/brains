@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { parse as parseYaml } from "yaml";
 import type { FetchLike } from "@brains/utils/fetch-like";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 import { z } from "@brains/utils/zod";
 
 /**
@@ -256,12 +257,8 @@ export function createFakePeerFetch(
   const byHost = new Map(peers.map((peer) => [peer.host, peer]));
   return (input, init) => {
     const request = new Request(input, init);
-    const url = new URL(request.url);
-    const host =
-      url.hostname === SEED_PEER_ADDRESS
-        ? (request.headers.get("host") ?? url.host)
-        : url.host;
-    const peer = url.protocol === "https:" ? byHost.get(host) : undefined;
+    const url = requestedUrl(request);
+    const peer = url.protocol === "https:" ? byHost.get(url.host) : undefined;
     return peer ? answerPeer(peer, request) : fallback(input, init);
   };
 }

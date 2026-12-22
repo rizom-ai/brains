@@ -14,6 +14,7 @@ import {
   createThread,
   setupChatInterfaceTest,
 } from "./harness/chat-interface-harness";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 /** The runtime's shared upload store, where chat keeps what it is sent. */
 const sharedUploadStoreScope: RuntimeUploadScopeOptions = {
@@ -423,7 +424,8 @@ describe("ChatInterface uploads", () => {
     const fetchMock = mock((_url: string) =>
       Promise.resolve(new Response(pdf, { status: 200 })),
     );
-    stubFetch((input) => fetchMock(String(input)));
+    // By name: the download is sent to the address the name was checked at.
+    stubFetch((input, init) => fetchMock(requestedUrl(input, init).toString()));
 
     await chat?.handlers.mentions[0]?.(
       createThread(),
