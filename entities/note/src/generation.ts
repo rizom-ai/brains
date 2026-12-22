@@ -9,7 +9,7 @@ import {
 } from "@brains/sdk/internal/entity-runtime";
 import { slugify } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
-import { noteContent } from "./lib/note-markdown";
+import { headerlessDocument } from "@brains/utils/markdown-frontmatter";
 import type { noteMetadataSchema } from "./schemas/note";
 
 /** Input schema for note generation job */
@@ -70,15 +70,14 @@ export const noteGeneration: EntityGenerationDeclaration<
       regeneratePrompt: "Generate a different note title on the same topic.",
       context: uniqueTitleContext(runtime),
     });
-    const note = noteContent(finalTitle, generated.body);
     return runtime.deduplicated({
       success: true,
       id: slugify(finalTitle),
-      content: note.content,
-      metadata: {
-        title: note.title,
-        ...(note.titleStated && { titleStated: true }),
-      },
+      // The generation is asked for a markdown body, never for frontmatter:
+      // whatever the body opens with is the note's text, framed as a
+      // document that states no field.
+      content: headerlessDocument(generated.body),
+      metadata: { title: finalTitle },
       resultExtras: { title: finalTitle },
     });
   },

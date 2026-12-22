@@ -1,6 +1,5 @@
 import { knowledgeQueryTemplate } from "@brains/content-service";
 import {
-  BaseEntityFormatter,
   FallbackEntityAdapter,
   baseEntitySchema,
   type IEntityRegistry,
@@ -18,7 +17,7 @@ import {
 import type { TemplateRegistry } from "@brains/templates";
 import type { Logger } from "@brains/utils/logger";
 
-import { SHELL_ENTITY_TYPES, SHELL_TEMPLATE_NAMES } from "../constants";
+import { SHELL_ENTITY_TYPES } from "../constants";
 export interface PluginInitializeOptions {
   registerOnly?: boolean;
   registrationContext?: PluginRegistrationContext;
@@ -33,20 +32,6 @@ export function registerShellTemplates(
     knowledgeQueryTemplate,
   );
   logger.debug("Shell system templates registered");
-}
-
-export function registerBaseEntityDisplayTemplate(
-  templateRegistry: TemplateRegistry,
-  logger: Logger,
-): void {
-  templateRegistry.register(SHELL_TEMPLATE_NAMES.BASE_ENTITY_DISPLAY, {
-    name: "base-entity-display",
-    description: "Display template for base entities",
-    schema: baseEntitySchema,
-    formatter: new BaseEntityFormatter(),
-    requiredPermission: "public",
-  });
-  logger.debug("Base entity display template registered");
 }
 
 /**

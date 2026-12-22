@@ -3,7 +3,10 @@ import { createTestEntity } from "@brains/entity-service/test";
 import { createPluginHarness } from "@brains/plugins/test";
 import { describe, it, expect, beforeEach, spyOn } from "bun:test";
 import type { ContentGenerationConfig, JobHandler } from "@brains/plugins";
-import { createMockProgressReporter } from "@brains/test-utils";
+import {
+  BODY_OPENING_BLOCK_CASES,
+  createMockProgressReporter,
+} from "@brains/test-utils";
 import type { Note } from "../src/schemas/note";
 import { notePlugin } from "./note-plugin";
 
@@ -257,4 +260,43 @@ describe("the note generation", () => {
       });
     });
   });
+});
+
+describe("a generated note body that opens with ---", () => {
+  // The generation is asked for a title and a markdown body, never for
+  // frontmatter: whatever the body opens with is the note's text.
+  it.each(BODY_OPENING_BLOCK_CASES)(
+    "keeps %s as the note's text",
+    async (_name, body) => {
+      const harness = createPluginHarness();
+      await harness.installPlugin(notePlugin());
+      harness.getMockShell().generateContent = async (): Promise<unknown> => ({
+        title: "Generated Title",
+        body,
+      });
+      const handler = harness
+        .getMockShell()
+        .getJobQueueService()
+        .getHandler("note:generation");
+      if (!handler) throw new Error("No note generation");
+
+      const result = await handler.process(
+        handler.validateAndParse(asPackage({ prompt: "Write a note" })),
+        "job-123",
+        createMockProgressReporter(),
+        new AbortController().signal,
+      );
+
+      expect(result).toMatchObject({ success: true });
+      const saved = await harness.getEntityService().getEntity({
+        entityType: "note",
+        id: "generated-title",
+        visibilityScope: "restricted",
+      });
+      expect(saved?.content.trim()).toBe(body.trim());
+      expect(saved?.metadata["title"]).toBe("Generated Title");
+      expect(saved?.metadata).not.toHaveProperty("key");
+      expect(saved?.metadata).not.toHaveProperty("titleStated");
+    },
+  );
 });

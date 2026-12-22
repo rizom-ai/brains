@@ -73,7 +73,6 @@ export type {
   EntityMutationReceiptKey,
 } from "./entity-mutation-receipt";
 export { EmbeddingJobHandler } from "./handlers/embeddingJobHandler";
-export { BaseEntityFormatter } from "./base-entity-formatter";
 export {
   BaseEntityAdapter,
   FallbackEntityAdapter,

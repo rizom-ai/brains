@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1144
+
+### Patch Changes
+
+- [#1810](https://github.com/rizom-ai/brains/pull/1810) [`e08f5a2`](https://github.com/rizom-ai/brains/commit/e08f5a23ca1aa388abe0d5caa09ccb215ba2d848) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A body that opens with a `---` line is no longer read for a header in the last places that still looked for one. A site page takes its cover and Open Graph images from an entry's fields, not from a block its body opens with. `system_create` of a paperstage from written text or from a deck keeps a body's opening block as text unless the caller says the content is a whole document. Memory excerpts and the action-item and claim lists no longer cut the text between two horizontal rules. A generated note whose body opens with a block of `key: value` lines or a rule keeps it as its text. Interface and projection entity reads now offer `getEntityReadForm`, so the web chat's Ask copy and series descriptions read the style guide in the form its type's reads hold it. The unused `shell:base-entity-display` template is removed.
+- Updated dependencies [[`e08f5a2`](https://github.com/rizom-ai/brains/commit/e08f5a23ca1aa388abe0d5caa09ccb215ba2d848)]:
+  - @brains/entity-service@0.2.0-alpha.1144
+  - @brains/ai-service@0.2.0-alpha.1144
+  - @brains/content-service@0.2.0-alpha.1144
+  - @brains/identity-service@0.2.0-alpha.1144
+  - @brains/atproto-contracts@0.2.0-alpha.1144
+  - @brains/content-formatters@0.2.0-alpha.1144
+  - @brains/contracts@0.2.0-alpha.1144
+  - @brains/site-composition@0.2.0-alpha.1144
+  - @brains/utils@0.2.0-alpha.1144
+  - @brains/conversation-service@0.2.0-alpha.1144
+  - @brains/job-queue@0.2.0-alpha.1144
+  - @brains/mcp-service@0.2.0-alpha.1144
+  - @brains/messaging-service@0.2.0-alpha.1144
+  - @brains/recurring-checks@0.2.0-alpha.1144
+  - @brains/runtime-state@0.2.0-alpha.1144
+  - @brains/templates@0.2.0-alpha.1144
+
 ## 0.2.0-alpha.1143
 
 ### Patch Changes

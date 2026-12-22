@@ -13,5 +13,5 @@ packages:
 bundles: [publishing]
 docs: [docs/content-management]
 maturity: Production
-checkedAt: 0.2.0-alpha.1142
+checkedAt: 0.2.0-alpha.1143 # Series review: descriptions read the style guide in the form its type's reads hold it; this capability's surface is unchanged.
 ---

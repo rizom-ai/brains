@@ -50,15 +50,6 @@ export class ShellInitializer {
     shellRegistration.registerShellTemplates(templateRegistry, this.logger);
   }
 
-  public registerBaseEntityDisplayTemplate(
-    templateRegistry: TemplateRegistry,
-  ): void {
-    shellRegistration.registerBaseEntityDisplayTemplate(
-      templateRegistry,
-      this.logger,
-    );
-  }
-
   /**
    * Register a fallback base entity adapter.
    * Only called if no plugin (e.g. note plugin) has already registered "note".
@@ -134,7 +125,6 @@ export class ShellInitializer {
 
     try {
       this.registerShellTemplates(templateRegistry);
-      this.registerBaseEntityDisplayTemplate(templateRegistry);
       this.registerBrainCharacterSupport(entityRegistry);
       this.registerAnchorProfileSupport(entityRegistry);
       await this.initializePlugins(pluginManager, options);

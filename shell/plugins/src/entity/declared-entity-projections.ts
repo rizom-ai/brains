@@ -82,6 +82,7 @@ export function boundProjectionInput(
       getEntityTypes: entities.getEntityTypes.bind(entities),
       hasEntityType: entities.hasEntityType.bind(entities),
       getEntityTypeConfig: entities.getEntityTypeConfig.bind(entities),
+      getEntityReadForm: entities.getEntityReadForm.bind(entities),
       isProjectionOwnedEntity: entities.isProjectionOwnedEntity.bind(entities),
     }),
     resolvePrompt: context.resolvePrompt.bind(context),

@@ -1,5 +1,20 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1144
+
+### Patch Changes
+
+- Updated dependencies [[`e08f5a2`](https://github.com/rizom-ai/brains/commit/e08f5a23ca1aa388abe0d5caa09ccb215ba2d848)]:
+  - @brains/entity-service@0.2.0-alpha.1144
+  - @brains/document@0.2.0-alpha.1144
+  - @brains/identity-service@0.2.0-alpha.1144
+  - @brains/contracts@0.2.0-alpha.1144
+  - @brains/utils@0.2.0-alpha.1144
+  - @brains/conversation-service@0.2.0-alpha.1144
+  - @brains/mcp-service@0.2.0-alpha.1144
+  - @brains/messaging-service@0.2.0-alpha.1144
+  - @brains/templates@0.2.0-alpha.1144
+
 ## 0.2.0-alpha.1143
 
 ### Patch Changes

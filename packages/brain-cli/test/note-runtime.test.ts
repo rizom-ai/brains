@@ -225,17 +225,27 @@ describe("the declared note generation on the entity store", () => {
     );
   });
 
-  test("keeps a generated body's frontmatter, its title after it", async () => {
+  // The generation is asked for a markdown body, never for frontmatter: a
+  // block the body opens with is the note's text.
+  test("keeps a generated body's opening block as its text", async () => {
     const opened = await store();
-    reply = { title: "Fm Title", body: "---\nextra: kept\n---\nBody with fm" };
+    const body = "---\nextra: kept\n---\nBody with fm";
+    reply = { title: "Fm Title", body };
     expect(await generate(opened, { prompt: "x" })).toEqual({
       success: true,
       entityId: "fm-title",
       title: "Fm Title",
     });
     expect((await opened.stored("note", "fm-title"))?.content).toBe(
-      "---\nextra: kept\ntitle: Fm Title\n---\nBody with fm\n",
+      `---\n{}\n---\n${body}\n`,
     );
+    const read = await opened.service.getEntity({
+      entityType: "note",
+      id: "fm-title",
+    });
+    expect(read?.content.trim()).toBe(body);
+    expect(read?.metadata["title"]).toBe("Fm Title");
+    expect(read?.metadata).not.toHaveProperty("extra");
   });
 
   test("stores system_generate's stub and fills it", async () => {

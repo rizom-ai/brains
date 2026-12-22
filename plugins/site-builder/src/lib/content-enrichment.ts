@@ -11,7 +11,10 @@ import type { Logger } from "@brains/utils/logger";
 import { pluralize } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import type { SiteImageLookup } from "@brains/site-engine";
-import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import type {
+  BaseEntity,
+  EntityContentForm,
+} from "@brains/sdk/internal/entity-runtime";
 import type { SiteEntityReads } from "./site-builder-services";
 import type { BuildPipelineContext } from "./build-pipeline-context";
 
@@ -176,11 +179,18 @@ async function enrichValue(
   const listUrl = `/${pluralName}`;
   const listLabel = pluralName.charAt(0).toUpperCase() + pluralName.slice(1);
 
+  // Cover and OG images are fields: read in the form the type's ordinary
+  // read holds them, so a body's opening text is never taken for them.
+  const form = readFormOf(
+    options.pipelineContext.services.entityService,
+    entityType,
+  );
+
   // Resolve cover image: prefer pre-optimized build image, fall back to data URL
-  const coverImageId = extractCoverImageId(entity);
+  const coverImageId = extractCoverImageId(entity, form);
   const coverImageFields = await resolveImageFields(coverImageId, options);
 
-  const ogImageId = extractOgImageId(entity) ?? coverImageId;
+  const ogImageId = extractOgImageId(entity, form) ?? coverImageId;
   const ogImage = await resolveImageForHead(ogImageId, options);
 
   const enrichedEntity: EnrichedEntity = {
@@ -195,6 +205,20 @@ async function enrichValue(
   };
 
   return enrichedEntity;
+}
+
+/**
+ * The form a type's ordinary read holds its content in. A record of a type
+ * the brain does not register is not an ordinary read of one, so it is read
+ * as the document it carries.
+ */
+function readFormOf(
+  entityService: SiteEntityReads,
+  entityType: string,
+): EntityContentForm {
+  return entityService.getEntityTypes().includes(entityType)
+    ? entityService.getEntityReadForm(entityType)
+    : "document";
 }
 
 async function resolveImageFields(
@@ -324,11 +348,12 @@ export async function collectAllImageIds(
         publishedOnly,
         (entities) =>
           entities.forEach((entity) => {
-            const coverImageId = extractCoverImageId(entity);
+            // Each page is read as stored, so its content is the document.
+            const coverImageId = extractCoverImageId(entity, "document");
             if (coverImageId) {
               imageIds.add(coverImageId);
             }
-            const ogImageId = extractOgImageId(entity);
+            const ogImageId = extractOgImageId(entity, "document");
             if (ogImageId) {
               imageIds.add(ogImageId);
             }

@@ -9,5 +9,5 @@ packages:
 bundles: [team]
 docs: [docs/brain-model, guides/team]
 maturity: Pilot
-checkedAt: 0.2.0-alpha.1143
+checkedAt: 0.2.0-alpha.1143 # Memory excerpt review: excerpts and list items keep the text between two horizontal rules; this capability's surface is unchanged.
 ---
