@@ -49,7 +49,10 @@ if (health.operationalStatus !== "operational") {
  * Before a deploy, a fresh online backup of the brain's homeserver, when one
  * runs beside it: a SIGUSR2 makes Tuwunel back its database up into
  * `<dir>/backup`, beside the configuration that holds its secrets, and the
- * step waits until the new backup is there. Refuses the deploy when none
+ * step waits until the new backup is there. That backup has no media, so the
+ * files people sent are kept beside it, after it: each file it names is there.
+ * They are written once and never changed, so a second name for each is a
+ * copy that takes no room. Refuses the deploy when none
  * appears, as the rest of the predeploy backup does.
  */
 export function renderHomeserverBackupStep(
@@ -77,6 +80,12 @@ if docker ps --filter "name=^\${homeserver}$" --format '{{.Names}}' | grep -qx "
   if [ "$after" -le "$before" ]; then
     echo "pre-deploy snapshot: the homeserver's backup did not appear in ${dir}/backup" >&2
     exit 1
+  fi
+  if [ -d "${dir}/db/media" ]; then
+    rm -rf "${dir}/backup-media.new"
+    cp -al "${dir}/db/media" "${dir}/backup-media.new"
+    rm -rf "${dir}/backup-media"
+    mv "${dir}/backup-media.new" "${dir}/backup-media"
   fi
   echo "pre-deploy snapshot: homeserver backed up in ${dir}/backup"
 fi

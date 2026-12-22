@@ -9,5 +9,5 @@ packages:
 bundles: [built-in]
 docs: [docs/deployment-guide, guides/self-hosting]
 maturity: Production
-checkedAt: 0.2.0-alpha.1152
+checkedAt: 0.2.0-alpha.1165 # The homeserver's backup now holds the files people sent and can be put back; this capability works as before.
 ---

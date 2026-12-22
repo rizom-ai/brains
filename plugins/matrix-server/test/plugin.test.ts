@@ -182,6 +182,27 @@ describe("the matrix-server plugin", () => {
     ]);
   });
 
+  it("says in the brain's health when the homeserver is down", async () => {
+    let respond = async (): Promise<Response> => Response.json({});
+    const { plugins, shell } = await installed({ fetch: () => respond() });
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    const status = async (): Promise<string | undefined> =>
+      (await shell.getOperationalHealthRegistry().getChecks()).find(
+        ({ name }) => name.endsWith("matrix-homeserver"),
+      )?.status;
+
+    expect(await status()).toBe("healthy");
+    respond = async (): Promise<Response> =>
+      new Response("starting", { status: 503 });
+    expect(await status()).toBe("degraded");
+    respond = async (): Promise<Response> => {
+      throw new TypeError("connection refused");
+    };
+    expect(await status()).toBe("degraded");
+  });
+
   it("serves nothing in the job worker", async () => {
     const { routes } = await installed({ executionOnly: true });
 

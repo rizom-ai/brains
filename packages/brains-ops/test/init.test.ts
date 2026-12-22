@@ -230,6 +230,9 @@ describe("initPilotRepo", () => {
       existsSync(join(repo, "deploy", "scripts", "reload-homeserver.ts")),
     ).toBe(true);
     expect(
+      existsSync(join(repo, "deploy", "scripts", "restore-homeserver.ts")),
+    ).toBe(true);
+    expect(
       existsSync(join(repo, "deploy", "scripts", "resolve-deploy-handles.ts")),
     ).toBe(true);
     expect(
