@@ -120,7 +120,8 @@ describe("the brain's device on a person's account", () => {
       }
       expect(homeserver.isCrossSigned(userId, who.deviceId)).toBe(true);
     }
-  });
+    // One set-up for each request, one after the other.
+  }, 60_000);
 
   it("leaves an account alone whose keys another app holds", async () => {
     await run(person(ADA));
