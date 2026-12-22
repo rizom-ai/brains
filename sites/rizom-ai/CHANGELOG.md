@@ -1,5 +1,13 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.337
+
+### Patch Changes
+
+- [#1839](https://github.com/rizom-ai/brains/pull/1839) [`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let sites specify exact HTTPS replacements for retired guest answer links. Point Rizom's audit, team and setup links at their published destinations and avoid repeated contributor names in saved answers.
+- Updated dependencies [[`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8)]:
+  - @rizom/site@0.2.0-alpha.264
+
 ## 0.2.0-alpha.336
 
 ### Patch Changes
