@@ -17,6 +17,22 @@ import {
 } from "../src/chat";
 
 describe("public headless Chat contract", () => {
+  it("reports omitted rows without changing the session array or trusting an invalid count", async () => {
+    const counts: number[] = [];
+    for (const raw of ["1", "-1", "26", "NaN", "0"]) {
+      const client = createChatClient({
+        fetch: async () =>
+          Response.json(
+            { sessions: [] },
+            { headers: { "X-Chat-Omitted": raw } },
+          ),
+      });
+      expect(
+        await client.listSessions({}, (count) => counts.push(count)),
+      ).toEqual([]);
+    }
+    expect(counts).toEqual([1]);
+  });
   it("serializes bounded session search and archive pages without widening the transport scope", async () => {
     const requests: string[] = [];
     const client = createChatClient({

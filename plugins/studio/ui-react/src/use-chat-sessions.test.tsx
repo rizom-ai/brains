@@ -115,6 +115,24 @@ async function renderSessions(
 }
 
 describe("useChatSessions", () => {
+  it("keeps known conversations and the paging offset when one record is unavailable", async () => {
+    const harness = await renderSessions({
+      chatClient: {
+        listSessions: async (_, onOmitted): Promise<ChatSession[]> => {
+          onOmitted?.(1);
+          return Array.from({ length: 24 }, (_, index) =>
+            session(String(index)),
+          );
+        },
+        renameSession: async () => renameResult,
+      },
+    });
+    expect(harness.sessions().sessions).toHaveLength(24);
+    expect(harness.sessions().sessionControls.omitted).toBe(1);
+    expect(harness.sessions().sessionControls.error).toContain(
+      "Some conversations",
+    );
+  });
   it("keeps pins and reading position across mounts only for the signed-in account", async () => {
     const host = document.createElement("div");
     host.setAttribute("data-studio-root", "");
@@ -320,7 +338,7 @@ describe("useChatSessions", () => {
     });
 
     expect(harness.sessions().sessionControls.error).toBe(
-      "Sessions could not be loaded.",
+      "Sessions: Could not load data. Retry or reload Chat.",
     );
 
     await act(async () => harness.sessions().sessionControls.onRetry());

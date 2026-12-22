@@ -10,6 +10,7 @@ import {
   streamAssistantMessage,
   type StudioChatStreamState,
 } from "./chat-workspace-model";
+import { retryChatRead } from "./chat-recovery";
 import { studioChatKeys } from "./studio-chat-contracts";
 
 export interface ChatThreadInput {
@@ -55,6 +56,7 @@ export function useChatThread(input: ChatThreadInput): ChatThread {
   const messagesQuery = useQuery({
     queryKey: studioChatKeys.messages(sessionId ?? ""),
     queryFn: () => chatClient.getThread(sessionId ?? ""),
+    retry: retryChatRead,
     enabled:
       sessionId !== null &&
       sessionId !== undefined &&

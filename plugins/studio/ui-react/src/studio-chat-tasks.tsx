@@ -33,15 +33,22 @@ export async function taskThreads(
   const seen = new Map<string, ChatSession>();
   for (let offset = 0; ; offset += 25) {
     signal.throwIfAborted();
-    const page = await client.listSessions({
-      offset,
-      archived: false,
-      query: "",
-    });
+    let omitted = 0;
+    const page = await client.listSessions(
+      {
+        offset,
+        archived: false,
+        query: "",
+      },
+      (count) => {
+        omitted = count;
+      },
+    );
     signal.throwIfAborted();
     const before = seen.size;
     for (const thread of page) seen.set(thread.id, thread);
-    if (page.length < 25 || before === seen.size) return [...seen.values()];
+    if (page.length + omitted < 25 || before === seen.size)
+      return [...seen.values()];
   }
 }
 

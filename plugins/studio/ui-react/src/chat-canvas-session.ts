@@ -5,6 +5,7 @@ import {
   type ChatCanvasState,
   type ChatClient,
 } from "@brains/contracts/chat";
+import { ChatRecovery, chatRecoveryMessage } from "./chat-recovery";
 import { ApiError } from "./api-errors";
 import type { EntityDetail } from "./api";
 
@@ -15,6 +16,7 @@ export interface CanvasDocument {
   restored: boolean;
 }
 interface Snapshot {
+  notice?: string;
   document?: CanvasDocument;
   conflict?: ChatCanvasState;
   status: "local" | "pending" | "synced" | "failed" | "too-large";
@@ -38,6 +40,8 @@ export class CanvasSession {
   private generation = 0;
   private readonly connection: Connection | undefined;
   private closing = false;
+  private connected = false;
+  private recovery = new ChatRecovery();
   constructor(connection?: Connection) {
     this.connection = connection;
   }
@@ -52,6 +56,7 @@ export class CanvasSession {
   atRisk = (): boolean =>
     Boolean(this.state.document && (this.dirty || this.state.conflict));
   private publish(state: Snapshot): void {
+    if (state.status !== "failed" || state.conflict) this.recovery.reset();
     this.state = state;
     for (const fn of this.listeners) fn();
   }
@@ -102,6 +107,7 @@ export class CanvasSession {
       this.timer = setTimeout(this.refresh, 350);
   }
   refresh = (): void => {
+    this.recovery.reset();
     void this.flush(true);
   };
   async flush(refresh = false): Promise<boolean> {
@@ -137,8 +143,15 @@ export class CanvasSession {
           ...identity,
           canvas,
         });
+        // A write may have committed before the connection dropped. The same
+        // working copy needs no human conflict decision, even on a retry.
+        const alreadySaved =
+          writing &&
+          conflict &&
+          value &&
+          JSON.stringify(value) === JSON.stringify(writing.draft);
         if (
-          conflict ||
+          (conflict && !alreadySaved) ||
           (!writing && this.dirty && revision !== (this.revision ?? ""))
         ) {
           this.publish({ ...this.state, conflict: { revision, value } });
@@ -180,10 +193,11 @@ export class CanvasSession {
         return;
       }
     } catch (cause) {
-      this.failed(cause);
+      this.failed(cause, true);
     }
   }
-  private failed(cause: unknown): void {
+  private failed(cause: unknown, allowRetry = false): void {
+    const notice = chatRecoveryMessage(cause, "Canvas");
     if (
       (cause instanceof ChatApiError || cause instanceof ApiError) &&
       [401, 403, 404].includes(cause.status)
@@ -191,11 +205,21 @@ export class CanvasSession {
       this.dirty = false;
       this.revision = undefined;
       clearTimeout(this.timer);
-      this.publish({ status: "failed" });
+      this.recovery.reset();
+      this.publish({ status: "failed", notice });
       return;
     }
     // Network failures leave the working copy available for retry.
-    this.publish({ ...this.state, status: "failed" });
+    const retrying =
+      allowRetry &&
+      this.connected &&
+      !this.closing &&
+      this.recovery.schedule(cause, () => void this.flush(true));
+    this.publish({
+      ...this.state,
+      status: "failed",
+      notice: retrying ? "Canvas sync interrupted. Retrying…" : notice,
+    });
   }
   resolve = async (useOther: boolean): Promise<void> => {
     const remote = this.state.conflict;
@@ -237,6 +261,7 @@ export class CanvasSession {
   ): Promise<boolean> {
     if (this.closing) return false;
     this.closing = true;
+    this.recovery.reset();
     try {
       clearTimeout(this.timer);
       await this.running;
@@ -279,6 +304,7 @@ export class CanvasSession {
   }
   connect = (): (() => void) => {
     if (!this.connection) return (): void => {};
+    this.connected = true;
     this.refresh();
     const leave = (): void => {
       if (this.dirty) this.refresh();
@@ -287,6 +313,8 @@ export class CanvasSession {
     window.addEventListener("online", this.refresh);
     window.addEventListener("pagehide", leave);
     return (): void => {
+      this.connected = false;
+      this.recovery.reset();
       window.removeEventListener("focus", this.refresh);
       window.removeEventListener("online", this.refresh);
       window.removeEventListener("pagehide", leave);

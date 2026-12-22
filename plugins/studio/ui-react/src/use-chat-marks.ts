@@ -1,10 +1,11 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import type {
   ChatClient,
   ChatContinuityRequest,
   ChatSession,
 } from "@brains/contracts/chat";
 import { z } from "@brains/utils/zod";
+import { ChatRecovery } from "./chat-recovery";
 import { studioPrincipalId } from "./ui-utils";
 
 // Per-account browser preferences only. No prompts, titles, files or tool data.
@@ -43,7 +44,12 @@ export function useChatMarks(
   const key = principal
     ? `studio.chat.marks:${JSON.stringify([basePath, principal])}`
     : null;
+  const [owner, setOwner] = useState(key);
   const [marks, setMarks] = useState(() => load(key));
+  if (owner !== key) {
+    setOwner(key);
+    setMarks(load(key));
+  }
   useEffect(() => {
     if (!key) return;
     try {
@@ -52,19 +58,28 @@ export function useChatMarks(
       /* Keep in-memory marks. */
     }
   }, [key, marks]);
-  const queue = useRef<Omit<ChatContinuityRequest, "expectedUserId">[]>([]);
-  const busy = useRef(false);
+  const writer = useMemo(
+    () => ({
+      key,
+      active: false,
+      busy: false,
+      retry: new ChatRecovery(),
+      queue: new Array<Omit<ChatContinuityRequest, "expectedUserId">>(),
+    }),
+    [key],
+  );
   const refresh = useCallback(
     async (
       change?: Omit<ChatContinuityRequest, "expectedUserId">,
     ): Promise<void> => {
-      if (!principal || !sync) return;
-      if (change) queue.current.push(change);
-      if (busy.current) return;
-      busy.current = true;
+      const mounted = (): boolean => writer.active;
+      if (!principal || !sync || !mounted()) return;
+      if (change) writer.queue.push(change);
+      if (writer.busy) return;
+      writer.busy = true;
       try {
         do {
-          const first = queue.current[0];
+          const first = writer.queue[0];
           const {
             since,
             pins,
@@ -74,26 +89,38 @@ export function useChatMarks(
             ...first,
             expectedUserId: principal,
           });
-          if (first) queue.current.shift();
-          if (!queue.current.length) setMarks({ since, pins, read, bookmarks });
-        } while (queue.current.length);
-      } catch {
-        /* Local marks remain usable. Retry pending changes on focus. */
+          if (!mounted()) return;
+          writer.retry.reset();
+          if (first) writer.queue.shift();
+          if (!writer.queue.length) setMarks({ since, pins, read, bookmarks });
+        } while (writer.queue.length);
+      } catch (cause) {
+        // Retain pending marks locally. Only retry for the mounted account.
+        if (mounted()) writer.retry.schedule(cause, () => void refresh());
       } finally {
-        busy.current = false;
+        writer.busy = false;
       }
     },
-    [principal, sync],
+    [principal, sync, writer],
   );
   useEffect(() => {
-    if (!key || !sync) return;
+    if (!writer.key || !sync) return;
+    writer.active = true;
+    const retry = writer.retry;
     const loadRemote = (): void => {
+      retry.reset();
       void refresh();
     };
     loadRemote();
     window.addEventListener("focus", loadRemote);
-    return (): void => window.removeEventListener("focus", loadRemote);
-  }, [key, sync, refresh]);
+    window.addEventListener("online", loadRemote);
+    return (): void => {
+      writer.active = false;
+      retry.reset();
+      window.removeEventListener("focus", loadRemote);
+      window.removeEventListener("online", loadRemote);
+    };
+  }, [writer, sync, refresh]);
   const read = new Map(marks.read);
   return {
     pins: marks.pins,

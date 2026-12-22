@@ -4642,6 +4642,57 @@ describe("WebChatPlugin", () => {
     });
   });
 
+  it("isolates corrupt sessions, falls back to valid dates and does not follow a trimmed identity", async () => {
+    const service = makeFixedConversationService({
+      conversations: [
+        makeConversation("good", "web-chat", { lastActive: "broken" }),
+        makeConversation(" good ", "web-chat"),
+        makeConversation("failed", "web-chat"),
+        makeConversation("missing-dates", "web-chat", {
+          lastActive: "",
+          started: "",
+          created: "",
+          updated: "",
+        }),
+      ],
+      messagesByConversation: {
+        good: [makeMessage("msg", "good", "user", "Valid subject")],
+      },
+    });
+    const read = service.getMessages;
+    const seen: string[] = [];
+    service.getMessages = async (id, opts): Promise<Message[]> => {
+      seen.push(id);
+      if (id === "failed") throw new Error("private detail");
+      return read(id, opts);
+    };
+    harness.getMockShell().setConversationService(service);
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/sessions", "GET");
+    if (!route) throw new Error("No session route");
+    const response = await route.handler(
+      new Request("http://brain/api/chat/sessions"),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Chat-Omitted")).toBe("3");
+    expect(await response.json()).toEqual({
+      sessions: [
+        {
+          id: "good",
+          title: "Valid subject",
+          lastActiveAt: "2026-05-24T00:01:00.000Z",
+        },
+      ],
+    });
+    expect(seen).toEqual(["good", "failed"]);
+    const unavailable = await route.handler(
+      new Request("http://brain/api/chat/sessions?offset=2"),
+    );
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.text()).not.toContain("private detail");
+  });
+
   it("lists every session when a stored title exceeds the display limit", async () => {
     const prefix = "x".repeat(46);
     const titles = [
