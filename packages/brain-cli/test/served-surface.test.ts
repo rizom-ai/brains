@@ -111,9 +111,13 @@ function normalizeJson(value: unknown, port: string): unknown {
 const VOLATILE_HEADERS: Record<string, string> = {
   date: "<date>",
   etag: "<etag>",
-  "set-cookie": "<cookie>",
   "last-modified": "<last-modified>",
 };
+
+/** A cookie's name and attributes are the surface; a value it carries is not. */
+function normalizeCookie(cookie: string): string {
+  return cookie.replace(/^([^=]+)=[^;]+/u, "$1=<cookie>");
+}
 
 /**
  * The brain's version where a page names it (`v0.2.0` too), not as part of
@@ -161,8 +165,10 @@ function normalizeHeaders(
         name,
         name === "content-length" && contentLength !== undefined
           ? contentLength
-          : (VOLATILE_HEADERS[name] ??
-            value.replaceAll(String(port), "<port>")),
+          : name === "set-cookie"
+            ? normalizeCookie(value)
+            : (VOLATILE_HEADERS[name] ??
+              value.replaceAll(String(port), "<port>")),
       ])
       .sort(([a], [b]) => a.localeCompare(b)),
   );
@@ -289,6 +295,8 @@ const runtimeRequests: SurfaceRequest[] = [
   { path: "/.well-known/oauth-protected-resource", read: "json" },
   { path: "/.well-known/oauth-authorization-server", read: "json" },
   { path: "/login" },
+  // On plain http://localhost the unprefixed session cookie is the one in use.
+  { path: "/login", headers: { cookie: "brains_auth_session=old" } },
   { path: "/setup" },
   { path: "/studio" },
   { path: "/studio/workspaces/inbox" },
@@ -397,6 +405,15 @@ const cases: SurfaceCase[] = [
     requests: [
       ...runtimeRequests,
       { path: "/", read: "hash" },
+      // Over HTTPS it is a leftover: the brain tells the browser to drop it.
+      {
+        path: "/login",
+        host: "brain.example.test",
+        headers: {
+          cookie: "brains_auth_session=old",
+          "x-forwarded-proto": "https",
+        },
+      },
       { path: "/dashboard" },
       { path: "/about", read: "hash" },
       { path: "/about/", read: "hash" },
@@ -568,7 +585,9 @@ describe("served surface", () => {
         expect(record.headers["location"]).toStartWith(
           "https://brain.example.test/auth/preview?",
         );
-        expect(record.headers["set-cookie"]).toBe("<cookie>");
+        expect(record.headers["set-cookie"]).toBe(
+          "__Host-brains_preview=<cookie>; Path=/; HttpOnly; SameSite=Lax; Max-Age=300; Secure",
+        );
       } else expect(record.status).toBe(401);
       expect(record.headers["cache-control"]).toContain("no-store");
     }

@@ -122,7 +122,6 @@ export type {
   RefreshTokenRecord,
 } from "./refresh-token-store";
 export {
-  AUTH_SESSION_COOKIE,
   clearAuthSessionCookie,
   RuntimeAuthSessionStore,
 } from "./session-store";

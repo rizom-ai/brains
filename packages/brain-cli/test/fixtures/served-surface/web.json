@@ -495,6 +495,18 @@
     }
   },
   {
+    "request": "GET localhost/login {\"cookie\":\"brains_auth_session=old\"}",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "11074",
+      "content-type": "text/html; charset=utf-8",
+      "date": "<date>",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY"
+    }
+  },
+  {
     "request": "GET localhost/setup",
     "status": 404,
     "headers": {

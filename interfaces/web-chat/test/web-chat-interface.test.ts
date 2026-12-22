@@ -1215,7 +1215,7 @@ describe("WebChatPlugin", () => {
   });
 
   describe("a signed-in browser's requests from another origin", () => {
-    const sessionCookie = "brains_auth_session=session-token";
+    const sessionCookie = "__Host-brains_auth_session=session-token";
     const chatBody = JSON.stringify({
       id: "attacker-chosen",
       messages: [

@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { getCookie, hostCookieName } from "./host-cookies";
+import { isSecureRequest } from "./secure-request";
 import { hashToken } from "./token-hash";
 import {
   and,
@@ -54,7 +56,7 @@ export interface NotificationDevice {
   deviceId: string | null;
   cookie?: string;
 }
-export const AUTH_SESSION_COOKIE = "brains_auth_session";
+const AUTH_SESSION_COOKIE = "brains_auth_session";
 export interface AuthSessionRecord {
   /** The session token hash; doubles as the session id. */
   id: string;
@@ -66,6 +68,7 @@ export interface AuthSessionRecord {
 }
 
 export interface CreateAuthSessionOptions {
+  /** False only for a sign-in on plain http://localhost. */
   secure?: boolean;
   /** The signing-in request's User-Agent; only a short label from it is kept. */
   userAgent?: string | null;
@@ -100,7 +103,7 @@ function sessionCookie(
   expiresAt: number,
   secure: boolean,
 ): string {
-  return `${AUTH_SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.max(
+  return `${hostCookieName(AUTH_SESSION_COOKIE, secure)}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.max(
     0,
     expiresAt - nowSeconds(),
   )}${secure ? "; Secure" : ""}`;
@@ -112,8 +115,11 @@ function clearSessionCookie(name: string, secure: boolean): string {
   }`;
 }
 
-export function clearAuthSessionCookie(secure = false): string {
-  return clearSessionCookie(AUTH_SESSION_COOKIE, secure);
+export function clearAuthSessionCookie(secure: boolean): string {
+  return clearSessionCookie(
+    hostCookieName(AUTH_SESSION_COOKIE, secure),
+    secure,
+  );
 }
 
 export function clearNotificationCookie(
@@ -217,7 +223,7 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
     }
     return {
       subject,
-      cookie: sessionCookie(token, expiresAt, options.secure ?? false),
+      cookie: sessionCookie(token, expiresAt, options.secure ?? true),
       expiresAt,
     };
   }
@@ -432,19 +438,10 @@ function notificationHash(request: Request): string | undefined {
 }
 
 function getSessionTokenFromRequest(request: Request): string | undefined {
-  return getCookie(request.headers.get("cookie"), AUTH_SESSION_COOKIE);
-}
-
-export function getCookie(
-  cookieHeader: string | null,
-  name: string,
-): string | undefined {
-  if (!cookieHeader) return undefined;
-  for (const cookie of cookieHeader.split(";")) {
-    const [rawKey, ...rawValue] = cookie.trim().split("=");
-    if (rawKey === name) {
-      return rawValue.join("=");
-    }
-  }
-  return undefined;
+  const cookies = request.headers.get("cookie");
+  if (!cookies) return undefined;
+  return getCookie(
+    cookies,
+    hostCookieName(AUTH_SESSION_COOKIE, isSecureRequest(request)),
+  );
 }

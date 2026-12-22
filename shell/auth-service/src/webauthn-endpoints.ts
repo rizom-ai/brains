@@ -9,7 +9,8 @@ import type {
 } from "./passkey-service";
 import type { AuthSessionPersistence } from "./session-store";
 import type { ResolvedSetupToken, SetupFlow } from "./setup-flow";
-import { isSecureRequest, webAuthnRequestContext } from "./issuer";
+import { webAuthnRequestContext } from "./issuer";
+import { isSecureRequest } from "./secure-request";
 import { jsonResponse, oauthErrorResponse } from "./http-responses";
 
 /** The passkey operations these endpoints drive. */

@@ -25,7 +25,8 @@ import {
   safeRelativeReturnTo,
   withCors,
 } from "./http-responses";
-import { isSecureRequest } from "./issuer";
+import { clearOldCookies } from "./host-cookies";
+import { isSecureRequest } from "./secure-request";
 import { renderBrainSignInFailurePage, renderLoginPage } from "./pages";
 import { PREVIEW_LOGIN_PATH, type PreviewLogin } from "./preview-login";
 import { AuthRouteTable, type AuthRoute } from "./route-table";
@@ -277,11 +278,12 @@ export class AuthRequestRouter {
     issuer: string,
     visitorAddress?: string,
   ): Promise<Response> {
-    return (
+    return clearOldCookies(
+      request,
       (await this.routes.dispatch(request, {
         issuer,
         ...(visitorAddress ? { visitorAddress } : {}),
-      })) ?? new Response("Not Found", { status: 404 })
+      })) ?? new Response("Not Found", { status: 404 }),
     );
   }
 }

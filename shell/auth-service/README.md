@@ -36,6 +36,17 @@ The authorization server advertises Client ID Metadata Document (CIMD) support. 
 
 The deprecated Dynamic Client Registration endpoint remains available at `/register` for compatibility. It accepts `application_type` and enforces its redirect URI constraints when supplied. Dynamically registered credentials are bound to the authorization-server issuer that created them; CIMD URL identifiers remain portable across authorization servers as required by the specification.
 
+## Cookies
+
+Every cookie this package sets is `HttpOnly`, `SameSite=Lax`, `Secure` and `Path=/` with no `Domain`, and its name starts with `__Host-`. A browser then takes it only from this brain's own host, so a site on a sibling subdomain can neither plant one nor receive it.
+
+- `__Host-brains_auth_session`: the browser session, 12 hours.
+- `__Host-brains_brain_sign_in`: ties signing in through another brain to the browser that started it, 10 minutes.
+- `__Host-brains_preview`: the preview login, on the preview's own host.
+- `__Host-brains_notifications`: this browser's reminders, one year. It cannot sign in.
+
+On plain `http://localhost` the first three drop the prefix and `Secure`, because not every browser takes `Secure` cookies there. `isSecureRequest` decides it from the host the request reached, never from a setting. A deployed brain accepts no unprefixed session cookie; it clears one from before the prefix when a browser sends it to an auth route.
+
 ## Signing in through another brain
 
 A person can sign in to this brain through another brain they have an account on, with no passkey here. This brain is an OpenID Connect client of that brain, without registration: it serves its client metadata document at `/auth/brain-sign-in/client.json` and its callback at `/auth/brain-sign-in/callback`.

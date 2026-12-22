@@ -8,7 +8,8 @@ import {
 import type { AuthAccountContext, AuthAccountService } from "./account-service";
 import { getErrorMessage } from "@brains/utils/error";
 import { privateJsonResponse, readJsonRequest } from "./http-responses";
-import { isSecureRequest, webAuthnRequestContext } from "./issuer";
+import { webAuthnRequestContext } from "./issuer";
+import { isSecureRequest } from "./secure-request";
 import { AuthRouteTable, type AuthRoute } from "./route-table";
 import {
   clearAuthSessionCookie,

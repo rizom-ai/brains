@@ -11,5 +11,5 @@ packages:
 bundles: [web, core]
 docs: [docs/drive-and-obsidian]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1150 # Pinned fetch review: brain sign-in and client metadata documents connect to the address they checked; this capability's surface is unchanged. Linked brain removal review: removing a linked brain also ends the person's app passwords, so the drive asks for a new one; the drive is otherwise unchanged.
+checkedAt: 0.2.0-alpha.1156 # Pinned fetch review: brain sign-in and client metadata documents connect to the address they checked; this capability's surface is unchanged. Linked brain removal review: removing a linked brain also ends the person's app passwords, so the drive asks for a new one; the drive is otherwise unchanged.
 ---

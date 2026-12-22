@@ -73,7 +73,7 @@ import {
   type LinkedBrainAccount,
   type MatrixIgnoredReason,
 } from "./brain-sign-in";
-import { isSecureRequest } from "./issuer";
+import { isSecureRequest } from "./secure-request";
 import { SignInApprovalStore } from "./sign-in-approval-store";
 import { isLinkedThrough, LinkedBrains } from "./linked-brains";
 

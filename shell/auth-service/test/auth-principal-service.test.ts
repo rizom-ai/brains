@@ -29,7 +29,9 @@ describe("AuthPrincipalService", () => {
       const users = new AuthUserStore(database.db);
       const sessions = new RuntimeAuthSessionStore(database);
       const user = await users.ensureFirstAdminUser({ displayName: "Admin" });
-      const created = await sessions.createSession(user.id);
+      const created = await sessions.createSession(user.id, {
+        secure: false,
+      });
       const service = new AuthPrincipalService({
         appPasswords: new RuntimeAppPasswordStore(database),
         audit: new AuthAuditStore(database.db),

@@ -233,12 +233,24 @@ describe("signing in through a brain", () => {
     const onA = await brains.a.createAuthSession(brains.personOnA);
     fresh.setCookie(A, onA.cookie);
 
-    const { callback } = await roundTrip(fresh, {
+    const { start, callback } = await roundTrip(fresh, {
       mode: "sign-in",
       domain: "a.example",
       returnTo: "/studio",
     });
 
+    // Both cookies are this host's alone: no sibling host can plant them.
+    expect(start.headers.getSetCookie()).toEqual([
+      expect.stringMatching(
+        /^__Host-brains_brain_sign_in=[^;]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=600; Secure$/,
+      ),
+    ]);
+    expect(callback?.headers.getSetCookie()).toEqual([
+      "__Host-brains_brain_sign_in=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure",
+      expect.stringMatching(
+        /^__Host-brains_auth_session=sess_[^;]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+; Secure$/,
+      ),
+    ]);
     expect(callback?.status).toBe(302);
     expect(callback?.headers.get("location")).toBe("/studio");
     const onB = await account(fresh, B);
@@ -307,9 +319,9 @@ describe("signing in through a brain", () => {
 
     expect(response.status).toBe(400);
     expect(await response.text()).toContain("/login");
-    expect(response.headers.getSetCookie().join(";")).not.toContain(
-      "brains_auth_session=sess_",
-    );
+    expect(response.headers.getSetCookie()).toEqual([
+      "__Host-brains_brain_sign_in=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure",
+    ]);
   });
 
   describe("refuses an ID token", () => {

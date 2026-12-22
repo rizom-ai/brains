@@ -17,6 +17,7 @@ import {
   SIGN_IN_VERIFY_PATH,
   SIGN_OUT_PATH,
   VERIFY_PATH,
+  clearingOldCookies,
   personKey,
   type AccessRuntime,
   type ListChange,
@@ -248,7 +249,9 @@ describe("drawing behind an email", () => {
     expect(first.status).toBe(303);
     expect(first.headers.get("location")).toBe("/write?drawing=ready");
     const cookie = first.headers.get("set-cookie") ?? "";
-    expect(cookie).toMatch(/^ps_drawer=[A-Za-z0-9_-]{32,};/);
+    expect(cookie).toMatch(/^__Host-ps_drawer=[A-Za-z0-9_-]{32,};/);
+    expect(cookie).toContain("; Path=/;");
+    expect(cookie).not.toMatch(/domain=/i);
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("Secure");
     expect(cookie).toContain("SameSite=Lax");
@@ -531,7 +534,7 @@ describe("signing in by email, to edit", () => {
     expect(first.status).toBe(303);
     expect(first.headers.get("location")).toBe(`/write?edit=${EDIT_KEY}`);
     const cookie = (first.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
-    expect(cookie).toMatch(/^ps_drawer=/);
+    expect(cookie).toMatch(/^__Host-ps_drawer=/);
     expect(
       await s.access.personOf(new Request(ORIGIN, { headers: { cookie } })),
     ).toBe(personKey("maker@example.com"));
@@ -568,7 +571,7 @@ describe("signing in by email, to edit", () => {
       { remoteAddress: "10.0.0.2" },
     );
     const cookie = landed.headers.get("set-cookie") ?? "";
-    expect(cookie).toMatch(/^ps_drawer=/);
+    expect(cookie).toMatch(/^__Host-ps_drawer=/);
     expect(cookie).toContain("; Secure");
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("SameSite=Lax");
@@ -692,7 +695,9 @@ describe("a code from the email, for a browser or app the link does not open in"
       { remoteAddress: PEER },
     );
     const pending = pendingOf(asked);
-    expect(pending).toMatch(/^ps_pending=[A-Za-z0-9_-]{32,}$/);
+    expect(pending).toMatch(/^__Host-ps_pending=[A-Za-z0-9_-]{32,}$/);
+    expect(asked.headers.get("set-cookie")).toContain("; Path=/;");
+    expect(asked.headers.get("set-cookie")).toContain("; Secure");
     expect(asked.headers.get("set-cookie")).toContain("HttpOnly");
     expect(asked.headers.get("set-cookie")).toContain("SameSite=Lax");
     const used = await s.access.useCode(
@@ -703,7 +708,7 @@ describe("a code from the email, for a browser or app the link does not open in"
     expect(used.status).toBe(303);
     expect(used.headers.get("location")).toBe(`/write?edit=${EDIT_KEY}`);
     const cookie = drawerOf(used);
-    expect(cookie).toMatch(/^ps_drawer=/);
+    expect(cookie).toMatch(/^__Host-ps_drawer=/);
     expect(
       await s.access.personOf(new Request(ORIGIN, { headers: { cookie } })),
     ).toBe(personKey("maker@example.com"));
@@ -809,7 +814,7 @@ describe("a code from the email, for a browser or app the link does not open in"
       { remoteAddress: PEER },
       "sign-in",
     );
-    expect(drawerOf(used)).toMatch(/^ps_drawer=/);
+    expect(drawerOf(used)).toMatch(/^__Host-ps_drawer=/);
   });
 
   it("refuses another site", async () => {
@@ -881,4 +886,98 @@ describe("a code from the email, for a browser or app the link does not open in"
       { action: "subscribe", email: "reader@example.com" },
     ]);
   });
+});
+
+describe("the cookies' names", () => {
+  const LOCAL = "http://localhost:8080";
+  const visit = (origin: string, cookie: string): Request =>
+    new Request(`${origin}${ACCESS_PATH}`, { headers: { cookie } });
+
+  it("signs nobody in under the name from before the prefix", async () => {
+    const s = setup();
+    const cookie = await verified(s, "maker@example.com");
+    const old = cookie.replace("__Host-", "");
+    expect(old).toMatch(/^ps_drawer=/);
+    expect(await s.access.personOf(visit(ORIGIN, old))).toBeUndefined();
+    expect(
+      await s.access.personOf(visit(ORIGIN, `ps_drawer=planted; ${cookie}`)),
+    ).toBe(personKey("maker@example.com"));
+  });
+
+  it("clears an old cookie where it was set, on any answer, and only when one is held", async () => {
+    const s = setup();
+    const route = clearingOldCookies({
+      path: ACCESS_PATH,
+      method: "GET",
+      public: true,
+      handler: (request) => s.access.status(request),
+    });
+    const old = await route.handler(
+      visit(ORIGIN, "ps_drawer=old; ps_pending=older"),
+    );
+    expect(await old.json()).toEqual({ verified: false });
+    expect(old.headers.getSetCookie()).toEqual([
+      "ps_drawer=; Path=/paperstage; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+      "ps_pending=; Path=/paperstage; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+    ]);
+
+    const cookie = await verified(s);
+    const current = await route.handler(visit(ORIGIN, cookie));
+    expect(await current.json()).toMatchObject({ verified: true });
+    expect(current.headers.has("set-cookie")).toBe(false);
+
+    // On plain http://localhost those are the names in use.
+    const local = await route.handler(visit(LOCAL, "ps_drawer=in-use"));
+    expect(local.headers.has("set-cookie")).toBe(false);
+  });
+
+  it.each([LOCAL, "http://preview.localhost:8080"])(
+    "stay unprefixed on plain %s, and sign in and out there",
+    async (origin) => {
+      const s = setup();
+      const asked = await s.access.requestSignIn(
+        new Request(`${origin}${SIGN_IN_PATH}`, {
+          method: "POST",
+          headers: {
+            origin,
+            "content-type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({ email: "maker@example.com" }).toString(),
+        }),
+        { remoteAddress: "127.0.0.1" },
+      );
+      expect(asked.headers.get("set-cookie")).toMatch(/^ps_pending=/);
+      expect(asked.headers.get("set-cookie")).not.toContain("Secure");
+      const used = await s.access.useCode(
+        new Request(`${origin}${SIGN_IN_CODE_PATH}`, {
+          method: "POST",
+          headers: {
+            origin,
+            "content-type": "application/x-www-form-urlencoded",
+            cookie: pendingOf(asked),
+          },
+          body: new URLSearchParams({
+            code: s.mails[0]?.code ?? "",
+          }).toString(),
+        }),
+        { remoteAddress: "127.0.0.1" },
+        "sign-in",
+      );
+      const cookie = drawerOf(used);
+      expect(cookie).toMatch(/^ps_drawer=/);
+      expect(used.headers.get("set-cookie")).not.toContain("Secure");
+      expect(await s.access.personOf(visit(origin, cookie))).toBe(
+        personKey("maker@example.com"),
+      );
+      const out = await s.access.signOut(
+        new Request(`${origin}${SIGN_OUT_PATH}`, {
+          method: "POST",
+          headers: { origin, cookie },
+        }),
+        { remoteAddress: "127.0.0.1" },
+      );
+      expect(out.headers.get("set-cookie")).toMatch(/^ps_drawer=;/);
+      expect(await s.access.personOf(visit(origin, cookie))).toBeUndefined();
+    },
+  );
 });

@@ -10,7 +10,7 @@ A person who belongs to several brains signs in to each of them with one identit
 
 Each brain keeps its own passkeys. A person in three brains has three passkeys, three setup links to open and three places to lose access. Sign-in reaches every surface through one session:
 
-- **Studio** and the dashboard use the `brains_auth_session` cookie (`shell/auth-service/src/session-store.ts`, 12 hours), created by a passkey sign-in on `/login` (`shell/auth-service/src/webauthn-endpoints.ts`). Studio sends signed-out people to `/login` (`plugins/studio/src/editor-routes.ts`).
+- **Studio** and the dashboard use the `__Host-brains_auth_session` cookie (`shell/auth-service/src/session-store.ts`, 12 hours; `brains_auth_session` on plain `http://localhost`), created by a passkey sign-in on `/login` (`shell/auth-service/src/webauthn-endpoints.ts`). Studio sends signed-out people to `/login` (`plugins/studio/src/editor-routes.ts`).
 - **Claude (MCP)** connects with OAuth. `/authorize` needs a session and answers without one with the same login page (`unauthorizedHtmlResponse` in `shell/auth-service/src/pages.ts`). The access token's `sub` is the person's local user id; MCP requires the `mcp` scope (`interfaces/mcp/src/mcp-interface.ts`). Refresh tokens last 30 days (`shell/auth-service/src/refresh-token-store.ts`).
 - **The drive** takes app passwords only: mount clients send HTTP Basic, nothing else (`plugins/webdav/README.md`, `shell/auth-service/src/app-password-store.ts`). A person creates one in Studio under Account → Drive, so it needs a session first. It lasts a year.
 
