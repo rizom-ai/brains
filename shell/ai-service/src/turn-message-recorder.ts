@@ -6,7 +6,7 @@
  */
 
 import type { AskedBefore, AssistantTurn } from "@brains/contracts";
-import { getGuestSourceCards } from "@brains/contracts/chat";
+import { getGuestDisplayCards } from "@brains/contracts/chat";
 import type {
   ConversationMessageActor,
   ConversationMessageSource,
@@ -84,7 +84,7 @@ export function guestMessageMetadata({
   askedBefore,
   faqCapture,
 }: GuestMessageMetadataParams): { metadata: Record<string, unknown> } {
-  const sourceCards = getGuestSourceCards(cards);
+  const sourceCards = getGuestDisplayCards(cards);
   return {
     metadata: {
       userPermissionLevel: "public",
