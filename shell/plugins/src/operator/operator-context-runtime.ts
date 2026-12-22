@@ -18,7 +18,10 @@ import type { BasePluginContext } from "../base/context";
 import type { Caller } from "@brains/content-service";
 import { getServiceJobRuntimeType } from "../service/job-definition-runtime";
 import { publicJobFailure, readJobResult } from "../service/job-status";
-import { anonymousCaller } from "../service/job-authority";
+import {
+  anonymousCaller,
+  operatorCallAuthority,
+} from "../service/job-authority";
 import type {
   AccountSettingsValue,
   AnyAccountSettingsDefinition,
@@ -195,12 +198,7 @@ function operatorJobCaller(
   caller: OperatorCaller | null,
   pluginId: string,
 ): Caller {
-  return caller
-    ? {
-        actor: caller.ref,
-        permissionLevel: caller.permission,
-      }
-    : anonymousCaller(pluginId);
+  return caller ? operatorCallAuthority(caller) : anonymousCaller(pluginId);
 }
 
 function createOperatorJobs(
@@ -329,7 +327,7 @@ export async function createOperatorContext<
           input.context.permissions.assertEntityActionAllowed(
             definition.type,
             action,
-            { userPermissionLevel: permission },
+            { userPermissionLevel: caller?.actingPermission ?? permission },
           );
           return true;
         } catch {

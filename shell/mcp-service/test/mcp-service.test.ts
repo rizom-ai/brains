@@ -880,6 +880,44 @@ describe("MCPService", () => {
       ).toEqual(["exposure_default_search", "exposure_agent_only"]);
     });
 
+    it("offers a shared place its reads at its level and the asker's own actions", () => {
+      const tool = (
+        name: string,
+        visibility: "public" | "trusted" | "admin",
+        sideEffects?: Tool["sideEffects"],
+      ): Tool => ({
+        name,
+        description: name,
+        inputSchema: {},
+        visibility,
+        ...(sideEffects ? { sideEffects } : {}),
+        handler: async () => ({ success: true, data: {} }),
+      });
+      for (const each of [
+        tool("place_search", "public", "none"),
+        tool("place_mail_list", "admin", "none"),
+        tool("place_rebuild", "admin", "external"),
+        tool("place_undeclared", "admin"),
+      ])
+        mcpService.registerTool("place", each);
+      const offered = (
+        ...levels: Parameters<
+          typeof mcpService.listAgentToolsForPermissionLevel
+        >
+      ): string[] =>
+        mcpService
+          .listAgentToolsForPermissionLevel(...levels)
+          .map((entry) => entry.tool.name)
+          .filter((name) => name.startsWith("place_"));
+
+      expect(offered("trusted", "admin")).toEqual([
+        "place_search",
+        "place_rebuild",
+      ]);
+      expect(offered("trusted")).toEqual(["place_search"]);
+      expect(offered("admin")).toHaveLength(4);
+    });
+
     it("offers each caller the input its permission allows, and no tool when none", async () => {
       const narrowed: Tool = {
         name: "tides_act",

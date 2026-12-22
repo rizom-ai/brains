@@ -55,6 +55,13 @@ import {
   shouldHandleChatAction,
   shouldRouteChatMessage,
 } from "./discord-routing";
+import {
+  audienceFor,
+  contentLevel,
+  type Asker,
+  type Place,
+  type PlacedThread,
+} from "./place-level";
 import type { PromptActionStore } from "./prompt-action-store";
 import { handleSpaceNoticeAction } from "./space-notice";
 import type { ChannelNames } from "./channel-names";
@@ -88,6 +95,8 @@ interface ChatTurnControllerDeps {
   /** Resolved per call so production reads the auth service mounted at boot. */
   identityAccess: () => ChatIdentityAccess | undefined;
   channelNames: ChannelNames;
+  /** Who can read along, read anew for every answer. */
+  placeOf: (thread: PlacedThread) => Promise<Place>;
   logger: {
     debug: (message: string, context?: Record<string, unknown>) => void;
     error: (message: string, context?: Record<string, unknown>) => void;
@@ -310,6 +319,11 @@ export class ChatTurnController {
     const conversationId = getChatConversationId(platform, thread.id);
     const channelId = thread.id;
     const channelName = await this.deps.channelNames.nameOf(thread);
+    const asker: Asker = {
+      userId: event.user.userId,
+      permissionLevel: userPermissionLevel,
+    };
+    const place = await this.deps.placeOf(thread);
 
     await this.runAgentTurn({
       thread,
@@ -321,39 +335,51 @@ export class ChatTurnController {
             platform,
             conversationId,
             currentAttachments: [],
-            canRestore:
-              userPermissionLevel === "admin" ||
-              userPermissionLevel === "trusted",
+            canRestore: contentLevel(place, asker) !== "public",
           });
-        await this.answer(thread, identity, action.prompt, conversationId, {
-          userPermissionLevel,
-          isAnchor,
-          interfaceType: platform,
-          channelId,
-          channelName,
-          ...buildChatActionEventMetadata(
-            platform,
-            thread,
+        await this.answer(
+          { thread, identity, asker, place },
+          action.prompt,
+          conversationId,
+          {
+            userPermissionLevel,
+            isAnchor,
+            interfaceType: platform,
+            channelId,
             channelName,
-            event,
-            identity.principal,
-          ),
-          ...(attachments.length > 0 ? { attachments } : {}),
-        });
+            ...buildChatActionEventMetadata(
+              platform,
+              thread,
+              channelName,
+              event,
+              identity.principal,
+            ),
+            ...(attachments.length > 0 ? { attachments } : {}),
+          },
+        );
       },
     });
   }
 
   private async answer(
-    thread: ChatThread,
-    identity: ChatIdentityResolution,
+    turn: {
+      thread: ChatThread;
+      identity: ChatIdentityResolution;
+      asker: Asker;
+      place: Place;
+    },
     message: string,
     conversationId: string,
-    context: Parameters<ChatHost["agent"]["chat"]>[2],
+    context: NonNullable<Parameters<ChatHost["agent"]["chat"]>[2]>,
   ): Promise<void> {
+    const { thread, identity, asker, place } = turn;
     const host = this.deps.host.context;
+    const audience = audienceFor(place, asker.userId);
     const response = await withPublicChatBudget(host, identity, () =>
-      host.agent.chat(message, conversationId, context),
+      host.agent.chat(message, conversationId, {
+        ...context,
+        ...(audience ? { audience } : {}),
+      }),
     );
     if (!response) return postBudgetRefusal(thread);
     await this.deps.responseCoordinator.renderAgentResponse({
@@ -361,7 +387,8 @@ export class ChatTurnController {
       channelId: thread.id,
       conversationId,
       response,
-      userPermissionLevel: identity.permissionLevel,
+      asker,
+      place,
     });
   }
 
@@ -408,7 +435,11 @@ export class ChatTurnController {
       ...(event.actionId === APPROVAL_PLAYBOOK_ACTION
         ? { forPlaybook: true }
         : {}),
-      userPermissionLevel: identity.permissionLevel,
+      asker: {
+        userId: event.user.userId,
+        permissionLevel: identity.permissionLevel,
+      },
+      place: await this.deps.placeOf(thread),
       isAnchor: identity.isAnchor,
       metadata: buildChatActionEventMetadata(
         platform,
@@ -504,6 +535,11 @@ export class ChatTurnController {
       this.deps.identityAccess(),
     );
     const { permissionLevel: userPermissionLevel, isAnchor } = identity;
+    const asker: Asker = {
+      userId: message.author.userId,
+      permissionLevel: userPermissionLevel,
+    };
+    const place = await this.deps.placeOf(thread);
     const agentInput = await this.deps.chatInputBuilder.build(
       platform,
       thread,
@@ -515,7 +551,7 @@ export class ChatTurnController {
       platform,
       conversationId,
       agentInput,
-      userPermissionLevel,
+      contentLevel(place, asker),
     );
     await this.postUploadNotices(thread, agentInput.notices);
     if (!agentInput.message && agentInput.attachments.length === 0) return;
@@ -541,7 +577,8 @@ export class ChatTurnController {
               conversationId,
               thread,
               approvalIds: pendingApprovalIds,
-              userPermissionLevel,
+              asker,
+              place,
               isAnchor,
               metadata: buildChatUserMessageMetadata(
                 platform,
@@ -560,8 +597,7 @@ export class ChatTurnController {
           context,
         );
         await this.answer(
-          thread,
-          identity,
+          { thread, identity, asker, place },
           coalescedInput.message,
           conversationId,
           {
@@ -630,6 +666,7 @@ export class ChatTurnController {
       this.deps.identityAccess(),
     );
     const channelName = await this.deps.channelNames.nameOf(thread);
+    const place = await this.deps.placeOf(thread);
 
     await context.conversations.start({
       sessionId: conversationId,
@@ -652,6 +689,10 @@ export class ChatTurnController {
         spaceThreadId,
         message,
         identity.principal,
+        contentLevel(place, {
+          userId: message.author.userId,
+          permissionLevel: identity.permissionLevel,
+        }),
       ),
     });
   }
@@ -686,6 +727,10 @@ export class ChatTurnController {
       getPermissionContext(thread, message),
       this.deps.identityAccess(),
     );
+    const audience = audienceFor(
+      await this.deps.placeOf(thread),
+      message.author.userId,
+    );
     // Passive capture is silent, but each link still starts a paid agent turn.
     for (const url of urls) {
       const result = await withPublicChatBudget(host, identity, () =>
@@ -701,6 +746,7 @@ export class ChatTurnController {
           thread.id,
           message.author.userId,
           platform,
+          { audience },
         ),
       ).catch((error: unknown) =>
         this.deps.logger.error("URL capture failed", { error, url }),

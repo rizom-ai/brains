@@ -2,7 +2,7 @@ import {
   permissionToVisibilityScope,
   resolveEntityOrError,
 } from "@brains/entity-service";
-import type { Tool } from "@brains/mcp-service";
+import { actingPermissionLevel, type Tool } from "@brains/mcp-service";
 import { deleteInputSchema } from "./schemas";
 import { z } from "@brains/utils/zod";
 import { entityActionRefusal } from "./entity-action-policy";
@@ -27,7 +27,7 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
     "Request entity deletion by id. Unauthorized callers get a permission error; authorized callers get confirmation first. Do not pass confirmed on the initial request. For an entity the user names, call this tool directly without searching for or reading it first. Protected identity/profile records such as brain-character and anchor-profile cannot be deleted; update them instead.",
     deleteInputSchema,
     async (input, context) => {
-      if ((context.userPermissionLevel ?? "public") === "public") {
+      if (actingPermissionLevel(context) === "public") {
         return {
           success: false,
           error:
@@ -124,6 +124,7 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
     {
       visibility: "admin",
       sideEffects: "writes",
+      keepsToPlace: true,
       outputSchema: z.object({ deleted: z.string() }),
     },
   );

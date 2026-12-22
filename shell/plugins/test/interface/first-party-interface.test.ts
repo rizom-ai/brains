@@ -1546,6 +1546,33 @@ describe("captureUrlViaAgent", () => {
       },
     );
   });
+
+  it("passes on who can read the channel the link was shared in", async () => {
+    const chat = mock<IAgentService["chat"]>(async () => ({
+      text: "Saved",
+      usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+    }));
+    const audience = {
+      permissionLevel: "public" as const,
+      directMessages: true,
+    };
+
+    await captureUrlViaAgent(
+      { agent: { chat }, permissions: { getUserLevel: () => "admin" } },
+      "https://example.com/a",
+      "room-1",
+      "author-1",
+      "discord",
+      { audience },
+    );
+
+    expect(chat.mock.calls[0]?.[2]).toEqual({
+      userPermissionLevel: "admin",
+      interfaceType: "discord",
+      channelId: "room-1",
+      audience,
+    });
+  });
 });
 
 describe("interfaceRuntime for a web chat", () => {

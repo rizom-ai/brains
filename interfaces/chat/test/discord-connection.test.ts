@@ -86,14 +86,14 @@ describe("Studio Discord connection", () => {
         })
       ).status,
     ).toBe(400);
-    expect(
-      (
-        await call(plugin, {
-          ...save,
-          input: { ...save.input, allowedChannels: ["../users"] },
-        })
-      ).status,
-    ).toBe(400);
+    for (const bad of [
+      { allowedChannels: ["../users"] },
+      { teamChannels: ["../users"] },
+    ])
+      expect(
+        (await call(plugin, { ...save, input: { ...save.input, ...bad } }))
+          .status,
+      ).toBe(400);
   });
   it("does not supersede a deployment connection", async () => {
     const plugin = createChatPlugin({
@@ -130,9 +130,14 @@ describe("Studio Discord connection", () => {
     shell.getAuthRegistry().bindBackend(auth);
     const registry = shell.getDaemonRegistry();
     await registry.startPlugin("chat");
-    expect((await call(plugin, { ...save, name: "Community" })).status).toBe(
-      200,
-    );
+    const community = await call(plugin, {
+      ...save,
+      name: "Community",
+      input: { ...save.input, teamChannels: [room] },
+    });
+    expect(await community.json()).toMatchObject({
+      instances: [{ values: { teamChannels: [room] } }],
+    });
     const first = MockChatSdk.instances[0];
     if (!first) throw new Error("Missing first session");
     const add = {
@@ -419,6 +424,7 @@ describe("delegated Slack and Matrix", () => {
     const slack = {
       ...chatOptions,
       allowedChannels: ["C0123456789"],
+      teamChannels: ["C0123456789"],
       botToken: "xoxb-test",
       appToken: "xapp-test",
     };
@@ -454,7 +460,10 @@ describe("delegated Slack and Matrix", () => {
       instances: [
         {
           state: "started",
-          values: { allowedChannels: slack.allowedChannels },
+          values: {
+            allowedChannels: slack.allowedChannels,
+            teamChannels: slack.teamChannels,
+          },
         },
       ],
       revision: 1,

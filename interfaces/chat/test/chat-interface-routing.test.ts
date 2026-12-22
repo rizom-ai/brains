@@ -51,7 +51,7 @@ describe("ChatInterface message routing", () => {
     expect(thread.post).toHaveBeenCalledWith("Agent response text.");
   });
 
-  it("adds a playbook line to Discord only on step changes", async () => {
+  it("adds a playbook line to a Discord direct message only on step changes", async () => {
     authState.resolveIdentityAccess = mock(async () => ({
       state: "resolved" as const,
       principal: {
@@ -88,7 +88,11 @@ describe("ChatInterface message routing", () => {
     }));
     await suite.harness.installPlugin(createPlugin());
     const mention = MockChatSdk.instances[0]?.handlers.mentions[0];
-    const thread = createThread();
+    const thread = createThread({
+      id: "discord:@me:dm-1",
+      channelId: "discord:@me:dm-1",
+      isDM: true,
+    });
     await mention?.(thread, createMessage());
     expect(thread.post).toHaveBeenLastCalledWith(
       "Agent response text.\n\nWelcome · 1/1 · Capture an idea",

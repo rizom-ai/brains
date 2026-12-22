@@ -42,7 +42,12 @@ export class ArtifactDeliveryResolver {
 
   async resolve(
     cards: StructuredChatCard[] | undefined,
-    userLevel: UserPermissionLevel,
+    levels: {
+      /** What the place the files go to may show. */
+      content: UserPermissionLevel;
+      /** The asker's own: whether they are sent files at all. */
+      asker: UserPermissionLevel;
+    },
   ): Promise<{
     files: FileUpload[];
     deniedCardIds: Set<string>;
@@ -63,7 +68,7 @@ export class ArtifactDeliveryResolver {
       );
       if (!entityRef) continue;
 
-      const resolved = await this.resolveCard(card, entityRef, userLevel).catch(
+      const resolved = await this.resolveCard(card, entityRef, levels).catch(
         (error: unknown) => {
           this.deps.logger.debug("Failed to resolve chat artifact file", {
             error,
@@ -84,13 +89,13 @@ export class ArtifactDeliveryResolver {
   private async resolveCard(
     card: Extract<StructuredChatCard, { kind: "attachment" }>,
     entityRef: NonNullable<ReturnType<typeof resolveArtifactEntityRefFromCard>>,
-    userLevel: UserPermissionLevel,
+    levels: { content: UserPermissionLevel; asker: UserPermissionLevel },
   ): Promise<{ file?: FileUpload; denied?: boolean }> {
     const context = this.deps.host;
 
     const access = await resolveMessageArtifactAccess({
       entityRef,
-      userLevel,
+      userLevel: levels.content,
       // Access checks read references; bytes load only for delivery, and only
       // for the record read at the caller's scope.
       getEntity: (ref, visibilityScope) =>
@@ -109,7 +114,7 @@ export class ArtifactDeliveryResolver {
     ) {
       return {};
     }
-    if (!canReceiveNativeArtifactFile(userLevel)) return {};
+    if (!canReceiveNativeArtifactFile(levels.asker)) return {};
 
     const parsed = await readArtifactContent(
       context.entityReads,

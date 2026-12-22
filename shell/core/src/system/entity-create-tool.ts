@@ -5,7 +5,11 @@ import {
   type CreateInput,
   type EntityContentForm,
 } from "@brains/entity-service";
-import type { Tool, ToolResponse } from "@brains/mcp-service";
+import {
+  actingPermissionLevel,
+  type Tool,
+  type ToolResponse,
+} from "@brains/mcp-service";
 import { slugify } from "@brains/utils/string-utils";
 import { createInputSchema, createOutputSchema } from "./schemas";
 import { createModelInput, uneditableFieldsError } from "./field-changes";
@@ -140,9 +144,10 @@ function resolveCreateVisibility(
 
   const declared = requested ?? fromSource;
   const effective = declared ?? "public";
-  if (!canWriteVisibility(toolContext.userPermissionLevel, effective)) {
+  const acting = actingPermissionLevel(toolContext);
+  if (!canWriteVisibility(acting, effective)) {
     return guardError(
-      `Cannot create entity with visibility "${effective}" — caller permission "${toolContext.userPermissionLevel ?? "public"}" is not allowed to write at that level.`,
+      `Cannot create entity with visibility "${effective}" — caller permission "${acting}" is not allowed to write at that level.`,
     );
   }
   return { kind: "ok", value: declared };
@@ -670,6 +675,7 @@ export function createEntityCreateTool(services: SystemServices): Tool {
     {
       visibility: "trusted",
       sideEffects: "writes",
+      keepsToPlace: true,
       localDescription: `Save existing material. Call without confirmed to request confirmation, not prose approval. Use visibility shared for team/collaborators, restricted for private/admin only, omit for public. Trusted cannot write restricted. Ask which non-public scope if ambiguous. Keep visibility separate from exact source. Edit even pending imports with system_update, never duplicate. Follow explicit proactive capture instructions.
 For text in the request, even a fragment, use source.kind user-message (omit messageId for latest). Never ask for another copy or retype it. Exclude instructions via exact literal boundaries; for standalone markers use boundaryMode lines with exact marker text excluding newlines. For pasted --- frontmatter use boundaryMode frontmatter, no boundaries. Omit boundaries only for whole messages. Clarify ambiguous boundaries.
 “Save it” after an upload summary/answer, even partial: note from prior-response unless explicitly saving the file. After a bare receipt preserve the latest file with upload transform preserve. Use upload for real refs, user-message for pasted transcripts. Images use entityType image. Generation, covers, PDFs and OG renders: system_generate.`,

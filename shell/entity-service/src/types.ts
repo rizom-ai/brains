@@ -74,6 +74,7 @@ export {
   normalizeContentVisibility,
   getVisibleContentVisibilities,
   isVisibleWithinScope,
+  narrowerVisibilityScope,
   permissionToVisibilityScope,
   canWriteVisibility,
 } from "@brains/contracts";

@@ -64,7 +64,8 @@ import {
 import { createChatSdkApp, type MatrixCredentials } from "./chat-sdk";
 import { SubscriptionRouter } from "./subscription-router";
 import { ChatInputBuilder, type ChatFetch } from "./chat-input-builder";
-import { postSpaceNotice } from "./space-notice";
+import { getChatConversationId } from "./chat-metadata";
+import { noticeFitsPlace, postSpaceNotice } from "./space-notice";
 import { ChannelNames } from "./channel-names";
 import {
   MATRIX_USER_ID_PATTERN,
@@ -74,6 +75,13 @@ import {
 import { encryptAsBot } from "./matrix-encryption";
 import { matrixInviteDecision } from "./matrix-invites";
 import type { ChatIdentityAccess } from "./chat-identity";
+import {
+  PlaceLevels,
+  type Place,
+  type PlacedThread,
+  type PlacePolicy,
+} from "./place-level";
+import { ProgressPlaces } from "./progress-place";
 import {
   createDiscordThreadSubscriptionStore,
   createSlackThreadSubscriptionStore,
@@ -204,6 +212,8 @@ interface ChatState {
   readonly compactingSlackApprovalToolStatuses: Set<string>;
   readonly uploadCoordinator: ChatUploadCoordinator;
   readonly responseCoordinator: ChatResponseCoordinator;
+  /** Whether a job's progress may still be posted where it was started. */
+  readonly progressPlaces: ProgressPlaces;
   readonly gatewayLoop: DiscordGatewayLoop;
   readonly discord: DiscordConnection;
   readonly connections: ChatConnections;
@@ -295,6 +305,31 @@ export function createChatInterface(
       // Delegated connections keep what their platform said out of the log.
       const privateWaitingWarning = (message: string): void =>
         logger.warn(message);
+      const identityAccess =
+        deps.identityAccess ??
+        ((): ChatIdentityAccess | undefined => runtime.auth());
+      const places = new PlaceLevels({
+        policyOf: (thread): PlacePolicy | undefined => {
+          const platform = thread.adapter.name;
+          if (platform !== "discord")
+            return platform === "slack" || platform === "matrix"
+              ? effective.adapters[platform]
+              : undefined;
+          const owner = threadRegistry.ownerOf(thread.id);
+          return (
+            config.adapters.discord ??
+            discord.forChannel(thread.id) ??
+            (owner ? discord.adapter(owner) : discord.active)
+          );
+        },
+        spaces: (): readonly string[] => runtime.spaces,
+        permissions: runtime.permissions,
+        identityAccess,
+        logger,
+      });
+      const placeOf = (thread: PlacedThread): Promise<Place> =>
+        places.of(thread);
+      const progressPlaces = new ProgressPlaces(placeOf);
       const discord = new DiscordConnection({
         runtime,
         config,
@@ -453,6 +488,10 @@ export function createChatInterface(
             messages.trackAgentResponseForJob(jobId, messageId, channelId);
           },
           threadRegistry,
+          placeOf,
+          jobStartedIn: (jobId, place): void => {
+            progressPlaces.startedIn(jobId, place);
+          },
           logger,
         }),
         gatewayLoop: new DiscordGatewayLoop({
@@ -492,6 +531,7 @@ export function createChatInterface(
               fetch: deps.fetch,
             }),
         }),
+        progressPlaces,
         matrixCredentials,
         prepareMatrix: async (): Promise<void> => {
           const matrix = config.adapters.matrix;
@@ -576,9 +616,8 @@ export function createChatInterface(
         );
 
       const turnDeps: ConstructorParameters<typeof ChatTurnController>[0] = {
-        identityAccess:
-          deps.identityAccess ??
-          ((): ChatIdentityAccess | undefined => runtime.auth()),
+        identityAccess,
+        placeOf,
         config: effective,
         host: {
           context: runtime,
@@ -680,6 +719,20 @@ export function createChatInterface(
                   ? slack.app
                   : matrixSlot.app;
         }
+        const adapter = app?.channel(channelId).adapter;
+        if (
+          adapter &&
+          !noticeFitsPlace(
+            await placeOf({ id: channelId, channelId, isDM: false, adapter }),
+            await runtime.conversations.getMessages(
+              getChatConversationId(interfaceType, channelId),
+              { limit: 50 },
+            ),
+          )
+        )
+          throw new Error(
+            "More people can read the space than the notice is for",
+          );
         return postSpaceNotice(
           {
             app,
@@ -815,6 +868,7 @@ export function createChatInterface(
           state.threadRegistry.clear();
           state.uploadCoordinator.clear();
           state.responseCoordinator.clear();
+          state.progressPlaces.clear();
           state.toolStatusMessenger.clear();
           await state.chatApp.shutdown();
           state.chatAppRunning = false;
@@ -910,7 +964,14 @@ export function createChatInterface(
             };
           }
 
-          await next(routedEvent);
+          const thread = state.threadRegistry.get(
+            routedEvent.metadata.channelId ?? null,
+          );
+          if (
+            !thread ||
+            (await state.progressPlaces.mayPost(routedEvent, thread))
+          )
+            await next(routedEvent);
           await state.responseCoordinator.deliverCompletedJobArtifacts(
             routedEvent,
           );

@@ -5,6 +5,7 @@ import {
   type SpaceNoticeRequest,
   type SpaceNoticeResult,
 } from "@brains/contracts";
+import { coerceConversationMetadata } from "@brains/sdk/internal/interface-runtime";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import type { ActionEvent, CardElement } from "chat";
 import { SPACE_NOTICE_ACTION } from "./chat-cards";
@@ -12,6 +13,7 @@ import { getChatConversationId } from "./chat-metadata";
 import type { ChatSdkApp } from "./chat-sdk-app";
 import { addDiscordReaction } from "./discord-message-components";
 import { getSpaceThreadId } from "./discord-routing";
+import type { Place } from "./place-level";
 
 export interface SpaceNoticeDeps {
   app: Pick<ChatSdkApp, "channel"> | undefined;
@@ -45,6 +47,23 @@ export function spaceNoticeCard(request: SpaceNoticeContent): CardElement {
         : []),
     ],
   };
+}
+
+/**
+ * Whether a notice about a space's conversation may be posted there. It is
+ * made from what was said there lately, so once strangers can read the space
+ * it waits, in the poster's hands, until nothing it draws on was the team's.
+ */
+export function noticeFitsPlace(
+  place: Place,
+  recent: readonly { metadata?: unknown }[],
+): boolean {
+  if (place.kind === "private" || place.audience.permissionLevel === "trusted")
+    return true;
+  return !recent.some(({ metadata }) => {
+    const level = coerceConversationMetadata(metadata)["userPermissionLevel"];
+    return level === "trusted" || level === "admin";
+  });
 }
 
 /** Post a space notice and react to the messages it is about. */

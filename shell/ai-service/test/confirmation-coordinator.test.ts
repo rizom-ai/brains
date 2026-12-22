@@ -9,8 +9,10 @@ import {
 import type { RuntimePendingConfirmation } from "../src/agent-machine";
 import type { AgentMachineContext } from "../src/agent-machine";
 
+type Requester = RuntimePendingConfirmation["requester"];
+
 function pendingConfirmation(
-  requester: RuntimePendingConfirmation["requester"],
+  requester: Omit<Requester, "shownAt"> & Partial<Requester>,
 ): RuntimePendingConfirmation {
   return {
     id: "approval:call-1",
@@ -18,7 +20,7 @@ function pendingConfirmation(
     toolName: "delete_note",
     summary: "Delete note?",
     args: { noteId: "123" },
-    requester,
+    requester: { shownAt: requester.userPermissionLevel, ...requester },
   };
 }
 
@@ -33,6 +35,7 @@ function machineContext(
     channelId: "channel-1",
     channelName: "General",
     userPermissionLevel: "admin",
+    sharedPlace: undefined,
     isAnchor: false,
     actor: null,
     source: null,
@@ -204,6 +207,7 @@ describe("resolveConfirmationContext", () => {
       channelId: "channel-9",
       channelName: "Ops",
       userPermissionLevel: "trusted",
+      sharedPlace: undefined,
       isAnchor: false,
       actor: null,
       source: null,
@@ -238,6 +242,7 @@ describe("resolveConfirmationContext", () => {
       channelId: "channel-2",
       channelName: "Direct",
       userPermissionLevel: "admin",
+      sharedPlace: undefined,
       isAnchor: true,
       actor,
       source: null,

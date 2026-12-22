@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, mock, setSystemTime } from "bun:test";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
-import { MCPService } from "@brains/mcp-service";
+import { MCPService, PRIVATE_ELSEWHERE_ERROR } from "@brains/mcp-service";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { createPluginHarness } from "../src/test/harness";
@@ -732,5 +732,45 @@ describe("an action that is a lifecycle step", () => {
         output: z.object({}),
       }),
     ).toThrow("no step it takes");
+  });
+});
+
+describe("a package's actions in a shared place, for an admin", () => {
+  const inTeamChannel: ToolContext = {
+    ...trusted,
+    actor: admin.actor,
+    actorPermissionLevel: "admin",
+  };
+
+  it("asks for and runs what the place may see", async () => {
+    const { capabilities, tides } = await install();
+    const tool = actTool(capabilities);
+    const asked = await tool.handler(
+      { action: "close", items: [{ id: "t1" }] },
+      inTeamChannel,
+    );
+    expect(asked).toMatchObject({ summary: 'Close "Spring tide"?' });
+    await tool.handler(replayOf(asked), inTeamChannel);
+    expect(tides.ran).toEqual(["close t1 as usr_admin"]);
+  });
+
+  it("refuses to put an approval above the place up for all to read", async () => {
+    const { capabilities, tides } = await install();
+    const tool = actTool(capabilities);
+    const items = [{ id: "t1" }];
+    expect(
+      await tool.handler({ action: "purge", items }, inTeamChannel),
+    ).toEqual({ success: false, error: PRIVATE_ELSEWHERE_ERROR });
+    // Closing is for trusted people, so a public place is too open for it.
+    const inPublicChannel: ToolContext = {
+      ...inTeamChannel,
+      userPermissionLevel: "public",
+    };
+    const response = await tool.handler(
+      { action: "close", items },
+      inPublicChannel,
+    );
+    expect(JSON.stringify(response)).not.toContain("Spring tide");
+    expect(tides.ran).toEqual([]);
   });
 });

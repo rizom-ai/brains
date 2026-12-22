@@ -255,6 +255,7 @@ export {
   emptyFrontmatterSchema,
   getVisibleContentVisibilities,
   isVisibleWithinScope,
+  narrowerVisibilityScope,
   normalizeContentVisibility,
   permissionToVisibilityScope,
 } from "./types";

@@ -9,6 +9,7 @@ import type {
 import type { ServicePluginContext } from "./context";
 import {
   anonymousCaller,
+  operatorCallAuthority,
   packageSelfCall,
   toolCaller,
   type PackageCall,
@@ -103,10 +104,7 @@ export class ServiceCalls {
   /** An operator's call. */
   private operatorCall(scope: OperatorCallScope): ServiceCall {
     const caller: Caller = scope.caller
-      ? {
-          actor: scope.actor ?? scope.caller.ref,
-          permissionLevel: scope.caller.permission,
-        }
+      ? operatorCallAuthority(scope.caller, scope.actor)
       : anonymousCaller(this.id);
     const userId = scope.caller?.actor.id;
     return this.serviceCall(caller, {

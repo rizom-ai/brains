@@ -49,6 +49,7 @@ const channel = z.object({
 const inputSchema = z.strictObject({
   botToken: z.string().trim().min(1).max(512).regex(/^\S+$/).optional(),
   allowedChannels: z.array(snowflake).min(1).max(20),
+  teamChannels: z.array(snowflake).max(20).optional(),
   requireMention: z.boolean(),
   allowDMs: z.boolean(),
   useThreads: z.boolean(),
@@ -110,6 +111,7 @@ function describe(
   const {
     applicationId,
     allowedChannels,
+    teamChannels = [],
     allowDMs,
     requireMention,
     useThreads,
@@ -122,6 +124,7 @@ function describe(
     state: paused ? "paused" : running ? "started" : "stopped",
     values: {
       allowedChannels,
+      teamChannels,
       allowDMs,
       requireMention,
       useThreads,

@@ -152,6 +152,39 @@ describe("system_create conversation-message sources", () => {
     });
   });
 
+  it("saves no answer from when the conversation was held to a higher level", async () => {
+    const services = servicesWithMessages([
+      message("open", "assistant", "What everyone may know.", {
+        userPermissionLevel: "public",
+      }),
+      message("team", "assistant", "What only the team may know.", {
+        userPermissionLevel: "trusted",
+      }),
+    ]);
+    const tool = createEntityCreateTool(services);
+    const inPublic: ToolContext = {
+      ...toolContext,
+      userPermissionLevel: "public",
+      actorPermissionLevel: "admin",
+    };
+    const save = {
+      entityType: "note",
+      title: "Saved answer",
+      source: { kind: "prior-response" },
+    };
+
+    const latest = await tool.handler(save, inPublic);
+    expect(expectConfirmation(latest).preview).toContain(
+      "What everyone may know.",
+    );
+    const named = await tool.handler(
+      { ...save, source: { kind: "prior-response", messageId: "team" } },
+      inPublic,
+    );
+    expect(JSON.stringify(named)).not.toContain("only the team");
+    expect(named).toMatchObject({ success: false });
+  });
+
   it("resolves an explicit message id from the current conversation", async () => {
     const services = servicesWithMessages([
       message("assistant-1", "assistant", "First answer."),

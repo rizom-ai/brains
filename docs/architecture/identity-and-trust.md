@@ -38,6 +38,22 @@ redesign gates commands behind the agent, which filters by the same
 levels. Anything proposing a new authorization vocabulary is wrong by
 default.
 
+Where people read along, one more thing counts: the **place**. A channel or
+room has a level, the lowest among those who can read it, and never above
+`trusted`. An interface passes it as the turn's `audience`, next to the
+asker's own level; without one the conversation is private. From there on:
+
+- `userPermissionLevel` is the lower of the two. Everything that reads or
+  shows by it keeps to the place, so a path that ignores the place shows too
+  little rather than too much.
+- `actorPermissionLevel` is the asker's own level. It only authorizes what
+  they do.
+
+An action above the place's level runs without the place's address and
+reports only whether it worked; one that needs approval is refused there. How
+each platform finds its level is in
+[Interface Setup](../interface-setup.md#what-the-brain-shows-in-a-shared-place).
+
 ### 2. A brain's canonical identity is its domain
 
 A brain runs at a domain; the domain is the identity peers trust. The two

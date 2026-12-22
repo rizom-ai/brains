@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Nothing is built. The base is live on smoke and rizom-team: a Matrix account per person, the brain's device on it, a ready chat with the brain, and encrypted delivery (`plugins/matrix-server/README.md`).
+Accepted. Phase 1 is built: the brain keeps to the level of the place it answers in. The base is live on smoke and rizom-team: a Matrix account per person, the brain's device on it, a ready chat with the brain, and encrypted delivery (`plugins/matrix-server/README.md`).
 
 ## Where this ends up
 
@@ -45,7 +45,7 @@ A people group (#1814) says who; a room is where.
 
 ### What the brain may say in a room
 
-Today the brain answers in a shared channel with the rights of whoever asks (`interfaces/chat/src/chat-turn-controller.ts`). An admin's question can put restricted content in front of everyone there. That has to change first, and for Discord and Slack too.
+Built for Discord, Slack and Matrix ([Interface Setup](../interface-setup.md#what-the-brain-shows-in-a-shared-place)). Rooms in Studio and shared sessions pass the same `audience` with each turn.
 
 1. A shared place has a level: the lowest among the people in it. Anyone the brain does not know counts as public. In a Matrix room it follows from the members, invited ones included.
 2. The brain answers with the lower of the asker's level and the place's. Restricted content is never used in a shared place, only in a direct message.
@@ -74,11 +74,9 @@ The brain is already in those channels through `@brains/chat`, so it relays betw
 
 Each phase is used by the Rizom team before the next begins.
 
-### 1. The brain keeps to the room's level
+### 1. The brain keeps to the room's level (built)
 
-The rule above, in every shared place the brain is in now. Worth having without anything else in this plan.
-
-Tests first: an admin asking in a channel with public readers gets no restricted or shared content, is pointed to a direct message, and is told the same whether or not there is more; the same question in a direct message is answered; inviting someone lowers the level for the next answer; an unknown member counts as public.
+The rule above, in every shared place the brain is in now.
 
 ### 2. One team room in Studio
 

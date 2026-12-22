@@ -1,7 +1,9 @@
 import { actorRefKey, toSdkError } from "@brains/contracts";
 import { permissionToVisibilityScope } from "@brains/entity-service";
 import {
+  actingPermissionLevel,
   createConfirmationGate,
+  runAtPlaceLevel,
   type ConfirmationGate,
   type Tool,
   type ToolContext,
@@ -206,6 +208,7 @@ export function createWorkspaceAgentTools(
     inputSchema: runInputShape,
     visibility: "trusted",
     sideEffects: "writes",
+    keepsToPlace: true,
     outputSchema: z.object({
       done: z.number(),
       skipped: z.number(),
@@ -213,50 +216,71 @@ export function createWorkspaceAgentTools(
       results: z.array(z.looseObject({ item: z.number(), status: z.string() })),
     }),
     handler: async (rawInput, context): Promise<ToolResponse> => {
-      const actor = agentActorOf(context);
       const input = runInputSchema.safeParse(rawInput);
       if (!input.success) {
         return { success: false, error: "Invalid workspace run" };
       }
-      const workspace = await admittedWorkspace(
+      // An action the place may not see runs as the asker, reporting only
+      // whether it ran.
+      const placeActor = agentActorOf(context);
+      const workspaceHere = await admittedWorkspace(
         registry,
         input.data.workspace,
-        actor,
+        placeActor,
       );
-      if (!workspace) {
-        return unknownWorkspace(
-          input.data.workspace,
-          await registry.listForAgent(actor),
+      const runsHere =
+        workspaceHere !== undefined &&
+        actionsFor(workspaceHere, placeActor).some(
+          (action) => action.name === input.data.action,
         );
-      }
-      const action = actionsFor(workspace, actor).find(
-        (candidate) => candidate.name === input.data.action,
-      );
-      const handle = workspace.actionHandler;
-      if (!action || !handle) {
-        return {
-          success: false,
-          error: `${workspace.label} has no action ${input.data.action}`,
-        };
-      }
-      const target: RunTarget = {
-        workspaceId: workspace.id,
-        workspaceLabel: workspace.label,
-        action,
-        context,
-        call: (request) =>
-          handle({ actionId: action.name, ...request }, actor, context.signal),
-      };
-      if (input.data.confirmationToken === undefined) {
-        return proposeRun(target, input.data.inputs, confirmations);
-      }
-      const refused = confirmations.validateConfirmed(
-        input.data.confirmationToken,
-        rawInput,
-      );
-      if (refused) return refused;
-      return runConfirmed(target, input.data.inputs, input.data.checks ?? []);
+      return runsHere
+        ? run(rawInput, input.data, context)
+        : runAtPlaceLevel(actingPermissionLevel(context), context, (given) =>
+            run(rawInput, input.data, given),
+          );
     },
+  };
+
+  const run = async (
+    rawInput: unknown,
+    input: z.output<typeof runInputSchema>,
+    context: ToolContext,
+  ): Promise<ToolResponse> => {
+    const actor = agentActorOf(context);
+    const workspace = await admittedWorkspace(registry, input.workspace, actor);
+    if (!workspace) {
+      return unknownWorkspace(
+        input.workspace,
+        await registry.listForAgent(actor),
+      );
+    }
+    const action = actionsFor(workspace, actor).find(
+      (candidate) => candidate.name === input.action,
+    );
+    const handle = workspace.actionHandler;
+    if (!action || !handle) {
+      return {
+        success: false,
+        error: `${workspace.label} has no action ${input.action}`,
+      };
+    }
+    const target: RunTarget = {
+      workspaceId: workspace.id,
+      workspaceLabel: workspace.label,
+      action,
+      context,
+      call: (request) =>
+        handle({ actionId: action.name, ...request }, actor, context.signal),
+    };
+    if (input.confirmationToken === undefined) {
+      return proposeRun(target, input.inputs, confirmations);
+    }
+    const refused = confirmations.validateConfirmed(
+      input.confirmationToken,
+      rawInput,
+    );
+    if (refused) return refused;
+    return runConfirmed(target, input.inputs, input.checks ?? []);
   };
 
   return [readTool, runTool];
@@ -435,6 +459,9 @@ function agentActorOf(context: ToolContext): StudioWorkspaceActor {
     ...(context.displayName ? { displayName: context.displayName } : {}),
     actor: context.actor,
     userPermissionLevel: permission,
+    ...(context.actorPermissionLevel && {
+      actorPermissionLevel: context.actorPermissionLevel,
+    }),
     visibilityScope: permissionToVisibilityScope(permission),
     isAnchor: context.isAnchor ?? false,
     ...conversationOf(context),

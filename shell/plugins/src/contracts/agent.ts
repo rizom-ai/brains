@@ -37,10 +37,12 @@ export type {
 export {
   ChatAttachmentSchema,
   ChatAttachmentSourceSchema,
+  ChatAudienceSchema,
   ChatContextSchema,
   FileChatAttachmentSchema,
   TextChatAttachmentSchema,
   type ChatAttachment,
+  type ChatAudience,
   type ChatContext,
 } from "@brains/ai-service";
 import type { ChatContext } from "@brains/ai-service";

@@ -180,6 +180,20 @@ describe("public agent contracts", () => {
     );
     expect(calls[1]).toEqual(guestContext);
     expect(signals[1]).toBe(controller.signal);
+
+    const sharedContext = ChatContextSchema.parse({
+      interfaceType: "discord",
+      userPermissionLevel: "admin",
+      audience: { permissionLevel: "public", directMessages: true },
+    });
+    await agent.chat("Asked in a channel", "channel", sharedContext);
+    expect(calls[2]).toEqual(sharedContext);
+    // Restricted content never appears in a shared place.
+    expect(
+      ChatContextSchema.safeParse({
+        audience: { permissionLevel: "admin", directMessages: true },
+      }).success,
+    ).toBe(false);
   });
 
   it("maps runtime agent responses to the stable public contract", () => {

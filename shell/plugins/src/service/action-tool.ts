@@ -3,7 +3,11 @@ import {
   SdkError,
   toSdkError,
 } from "@brains/contracts";
-import type { Tool, ToolResponse } from "@brains/mcp-service";
+import {
+  runAtPlaceLevel,
+  type Tool,
+  type ToolResponse,
+} from "@brains/mcp-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import { isPlainRecord } from "@brains/utils/predicates";
 import { formatZodIssues } from "@brains/utils/zod-issues";
@@ -73,6 +77,7 @@ export function createActTool(
     },
     visibility: lowest,
     sideEffects: "writes",
+    keepsToPlace: true,
     outputSchema: z.object({
       done: z.number(),
       skipped: z.number(),
@@ -105,8 +110,16 @@ export function createActTool(
           publicMessage: `There is no action ${action}`,
         });
       }
-      const outcome = await operation.run({ items, confirmationToken }, call);
-      return actionResponse(name, action, outcome);
+      return await runAtPlaceLevel(
+        operation.definition.permission,
+        call,
+        async (given) =>
+          actionResponse(
+            name,
+            action,
+            await operation.run({ items, confirmationToken }, given),
+          ),
+      );
     } catch (error) {
       const failure = toSdkError(error, "invalid_input").toJSON();
       return { success: false, error: failure.message, code: failure.code };

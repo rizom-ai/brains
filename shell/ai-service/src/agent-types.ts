@@ -1,4 +1,5 @@
 import type { EmbeddingUsageMeter } from "./embedding-usage-meter";
+import { sharedPlaceSchema } from "./shared-place";
 import type { GenerationUsageMeter } from "./generation-usage-meter";
 import {
   actorRefSchema,
@@ -56,6 +57,7 @@ export const brainCallOptionsSchema: z.ZodObject<{
     trusted: "trusted";
     public: "public";
   }>;
+  sharedPlace: z.ZodOptional<typeof sharedPlaceSchema>;
   isAnchor: z.ZodOptional<z.ZodBoolean>;
   conversationId: z.ZodString;
   channelId: z.ZodOptional<z.ZodString>;
@@ -73,6 +75,8 @@ export const brainCallOptionsSchema: z.ZodObject<{
   guestScreening: z.ZodOptional<typeof guestScreeningSchema>;
 }> = z.object({
   userPermissionLevel: z.enum(["admin", "trusted", "public"]),
+  /** The place's half of a turn asked where others read the answer. */
+  sharedPlace: sharedPlaceSchema.optional(),
   isAnchor: z.boolean().optional(),
   conversationId: z.string(),
   channelId: z.string().optional(),
@@ -105,7 +109,11 @@ export interface BrainAgentConfig {
   pluginInstructions?: string[];
   agentInstructions?: string[];
   stepLimit?: number;
-  getToolsForPermission: (level: UserPermissionLevel) => Tool[];
+  /** `actorLevel` is the asker's own level when they ask in a shared place. */
+  getToolsForPermission: (
+    level: UserPermissionLevel,
+    actorLevel?: UserPermissionLevel,
+  ) => Tool[];
 }
 
 /**

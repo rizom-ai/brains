@@ -404,4 +404,69 @@ describe("write tools cap visibility by caller permission", () => {
       expect(data.updated).toBe("doc-shared");
     });
   });
+
+  describe("in a shared place, for an admin", () => {
+    const inTeamChannel: ToolContext = {
+      ...baseContext("trusted"),
+      actorPermissionLevel: "admin",
+    };
+
+    it("finds nothing above the place, in the words it uses for nothing", async () => {
+      const update = (id: string): Promise<unknown> =>
+        getTool("system_update").handler(
+          { entityType: "doc", id, operation: { fields: { title: "New" } } },
+          inTeamChannel,
+        );
+      const hidden = expectError(await update("doc-restricted"));
+      const absent = expectError(await update("doc-absent"));
+      expect(hidden.replaceAll("doc-restricted", "ID")).toBe(
+        absent.replaceAll("doc-absent", "ID"),
+      );
+      const remove = await getTool("system_delete").handler(
+        { entityType: "doc", id: "doc-restricted" },
+        inTeamChannel,
+      );
+      expect(expectError(remove)).toContain("not found");
+    });
+
+    it("still lets them do what only an admin may, to what the place shows", async () => {
+      expectConfirmation(
+        await getTool("system_delete").handler(
+          { entityType: "doc", id: "doc-shared" },
+          inTeamChannel,
+        ),
+      );
+      const asked = expectConfirmation(
+        await getTool("system_update").handler(
+          {
+            entityType: "doc",
+            id: "doc-shared",
+            operation: { fields: { visibility: "restricted" } },
+          },
+          inTeamChannel,
+        ),
+      );
+      const done = await getTool("system_update").handler(
+        asked.args,
+        inTeamChannel,
+      );
+      expectSuccess(done, z.object({ updated: z.string() }));
+      expect(services.getEntities().get("doc-shared")?.visibility).toBe(
+        "restricted",
+      );
+    });
+
+    it("does not let the place lend anyone a right they lack", async () => {
+      const result = await getTool("system_create").handler(
+        {
+          entityType: "doc",
+          title: "Team note",
+          visibility: "shared",
+          source: { kind: "text", content: "Body" },
+        },
+        { ...baseContext("public"), actorPermissionLevel: "public" },
+      );
+      expect(expectError(result)).toMatch(/visibility/i);
+    });
+  });
 });

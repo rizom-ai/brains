@@ -11,6 +11,7 @@ export function buildBrainCallOptions(params: {
   guestExecution?: ChatContext["guestExecution"];
   guestScreening?: ChatContext["guestScreening"];
   userPermissionLevel: NonNullable<ChatContext["userPermissionLevel"]>;
+  sharedPlace?: BrainCallOptions["sharedPlace"];
   isAnchor?: boolean;
   conversationId: string;
   channelId: string | undefined;
@@ -23,6 +24,7 @@ export function buildBrainCallOptions(params: {
 }): BrainCallOptions {
   return {
     userPermissionLevel: params.userPermissionLevel,
+    ...(params.sharedPlace ? { sharedPlace: params.sharedPlace } : {}),
     ...(params.isAnchor !== undefined ? { isAnchor: params.isAnchor } : {}),
     conversationId: params.conversationId,
     ...(params.channelId ? { channelId: params.channelId } : {}),

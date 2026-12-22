@@ -18,6 +18,7 @@ const field = z.strictObject({
   checked: z.boolean().optional(),
   enabledBy: key.optional(),
   fixed: z.boolean().optional(),
+  optional: z.boolean().optional(),
 });
 export interface ConnectionField {
   key: string;
@@ -27,6 +28,8 @@ export interface ConnectionField {
   checked?: boolean | undefined;
   enabledBy?: string | undefined;
   fixed?: boolean | undefined;
+  /** A field that may be left empty. */
+  optional?: boolean | undefined;
 }
 const base = { id: identifier, title: text, group: text, description: text };
 const connection = z

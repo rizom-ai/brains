@@ -28,6 +28,7 @@ import {
   type ProcessMessageInput,
   type ExecuteActionInput,
 } from "./agent-machine";
+import { turnLevels } from "./shared-place";
 import { createActor, fromPromise, waitFor } from "xstate";
 import { ConversationActorRegistry } from "./conversation-actor-registry";
 import {
@@ -260,9 +261,9 @@ export class AgentService implements IAgentService {
         stepLimit: this.stepLimit,
         getToolsForPermission: guest
           ? guestTools
-          : (level): Tool[] =>
+          : (level, actorLevel): Tool[] =>
               this.mcpService
-                .listAgentToolsForPermissionLevel(level)
+                .listAgentToolsForPermissionLevel(level, actorLevel)
                 .map((t) => t.tool),
       });
     if (guest) this.guestAgent = agent;
@@ -329,7 +330,7 @@ export class AgentService implements IAgentService {
       };
     }
 
-    const userPermissionLevel = context?.userPermissionLevel ?? "public";
+    const { userPermissionLevel, sharedPlace } = turnLevels(context);
     const interfaceType = context?.interfaceType ?? "agent";
     const channelId = context?.channelId;
     const channelName = context?.channelName ?? channelId ?? conversationId;
@@ -383,7 +384,7 @@ export class AgentService implements IAgentService {
       async (operationSignal) => {
         operationSignal.throwIfAborted();
         const actor = this.conversationActors.acquire(conversationId);
-        await this.confirmations.expire(actor);
+        await this.confirmations.expire(actor, context?.audience);
         operationSignal.throwIfAborted();
         const expired = this.confirmations.expiredReply(actor);
         if (expired && parseConfirmationResponse(message)) return expired;
@@ -397,6 +398,7 @@ export class AgentService implements IAgentService {
             channelId,
             channelName,
             userPermissionLevel,
+            sharedPlace,
             isAnchor: context?.isAnchor ?? false,
             actor: context?.actor ?? null,
             source: context?.source ?? null,
@@ -475,6 +477,7 @@ export class AgentService implements IAgentService {
           channelId,
           channelName,
           userPermissionLevel,
+          sharedPlace,
           isAnchor: context?.isAnchor ?? false,
           actor: context?.actor ?? null,
           source: context?.source ?? null,

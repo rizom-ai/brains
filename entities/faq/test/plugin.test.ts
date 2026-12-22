@@ -180,6 +180,15 @@ describe("the faq package", () => {
     },
   );
 
+  it("does not capture a reply to an operator asking in a public channel", async () => {
+    await addMessage("assistant", {
+      userPermissionLevel: "public",
+      actorPermissionLevel: "admin",
+    });
+
+    expect(await queuedCaptures()).toEqual([]);
+  });
+
   it("ignores user messages", async () => {
     await addMessage("user", { userPermissionLevel: "admin" });
 

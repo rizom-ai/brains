@@ -3,6 +3,7 @@ import type {
   MatrixEncryptRequest,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
+import { readMatrixRoom } from "./matrix-room";
 import type {
   ChannelDeliveryInput,
   ChannelDeliveryResult,
@@ -48,13 +49,6 @@ const matrixErrorSchema = z.object({ errcode: z.string() });
 const directRoomsSchema = z.record(z.string(), z.array(z.string()));
 const createRoomResponseSchema = z.object({ room_id: z.string().min(1) });
 const sendResponseSchema = z.object({ event_id: z.string().min(1) });
-const stateSchema = z.array(
-  z.object({
-    type: z.string(),
-    state_key: z.string(),
-    content: z.record(z.string(), z.unknown()),
-  }),
-);
 
 /** m.direct is a bookmark, not proof that a room is still private. */
 function privateAudience(
@@ -62,36 +56,13 @@ function privateAudience(
   bot: string,
   recipient: string,
 ): boolean {
-  const events = stateSchema.safeParse(state);
-  if (!events.success) return false;
-  let inviteOnly = false;
-  let privateHistory = false;
-  let joined = false;
-  let addressed = false;
-  for (const { type, state_key: key, content } of events.data) {
-    if (type === "m.room.join_rules" && key === "")
-      inviteOnly = content["join_rule"] === "invite";
-    if (type === "m.room.history_visibility" && key === "") {
-      const visibility = content["history_visibility"];
-      privateHistory =
-        visibility === "invited" ||
-        visibility === "joined" ||
-        visibility === "shared";
-    }
-    if (type !== "m.room.member") continue;
-    const membership = content["membership"];
-    if (
-      membership === "leave" ||
-      membership === "ban" ||
-      membership === "knock"
-    )
-      continue;
-    if (membership !== "join" && membership !== "invite") return false;
-    if (key === bot) joined = membership === "join";
-    else if (key === recipient) addressed = true;
-    else return false;
-  }
-  return inviteOnly && privateHistory && joined && addressed;
+  const room = readMatrixRoom(state, bot);
+  return (
+    room?.joinRule === "invite" &&
+    room.closedHistory &&
+    room.others.length === 1 &&
+    room.others[0] === recipient
+  );
 }
 
 class MatrixRequestError extends Error {

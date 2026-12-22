@@ -459,6 +459,19 @@ it("shows only configured instances and tests before saving on the private route
   expect(field("input[type=password]").value).toBe("");
   expect(field("input[name=folders]").value).toBe("");
 });
+it("lets an optional field stay empty", async () => {
+  await show(empty, undefined, {
+    ...calendar,
+    fields: [
+      ...calendar.fields,
+      { kind: "list", key: "team", label: "Team calendars", optional: true },
+    ],
+  });
+  await click("+ Add connection");
+  await click("Add Calendar");
+  expect(field("input[name=folders]").required).toBe(true);
+  expect(field("input[name=team]").required).toBe(false);
+});
 it("targets the selected instance, blocks ambiguous retries and never renders raw provider errors", async () => {
   const posts: RequestInit[] = [];
   await show(saved, (request) => {

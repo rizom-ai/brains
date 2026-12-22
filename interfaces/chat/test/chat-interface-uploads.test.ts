@@ -938,6 +938,7 @@ describe("ChatInterface uploads", () => {
 
   async function restoreAfterRestart(
     scope: RuntimeUploadScopeOptions,
+    teamChannels?: string[],
   ): Promise<{ image: Buffer; attachments: unknown }> {
     suite.harness.setPermissionService(
       new PermissionService({
@@ -990,7 +991,7 @@ describe("ChatInterface uploads", () => {
         deleteExpiredGuestConversations: mock(() => Promise.resolve(0)),
         close: mock(() => {}),
       });
-    const plugin = createPlugin();
+    const plugin = createPlugin(teamChannels ? { teamChannels } : {});
     await suite.harness.installPlugin(plugin);
     const chat = MockChatSdk.instances[0];
 
@@ -1022,6 +1023,14 @@ describe("ChatInterface uploads", () => {
         source: expect.objectContaining({ kind: "upload" }),
       }),
     ]);
+  });
+
+  it("does not bring earlier uploads back in a channel anyone may read", async () => {
+    const { attachments } = await restoreAfterRestart(sharedUploadStoreScope, [
+      "another-channel",
+    ]);
+
+    expect(attachments).toBeUndefined();
   });
 
   it("does not restore prior uploads stored under a platform upload kind", async () => {

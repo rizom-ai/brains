@@ -89,6 +89,41 @@ describe("caller authority", () => {
   );
 
   test.each(accountRules)(
+    "work asked for in a shared place reads no more than the place (account %s)",
+    async (account) => {
+      const { authorizer } = fixture({
+        userId: "usr_reader",
+        permissionLevel: "admin",
+      });
+      const { authority, access } = await authorizer.admit(
+        { actor: user, permissionLevel: "admin", visibilityScope: "shared" },
+        account,
+      );
+      expect(access).toEqual({
+        permissionLevel: "admin",
+        visibilityScope: "shared",
+      });
+      // The ceiling is recorded, so the job is held to it when it runs.
+      const recorded = callerAuthoritySchema.parse(
+        JSON.parse(JSON.stringify(authority)),
+      );
+      expect(await authorizer.resolve(recorded, account)).toEqual(access);
+    },
+  );
+
+  test("a place never lets work read more than its caller", async () => {
+    const { authorizer } = fixture({
+      userId: "usr_reader",
+      permissionLevel: "public",
+    });
+    const { access } = await authorizer.admit(
+      { actor: user, permissionLevel: "public", visibilityScope: "shared" },
+      "required",
+    );
+    expect(access.visibilityScope).toBe("public");
+  });
+
+  test.each(accountRules)(
     "a user revoked or rebound before resolve is refused (account %s)",
     async (account) => {
       const { authorizer, resolvePrincipal } = fixture({

@@ -90,9 +90,11 @@ export { agentTurnCompletedChannel } from "./turn-events";
 export {
   ChatAttachmentSchema,
   ChatAttachmentSourceSchema,
+  ChatAudienceSchema,
   ChatContextSchema,
   FileChatAttachmentSchema,
   TextChatAttachmentSchema,
+  type ChatAudience,
 } from "./chat-context";
 
 export type {

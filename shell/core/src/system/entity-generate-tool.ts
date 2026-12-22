@@ -783,6 +783,7 @@ export function createEntityGenerateTool(services: SystemServices): Tool {
     {
       visibility: "trusted",
       sideEffects: "writes",
+      keepsToPlace: true,
       localDescription: `Generate durable content or artifacts. Call without confirmed to request confirmation; do not draft, defer or request prose approval. For a topic use operation.kind prompt with original wording, no source, even after an empty search. For a named source, resolve it first unless given an exact quoted entity ID, then immediately use prompt-from-source. Latest published post: system_list entityType post, newest publishedAt, not updated/created or semantic order. Never guess source IDs or use identity/profile, filenames or uploads as references. Save supplied material with system_create, also for conversions (source.kind entity) and uploaded notes (transform extract-markdown). Existing cover image ID: use system_update fields.coverImageId, never generate. For a NEW cover only, generate the target first if needed, then request cover-image immediately with its ID, not standalone-image. Use attachment with attachmentType og-image, carousel or printable immediately for social previews, deck carousel or post/project PDFs, replace:true for regeneration. Generate artifacts before linking them to other entities with their real IDs.`,
       outputSchema: createOutputSchema.loose(),
     },

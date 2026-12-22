@@ -129,8 +129,19 @@ Use `discord:*` and `slack:*` permission rules for their respective adapters. Op
 
 - `requireMention: true` so ordinary channel chatter is not routed as commands.
 - `allowedChannels` for production channels where the bot may respond or capture URLs.
+- `teamChannels` for the channels only the team can read; the brain keeps to public content in the others.
 - `allowDMs: false` unless direct operator DMs are intentionally supported.
 - `trusted` or `admin` only for users/channels that may upload source files or resolve prior upload context.
+
+### Shared places
+
+`src/place-level.ts` reads who can read along, anew for every answer, and passes it to the agent as the turn's `audience`. The agent answers with the lower of the asker's level and the place's; the coordinator applies the same level to files, cards and later job results, and holds an answer back when more people can read along by the time it is ready.
+
+- **Discord and Slack:** `teamChannels` lists the channels only the team can read. Unset, the brain's `spaces` count as the team's. Every other channel, and a Slack group message, is public.
+- **Matrix:** the room's members decide, invited ones included, read from the homeserver each time. When that fails, the room is public.
+- **Direct messages** keep the asker's own level. On Matrix that means exactly the bot and one person, whatever the room is marked as.
+
+See [what the brain shows in a shared place](../../docs/interface-setup.md#what-the-brain-shows-in-a-shared-place).
 
 Public agent turns require [available public spending credit](../../docs/interface-setup.md#switching-guest-chat-on), including DMs, suggested prompts, paid follow-ups and background link capture. The shared ledger reserves $0.05 and counts the full reservation when the agent reports no measured cost. Owners and granted roles bypass this check.
 

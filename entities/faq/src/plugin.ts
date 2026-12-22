@@ -109,13 +109,15 @@ function listenForReplies(
 
   // Only public turns are captured: an operator asking about their own
   // brain is not a question a FAQ answers. Replies without a recorded
-  // permission level have no known visibility and are never captured.
+  // permission level have no known visibility and are never captured. In a
+  // public channel the turn is public, but the asker may still be an operator.
   runtime.listen(
     conversationMessageAddedChannel,
     async ({ payload: reply }) => {
       if (
         reply.role !== "assistant" ||
         reply.metadata?.["userPermissionLevel"] !== "public" ||
+        (reply.metadata["actorPermissionLevel"] ?? "public") !== "public" ||
         !(await gate.enabled())
       )
         return;

@@ -73,8 +73,10 @@ export interface CreateInput {
 export interface CreateExecutionContext {
   interfaceType: string;
   actor: ActorRef;
-  /** The caller's permission level; absent reads as public, failing closed. */
+  /** What the create may read and show; absent reads as public, failing closed. */
   userPermissionLevel?: "admin" | "trusted" | "public";
+  /** The caller's own level in a shared place, which only authorizes: see ToolContext. */
+  actorPermissionLevel?: "admin" | "trusted" | "public";
   /** The conversation the create was asked for in, when it was asked in one. */
   conversationId?: string;
   channelId?: string;

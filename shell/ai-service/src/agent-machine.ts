@@ -28,10 +28,14 @@ import { getErrorMessage } from "@brains/utils/error";
 import { AIProviderDeclinedError } from "./errors";
 import { toApprovalCardInput } from "./confirmed-action";
 import { isPeerMessageTool } from "@brains/contracts/chat";
+import { actingLevelOf, type SharedPlace } from "./shared-place";
 
 export interface PendingConfirmationRequester {
   actorKey?: string;
+  /** The requester's own level, which whoever approves must meet. */
   userPermissionLevel: UserPermissionLevel;
+  /** The level the request was shown at. */
+  shownAt: UserPermissionLevel;
 }
 
 export type RuntimePendingConfirmation = PendingConfirmation & {
@@ -54,6 +58,7 @@ export interface AgentMachineContext {
   channelId: string | undefined;
   channelName: string;
   userPermissionLevel: UserPermissionLevel;
+  sharedPlace: SharedPlace | undefined;
   isAnchor: boolean;
   actor: ConversationMessageActor | null;
   source: ConversationMessageSource | null;
@@ -85,6 +90,7 @@ export type AgentMachineEvent =
       channelId: string | undefined;
       channelName: string;
       userPermissionLevel: UserPermissionLevel;
+      sharedPlace: SharedPlace | undefined;
       isAnchor: boolean;
       actor: ConversationMessageActor | null;
       source: ConversationMessageSource | null;
@@ -100,6 +106,7 @@ export type AgentMachineEvent =
       channelId: string | undefined;
       channelName: string;
       userPermissionLevel: UserPermissionLevel;
+      sharedPlace: SharedPlace | undefined;
       isAnchor: boolean;
       actor: ConversationMessageActor | null;
       source: ConversationMessageSource | null;
@@ -113,6 +120,7 @@ export type AgentMachineEvent =
       channelId: string | undefined;
       channelName: string;
       userPermissionLevel: UserPermissionLevel;
+      sharedPlace: SharedPlace | undefined;
       isAnchor: boolean;
       actor: ConversationMessageActor | null;
       source: ConversationMessageSource | null;
@@ -132,6 +140,7 @@ export interface ProcessMessageInput {
   channelId: string | undefined;
   channelName: string;
   userPermissionLevel: UserPermissionLevel;
+  sharedPlace: SharedPlace | undefined;
   isAnchor: boolean;
   actor: ConversationMessageActor | null;
   source: ConversationMessageSource | null;
@@ -150,6 +159,7 @@ export interface ExecuteActionInput {
   channelId: string | undefined;
   channelName: string;
   userPermissionLevel: UserPermissionLevel;
+  sharedPlace: SharedPlace | undefined;
   isAnchor: boolean;
   actor: ConversationMessageActor | null;
   signal: AbortSignal | undefined;
@@ -178,7 +188,8 @@ function withRequester(
     requestedAt,
     requester: {
       ...(requesterActorKey ? { actorKey: requesterActorKey } : {}),
-      userPermissionLevel: context.userPermissionLevel,
+      userPermissionLevel: actingLevelOf(context),
+      shownAt: context.userPermissionLevel,
     },
   }));
 }
@@ -310,6 +321,7 @@ export const agentMachine: AgentMachine = setup({
     channelId: undefined,
     channelName: "",
     userPermissionLevel: "public",
+    sharedPlace: undefined,
     isAnchor: false,
     actor: null,
     source: null,
@@ -335,6 +347,7 @@ export const agentMachine: AgentMachine = setup({
             channelId: event.channelId,
             channelName: event.channelName,
             userPermissionLevel: event.userPermissionLevel,
+            sharedPlace: event.sharedPlace,
             isAnchor: event.isAnchor,
             actor: event.actor,
             source: event.source,
@@ -364,6 +377,7 @@ export const agentMachine: AgentMachine = setup({
           channelId: context.channelId,
           channelName: context.channelName,
           userPermissionLevel: context.userPermissionLevel,
+          sharedPlace: context.sharedPlace,
           isAnchor: context.isAnchor,
           actor: context.actor,
           source: context.source,
@@ -443,6 +457,7 @@ export const agentMachine: AgentMachine = setup({
             channelId: event.channelId,
             channelName: event.channelName,
             userPermissionLevel: event.userPermissionLevel,
+            sharedPlace: event.sharedPlace,
             isAnchor: event.isAnchor,
             actor: event.actor,
             source: event.source,
@@ -468,6 +483,7 @@ export const agentMachine: AgentMachine = setup({
               channelId: event.channelId,
               channelName: event.channelName,
               userPermissionLevel: event.userPermissionLevel,
+              sharedPlace: event.sharedPlace,
               isAnchor: event.isAnchor,
               actor: event.actor,
               source: event.source,
@@ -490,6 +506,7 @@ export const agentMachine: AgentMachine = setup({
               channelId: event.channelId,
               channelName: event.channelName,
               userPermissionLevel: event.userPermissionLevel,
+              sharedPlace: event.sharedPlace,
               isAnchor: event.isAnchor,
               actor: event.actor,
               source: event.source,
@@ -520,6 +537,7 @@ export const agentMachine: AgentMachine = setup({
             channelId: context.channelId,
             channelName: context.channelName,
             userPermissionLevel: context.userPermissionLevel,
+            sharedPlace: context.sharedPlace,
             isAnchor: context.isAnchor,
             actor: context.actor,
             signal: context.signal,

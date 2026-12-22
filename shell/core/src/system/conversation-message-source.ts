@@ -57,22 +57,26 @@ export async function resolveConversationMessageContent(
     { limit: 100 },
   );
   const userSource = input.kind === "user-message";
-  const candidates = userSource
-    ? messages.filter((candidate) => {
-        if (candidate.role !== "user") return false;
-        const level = toolContext.userPermissionLevel ?? "public";
-        if (level === "admin") return true;
-        const storedLevel = parseConversationMessageMetadata(
-          candidate.metadata,
-        )?.["userPermissionLevel"];
-        return (
-          (storedLevel === "public" ||
-            storedLevel === "trusted" ||
-            storedLevel === "admin") &&
-          services.permissionService.hasPermission(level, storedLevel)
-        );
-      })
-    : messages.filter(isSavableAssistantMessage);
+  const level = toolContext.userPermissionLevel ?? "public";
+  // A turn from when the room was held to a higher level stays out of reach.
+  const candidates = messages.filter((candidate) => {
+    if (
+      userSource
+        ? candidate.role !== "user"
+        : !isSavableAssistantMessage(candidate)
+    )
+      return false;
+    if (level === "admin") return true;
+    const storedLevel = parseConversationMessageMetadata(candidate.metadata)?.[
+      "userPermissionLevel"
+    ];
+    return (
+      (storedLevel === "public" ||
+        storedLevel === "trusted" ||
+        storedLevel === "admin") &&
+      services.permissionService.hasPermission(level, storedLevel)
+    );
+  });
   const message = input.messageId
     ? candidates.find((candidate) => candidate.id === input.messageId)
     : candidates.at(-1);

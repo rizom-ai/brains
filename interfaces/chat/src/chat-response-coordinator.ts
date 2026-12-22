@@ -1,5 +1,4 @@
 import type { ChatHost } from "./chat-host";
-import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import type { AgentResponse, StructuredChatCard } from "@brains/contracts";
 import { playbookProgressContract } from "@brains/contracts";
 import { PlaybookNotices } from "./playbook-notices";
@@ -29,16 +28,30 @@ import {
   toChatCardOutput,
   toPlatformPostOutput,
 } from "./chat-output";
+import {
+  audienceFor,
+  contentLevel,
+  stillFits,
+  type Asker,
+  type Place,
+  type PlacedThread,
+} from "./place-level";
 import type { ThreadRegistry } from "./thread-registry";
 import type { ChatThread } from "./types";
 
 const GENERIC_APPROVAL_TEXT =
   /^(?:(?:confirmation|approval) required|please confirm(?: this action)?)\.?$/i;
 
+/** Said in place of an answer written for a smaller circle than reads it now. */
+const PLACE_CHANGED =
+  "Who can read this conversation changed while I was working, so I kept my answer back. Please ask again.";
+const PLACE_CHANGED_CONFIRMED =
+  "Who can read this conversation changed while I was working, so I kept the result back.";
+
 interface PendingJobArtifactDelivery {
   card: Extract<StructuredChatCard, { kind: "attachment" }>;
   channelId: string;
-  userPermissionLevel: UserPermissionLevel;
+  asker: Asker;
 }
 
 interface ChatResponseCoordinatorDeps {
@@ -67,6 +80,9 @@ interface ChatResponseCoordinatorDeps {
     channelId: string,
   ) => void;
   threadRegistry: ThreadRegistry;
+  /** Who can read along, read anew for everything posted. */
+  placeOf: (thread: PlacedThread) => Promise<Place>;
+  jobStartedIn: (jobId: string, place: Place) => void;
   logger: {
     debug: (message: string, context?: Record<string, unknown>) => void;
     error: (message: string, context?: Record<string, unknown>) => void;
@@ -140,7 +156,8 @@ export class ChatResponseCoordinator {
     conversationId: string;
     thread: ChatThread;
     approvalIds: Set<string>;
-    userPermissionLevel: UserPermissionLevel;
+    asker: Asker;
+    place: Place;
     isAnchor: boolean;
     metadata?: Record<string, unknown>;
   }): Promise<boolean> {
@@ -182,7 +199,8 @@ export class ChatResponseCoordinator {
       approvalId: routed.approvalId,
       confirmed: routed.confirmed,
       ...(forPlaybook ? { forPlaybook: true } : {}),
-      userPermissionLevel: input.userPermissionLevel,
+      asker: input.asker,
+      place: input.place,
       isAnchor: input.isAnchor,
       ...(input.metadata ? { metadata: input.metadata } : {}),
     });
@@ -195,7 +213,8 @@ export class ChatResponseCoordinator {
     approvalId: string;
     confirmed: boolean;
     forPlaybook?: boolean;
-    userPermissionLevel: UserPermissionLevel;
+    asker: Asker;
+    place: Place;
     isAnchor: boolean;
     metadata?: Record<string, unknown>;
   }): Promise<void> {
@@ -205,13 +224,15 @@ export class ChatResponseCoordinator {
       this.activeSlackConfirmationConversations.add(input.conversationId);
     }
     try {
+      const audience = audienceFor(input.place, input.asker.userId);
       const resolve = (): Promise<AgentResponse> =>
         this.deps.host.agent.confirmPendingAction(
           input.conversationId,
           input.confirmed,
           input.approvalId,
           {
-            userPermissionLevel: input.userPermissionLevel,
+            userPermissionLevel: input.asker.permissionLevel,
+            ...(audience ? { audience } : {}),
             isAnchor: input.isAnchor,
             interfaceType: platform,
             channelId: input.thread.id,
@@ -225,7 +246,7 @@ export class ChatResponseCoordinator {
         ? await withPublicChatBudget(
             this.deps.host,
             {
-              permissionLevel: input.userPermissionLevel,
+              permissionLevel: input.asker.permissionLevel,
               isAnchor: input.isAnchor,
             },
             resolve,
@@ -244,7 +265,8 @@ export class ChatResponseCoordinator {
         channelId: input.thread.id,
         conversationId: input.conversationId,
         response,
-        userPermissionLevel: input.userPermissionLevel,
+        asker: input.asker,
+        place: input.place,
         confirmation: {
           approvalId: input.approvalId,
           confirmed: input.confirmed,
@@ -262,9 +284,12 @@ export class ChatResponseCoordinator {
     channelId: string;
     conversationId: string;
     response: AgentResponse;
-    userPermissionLevel: UserPermissionLevel;
+    asker: Asker;
+    /** The place as it was when the answer was written. */
+    place: Place;
     confirmation?: { approvalId: string; confirmed: boolean };
   }): Promise<void> {
+    const userPermissionLevel = contentLevel(input.place, input.asker);
     if (input.confirmation) {
       this.pendingApprovals.syncFromResponse(
         input.conversationId,
@@ -281,9 +306,18 @@ export class ChatResponseCoordinator {
       input.response,
       input.conversationId,
     );
+    if (!stillFits(await this.deps.placeOf(input.thread), input.place)) {
+      await input.thread.post(
+        toPlatformText(
+          input.thread.id,
+          input.confirmation ? PLACE_CHANGED_CONFIRMED : PLACE_CHANGED,
+        ),
+      );
+      return;
+    }
     const artifactDelivery = await this.artifactDelivery.resolve(
       input.response.cards,
-      input.userPermissionLevel,
+      { content: userPermissionLevel, asker: input.asker.permissionLevel },
     );
     const plan = buildResponsePlan(input.response, {
       deniedCardIds: artifactDelivery.deniedCardIds,
@@ -291,10 +325,11 @@ export class ChatResponseCoordinator {
     this.rememberPendingJobArtifacts(
       plan,
       input.channelId,
-      input.userPermissionLevel,
+      input.asker,
       artifactDelivery.deliveredCardIds,
       artifactDelivery.deniedCardIds,
     );
+    for (const jobId of plan.jobIds) this.deps.jobStartedIn(jobId, input.place);
     let resolvedNativeApproval = false;
     if (input.confirmation) {
       const display = formatConfirmationResult(
@@ -348,10 +383,10 @@ export class ChatResponseCoordinator {
       suppressGenericConfirmation || suppressConfirmationResult;
 
     const progress =
-      input.userPermissionLevel === "admin"
+      userPermissionLevel === "admin"
         ? await this.deps.request(playbookProgressContract, {
             conversationId: input.conversationId,
-            userPermissionLevel: input.userPermissionLevel,
+            userPermissionLevel,
           })
         : undefined;
     // Native cards replace the receipt, not the guide's question or explanation.
@@ -438,10 +473,13 @@ export class ChatResponseCoordinator {
       const thread = this.deps.threadRegistry.get(delivery.channelId);
       if (!thread) continue;
       try {
-        const resolved = await this.artifactDelivery.resolve(
-          [delivery.card],
-          delivery.userPermissionLevel,
-        );
+        const resolved = await this.artifactDelivery.resolve([delivery.card], {
+          content: contentLevel(
+            await this.deps.placeOf(thread),
+            delivery.asker,
+          ),
+          asker: delivery.asker.permissionLevel,
+        });
         if (resolved.files.length === 0) continue;
         const sent = await thread.post(
           thread.adapter.name === "slack"
@@ -465,7 +503,7 @@ export class ChatResponseCoordinator {
   private rememberPendingJobArtifacts(
     plan: ResponsePlan,
     channelId: string,
-    userPermissionLevel: UserPermissionLevel,
+    asker: Asker,
     deliveredCardIds: ReadonlySet<string>,
     deniedCardIds: ReadonlySet<string>,
   ): void {
@@ -480,7 +518,7 @@ export class ChatResponseCoordinator {
       const pending = this.pendingJobArtifacts.get(directive.card.jobId) ?? [];
       this.pendingJobArtifacts.set(directive.card.jobId, [
         ...pending.filter((entry) => entry.card.id !== directive.card.id),
-        { card: directive.card, channelId, userPermissionLevel },
+        { card: directive.card, channelId, asker },
       ]);
     }
   }
