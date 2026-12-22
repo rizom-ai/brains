@@ -503,6 +503,68 @@ it("drops a subscription its push service keeps refusing, never for a transient 
   expect(sent).toHaveLength(21);
 });
 
+// The browser registration record exactly as a release before refusal
+// counts parses it, so a rollback reads what this version wrote.
+const previousDeviceSchema = z.strictObject({
+  id: z.string(),
+  userId: z.string(),
+  deviceId: z.string(),
+  subscription: pushSubscriptionSchema,
+  inbox: z.boolean(),
+  approvals: z.boolean(),
+  since: z.number(),
+  cursors: z.record(z.string(), z.number()),
+  inboxSentAt: z.number().optional(),
+  recent: z
+    .array(z.tuple([z.string(), z.string()]))
+    .max(128)
+    .optional(),
+});
+
+it("keeps refusal counts outside the registration record, across restarts, until the subscription goes", async () => {
+  const { shell, admin, trusted, enable, create, sent, setResult, store } =
+    setup();
+  const sealer = shell.getSealing().forPurpose("studio-push");
+  if (!sealer) throw new Error("Expected a deployment key");
+  const open = async (key: string): Promise<unknown> => {
+    const stored = await store.get(key);
+    return stored === null ? null : JSON.parse(sealer.open(stored, key));
+  };
+  const hour = 60 * 60_000;
+  let clock = Date.now();
+  const restart = (): StudioPush => create(undefined, () => clock);
+  const refuse = async (push: StudioPush): Promise<void> => {
+    clock += 12 * hour;
+    setResult("refused");
+    await push.approval(admin.userId);
+  };
+  await enable(admin);
+  await enable(trusted);
+
+  const first = restart();
+  for (const _ of Array.from({ length: 4 })) await refuse(first);
+  // Each refusal rewrote nothing an earlier release cannot read.
+  expect(
+    z.array(previousDeviceSchema).safeParse(await open("browsers")).success,
+  ).toBe(true);
+  expect(JSON.stringify(await open("browsers"))).not.toContain("refus");
+
+  // The count persists: the fifth refusal after a restart drops the browser.
+  await refuse(restart());
+  expect(sent).toHaveLength(5);
+  const after = restart();
+  await refuse(after);
+  expect(sent).toHaveLength(5);
+  // Its count went with it; the other browser's registration stays.
+  expect(await open("refusals")).toEqual({});
+  expect(
+    z
+      .array(previousDeviceSchema)
+      .parse(await open("browsers"))
+      .map(({ userId }) => userId),
+  ).toEqual([trusted.userId]);
+});
+
 it("rejects untrusted destinations and malformed subscription keys", async () => {
   const { handle, admin } = setup();
   for (const endpoint of [

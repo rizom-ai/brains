@@ -53,10 +53,6 @@ const deviceSchema = z.strictObject({
   since: z.number(),
   cursors: z.record(z.string(), z.number()),
   inboxSentAt: z.number().optional(),
-  /** Consecutive refused deliveries and when the first of them was. */
-  refusals: z
-    .strictObject({ count: z.number().int().positive(), since: z.number() })
-    .optional(),
   recent: z
     .array(z.tuple([z.string(), z.string()]))
     .max(recentLimit)
@@ -103,6 +99,14 @@ function inboxBatch(
 }
 
 const devicesSchema = z.array(deviceSchema).max(256);
+/** Consecutive refused deliveries per registration, and when the first was.
+ * Kept beside the registrations, not in them: a release that does not count
+ * refusals still reads every registration this one writes. */
+const refusalsSchema = z.record(
+  z.string(),
+  z.strictObject({ count: z.number().int().positive(), since: z.number() }),
+);
+type Refusals = z.output<typeof refusalsSchema>;
 const keySchema = z.strictObject({
   publicKey: z.string(),
   privateKey: z.string(),
@@ -263,32 +267,70 @@ export class StudioPush {
     return this.keys();
   }
 
-  private async read(): Promise<{ stored: string | null; devices: Device[] }> {
-    const stored = await this.store.get("browsers");
-    const devices =
+  private async open<T>(
+    key: "browsers" | "refusals",
+    schema: z.ZodType<T>,
+    empty: T,
+  ): Promise<{ stored: string | null; value: T }> {
+    const stored = await this.store.get(key);
+    const value =
       stored === null
-        ? []
-        : devicesSchema.parse(JSON.parse(this.sealer.open(stored, "browsers")));
-    return { stored, devices };
+        ? empty
+        : schema.parse(JSON.parse(this.sealer.open(stored, key)));
+    return { stored, value };
   }
 
-  /** Apply a change to the latest registrations; a lost race re-reads and
-   * tries again, at most five times in all. */
-  private async update(
-    change: (devices: Device[]) => Device[],
+  private async read(): Promise<{ stored: string | null; devices: Device[] }> {
+    const { stored, value } = await this.open("browsers", devicesSchema, []);
+    return { stored, devices: value };
+  }
+
+  /** Apply a change to the latest sealed record; a lost race re-reads and
+   * tries again, at most five times in all. An unchanged record is not
+   * written. */
+  private async change<T>(
+    key: "browsers" | "refusals",
+    schema: z.ZodType<T>,
+    empty: T,
+    change: (value: T) => T,
     attemptsLeft = 5,
-  ): Promise<void> {
+  ): Promise<T> {
     if (attemptsLeft <= 0)
       throw new Error("Studio notifications changed concurrently");
-    const { stored, devices } = await this.read();
-    const next = devicesSchema.parse(change(devices));
-    const sealed = this.sealer.seal(JSON.stringify(next), "browsers");
+    const { stored, value } = await this.open(key, schema, empty);
+    const next = schema.parse(change(value));
+    const json = JSON.stringify(next);
+    if (json === JSON.stringify(value)) return next;
+    const sealed = this.sealer.seal(json, key);
     const written =
       stored === null
-        ? await this.store.setIfNotExists("browsers", sealed)
-        : await this.store.compareAndSet("browsers", stored, sealed);
-    if (!written) return this.update(change, attemptsLeft - 1);
+        ? await this.store.setIfNotExists(key, sealed)
+        : await this.store.compareAndSet(key, stored, sealed);
+    if (!written)
+      return this.change(key, schema, empty, change, attemptsLeft - 1);
+    return next;
+  }
+
+  /** Apply a change to the latest registrations. A registration it removes
+   * takes its refusal count along; a count left by a lost race or an earlier
+   * release goes at the next change. */
+  private async update(change: (devices: Device[]) => Device[]): Promise<void> {
+    const next = await this.change("browsers", devicesSchema, [], change);
     this.subscribed = next.some((device) => device.inbox);
+    const ids = new Set(next.map(({ id }) => id));
+    await this.refusals((refusals) =>
+      Object.fromEntries(
+        Object.entries(refusals).filter(([id]) => ids.has(id)),
+      ),
+    ).catch(() =>
+      this.runtime.logger.warn("Studio notification refusals not saved"),
+    );
+  }
+
+  private async refusals(
+    change: (refusals: Refusals) => Refusals,
+  ): Promise<Refusals> {
+    return this.change("refusals", refusalsSchema, {}, change);
   }
 
   async handle(request: Request, principal: AuthPrincipal): Promise<Response> {
@@ -370,25 +412,27 @@ export class StudioPush {
    * accepted in between starts the count again. */
   private async refused(device: Device): Promise<void> {
     const now = this.now();
-    await this.update((devices) =>
-      devices.flatMap((entry) => {
-        if (entry.id !== device.id) return [entry];
-        const count = (entry.refusals?.count ?? 0) + 1;
-        const since = entry.refusals?.since ?? now;
-        return count >= refusalsBeforeRemoval && now - since >= refusalSpanMs
-          ? []
-          : [{ ...entry, refusals: { count, since } }];
-      }),
-    );
+    const refusals = await this.refusals((current) => ({
+      ...current,
+      [device.id]: {
+        count: (current[device.id]?.count ?? 0) + 1,
+        since: current[device.id]?.since ?? now,
+      },
+    }));
+    const refusal = refusals[device.id];
+    if (
+      refusal &&
+      refusal.count >= refusalsBeforeRemoval &&
+      now - refusal.since >= refusalSpanMs
+    )
+      await this.remove(device);
   }
 
   private async accepted(device: Device): Promise<void> {
-    await this.update((devices) =>
-      devices.map((entry) => {
-        if (entry.id !== device.id) return entry;
-        const { refusals: _, ...rest } = entry;
-        return rest;
-      }),
+    await this.refusals((refusals) =>
+      Object.fromEntries(
+        Object.entries(refusals).filter(([id]) => id !== device.id),
+      ),
     );
   }
 
@@ -427,7 +471,7 @@ export class StudioPush {
     });
     if (result === "expired") await this.remove(device);
     if (result === "refused") await this.refused(device);
-    if (result === "accepted" && device.refusals) await this.accepted(device);
+    if (result === "accepted") await this.accepted(device);
     return result;
   }
 
