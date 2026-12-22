@@ -764,7 +764,11 @@ export {
   type ReasoningEffort,
 } from "./reasoning-effort";
 export {
+  ROOM_FILE_MAX_BYTES,
+  ROOM_IMAGE_TYPES,
   ROOM_MESSAGE_MAX_LENGTH,
+  roomFileContract,
+  roomFileSendContract,
   roomPageSchema,
   roomReadContract,
   roomSchema,
@@ -776,6 +780,9 @@ export {
   roomWaitContract,
   type Room,
   type RoomAccess,
+  type RoomFile,
+  type RoomFileRequest,
+  type RoomFileSendRequest,
   type RoomMessageView,
   type RoomPageView,
   type RoomPerson,

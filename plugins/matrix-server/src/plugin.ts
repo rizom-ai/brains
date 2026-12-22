@@ -14,6 +14,9 @@ import {
   type AuthIdentitySummary,
   BRAIN_BOT_LOCALPART,
   roomReadContract,
+  ROOM_FILE_MAX_BYTES,
+  roomFileContract,
+  roomFileSendContract,
   roomSeenContract,
   roomSendContract,
   roomsListContract,
@@ -22,6 +25,11 @@ import {
   matrixBotCredentialsContract,
   notificationsSendContract,
 } from "@brains/contracts";
+import {
+  downloadMatrixMedia,
+  uploadMatrixMedia,
+  type MatrixMediaSession,
+} from "@brains/utils/matrix-media";
 import { SerialQueue } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
 import { ensureBotAccount, type MatrixFetch } from "./bot-account";
@@ -861,6 +869,16 @@ export function createMatrixServerPackage(
             schema: roomClaimSchema,
           });
           let team: Team | undefined;
+          const mediaAs = async (
+            userId: string,
+          ): Promise<MatrixMediaSession & { fetch: MatrixFetch }> => {
+            const state = await peopleState.get(userId);
+            if (state?.keys !== "held") {
+              throw new Error("The brain has no session of theirs");
+            }
+            const { homeserverUrl: baseUrl } = config;
+            return { baseUrl, accessToken: state.accessToken, fetch: fetchFn };
+          };
           const rooms = new TeamRooms({
             brain: (): RoomPerson => ({
               id: botUserId,
@@ -882,6 +900,20 @@ export function createMatrixServerPackage(
               };
             },
             devices: deviceProcess,
+            media: {
+              upload: async (userId, data): Promise<string> =>
+                uploadMatrixMedia(data, await mediaAs(userId)),
+              download: async (
+                userId,
+                source,
+              ): Promise<Uint8Array<ArrayBuffer>> =>
+                Uint8Array.from(
+                  await downloadMatrixMedia(source, {
+                    ...(await mediaAs(userId)),
+                    maxBytes: ROOM_FILE_MAX_BYTES,
+                  }),
+                ),
+            },
             readMark: {
               get: async (userId, roomId): Promise<string | undefined> => {
                 const state = await peopleState.get(userId);
@@ -909,6 +941,12 @@ export function createMatrixServerPackage(
               },
             },
           });
+          runtime.answer(roomFileSendContract, async ({ request }) => ({
+            messageId: await rooms.sendFile(request),
+          }));
+          runtime.answer(roomFileContract, async ({ request }) => ({
+            file: await rooms.file(request),
+          }));
           runtime.answer(roomSeenContract, async ({ request }) => {
             await rooms.seen(request);
             return { marked: true as const };

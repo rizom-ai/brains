@@ -57,7 +57,13 @@ export interface RoomMessageView {
   replyTo?: string | undefined;
   body:
     | { kind: "text"; text: string; edited?: boolean | undefined }
-    | { kind: "file"; name: string }
+    | {
+        kind: "file";
+        name: string;
+        /** What its sender says it is; absent where they do not. */
+        mediaType?: string | undefined;
+        bytes?: number | undefined;
+      }
     | { kind: "removed" }
     /** Its key has not come in; it may be readable later. */
     | { kind: "unreadable" };
@@ -74,7 +80,12 @@ const roomMessageSchema: z.ZodType<RoomMessageView, RoomMessageView> = z.object(
         text: z.string(),
         edited: z.boolean().optional(),
       }),
-      z.object({ kind: z.literal("file"), name: z.string() }),
+      z.object({
+        kind: z.literal("file"),
+        name: z.string(),
+        mediaType: z.string().optional(),
+        bytes: z.number().min(0).optional(),
+      }),
       z.object({ kind: z.literal("removed") }),
       z.object({ kind: z.literal("unreadable") }),
     ]),
@@ -160,6 +171,63 @@ export const roomSendContract: BusContract<
   channel: "rooms:send",
   request: z.object({ userId, ...sendShape }),
   response: z.object({ messageId: z.string().min(1) }),
+  delivery: "request",
+});
+
+/** The largest file in a room: what the homeserver takes unless told otherwise. */
+export const ROOM_FILE_MAX_BYTES: number = 24 * 1024 * 1024;
+
+/** The files a page shows in place. Any other could be a page of its own. */
+export const ROOM_IMAGE_TYPES: readonly string[] = [
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+];
+
+export interface RoomFile {
+  name: string;
+  mediaType: string;
+  data: Uint8Array<ArrayBuffer>;
+}
+const fileShape = {
+  name: z.string().trim().min(1).max(255),
+  mediaType: z.string().max(200),
+  data: z
+    .instanceof(Uint8Array<ArrayBuffer>)
+    .refine(({ byteLength }) => byteLength <= ROOM_FILE_MAX_BYTES),
+};
+export type RoomFileSendRequest = RoomFile & {
+  userId: string;
+  roomId: string;
+  /** As for a message: sent again with it, the file arrives once. */
+  sendId: string;
+};
+export const roomFileSendContract: BusContract<
+  z.ZodType<RoomFileSendRequest, RoomFileSendRequest>,
+  z.ZodType<{ messageId: string }, { messageId: string }>,
+  "request"
+> = defineBusContract({
+  channel: "rooms:send-file",
+  request: z.object({ userId, roomId, sendId: z.uuid(), ...fileShape }),
+  response: z.object({ messageId }),
+  delivery: "request",
+});
+
+export interface RoomFileRequest {
+  userId: string;
+  roomId: string;
+  messageId: string;
+}
+/** The file of a message; nothing where it has none, or a larger one. */
+export const roomFileContract: BusContract<
+  z.ZodType<RoomFileRequest, RoomFileRequest>,
+  z.ZodType<{ file?: RoomFile | undefined }, { file?: RoomFile | undefined }>,
+  "request"
+> = defineBusContract({
+  channel: "rooms:file",
+  request: z.object({ userId, roomId, messageId }),
+  response: z.object({ file: z.object(fileShape).optional() }),
   delivery: "request",
 });
 

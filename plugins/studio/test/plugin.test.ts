@@ -87,6 +87,8 @@ describe("studio plugin", () => {
       "GET /studio/api/rooms exact",
       "GET /studio/api/room-messages exact",
       "GET /studio/api/room-news exact",
+      "GET /studio/api/room-file exact",
+      "POST /studio/api/room-files exact",
       "POST /studio/api/room-seen exact",
       "POST /studio/api/room-messages exact",
       "GET /studio/api/shared-records exact",

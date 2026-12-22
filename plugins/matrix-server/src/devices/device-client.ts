@@ -6,7 +6,9 @@ import {
   type DeviceCall,
   type OpenDevice,
   type OpenedStatus,
+  type FindMessage,
   type ReadRoom,
+  type RoomMessage,
   type RoomPage,
   type RoomUpdate,
   type RunningDeviceStatus,
@@ -34,6 +36,7 @@ export interface DeviceProcess {
    */
   send(input: SendMessage): Promise<string>;
   read(input: ReadRoom): Promise<RoomPage>;
+  find(input: FindMessage): Promise<RoomMessage>;
   /**
    * Follow a room. Ends when the device stops: then watch again, and read
    * the page again for what came in between.
@@ -79,6 +82,8 @@ export function connectDevices(socketPath: string): DeviceProcess {
     send: async (input): Promise<string> =>
       (await call("send", deviceCalls.send, input)).eventId,
     read: (input): Promise<RoomPage> => call("read", deviceCalls.read, input),
+    find: (input): Promise<RoomMessage> =>
+      call("find", deviceCalls.find, input),
     watch: async function* (input, signal): AsyncIterable<RoomUpdate> {
       const response = await post("watch", input, signal);
       if (!response.ok || !response.body) {

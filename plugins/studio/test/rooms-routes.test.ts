@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
+  ROOM_FILE_MAX_BYTES,
+  roomFileContract,
+  roomFileSendContract,
   roomReadContract,
   roomSeenContract,
   roomSendContract,
@@ -28,10 +31,24 @@ function carries(channel: string, data: unknown): void {
   });
 }
 
+interface CallOptions {
+  body?: unknown;
+  origin?: string;
+  signedIn?: boolean;
+}
+
 async function call(
   path: string,
-  options: { body?: unknown; origin?: string; signedIn?: boolean } = {},
+  options: CallOptions = {},
 ): Promise<{ status: number; body: unknown }> {
+  const response = await respond(path, options);
+  return { status: response.status, body: await response.json() };
+}
+
+async function respond(
+  path: string,
+  options: CallOptions = {},
+): Promise<Response> {
   const context = await studioContextOn(shell);
   const routes = createEditorRoutes({
     routePath: "/studio",
@@ -57,19 +74,24 @@ async function call(
     (one) => one.path === url.pathname && one.method === method,
   );
   if (!route) throw new Error(`Missing ${method} ${path}`);
-  const response = await route.handler(
+  const isForm = options.body instanceof FormData;
+  return route.handler(
     new Request(url, {
       method,
       headers: {
-        "content-type": "application/json",
+        ...(!isForm && { "content-type": "application/json" }),
         origin: options.origin ?? "https://example.com",
       },
       ...(options.body === undefined
         ? {}
-        : { body: JSON.stringify(options.body) }),
+        : {
+            body:
+              options.body instanceof FormData
+                ? options.body
+                : JSON.stringify(options.body),
+          }),
     }),
   );
-  return { status: response.status, body: await response.json() };
 }
 
 const query = `room=${encodeURIComponent(ROOM)}`;
@@ -124,6 +146,67 @@ describe("rooms in Studio", () => {
     expect((await call("room-messages", empty)).status).toBe(400);
     expect((await call("rooms", { signedIn: false })).status).toBe(401);
     expect(asked).toEqual([]);
+  });
+
+  test("take a file for the room, up to its limit", async () => {
+    carries(roomFileSendContract.name, { messageId: "$1" });
+    const form = (file: File): FormData => {
+      const data = new FormData();
+      data.set("room", ROOM);
+      data.set("sendId", SEND_ID);
+      data.set("file", file);
+      return data;
+    };
+    const plan = form(
+      new File(["the plan"], "plan.pdf", { type: "application/pdf" }),
+    );
+    expect((await call("room-files", { body: plan })).body).toEqual({
+      messageId: "$1",
+    });
+    expect(asked).toEqual([
+      {
+        userId: "ada",
+        roomId: ROOM,
+        sendId: SEND_ID,
+        name: "plan.pdf",
+        mediaType: "application/pdf",
+        data: new TextEncoder().encode("the plan"),
+      },
+    ]);
+    const other = { body: plan, origin: "https://evil.example" };
+    expect((await call("room-files", other)).status).toBe(403);
+    const huge = form(
+      new File([new Uint8Array(ROOM_FILE_MAX_BYTES + 1)], "huge.bin"),
+    );
+    expect((await call("room-files", { body: huge })).status).toBe(413);
+    expect(asked).toHaveLength(1);
+  });
+
+  test("show an image, and let nothing else run on Studio's address", async () => {
+    let file: unknown;
+    shell.getMessageBus().subscribe(roomFileContract.name, async () => ({
+      success: true,
+      data: { file },
+    }));
+    const data = new TextEncoder().encode("<script>alert(1)</script>");
+    const open = (): Promise<Response> =>
+      respond(`room-file?${query}&message=$1`);
+
+    file = { name: "café.png", mediaType: "image/png", data };
+    const image = await open();
+    expect(image.headers.get("content-type")).toBe("image/png");
+    expect(image.headers.get("content-disposition")).toStartWith("inline");
+
+    for (const mediaType of ["text/html", "image/svg+xml", "application/pdf"]) {
+      file = { name: 'a"\r\nb.html', mediaType, data };
+      const { headers } = await open();
+      expect(headers.get("content-type")).toBe("application/octet-stream");
+      expect(headers.get("content-disposition")).toStartWith("attachment");
+      expect(headers.get("x-content-type-options")).toBe("nosniff");
+      expect(headers.get("content-security-policy")).toContain("sandbox");
+    }
+    file = undefined;
+    expect((await open()).status).toBe(404);
   });
 
   test("say so when the room cannot be reached, and not why", async () => {

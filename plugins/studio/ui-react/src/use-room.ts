@@ -7,7 +7,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { StudioApi } from "./api";
 
 /** What a person says: the text, who it is meant for and what it answers. */
-export type RoomDraft = Pick<RoomSendInput, "text" | "mentions" | "replyTo">;
+export type RoomDraft = Pick<RoomSendInput, "text" | "mentions" | "replyTo"> & {
+  /** Sent on its own; the text is its name. */
+  file?: File;
+};
 
 /** A message of the person's that the room does not show yet. */
 export interface OutgoingMessage extends RoomDraft {
@@ -33,7 +36,10 @@ export interface OpenRoom {
 
 const RETRY_MS = 3_000;
 
-type RoomApi = Pick<StudioApi, "readRoom" | "waitForRoom" | "sendToRoom">;
+type RoomApi = Pick<
+  StudioApi,
+  "readRoom" | "waitForRoom" | "sendToRoom" | "sendRoomFile"
+>;
 
 /** Read a room, follow it while it is open, and write in it. */
 export function useRoom(
@@ -46,6 +52,8 @@ export function useRoom(
   const [outgoing, setOutgoing] = useState<OutgoingMessage[]>([]);
   const [readingOlder, setReadingOlder] = useState(false);
   const [away, setAway] = useState(false);
+  /** Settles once everything handed over so far was sent, or failed. */
+  const delivered = useRef(Promise.resolve());
   /** The newest page read so far. */
   const known = useRef<ReadonlySet<string>>(new Set());
 
@@ -90,7 +98,7 @@ export function useRoom(
   }, [api, roomId, retryMs, take]);
 
   const deliver = useCallback(
-    async (sendId: string, draft: RoomDraft): Promise<void> => {
+    async (sendId: string, { file, ...said }: RoomDraft): Promise<void> => {
       const update = (change: Partial<OutgoingMessage>): void =>
         setOutgoing((waiting) =>
           waiting.map((one) =>
@@ -99,11 +107,9 @@ export function useRoom(
         );
       update({ state: "sending" });
       try {
-        const messageId = await api.sendToRoom({
-          roomId,
-          sendId,
-          ...draft,
-        });
+        const messageId = file
+          ? await api.sendRoomFile({ roomId, sendId, file })
+          : await api.sendToRoom({ roomId, sendId, ...said });
         update({ state: "sent", messageId });
         take(await api.readRoom(roomId, {}));
       } catch {
@@ -145,13 +151,19 @@ export function useRoom(
         ...waiting,
         { ...draft, sendId, state: "sending" },
       ]);
-      void deliver(sendId, draft);
+      // One after the other, so the room has them in the order they were said.
+      delivered.current = delivered.current.then(() => deliver(sendId, draft));
     },
     retry: (sendId): void => {
       const message = outgoing.find((one) => one.sendId === sendId);
       if (!message) return;
-      const { text, mentions, replyTo } = message;
-      void deliver(sendId, { text, mentions, replyTo });
+      const { text, mentions, replyTo, file } = message;
+      void deliver(sendId, {
+        text,
+        mentions,
+        replyTo,
+        ...(file && { file }),
+      });
     },
   };
 }

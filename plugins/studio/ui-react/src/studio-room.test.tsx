@@ -1,6 +1,10 @@
 /** @jsxImportSource react */
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
-import type { Room, RoomMessageView } from "@brains/contracts";
+import {
+  ROOM_FILE_MAX_BYTES,
+  type Room,
+  type RoomMessageView,
+} from "@brains/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
 import { act } from "react";
@@ -37,6 +41,7 @@ let sent: {
   replyTo?: string;
 }[];
 let seen: string[];
+let sentFiles: string[];
 
 const said = (id: string, from: string, text: string): RoomMessageView => ({
   id,
@@ -66,6 +71,20 @@ const api = new StudioApi({
         });
       }
       return Response.json({ seen: `v${version}` });
+    }
+    if (init?.body instanceof FormData) {
+      const file = init.body.get("file");
+      if (!(file instanceof File)) throw new Error("No file");
+      // The first takes longest to send.
+      if (sentFiles.length === 0) await Bun.sleep(5);
+      sentFiles.push(file.name);
+      if (refuse) return Response.json({ error: "no" }, { status: 503 });
+      const id = `$${String(init.body.get("sendId"))}`;
+      happens({
+        ...said(id, "@ada:brain", ""),
+        body: { kind: "file", name: file.name, bytes: file.size },
+      });
+      return Response.json({ messageId: id });
     }
     if (init?.method === "POST") {
       const message = JSON.parse(String(init.body));
@@ -154,6 +173,7 @@ beforeEach(() => {
   refuse = false;
   sent = [];
   seen = [];
+  sentFiles = [];
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -281,6 +301,78 @@ describe("a room in Studio", () => {
     await act(async () => button("Earlier messages").click());
     await settle();
     expect(shown()).toContain("Morning");
+  });
+
+  it("shows images in place, and other files to download", async () => {
+    const file = (id: string, name: string, more: object): RoomMessageView => ({
+      ...said(id, "@bob:brain", ""),
+      body: { kind: "file", name, ...more },
+    });
+    messages = [
+      file("$1", "quay.png", { mediaType: "image/png", bytes: 10 }),
+      file("$2", "page.svg", { mediaType: "image/svg+xml", bytes: 2048 }),
+      file("$3", "film.mov", { bytes: ROOM_FILE_MAX_BYTES + 1 }),
+    ];
+    await show();
+    const images = [...document.querySelectorAll("img")];
+    expect(images.map(({ alt }) => alt)).toEqual(["quay.png"]);
+    expect(images[0]?.getAttribute("src")).toBe(
+      "/studio/api/room-file?room=%21team%3Abrain&message=%241",
+    );
+    const links = [...document.querySelectorAll("a[download]")];
+    expect(links.map(({ textContent }) => textContent)).toEqual(["page.svg"]);
+    expect(shown()).toContain("2 KB");
+    expect(shown()).toContain("Too large to open here");
+  });
+
+  it("sends chosen files with the message, but none that is too large", async () => {
+    await show();
+    const choose = async (...files: File[]): Promise<void> => {
+      const input = document.querySelector('input[type="file"]');
+      if (!input) throw new Error("No way to attach");
+      Object.defineProperty(input, "files", {
+        value: files,
+        configurable: true,
+      });
+      await act(async () =>
+        input.dispatchEvent(new Event("change", { bubbles: true })),
+      );
+    };
+    const huge = new File([], "huge.mov");
+    Object.defineProperty(huge, "size", { value: ROOM_FILE_MAX_BYTES + 1 });
+    await choose(new File(["a"], "a.txt"), new File(["b"], "b.txt"), huge);
+    expect(shown()).toContain("huge.mov: too large");
+    await act(async () => button("a.txt ×").click());
+    refuse = true;
+    await write("");
+    expect(sentFiles).toEqual(["b.txt"]);
+    expect(sent).toEqual([]);
+    refuse = false;
+    await act(async () => button("Not sent. Try again").click());
+    await settle();
+    expect(sentFiles).toEqual(["b.txt", "b.txt"]);
+    expect(shown()).not.toContain("Not sent");
+    expect(document.querySelector("a[download]")?.textContent).toBe("b.txt");
+  });
+
+  it("sends files and what is said with them in that order", async () => {
+    await show();
+    const input = document.querySelector('input[type="file"]');
+    if (!input) throw new Error("No way to attach");
+    Object.defineProperty(input, "files", {
+      value: [new File(["a"], "a.txt"), new File(["b"], "b.txt")],
+    });
+    await act(async () =>
+      input.dispatchEvent(new Event("change", { bubbles: true })),
+    );
+    await write("Both plans");
+    await settle();
+    expect(
+      messages.slice(1).map(({ body }) => {
+        if (body.kind === "file") return body.name;
+        return body.kind === "text" ? body.text : body.kind;
+      }),
+    ).toEqual(["a.txt", "b.txt", "Both plans"]);
   });
 
   it("says why it cannot be read here", async () => {

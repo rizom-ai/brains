@@ -127,6 +127,12 @@ export interface ReadRoom {
   before?: string | undefined;
 }
 
+export interface FindMessage {
+  matrixUserId: string;
+  roomId: string;
+  eventId: string;
+}
+
 export interface WatchRoom {
   matrixUserId: string;
   roomId: string;
@@ -158,6 +164,8 @@ export interface DeviceCalls {
   >;
   send: DeviceCall<SendMessage, { eventId: string }>;
   read: DeviceCall<ReadRoom, RoomPage>;
+  /** One message of a room. */
+  find: DeviceCall<FindMessage, RoomMessage>;
 }
 export type DeviceCallName = keyof DeviceCalls;
 
@@ -214,6 +222,15 @@ export const deviceCalls: DeviceCalls = {
       messages: z.array(roomMessage),
       before: z.string().optional(),
     }),
+    limitMs: 30_000,
+  },
+  find: {
+    input: z.object({
+      matrixUserId,
+      roomId: z.string().min(1),
+      eventId: z.string().min(1),
+    }),
+    output: roomMessage,
     limitMs: 30_000,
   },
 };

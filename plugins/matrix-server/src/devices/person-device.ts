@@ -13,7 +13,12 @@ import {
 import { DeviceVerifications } from "./device-verifications";
 import { HomeserverApi, HomeserverError } from "./homeserver-api";
 import { ROOM_FACT_TYPES, RoomEncryption } from "./room-encryption";
-import type { PendingApproval, RoomPage, RoomUpdate } from "./protocol";
+import type {
+  PendingApproval,
+  RoomMessage,
+  RoomPage,
+  RoomUpdate,
+} from "./protocol";
 import { decryptionSettings, RoomReader } from "./room-reader";
 import { AccountData } from "./secret-storage";
 import {
@@ -164,6 +169,13 @@ export class PersonDevice {
     before?: string | undefined;
   }): Promise<RoomPage> {
     return this.reader.page(input);
+  }
+
+  findMessage(input: {
+    roomId: string;
+    eventId: string;
+  }): Promise<RoomMessage> {
+    return this.reader.find(input.roomId, input.eventId);
   }
 
   /** Follow a room as it changes, until the returned function is called. */

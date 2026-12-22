@@ -1,6 +1,5 @@
-import { messageUploadLargestMaxBytes } from "@brains/sdk/internal/interface-runtime";
-import { z } from "@brains/utils/zod";
-import type { ChatFetch } from "./chat-input-builder";
+import type { FetchLike } from "./fetch-like";
+import { z } from "./zod";
 
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 
@@ -46,16 +45,16 @@ export interface MatrixMediaSession {
 }
 
 /**
- * Download a file someone sent, from the bot's own homeserver, which fetches
- * it from the sender's. The address comes from the sender, so it names a file
- * and nothing else: the bot's access token never goes anywhere it chooses. An
+ * Download a file someone sent, from the reader's own homeserver, which
+ * fetches it from the sender's. The address comes from the sender, so it names a file
+ * and nothing else: the access token never goes anywhere it chooses. An
  * encrypted file is checked against its hash before it is opened.
  */
 export async function downloadMatrixMedia(
   source: MatrixMediaSource,
   options: MatrixMediaSession & {
-    fetch?: ChatFetch | undefined;
-    maxBytes?: number | undefined;
+    fetch?: FetchLike | undefined;
+    maxBytes: number;
   },
 ): Promise<Buffer> {
   const [, server, mediaId] = MXC.exec(source.url) ?? [];
@@ -79,11 +78,36 @@ export async function downloadMatrixMedia(
       `Matrix media download failed with status ${response.status}`,
     );
   }
-  const data = await readUpTo(
-    response,
-    options.maxBytes ?? messageUploadLargestMaxBytes,
-  );
+  const data = await readUpTo(response, options.maxBytes);
   return Buffer.from(key ? await decrypt(data, key) : data);
+}
+
+/** Give the homeserver a file to keep. Returns its `mxc://` address. */
+export async function uploadMatrixMedia(
+  data: Uint8Array<ArrayBuffer>,
+  options: MatrixMediaSession & { fetch?: FetchLike | undefined },
+): Promise<string> {
+  const response = await (options.fetch ?? fetch)(
+    `${options.baseUrl.replace(/\/+$/, "")}/_matrix/media/v3/upload`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${options.accessToken ?? ""}`,
+        // What is in it is for the room to know.
+        "content-type": "application/octet-stream",
+      },
+      body: data,
+      signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(
+      `Matrix media upload failed with status ${response.status}`,
+    );
+  }
+  return z
+    .object({ content_uri: z.string().regex(MXC) })
+    .parse(await response.json()).content_uri;
 }
 
 /** Encrypt a file for an encrypted room, under a key of its own. */

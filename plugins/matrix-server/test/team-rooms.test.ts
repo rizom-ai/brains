@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { RoomMessage, RoomUpdate } from "../src/devices/protocol";
+import { z } from "@brains/utils/zod";
 import type { RoomPerson } from "@brains/contracts";
+import { downloadMatrixMedia } from "@brains/utils/matrix-media";
 import {
   TeamRooms,
   type RoomAccount,
@@ -16,6 +18,7 @@ const BOT = "@_brain:brain";
 let page: RoomMessage[];
 let asked: unknown[];
 let marks: Map<string, string>;
+let kept: Uint8Array<ArrayBuffer>;
 let watching: ((update: RoomUpdate | "end") => void)[];
 let deps: TeamRoomsDeps;
 let rooms: TeamRooms;
@@ -44,7 +47,27 @@ beforeEach(() => {
       set: async (userId, _roomId, messageId): Promise<void> =>
         void marks.set(userId, messageId),
     },
+    media: {
+      upload: async (_userId, data): Promise<string> => {
+        kept = data;
+        return "mxc://brain/kept";
+      },
+      download: async (_userId, source): Promise<Uint8Array<ArrayBuffer>> =>
+        Uint8Array.from(
+          await downloadMatrixMedia(source, {
+            baseUrl: "http://brain",
+            accessToken: "ada",
+            maxBytes: 100,
+            fetch: async () => new Response(kept),
+          }),
+        ),
+    },
     devices: {
+      find: async ({ eventId }): Promise<RoomMessage> => {
+        const found = page.find((message) => message.eventId === eventId);
+        if (!found) throw new Error("No such message");
+        return found;
+      },
       send: async (input): Promise<string> => {
         asked.push(input);
         return "$sent";
@@ -224,6 +247,59 @@ describe("the team's room, for one person", () => {
       { body: { text: "In a thread" } },
     ]);
     expect(messages[1]?.replyTo).toBeUndefined();
+  });
+
+  it("sends a file the homeserver cannot open, and opens it for the others", async () => {
+    const data = new TextEncoder().encode("the plan");
+    await rooms.sendFile({
+      userId: "ada",
+      roomId: ROOM,
+      sendId: "f",
+      name: "plan.png",
+      mediaType: "image/png",
+      data,
+    });
+    expect(new TextDecoder().decode(kept)).not.toContain("plan");
+    const [sentFile] = asked;
+    expect(sentFile).toMatchObject({
+      transactionId: "studio-f",
+      content: { msgtype: "m.image", body: "plan.png" },
+    });
+    page = [
+      spoke(
+        "$1",
+        ADA,
+        z.object({ content: z.looseObject({}) }).parse(sentFile).content,
+      ),
+    ];
+    const { messages } = await rooms.read({ userId: "bob", roomId: ROOM });
+    expect(messages[0]?.body).toEqual({
+      kind: "file",
+      name: "plan.png",
+      mediaType: "image/png",
+      bytes: 8,
+    });
+    expect(
+      await rooms.file({ userId: "bob", roomId: ROOM, messageId: "$1" }),
+    ).toEqual({ name: "plan.png", mediaType: "image/png", data });
+    await expect(
+      rooms.file({ userId: "eve", roomId: ROOM, messageId: "$1" }),
+    ).rejects.toThrow("not open to you");
+  });
+
+  it("opens no file of a message without one, and none that is too large", async () => {
+    page = [
+      spoke("$2", BOB, {
+        msgtype: "m.file",
+        info: { size: 10 ** 9 },
+        url: "mxc://brain/huge",
+      }),
+      spoke("$1", BOB),
+    ];
+    const file = (messageId: string): Promise<unknown> =>
+      rooms.file({ userId: "ada", roomId: ROOM, messageId });
+    expect(await file("$1")).toBeUndefined();
+    expect(await file("$2")).toBeUndefined();
   });
 
   it("skips a page on which nobody said anything", async () => {

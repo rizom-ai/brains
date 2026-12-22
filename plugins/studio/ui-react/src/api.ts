@@ -23,6 +23,7 @@ import {
   type EntryLinkResolution,
   type FormTrialRequest,
   type FormTrialResponse,
+  roomFileSendContract,
   roomPageSchema,
   roomSendContract,
   roomsListContract,
@@ -766,6 +767,29 @@ export class StudioApi {
     return roomSendContract.response.parse(
       await this.sendJson<unknown>(this.path("room-messages"), message),
     ).messageId;
+  }
+
+  async sendRoomFile(input: {
+    roomId: string;
+    sendId: string;
+    file: File;
+  }): Promise<string> {
+    const form = new FormData();
+    form.set("room", input.roomId);
+    form.set("sendId", input.sendId);
+    form.set("file", input.file);
+    return roomFileSendContract.response.parse(
+      await this.requestJson<unknown>(this.path("room-files"), {
+        method: "POST",
+        body: form,
+      }),
+    ).messageId;
+  }
+
+  /** Where the browser finds the file of a message. */
+  roomFileUrl(roomId: string, messageId: string): string {
+    const query = new URLSearchParams({ room: roomId, message: messageId });
+    return this.path(`room-file?${query}`);
   }
 
   async fetchSyncStatus(): Promise<SyncStatus> {

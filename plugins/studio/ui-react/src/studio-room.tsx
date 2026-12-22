@@ -1,5 +1,7 @@
 /** @jsxImportSource react */
 import {
+  ROOM_FILE_MAX_BYTES,
+  ROOM_IMAGE_TYPES,
   ROOM_MESSAGE_MAX_LENGTH,
   type Room,
   type RoomMessageView,
@@ -193,6 +195,7 @@ function RoomTalk({
               name={nameOf(message.from)}
               own={message.from === you}
               isBrain={message.from === brain}
+              fileUrl={api.roomFileUrl(room.id, message.id)}
               answers={message.replyTo && quoteOf(message.replyTo)}
               onAnswer={() => setAnswering(message.id)}
             />
@@ -241,7 +244,9 @@ function RoomTalk({
         room={room}
         answering={answering && quoteOf(answering)}
         onStopAnswering={() => setAnswering(undefined)}
-        onSend={(text) => {
+        onSend={(text, files) => {
+          files.forEach((file) => open.send({ text: file.name, file }));
+          if (!text) return;
           const answered = messages?.find(({ id }) => id === answering)?.from;
           const mentions = new Set(mentionedIn(text, room.people));
           // Whoever is answered hears of it, the brain included.
@@ -264,6 +269,8 @@ function RoomMessage(props: {
   own: boolean;
   /** The brain writes its answer in parts, which is no edit to people. */
   isBrain: boolean;
+  /** Where its file is, if it has one. */
+  fileUrl: string;
   /** What it answers, in short. */
   answers: string | undefined;
   onAnswer: () => void;
@@ -303,18 +310,79 @@ function RoomMessage(props: {
         )}
       </header>
       {props.answers && <Quote text={props.answers} />}
-      <p
-        className={chatClass(
-          "",
-          chatLayout.paragraph,
-          body.kind !== "text" && chatLayout.sessionNote,
-        )}
-      >
-        {bodyText(body)}
-        {body.kind === "text" && body.edited && !props.isBrain && " (edited)"}
-      </p>
+      {body.kind === "file" ? (
+        <RoomFileView file={body} url={props.fileUrl} />
+      ) : (
+        <p
+          className={chatClass(
+            "",
+            chatLayout.paragraph,
+            body.kind !== "text" && chatLayout.sessionNote,
+          )}
+        >
+          {bodyText(body)}
+          {body.kind === "text" && body.edited && !props.isBrain && " (edited)"}
+        </p>
+      )}
     </article>
   );
+}
+
+/** An image in place, anything else to download. */
+function RoomFileView({
+  file,
+  url,
+}: {
+  file: Extract<RoomMessageView["body"], { kind: "file" }>;
+  url: string;
+}): ReactElement {
+  const { name, mediaType = "", bytes } = file;
+  const [isBroken, setBroken] = useState(false);
+  if (bytes !== undefined && bytes > ROOM_FILE_MAX_BYTES) {
+    return (
+      <p className={chatClass("", chatLayout.paragraph)}>
+        {name}{" "}
+        <small className={chatClass("", chatLayout.sessionNote)}>
+          Too large to open here. Open it in your Matrix app.
+        </small>
+      </p>
+    );
+  }
+  if (ROOM_IMAGE_TYPES.includes(mediaType) && !isBroken) {
+    return (
+      <a href={url} target="_blank" rel="noreferrer">
+        <img
+          src={url}
+          alt={name}
+          loading="lazy"
+          className={chatClass("", chatLayout.attachmentPreview)}
+          onError={() => setBroken(true)}
+        />
+      </a>
+    );
+  }
+  return (
+    <p className={chatClass("", chatLayout.paragraph)}>
+      <a
+        href={url}
+        download={name}
+        className={chatClass("", chatLayout.expandPreview)}
+      >
+        {name}
+      </a>{" "}
+      {bytes !== undefined && (
+        <small className={chatClass("", chatLayout.sessionNote)}>
+          {fileSize(bytes)}
+        </small>
+      )}
+    </p>
+  );
+}
+
+function fileSize(bytes: number): string {
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 const QUOTE_LENGTH = 140;
@@ -345,7 +413,7 @@ function bodyText(body: RoomMessageView["body"]): string {
     case "text":
       return body.text;
     case "file":
-      return `File: ${body.name}. Open it in your Matrix app for now.`;
+      return body.name;
     case "removed":
       return "This message was removed.";
     case "unreadable":
@@ -358,7 +426,8 @@ function RoomComposer(props: {
   /** What the message answers, in short. */
   answering: string | undefined;
   onStopAnswering: () => void;
-  onSend: (text: RoomDraft["text"]) => void;
+  /** Without text, only the files are sent. */
+  onSend: (text: RoomDraft["text"], files: File[]) => void;
 }): ReactElement {
   const { id, name, people } = props.room;
   const [text, setText] = useState(() => drafts.get(id) ?? "");
@@ -366,6 +435,13 @@ function RoomComposer(props: {
   const field = useRef<HTMLTextAreaElement>(null);
   const [suggested, setSuggested] = useState<RoomPerson[]>([]);
   const [chosen, setChosen] = useState(0);
+  const [files, setFiles] = useState<File[]>([]);
+  const [tooLarge, setTooLarge] = useState<string[]>([]);
+  const attach = (added: File[]): void => {
+    const fits = ({ size }: File): boolean => size <= ROOM_FILE_MAX_BYTES;
+    setFiles((waiting) => [...waiting, ...added.filter(fits)]);
+    setTooLarge(added.filter((file) => !fits(file)).map((file) => file.name));
+  };
   useEffect(() => {
     if (props.answering) field.current?.focus();
   }, [props.answering]);
@@ -415,9 +491,11 @@ function RoomComposer(props: {
   };
   const submit = (event: FormEvent): void => {
     event.preventDefault();
-    if (!text.trim()) return;
-    props.onSend(text.trim());
+    if (!text.trim() && files.length === 0) return;
+    props.onSend(text.trim(), files);
     change("");
+    setFiles([]);
+    setTooLarge([]);
     setSuggested([]);
   };
   return (
@@ -461,16 +539,53 @@ function RoomComposer(props: {
           </Button>
         </div>
       )}
+      {files.length > 0 && (
+        <div className={chatClass("", chatLayout.actions)}>
+          {files.map((file, index) => (
+            <Button
+              key={index}
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-label={`Remove ${file.name}`}
+              onClick={() => setFiles(files.filter((one) => one !== file))}
+            >
+              {file.name} ×
+            </Button>
+          ))}
+        </div>
+      )}
+      {tooLarge.length > 0 && (
+        <p role="alert" className={chatClass("", chatLayout.error)}>
+          {tooLarge.join(", ")}: too large. The limit is{" "}
+          {ROOM_FILE_MAX_BYTES / 1024 / 1024} MB.
+        </p>
+      )}
       <form
         ref={form}
         onSubmit={submit}
-        className={chatClass(
-          "",
-          chatLayout.form,
-          chatLayout.phoneForm,
-          chatLayout.noFiles,
-        )}
+        className={chatClass("", chatLayout.form, chatLayout.phoneForm)}
       >
+        <label
+          className={chatClass(
+            "",
+            chatLayout.attachButton,
+            chatLayout.attachIcon,
+          )}
+          title="Attach files"
+        >
+          <StudioPhoneIcon name="create" />
+          <input
+            className={chatClass("", chatLayout.uploadInput)}
+            aria-label="Attach files"
+            type="file"
+            multiple
+            onChange={({ currentTarget }) => {
+              attach([...(currentTarget.files ?? [])]);
+              currentTarget.value = "";
+            }}
+          />
+        </label>
         <textarea
           ref={field}
           aria-label={`Message ${name}`}
@@ -490,6 +605,12 @@ function RoomComposer(props: {
           }}
           onBlur={() => setSuggested([])}
           onKeyDown={onKeyDown}
+          onPaste={(event) => {
+            const pasted = [...event.clipboardData.files];
+            if (pasted.length === 0) return;
+            event.preventDefault();
+            attach(pasted);
+          }}
         />
         <Button
           type="submit"
@@ -497,7 +618,7 @@ function RoomComposer(props: {
           variant="ghost"
           xstyle={chatLayout.phoneSend}
           aria-label="Send message"
-          disabled={!text.trim()}
+          disabled={!text.trim() && files.length === 0}
         >
           <span className={chatClass("", chatLayout.sendSurface)}>
             <StudioPhoneIcon name="send" />

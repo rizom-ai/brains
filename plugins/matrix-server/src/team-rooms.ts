@@ -1,5 +1,13 @@
+import {
+  encryptMatrixMedia,
+  type MatrixMediaSource,
+} from "@brains/utils/matrix-media";
+import { ROOM_FILE_MAX_BYTES } from "@brains/contracts";
 import type {
   Room,
+  RoomFile,
+  RoomFileRequest,
+  RoomFileSendRequest,
   RoomMessageView,
   RoomPageView,
   RoomPerson,
@@ -31,7 +39,16 @@ export interface TeamRoomsDeps {
   team(): Team | undefined;
   /** The person's account here, and whether the brain can read with it. */
   account(userId: string): Promise<RoomAccount | undefined>;
-  devices: Pick<DeviceProcess, "send" | "read" | "watch">;
+  devices: Pick<DeviceProcess, "send" | "read" | "find" | "watch">;
+  /** Files as the homeserver keeps them, fetched and given as the person. */
+  media: {
+    upload(userId: string, data: Uint8Array<ArrayBuffer>): Promise<string>;
+    /** Opened too, where its message has a key. */
+    download(
+      userId: string,
+      source: MatrixMediaSource,
+    ): Promise<Uint8Array<ArrayBuffer>>;
+  };
   /** How far they read a room, which all their Matrix apps share. */
   readMark: {
     get(userId: string, roomId: string): Promise<string | undefined>;
@@ -144,6 +161,46 @@ export class TeamRooms {
         }),
       },
     });
+  }
+
+  async sendFile(input: RoomFileSendRequest): Promise<string> {
+    const { userId, roomId, sendId, name, mediaType, data } = input;
+    const { matrixUserId } = await this.enter(userId, roomId);
+    const sealed = await encryptMatrixMedia(data);
+    const url = await this.deps.media.upload(userId, sealed.data);
+    return this.deps.devices.send({
+      matrixUserId,
+      roomId,
+      transactionId: `studio-${sendId}`,
+      type: "m.room.message",
+      content: {
+        msgtype: fileType(mediaType),
+        body: name,
+        filename: name,
+        info: { mimetype: mediaType, size: data.byteLength },
+        file: { ...sealed.file, url },
+        "m.mentions": {},
+      },
+    });
+  }
+
+  /** Nothing for a message without a file, or with one that is too large. */
+  async file({
+    userId,
+    roomId,
+    messageId,
+  }: RoomFileRequest): Promise<RoomFile | undefined> {
+    const { matrixUserId } = await this.enter(userId, roomId);
+    const message = await this.deps.devices.find({
+      matrixUserId,
+      roomId,
+      eventId: messageId,
+    });
+    const file = fileOf(message);
+    if (!file || (file.view.bytes ?? 0) > ROOM_FILE_MAX_BYTES) return undefined;
+    const { name, mediaType = "application/octet-stream" } = file.view;
+    const data = await this.deps.media.download(userId, file.source);
+    return { name, mediaType, data };
   }
 
   async seen({ userId, roomId, messageId }: RoomSeenRequest): Promise<void> {
@@ -279,6 +336,16 @@ class RoomFeed {
 const contentSchema = z.object({
   msgtype: z.string().optional(),
   body: z.string().optional(),
+  filename: z.string().optional().catch(undefined),
+  url: z.string().optional().catch(undefined),
+  file: z.looseObject({ url: z.string() }).optional().catch(undefined),
+  info: z
+    .object({
+      mimetype: z.string().optional().catch(undefined),
+      size: z.number().min(0).optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
   "m.new_content": z.object({ body: z.string() }).optional().catch(undefined),
   "m.relates_to": z
     .object({
@@ -290,6 +357,44 @@ const contentSchema = z.object({
     .catch(undefined),
 });
 const FILE_TYPES = ["m.file", "m.image", "m.video", "m.audio"];
+
+function fileType(mediaType: string): string {
+  const [kind] = mediaType.split("/");
+  const type = `m.${kind}`;
+  return FILE_TYPES.includes(type) ? type : "m.file";
+}
+
+/** A name from someone else's app, cut short without half a character. */
+function fileName(name = ""): string {
+  return Buffer.from(name.trim().slice(0, 255)).toString() || "file";
+}
+
+/** The file a message carries: what to show of it, and where it is kept. */
+function fileOf({ type, content }: RoomMessage):
+  | {
+      view: Extract<RoomMessageView["body"], { kind: "file" }>;
+      source: MatrixMediaSource;
+    }
+  | undefined {
+  const { data } = contentSchema.safeParse(content);
+  if (type !== "m.room.message" || !FILE_TYPES.includes(data?.msgtype ?? "")) {
+    return undefined;
+  }
+  const { mimetype, size } = data?.info ?? {};
+  return {
+    view: {
+      kind: "file",
+      // Beside a file name, the body is what the sender says about it.
+      name: fileName(data?.filename ?? data?.body),
+      ...(mimetype && { mediaType: mimetype.slice(0, 200) }),
+      ...(size !== undefined && { bytes: size }),
+    },
+    source: {
+      url: data?.file?.url ?? data?.url ?? "",
+      ...(data?.file && { file: data.file }),
+    },
+  };
+}
 
 /** A page of the homeserver's, newest first, as people read it. */
 function messagesOf(page: RoomMessage[], team: Team): RoomMessageView[] {
@@ -319,9 +424,8 @@ function messagesOf(page: RoomMessage[], team: Team): RoomMessageView[] {
       return [];
     }
     if (data?.body === undefined) return view({ kind: "removed" });
-    if (FILE_TYPES.includes(data.msgtype ?? "")) {
-      return view({ kind: "file", name: data.body });
-    }
+    const file = fileOf(message);
+    if (file) return view(file.view);
     // Only its writer can edit a message.
     const edit = edits.get(`${sender} ${id}`);
     const answers =
