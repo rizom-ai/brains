@@ -1,4 +1,5 @@
 import { firstSentence } from "@brains/utils/string-utils";
+import { HORIZONTAL_RULE } from "../excerpt";
 
 /** A memory record as a widget lists it, before its status. */
 export interface WidgetListItem {
@@ -12,10 +13,16 @@ function headingOf(content: string): string | undefined {
   return content.match(/^#\s+(.+)$/m)?.[1]?.trim();
 }
 
+/**
+ * The text under a memory's heading. A memory is read as its body, so
+ * nothing it opens with is cut as a header; its rules are passed over.
+ */
 function bodyOf(content: string): string {
   return content
-    .replace(/^---[\s\S]*?---/m, "")
     .replace(/^#\s+.+$/m, "")
+    .split("\n")
+    .filter((line) => !HORIZONTAL_RULE.test(line))
+    .join("\n")
     .trim();
 }
 

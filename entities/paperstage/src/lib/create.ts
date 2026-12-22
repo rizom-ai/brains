@@ -1,3 +1,4 @@
+import type { EntityContentForm } from "@brains/contracts";
 import {
   defineEntity,
   z,
@@ -25,11 +26,19 @@ const deckShape = defineEntity({
 
 type Resolution = EntityCreateResolution<typeof paperstageMetadataSchema>;
 
-/** A document's frontmatter, read as plain `key: value` lines, and its body. */
-function splitDocument(text: string): {
+/**
+ * Written text as its writer hands it: a body is text throughout, whatever
+ * it opens with; a whole document states its fields in its frontmatter,
+ * read as plain `key: value` lines.
+ */
+function splitDocument(
+  text: string,
+  form: EntityContentForm,
+): {
   frontmatter: Record<string, string>;
   body: string;
 } {
+  if (form === "body") return { frontmatter: {}, body: text };
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
   if (!match?.[1]) return { frontmatter: {}, body: text };
   const frontmatter: Record<string, string> = {};
@@ -78,7 +87,8 @@ export function paperstageFromDeck(
   const text = (key: string): string | undefined =>
     typeof meta[key] === "string" ? meta[key] : undefined;
   const named = title ?? text("title");
-  const { body } = splitDocument(deck.content);
+  // A deck read as its type reads it: its content is its slides.
+  const body = deck.content;
   const description = text("description");
   const event = text("event");
   const author = text("author");
@@ -109,8 +119,9 @@ async function fromDeck(
 export function paperstageFromText(
   text: string,
   title: string | undefined,
+  form: EntityContentForm,
 ): Resolution {
-  const { frontmatter, body } = splitDocument(text);
+  const { frontmatter, body } = splitDocument(text, form);
   const isDeck = /^---\s*$/m.test(body) && !/^##\s/m.test(body);
   const outline = isDeck
     ? deckToPaperstage(body, title ?? frontmatter["title"])
@@ -133,7 +144,11 @@ export const paperstageCreate: EntityCreateRouting<
     check: async (context) => {
       const resolution =
         (await fromDeck(context)) ??
-        paperstageFromText(context.input.content ?? "", context.input.title);
+        paperstageFromText(
+          context.input.content ?? "",
+          context.input.title,
+          context.input.contentForm ?? "body",
+        );
       if ("refuse" in resolution)
         return { kind: "error", error: resolution.refuse };
       return "create" in resolution
@@ -142,7 +157,11 @@ export const paperstageCreate: EntityCreateRouting<
     },
     resolve: async (context) =>
       (await fromDeck(context)) ??
-      paperstageFromText(context.input.content ?? "", context.input.title),
+      paperstageFromText(
+        context.input.content ?? "",
+        context.input.title,
+        context.input.contentForm ?? "body",
+      ),
   },
   fromPrompt: {
     resolve: async (context) => {

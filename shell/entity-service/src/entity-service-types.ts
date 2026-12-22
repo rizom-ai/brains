@@ -176,6 +176,9 @@ export interface ICoreEntityService extends EntityGetter {
   /** Get configuration for a specific entity type */
   getEntityTypeConfig(type: string): EntityTypeConfig;
 
+  /** What an ordinary read returns in content. A source read always returns a document. */
+  getEntityReadForm(type: string): EntityContentForm;
+
   /**
    * The extension a text type's files take in the form this store writes:
    * `.yaml` for a YAML type once it writes the next form, else `.md`.
@@ -233,8 +236,6 @@ export interface IndexReadinessStatus extends EmbeddingIndexStats {
  * methods (like the schema-taking reads) down to one signature.
  */
 export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
-  /** What an ordinary read returns in content. A source read always returns a document. */
-  getEntityReadForm(type: string): EntityContentForm;
   /** Internal sharing bridge; ordinary entity reads never accept grants. */
   sharingTarget(
     record: SharingRecord,

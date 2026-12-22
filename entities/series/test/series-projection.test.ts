@@ -129,6 +129,63 @@ describe("series projection rule", () => {
     );
   });
 
+  it.each([
+    [
+      "body",
+      {
+        content: "",
+        metadata: { name: "Voice", voice: { summary: "Plain and exact" } },
+      },
+    ],
+    [
+      "document",
+      {
+        content: "---\nname: Voice\nvoice:\n  summary: Plain and exact\n---\n",
+        metadata: {},
+      },
+    ],
+  ] as const)(
+    "reads the style guide in the form its type's reads hold it: %s",
+    async (form, styleGuide) => {
+      const rule = createSeriesProjectionRule("series:description");
+      const signal = new AbortController().signal;
+      const context = inputContext([
+        entity({ id: "style-guide", entityType: "style-guide", ...styleGuide }),
+        entity({
+          id: "post-1",
+          entityType: "post",
+          metadata: { title: "Post one", series: ["Systems"] },
+        }),
+      ]);
+      const readForms: string[] = [];
+      const selected = await rule.selectInput(
+        { waveId: "wave-1", inputs: [] },
+        {
+          ...context,
+          entities: {
+            ...context.entities,
+            getEntityReadForm: (type: string) => {
+              readForms.push(type);
+              return form;
+            },
+          },
+        },
+        signal,
+      );
+      const { context: execution, generate } = executionContext();
+
+      await rule.derive(selected, execution, signal);
+
+      expect(readForms).toEqual(["style-guide"]);
+      expect(generate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          styleGuide: { voice: expect.stringContaining("Plain and exact") },
+        }),
+        expect.anything(),
+      );
+    },
+  );
+
   it("selects all series members and derives one series per distinct name", async () => {
     const rule = createSeriesProjectionRule("series:description");
     const signal = new AbortController().signal;

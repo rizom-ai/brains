@@ -161,6 +161,7 @@ Some text
         countEntities: mock(() => Promise.resolve(0)),
         getEntityCounts: mock(() => Promise.resolve([])),
         getEntityTypeConfig: mock(() => ({})),
+        getEntityReadForm: mock((): "body" => "body"),
         fileExtension: mock((): ".md" | ".yaml" => ".md"),
         getWeightMap: mock(() => ({})),
       };

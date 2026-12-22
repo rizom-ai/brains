@@ -2,6 +2,7 @@ import {
   ProjectionJsonObjectSchema,
   ProjectionWriteIntentSchema,
   type BaseEntity,
+  type EntityContentForm,
   type EntitySchema,
   type EntityTypeConfig,
   type GetEntityRequest,
@@ -65,6 +66,8 @@ export interface ProjectionEntityReader {
   getEntityTypes(): string[];
   hasEntityType(type: string): boolean;
   getEntityTypeConfig(type: string): EntityTypeConfig;
+  /** What an ordinary read of the type hands back in content: a body or a document. */
+  getEntityReadForm(type: string): EntityContentForm;
   isProjectionOwnedEntity(
     request: ProjectionOwnedEntityRequest,
   ): Promise<boolean>;
