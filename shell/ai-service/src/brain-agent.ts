@@ -16,6 +16,7 @@ import { guestInterfaceType } from "@brains/contracts/chat";
 import {
   assertGuestCallOptions,
   assertGuestPermission,
+  guestLookupStep,
   guestModelMessages,
   guestVisitorInstructions,
   isGuestToolAllowed,
@@ -226,6 +227,7 @@ export function createBrainAgentFactory(
       toolOptions,
     );
 
+    const stepLimit = config.stepLimit ?? 10;
     const agent = new ToolLoopAgent({
       model,
       callOptionsSchema: brainCallOptionsSchema,
@@ -237,20 +239,25 @@ export function createBrainAgentFactory(
           publicPeerSearch: runtimeContext["publicPeerSearch"] === true,
           incomingPeer: runtimeContext["incomingPeer"] === true,
         };
+        const lookup =
+          runtimeContext["guestSearch"] === true
+            ? guestLookupStep(steps, stepLimit)
+            : {};
         const last = steps.at(-1);
         if (!last) {
           // Follow the text with a static check, not a restatement of the
           // user's words in a system message.
           const reminder = firstStepReminder(messages.at(-1), context);
-          return reminder ? { messages: [...messages, reminder] } : {};
+          return reminder ? { messages: [...messages, reminder] } : lookup;
         }
         // A follow-up call hands control back to the tool-choosing model.
         const answer =
           answerModel &&
           last.toolResults.length &&
-          last.model.modelId !== modelIdOf(answerModel)
-            ? { model: answerModel }
-            : {};
+          last.model.modelId !== modelIdOf(answerModel) &&
+          !lookup.toolChoice
+            ? { ...lookup, model: answerModel }
+            : lookup;
         if (capabilities.provider !== "local") return answer;
 
         // The SDK carries overridden messages forward. Remove our own prior
@@ -344,6 +351,7 @@ export function createBrainAgentFactory(
           runtimeContext: {
             ...settings.runtimeContext,
             incomingPeer: callOptions.interfaceType === "a2a",
+            guestSearch: guest && allowedToolNames.includes("system_search"),
             memberSearch: personalSearch,
             publicPeerSearch,
           },
@@ -394,7 +402,7 @@ export function createBrainAgentFactory(
 
       tools: allTools,
       ...(repairToolCall && { experimental_repairToolCall: repairToolCall }),
-      stopWhen: [shouldStopToolLoop, stepCountIs(config.stepLimit ?? 10)],
+      stopWhen: [shouldStopToolLoop, stepCountIs(stepLimit)],
     });
     return {
       generate: async (params): Promise<BrainAgentResult> => {
