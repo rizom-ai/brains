@@ -138,8 +138,8 @@ const COLUMNS: {
     links: [
       { label: "The Foundation", href: "/" },
       { label: "Common Sense", href: "/common-sense" },
+      { label: "Activities", href: "/activities" },
       { label: "Writing", href: "/writing" },
-      { label: "Events", href: "/events" },
       { label: "Founding supporters", href: "/support" },
       { label: "The board", href: "/#board" },
       { label: "Bluesky ↗", href: "https://bsky.app/profile/rizom.ai" },
@@ -188,6 +188,13 @@ export function otherSiteColumns(current: RizomSite): SiteFooterColumn[] {
 /** The generated entity indexes and detail routes belong to Writing on rizom.ai. */
 export function isPublication(path: string): boolean {
   return /^\/(essays|talks)(?:\/|$)/.test(path);
+}
+
+/** The bar link a page belongs under: labs and writing are activities. */
+function barSection(path: string): string {
+  return isPublication(path) || /^\/(writing|labs)(?:\/|$)/.test(path)
+    ? "/activities"
+    : path;
 }
 
 function isCurrent(path: string, href: string): boolean {
@@ -462,7 +469,6 @@ function SiteChrome({
     typeof options.barLinks === "function"
       ? options.barLinks(path)
       : options.barLinks;
-  const archive = publication && links.find((link) => link.href === "/writing");
   const signup = options.signup;
   const entries = signup ? (slots?.getSlot(SIGNUP_SLOT) ?? []) : [];
   const offered = signup && entries.length > 0 ? signup : undefined;
@@ -478,7 +484,7 @@ function SiteChrome({
           path={path}
           options={options}
           barLinks={links}
-          section={archive ? archive.href : path}
+          section={options.site === "ai" ? barSection(path) : path}
         />
         <main>
           {publication && (
@@ -496,10 +502,10 @@ function SiteChrome({
           ) : (
             children
           )}
-          {archive && (
+          {publication && (
             <div className="archive-return">
-              <a href={archive.href}>
-                <span aria-hidden="true">←</span> {archive.label}
+              <a href="/writing">
+                <span aria-hidden="true">←</span> Writing
               </a>
             </div>
           )}

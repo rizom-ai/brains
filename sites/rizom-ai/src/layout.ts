@@ -9,14 +9,15 @@ import { foundationOrganism } from "./foundation/organism";
 
 /**
  * The Foundation's pages on rizom.ai: its home, its two reading pages, its
- * writing and its events.
+ * activities, its labs and its writing.
  */
 const FOUNDATION_PAGES = new Set([
   "/",
   "/common-sense",
   "/support",
+  "/activities",
+  "/labs/digital-autonomy",
   "/writing",
-  "/events",
 ]);
 const isFoundationPage = (path: string): boolean =>
   FOUNDATION_PAGES.has(path) || isPublication(path);
@@ -33,7 +34,7 @@ const AI_WORDS: ChromeWords = {
     { label: "Hubs", href: "/hubs" },
     { label: "Ask", href: "/ask" },
     { label: "Method", href: "/method" },
-    { label: "Writing", href: "/writing" },
+    { label: "Activities", href: "/activities" },
     { label: "GitHub", href: "https://github.com/rizom-ai/brains" },
   ],
   cta: [

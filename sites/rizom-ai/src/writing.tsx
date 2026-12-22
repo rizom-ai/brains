@@ -165,9 +165,12 @@ export function writingPieces({
   ].sort((a, b) => b.date.localeCompare(a.date));
 }
 
+export const pieceDay = (piece: Piece): string =>
+  day.format(new Date(piece.date));
+
 /** A piece's kicker: what it is, or whose it is, and when. */
 export function pieceKicker(piece: Piece): string {
-  return `${piece.label} · ${day.format(new Date(piece.date))}`;
+  return `${piece.label} · ${pieceDay(piece)}`;
 }
 
 function PieceBody({ piece }: { piece: Piece }): JSX.Element {
@@ -175,7 +178,7 @@ function PieceBody({ piece }: { piece: Piece }): JSX.Element {
     <>
       <div className="piece__source">
         <span>{piece.label}</span>
-        <time dateTime={piece.date}>{day.format(new Date(piece.date))}</time>
+        <time dateTime={piece.date}>{pieceDay(piece)}</time>
       </div>
       <div className="piece__copy">
         <h2>{piece.title}</h2>

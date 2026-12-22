@@ -49,7 +49,7 @@ describe("the one bar", () => {
       "Hubs /hubs",
       "Ask /ask",
       "Method /method",
-      "Writing /writing",
+      "Activities /activities",
       "GitHub https://github.com/rizom-ai/brains",
     ]);
     // The docs are in the footer, not the bar.
@@ -71,8 +71,11 @@ describe("the one bar", () => {
 
   test("marks the current page and no other", () => {
     const writing = bar(renderChrome("/writing/an-essay"));
-    expect(writing).toMatch(/href="\/writing"[^>]*aria-current="page"/);
-    expect(writing.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(writing).toMatch(/href="\/activities"[^>]*aria-current="location"/);
+    expect(writing.match(/aria-current=/g)).toHaveLength(1);
+    expect(bar(renderChrome("/labs/digital-autonomy"))).toMatch(
+      /href="\/activities"[^>]*aria-current="location"/,
+    );
     expect(bar(renderChrome("/"))).toMatch(
       /href="\/"[^>]*aria-current="page">Foundation/,
     );
@@ -85,13 +88,18 @@ describe("the one bar", () => {
     expect(bar(renderChrome("/hubs"))).toMatch(
       /href="\/hubs"[^>]*aria-current="page">Hubs/,
     );
-    expect(bar(renderChrome("/events"))).not.toContain('aria-current="page"');
+    expect(bar(renderChrome("/activities"))).toMatch(
+      /href="\/activities"[^>]*aria-current="page">Activities/,
+    );
+    expect(bar(renderChrome("/support"))).not.toContain('aria-current="page"');
   });
 
-  test("generated essays and talks keep the Writing section and a way back", () => {
+  test("generated essays and talks belong under Activities and keep a way back to the archive", () => {
     for (const path of ["/essays", "/essays/one", "/talks/keynote"]) {
       const html = renderChrome(path);
-      expect(bar(html)).toMatch(/href="\/writing"[^>]*aria-current="location"/);
+      expect(bar(html)).toMatch(
+        /href="\/activities"[^>]*aria-current="location"/,
+      );
       expect(html).toContain('data-room="foundation"');
       expect(html).toContain('href="/styles/writing.css"');
       expect(html).toContain('class="archive-return"><a href="/writing">');
@@ -201,7 +209,7 @@ describe("the Foundation, on rizom.ai", () => {
     expect(footer).toMatch(/<a href="\/"[^>]*>The Foundation<\/a>/);
     expect(footer).toMatch(/<a href="\/common-sense"[^>]*>Common Sense<\/a>/);
     expect(footer).toMatch(/<a href="\/writing"[^>]*>Writing<\/a>/);
-    expect(footer).toMatch(/<a href="\/events"[^>]*>Events<\/a>/);
+    expect(footer).toMatch(/<a href="\/activities"[^>]*>Activities<\/a>/);
     expect(footer).toMatch(/<a href="\/support"[^>]*>Founding supporters<\/a>/);
     expect(footer).toMatch(/<a href="\/#board"[^>]*>The board<\/a>/);
     expect(footer).toMatch(
@@ -225,7 +233,8 @@ describe("Rizom Work, not on rizom.ai", () => {
       "/writing",
       "/method",
       "/hubs",
-      "/challenge",
+      "/activities",
+      "/labs/digital-autonomy",
       "/support",
     ]) {
       const html = renderChrome(path);
