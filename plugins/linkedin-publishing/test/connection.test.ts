@@ -103,13 +103,11 @@ class MemoryBackend implements AccountSettingsBackend {
   }
 }
 
-/** LinkedIn's token endpoint, granting the publishing scopes for an hour. */
-const linkedIn: NonNullable<LinkedInPublishingDeps["fetch"]> = async () =>
-  Response.json({
-    access_token: "member-token",
-    expires_in: 3600,
-    scope: "openid,profile,w_member_social",
-  });
+/** LinkedIn's token endpoint, granting these scopes for an hour. */
+const granting =
+  (scope: string): NonNullable<LinkedInPublishingDeps["fetch"]> =>
+  async () =>
+    Response.json({ access_token: "member-token", expires_in: 3600, scope });
 
 interface Fixture {
   plugins: Plugin[];
@@ -123,7 +121,10 @@ interface Fixture {
   tool(name: string, input: Record<string, unknown>): Promise<unknown>;
 }
 
-async function fixture(config: Record<string, unknown>): Promise<Fixture> {
+async function fixture(
+  config: Record<string, unknown>,
+  scope = "openid,profile,w_member_social",
+): Promise<Fixture> {
   const harness = createPluginHarness<Plugin>({
     logContext: "linkedin-publishing-test",
   });
@@ -143,7 +144,7 @@ async function fixture(config: Record<string, unknown>): Promise<Fixture> {
   const clock = { now: Date.parse("2026-12-10T00:00:00.000Z") };
   const plugins = instantiatePluginPackageDefinition(
     createLinkedInPublishingPackage({
-      fetch: linkedIn,
+      fetch: granting(scope),
       now: () => clock.now,
     }),
     config,
@@ -292,6 +293,60 @@ describe("the LinkedIn publishing connection", () => {
     await state.act({ actionId: "disconnect", input: {} });
 
     expect(await state.token()).toEqual({ status: "not-connected" });
+  });
+});
+
+describe("publishing as an organization's page", () => {
+  const organization = { oauth, organizationId: "12345" };
+
+  it("asks LinkedIn only for permission to post as the organization", async () => {
+    const state = await fixture(organization);
+
+    const start = await state.get("/linkedin/publishing/oauth/start");
+
+    expect(
+      new URL(start.headers.get("Location") ?? "").searchParams.get("scope"),
+    ).toBe("w_organization_social");
+  });
+
+  it("answers the token with the organization it posts as", async () => {
+    const state = await fixture(organization, "w_organization_social");
+
+    await connect(state);
+
+    expect(await state.token()).toEqual({
+      status: "connected",
+      accessToken: "member-token",
+      organizationId: "12345",
+    });
+  });
+
+  it("keeps no connection when LinkedIn grants only personal posting", async () => {
+    const state = await fixture(organization);
+
+    const returned = await connect(state);
+
+    expect(returned.headers.get("Location")).toContain("connection=failed");
+    expect(await state.token()).toEqual({ status: "not-connected" });
+  });
+
+  it("says in Studio that posts appear on the organization's page", async () => {
+    const state = await fixture(organization, "w_organization_social");
+
+    expect(await state.view()).toContain("an admin of the page");
+    await connect(state);
+
+    const connected = await state.view();
+    expect(connected).toContain("your organization's page");
+    expect(connected).not.toContain("appear as you");
+  });
+
+  it("refuses an organization id that is not LinkedIn's number", async () => {
+    const refused = await fixture({ oauth, organizationId: "rizom" }).then(
+      () => "accepted",
+      () => "refused",
+    );
+    expect(refused).toBe("refused");
   });
 });
 
