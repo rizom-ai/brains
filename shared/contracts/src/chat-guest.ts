@@ -134,19 +134,46 @@ function vettedCitationUrl(value: string | undefined): string | undefined {
     : undefined;
 }
 
+export const RELATED_READING_ID = "sources:related-reading";
+
+type GuestSourceCard = Extract<ChatCard, { kind: "sources" }>;
+
+/** Evidence only. FAQ capture and the Ask drawing must never attribute a
+ * recommendation to the answer. */
+export function getGuestSourceCards(value: unknown): GuestSourceCard[] {
+  return projectCards(value, false);
+}
+
+/** For the transcript and its history, not evidence consumers. */
+export function getGuestDisplayCards(value: unknown): GuestSourceCard[] {
+  return projectCards(value, true);
+}
+
 /** Presentation projection, not authorization: callers must use guest-scoped
  * runtime results or owned guest history. Never pass arbitrary operator cards. */
-export function getGuestSourceCards(
+function projectCards(
   value: unknown,
-): Extract<ChatCard, { kind: "sources" }>[] {
+  includeRelated: boolean,
+): GuestSourceCard[] {
   if (!Array.isArray(value)) return [];
-  const sources: Extract<ChatCard, { kind: "sources" }>["sources"] = [];
+  const sources: GuestSourceCard["sources"] = [];
+  const reading: GuestSourceCard["sources"] = [];
   const seen = new Set<string>();
-  for (const candidate of value.slice(0, 10)) {
+  const urls = new Set<string>();
+  const cards = value.slice(0, 10).flatMap((candidate) => {
     const parsed = chatSourcesCardSchema.safeParse(candidate);
-    if (!parsed.success || parsed.data.id !== "sources:tool-results") continue;
-    for (const source of parsed.data.sources) {
-      if (sources.length >= 15) break;
+    return parsed.success ? [parsed.data] : [];
+  });
+  // Evidence gets first choice of ids, links and the shared size budget,
+  // regardless of stream order.
+  for (const id of includeRelated
+    ? ["sources:tool-results", RELATED_READING_ID]
+    : ["sources:tool-results"]) {
+    const related = id === RELATED_READING_ID;
+    for (const source of cards
+      .filter((card) => card.id === id)
+      .flatMap((card) => card.sources)) {
+      if (sources.length + reading.length >= 15 || reading.length >= 3) break;
       if (
         !source.entityType ||
         !source.entityId ||
@@ -156,8 +183,14 @@ export function getGuestSourceCards(
         seen.has(source.id)
       )
         continue;
-      seen.add(source.id);
       const url = vettedCitationUrl(source.url);
+      if (
+        related &&
+        (!url || urls.has(url) || source.brain || source.entityType === "agent")
+      )
+        continue;
+      seen.add(source.id);
+      if (url) urls.add(url);
       // Saved or forwarded directory entries can still carry the RPC route.
       const rpc =
         source.entityType === "agent" &&
@@ -165,13 +198,15 @@ export function getGuestSourceCards(
         /^\/a2a\/?$/.test(new URL(url).pathname);
       // The brain the source came from keeps its name and a vetted address.
       const brainUrl = vettedCitationUrl(source.brain?.url);
-      sources.push({
+      (related ? reading : sources).push({
         id: source.id,
         source: source.entityType,
         entityType: source.entityType,
         entityId: source.entityId,
         title: (source.title ?? source.entityId).slice(0, 160),
-        ...(source.excerpt ? { excerpt: source.excerpt.slice(0, 280) } : {}),
+        ...(!related && source.excerpt
+          ? { excerpt: source.excerpt.slice(0, 280) }
+          : {}),
         ...(url && !rpc ? { url } : {}),
         ...(source.brain
           ? {
@@ -184,16 +219,22 @@ export function getGuestSourceCards(
       });
     }
   }
-  return sources.length
-    ? [
-        {
-          kind: "sources",
-          id: "sources:tool-results",
-          title: "Retrieved sources",
-          sources,
-        },
-      ]
-    : [];
+  const result: GuestSourceCard[] = [];
+  if (sources.length)
+    result.push({
+      kind: "sources",
+      id: "sources:tool-results",
+      title: "Retrieved sources",
+      sources,
+    });
+  if (reading.length)
+    result.push({
+      kind: "sources",
+      id: RELATED_READING_ID,
+      title: "Related reading",
+      sources: reading,
+    });
+  return result;
 }
 
 /** Read-only guest history plus the exact submission's existing receipt. */

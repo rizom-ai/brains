@@ -3,7 +3,11 @@ import type {
   IBrainCharacterService,
   IAnchorProfileService,
 } from "@brains/identity-service";
-import { guestInterfaceType } from "@brains/contracts/chat";
+import {
+  guestInterfaceType,
+  getGuestSourceCards,
+  RELATED_READING_ID,
+} from "@brains/contracts/chat";
 import { testGuestExecution } from "./fixtures/guest-execution";
 import { createMockMCPService } from "@brains/mcp-service/test";
 import type { Tool, IMCPService } from "@brains/mcp-service";
@@ -466,7 +470,164 @@ describe("guest runtime boundary", () => {
     ]);
   });
 
-  describe("gives an answer the public pages closest to it as its sources", () => {
+  describe("keeps guest evidence separate from related reading", () => {
+    const sections = {
+      "foundation:mission": { title: "Our mission", path: "/#mission" },
+      "foundation:why": { title: "Why a foundation", path: "/#why" },
+      "bad:path": { title: "Wrong host", path: "//elsewhere.example/" },
+    };
+    const entityLinks: NonNullable<AgentConfig["entityLinks"]> = {
+      siteBaseUrl: "brain.example",
+      isCitable: (type: string) =>
+        ["site-content", "agent", "post"].includes(type),
+      citationPages: (type: string) =>
+        type === "site-content" ? sections : undefined,
+      urlFor: (type: string, slug: string) => `/${type}s/${slug}`,
+    };
+    const why = {
+      id: "foundation:why",
+      entityType: "site-content",
+      visibility: "public",
+      metadata: {},
+      content:
+        "The Foundation holds the code as a commons that cannot be sold.",
+    };
+    const docs = {
+      id: "docs.example",
+      entityType: "agent",
+      visibility: "public",
+      metadata: {
+        name: "Docs",
+        slug: "docs-example",
+        url: "https://docs.example/a2a",
+      },
+    };
+    const results = [
+      docs,
+      { ...why, id: "foundation:mission", content: "A different chapter." },
+      why,
+      { ...why, id: "layout:copy" },
+      { ...why, id: "bad:path" },
+      { ...why, visibility: "restricted", id: "foundation:mission" },
+      { ...why, metadata: { status: "draft" }, id: "foundation:mission" },
+    ].map((entity, index) => ({ entity, score: 0.99 - index * 0.03 }));
+
+    it("gives guest readers the exact same-origin links, without modifying tool results", async () => {
+      const tools = convertToSDKTools(
+        [tool("system_search"), tool("system_get")],
+        {
+          conversationId: conversation.id,
+          interfaceType: guestInterfaceType,
+          userPermissionLevel: "public",
+        },
+        { emit: mock(() => {}) },
+        { entityLinks },
+      );
+      const output = { success: true, data: { results } };
+      const search = await tools["system_search"]?.toModelOutput?.({
+        input: {},
+        toolCallId: "search",
+        output,
+      });
+      expect(search).toEqual({
+        type: "json",
+        value: {
+          success: true,
+          data: {
+            results: [
+              ...results.slice(0, 1),
+              { ...results[1], sourceUrl: "https://brain.example/#mission" },
+              { ...results[2], sourceUrl: "https://brain.example/#why" },
+              ...results.slice(3),
+            ],
+          },
+        },
+      });
+      const read = await tools["system_get"]?.toModelOutput?.({
+        input: {},
+        toolCallId: "get",
+        output: { success: true, data: { entity: why } },
+      });
+      expect(read).toMatchObject({
+        value: { data: { sourceUrl: "https://brain.example/#why" } },
+      });
+      expect(JSON.stringify(output)).not.toContain("sourceUrl");
+    });
+
+    it("uses the current answer's exact section, quotation or profile, not a higher score", async () => {
+      const h = harness(conversation, [], {
+        entityLinks,
+        guestAnswerSources: async () => [
+          {
+            id: "agent:docs.example",
+            entityId: "docs.example",
+            entityType: "agent",
+            source: "agent",
+            title: "Docs",
+            url: "https://brain.example/agents/docs-example",
+          },
+        ],
+      });
+      const call = { toolName: "system_search", toolCallId: "search" };
+      for (const [question, text, ids] of [
+        [
+          "What is protected?",
+          "See [the reason](https://brain.example/#why).",
+          ["site-content:foundation:why"],
+        ],
+        [
+          "What else?",
+          "See [the aim](/#mission).",
+          ["site-content:foundation:mission"],
+        ],
+        [
+          "And why?",
+          "It is a commons that cannot be sold.",
+          ["site-content:foundation:why"],
+        ],
+        [
+          "Who can help?",
+          "See Docs and [another site](https://elsewhere.example/#why).",
+          [],
+        ],
+        [
+          "Tell me about Docs",
+          "Docs is the documentation Brain.",
+          ["agent:docs.example"],
+        ],
+      ] as const) {
+        h.generate.mockResolvedValue({
+          text,
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          steps: [
+            {
+              toolCalls: [{ ...call, input: {} }],
+              toolResults: [
+                { ...call, output: { success: true, data: { results } } },
+              ],
+            },
+          ],
+        });
+        const reply = await h.service.chat(
+          question,
+          conversation.id,
+          guestContext,
+        );
+        expect(sourceIds(reply.cards)).toEqual([...ids]);
+        if (ids[0] === "agent:docs.example")
+          expect(getGuestSourceCards(reply.cards)[0]?.sources).toEqual([
+            {
+              id: ids[0],
+              entityId: "docs.example",
+              entityType: "agent",
+              source: "agent",
+              title: "Docs",
+              url: "https://brain.example/agents/docs-example",
+            },
+          ]);
+      }
+    });
+
     // The lookup found a social post about an essay; the answer is about the essay.
     const lookupSteps = [
       {
@@ -522,7 +683,7 @@ describe("guest runtime boundary", () => {
       );
     }
 
-    it("instead of what the lookups happened to return", async () => {
+    it("does not turn an incidental lookup or later recommendation into evidence", async () => {
       const guestAnswerSources = mock(async () => [essay]);
       const h = harness(conversation, [], { guestAnswerSources });
       h.generate.mockResolvedValue({
@@ -538,7 +699,15 @@ describe("guest runtime boundary", () => {
       expect(guestAnswerSources).toHaveBeenCalledWith({
         answer: "Storage is not memory.",
       });
-      expect(sourceIds(response.cards)).toEqual(["post:hiding-in-plain-sight"]);
+      expect(getGuestSourceCards(response.cards)).toEqual([]);
+      expect(response.cards).toEqual([
+        {
+          kind: "sources",
+          id: RELATED_READING_ID,
+          title: "Related reading",
+          sources: [essay],
+        },
+      ]);
       const stored = JSON.stringify(h.conversations.addMessage.mock.calls);
       expect(stored).toContain("post:hiding-in-plain-sight");
       expect(stored).not.toContain("social-post:announcement");
@@ -605,19 +774,30 @@ describe("guest runtime boundary", () => {
         guestContext,
       );
       expect(sourceIds(reply.cards)).toEqual([peer.id, essay.id]);
-      expect(reply.cards?.[0]).toMatchObject({ sources: [peer, essay] });
+      expect(getGuestSourceCards(reply.cards)).toEqual([
+        {
+          kind: "sources",
+          id: "sources:tool-results",
+          title: "Retrieved sources",
+          sources: [peer],
+        },
+      ]);
+      expect(reply.cards?.[1]).toMatchObject({
+        id: RELATED_READING_ID,
+        sources: [essay],
+      });
       expect(JSON.stringify(h.conversations.addMessage.mock.calls)).toContain(
         '"brain":{"name":"Jo"',
       );
     });
 
-    it("keeps the lookups' sources when the closest pages cannot be found", async () => {
+    it("keeps the explicitly named lookup when the index fails", async () => {
       const guestAnswerSources = mock(async () => {
         throw new Error("index unavailable");
       });
       const h = harness(conversation, [], { guestAnswerSources });
       h.generate.mockResolvedValue({
-        text: "Storage is not memory.",
+        text: "The Announcement says storage is not memory.",
         usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
         steps: lookupSteps,
       });
@@ -627,6 +807,56 @@ describe("guest runtime boundary", () => {
         guestContext,
       );
       expect(sourceIds(response.cards)).toEqual(["social-post:announcement"]);
+    });
+
+    it("retains a direct essay read with or without a higher-ranked profile", async () => {
+      const call = { toolName: "system_get", toolCallId: "article" };
+      const entity = {
+        entityType: "post",
+        id: "example",
+        visibility: "public",
+        metadata: {
+          title: "Example",
+          url: "https://brain.example/essays/example",
+          status: "published",
+        },
+      };
+      const profile = {
+        id: "agent:docs.example",
+        source: "agent",
+        entityType: "agent",
+        entityId: "docs.example",
+        title: "Docs",
+        url: "https://brain.example/agents/docs-example",
+      };
+      for (const pages of [[], [profile, essay]]) {
+        const h = harness(conversation, [], {
+          guestAnswerSources: async () => pages,
+        });
+        h.generate.mockResolvedValue({
+          text: "See [the essay](https://brain.example/essays/example).",
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          steps: [
+            {
+              toolCalls: [{ ...call, input: {} }],
+              toolResults: [
+                { ...call, output: { success: true, data: { entity } } },
+              ],
+            },
+          ],
+        });
+        const response = await h.service.chat(
+          "Tell me about memory",
+          conversation.id,
+          guestContext,
+        );
+        expect(sourceIds(getGuestSourceCards(response.cards))).toEqual([
+          "post:example",
+        ]);
+        expect(sourceIds(response.cards)).toEqual(
+          pages.length ? ["post:example", essay.id] : ["post:example"],
+        );
+      }
     });
 
     it("only for a visitor's answer", async () => {

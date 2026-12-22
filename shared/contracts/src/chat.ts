@@ -26,6 +26,8 @@ export {
 export {
   CHAT_CONVERSATION_ID_HEADER,
   getGuestSourceCards,
+  getGuestDisplayCards,
+  RELATED_READING_ID,
   guestChatHistoryResponseSchema,
   guestChatMessageRequestSchema,
   guestChatRefusalSchema,

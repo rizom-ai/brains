@@ -33,7 +33,7 @@ _A real Brain with fictional notes. Waiting time is shortened. [Watch it as a vi
 
 ## Quickstart
 
-You need [Bun](https://bun.sh) 1.5.0 or newer (macOS, Linux, or Windows via WSL2) and an OpenAI API key. [Other providers and local models](packages/brain-cli/docs/getting-started.md#model-keys) work too.
+You need [Bun](https://bun.sh) 1.5.0 or newer (macOS, Linux, or Windows via WSL2) and an OpenAI API key. [Other providers and local models](https://docs.rizom.ai/docs/getting-started#model-keys) work too.
 
 ```bash
 bun add -g @rizom/brain
@@ -46,17 +46,17 @@ bunx brain start
 
 Open the one-time `/setup` link it prints, register a passkey, and save your first note in Studio.
 
-The `personal` recipe gives you notes and chat. Use `professional` to add a website and publishing, as in the demo, or `team` for a shared workspace. [Compare the recipes](packages/brain-cli/docs/getting-started.md#recipes).
+The `personal` recipe gives you notes and chat. Use `professional` to add a website and publishing, as in the demo, or `team` for a shared workspace. [Compare the recipes](https://docs.rizom.ai/docs/getting-started#recipes).
 
 A `professional` Brain starts with a blank homepage in `src/site.tsx` for you to build on. To get the built-in site from the demo instead, remove `src/site.tsx` and `src/theme.css` before the first start.
 
-**Before importing notes:** Markdown without a visibility setting defaults to `public`, even on a personal brain. Use `visibility: restricted` in the YAML frontmatter for admin-only notes. See [import and backup guidance](docs/guides/self-hosting.md#bring-a-folder) and [Getting Started](packages/brain-cli/docs/getting-started.md).
+**Before importing notes:** Markdown without a visibility setting defaults to `public`, even on a personal brain. Use `visibility: restricted` in the YAML frontmatter for admin-only notes. See [import and backup guidance](https://docs.rizom.ai/guides/self-hosting#bring-a-folder) and [Getting Started](https://docs.rizom.ai/docs/getting-started).
 
 ## Connect Claude, Cursor, or another MCP client
 
 With your Brain running, add `http://localhost:8080/mcp` to any MCP client that supports OAuth and approve access in the browser. After deployment, use `https://your-domain.com/mcp`.
 
-For clients that launch the Brain themselves, see [stdio setup](docs/interface-setup.md#stdio-mcp).
+For clients that launch the Brain themselves, see [stdio setup](https://docs.rizom.ai/docs/interface-setup#stdio-mcp).
 
 ## How it works
 
@@ -72,29 +72,28 @@ brain start
     └─ integrations: Discord, Slack, Matrix, other Brains
 ```
 
-Edit a file and the Brain picks up the change. Change something in Studio or chat and the file changes. The [architecture overview](docs/architecture-overview.md) explains the rest.
+Edit a file and the Brain picks up the change. Change something in Studio or chat and the file changes. The [architecture overview](https://docs.rizom.ai/docs/architecture-overview) explains the rest.
 
 ## Documentation
 
-Start here:
+The handbook is at [docs.rizom.ai](https://docs.rizom.ai), which you can also [ask a question](https://docs.rizom.ai/ask-docs). Start here:
 
-- [Documentation Index](docs/README.md)
-- [Getting Started](packages/brain-cli/docs/getting-started.md)
-- [brain.yaml Reference](packages/brain-cli/docs/brain-yaml-reference.md)
-- [CLI Reference](packages/brain-cli/docs/cli-reference.md)
-- [Deployment Guide](packages/brain-cli/docs/deployment-guide.md)
+- [Getting Started](https://docs.rizom.ai/docs/getting-started)
+- [brain.yaml Reference](https://docs.rizom.ai/docs/brain-yaml-reference)
+- [CLI Reference](https://docs.rizom.ai/docs/cli-reference)
+- [Deployment Guide](https://docs.rizom.ai/docs/deployment-guide)
 
 Deeper topics:
 
-- [Architecture Overview](docs/architecture-overview.md)
-- [Brain Definition & Instances](docs/brain-model.md)
-- [Content Management](docs/content-management.md)
-- [Entity Types Reference](docs/entity-types-reference.md)
-- [Interface Setup](docs/interface-setup.md)
-- [Customization Guide](docs/customization-guide.md)
-- [Plugin System](docs/plugin-system.md)
-- [External Package Authoring](docs/external-plugin-authoring.md)
-- [Theming Guide](docs/theming-guide.md)
+- [Architecture Overview](https://docs.rizom.ai/docs/architecture-overview)
+- [Brain Definition & Instances](https://docs.rizom.ai/docs/brain-model)
+- [Content Management](https://docs.rizom.ai/docs/content-management)
+- [Entity Types Reference](https://docs.rizom.ai/docs/entity-types-reference)
+- [Interface Setup](https://docs.rizom.ai/docs/interface-setup)
+- [Customization Guide](https://docs.rizom.ai/docs/customization-guide)
+- [Plugin System](https://docs.rizom.ai/docs/plugin-system)
+- [External Package Authoring](https://docs.rizom.ai/docs/external-plugin-authoring)
+- [Theming Guide](https://docs.rizom.ai/docs/theming-guide)
 - [Roadmap](docs/roadmap.md)
 
 ## Contributing
