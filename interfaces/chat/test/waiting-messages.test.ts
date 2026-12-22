@@ -6,6 +6,7 @@ import {
   INSTANCE_STALE_MS,
   LEAVE_NOTICES_MS,
   LEAVE_TURN_MS,
+  YIELD_MS,
   WaitingMessages,
   createWaitingMessageStores,
   type WaitingMessageActions,
@@ -491,34 +492,115 @@ describe("two instances of a brain, side by side in a deploy", () => {
     expect(await old.kept()).toEqual([]);
   });
 
-  it("has one of them take on a message both received", async () => {
+  /** Both receive a message; the answer is who takes it, of [old, next]. */
+  const receive = async (
+    { old, next }: Pick<Pair, "old" | "next">,
+    id: string,
+  ): Promise<boolean[]> => {
+    const claims = Promise.all([
+      old.waiting.claim("discord", id, TTL),
+      next.waiting.claim("discord", id, TTL),
+    ]);
+    await settle();
+    await Promise.all([old.pass(YIELD_MS), next.pass(YIELD_MS)]);
+    return claims;
+  };
+
+  it("gives a new message to the newer one, though the older received it first", async () => {
     const { old, next, clock } = await setUpPair();
+    clock.now += 1;
     await connect(next);
-    expect(
-      (
-        await Promise.all([
-          old.waiting.claim("discord", "one", TTL),
-          next.waiting.claim("discord", "one", TTL),
-        ])
-      ).filter(Boolean),
-    ).toHaveLength(1);
-    await live(clock, 1, [old, next]);
-    expect(await next.stores.received.list({ keyPrefix: "" })).toEqual([]);
+    const older = old.waiting.claim("discord", "one", TTL);
+    await settle();
+    expect(await next.waiting.claim("discord", "one", TTL)).toBe(true);
+    await old.pass(YIELD_MS);
+    expect(await older).toBe(false);
   });
 
-  it("leaves a message to the other one when it is stopping", async () => {
-    const { old, next } = await setUpPair();
-    await old.waiting.leave();
-    // Nobody else would answer it.
+  it("gives a message to the older one while no newer one is alive", async () => {
+    const { old, next, clock } = await setUpPair();
+    clock.now += 1;
     expect(await old.waiting.claim("discord", "one", TTL)).toBe(true);
-    // It is alive, but does not receive messages yet.
-    await next.waiting.start();
-    expect(await old.waiting.claim("discord", "early", TTL)).toBe(true);
+    // The newer one receives it as well, once it runs.
     await connect(next);
-    expect(await old.waiting.claim("discord", "two", TTL)).toBe(false);
-    expect(await next.waiting.claim("discord", "two", TTL)).toBe(true);
-    // Slack gave it to this connection alone.
-    expect(await old.waiting.claim("slack", "three", TTL)).toBe(true);
+    expect(await next.waiting.claim("discord", "one", TTL)).toBe(false);
+    // A newer one that crashed is not waited for.
+    clock.now += INSTANCE_STALE_MS + 1;
+    expect(await old.waiting.claim("discord", "two", TTL)).toBe(true);
+  });
+
+  it("has the older one take a message the newer one does not receive", async () => {
+    const { old, next, clock } = await setUpPair();
+    clock.now += 1;
+    // Alive, but not connected yet.
+    await next.waiting.start();
+    const older = old.waiting.claim("discord", "one", TTL);
+    await settle();
+    await old.pass(YIELD_MS);
+    expect(await older).toBe(true);
+    expect(await next.waiting.claim("discord", "one", TTL)).toBe(false);
+  });
+
+  it("has exactly one take a message that arrives at both at once", async () => {
+    const pair = await setUpPair();
+    // Started in the same millisecond, too.
+    await connect(pair.next);
+    const taken = await receive(pair, "one");
+    expect(taken.filter(Boolean)).toHaveLength(1);
+    await live(pair.clock, 1, [pair.old, pair.next]);
+    expect(await pair.next.stores.received.list({ keyPrefix: "" })).toEqual([]);
+  });
+
+  it("lets the older one finish what it has, and gives a follow-up to the newer", async () => {
+    const pair = await setUpPair();
+    const { old, next, clock } = pair;
+    await old.arrive("waiting");
+    clock.now += 1;
+    await connect(next);
+    expect(await receive(pair, "follow-up")).toEqual([false, true]);
+    // The older one's turn ends, and its queue gets the next one there.
+    expect(await drain(old.waiting)).toEqual(["waiting"]);
+    await settle();
+    expect(told(old)).toEqual([]);
+    expect(next.seen).toEqual([]);
+  });
+
+  it("takes a Slack message at once, which no other one received", async () => {
+    const { old, next, clock } = await setUpPair();
+    clock.now += 1;
+    await connect(next);
+    expect(await old.waiting.claim("slack", "one", TTL)).toBe(true);
+  });
+
+  it("leaves a new message to the other one when it is stopping", async () => {
+    const { old, next, clock } = await setUpPair();
+    clock.now += 1;
+    await connect(next);
+    // The newer one: a deploy that is taken back.
+    await next.waiting.leave();
+    expect(await next.waiting.claim("slack", "slack", TTL)).toBe(true);
+    const stopping = next.waiting.claim("discord", "one", TTL);
+    await settle();
+    expect(await old.waiting.claim("discord", "one", TTL)).toBe(true);
+    await next.pass(YIELD_MS);
+    expect(await stopping).toBe(false);
+  });
+
+  it("does not stop before a message it left to the other one is taken", async () => {
+    const { old, next, clock } = await setUpPair();
+    clock.now += 1;
+    await next.waiting.start();
+    const claim = old.waiting.claim("discord", "one", TTL);
+    await settle();
+    let stopped = false;
+    const left = old.waiting.leave().then(() => {
+      stopped = true;
+    });
+    await settle();
+    expect(stopped).toBe(false);
+    await old.pass(YIELD_MS);
+    await left;
+    expect(await claim).toBe(true);
   });
 
   it("hands on the id of the mark it leaves", async () => {

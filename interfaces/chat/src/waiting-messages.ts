@@ -21,6 +21,12 @@ export const INSTANCE_STALE_MS = 60_000;
 export const LEAVE_TURN_MS = 3_000;
 export const LEAVE_NOTICES_MS = 3_000;
 
+/**
+ * How long an older instance leaves a new message to a newer one before it
+ * takes it after all. Shorter than a stop waits, which includes it.
+ */
+export const YIELD_MS = 2_000;
+
 const EXCERPT_LENGTH = 80;
 
 /** A message waiting for a turn, as it is kept on disk until it gets one. */
@@ -48,15 +54,30 @@ export type WaitingMessage = z.output<typeof waitingMessageSchema>;
 
 const instanceSchema: z.ZodObject<{
   beatAt: z.ZodNumber;
-  connected: z.ZodBoolean;
+  startedAt: z.ZodNumber;
 }> = z.object({
   beatAt: z.number(),
-  /** Whether it receives messages: a starting one is alive before it does. */
-  connected: z.boolean(),
+  /** Which of two instances is the newer; see startedAfter. */
+  startedAt: z.number(),
 });
 const receivedSchema: z.ZodObject<{ expiresAt: z.ZodNumber }> = z.object({
   expiresAt: z.number(),
 });
+
+interface Started {
+  instance: string;
+  startedAt: number;
+}
+
+/**
+ * One order for every instance that reads the same records, so two never
+ * leave a message to each other: both started at once, the ids decide.
+ */
+function startedAfter(one: Started, other: Started): boolean {
+  return one.startedAt === other.startedAt
+    ? one.instance > other.instance
+    : one.startedAt > other.startedAt;
+}
 
 type QueuedMessage = QueueEntry["message"];
 
@@ -171,6 +192,7 @@ export class WaitingMessages implements ChatQueue {
   private stopped = false;
   /** Whether the platforms can be reached to answer for another instance. */
   private connected = false;
+  private startedAt = 0;
   private emptied: (() => void) | undefined;
 
   constructor(deps: WaitingMessagesDeps) {
@@ -184,20 +206,26 @@ export class WaitingMessages implements ChatQueue {
   ): Promise<boolean> {
     const bot = this.deps.bots[platform];
     if (!bot) return true;
-    // A stopping instance leaves a message to the one that replaces it, which
-    // got it too. Slack sends a message to one connection only.
-    if (this.stopped && platform !== "slack") {
-      const alive = await this.attempt("look for other instances", {}, () =>
-        this.aliveInstances(bot),
+    const claim = this.claimFor(bot, platform, messageId, ttlMs);
+    // A stop waits for it: a message left to no one would be lost.
+    this.track(claim);
+    return claim;
+  }
+
+  private async claimFor(
+    bot: string,
+    platform: ChatPlatform,
+    messageId: string,
+    ttlMs: number,
+  ): Promise<boolean> {
+    // Slack sends a message to one connection only: nobody else has it.
+    if (platform !== "slack") {
+      const yields = await this.attempt("look for other instances", {}, () =>
+        this.yieldsToAnother(bot),
       );
-      if (
-        alive?.some(
-          ({ instance, connected }) =>
-            connected && instance !== this.deps.instance,
-        )
-      ) {
-        return false;
-      }
+      // The other one may not be receiving yet. Whoever claims first takes
+      // the message, so the time it gets here can lose none.
+      if (yields) await this.deps.wait(YIELD_MS);
     }
     const claimed = await this.attempt("claim a message", { messageId }, () =>
       this.deps.stores.received.setIfNotExists(`${bot}/${messageId}`, {
@@ -206,6 +234,17 @@ export class WaitingMessages implements ChatQueue {
     );
     // Better answered twice than not at all.
     return claimed ?? true;
+  }
+
+  /**
+   * New messages belong to the newest instance, which a deploy keeps: the
+   * older one is about to be stopped, perhaps in the middle of an answer.
+   */
+  private async yieldsToAnother(bot: string): Promise<boolean> {
+    const own = { instance: this.deps.instance, startedAt: this.startedAt };
+    return (await this.otherInstances(bot)).some(
+      (other) => this.stopped || startedAfter(other, own),
+    );
   }
 
   // The queue changes before the first await: the SDK may drain a queue
@@ -260,6 +299,7 @@ export class WaitingMessages implements ChatQueue {
     if (this.stopBeating) return;
     this.stopped = false;
     this.connected = false;
+    this.startedAt = this.deps.now();
     this.leaving = undefined;
     this.stopBeating = this.deps.every(INSTANCE_BEAT_MS, () => {
       void this.beat();
@@ -284,7 +324,6 @@ export class WaitingMessages implements ChatQueue {
    */
   async answerLeftWaiting(): Promise<void> {
     this.connected = true;
-    await this.beat();
     await this.takeOver();
   }
 
@@ -296,9 +335,10 @@ export class WaitingMessages implements ChatQueue {
           // Read before the instances: an owner says it is alive before it
           // keeps its first message.
           const messages = await waiting.list({ keyPrefix: `${bot}/` });
-          const alive = new Set(
-            (await this.aliveInstances(bot)).map(({ instance }) => instance),
-          );
+          const alive = new Set([
+            this.deps.instance,
+            ...(await this.otherInstances(bot)).map(({ instance }) => instance),
+          ]);
           messages
             .filter(({ value }) => !alive.has(value.owner))
             .forEach(({ key, value }) =>
@@ -321,38 +361,30 @@ export class WaitingMessages implements ChatQueue {
         Object.values(this.deps.bots).map((bot) =>
           this.deps.stores.instances.set(`${bot}/${this.deps.instance}`, {
             beatAt: this.deps.now(),
-            connected: this.connected,
+            startedAt: this.startedAt,
           }),
         ),
       ),
     );
   }
 
-  /** The instances of a bot that are running; the crashed are forgotten. */
-  private async aliveInstances(
-    bot: string,
-  ): Promise<{ instance: string; connected: boolean }[]> {
+  /** The other running instances of a bot; the crashed are forgotten. */
+  private async otherInstances(bot: string): Promise<Started[]> {
     const { instances } = this.deps.stores;
-    const listed = (await instances.list({ keyPrefix: `${bot}/` })).map(
-      ({ key, value }) => ({
+    const others = (await instances.list({ keyPrefix: `${bot}/` }))
+      .map(({ key, value }) => ({
         key,
         instance: key.slice(bot.length + 1),
-        connected: value.connected,
+        startedAt: value.startedAt,
         stale: this.deps.now() - value.beatAt > INSTANCE_STALE_MS,
-      }),
-    );
-    const own = this.deps.instance;
+      }))
+      .filter(({ instance }) => instance !== this.deps.instance);
     await Promise.all(
-      listed
-        .filter(({ stale, instance }) => stale && instance !== own)
+      others
+        .filter(({ stale }) => stale)
         .map(({ key }) => instances.delete(key)),
     );
-    return [
-      { instance: own, connected: this.connected },
-      ...listed
-        .filter(({ stale, instance }) => !stale && instance !== own)
-        .map(({ instance, connected }) => ({ instance, connected })),
-    ];
+    return others.filter(({ stale }) => !stale);
   }
 
   private async settleQueues(): Promise<void> {
