@@ -104,6 +104,7 @@ const DEFAULT_PENDING_APPROVAL_TTL_MS = 15 * 60_000;
 function expiredResponse(): AgentResponse {
   return {
     text: "That approval has expired. Please request the action again.",
+    approvalState: "expired",
     usage: emptyUsage,
   };
 }
@@ -211,6 +212,7 @@ export class ConfirmationCoordinator {
     if (!actor) {
       return {
         text: "No pending action to confirm.",
+        approvalState: "expired",
         usage: emptyUsage,
       };
     }
@@ -223,6 +225,7 @@ export class ConfirmationCoordinator {
     if (!snapshotBeforeConfirm.matches("awaitingConfirmation")) {
       return {
         text: "No pending action to confirm.",
+        approvalState: "expired",
         usage: emptyUsage,
       };
     }
@@ -234,6 +237,7 @@ export class ConfirmationCoordinator {
     if (!pendingConfirmation) {
       return {
         text: `No pending action matches approval id '${approvalId}'.`,
+        approvalState: "expired",
         usage: emptyUsage,
       };
     }
@@ -245,6 +249,7 @@ export class ConfirmationCoordinator {
     if (!confirmationContext) {
       return {
         text: "Confirmation requires caller context.",
+        approvalState: "waiting",
         usage: emptyUsage,
       };
     }
@@ -256,6 +261,7 @@ export class ConfirmationCoordinator {
     ) {
       return {
         text: "You are not authorized to confirm this pending action.",
+        approvalState: "waiting",
         pendingConfirmations:
           snapshotBeforeConfirm.context.pendingConfirmations,
         usage: emptyUsage,
@@ -269,6 +275,7 @@ export class ConfirmationCoordinator {
     ) {
       return {
         text: "This approval has no guide action. Review the pending action again.",
+        approvalState: "waiting",
         usage: emptyUsage,
       };
     }

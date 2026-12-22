@@ -256,6 +256,21 @@ export class ChatResponseCoordinator {
         await postBudgetRefusal(input.thread);
         return;
       }
+      // Nothing came of the answer, so there is no receipt to show.
+      if (response.approvalState !== undefined) {
+        if (response.approvalState === "expired") {
+          this.pendingApprovals.removeApproval(
+            input.conversationId,
+            input.approvalId,
+          );
+          await this.approvalCards.expire(
+            input.conversationId,
+            input.approvalId,
+          );
+        }
+        await input.thread.post(toPlatformText(input.thread.id, response.text));
+        return;
+      }
       this.pendingApprovals.removeApproval(
         input.conversationId,
         input.approvalId,

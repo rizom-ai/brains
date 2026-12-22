@@ -12,6 +12,7 @@ import {
   createSystemTool,
   entityTypeRefusal,
   getEntityDisplayLabel,
+  notFoundHere,
 } from "./tool-helpers";
 import { getErrorMessage } from "@brains/utils/error";
 
@@ -63,7 +64,11 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
         { entityType: input.entityType, identifier: input.id },
         { visibilityScope, logger },
       );
-      if (!resolved.ok) return { success: false, error: resolved.error };
+      if (!resolved.ok)
+        return {
+          success: false,
+          error: notFoundHere(resolved.error, context),
+        };
       const { entity } = resolved;
 
       if (input.confirmed) {

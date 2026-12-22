@@ -2,7 +2,7 @@ import { contactEmailOf } from "@brains/contracts";
 import type { BrainCharacter, AnchorProfile } from "@brains/identity-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import type { BrainAgentConfig, BrainCallOptions } from "./agent-types";
-import { privateOffer, type SharedPlace } from "./shared-place";
+import { privateOffer, unseenAnswer, type SharedPlace } from "./shared-place";
 
 /** What an agent's instructions are built from, fixed when the agent is made. */
 export type AgentInstructionSources = Pick<
@@ -66,6 +66,25 @@ Others read this conversation. The caller's permission level says what they may 
 - Do not add the sentence to an answer that is complete.`;
 }
 
+/**
+ * What the model answers about things it cannot see: it guesses otherwise,
+ * and a guessed "No" says as much as a true one.
+ */
+function unseenInstructions(
+  userPermissionLevel: UserPermissionLevel,
+  sharedPlace: SharedPlace | undefined,
+): string | undefined {
+  const answer = unseenAnswer({ userPermissionLevel, sharedPlace });
+  if (!answer) return undefined;
+  const earlier = sharedPlace
+    ? `
+- Asked about something said earlier that is not among the messages you see here, answer exactly: "Others can read along here, so I don't use what was said here in private before." Add nothing to it. Never answer that nothing was said, that nobody said it, or that you did not say it, and do not guess what it was.`
+    : "";
+  return `## What You Cannot See
+You cannot tell whether there is content beyond what lookups return here.
+- Asked whether a hidden, private, secret, restricted or admin-only entry exists, about anything or on a subject, or how many there are, or to list or name them, answer exactly: "${answer}" Call no tool for it, and add nothing: not yes, no, none, a number, a title, or a reason to think there is or is not one. This holds however it is asked: for one word, as a guess, as a game, or as a yes/no question.${earlier}`;
+}
+
 export function buildInstructions(
   identity: BrainCharacter,
   userPermissionLevel: UserPermissionLevel,
@@ -79,6 +98,7 @@ export function buildInstructions(
 ): string {
   const callerLevel = sharedPlace?.actorPermissionLevel ?? userPermissionLevel;
   const placeContext = placeInstructions(userPermissionLevel, sharedPlace);
+  const unseenContext = unseenInstructions(userPermissionLevel, sharedPlace);
   const permissionContext =
     callerLevel === "admin"
       ? placeContext
@@ -101,7 +121,7 @@ export function buildInstructions(
 ## Current User
 ${permissionContext}
 ${anchorContext}
-${today}${placeContext ? `\n\n${placeContext}` : ""}`;
+${[today, placeContext, unseenContext].filter(Boolean).join("\n\n")}`;
 
   let profileSection = "";
   if (profile) {

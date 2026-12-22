@@ -1,21 +1,29 @@
-import { mock } from "bun:test";
+import { mock, type Mock } from "bun:test";
+import type { MatrixRoomClient } from "../../src/matrix-client";
 import {
   baseMatrixConfig,
   createThread,
   type MockThread,
 } from "./chat-interface-harness";
 
-export const ROOM: string = `matrix:${encodeURIComponent("!room:brain.example.com")}`;
+const ROOM_ID = "!room:brain.example.com";
+export const ROOM: string = `matrix:${encodeURIComponent(ROOM_ID)}`;
 
 /** A Matrix room whose members a test changes as it goes. */
-export function matrixRoom(members: string[]): {
+export function matrixRoom(
+  members: string[],
+  options: { botPower?: number } = {},
+): {
   thread: MockThread;
   invite: (userId: string) => void;
-  roomState: ReturnType<typeof mock>;
+  client: MatrixRoomClient;
+  roomState: Mock<MatrixRoomClient["roomState"]>;
+  sendStateEvent: Mock<MatrixRoomClient["sendStateEvent"]>;
+  sendTyping: Mock<MatrixRoomClient["sendTyping"]>;
 } {
   const present = new Map(members.map((id) => [id, "join"]));
   present.set(baseMatrixConfig.userId, "join");
-  const roomState = mock(async (_roomId: string) => [
+  const roomState = mock(async (_roomId: string): Promise<unknown> => [
     {
       type: "m.room.join_rules",
       state_key: "",
@@ -26,22 +34,37 @@ export function matrixRoom(members: string[]): {
       state_key: "",
       content: { history_visibility: "shared" },
     },
+    {
+      type: "m.room.power_levels",
+      state_key: "",
+      content: { users: { [baseMatrixConfig.userId]: options.botPower ?? 0 } },
+    },
     ...[...present].map(([id, membership]) => ({
       type: "m.room.member",
       state_key: id,
       content: { membership },
     })),
   ]);
+  const sendStateEvent = mock<MatrixRoomClient["sendStateEvent"]>(
+    async () => ({}),
+  );
+  const sendTyping = mock<MatrixRoomClient["sendTyping"]>(async () => ({}));
+  const client: MatrixRoomClient = {
+    getJoinedRooms: async () => ({ joined_rooms: [ROOM_ID] }),
+    roomState,
+    sendStateEvent,
+    sendTyping,
+  };
   return {
     thread: createThread({
       id: ROOM,
       channelId: ROOM,
-      adapter: Object.assign(
-        { name: "matrix" },
-        { getClient: () => ({ roomState }) },
-      ),
+      adapter: Object.assign({ name: "matrix" }, { getClient: () => client }),
     }),
     invite: (userId): void => void present.set(userId, "invite"),
+    client,
     roomState,
+    sendStateEvent,
+    sendTyping,
   };
 }

@@ -55,6 +55,11 @@ export class PeerRooms {
         invite: [peerBot],
         initial_state: [
           { type: "m.room.server_acl", state_key: "", content: acl },
+          {
+            type: "m.room.history_visibility",
+            state_key: "",
+            content: { history_visibility: "invited" },
+          },
         ],
       });
       return;

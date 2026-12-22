@@ -363,6 +363,9 @@ type AgentResponseSchema = z.ZodObject<{
   toolResults: z.ZodOptional<z.ZodArray<ToolResultDataSchema>>;
   cards: z.ZodOptional<z.ZodArray<StructuredChatCardSchema>>;
   pendingConfirmations: z.ZodOptional<z.ZodArray<PendingConfirmationSchema>>;
+  approvalState: z.ZodOptional<
+    z.ZodEnum<{ expired: "expired"; waiting: "waiting" }>
+  >;
   usage: AgentResponseUsageSchema;
   guestSettlement: z.ZodOptional<typeof guestTurnSettlementSchema>;
   guestScreening: z.ZodOptional<typeof guestScreeningOutcomeSchema>;
@@ -387,6 +390,12 @@ export const AgentResponseSchema: AgentResponseSchema = z.object({
   toolResults: z.array(ToolResultDataSchema).optional(),
   cards: z.array(StructuredChatCardSchema).optional(),
   pendingConfirmations: z.array(PendingConfirmationSchema).optional(),
+  /**
+   * Set when an answer to an approval neither ran nor declined it: it is gone,
+   * or it still waits for someone who may answer it. The text says so without
+   * what the approval was for, which not everyone there may see any more.
+   */
+  approvalState: z.enum(["expired", "waiting"]).optional(),
   usage: z.object({
     promptTokens: z.number(),
     completionTokens: z.number(),

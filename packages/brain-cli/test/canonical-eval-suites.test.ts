@@ -125,7 +125,7 @@ const expectedCaseCounts: Record<SuiteName, number> = {
   providers: 2,
   capabilities: 13,
   network: 21,
-  team: 45,
+  team: 54,
   docs: 8,
 };
 const tempDirectories: string[] = [];
