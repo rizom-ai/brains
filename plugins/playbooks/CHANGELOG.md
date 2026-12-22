@@ -1,5 +1,16 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1157
+
+### Patch Changes
+
+- [#1838](https://github.com/rizom-ai/brains/pull/1838) [`e19d054`](https://github.com/rizom-ai/brains/commit/e19d0544fa36f869f8184cb7d27e1403af0734ef) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask what needs attention, which opportunities to pursue or whether the team can deliver on its commitments. Admin chat can start the corresponding review without you naming a playbook. Simple lookups and requests for a list stay separate.
+- Updated dependencies [[`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8)]:
+  - @brains/utils@0.2.0-alpha.1157
+  - @brains/sdk@0.2.0-alpha.1157
+  - @brains/content-formatters@0.2.0-alpha.1157
+  - @brains/contracts@0.2.0-alpha.1157
+
 ## 0.2.0-alpha.1156
 
 ### Patch Changes

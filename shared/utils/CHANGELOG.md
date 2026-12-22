@@ -1,5 +1,11 @@
 # @brains/utils
 
+## 0.2.0-alpha.1157
+
+### Patch Changes
+
+- [#1839](https://github.com/rizom-ai/brains/pull/1839) [`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Route network questions to peers with matching expertise rather than generic chat and search tools. Apply site-approved link corrections to generated guest answers, omit pages already linked from related reading, and show each contributing Brain's name only once per source row.
+
 ## 0.2.0-alpha.1156
 
 No changes in this release.

@@ -1,5 +1,27 @@
 # @brains/app
 
+## 0.2.0-alpha.1157
+
+### Patch Changes
+
+- [#1839](https://github.com/rizom-ai/brains/pull/1839) [`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Route network questions to peers with matching expertise rather than generic chat and search tools. Apply site-approved link corrections to generated guest answers, omit pages already linked from related reading, and show each contributing Brain's name only once per source row.
+- Updated dependencies [[`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8)]:
+  - @brains/core@0.2.0-alpha.1157
+  - @brains/site-composition@0.2.0-alpha.1157
+  - @brains/utils@0.2.0-alpha.1157
+  - @brains/plugins@0.2.0-alpha.1157
+  - @brains/chat-repl@0.2.0-alpha.1157
+  - @brains/sdk@0.2.0-alpha.1157
+  - @brains/contracts@0.2.0-alpha.1157
+  - @brains/conversation-service@0.2.0-alpha.1157
+  - @brains/entity-service@0.2.0-alpha.1157
+  - @brains/job-queue@0.2.0-alpha.1157
+  - @brains/mcp-service@0.2.0-alpha.1157
+  - @brains/messaging-service@0.2.0-alpha.1157
+  - @brains/runtime-state@0.2.0-alpha.1157
+  - @brains/templates@0.2.0-alpha.1157
+  - @brains/theme-base@0.2.0-alpha.1157
+
 ## 0.2.0-alpha.1156
 
 ### Patch Changes
