@@ -183,9 +183,8 @@ export async function handleBranchSessionRequest(
     await deps.conversations.updateMetadata({
       conversationId: id,
       metadata: {
-        title: `Branch · ${getConversationTitle(source, messages)}`.slice(
-          0,
-          webChatTitleMaxLength,
+        title: displayTitle(
+          `Branch · ${getConversationTitle(source, messages)}`,
         ),
       },
     });
@@ -305,7 +304,7 @@ function getConversationTitle(
   history: readonly { role: string; content: string }[],
 ): string {
   const renamedTitle = getMetadataTitle(conversation.metadata);
-  if (renamedTitle) return renamedTitle;
+  if (renamedTitle) return displayTitle(renamedTitle.trim());
 
   const messages = history.slice(0, webChatTitleMessageLimit);
   const firstUserMessage = messages.find(
@@ -327,8 +326,17 @@ function getConversationTitle(
   const firstLine = topic
     ? topic.charAt(0).toUpperCase() + topic.slice(1)
     : line;
-  if (firstLine.length <= webChatTitleMaxLength) return firstLine;
-  return `${firstLine.slice(0, webChatTitleMaxLength - 1).trimEnd()}…`;
+  return displayTitle(firstLine);
+}
+
+// Stored titles can come from outside Chat's rename form. Bound the projection,
+// not the source metadata, so one long title cannot invalidate the whole page.
+function displayTitle(title: string): string {
+  if (title.length <= webChatTitleMaxLength) return title;
+  let end = webChatTitleMaxLength - 1;
+  // The contract counts UTF-16 units. Don't split a surrogate pair at the cut.
+  if ((title.codePointAt(end - 1) ?? 0) > 0xffff) end--;
+  return `${title.slice(0, end).trimEnd()}…`;
 }
 
 function getMetadataTitle(metadata: unknown): string | undefined {
