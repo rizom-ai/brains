@@ -23,6 +23,28 @@ export const homeCopy: Record<string, JsonObject> = {
       { label: "Become a founding supporter", href: "#support" },
     ],
   },
+  brain: {
+    cap: "What a Brain is",
+    headline: "A Brain is a memory *you can ask.*",
+    body: [
+      "It is open-source software that keeps what a person, a team or a network knows in plain files they own. You add notes as you work, and ask it who to call or why something was decided. It answers from those notes and shows which one it used.",
+      "A Brain can also ask other Brains for help, without handing over its own notes.",
+    ],
+    example: {
+      label: "We asked the Foundation’s own Brain",
+      question: "Why does the Rizom Foundation take no investors?",
+      answer:
+        "“The Foundation’s purpose is to hold Rizom’s infrastructure as an open commons that cannot be sold. […] Supporters and funders can help finance the work, but they don’t get control over the commons.”",
+      source: {
+        label: "Check it in Common Sense →",
+        href: "/common-sense",
+      },
+    },
+    doors: [
+      { label: "Ask the network’s Brains →", href: "/ask" },
+      { label: "Set up your own ↗", href: "https://docs.rizom.ai" },
+    ],
+  },
   mission: {
     claim:
       "The Rizom Foundation works to *decenter AI,* moving intelligence back to the people and organizations it comes from.",
@@ -35,7 +57,7 @@ export const homeCopy: Record<string, JsonObject> = {
     headline: "Roundtables, sessions *and public programs.*",
     intro:
       "Where the people around the work meet, and where anyone can see it running before deciding to support it.",
-    more: { label: "All events →", href: "/events" },
+    more: { label: "All events →", href: "/activities#events" },
   },
   // The writing chapter reads the archive and starts from copy of its own
   // (see ./writing-chapter).
@@ -43,12 +65,12 @@ export const homeCopy: Record<string, JsonObject> = {
     cap: "Founding supporters",
     headline: "Start the first year, *with no say attached.*",
     intro:
-      "The Foundation takes no investors, so that its work stays open for good and belongs to no one. Its first year is started by founding supporters instead. We are looking first for funds that back trustworthy AI in the public interest. We ask €50,000 in founding support, and any amount is welcome, from individuals and from organizations.",
+      "The Foundation takes no investors, so that its work stays open for good and belongs to no one. Its first year is started by founding supporters instead. We are looking first for funds that back trustworthy AI in the public interest. That first year costs about €115,000. Any amount towards it is welcome, from individuals and from organizations.",
     options: [
       {
         name: "As a gift",
         note: "once, or yearly for five years",
-        text: "A person or an organization gives once or commits to a fixed amount each year for five years. For Dutch taxpayers the five-year form is fully deductible; the Foundation is applying for recognition as a public-benefit institution (ANBI).",
+        text: "A person or an organization gives once or commits to a fixed amount each year for five years.",
       },
       {
         name: "As a sponsor",
@@ -80,15 +102,15 @@ export const homeCopy: Record<string, JsonObject> = {
       },
       {
         figure: "1",
-        label: "Lab committed",
-        text: "An organization has promised to pay for it. It has not started yet.",
+        label: "Lab planned",
+        text: "Digital Autonomy, with a kick-off in early February 2027.",
       },
     ],
   },
   board: {
     cap: "The board",
     headline: "Four of the five board members *are independent.*",
-    text: "The board decides two things: the license the code is published under, and who may use the Rizom name. The founder chairs it and can be outvoted.",
+    text: "The board decides two things: the license the code is published under, and who may use the Rizom name. The founder chairs it and can be outvoted. Independent means independent of the business that sells services under the Rizom name.",
     members: [
       { name: "Jan Hein Hoogstad", role: "Chair · founder" },
       { name: "Annebeth Wilton", role: "Secretary · independent" },
@@ -107,41 +129,4 @@ export const homeCopy: Record<string, JsonObject> = {
       },
     ],
   },
-};
-
-/**
- * The words /events starts with: the one calendar. The brain keeps them as
- * site-content/events/calendar.md once edited there.
- */
-export const calendarCopy: JsonObject = {
-  cap: "Events",
-  headline: "Roundtables, sessions *and public programs.*",
-  intro:
-    "Where the people around the work meet, and where anyone can see it running before deciding to support it.",
-  items: [
-    {
-      kicker: "Taipei, Rotterdam, Amsterdam",
-      title: "Fatality!",
-      text: "Evenings where professionals stop competing and start collaborating: everyone brings a real problem instead of a pitch, and small circles work on it together. Five held so far.",
-      href: "https://luma.com/user/rizom",
-    },
-    {
-      kicker: "In person or online",
-      title: "Sessions where the work is shown live",
-      text: "For anyone deciding whether to support the work: see it running first, then decide.",
-      href: null,
-    },
-    {
-      kicker: "Partners, researchers, hubs and supporters",
-      title: "Roundtables and dinners",
-      text: "The people around the work, together. A sponsor can host a roundtable of its own.",
-      href: null,
-    },
-    {
-      kicker: "At a hub",
-      title: "Public programs",
-      text: "A first public program at a hub, whose memory its participants still use six months later.",
-      href: null,
-    },
-  ],
 };

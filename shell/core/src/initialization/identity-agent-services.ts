@@ -7,6 +7,7 @@ import {
   openAiGuestPricing,
   type ChatAttachment,
   type EmbeddingUsageMeter,
+  type EntityLinks,
   type GenerationUsageMeter,
   type ChatAttachmentSource,
   type IAgentService,
@@ -243,12 +244,15 @@ export function initializeIdentityAndAgentServices(
 
   // Entity links and citability, read from the site display the shell resolved.
   const entityUrls = new EntityUrlGenerator(config.entityDisplay);
-  const entityLinks = {
+  const entityLinks: EntityLinks = {
     isCitable: (entityType: string): boolean =>
       entityUrls.isCitable(entityType),
     urlFor: (entityType: string, slug: string): string =>
       entityUrls.generateUrl(entityType, slug),
+    citationPages: (entityType: string) =>
+      config.entityDisplay?.[entityType]?.citationPages,
     siteBaseUrl: config.siteBaseUrl,
+    guestLinkReplacements: config.guestLinkReplacements,
   };
 
   const agentService = AgentService.createFresh(
@@ -276,7 +280,7 @@ export function initializeIdentityAndAgentServices(
       ...(config.embedding.enabled
         ? {
             indexReadiness: entityService,
-            // A visitor's sources are found by meaning, so only with embeddings.
+            // Evidence needs no second search. Related reading uses embeddings.
             guestAnswerSources: createGuestAnswerSources({
               entityService,
               ...entityLinks,

@@ -2,7 +2,9 @@ import { createMemoryState } from "@chat-adapter/state-memory";
 import type { ClassRuntimeState } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import type { Lock, QueueEntry, StateAdapter } from "chat";
+import { parseChatPlatform } from "./chat-platform";
 import type { ChatPlatform } from "./types";
+import type { ChatQueue } from "./waiting-messages";
 
 export const chatThreadSubscriptionStateSchema: z.ZodObject<{
   subscribedAt: z.ZodString;
@@ -45,6 +47,11 @@ interface DurableValueStore {
   setIfNotExists(key: string, value: DurableValue): Promise<boolean>;
   delete(key: string): Promise<boolean>;
 }
+
+/** The Chat SDK's duplicate check: `dedupe:<adapter>:<message id>`. */
+const DEDUPE_KEY_PREFIX = "dedupe:";
+/** The SDK always gives that check a time; this is the one it defaults to. */
+const RECEIVED_TTL_MS = 5 * 60_000;
 
 /** Keys the Matrix adapter writes for its session, device and sync position. */
 const MATRIX_DURABLE_KEY_PREFIX = "matrix:";
@@ -93,14 +100,16 @@ export function createSlackThreadSubscriptionStore(
 
 /**
  * Create Chat SDK state where thread subscriptions, and with Matrix the
- * adapter's own `matrix:` keys, are durable. Locks, cache, lists, queues and
- * every other key remain process-local in the memory adapter.
+ * adapter's own `matrix:` keys, are durable. Locks, cache, lists and every
+ * other key remain process-local in the memory adapter, and so do queues
+ * unless a queue is given to keep them.
  */
 export function createChatSubscriptionStateAdapter(
   runtimeState: ClassRuntimeState,
   platforms: readonly ChatPlatform[],
   memoryState: StateAdapter = createMemoryState(),
   persistMatrixSession = true,
+  queue?: ChatQueue,
 ): StateAdapter {
   const subscriptions = new Map<ChatPlatform, ChatThreadSubscriptionStore>();
   for (const platform of platforms) {
@@ -117,7 +126,12 @@ export function createChatSubscriptionStateAdapter(
           schema: durableValueSchema,
         })
       : undefined;
-  return new ChatSubscriptionStateAdapter(memoryState, subscriptions, durable);
+  return new ChatSubscriptionStateAdapter(
+    memoryState,
+    subscriptions,
+    durable,
+    queue,
+  );
 }
 
 export function createDiscordSubscriptionStateAdapter(
@@ -138,15 +152,18 @@ class ChatSubscriptionStateAdapter implements StateAdapter {
     ChatThreadSubscriptionStore
   >;
   private readonly durable: DurableValueStore | undefined;
+  private readonly queue: ChatQueue | undefined;
 
   constructor(
     memoryState: StateAdapter,
     subscriptions: ReadonlyMap<ChatPlatform, ChatThreadSubscriptionStore>,
     durable?: DurableValueStore,
+    queue?: ChatQueue,
   ) {
     this.memoryState = memoryState;
     this.subscriptions = subscriptions;
     this.durable = durable;
+    this.queue = queue;
   }
 
   /** The durable store when this key belongs in it. */
@@ -154,12 +171,14 @@ class ChatSubscriptionStateAdapter implements StateAdapter {
     return key.startsWith(MATRIX_DURABLE_KEY_PREFIX) ? this.durable : undefined;
   }
 
-  connect(): Promise<void> {
-    return this.memoryState.connect();
+  async connect(): Promise<void> {
+    await this.memoryState.connect();
+    await this.queue?.start();
   }
 
-  disconnect(): Promise<void> {
-    return this.memoryState.disconnect();
+  async disconnect(): Promise<void> {
+    await this.queue?.leave();
+    await this.memoryState.disconnect();
   }
 
   async subscribe(threadId: string): Promise<void> {
@@ -200,7 +219,7 @@ class ChatSubscriptionStateAdapter implements StateAdapter {
   }
 
   dequeue(threadId: string): Promise<QueueEntry | null> {
-    return this.memoryState.dequeue(threadId);
+    return (this.queue ?? this.memoryState).dequeue(threadId);
   }
 
   enqueue(
@@ -208,7 +227,7 @@ class ChatSubscriptionStateAdapter implements StateAdapter {
     entry: QueueEntry,
     maxSize: number,
   ): Promise<number> {
-    return this.memoryState.enqueue(threadId, entry, maxSize);
+    return (this.queue ?? this.memoryState).enqueue(threadId, entry, maxSize);
   }
 
   extendLock(lock: Lock, ttlMs: number): Promise<boolean> {
@@ -239,7 +258,7 @@ class ChatSubscriptionStateAdapter implements StateAdapter {
   }
 
   queueDepth(threadId: string): Promise<number> {
-    return this.memoryState.queueDepth(threadId);
+    return (this.queue ?? this.memoryState).queueDepth(threadId);
   }
 
   releaseLock(lock: Lock): Promise<void> {
@@ -258,7 +277,17 @@ class ChatSubscriptionStateAdapter implements StateAdapter {
     ttlMs?: number,
   ): Promise<boolean> {
     const durable = this.durableFor(key);
-    if (!durable) return this.memoryState.setIfNotExists(key, value, ttlMs);
+    if (!durable) {
+      const added = await this.memoryState.setIfNotExists(key, value, ttlMs);
+      const received = added && this.queue ? receivedMessageOf(key) : undefined;
+      return received && this.queue
+        ? this.queue.claim(
+            received.platform,
+            received.messageId,
+            ttlMs ?? RECEIVED_TTL_MS,
+          )
+        : added;
+    }
     // An expired value counts as absent; reading it clears it.
     await this.get(key);
     return durable.setIfNotExists(key, durableValue(value, ttlMs));
@@ -273,6 +302,16 @@ class ChatSubscriptionStateAdapter implements StateAdapter {
     }
     return this.subscriptions.get(prefix);
   }
+}
+
+/** The message a key of the Chat SDK's duplicate check stands for. */
+function receivedMessageOf(
+  key: string,
+): { platform: ChatPlatform; messageId: string } | undefined {
+  if (!key.startsWith(DEDUPE_KEY_PREFIX)) return undefined;
+  const rest = key.slice(DEDUPE_KEY_PREFIX.length);
+  const platform = parseChatPlatform(rest);
+  return platform && { platform, messageId: rest.slice(platform.length + 1) };
 }
 
 function durableValue(value: unknown, ttlMs: number | undefined): DurableValue {

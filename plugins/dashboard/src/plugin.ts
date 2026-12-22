@@ -304,6 +304,9 @@ function dashboardRoutes(
           headers: {
             "Cache-Control": "private, no-store",
             "Content-Type": "text/html; charset=utf-8",
+            // No other site may frame the page and overlay a click on it.
+            "X-Frame-Options": "DENY",
+            "Content-Security-Policy": "frame-ancestors 'none'",
           },
         });
       },

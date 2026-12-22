@@ -85,7 +85,9 @@ const poll = (
 describe("writing an outline on request", () => {
   it("queues a talk's outline and hands it back as a file for its stage", async () => {
     const { writing, queued, jobs } = setup();
-    const started = await writing.start(ask(ASK), "203.0.113.9");
+    const started = await writing.start(ask(ASK), {
+      remoteAddress: "203.0.113.9",
+    });
     expect(started.status).toBe(202);
     const { id } = await read(started);
     expect(id).toMatch(/^outline-[a-f0-9]{20}$/);
@@ -128,7 +130,9 @@ describe("writing an outline on request", () => {
 
   it("says it failed when the job did, or left no outline", async () => {
     const { writing, jobs } = setup();
-    const { id } = await read(await writing.start(ask(ASK), "203.0.113.9"));
+    const { id } = await read(
+      await writing.start(ask(ASK), { remoteAddress: "203.0.113.9" }),
+    );
     jobs.set("job-1", { status: "failed", result: null, ahead: 0 });
     expect((await read(await poll(writing, id))).status).toBe("failed");
     jobs.set("job-1", { status: "completed", result: { title: 3 }, ahead: 0 });
@@ -150,13 +154,16 @@ describe("writing an outline on request", () => {
   it("refuses another site's page, an unknown peer, and a too-short description", async () => {
     const { writing, queued } = setup();
     expect(
-      (await writing.start(ask(ASK, "https://evil.test"), "203.0.113.9"))
-        .status,
+      (
+        await writing.start(ask(ASK, "https://evil.test"), {
+          remoteAddress: "203.0.113.9",
+        })
+      ).status,
     ).toBe(403);
-    expect((await writing.start(ask(ASK), undefined)).status).toBe(403);
+    expect((await writing.start(ask(ASK), {})).status).toBe(403);
     const short = await writing.start(
       ask({ prompt: "trees", stage: "theatre" }),
-      "203.0.113.9",
+      { remoteAddress: "203.0.113.9" },
     );
     expect(short.status).toBe(400);
     expect((await read(short)).error).toBe("invalid");
@@ -167,16 +174,21 @@ describe("writing an outline on request", () => {
     const { writing, queued, clock } = setup();
     const statuses = await Array.from(
       { length: WRITE_LIMITS.perAskerPerHour + 1 },
-      () => (): Promise<Response> => writing.start(ask(ASK), "203.0.113.9"),
+      () => (): Promise<Response> =>
+        writing.start(ask(ASK), { remoteAddress: "203.0.113.9" }),
     ).reduce<Promise<number[]>>(
       async (done, next) => [...(await done), (await next()).status],
       Promise.resolve([]),
     );
     expect(statuses.at(-1)).toBe(429);
     expect(queued).toHaveLength(WRITE_LIMITS.perAskerPerHour);
-    expect((await writing.start(ask(ASK), "198.51.100.4")).status).toBe(202);
+    expect(
+      (await writing.start(ask(ASK), { remoteAddress: "198.51.100.4" })).status,
+    ).toBe(202);
     clock.now += 3_600_000;
-    expect((await writing.start(ask(ASK), "203.0.113.9")).status).toBe(202);
+    expect(
+      (await writing.start(ask(ASK), { remoteAddress: "203.0.113.9" })).status,
+    ).toBe(202);
   });
 
   it("knows the visitor behind the brain's own proxy, and trusts no public peer's headers", async () => {
@@ -188,18 +200,28 @@ describe("writing an outline on request", () => {
           origin: ORIGIN,
           "content-type": "application/json",
           "x-forwarded-proto": "https",
-          "cf-connecting-ip": "203.0.113.9",
         },
         body: JSON.stringify(ASK),
       });
-    expect((await writing.start(proxied(), "10.0.1.5")).status).toBe(202);
-    expect((await writing.start(proxied(), "203.0.113.7")).status).toBe(403);
+    expect(
+      (
+        await writing.start(proxied(), {
+          remoteAddress: "10.0.1.5",
+          visitorAddress: "203.0.113.9",
+        })
+      ).status,
+    ).toBe(202);
+    expect(
+      (await writing.start(proxied(), { remoteAddress: "203.0.113.7" })).status,
+    ).toBe(403);
   });
 
   it("says writing is unavailable on a brain that cannot queue it, and charges nothing", async () => {
     const { writing, failEnqueue, paid } = setup();
     failEnqueue();
-    const answer = await writing.start(ask(ASK), "203.0.113.9");
+    const answer = await writing.start(ask(ASK), {
+      remoteAddress: "203.0.113.9",
+    });
     expect(answer.status).toBe(503);
     expect((await read(answer)).error).toBe("unavailable");
     expect(paid.charged()).toBe(0);
@@ -208,12 +230,15 @@ describe("writing an outline on request", () => {
 
   it("charges a queued outline its quote, and writes nothing without a budget", async () => {
     const written = setup();
-    expect((await written.writing.start(ask(ASK), "203.0.113.9")).status).toBe(
-      202,
-    );
+    expect(
+      (await written.writing.start(ask(ASK), { remoteAddress: "203.0.113.9" }))
+        .status,
+    ).toBe(202);
     expect(written.paid.charged()).toBe(PAID_CALL_COST_MICRO_USD.outline);
     const none = setup(null);
-    const refused = await none.writing.start(ask(ASK), "203.0.113.9");
+    const refused = await none.writing.start(ask(ASK), {
+      remoteAddress: "203.0.113.9",
+    });
     expect(refused.status).toBe(429);
     expect((await read(refused)).error).toBe("spent");
     expect(none.queued).toHaveLength(0);

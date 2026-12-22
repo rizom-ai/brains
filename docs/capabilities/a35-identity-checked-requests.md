@@ -11,5 +11,5 @@ bundles: [core]
 docs: [docs/agent-discovery]
 maturity: Shipped
 note: exercised by the seminar brains
-checkedAt: 0.2.0-alpha.1130
+checkedAt: 0.2.0-alpha.1144 # Peer address review: a request to another brain goes only to the address its name was checked public at as the request is sent; signatures and permission levels are unchanged.
 ---

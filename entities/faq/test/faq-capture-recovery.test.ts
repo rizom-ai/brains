@@ -29,7 +29,7 @@ async function counts(fixture: CaptureFixture): Promise<number[]> {
     entityType: "faq",
     options: { filter: { visibilityScope: "restricted" } },
   });
-  return rows.map((row) => readFaq(row).frontmatter.asked);
+  return rows.map((row) => readFaq(row, "body").frontmatter.asked);
 }
 const receipt = { namespace: "faq.capture", key: "reply" };
 
@@ -192,7 +192,7 @@ for (const change of ["restricted", "shared", "question"] as const) {
           visibilityScope: "restricted",
         });
         if (!current) throw new Error("Missing target");
-        const fields = readFaq(current).frontmatter;
+        const fields = readFaq(current, "body").frontmatter;
         if (change === "question") fields.question = "A different question?";
         await fixture.service.updateEntity({
           entity: {

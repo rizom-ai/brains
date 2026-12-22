@@ -18,17 +18,30 @@ the newest year. A skill example naming its format is preferred when available.
 
 **Knowledge** uses the shared site atlas terrain to show public entries and topics.
 Selecting a topic highlights its entries and links back to the reading.
+**On this map** resolves entity keys to public works, skills, answers and active
+published references. **Further reading** matches the topic phrase in other
+public titles or excerpts. A matching label never establishes map membership.
 **Network** uses the Rizom Ask branching map. Only approved Brains count as
 connections; hollow marks are pending review. The nearest-first list also
-identifies sightings and archived records. Neither map needs chat enabled.
-**Menu → About & connect** lists ownership and public contact routes. System status and
-public runtime checks are collapsed there. The menu also offers sign-in and the climate switch.
+identifies sightings and archived records. Profiles can link to the approved
+Brain’s HTTPS origin and pair a public skill with a local reading when both
+excerpts contain the highlighted word. Neither map needs chat enabled.
+The footer links to the published site when available and to **About & connect**.
+**Back to top** appears only on scrollable pages and keeps the current reading open.
+**About & connect** lists ownership and public contact routes. The runtime version and
+public checks are under **System status**. The menu also offers sign-in and the climate switch.
 
 With `plugins.dashboard.ask: true` (default `false`) and a route serving the
 `ask` role, opening **Ask** mounts the guest conversation from
 `/ask/assets/`. Web Chat owns admission and keeps the conversation mounted
 when the invitation closes. Otherwise the invitation links to an available
 public Ask route. No chat invitation appears when neither option is available.
+
+**Use in Ask** and reading actions open an editable, unsent draft. Browsing,
+editing and copying do not start a guest session. Only **Open Ask** hands the
+question to Web Chat; sending is a separate action. For same-origin navigation
+the tab passes a one-use draft valid for 60 seconds, never the text in a URL.
+Other origins or unavailable tab storage use copy and paste instead.
 
 The Dashboard registry accepts only `DeclarativeOperatorWidget` registrations.
 Plugin packages declare widgets with `defineDashboardWidget()` from

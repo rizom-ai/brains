@@ -1,5 +1,19 @@
 # @rizom/site-seminar
 
+## 0.2.0-alpha.22
+
+### Patch Changes
+
+- Updated dependencies [[`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8)]:
+  - @rizom/site@0.2.0-alpha.264
+
+## 0.2.0-alpha.21
+
+### Patch Changes
+
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @rizom/site@0.2.0-alpha.263
+
 ## 0.2.0-alpha.20
 
 ### Patch Changes

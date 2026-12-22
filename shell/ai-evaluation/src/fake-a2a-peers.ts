@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { parse as parseYaml } from "yaml";
 import type { FetchLike } from "@brains/utils/fetch-like";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 import { z } from "@brains/utils/zod";
 
 /**
@@ -246,7 +247,8 @@ function answerPeer(peer: FakePeer, request: Request): Promise<Response> {
 
 /**
  * A fetch that answers `peers`' hosts over HTTPS in process and hands every
- * other request to `fallback`.
+ * other request to `fallback`. A request a brain sends to the address a
+ * peer's name resolved to, the name in its Host header, is the peer's too.
  */
 export function createFakePeerFetch(
   peers: readonly FakePeer[],
@@ -255,7 +257,7 @@ export function createFakePeerFetch(
   const byHost = new Map(peers.map((peer) => [peer.host, peer]));
   return (input, init) => {
     const request = new Request(input, init);
-    const url = new URL(request.url);
+    const url = requestedUrl(request);
     const peer = url.protocol === "https:" ? byHost.get(url.host) : undefined;
     return peer ? answerPeer(peer, request) : fallback(input, init);
   };

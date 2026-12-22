@@ -455,7 +455,7 @@ describe("A2A Client", () => {
       );
 
       expect(capturedHeaders).toHaveLength(1);
-      expect(capturedHeaders[0]?.["Authorization"]).toBeUndefined();
+      expect(capturedHeaders[0]?.["authorization"]).toBeUndefined();
     });
 
     it("should sign outbound requests when a signer is configured", async () => {
@@ -480,9 +480,10 @@ describe("A2A Client", () => {
 
       expect(signedUrls).toEqual(["https://remote.example.com/a2a"]);
       expect(capturedHeaders).toHaveLength(1);
-      expect(capturedHeaders[0]?.["Authorization"]).toBeUndefined();
-      expect(capturedHeaders[0]?.["Signature-Input"]).toBe("sig1=()");
-      expect(capturedHeaders[0]?.["Signature"]).toBe("sig1=:abc:");
+      expect(capturedHeaders[0]?.["authorization"]).toBeUndefined();
+      expect(capturedHeaders[0]?.["signature-input"]).toBe("sig1=()");
+      expect(capturedHeaders[0]?.["signature"]).toBe("sig1=:abc:");
+      expect(capturedHeaders[0]?.["host"]).toBe("remote.example.com");
     });
   });
 
@@ -1216,6 +1217,59 @@ describe("A2A Client", () => {
       expect(result).toHaveProperty("data.response", "slow ok");
     });
 
+    const PINNED_ENDPOINT = "https://93.184.216.34/a2a";
+    for (const target of [
+      "http://127.0.0.1:8080/internal",
+      "https://other.example/a2a",
+    ]) {
+      it(`follows no redirect from the peer's endpoint, here to ${target}`, async () => {
+        const contacted: string[] = [];
+        const stream = createStreamFetch([
+          { state: "completed", final: true, text: "From elsewhere" },
+        ]);
+        // As fetch does: "follow" (the default) fetches the location,
+        // "manual" hands back the redirect, "error" refuses it.
+        const fetchFn = async (
+          url: string | URL | Request,
+          init?: RequestInit,
+        ): Promise<Response> => {
+          contacted.push(String(url));
+          if (!init?.method || init.method === "GET") return stream(url, init);
+          // The endpoint, sent to the address its host was checked at.
+          if (String(url) !== PINNED_ENDPOINT) return stream(url, init);
+          const redirect = new Response(null, {
+            status: 307,
+            headers: { location: target },
+          });
+          if (init.redirect === "manual") return redirect;
+          if (init.redirect === "error") throw new TypeError("redirect");
+          return fetchFn(target, init);
+        };
+
+        const tool = createAgentCallTool({
+          resolveHostname: resolvePublicHost,
+          fetch: fetchFn,
+          entityService: createSavedAgentEntityService(),
+          isContactApproved: async () => true,
+        });
+        const result = await tool.handler(
+          { agent: "remote.example.com", message: "hello" },
+          testToolContext,
+        );
+
+        expect(contacted).not.toContain(target);
+        // Refused as the peer's answer: the signed request is not sent again.
+        expect(contacted.filter((url) => url === PINNED_ENDPOINT)).toHaveLength(
+          1,
+        );
+        expect(result).toHaveProperty("success", false);
+        expect(result).toHaveProperty(
+          "error",
+          "Remote agent returned HTTP 307",
+        );
+      });
+    }
+
     it("should not retry client HTTP errors", async () => {
       let postAttempts = 0;
       const fetchFn = async (
@@ -1253,5 +1307,52 @@ describe("A2A Client", () => {
       expect(result).toHaveProperty("success", false);
       expect(result).toHaveProperty("error", "Remote agent returned HTTP 403");
     });
+
+    for (const saved of [true, false]) {
+      it(`sends no message once the peer's host names a private address, for ${saved ? "a saved" : "an unsaved"} agent`, async () => {
+        // DNS rebinding: the host answers public while its card is checked,
+        // then private when the message is sent.
+        let cardServed = false;
+        const resolveHostname = async (): Promise<string[]> =>
+          cardServed ? ["10.0.0.5"] : ["93.184.216.34"];
+        const stream = createStreamFetch([
+          { state: "completed", final: true, text: "From inside" },
+        ]);
+        const posted: string[] = [];
+        const tool = createAgentCallTool({
+          resolveHostname,
+          fetch: async (url, init): Promise<Response> => {
+            if (!init?.method || init.method === "GET") {
+              cardServed = true;
+            } else {
+              posted.push(String(url));
+            }
+            return stream(url, init);
+          },
+          ...(saved
+            ? {
+                entityService: createSavedAgentEntityService(),
+                isContactApproved: async (): Promise<boolean> => true,
+              }
+            : {
+                entityService: createSavedAgentEntityService("other.example"),
+              }),
+          maxNetworkAttempts: 2,
+        });
+
+        const result = await tool.handler(
+          { agent: "remote.example.com", message: "hello" },
+          testToolContext,
+        );
+
+        expect(cardServed).toBe(true);
+        expect(posted).toEqual([]);
+        expect(result).toHaveProperty("success", false);
+        expect(result).toHaveProperty(
+          "error",
+          expect.stringContaining("non-public address: 10.0.0.5"),
+        );
+      });
+    }
   });
 });

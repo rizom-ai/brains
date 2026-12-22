@@ -1,5 +1,222 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1158
+
+### Patch Changes
+
+- Updated dependencies [[`cd0f4b8`](https://github.com/rizom-ai/brains/commit/cd0f4b89a6353f67e75a15d5ae52a9f4bc7e96a5)]:
+  - @brains/contracts@0.2.0-alpha.1158
+  - @brains/sdk@0.2.0-alpha.1158
+  - @rizom/brain-ui@0.2.0-alpha.1158
+  - @brains/forms@0.2.0-alpha.1158
+  - @brains/paperstage-format@0.2.0-alpha.1158
+  - @brains/site-composition@0.2.0-alpha.1158
+  - @brains/assets@0.2.0-alpha.1158
+  - @brains/utils@0.2.0-alpha.1158
+
+## 0.2.0-alpha.1157
+
+### Patch Changes
+
+- Updated dependencies [[`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8)]:
+  - @brains/site-composition@0.2.0-alpha.1157
+  - @brains/utils@0.2.0-alpha.1157
+  - @brains/forms@0.2.0-alpha.1157
+  - @brains/sdk@0.2.0-alpha.1157
+  - @rizom/brain-ui@0.2.0-alpha.1157
+  - @brains/assets@0.2.0-alpha.1157
+  - @brains/contracts@0.2.0-alpha.1157
+  - @brains/paperstage-format@0.2.0-alpha.1157
+
+## 0.2.0-alpha.1156
+
+### Patch Changes
+
+- [#1826](https://github.com/rizom-ai/brains/pull/1826) [`2bb665c`](https://github.com/rizom-ai/brains/commit/2bb665c6654f5cf1caf01794a937237b8776f665) Thanks [@yeehaa123](https://github.com/yeehaa123)! - **Everyone signs in once more after this upgrade.** That is everyone who uses Studio, the dashboard or chat, and every Paperstage visitor who signed in by email. Passkeys, accounts, connected AI apps, app passwords and notifications stay as they are.
+
+  The brain's sign-in cookies now carry the `__Host-` prefix, so a browser takes them only from the brain's own address: another site under the same parent domain can no longer plant a session in someone's browser. Cookies under the old names no longer sign anyone in, and the brain clears them when a browser still sends one. A brain on plain `http://localhost` keeps the unprefixed names.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1156
+  - @rizom/brain-ui@0.2.0-alpha.1156
+  - @brains/assets@0.2.0-alpha.1156
+  - @brains/contracts@0.2.0-alpha.1156
+  - @brains/forms@0.2.0-alpha.1156
+  - @brains/paperstage-format@0.2.0-alpha.1156
+  - @brains/site-composition@0.2.0-alpha.1156
+  - @brains/utils@0.2.0-alpha.1156
+
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- Updated dependencies [[`df9e349`](https://github.com/rizom-ai/brains/commit/df9e349f3cb9951c72f1e43c932d72c1ed696bb3), [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b)]:
+  - @brains/contracts@0.2.0-alpha.1155
+  - @brains/sdk@0.2.0-alpha.1155
+  - @rizom/brain-ui@0.2.0-alpha.1155
+  - @brains/forms@0.2.0-alpha.1155
+  - @brains/paperstage-format@0.2.0-alpha.1155
+  - @brains/site-composition@0.2.0-alpha.1155
+  - @brains/assets@0.2.0-alpha.1155
+  - @brains/utils@0.2.0-alpha.1155
+
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- Updated dependencies [[`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c)]:
+  - @brains/contracts@0.2.0-alpha.1154
+  - @brains/sdk@0.2.0-alpha.1154
+  - @rizom/brain-ui@0.2.0-alpha.1154
+  - @brains/forms@0.2.0-alpha.1154
+  - @brains/paperstage-format@0.2.0-alpha.1154
+  - @brains/site-composition@0.2.0-alpha.1154
+  - @brains/assets@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/sdk@0.2.0-alpha.1153
+  - @rizom/brain-ui@0.2.0-alpha.1153
+  - @brains/forms@0.2.0-alpha.1153
+  - @brains/paperstage-format@0.2.0-alpha.1153
+  - @brains/site-composition@0.2.0-alpha.1153
+  - @brains/assets@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @brains/contracts@0.2.0-alpha.1152
+  - @brains/sdk@0.2.0-alpha.1152
+  - @rizom/brain-ui@0.2.0-alpha.1152
+  - @brains/forms@0.2.0-alpha.1152
+  - @brains/paperstage-format@0.2.0-alpha.1152
+  - @brains/site-composition@0.2.0-alpha.1152
+  - @brains/assets@0.2.0-alpha.1152
+  - @brains/utils@0.2.0-alpha.1152
+
+## 0.2.0-alpha.1151
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1151
+  - @rizom/brain-ui@0.2.0-alpha.1151
+  - @brains/assets@0.2.0-alpha.1151
+  - @brains/contracts@0.2.0-alpha.1151
+  - @brains/forms@0.2.0-alpha.1151
+  - @brains/paperstage-format@0.2.0-alpha.1151
+  - @brains/site-composition@0.2.0-alpha.1151
+  - @brains/utils@0.2.0-alpha.1151
+
+## 0.2.0-alpha.1150
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1150
+  - @brains/forms@0.2.0-alpha.1150
+  - @rizom/brain-ui@0.2.0-alpha.1150
+  - @brains/assets@0.2.0-alpha.1150
+  - @brains/contracts@0.2.0-alpha.1150
+  - @brains/paperstage-format@0.2.0-alpha.1150
+  - @brains/site-composition@0.2.0-alpha.1150
+  - @brains/utils@0.2.0-alpha.1150
+
+## 0.2.0-alpha.1149
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1149
+  - @rizom/brain-ui@0.2.0-alpha.1149
+  - @brains/assets@0.2.0-alpha.1149
+  - @brains/contracts@0.2.0-alpha.1149
+  - @brains/forms@0.2.0-alpha.1149
+  - @brains/paperstage-format@0.2.0-alpha.1149
+  - @brains/site-composition@0.2.0-alpha.1149
+  - @brains/utils@0.2.0-alpha.1149
+
+## 0.2.0-alpha.1148
+
+### Patch Changes
+
+- Updated dependencies [[`979c660`](https://github.com/rizom-ai/brains/commit/979c66062670b581cc20c549046a3f5a6351f0ec)]:
+  - @brains/utils@0.2.0-alpha.1148
+  - @brains/sdk@0.2.0-alpha.1148
+  - @rizom/brain-ui@0.2.0-alpha.1148
+  - @brains/assets@0.2.0-alpha.1148
+  - @brains/contracts@0.2.0-alpha.1148
+  - @brains/forms@0.2.0-alpha.1148
+  - @brains/paperstage-format@0.2.0-alpha.1148
+  - @brains/site-composition@0.2.0-alpha.1148
+
+## 0.2.0-alpha.1147
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1147
+  - @rizom/brain-ui@0.2.0-alpha.1147
+  - @brains/assets@0.2.0-alpha.1147
+  - @brains/contracts@0.2.0-alpha.1147
+  - @brains/forms@0.2.0-alpha.1147
+  - @brains/paperstage-format@0.2.0-alpha.1147
+  - @brains/site-composition@0.2.0-alpha.1147
+  - @brains/utils@0.2.0-alpha.1147
+
+## 0.2.0-alpha.1146
+
+### Patch Changes
+
+- Updated dependencies [[`064180b`](https://github.com/rizom-ai/brains/commit/064180b2b55ce1e43399b332ae72113368d71f14), [`1bf335e`](https://github.com/rizom-ai/brains/commit/1bf335ed94d2b253519abe30e638ad5eb28bc3e0)]:
+  - @brains/utils@0.2.0-alpha.1146
+  - @brains/sdk@0.2.0-alpha.1146
+  - @rizom/brain-ui@0.2.0-alpha.1146
+  - @brains/assets@0.2.0-alpha.1146
+  - @brains/contracts@0.2.0-alpha.1146
+  - @brains/forms@0.2.0-alpha.1146
+  - @brains/paperstage-format@0.2.0-alpha.1146
+  - @brains/site-composition@0.2.0-alpha.1146
+
+## 0.2.0-alpha.1145
+
+### Patch Changes
+
+- [#1811](https://github.com/rizom-ai/brains/pull/1811) [`864fc7c`](https://github.com/rizom-ai/brains/commit/864fc7c20fcc7bca509531200a4a7ae1b686cc3b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A presenter can ask a question on stage on a deployed brain again. Behind the brain's TLS-terminating proxy every question was refused as coming from elsewhere, because the brain compared the browser's https address with the plain-http request the proxy forwards.
+
+- [#1811](https://github.com/rizom-ai/brains/pull/1811) [`9dcf082`](https://github.com/rizom-ai/brains/commit/9dcf08272fcb90c8d1aace3937da7397899759db) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's visitor limits now follow the brain's `http.proxy` setting. Paperstage worked out each visitor's address itself as if Cloudflare were always in front, so behind another reverse proxy every visitor shared one hourly allowance, and a visitor could claim a fresh address with each request. It now counts the address the brain resolved for the request.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1145
+  - @rizom/brain-ui@0.2.0-alpha.1145
+  - @brains/assets@0.2.0-alpha.1145
+  - @brains/contracts@0.2.0-alpha.1145
+  - @brains/forms@0.2.0-alpha.1145
+  - @brains/paperstage-format@0.2.0-alpha.1145
+  - @brains/site-composition@0.2.0-alpha.1145
+  - @brains/utils@0.2.0-alpha.1145
+
+## 0.2.0-alpha.1144
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1144
+  - @brains/forms@0.2.0-alpha.1144
+  - @rizom/brain-ui@0.2.0-alpha.1144
+  - @brains/assets@0.2.0-alpha.1144
+  - @brains/contracts@0.2.0-alpha.1144
+  - @brains/paperstage-format@0.2.0-alpha.1144
+  - @brains/site-composition@0.2.0-alpha.1144
+  - @brains/utils@0.2.0-alpha.1144
+
 ## 0.2.0-alpha.1143
 
 ### Patch Changes

@@ -109,6 +109,18 @@ afterEach(() => {
 });
 
 describe("The Rizom method", () => {
+  test("Ask links to each rendered section, not its storage key", () => {
+    const pages = site.entityDisplay["site-content"]?.citationPages;
+    for (const [key, anchor] of Object.entries({
+      research: "science",
+      check: "exercise",
+      audit: "method",
+      memory: "living-memory",
+    })) {
+      expect(pages?.[`method:${key}`]?.path).toBe(`/method#${anchor}`);
+      expect(element(`#${anchor}`).tagName).toBe("SECTION");
+    }
+  });
   test("the research, audit, and downloadable exercise stand without JavaScript", () => {
     expect(element("h1").textContent).toBe("How teams remember");
     expect(

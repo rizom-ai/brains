@@ -35,6 +35,8 @@ export interface ResolvedSetupToken {
 export interface SetupFlowOptions {
   setupStateStore: TargetedSetupStatePersistence;
   passkeyService: PasskeyService;
+  /** Whether anyone signs in without a passkey, through a linked brain. */
+  hasOtherSignIn?: () => Promise<boolean>;
   setupTokenTtlSeconds?: number;
   /** Where a person lands after registering their first passkey; defaults to "/". */
   resolveHomePath?: () => string;
@@ -48,6 +50,7 @@ export interface SetupFlowOptions {
 export class SetupFlow {
   private readonly setupStateStore: TargetedSetupStatePersistence;
   private readonly passkeyService: PasskeyService;
+  private readonly hasOtherSignIn: () => Promise<boolean>;
   private readonly setupTokenTtlSeconds: number;
   private readonly resolveSessionUserId:
     ((request: Request) => Promise<string | undefined>) | undefined;
@@ -58,10 +61,24 @@ export class SetupFlow {
   constructor(options: SetupFlowOptions) {
     this.setupStateStore = options.setupStateStore;
     this.passkeyService = options.passkeyService;
+    this.hasOtherSignIn =
+      options.hasOtherSignIn ?? (async (): Promise<boolean> => false);
     this.setupTokenTtlSeconds =
       options.setupTokenTtlSeconds ?? DEFAULT_SETUP_TOKEN_TTL_SECONDS;
     this.resolveSessionUserId = options.resolveSessionUserId;
     this.resolveHomePath = options.resolveHomePath ?? ((): string => "/");
+  }
+
+  /**
+   * Whether someone can sign in to this brain already, so the first-passkey
+   * setup link must not work: with a passkey, or through a linked brain once
+   * the last passkey is gone.
+   */
+  async isSetUp(): Promise<boolean> {
+    return (
+      (await this.passkeyService.hasCredentials()) ||
+      (await this.hasOtherSignIn())
+    );
   }
 
   ensureSetupToken(): Promise<SetupTokenState | undefined> {
@@ -172,7 +189,7 @@ export class SetupFlow {
     options: { rotateHidden?: boolean } = {},
   ): Promise<PasskeySetupRequired | undefined> {
     return this.setupOperations.run(async () => {
-      if (await this.passkeyService.hasCredentials()) return undefined;
+      if (await this.isSetUp()) return undefined;
       let setupToken = await this.getActiveSetupToken();
       if (!setupToken && options.rotateHidden) {
         const now = Math.floor(Date.now() / 1000);
@@ -223,10 +240,7 @@ export class SetupFlow {
 
   async handleSetupPage(request: Request): Promise<Response> {
     const setup = await this.resolveSetupToken(request);
-    if (
-      (await this.passkeyService.hasCredentials()) &&
-      setup?.targetUserId == null
-    ) {
+    if (setup?.targetUserId == null && (await this.isSetUp())) {
       return htmlResponse(renderInactiveSetupPage, 404);
     }
     if (!setup) {

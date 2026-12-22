@@ -13,7 +13,7 @@ import {
 import { SerialQueue } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
 import type { ChatFetch } from "./chat-input-builder";
-import type { ChatSdkApp } from "./chat-sdk-app";
+import type { ChatSdkApp, LeftWaiting } from "./chat-sdk-app";
 import {
   discordAdapterConfigSchema,
   type ChatConfig,
@@ -24,6 +24,7 @@ import { getThreadIdParts } from "./discord-routing";
 
 export interface DiscordSession {
   app: ChatSdkApp;
+  waiting: LeftWaiting;
   listener: { start(): void; stop(): Promise<void>; isRunning(): boolean };
 }
 interface ConnectionContext {
@@ -234,6 +235,11 @@ export class DiscordConnection {
         throw new Error("Discord shutdown incomplete");
     });
   }
+  async leave(): Promise<void> {
+    await Promise.all(
+      [...this.sessions.values()].map(({ waiting }) => waiting.leave()),
+    );
+  }
   private async prepare(
     value: DiscordChatAdapterConfig,
   ): Promise<DiscordSession> {
@@ -249,12 +255,14 @@ export class DiscordConnection {
   private activate(id: string, session: DiscordSession): void {
     this.sessions.set(id, session);
     session.listener.start();
+    void session.waiting.answerLeftWaiting();
   }
   private async retire(id: string): Promise<void> {
     const session = this.sessions.get(id);
     this.sessions.delete(id);
     if (!session) return;
     try {
+      await session.waiting.leave();
       await session.listener.stop();
     } finally {
       this.ctx.clearThreads(id);

@@ -1,6 +1,6 @@
 {
   "name": "@rizom/theme-rizom-ai",
-  "version": "0.2.0-alpha.248",
+  "version": "0.2.0-alpha.249",
   "description": "Rizom — Independent by nature: shared carbon, chalk, vermilion and acid identity for sites and applications.",
   "license": "Apache-2.0",
   "author": "Yeehaa <yeehaa@rizom.ai> (https://rizom.ai)",
@@ -22,8 +22,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist",
-    "src"
+    "dist"
   ],
   "scripts": {
     "build": "bun scripts/build.ts",
@@ -33,7 +32,7 @@
     "typecheck": "bun check --no-script --declaration"
   },
   "dependencies": {
-    "@rizom/theme-default": "0.2.0-alpha.241"
+    "@rizom/theme-default": "0.2.0-alpha.242"
   },
   "publishPeerDependencies": {
     "@rizom/brain": ">=0.2.0-alpha.217 <0.3.0"

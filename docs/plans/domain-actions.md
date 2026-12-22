@@ -276,7 +276,7 @@ history only with git configured. The tool's routing guidance moved to the plugi
 instructions and the declarations' descriptions.
 
 As built, site-builder: `site-builder_build-site` and `brain build` are gone, with the
-CLI's `--preview` flag, which only `brain build` used. `build-preview` (Trusted, offered
+CLI's `--preview` flag, which only `brain build` used. `build-preview` (whoever can open the preview, offered
 only with a preview) and `build-production` (Admin, asks first) are declared actions on
 `site-builder_act`, the same two Studio buttons run.
 

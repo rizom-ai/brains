@@ -9,6 +9,7 @@ import { z } from "@brains/utils/zod";
 import { stageImageEntity } from "@brains/image";
 import type { FetchImageFn, StockPhotoProvider } from "../lib/types";
 import { setCoverImage } from "../lib/set-cover-image";
+import { unsplashApiUrlSchema } from "../lib/unsplash-client";
 
 export const selectPhotoJobSchema: z.ZodObject<{
   photoId: z.ZodString;
@@ -23,7 +24,7 @@ export const selectPhotoJobSchema: z.ZodObject<{
   targetEntityId: z.ZodOptional<z.ZodString>;
 }> = z.object({
   photoId: z.string(),
-  downloadLocation: z.url(),
+  downloadLocation: unsplashApiUrlSchema,
   photographerName: z.string(),
   photographerUrl: z.url(),
   sourceUrl: z.url(),

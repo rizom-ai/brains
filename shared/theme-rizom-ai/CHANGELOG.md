@@ -1,5 +1,13 @@
 # @brains/theme-rizom-ai
 
+## 0.2.0-alpha.249
+
+### Patch Changes
+
+- [#1813](https://github.com/rizom-ai/brains/pull/1813) [`6e9b143`](https://github.com/rizom-ai/brains/commit/6e9b143ef8f5565c9d221343deb3d2cfe4edebe0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The four theme packages no longer ship their `src/` folder. Their exports resolve only to `dist`, so those files could not be imported, and a site build reads a theme only as the CSS string `dist` exports.
+- Updated dependencies [[`6e9b143`](https://github.com/rizom-ai/brains/commit/6e9b143ef8f5565c9d221343deb3d2cfe4edebe0)]:
+  - @rizom/theme-default@0.2.0-alpha.242
+
 ## 0.2.0-alpha.248
 
 ### Patch Changes

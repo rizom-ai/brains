@@ -257,7 +257,7 @@ export function pamphletGeneration(
       return {
         success: true,
         id: slug,
-        content: result.content,
+        body: result.content,
         metadata: {
           title: input.title,
           slug,

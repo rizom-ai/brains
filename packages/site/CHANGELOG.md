@@ -1,5 +1,17 @@
 # @rizom/site
 
+## 0.2.0-alpha.264
+
+### Patch Changes
+
+- [#1839](https://github.com/rizom-ai/brains/pull/1839) [`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let sites specify exact HTTPS replacements for retired guest answer links. Point Rizom's audit, team and setup links at their published destinations and avoid repeated contributor names in saved answers.
+
+## 0.2.0-alpha.263
+
+### Patch Changes
+
+- [#1825](https://github.com/rizom-ai/brains/pull/1825) [`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow sites to map individual public records to named sections of a page. Rizom's Ask room can cite seven Foundation and Method sections at their actual anchors.
+
 ## 0.2.0-alpha.262
 
 ### Patch Changes

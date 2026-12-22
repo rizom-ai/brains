@@ -242,6 +242,7 @@ env:
     - DISCORD_APPLICATION_ID
     - ATPROTO_APP_PASSWORD
     - RESEND_API_KEY
+    - LINKEDIN_PUBLISHING_CLIENT_SECRET
     - BRAIN_ENCRYPTION_KEY
     - MAIL_TO
     - MAIL_API_KEY
@@ -299,28 +300,29 @@ The deploy CLI reads from `.env`, `.env.local`, and `process.env`.
 
 Recommended local values:
 
-| Variable                       | Purpose                                                                      |
-| ------------------------------ | ---------------------------------------------------------------------------- |
-| `OPENAI_API_KEY`               | runtime, for OpenAI models (the default chat, image and embedding models)    |
-| `ANTHROPIC_API_KEY`            | runtime, for Claude models                                                   |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | runtime, for Gemini models                                                   |
-| `GIT_SYNC_TOKEN`               | git-backed content sync                                                      |
-| `MCP_AUTH_TOKEN`               | local development only; a production brain refuses it                        |
-| `DISCORD_BOT_TOKEN`            | optional Discord bot, with `DISCORD_PUBLIC_KEY` and `DISCORD_APPLICATION_ID` |
-| `ATPROTO_APP_PASSWORD`         | optional AT Protocol publishing and discovery                                |
-| `RESEND_API_KEY`               | optional newsletter delivery through Resend                                  |
-| `BRAIN_ENCRYPTION_KEY`         | encrypts the secrets the brain stores; at least 32 characters, kept stable   |
-| `MAIL_TO`                      | address the first setup link is emailed to                                   |
-| `MAIL_API_KEY`                 | Resend API key for setup links, invitations, and email notifications         |
-| `MAIL_FROM`                    | verified Resend sender                                                       |
-| `KAMAL_REGISTRY_PASSWORD`      | GHCR pull token for the server                                               |
-| `HCLOUD_TOKEN`                 | Hetzner provisioning                                                         |
-| `HCLOUD_SSH_KEY_NAME`          | Hetzner SSH key registration name                                            |
-| `HCLOUD_SERVER_TYPE`           | Hetzner server type                                                          |
-| `HCLOUD_LOCATION`              | Hetzner location                                                             |
-| `KAMAL_SSH_PRIVATE_KEY_FILE`   | preferred local source for the deploy SSH key                                |
-| `CF_API_TOKEN`                 | Cloudflare DNS + cert bootstrap                                              |
-| `CF_ZONE_ID`                   | Cloudflare zone ID                                                           |
+| Variable                            | Purpose                                                                      |
+| ----------------------------------- | ---------------------------------------------------------------------------- |
+| `OPENAI_API_KEY`                    | runtime, for OpenAI models (the default chat, image and embedding models)    |
+| `ANTHROPIC_API_KEY`                 | runtime, for Claude models                                                   |
+| `GOOGLE_GENERATIVE_AI_API_KEY`      | runtime, for Gemini models                                                   |
+| `GIT_SYNC_TOKEN`                    | git-backed content sync                                                      |
+| `MCP_AUTH_TOKEN`                    | local development only; a production brain refuses it                        |
+| `DISCORD_BOT_TOKEN`                 | optional Discord bot, with `DISCORD_PUBLIC_KEY` and `DISCORD_APPLICATION_ID` |
+| `ATPROTO_APP_PASSWORD`              | optional AT Protocol publishing and discovery                                |
+| `RESEND_API_KEY`                    | optional newsletter delivery through Resend                                  |
+| `LINKEDIN_PUBLISHING_CLIENT_SECRET` | optional LinkedIn publishing connection                                      |
+| `BRAIN_ENCRYPTION_KEY`              | encrypts the secrets the brain stores; at least 32 characters, kept stable   |
+| `MAIL_TO`                           | address the first setup link is emailed to                                   |
+| `MAIL_API_KEY`                      | Resend API key for setup links, invitations, and email notifications         |
+| `MAIL_FROM`                         | verified Resend sender                                                       |
+| `KAMAL_REGISTRY_PASSWORD`           | GHCR pull token for the server                                               |
+| `HCLOUD_TOKEN`                      | Hetzner provisioning                                                         |
+| `HCLOUD_SSH_KEY_NAME`               | Hetzner SSH key registration name                                            |
+| `HCLOUD_SERVER_TYPE`                | Hetzner server type                                                          |
+| `HCLOUD_LOCATION`                   | Hetzner location                                                             |
+| `KAMAL_SSH_PRIVATE_KEY_FILE`        | preferred local source for the deploy SSH key                                |
+| `CF_API_TOKEN`                      | Cloudflare DNS + cert bootstrap                                              |
+| `CF_ZONE_ID`                        | Cloudflare zone ID                                                           |
 
 GitHub stores the pushed runtime/deploy values as normal secrets in the default GitHub Secrets mode, including `KAMAL_SSH_PRIVATE_KEY`, `CERTIFICATE_PEM`, and `PRIVATE_KEY_PEM`. In Bitwarden mode, GitHub should keep only `BWS_ACCESS_TOKEN`; Bitwarden stores the app/runtime/deploy secret values.
 

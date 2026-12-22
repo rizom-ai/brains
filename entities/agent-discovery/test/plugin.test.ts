@@ -50,6 +50,7 @@ import {
 import { createAgentContent } from "../src/lib/agent-content";
 import { createTestAgent } from "./fixtures/agent";
 import { z } from "@brains/utils/zod";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 /**
  * Call an agent tool the way MCP does: a tool execute message on the bus to
@@ -230,8 +231,8 @@ function createMockAgentCardFetch(
   const calls: string[] = [];
   return {
     calls,
-    fetch: async (url: string | URL | Request): Promise<Response> => {
-      const urlString = typeof url === "string" ? url : url.toString();
+    fetch: async (url, init): Promise<Response> => {
+      const urlString = requestedUrl(url, init).toString();
       calls.push(urlString);
       const hostname = new URL(urlString).hostname;
       const card = cards[hostname];
@@ -253,8 +254,8 @@ function createMockPdsFetch(input: {
   const calls: string[] = [];
   return {
     calls,
-    fetch: async (url: string | URL | Request): Promise<Response> => {
-      const urlString = typeof url === "string" ? url : url.toString();
+    fetch: async (url, init): Promise<Response> => {
+      const urlString = requestedUrl(url, init).toString();
       calls.push(urlString);
       if (urlString === `https://plc.directory/${input.repoDid}`) {
         return Response.json({
@@ -286,8 +287,8 @@ function createMockJwksFetch(jwksByDomain: Record<string, unknown>): {
   const calls: string[] = [];
   return {
     calls,
-    fetch: async (url: string | URL | Request): Promise<Response> => {
-      const urlString = typeof url === "string" ? url : url.toString();
+    fetch: async (url, init): Promise<Response> => {
+      const urlString = requestedUrl(url, init).toString();
       calls.push(urlString);
       const hostname = new URL(urlString).hostname;
       const jwks = jwksByDomain[hostname];
@@ -589,8 +590,8 @@ describe("AgentDiscoveryPlugin", () => {
       },
     });
     const calls: string[] = [];
-    const fetchMock: FetchLike = async (url: string | URL | Request) => {
-      calls.push(typeof url === "string" ? url : url.toString());
+    const fetchMock: FetchLike = async (url, init) => {
+      calls.push(requestedUrl(url, init).toString());
       return new Response("unavailable", { status: 503 });
     };
     const original = createTestAgent({
@@ -676,8 +677,8 @@ describe("AgentDiscoveryPlugin", () => {
       },
     });
     const calls: string[] = [];
-    const hostileFetch: FetchLike = async (url) => {
-      const value = url.toString();
+    const hostileFetch: FetchLike = async (url, init) => {
+      const value = requestedUrl(url, init).toString();
       calls.push(value);
       if (value.startsWith("https://plc.directory/")) {
         return Response.json({

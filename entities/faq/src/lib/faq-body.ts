@@ -4,7 +4,7 @@ import {
   parseSourceList,
   type FieldMapping,
 } from "@brains/content-formatters";
-import { recordFields } from "@brains/contracts";
+import { recordFields, type EntityContentForm } from "@brains/contracts";
 import { generateMarkdownWithFrontmatter } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
@@ -220,15 +220,18 @@ export function frontmatterSources(frontmatter: unknown): FaqSource[] {
 }
 
 /**
- * A FAQ as read: its fields from the stored document when it is read as
- * stored, from its metadata otherwise, and its body's answer, sources and
- * alternatives.
+ * A FAQ as read, in the form its caller holds it: an ordinary read is its
+ * body, its fields its metadata; one read as stored (`source: true`) is its
+ * document. Its fields, and its body's answer, sources and alternatives.
  */
-export function readFaq(record: {
-  readonly content: string;
-  readonly metadata?: Readonly<Record<string, unknown>> | undefined;
-}): FaqParts {
-  const { fields, body } = recordFields(record);
+export function readFaq(
+  record: {
+    readonly content: string;
+    readonly metadata?: Readonly<Record<string, unknown>> | undefined;
+  },
+  form: EntityContentForm,
+): FaqParts {
+  const { fields, body } = recordFields(record, form);
   return {
     frontmatter: faqFrontmatterSchema.parse(fields),
     ...bodyParts(body, frontmatterSources(fields)),

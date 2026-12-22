@@ -75,7 +75,8 @@ export function agentGeneration(
       const { content, metadata } = buildAgentFromCard(verified.card, {
         ...(input.status !== undefined ? { status: input.status } : {}),
       });
-      return { success: true, id: domain, content, metadata };
+      // The agent's document, built from the card: its header states its fields.
+      return { success: true, id: domain, document: content, metadata };
     },
   };
 }

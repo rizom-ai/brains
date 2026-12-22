@@ -16,7 +16,7 @@ import {
   chatMessagesResponseSchema,
   deleteChatSessionResponseSchema,
   guestInterfaceType,
-  getGuestSourceCards,
+  getGuestDisplayCards,
 } from "@brains/contracts/chat";
 import { askedBeforeSchema } from "@brains/contracts";
 import type {
@@ -634,7 +634,7 @@ export class GuestHttpHandlers {
           signal.throwIfAborted();
           // Only bounded source projections cross this boundary; never actions,
           // approvals, attachments or raw provenance from the runtime.
-          for (const card of getGuestSourceCards(response.cards)) {
+          for (const card of getGuestDisplayCards(response.cards)) {
             writer.write({ type: "data-sources", id: card.id, data: card });
           }
           // A FAQ answered in the model's place: the box says so by the answer.
@@ -696,7 +696,7 @@ export class GuestHttpHandlers {
           id: message.id,
           role: message.role,
           content: message.content,
-          cards: getGuestSourceCards(message.metadata["cards"]),
+          cards: getGuestDisplayCards(message.metadata["cards"]),
           ...(askedBefore.success ? { askedBefore: askedBefore.data } : {}),
         };
       }),

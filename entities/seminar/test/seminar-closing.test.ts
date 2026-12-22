@@ -100,7 +100,7 @@ describe("where they meet", () => {
     const [seminar] = stored;
     if (!seminar) throw new Error("no seminar written");
 
-    expect(readSeminar(seminar).closing).toEqual({
+    expect(readSeminar(seminar, "body").closing).toEqual({
       text: CLOSING.text,
       sources: [
         {
@@ -141,7 +141,7 @@ describe("where they meet", () => {
     const [seminar] = stored;
     if (!seminar) throw new Error("no seminar written");
 
-    const read = readSeminar(seminar);
+    const read = readSeminar(seminar, "body");
     expect(read.closing).toBeUndefined();
     expect(read.turns.at(-1)?.round).toBe("rejoinder");
   });
@@ -153,7 +153,7 @@ describe("where they meet", () => {
     const [seminar] = stored;
     if (!seminar) throw new Error("no seminar written");
 
-    expect(readSeminar(seminar).closing).toBeUndefined();
+    expect(readSeminar(seminar, "body").closing).toBeUndefined();
     expect(warned).toEqual([
       ["The chair could not write the closing", "model unavailable"],
     ]);
@@ -166,7 +166,7 @@ describe("where they meet", () => {
     if (!seminar) throw new Error("no seminar written");
 
     expect(closings).toEqual([]);
-    expect(readSeminar(seminar).closing).toBeUndefined();
+    expect(readSeminar(seminar, "body").closing).toBeUndefined();
   });
 
   it("reads back the bytes it wrote, closing and all", async () => {

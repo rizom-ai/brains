@@ -2,7 +2,7 @@
  * HTTP utility functions
  */
 
-import type { FetchLike } from "./fetch-like";
+import type { GuardedFetch } from "./safe-public-fetch";
 
 /**
  * Check if string is an HTTP(S) URL
@@ -21,7 +21,7 @@ export function isHttpUrl(str: string): boolean {
 export async function fetchAsBase64DataUrl(
   url: string,
   expectedContentType?: string,
-  fetchFn: FetchLike = fetch,
+  fetchFn: GuardedFetch = fetch,
 ): Promise<string> {
   const response = await fetchFn(url);
   if (!response.ok) {

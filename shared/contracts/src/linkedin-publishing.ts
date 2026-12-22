@@ -8,6 +8,7 @@ type LinkedInPublishingTokenResponseSchema = z.ZodDiscriminatedUnion<
     z.ZodObject<{
       status: z.ZodLiteral<"connected">;
       accessToken: z.ZodString;
+      organizationId: z.ZodOptional<z.ZodString>;
     }>,
     z.ZodObject<{ status: z.ZodLiteral<"not-connected"> }>,
     z.ZodObject<{ status: z.ZodLiteral<"expired"> }>,
@@ -31,6 +32,8 @@ export const linkedInPublishingTokenContract: BusContract<
     z.object({
       status: z.literal("connected"),
       accessToken: z.string().min(1),
+      /** The organization posts go out as; without it, the member. */
+      organizationId: z.string().min(1).optional(),
     }),
     z.object({ status: z.literal("not-connected") }),
     z.object({ status: z.literal("expired") }),

@@ -1,8 +1,8 @@
 import type { AtprotoPdsClientLike } from "@brains/atproto-contracts";
-import type { FetchLike } from "@brains/utils/fetch-like";
 import {
   assertSafePublicHttpsUrl,
   type ResolveHostname,
+  type GuardedFetch,
 } from "@brains/utils/safe-public-fetch";
 import { z } from "@brains/utils/zod";
 import { listAllRecords, type ListedRecord } from "./list-records";
@@ -43,7 +43,7 @@ export interface PublicRepoReaderOptions {
    * What every request goes through. Each address read is someone else's, so
    * a brain passes a safe public fetch (`createSafePublicFetch`).
    */
-  fetch: FetchLike;
+  fetch: GuardedFetch;
   /** The service asked which repo a handle names. */
   handleResolverEndpoint: string;
   /** How a hostname's addresses are found, for the public-address check. */

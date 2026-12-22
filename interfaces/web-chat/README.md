@@ -8,6 +8,16 @@ served it redirect with `303` to Studio's `/chat`, which owns authentication;
 without Studio they return `404`. Guest-origin Ask remains a guest surface even
 for signed-in owners.
 
+## Check Chat after deployment
+
+Use the current web process only, from its start. From the repository root, pass the fixed outcome markers, not private logs or cookies:
+
+```sh
+docker logs "$WEB_CONTAINER" 2>&1 | grep -Eo 'studio-chat-read (sessions|history|draft|canvas) (ok|partial|failed)' | bun scripts/verify-chat-deployment.ts https://brain.example
+```
+
+The check verifies the public login redirect and rejection of anonymous session and continuity requests. It also checks the latest outcome for each signed-in read: listing sessions, reading conversation history, reading a draft and restoring canvas state. The server logs the first outcome and changes only, without identifiers, titles, text or exception details. A partial list or server failure fails the check (exit 1). Missing evidence, including a quiet deployment or disabled info logs, means **not observed** (exit 2), never success. Exit 0 requires all four successful reads and the public access checks. The reads can come from different sessions. This is not a check of writes or assistant execution.
+
 ## Public boundary
 
 `@rizom/brain/chat` owns the supported browser-safe domain schemas, paths, and

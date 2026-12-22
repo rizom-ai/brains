@@ -9,6 +9,6 @@ packages:
 bundles: [automation]
 docs: [docs/feature-overview]
 maturity: Pilot
-note: Only onboarding ships as a built-in guide. Other procedures are authored per brain.
-checkedAt: 0.2.0-alpha.1142
+note: Inbox, opportunity and board reviews are included with their respective capabilities. Onboarding is opt-in.
+checkedAt: 0.2.0-alpha.1155
 ---

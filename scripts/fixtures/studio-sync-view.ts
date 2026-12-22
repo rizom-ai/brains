@@ -49,6 +49,7 @@ export async function createSyncViewFixture(
         git: {
           branch: "main",
           remoteLabel: "example.com/rover/brain-data",
+          connected: true,
           lastCommit: "abcdef123456",
           hasChanges: true,
           ahead: 1,

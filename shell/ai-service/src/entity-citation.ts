@@ -1,5 +1,6 @@
 import type { SourceCitation } from "@brains/contracts";
 import { httpUrlSchema } from "@brains/utils/http-url";
+import { rewriteMarkdownLinks } from "@brains/utils/markdown";
 import { z } from "@brains/utils/zod";
 
 /** Where the site shows an entity, read from its display config. */
@@ -8,8 +9,14 @@ export interface EntityLinks {
   isCitable: (entityType: string) => boolean;
   /** The site path of an entity of this type. */
   urlFor: (entityType: string, slug: string) => string;
+  /** An explicit allowlist for records published as sections, not detail pages. */
+  citationPages?: (
+    entityType: string,
+  ) => Record<string, { title: string; path: string }> | undefined;
   /** The domain the site is published at; without it, sources carry no address. */
   siteBaseUrl: string | undefined;
+  /** Exact retired links, never a source of attribution. */
+  guestLinkReplacements?: Record<string, string> | undefined;
 }
 
 /** What a citation needs of an entity. */
@@ -36,6 +43,25 @@ function siteBase(links: EntityLinks): string | undefined {
   return domain ? `https://${domain}` : undefined;
 }
 
+/** Only a site can retire addresses. A path belongs to this site, never a peer. */
+export function correctGuestLinks(
+  answer: string,
+  links: EntityLinks | undefined,
+): string {
+  const replacements = links?.guestLinkReplacements;
+  if (
+    !links ||
+    !replacements ||
+    !(answer.includes("[") || answer.includes("<"))
+  )
+    return answer;
+  const base = siteBase(links);
+  return rewriteMarkdownLinks(answer, (url) => {
+    const key = base && /^\/[^/]/.test(url) ? base + url : url;
+    return Object.hasOwn(replacements, key) ? replacements[key] : undefined;
+  });
+}
+
 /** The address of an entity's page, when the site cites its type. */
 function pageUrl(
   entity: CitableEntity,
@@ -43,17 +69,36 @@ function pageUrl(
 ): string | undefined {
   if (!links?.isCitable(entity.entityType)) return undefined;
   const base = siteBase(links);
-  if (!base) return undefined;
-  const slug = metadataString(entity.metadata, "slug") ?? entity.id;
-  const path = links.urlFor(entity.entityType, slug);
-  return URL.canParse(path, base) ? new URL(path, base).href : undefined;
+  if (!base || !URL.canParse(base)) return undefined;
+  const pages = links.citationPages?.(entity.entityType);
+  let path: string | undefined;
+  if (pages) {
+    // A section has no independent lifecycle. Only an explicitly listed
+    // public record may stand in for a published detail page.
+    if (
+      !Object.hasOwn(pages, entity.id) ||
+      !publishedEntity.safeParse(entity).success
+    )
+      return undefined;
+    path = pages[entity.id]?.path;
+  } else {
+    const slug = metadataString(entity.metadata, "slug") ?? entity.id;
+    path = links.urlFor(entity.entityType, slug);
+  }
+  if (!path || !URL.canParse(path, base)) return undefined;
+  const page = new URL(path, base);
+  return page.origin === new URL(base).origin &&
+    !page.username &&
+    !page.password
+    ? page.href
+    : undefined;
 }
 
 const publishedEntity = z.object({
   id: z.string().min(1),
   entityType: z.string().min(1),
   visibility: z.literal("public"),
-  metadata: z.looseObject({ status: z.literal("published") }),
+  metadata: z.looseObject({ status: z.literal("published").optional() }),
 });
 
 /** Give the model the same address as the source card, not a guessed slug.
@@ -63,17 +108,12 @@ export function publishedSourceUrl(
   links: EntityLinks,
 ): string | undefined {
   const parsed = publishedEntity.safeParse(value);
-  const base = siteBase(links);
-  if (!parsed.success || !base || !URL.canParse(base)) return undefined;
+  if (!parsed.success) return undefined;
   const entity = parsed.data;
+  if (links.citationPages?.(entity.entityType)) return pageUrl(entity, links);
+  if (!entity.metadata.status) return undefined;
   const url = pageUrl(entity, links);
-  if (!url || (recordedUrl(entity) ?? url) !== url) return undefined;
-  const page = new URL(url);
-  return page.origin === new URL(base).origin &&
-    !page.username &&
-    !page.password
-    ? url
-    : undefined;
+  return (recordedUrl(entity) ?? url) === url ? url : undefined;
 }
 
 /** The web page an entity records for itself. A value that is not an
@@ -101,14 +141,19 @@ export function entityTitle(entity: CitableEntity): string {
 /**
  * An entity as a source: named as its page names it, as a section by its
  * siglum, and linked to that page when the site cites its type. An address
- * the entity records itself wins.
+ * the entity records itself wins only for ordinary detail pages.
  */
 export function entitySourceCitation(
   entity: CitableEntity,
   links: EntityLinks | undefined,
 ): SourceCitation {
-  const title = entityTitle(entity);
-  const url = recordedUrl(entity) ?? pageUrl(entity, links);
+  const pages = links?.citationPages?.(entity.entityType);
+  const page =
+    pages && Object.hasOwn(pages, entity.id) ? pages[entity.id] : undefined;
+  const title = page?.title ?? entityTitle(entity);
+  const url = pages
+    ? pageUrl(entity, links)
+    : (recordedUrl(entity) ?? pageUrl(entity, links));
   return {
     id: `${entity.entityType}:${entity.id}`,
     title,

@@ -5,14 +5,17 @@ import {
   type ChatCanvas,
   type ChatCanvasRequest,
   type ChatCanvasState,
+  type ChatContinuityRequest,
   chatContinuitySchema,
   chatContinuityRequestSchema,
 } from "@brains/contracts/chat";
-import type {
-  ClassRuntimeState,
-  ClassRuntimeStateStore,
+import {
+  requireSameOriginJson,
+  type ClassRuntimeState,
+  type ClassRuntimeStateStore,
 } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
+import { observeChatRead, type ReportChatRead } from "./chat-read-checks";
 import { sha256Hex } from "@brains/utils/hash";
 
 const stateSchema = chatContinuitySchema
@@ -49,6 +52,7 @@ export async function clearSessionCanvases(
 }
 
 interface CanvasAccess {
+  reportRead?: ReportChatRead;
   conversation: (session: string) => Promise<boolean>;
   entry: (ref: Pick<ChatCanvas, "entityType" | "id">) => Promise<boolean>;
 }
@@ -101,19 +105,46 @@ export async function syncChatState(
   userId: string,
   access: CanvasAccess,
 ): Promise<Response> {
-  const origin = request.headers.get("origin");
-  if (
-    (origin && origin !== new URL(request.url).origin) ||
+  // HTTPS terminates at the proxy. Use the same public origin as the route
+  // guard, not the internal HTTP hop, including for clients without cookies.
+  if (request.headers.has("origin") || request.headers.has("cookie")) {
+    const denied = requireSameOriginJson(request);
+    if (denied) return denied;
+  } else if (
     !request.headers.get("content-type")?.startsWith("application/json")
-  )
+  ) {
     return new Response("Forbidden", { status: 403 });
+  }
   const body: unknown = await request.json().catch(() => null);
   const canvas = chatCanvasRequestSchema.safeParse(body);
-  if (canvas.success) return syncCanvas(canvas.data, runtime, userId, access);
+  if (canvas.success) {
+    const run = (): Promise<Response> =>
+      syncCanvas(canvas.data, runtime, userId, access);
+    return canvas.data.canvas === null
+      ? observeChatRead("canvas", run, access.reportRead)
+      : run();
+  }
   const parsed = chatContinuityRequestSchema.safeParse(body);
   if (!parsed.success)
     return new Response("Invalid sync request", { status: 400 });
-  const { expectedUserId, session, pin, read, draft, bookmark } = parsed.data;
+  const input = parsed.data;
+  const run = (): Promise<Response> =>
+    syncPersonalState(input, runtime, userId);
+  return input.session !== undefined &&
+    !input.draft &&
+    !input.pin &&
+    !input.bookmark &&
+    !input.read
+    ? observeChatRead("draft", run, access.reportRead)
+    : run();
+}
+
+async function syncPersonalState(
+  input: ChatContinuityRequest,
+  runtime: ClassRuntimeState,
+  userId: string,
+): Promise<Response> {
+  const { expectedUserId, session, pin, read, draft, bookmark } = input;
   // An old Studio tab can outlive a sign-out and a different user's sign-in.
   // The authenticated principal alone determines the storage key.
   if (expectedUserId !== userId)

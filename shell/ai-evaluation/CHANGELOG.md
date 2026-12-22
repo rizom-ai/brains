@@ -1,5 +1,222 @@
 # @brains/ai-evaluation
 
+## 0.2.0-alpha.1158
+
+### Patch Changes
+
+- Updated dependencies [[`cd0f4b8`](https://github.com/rizom-ai/brains/commit/cd0f4b89a6353f67e75a15d5ae52a9f4bc7e96a5)]:
+  - @brains/contracts@0.2.0-alpha.1158
+  - @brains/content-formatters@0.2.0-alpha.1158
+  - @brains/ai-service@0.2.0-alpha.1158
+  - @brains/app@0.2.0-alpha.1158
+  - @brains/mcp-service@0.2.0-alpha.1158
+  - @brains/plugins@0.2.0-alpha.1158
+  - @brains/templates@0.2.0-alpha.1158
+  - @brains/utils@0.2.0-alpha.1158
+
+## 0.2.0-alpha.1157
+
+### Patch Changes
+
+- Updated dependencies [[`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8)]:
+  - @brains/ai-service@0.2.0-alpha.1157
+  - @brains/app@0.2.0-alpha.1157
+  - @brains/utils@0.2.0-alpha.1157
+  - @brains/plugins@0.2.0-alpha.1157
+  - @brains/content-formatters@0.2.0-alpha.1157
+  - @brains/contracts@0.2.0-alpha.1157
+  - @brains/mcp-service@0.2.0-alpha.1157
+  - @brains/templates@0.2.0-alpha.1157
+
+## 0.2.0-alpha.1156
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1156
+  - @brains/contracts@0.2.0-alpha.1156
+  - @brains/utils@0.2.0-alpha.1156
+  - @brains/ai-service@0.2.0-alpha.1156
+  - @brains/app@0.2.0-alpha.1156
+  - @brains/mcp-service@0.2.0-alpha.1156
+  - @brains/plugins@0.2.0-alpha.1156
+  - @brains/templates@0.2.0-alpha.1156
+
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- Updated dependencies [[`df9e349`](https://github.com/rizom-ai/brains/commit/df9e349f3cb9951c72f1e43c932d72c1ed696bb3), [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b)]:
+  - @brains/contracts@0.2.0-alpha.1155
+  - @brains/content-formatters@0.2.0-alpha.1155
+  - @brains/ai-service@0.2.0-alpha.1155
+  - @brains/app@0.2.0-alpha.1155
+  - @brains/mcp-service@0.2.0-alpha.1155
+  - @brains/plugins@0.2.0-alpha.1155
+  - @brains/templates@0.2.0-alpha.1155
+  - @brains/utils@0.2.0-alpha.1155
+
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- Updated dependencies [[`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c)]:
+  - @brains/contracts@0.2.0-alpha.1154
+  - @brains/content-formatters@0.2.0-alpha.1154
+  - @brains/ai-service@0.2.0-alpha.1154
+  - @brains/app@0.2.0-alpha.1154
+  - @brains/mcp-service@0.2.0-alpha.1154
+  - @brains/plugins@0.2.0-alpha.1154
+  - @brains/templates@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/content-formatters@0.2.0-alpha.1153
+  - @brains/ai-service@0.2.0-alpha.1153
+  - @brains/app@0.2.0-alpha.1153
+  - @brains/mcp-service@0.2.0-alpha.1153
+  - @brains/plugins@0.2.0-alpha.1153
+  - @brains/templates@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @brains/ai-service@0.2.0-alpha.1152
+  - @brains/contracts@0.2.0-alpha.1152
+  - @brains/plugins@0.2.0-alpha.1152
+  - @brains/content-formatters@0.2.0-alpha.1152
+  - @brains/app@0.2.0-alpha.1152
+  - @brains/mcp-service@0.2.0-alpha.1152
+  - @brains/templates@0.2.0-alpha.1152
+  - @brains/utils@0.2.0-alpha.1152
+
+## 0.2.0-alpha.1151
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1151
+  - @brains/contracts@0.2.0-alpha.1151
+  - @brains/utils@0.2.0-alpha.1151
+  - @brains/ai-service@0.2.0-alpha.1151
+  - @brains/app@0.2.0-alpha.1151
+  - @brains/mcp-service@0.2.0-alpha.1151
+  - @brains/plugins@0.2.0-alpha.1151
+  - @brains/templates@0.2.0-alpha.1151
+
+## 0.2.0-alpha.1150
+
+### Patch Changes
+
+- Updated dependencies [[`96b2c38`](https://github.com/rizom-ai/brains/commit/96b2c38a9a207faa5116098a7cbd93fcc608dfcb)]:
+  - @brains/plugins@0.2.0-alpha.1150
+  - @brains/app@0.2.0-alpha.1150
+  - @brains/content-formatters@0.2.0-alpha.1150
+  - @brains/contracts@0.2.0-alpha.1150
+  - @brains/utils@0.2.0-alpha.1150
+  - @brains/ai-service@0.2.0-alpha.1150
+  - @brains/mcp-service@0.2.0-alpha.1150
+  - @brains/templates@0.2.0-alpha.1150
+
+## 0.2.0-alpha.1149
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1149
+  - @brains/contracts@0.2.0-alpha.1149
+  - @brains/utils@0.2.0-alpha.1149
+  - @brains/ai-service@0.2.0-alpha.1149
+  - @brains/app@0.2.0-alpha.1149
+  - @brains/mcp-service@0.2.0-alpha.1149
+  - @brains/plugins@0.2.0-alpha.1149
+  - @brains/templates@0.2.0-alpha.1149
+
+## 0.2.0-alpha.1148
+
+### Patch Changes
+
+- [#1816](https://github.com/rizom-ai/brains/pull/1816) [`979c660`](https://github.com/rizom-ai/brains/commit/979c66062670b581cc20c549046a3f5a6351f0ec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every fetch to an address someone else named now connects to the address that was checked. This covers Agent Cards, peer directories, standing JWKS, atproto discovery and did:web, PLC and PDS refresh, Bluesky web fetches, references, stock-photo images, HTTP-signature key fetches, chat attachments, brain sign-in, and OAuth client metadata documents. Each hop, redirects included, looks its host up once and refuses it unless every address is public. It then connects to the first of those addresses, keeping the name in the Host header and as the TLS server name, so the certificate is still verified against the name. Before, the check and the connection looked the name up separately, so a host whose DNS answer changed between the two could reach a private address.
+
+  Brain sign-in and client metadata documents now use the shared address check. They also refuse the special-purpose ranges it refuses, such as 6to4, Teredo and documentation addresses. A sign-in to a brain whose name cannot be looked up now ends as unreachable instead of failing with an unexplained error.
+
+  A guarded fetch now takes only a URL string or URL. Before, it sent only the URL and `init` of a `Request` it was given, silently dropping the request's method, headers, body and signal. Passing a `Request` is now a type error, and an untyped caller that passes one gets a `TypeError` before anything is sent.
+
+- Updated dependencies [[`979c660`](https://github.com/rizom-ai/brains/commit/979c66062670b581cc20c549046a3f5a6351f0ec)]:
+  - @brains/utils@0.2.0-alpha.1148
+  - @brains/content-formatters@0.2.0-alpha.1148
+  - @brains/contracts@0.2.0-alpha.1148
+  - @brains/ai-service@0.2.0-alpha.1148
+  - @brains/app@0.2.0-alpha.1148
+  - @brains/mcp-service@0.2.0-alpha.1148
+  - @brains/plugins@0.2.0-alpha.1148
+  - @brains/templates@0.2.0-alpha.1148
+
+## 0.2.0-alpha.1147
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1147
+  - @brains/contracts@0.2.0-alpha.1147
+  - @brains/utils@0.2.0-alpha.1147
+  - @brains/ai-service@0.2.0-alpha.1147
+  - @brains/app@0.2.0-alpha.1147
+  - @brains/mcp-service@0.2.0-alpha.1147
+  - @brains/plugins@0.2.0-alpha.1147
+  - @brains/templates@0.2.0-alpha.1147
+
+## 0.2.0-alpha.1146
+
+### Patch Changes
+
+- [#1815](https://github.com/rizom-ai/brains/pull/1815) [`064180b`](https://github.com/rizom-ai/brains/commit/064180b2b55ce1e43399b332ae72113368d71f14) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A message to another brain, and a one-shot request such as asking a peer for a shared entry or its trusted skills, now goes only to an address checked public as it is sent. The peer's host is looked up once for the request, every address it names is checked, and the connection is made to that address, with the host's name kept for the Host header and for the TLS certificate check. A peer whose name answered a public address while its Agent Card was checked and a private one when the message was sent is refused with "resolved to a non-public address" instead of being reached, and the refusal is not retried. Eval peers are answered at the address their names resolve to.
+- Updated dependencies [[`064180b`](https://github.com/rizom-ai/brains/commit/064180b2b55ce1e43399b332ae72113368d71f14), [`1bf335e`](https://github.com/rizom-ai/brains/commit/1bf335ed94d2b253519abe30e638ad5eb28bc3e0), [`0f772c4`](https://github.com/rizom-ai/brains/commit/0f772c491ac70de66b59cd56c252f24182226b94)]:
+  - @brains/utils@0.2.0-alpha.1146
+  - @brains/plugins@0.2.0-alpha.1146
+  - @brains/content-formatters@0.2.0-alpha.1146
+  - @brains/contracts@0.2.0-alpha.1146
+  - @brains/ai-service@0.2.0-alpha.1146
+  - @brains/app@0.2.0-alpha.1146
+  - @brains/mcp-service@0.2.0-alpha.1146
+  - @brains/templates@0.2.0-alpha.1146
+
+## 0.2.0-alpha.1145
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1145
+  - @brains/contracts@0.2.0-alpha.1145
+  - @brains/utils@0.2.0-alpha.1145
+  - @brains/ai-service@0.2.0-alpha.1145
+  - @brains/app@0.2.0-alpha.1145
+  - @brains/mcp-service@0.2.0-alpha.1145
+  - @brains/plugins@0.2.0-alpha.1145
+  - @brains/templates@0.2.0-alpha.1145
+
+## 0.2.0-alpha.1144
+
+### Patch Changes
+
+- Updated dependencies [[`e08f5a2`](https://github.com/rizom-ai/brains/commit/e08f5a23ca1aa388abe0d5caa09ccb215ba2d848)]:
+  - @brains/plugins@0.2.0-alpha.1144
+  - @brains/ai-service@0.2.0-alpha.1144
+  - @brains/app@0.2.0-alpha.1144
+  - @brains/content-formatters@0.2.0-alpha.1144
+  - @brains/contracts@0.2.0-alpha.1144
+  - @brains/utils@0.2.0-alpha.1144
+  - @brains/mcp-service@0.2.0-alpha.1144
+  - @brains/templates@0.2.0-alpha.1144
+
 ## 0.2.0-alpha.1143
 
 ### Patch Changes

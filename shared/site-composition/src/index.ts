@@ -94,7 +94,12 @@ export type {
 export { derivePreviewDomain, type PreviewDomainOptions } from "./domain";
 export { EntityUrlGenerator, entityPageUrl } from "./entity-url-generator";
 export type { EntityDisplayMap } from "./entity-url-generator";
-export { extendSite, sitePackageSchema, themeCssSchema } from "./package";
+export {
+  extendSite,
+  guestLinkReplacementsSchema,
+  sitePackageSchema,
+  themeCssSchema,
+} from "./package";
 export { PageLanguageContext } from "./page-language";
 export type { SitePackage, SitePackageOverrides } from "./package";
 export { feedItemSchema, renderRssFeed } from "./feed";

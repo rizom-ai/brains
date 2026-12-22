@@ -110,6 +110,17 @@ function dashboardAppInfo(): DashboardRenderInput["appInfo"] {
     ],
     interactions: [
       {
+        id: "site",
+        label: "Public site",
+        description: "Visit the published public site for this brain.",
+        href: "https://rover.example",
+        kind: "human",
+        pluginId: "webserver",
+        priority: 10,
+        visibility: "public",
+        status: "available",
+      },
+      {
         // Web Chat's public Ask door, as it registers it while guest chat is on.
         id: "public-ask",
         label: "Ask",

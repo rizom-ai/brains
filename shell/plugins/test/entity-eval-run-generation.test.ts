@@ -50,7 +50,7 @@ const memo = defineEntity({
         return {
           success: true,
           id: "nested",
-          content: refused,
+          body: refused,
           metadata: { title: "Nested" },
         };
       }
@@ -61,7 +61,7 @@ const memo = defineEntity({
       return {
         success: true,
         id: "memo-1",
-        content: input.prompt,
+        body: input.prompt,
         metadata: { title: "Memo One" },
         resultExtras: { slug: "memo-one" },
       };

@@ -1,4 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
+import { detachIdentitiesFromLinks } from "./linked-brains";
 import { AuthRuntimeDatabase } from "./runtime-db";
 import {
   authIdentities,
@@ -13,6 +14,7 @@ import {
 export interface AuthPasskeyResetResult {
   passkeys: number;
   passkeyClaims: number;
+  linkedBrains: number;
   challenges: number;
   sessions: number;
   authorizationCodes: number;
@@ -35,6 +37,22 @@ export async function resetAuthPasskeysStorage(
         .delete(authIdentities)
         .where(eq(authIdentities.type, "passkey"))
         .returning({ id: authIdentities.id });
+      // A linked brain signs people in as a passkey does, and while one is
+      // left the brain counts as set up and offers no new setup link.
+      const linkedBrains = await tx
+        .update(authIdentities)
+        .set({ revokedAt: Date.now() })
+        .where(
+          and(
+            eq(authIdentities.type, "oauth"),
+            isNull(authIdentities.revokedAt),
+          ),
+        )
+        .returning({ id: authIdentities.id });
+      await detachIdentitiesFromLinks(
+        tx,
+        linkedBrains.map(({ id }) => id),
+      );
       const challenges = await tx
         .delete(webauthnChallenges)
         .returning({ challengeHash: webauthnChallenges.challengeHash });
@@ -57,6 +75,7 @@ export async function resetAuthPasskeysStorage(
       return {
         passkeys: passkeys.length,
         passkeyClaims: passkeyClaims.length,
+        linkedBrains: linkedBrains.length,
         challenges: challenges.length,
         sessions: sessions.length,
         authorizationCodes: authorizationCodes.length,

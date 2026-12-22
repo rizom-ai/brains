@@ -1,249 +1,23 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { z } from "@brains/utils/zod";
-import { AuthService } from "../src";
-import { ClientMetadataDocumentResolver } from "../src/client-metadata-document";
+import {
+  A,
+  account,
+  B,
+  Browser,
+  closeBrains,
+  linkA,
+  makeBrain,
+  Network,
+  PUBLIC_ADDRESS,
+  roundTrip,
+  startAnswerSchema,
+  twoBrains,
+  type Brains,
+} from "./fixtures/two-brains";
 
-const A = "https://a.example";
-const B = "https://b.example";
-const PUBLIC_ADDRESS = "93.184.216.34";
-
-const tempDirs: string[] = [];
-const services: AuthService[] = [];
-
-afterEach(async () => {
-  await Promise.all(services.splice(0).map((service) => service.close()));
-  await Promise.all(
-    tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
-  );
-});
-
-/** Rewrites one of A's answers on its way to B, to stand in for a bad A. */
-type Intercept = (
-  request: Request,
-  answer: () => Promise<Response>,
-) => Promise<Response>;
-
-/** The network between brains: every request B or A sends to another brain. */
-class Network {
-  readonly fetched: string[] = [];
-  readonly brains = new Map<string, AuthService>();
-  intercept: Intercept | undefined;
-
-  readonly fetch = async (
-    input: string | URL | Request,
-    init?: RequestInit,
-  ): Promise<Response> => {
-    const request = new Request(input, init);
-    this.fetched.push(request.url);
-    const brain = this.brains.get(new URL(request.url).host);
-    if (!brain) return new Response("Unknown host", { status: 502 });
-    const answer = (): Promise<Response> =>
-      brain.handleRequest(request.clone());
-    return this.intercept ? this.intercept(request, answer) : answer();
-  };
-
-  readonly resolveAddresses = async (
-    hostname: string,
-  ): Promise<{ address: string; family: number }[]> => [
-    {
-      address: hostname === "internal.example" ? "10.0.0.5" : PUBLIC_ADDRESS,
-      family: 4,
-    },
-  ];
-}
-
-async function makeBrain(
-  issuer: string,
-  network: Network,
-): Promise<AuthService> {
-  const dir = await mkdtemp(join(tmpdir(), "brains-auth-brain-sign-in-"));
-  tempDirs.push(dir);
-  const service = new AuthService({
-    storageDir: dir,
-    issuer,
-    clientMetadataDocumentResolver: new ClientMetadataDocumentResolver({
-      fetch: network.fetch,
-      resolveAddresses: network.resolveAddresses,
-    }),
-    brainSignInNetwork: {
-      fetch: network.fetch,
-      resolveAddresses: network.resolveAddresses,
-    },
-  });
-  services.push(service);
-  network.brains.set(new URL(issuer).host, service);
-  return service;
-}
-
-/** A browser: the person's cookies, per brain, across redirects. */
-class Browser {
-  private readonly cookies = new Map<string, Map<string, string>>();
-  private readonly network: Network;
-
-  constructor(network: Network) {
-    this.network = network;
-  }
-
-  setCookie(origin: string, header: string): void {
-    const [pair = ""] = header.split(";");
-    const index = pair.indexOf("=");
-    const name = pair.slice(0, index).trim();
-    const value = pair.slice(index + 1).trim();
-    const host = new URL(origin).host;
-    const jar = this.cookies.get(host) ?? new Map<string, string>();
-    if (value === "" || /max-age=0\b/i.test(header)) jar.delete(name);
-    else jar.set(name, value);
-    this.cookies.set(host, jar);
-  }
-
-  async request(url: string, init: RequestInit = {}): Promise<Response> {
-    const host = new URL(url).host;
-    const brain = this.network.brains.get(host);
-    if (!brain) throw new Error(`No brain at ${host}`);
-    const headers = new Headers(init.headers);
-    const jar = this.cookies.get(host);
-    if (jar && jar.size > 0) {
-      headers.set(
-        "cookie",
-        [...jar].map(([name, value]) => `${name}=${value}`).join("; "),
-      );
-    }
-    const response = await brain.handleRequest(
-      new Request(url, { ...init, headers }),
-    );
-    for (const header of response.headers.getSetCookie()) {
-      this.setCookie(url, header);
-    }
-    return response;
-  }
-}
-
-const startAnswerSchema = z.object({ location: z.url() });
-
-/**
- * The round trip from B to A and back, as a browser makes it: B's start,
- * A's authorize page and its approval unless A remembers one, B's callback.
- */
-async function roundTrip(
-  browser: Browser,
-  input: { mode: "link" | "sign-in"; domain: string; returnTo?: string },
-): Promise<{
-  start: Response;
-  location?: string;
-  callback?: Response;
-  askedOnA: boolean;
-}> {
-  const start = await browser.request(`${B}/auth/brain-sign-in/start`, {
-    method: "POST",
-    headers: { origin: B, "content-type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  if (start.status !== 200) return { start, askedOnA: false };
-  const { location } = startAnswerSchema.parse(await start.clone().json());
-
-  const authorize = await browser.request(location);
-  let callbackUrl: string;
-  let askedOnA = false;
-  if (authorize.status === 302) {
-    callbackUrl = authorize.headers.get("location") ?? "";
-  } else {
-    expect(authorize.status).toBe(200);
-    askedOnA = true;
-    const page = await authorize.text();
-    const form = new URLSearchParams(
-      [...page.matchAll(/name="([^"]+)" value="([^"]*)"/g)].map(
-        ([, name = "", value = ""]) => [
-          name,
-          value.replaceAll("&amp;", "&").replaceAll("&quot;", '"'),
-        ],
-      ),
-    );
-    const approval = await browser.request(`${A}/authorize`, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: form.toString(),
-    });
-    expect(approval.status).toBe(302);
-    callbackUrl = approval.headers.get("location") ?? "";
-  }
-  expect(callbackUrl.startsWith(`${B}/auth/brain-sign-in/callback`)).toBe(true);
-  const callback = await browser.request(callbackUrl);
-  return { start, location, callback, askedOnA };
-}
-
-interface Brains {
-  network: Network;
-  a: AuthService;
-  b: AuthService;
-  /** The person on A, and the same person on B. */
-  personOnA: string;
-  personOnB: string;
-  /** Their browser, signed in to A and to B. */
-  browser: Browser;
-}
-
-async function twoBrains(): Promise<Brains> {
-  const network = new Network();
-  const a = await makeBrain(A, network);
-  const b = await makeBrain(B, network);
-  const onA = await a.createAuthSession();
-  const onB = await b.createAuthSession();
-  const browser = new Browser(network);
-  browser.setCookie(A, onA.cookie);
-  browser.setCookie(B, onB.cookie);
-  return {
-    network,
-    a,
-    b,
-    personOnA: onA.subject,
-    personOnB: onB.subject,
-    browser,
-  };
-}
-
-/** Links A to the person's B account through the Account page's round trip. */
-async function linkA(brains: Brains): Promise<Response | undefined> {
-  const { callback } = await roundTrip(brains.browser, {
-    mode: "link",
-    domain: "a.example",
-    returnTo: "/studio",
-  });
-  return callback;
-}
-
-const accountSchema = z.object({
-  account: z.looseObject({
-    displayName: z.string(),
-    linkedBrains: z.array(
-      z.object({
-        issuer: z.string(),
-        host: z.string(),
-        label: z.string(),
-        linkedAt: z.number(),
-      }),
-    ),
-    signInApprovals: z.array(
-      z.object({
-        clientId: z.string(),
-        host: z.string(),
-        approvedAt: z.number(),
-      }),
-    ),
-  }),
-});
-
-async function account(
-  browser: Browser,
-  origin: string,
-): Promise<z.output<typeof accountSchema>["account"]> {
-  const response = await browser.request(`${origin}/auth/account`);
-  expect(response.status).toBe(200);
-  return accountSchema.parse(await response.json()).account;
-}
+afterEach(closeBrains);
 
 describe("linking a brain", () => {
   it("records the person's account on A as a verified oauth claim", async () => {
@@ -324,6 +98,22 @@ describe("linking a brain", () => {
     expect(refresh.status).toBe(400);
   });
 
+  it("sends every request to the address its host was checked at, never a later answer", async () => {
+    const brains = await twoBrains();
+    // DNS rebinding: each name answers public to the check, private to a
+    // lookup made again to connect.
+    brains.network.connectAnswer = "10.0.0.5";
+
+    const callback = await linkA(brains);
+
+    expect(brains.network.reachedPrivate).toEqual([]);
+    expect(callback?.status).toBe(302);
+    expect(brains.network.sentTo.length).toBeGreaterThan(0);
+    for (const url of brains.network.sentTo) {
+      expect(new URL(url).hostname).toBe(PUBLIC_ADDRESS);
+    }
+  });
+
   it("never fetches a brain at a private address", async () => {
     const brains = await twoBrains();
 
@@ -336,6 +126,19 @@ describe("linking a brain", () => {
     expect(
       brains.network.fetched.some((url) => url.includes("internal.example")),
     ).toBe(false);
+  });
+
+  it("answers that a brain whose name does not resolve could not be reached", async () => {
+    const brains = await twoBrains();
+
+    const { start } = await roundTrip(brains.browser, {
+      mode: "link",
+      domain: "gone.example",
+    });
+
+    expect(start.status).toBe(400);
+    expect(await start.json()).toMatchObject({ error: "unreachable" });
+    expect(brains.network.sentTo).toEqual([]);
   });
 
   it("refuses an A account already linked to another person on B, and records it", async () => {
@@ -430,12 +233,24 @@ describe("signing in through a brain", () => {
     const onA = await brains.a.createAuthSession(brains.personOnA);
     fresh.setCookie(A, onA.cookie);
 
-    const { callback } = await roundTrip(fresh, {
+    const { start, callback } = await roundTrip(fresh, {
       mode: "sign-in",
       domain: "a.example",
       returnTo: "/studio",
     });
 
+    // Both cookies are this host's alone: no sibling host can plant them.
+    expect(start.headers.getSetCookie()).toEqual([
+      expect.stringMatching(
+        /^__Host-brains_brain_sign_in=[^;]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=600; Secure$/,
+      ),
+    ]);
+    expect(callback?.headers.getSetCookie()).toEqual([
+      "__Host-brains_brain_sign_in=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure",
+      expect.stringMatching(
+        /^__Host-brains_auth_session=sess_[^;]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+; Secure$/,
+      ),
+    ]);
     expect(callback?.status).toBe(302);
     expect(callback?.headers.get("location")).toBe("/studio");
     const onB = await account(fresh, B);
@@ -504,9 +319,9 @@ describe("signing in through a brain", () => {
 
     expect(response.status).toBe(400);
     expect(await response.text()).toContain("/login");
-    expect(response.headers.getSetCookie().join(";")).not.toContain(
-      "brains_auth_session=sess_",
-    );
+    expect(response.headers.getSetCookie()).toEqual([
+      "__Host-brains_brain_sign_in=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure",
+    ]);
   });
 
   describe("refuses an ID token", () => {

@@ -1,5 +1,11 @@
 # @rizom/theme-thefourth
 
+## 0.2.0-alpha.10
+
+### Patch Changes
+
+- [#1813](https://github.com/rizom-ai/brains/pull/1813) [`6e9b143`](https://github.com/rizom-ai/brains/commit/6e9b143ef8f5565c9d221343deb3d2cfe4edebe0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The four theme packages no longer ship their `src/` folder. Their exports resolve only to `dist`, so those files could not be imported, and a site build reads a theme only as the CSS string `dist` exports.
+
 ## 0.2.0-alpha.9
 
 ### Patch Changes

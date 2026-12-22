@@ -1,8 +1,10 @@
 import {
   matrixBotCredentialsContract,
+  matrixEncryptContract,
   spaceNoticeContract,
   type AgentResponse,
   type MatrixBotCredentials,
+  type MatrixEncryptAnswer,
 } from "@brains/contracts";
 import {
   interfaceRuntime,
@@ -17,6 +19,7 @@ import {
   type MessageTransportSend,
   extractCaptureableUrls,
   getToolStatusKey,
+  shuttingDownChannel,
   type ChannelDeliveryInput,
   type ChannelDeliveryResult,
   type DaemonHealth,
@@ -26,6 +29,7 @@ import {
   type ToolStatusUpdate,
 } from "@brains/sdk/internal/interface-runtime";
 import type { PluginPackageDefinition } from "@brains/sdk";
+import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
 import { defineInterface } from "@brains/sdk/interfaces";
 import {
   chatConfigSchema,
@@ -52,7 +56,11 @@ import {
 } from "./owner-chat";
 import { DiscordGatewayLoop } from "./discord-gateway-loop";
 import { SlackSocketLoop } from "./slack-socket-loop";
-import { ChatSdkAppHost, type ChatSdkApp } from "./chat-sdk-app";
+import {
+  ChatSdkAppHost,
+  type BuiltChatApp,
+  type ChatSdkApp,
+} from "./chat-sdk-app";
 import { createChatSdkApp, type MatrixCredentials } from "./chat-sdk";
 import { SubscriptionRouter } from "./subscription-router";
 import { ChatInputBuilder, type ChatFetch } from "./chat-input-builder";
@@ -63,6 +71,7 @@ import {
   MatrixDelivery,
   checkMatrixLogin,
 } from "./matrix-delivery";
+import { encryptAsBot } from "./matrix-encryption";
 import { matrixInviteDecision } from "./matrix-invites";
 import type { ChatIdentityAccess } from "./chat-identity";
 import {
@@ -110,11 +119,11 @@ async function homeserverBotPassword(
 /** The bot's credentials as the brain's homeserver plugin answers them. */
 async function homeserverBotCredentials(
   runtime: Pick<InterfaceRuntime, "request">,
-  purpose?: "chat",
+  chat?: { directMessages: boolean },
 ): Promise<MatrixBotCredentials> {
   const answer = await runtime.request(
     matrixBotCredentialsContract,
-    purpose ? { purpose } : {},
+    chat ? { purpose: "chat", ...chat } : {},
   );
   if (answer.status === "failed") {
     // A registered homeserver can still be starting up.
@@ -131,7 +140,7 @@ async function homeserverBotCredentials(
 function matrixDelivery(
   config: MatrixChatAdapterConfig,
   fetchFn: ChatFetch | undefined,
-  askPassword: () => Promise<string>,
+  runtime: Pick<InterfaceRuntime, "request">,
 ): {
   isAvailable(): Promise<boolean>;
   send(input: ChannelDeliveryInput): Promise<ChannelDeliveryResult>;
@@ -139,7 +148,25 @@ function matrixDelivery(
   const delivery = new MatrixDelivery({
     baseUrl: config.baseUrl,
     userId: config.userId,
-    password: config.password ?? askPassword,
+    // A password of its own means a homeserver that is not the brain's, where
+    // the bot has no encryption. On the brain's own, the main process holds
+    // the bot's crypto and answers a job worker too.
+    ...(config.password
+      ? { password: config.password }
+      : {
+          password: (): Promise<string> => homeserverBotPassword(runtime),
+          encryption: {
+            encrypt: async (
+              request,
+            ): Promise<MatrixEncryptAnswer | undefined> => {
+              const answer = await runtime.request(
+                matrixEncryptContract,
+                request,
+              );
+              return answer.status === "answered" ? answer.data : undefined;
+            },
+          },
+        }),
     ...(fetchFn ? { fetch: fetchFn } : {}),
   });
   return {
@@ -158,6 +185,8 @@ function matrixDelivery(
  */
 export interface ChatInterfaceDeps {
   fetch?: ChatFetch | undefined;
+  /** How a linked attachment's host is looked up before it is downloaded. */
+  resolveHostname?: ResolveHostname | undefined;
   /**
    * How a chat sender's linked account is resolved. Overridable so tests can
    * supply a linked principal directly; production reads the brain's auth
@@ -259,6 +288,13 @@ export function createChatInterface(
         debug: (message: string): void => logger.debug(message),
         error: (message: string): void => logger.error(message),
       };
+      const expectsTurn: ChatTurnController["expectsTurn"] = (
+        thread,
+        message,
+      ) => turnController.expectsTurn(thread, message);
+      // Delegated connections keep what their platform said out of the log.
+      const privateWaitingWarning = (message: string): void =>
+        logger.warn(message);
       const discord = new DiscordConnection({
         runtime,
         config,
@@ -273,7 +309,7 @@ export function createChatInterface(
             gatewayRestartDelayMs: config.gatewayRestartDelayMs,
             logger: listenerLogger,
           });
-          const app = createChatSdkApp({
+          const { app, waiting } = createChatSdkApp({
             userName: config.userName,
             discord: adapter,
             ownerDiscordWarning: (message): void => logger.warn(message),
@@ -282,9 +318,13 @@ export function createChatInterface(
             gatewayLoop: listener,
             slackSocketLoop: state.slackSocketLoop,
             runtimeState: runtime.classRuntimeState,
+            expectsTurn: (thread, message) =>
+              controller.expectsTurn(thread, message),
+            waitingWarning: privateWaitingWarning,
+            fetch: deps.fetch,
           });
           const owner = adapter.applicationId;
-          new ChatTurnController({
+          const controller = new ChatTurnController({
             ...turnDeps,
             owner,
             config: {
@@ -295,8 +335,9 @@ export function createChatInterface(
                 },
               },
             },
-          }).registerHandlers(app);
-          return { app, listener };
+          });
+          controller.registerHandlers(app);
+          return { app, waiting, listener };
         },
       });
       const slack = new ChatSlot<OwnerSlack>(
@@ -306,7 +347,7 @@ export function createChatInterface(
             restartDelayMs: config.gatewayRestartDelayMs,
             logger: listenerLogger,
           });
-          const app = createChatSdkApp({
+          const { app, waiting } = createChatSdkApp({
             userName: config.userName,
             discord: undefined,
             slack: value.adapter,
@@ -316,15 +357,17 @@ export function createChatInterface(
             gatewayLoop: state.gatewayLoop,
             slackSocketLoop: listener,
             runtimeState: runtime.classRuntimeState,
+            expectsTurn,
+            waitingWarning: privateWaitingWarning,
           });
           turnController.registerHandlers(app);
-          return { app, listener };
+          return { app, waiting, listener };
         },
         () => threadRegistry.clearPlatform("slack"),
       );
       const matrixSlot = new ChatSlot<MatrixChatAdapterConfig>(
         (matrix): ChatSession => {
-          const app = createChatSdkApp({
+          const { app, waiting } = createChatSdkApp({
             userName: config.userName,
             discord: undefined,
             slack: undefined,
@@ -336,9 +379,11 @@ export function createChatInterface(
             // Delegated bots must already belong to the approved rooms.
             acceptMatrixInvite: async (invite) =>
               Boolean(invite.inviter && invite.isDirect && matrix.allowDMs),
+            expectsTurn,
+            waitingWarning: privateWaitingWarning,
           });
           turnController.registerHandlers(app);
-          return { app };
+          return { app, waiting };
         },
         () => threadRegistry.clearPlatform("matrix"),
       );
@@ -423,7 +468,7 @@ export function createChatInterface(
         }),
         chatApp: new ChatSdkAppHost({
           slack: config.adapters.slack,
-          buildApp: (runtimeState): ChatSdkApp =>
+          buildApp: (runtimeState): BuiltChatApp =>
             createChatSdkApp({
               userName: config.userName,
               discord: config.adapters.discord,
@@ -441,6 +486,10 @@ export function createChatInterface(
               gatewayLoop: state.gatewayLoop,
               slackSocketLoop: state.slackSocketLoop,
               runtimeState,
+              expectsTurn,
+              waitingWarning: (message, details): void =>
+                logger.warn(message, details),
+              fetch: deps.fetch,
             }),
         }),
         matrixCredentials,
@@ -452,7 +501,9 @@ export function createChatInterface(
           } else {
             // The brain's own homeserver: its password, and the device and
             // recovery key of the bot's encryption when it has them.
-            const credentials = await homeserverBotCredentials(runtime, "chat");
+            const credentials = await homeserverBotCredentials(runtime, {
+              directMessages: matrix.allowDMs,
+            });
             matrixCredentials.password = credentials.password;
             matrixCredentials.deviceId = credentials.deviceId;
             matrixCredentials.recoveryKey = credentials.recoveryKey;
@@ -490,6 +541,7 @@ export function createChatInterface(
             if (config.adapters.discord) state.gatewayLoop.start();
             if (config.adapters.slack?.mode === "socket")
               state.slackSocketLoop.start();
+            void state.chatApp.answerLeftWaiting();
           },
           baseDelayMs: Math.max(1, config.gatewayRestartDelayMs),
           maxDelayMs: CHAT_START_RETRY_MAX_MS,
@@ -567,6 +619,7 @@ export function createChatInterface(
           logger,
           fetch: (input, init): Promise<Response> =>
             (deps.fetch ?? fetch)(input, init),
+          resolveHostname: deps.resolveHostname,
         }),
         uploadCoordinator,
         responseCoordinator: state.responseCoordinator,
@@ -586,6 +639,17 @@ export function createChatInterface(
           state.chatApp.build(runtime.classRuntimeState),
         );
       }
+
+      // Heard before the brain interrupts its running turns: the messages
+      // waiting behind them are answered while the platforms can be reached.
+      runtime.listen(shuttingDownChannel, async () => {
+        await Promise.all([
+          state.chatApp.leave(),
+          discord.leave(),
+          slack.leave(),
+          matrixSlot.leave(),
+        ]);
+      });
 
       // Another plugin's note for a configured space, e.g. the cards a
       // channel pickup added; posted where the chat app runs.
@@ -626,6 +690,19 @@ export function createChatInterface(
           request,
         );
       });
+      // Delivery's messages in encrypted rooms, from here and from the job
+      // worker: only this process holds the bot's crypto.
+      if (config.adapters.matrix) {
+        runtime.answer(matrixEncryptContract, async ({ request }) => {
+          if (matrixCredentials.password === undefined) {
+            throw new Error("The Matrix bot has no credentials yet");
+          }
+          if (!matrixCredentials.recoveryKey) return { status: "off" };
+          const client = matrixCredentials.client?.();
+          if (!client) throw new Error("The Matrix bot is not running yet");
+          return encryptAsBot(client, request);
+        });
+      }
       return state;
     },
   });
@@ -672,8 +749,10 @@ export function createChatInterface(
               // Straight to the homeserver: the worker delivers too, and no
               // Matrix sync runs there.
               delivery: config.adapters.matrix
-                ? matrixDelivery(config.adapters.matrix, deps.fetch, () =>
-                    homeserverBotPassword(interfaceRuntime(context)),
+                ? matrixDelivery(
+                    config.adapters.matrix,
+                    deps.fetch,
+                    interfaceRuntime(context),
                   )
                 : ownerMatrixDelivery(
                     interfaceRuntime(context),
@@ -728,6 +807,7 @@ export function createChatInterface(
         stop: async (): Promise<void> => {
           state.appStart.stop();
           await state.appStart.settled();
+          await state.chatApp.leave();
           await state.connections.stop();
           await state.discord.stop();
           await state.gatewayLoop.stop();

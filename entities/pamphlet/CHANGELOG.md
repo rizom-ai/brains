@@ -1,5 +1,174 @@
 # @brains/pamphlet
 
+## 0.2.0-alpha.1158
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1158
+  - @rizom/brain-ui@0.2.0-alpha.1158
+  - @brains/media-page-composer@0.2.0-alpha.1158
+  - @brains/media-renderer@0.2.0-alpha.1158
+  - @brains/utils@0.2.0-alpha.1158
+
+## 0.2.0-alpha.1157
+
+### Patch Changes
+
+- Updated dependencies [[`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8)]:
+  - @brains/utils@0.2.0-alpha.1157
+  - @brains/sdk@0.2.0-alpha.1157
+  - @rizom/brain-ui@0.2.0-alpha.1157
+  - @brains/media-page-composer@0.2.0-alpha.1157
+  - @brains/media-renderer@0.2.0-alpha.1157
+
+## 0.2.0-alpha.1156
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1156
+  - @rizom/brain-ui@0.2.0-alpha.1156
+  - @brains/media-page-composer@0.2.0-alpha.1156
+  - @brains/media-renderer@0.2.0-alpha.1156
+  - @brains/utils@0.2.0-alpha.1156
+
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1155
+  - @rizom/brain-ui@0.2.0-alpha.1155
+  - @brains/media-page-composer@0.2.0-alpha.1155
+  - @brains/media-renderer@0.2.0-alpha.1155
+  - @brains/utils@0.2.0-alpha.1155
+
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1154
+  - @rizom/brain-ui@0.2.0-alpha.1154
+  - @brains/media-page-composer@0.2.0-alpha.1154
+  - @brains/media-renderer@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1153
+  - @rizom/brain-ui@0.2.0-alpha.1153
+  - @brains/media-page-composer@0.2.0-alpha.1153
+  - @brains/media-renderer@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1152
+  - @rizom/brain-ui@0.2.0-alpha.1152
+  - @brains/media-page-composer@0.2.0-alpha.1152
+  - @brains/media-renderer@0.2.0-alpha.1152
+  - @brains/utils@0.2.0-alpha.1152
+
+## 0.2.0-alpha.1151
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1151
+  - @rizom/brain-ui@0.2.0-alpha.1151
+  - @brains/media-page-composer@0.2.0-alpha.1151
+  - @brains/media-renderer@0.2.0-alpha.1151
+  - @brains/utils@0.2.0-alpha.1151
+
+## 0.2.0-alpha.1150
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1150
+  - @brains/media-page-composer@0.2.0-alpha.1150
+  - @rizom/brain-ui@0.2.0-alpha.1150
+  - @brains/media-renderer@0.2.0-alpha.1150
+  - @brains/utils@0.2.0-alpha.1150
+
+## 0.2.0-alpha.1149
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1149
+  - @rizom/brain-ui@0.2.0-alpha.1149
+  - @brains/media-page-composer@0.2.0-alpha.1149
+  - @brains/media-renderer@0.2.0-alpha.1149
+  - @brains/utils@0.2.0-alpha.1149
+
+## 0.2.0-alpha.1148
+
+### Patch Changes
+
+- Updated dependencies [[`979c660`](https://github.com/rizom-ai/brains/commit/979c66062670b581cc20c549046a3f5a6351f0ec)]:
+  - @brains/utils@0.2.0-alpha.1148
+  - @brains/sdk@0.2.0-alpha.1148
+  - @rizom/brain-ui@0.2.0-alpha.1148
+  - @brains/media-page-composer@0.2.0-alpha.1148
+  - @brains/media-renderer@0.2.0-alpha.1148
+
+## 0.2.0-alpha.1147
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1147
+  - @rizom/brain-ui@0.2.0-alpha.1147
+  - @brains/media-page-composer@0.2.0-alpha.1147
+  - @brains/media-renderer@0.2.0-alpha.1147
+  - @brains/utils@0.2.0-alpha.1147
+
+## 0.2.0-alpha.1146
+
+### Patch Changes
+
+- [#1812](https://github.com/rizom-ai/brains/pull/1812) [`0f772c4`](https://github.com/rizom-ai/brains/commit/0f772c491ac70de66b59cd56c252f24182226b94) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A generated refined note, newsletter issue, pamphlet, deck, paperstage, social post or blog post whose text opens with a `---` line (a block of `key: value` lines, a horizontal rule, a `---js` line or an empty `---` pair) keeps it as its text. Before, the block was cut, its keys could become the entry's fields (a `status:` line refused the save or set the status), a deck was refused for losing its first separator, and a refined note was placed in a grouping by a membership its text seemed to state.
+
+  Breaking for plugin authors: a generation's `EntityGenerationResult` states the form of its text. It returns `body` for text it or a model wrote, which the runtime frames with the result's `metadata` as its fields, or `document` for a whole document it built itself; `content` is gone. A result that states neither, or both, fails the generation with an error that says so.
+
+- Updated dependencies [[`064180b`](https://github.com/rizom-ai/brains/commit/064180b2b55ce1e43399b332ae72113368d71f14), [`1bf335e`](https://github.com/rizom-ai/brains/commit/1bf335ed94d2b253519abe30e638ad5eb28bc3e0)]:
+  - @brains/utils@0.2.0-alpha.1146
+  - @brains/sdk@0.2.0-alpha.1146
+  - @rizom/brain-ui@0.2.0-alpha.1146
+  - @brains/media-page-composer@0.2.0-alpha.1146
+  - @brains/media-renderer@0.2.0-alpha.1146
+
+## 0.2.0-alpha.1145
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1145
+  - @rizom/brain-ui@0.2.0-alpha.1145
+  - @brains/media-page-composer@0.2.0-alpha.1145
+  - @brains/media-renderer@0.2.0-alpha.1145
+  - @brains/utils@0.2.0-alpha.1145
+
+## 0.2.0-alpha.1144
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1144
+  - @brains/media-page-composer@0.2.0-alpha.1144
+  - @rizom/brain-ui@0.2.0-alpha.1144
+  - @brains/media-renderer@0.2.0-alpha.1144
+  - @brains/utils@0.2.0-alpha.1144
+
 ## 0.2.0-alpha.1143
 
 ### Patch Changes

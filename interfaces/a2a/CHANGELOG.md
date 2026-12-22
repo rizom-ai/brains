@@ -1,5 +1,157 @@
 # @brains/a2a
 
+## 0.2.0-alpha.1158
+
+### Patch Changes
+
+- Updated dependencies [[`cd0f4b8`](https://github.com/rizom-ai/brains/commit/cd0f4b89a6353f67e75a15d5ae52a9f4bc7e96a5)]:
+  - @brains/contracts@0.2.0-alpha.1158
+  - @brains/sdk@0.2.0-alpha.1158
+  - @brains/http-signatures@0.2.0-alpha.1158
+  - @brains/utils@0.2.0-alpha.1158
+
+## 0.2.0-alpha.1157
+
+### Patch Changes
+
+- Updated dependencies [[`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8)]:
+  - @brains/utils@0.2.0-alpha.1157
+  - @brains/sdk@0.2.0-alpha.1157
+  - @brains/contracts@0.2.0-alpha.1157
+  - @brains/http-signatures@0.2.0-alpha.1157
+
+## 0.2.0-alpha.1156
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1156
+  - @brains/contracts@0.2.0-alpha.1156
+  - @brains/http-signatures@0.2.0-alpha.1156
+  - @brains/utils@0.2.0-alpha.1156
+
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- Updated dependencies [[`df9e349`](https://github.com/rizom-ai/brains/commit/df9e349f3cb9951c72f1e43c932d72c1ed696bb3), [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b)]:
+  - @brains/contracts@0.2.0-alpha.1155
+  - @brains/sdk@0.2.0-alpha.1155
+  - @brains/http-signatures@0.2.0-alpha.1155
+  - @brains/utils@0.2.0-alpha.1155
+
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- Updated dependencies [[`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c)]:
+  - @brains/contracts@0.2.0-alpha.1154
+  - @brains/sdk@0.2.0-alpha.1154
+  - @brains/http-signatures@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/sdk@0.2.0-alpha.1153
+  - @brains/http-signatures@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @brains/contracts@0.2.0-alpha.1152
+  - @brains/sdk@0.2.0-alpha.1152
+  - @brains/http-signatures@0.2.0-alpha.1152
+  - @brains/utils@0.2.0-alpha.1152
+
+## 0.2.0-alpha.1151
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1151
+  - @brains/contracts@0.2.0-alpha.1151
+  - @brains/http-signatures@0.2.0-alpha.1151
+  - @brains/utils@0.2.0-alpha.1151
+
+## 0.2.0-alpha.1150
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1150
+  - @brains/contracts@0.2.0-alpha.1150
+  - @brains/http-signatures@0.2.0-alpha.1150
+  - @brains/utils@0.2.0-alpha.1150
+
+## 0.2.0-alpha.1149
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1149
+  - @brains/contracts@0.2.0-alpha.1149
+  - @brains/http-signatures@0.2.0-alpha.1149
+  - @brains/utils@0.2.0-alpha.1149
+
+## 0.2.0-alpha.1148
+
+### Patch Changes
+
+- Updated dependencies [[`979c660`](https://github.com/rizom-ai/brains/commit/979c66062670b581cc20c549046a3f5a6351f0ec)]:
+  - @brains/utils@0.2.0-alpha.1148
+  - @brains/sdk@0.2.0-alpha.1148
+  - @brains/contracts@0.2.0-alpha.1148
+  - @brains/http-signatures@0.2.0-alpha.1148
+
+## 0.2.0-alpha.1147
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1147
+  - @brains/contracts@0.2.0-alpha.1147
+  - @brains/http-signatures@0.2.0-alpha.1147
+  - @brains/utils@0.2.0-alpha.1147
+
+## 0.2.0-alpha.1146
+
+### Patch Changes
+
+- [#1815](https://github.com/rizom-ai/brains/pull/1815) [`064180b`](https://github.com/rizom-ai/brains/commit/064180b2b55ce1e43399b332ae72113368d71f14) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A message to another brain, and a one-shot request such as asking a peer for a shared entry or its trusted skills, now goes only to an address checked public as it is sent. The peer's host is looked up once for the request, every address it names is checked, and the connection is made to that address, with the host's name kept for the Host header and for the TLS certificate check. A peer whose name answered a public address while its Agent Card was checked and a private one when the message was sent is refused with "resolved to a non-public address" instead of being reached, and the refusal is not retried. Eval peers are answered at the address their names resolve to.
+- Updated dependencies [[`064180b`](https://github.com/rizom-ai/brains/commit/064180b2b55ce1e43399b332ae72113368d71f14), [`1bf335e`](https://github.com/rizom-ai/brains/commit/1bf335ed94d2b253519abe30e638ad5eb28bc3e0)]:
+  - @brains/utils@0.2.0-alpha.1146
+  - @brains/sdk@0.2.0-alpha.1146
+  - @brains/contracts@0.2.0-alpha.1146
+  - @brains/http-signatures@0.2.0-alpha.1146
+
+## 0.2.0-alpha.1145
+
+### Patch Changes
+
+- [#1811](https://github.com/rizom-ai/brains/pull/1811) [`0325280`](https://github.com/rizom-ai/brains/commit/0325280650ed5a8831e3d95ce193d45a51583504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking another brain no longer follows a redirect from that brain's endpoint. A brain whose checked public address answered the question with a redirect could send your Brain's signed request on to a private address or another host; the redirect is now refused as a failed answer, and the question is not sent again.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1145
+  - @brains/contracts@0.2.0-alpha.1145
+  - @brains/http-signatures@0.2.0-alpha.1145
+  - @brains/utils@0.2.0-alpha.1145
+
+## 0.2.0-alpha.1144
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1144
+  - @brains/contracts@0.2.0-alpha.1144
+  - @brains/http-signatures@0.2.0-alpha.1144
+  - @brains/utils@0.2.0-alpha.1144
+
 ## 0.2.0-alpha.1143
 
 ### Patch Changes

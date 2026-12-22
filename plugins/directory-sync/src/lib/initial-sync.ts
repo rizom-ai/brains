@@ -48,9 +48,14 @@ const INITIAL_SYNC_SOURCE = "initial-sync";
  * content is queued as an import batch for the worker — never imported on the
  * boot path — and the answer says whether that import is pending. Once every
  * followed batch settles, SYSTEM_CHANNELS.initialSyncCompleted is broadcast.
+ * Stop observing at shutdown, leaving unfinished jobs for the next boot.
  */
-export function setupInitialSync(options: InitialSyncOptions): void {
+export function setupInitialSync(
+  options: InitialSyncOptions,
+): () => Promise<void> {
   const { context, config, logger, gitSync } = options;
+  const controller = new AbortController();
+  let completion: Promise<void> | undefined;
   let initialSyncStarted = false;
 
   const queueInitialSync = async (): Promise<void> => {
@@ -83,8 +88,14 @@ export function setupInitialSync(options: InitialSyncOptions): void {
     }
 
     logger.info("Initial sync queued for the worker", { batchIds });
-    void followBatches(startupBatchWatch(context), batchIds)
+    completion = followBatches(
+      startupBatchWatch(context),
+      batchIds,
+      BATCH_POLL_MS,
+      controller.signal,
+    )
       .then(async (outcome) => {
+        if (!outcome) return;
         await settleStartupRun(options, runId, outcome);
         await context.runtime.messaging.broadcast(
           initialSyncCompletedChannel,
@@ -116,6 +127,10 @@ export function setupInitialSync(options: InitialSyncOptions): void {
     logger.debug("Plugins registered, queueing initial sync");
     await queueInitialSync();
   });
+  return async () => {
+    controller.abort();
+    await completion;
+  };
 }
 
 /**
@@ -243,11 +258,21 @@ export function followBatches(
   watch: StartupBatchWatch,
   batchIds: string[],
   pollMs: number = BATCH_POLL_MS,
-): Promise<InitialSyncOutcome> {
+  signal?: AbortSignal,
+): Promise<InitialSyncOutcome | undefined> {
   return new Promise((resolve) => {
+    if (signal?.aborted) return resolve(undefined);
     const remaining = new Set(batchIds);
     const errors: string[] = [];
     let poll: ReturnType<typeof setTimeout> | undefined;
+    let querying = false;
+    const stop = (): void => {
+      remaining.clear();
+      unsubscribe();
+      clearTimeout(poll);
+      // Join an admitted database read, but never wait for another worker.
+      if (!querying) resolve(undefined);
+    };
     const settle = (batchId: string, batchErrors: string[] | null): void => {
       if (!remaining.delete(batchId)) return;
       if (batchErrors) {
@@ -258,6 +283,7 @@ export function followBatches(
         );
       }
       if (remaining.size > 0) return;
+      signal?.removeEventListener("abort", stop);
       unsubscribe();
       clearTimeout(poll);
       resolve(
@@ -287,9 +313,13 @@ export function followBatches(
       }
     };
     const askAll = async (): Promise<void> => {
+      querying = true;
       await Promise.all([...remaining].map(ask));
+      querying = false;
+      if (signal?.aborted) return resolve(undefined);
       if (remaining.size > 0) poll = setTimeout(() => void askAll(), pollMs);
     };
+    signal?.addEventListener("abort", stop, { once: true });
     void askAll();
   });
 }

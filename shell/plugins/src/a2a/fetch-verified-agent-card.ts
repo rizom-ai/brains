@@ -3,6 +3,7 @@ import {
   createSafePublicFetch,
   UnsafePublicResourceError,
   type ResolveHostname,
+  type GuardedFetch,
 } from "@brains/utils/safe-public-fetch";
 import { parseAgentCard, type ParsedAgentCard } from "./agent-card-schema";
 
@@ -70,7 +71,7 @@ function agentOrigin(host: string): URL | null {
 }
 
 async function readCard(
-  fetchFn: FetchLike,
+  fetchFn: GuardedFetch,
   cardUrl: string,
   signal: AbortSignal,
 ): Promise<CardRead> {

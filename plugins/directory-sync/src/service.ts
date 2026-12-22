@@ -114,6 +114,7 @@ export class DirectorySyncService {
   private watcherOwned = false;
   private gitBackgroundStarted = false;
   private entityExportDispatcher: DurableEntityExportDispatcher | undefined;
+  private stopInitialSync?: () => Promise<void>;
   /** Shared through runtime-state: a pull records, a delete job completes. */
   private readonly pendingDeletes: PendingDeleteRegistry;
   /** Set when this start refused to connect the configured repository. */
@@ -358,11 +359,15 @@ export class DirectorySyncService {
       this.requireOperationStatus().getOperationalHealth(),
     );
     if (this.isGitConfigured()) {
-      context.runtime.operationalHealth("git-connection", async () =>
-        this.gitConnectRefusal
-          ? { status: "degraded", message: this.gitConnectRefusal }
-          : { status: "healthy" },
-      );
+      // Refused at this start, or by a sync that first reached it since.
+      context.runtime.operationalHealth("git-connection", async () => {
+        const refusal =
+          this.gitConnectRefusal ??
+          (await this.requireOperationStatus().connectionRefusal());
+        return refusal
+          ? { status: "degraded", message: refusal }
+          : { status: "healthy" };
+      });
     }
     // Two different questions. The first is what this role believes about
     // its own sync run; the second is whether a checkout owner answers at
@@ -511,7 +516,7 @@ export class DirectorySyncService {
     );
 
     if (this.config.initialSync) {
-      setupInitialSync({
+      this.stopInitialSync = setupInitialSync({
         context,
         getDirectorySync: () => this.requireDirectorySync(),
         config: this.config,
@@ -587,6 +592,7 @@ export class DirectorySyncService {
   /** When the package shuts down, where the class's onShutdown ran. */
   async shutdown(): Promise<void> {
     try {
+      await this.stopInitialSync?.();
       await this.workspaceProvider?.unregisterStudioWorkspace();
     } finally {
       await this.stopGeneration(this.runtime, this.directorySync, this.gitSync);

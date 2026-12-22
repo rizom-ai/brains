@@ -54,7 +54,7 @@ function memo(deduplicate: boolean): AnyEntityDefinition {
         const result = {
           success: true,
           id: "taken",
-          content: "Generated",
+          body: "Generated",
           metadata: { title: "Taken" },
         } as const;
         return deduplicate

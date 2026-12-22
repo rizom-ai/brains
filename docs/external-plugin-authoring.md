@@ -304,7 +304,10 @@ a whole document: `entities.create`, `entities.update` and a create route's
 complete file whose frontmatter should be stored as written. Content given without it
 is never read for a header, so a body that opens with a block of
 `key: value` lines between two rules keeps that block as text. A file read
-from disk or from a sync client is always a whole document.
+from disk or from a sync client is always a whole document. A generation's
+result says the same with its key: `body` for text it or a model wrote, which
+the runtime frames with the result's metadata, or `document` for a whole file
+it built itself; it returns one of the two, never both.
 
 A stored file outlives the release that wrote it. To rename or move a field,
 the type's codec reads both forms and writes the new one: `decode` accepts the

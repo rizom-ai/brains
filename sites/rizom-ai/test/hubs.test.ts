@@ -30,7 +30,7 @@ const render = (path: string): string => {
     })
     .join("");
 };
-const pages = { "/hubs": render("/hubs"), "/challenge": render("/challenge") };
+const pages = { "/hubs": render("/hubs") };
 
 let window: Window;
 const element = (selector: string): HTMLElement => {
@@ -297,78 +297,19 @@ describe("the hubs page", () => {
 
   test("the lab chapter names its meetings once and leads to the challenge form", () => {
     expect(element("#lab").textContent).toContain(
-      "The meetings start in April 2027, some at Microlab Eindhoven and some online, and the first lab follows from them.",
+      "The meetings start in April 2027, some in person and some online, and the first lab follows from them.",
     );
-    expect(pages["/hubs"].split("Microlab Eindhoven")).toHaveLength(2);
+    expect(pages["/hubs"]).not.toContain("Microlab");
     expect(element("#lab").textContent).toContain(
       "Does your organization depend on platforms it has no say over? Bring that challenge to a meeting.",
     );
     const door = element("#lab .actions a.action");
     expect(door.textContent).toBe("Bring a challenge");
-    expect(door.getAttribute("href")).toBe("/challenge");
+    expect(door.getAttribute("href")).toBe("/labs/digital-autonomy#challenge");
     expect(element("#living-memory h2").textContent).toBe(
       "Keeping the map current",
     );
     expect(window.document.querySelector("#living-memory .note")).toBeNull();
-  });
-});
-
-describe("the challenge form", () => {
-  beforeEach(() => {
-    window.close();
-    open("/challenge");
-  });
-
-  test("asks an organization, a name, an address and the challenge", () => {
-    expect(element(".caption").textContent).toBe("Rizom Lab");
-    expect(element("h1").textContent).toBe("Bring a challenge");
-    expect(all("#challenge label")).toEqual([
-      "Organization",
-      "Your name",
-      "Email address",
-      "The challenge",
-    ]);
-    expect(element("#challenge textarea").getAttribute("name")).toBe("message");
-    expect(element("#challenge button").textContent).toBe("Send the challenge");
-    expect(element(".privacy").textContent).toBe(
-      "The people who run the Rizom Foundation’s Brain can read what you send. We reply by email.",
-    );
-    // Sending needs the script's token: without it, the page links the contact form.
-    expect(element("#challenge").hidden).toBe(true);
-    expect(pages["/challenge"]).toContain(
-      '<noscript><a class="action" href="/contact?topic=',
-    );
-  });
-
-  test("sends a contact request, the organization at the head of the message", async () => {
-    enhance();
-    expect(element("#challenge").hidden).toBe(false);
-    expect(requests).toHaveLength(0);
-    Object.assign(element("#challenge-organization"), {
-      value: "Example Cooperative",
-    });
-    Object.assign(element("#challenge-name"), { value: "Example" });
-    Object.assign(element("#challenge-email"), {
-      value: "test@example.invalid",
-    });
-    Object.assign(element("#challenge-message"), {
-      value: "We cannot move our member records.",
-    });
-    element("#challenge").dispatchEvent(
-      new window.Event("submit", { cancelable: true }),
-    );
-    await window.happyDOM.waitUntilComplete();
-    expect(requests).toHaveLength(2);
-    expect(Object.fromEntries(requests[1] ?? [])).toEqual({
-      name: "Example",
-      email: "test@example.invalid",
-      message:
-        "Organization: Example Cooperative\n\nWe cannot move our member records.",
-      token: "test-token",
-      website: "",
-    });
-    expect(element("#challenge").hidden).toBe(true);
-    expect(element(".form__notice").hidden).toBe(false);
   });
 });
 

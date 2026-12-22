@@ -51,6 +51,30 @@ function fixture(): {
     });
   return { device, server };
 }
+it("recognizes an acknowledged revision after a lost canvas response without duplicating the edit", async () => {
+  let remote: ChatCanvasState = { revision: "", value: null };
+  let requests = 0;
+  const a = new CanvasSession({
+    session: "one",
+    expectedUserId: "owner",
+    load: async (): Promise<typeof entry> => entry,
+    sync: async ({ canvas }): Promise<ChatCanvasResponse> => {
+      requests++;
+      if (canvas?.revision === remote.revision) {
+        remote = { revision: "committed", value: canvas.value };
+        throw new TypeError("lost response");
+      }
+      return { ...remote, conflict: !!canvas };
+    },
+  });
+  a.open(entry, "");
+  a.edit({ body: "my work" });
+  expect(await a.flush()).toBe(false);
+  expect(await a.flush()).toBe(true);
+  expect(requests).toBe(3);
+  expect(a.snapshot().conflict).toBeUndefined();
+  expect(a.snapshot().document?.draft.body).toBe("my work");
+});
 it("restores the working copy independently of the saved entry, including fold, cursor and base revision", async () => {
   const { device, server } = fixture();
   const a = device();

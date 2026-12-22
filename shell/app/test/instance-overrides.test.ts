@@ -1492,6 +1492,9 @@ describe("resolve with site package", () => {
         { id: "home", path: "/", title: "Home" },
         { id: "about", path: "/about", title: "About" },
       ],
+      guestLinkReplacements: {
+        "https://example.org/old": "https://example.org/about",
+      },
       entityDisplay: { post: { label: "Essay" } },
     });
 
@@ -1508,6 +1511,9 @@ describe("resolve with site package", () => {
     const sbConfig = getConfig(siteBuilder);
 
     expect(sbConfig["routes"]).toHaveLength(2);
+    expect(config.shellConfig?.guestLinkReplacements).toEqual({
+      "https://example.org/old": "https://example.org/about",
+    });
     // The shell holds the one entity display every reader takes.
     expect(sbConfig["entityDisplay"]).toBeUndefined();
     expect(config.shellConfig?.entityDisplay).toEqual({

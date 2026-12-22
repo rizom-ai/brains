@@ -9,6 +9,7 @@ import type {
   ToolResponse,
   BaseEntity,
 } from "@brains/plugins";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 /** A test's peers are in no DNS; each resolves to a public address. */
 const resolvePublicHost = async (): Promise<string[]> => ["93.184.216.34"];
@@ -38,8 +39,8 @@ function assertIsError(
  * Create a mock fetch that serves an Agent Card and a successful A2A response.
  */
 function createMockFetch(): ReturnType<typeof mock> {
-  return mock(async (url: string | URL | Request) => {
-    const urlStr = typeof url === "string" ? url : url.toString();
+  return mock(async (url: string | URL | Request, init?: RequestInit) => {
+    const urlStr = requestedUrl(url, init).toString();
 
     if (urlStr.includes("agent-card.json")) {
       return new Response(
@@ -77,8 +78,8 @@ function createMockFetch(): ReturnType<typeof mock> {
  * endpoint url and fails the test if the endpoint is ever contacted.
  */
 function createCardFetch(cardEndpointUrl: string): ReturnType<typeof mock> {
-  return mock(async (url: string | URL | Request) => {
-    const urlStr = typeof url === "string" ? url : url.toString();
+  return mock(async (url: string | URL | Request, init?: RequestInit) => {
+    const urlStr = requestedUrl(url, init).toString();
 
     if (urlStr.includes("agent-card.json")) {
       return new Response(
@@ -197,9 +198,13 @@ describe("agent_call agent resolution", () => {
     );
 
     expect(isError(result)).toBe(false);
-    expect(String(fetchFn.mock.calls[0]?.[0])).toBe(
-      "https://yeehaa.example/.well-known/agent-card.json",
-    );
+    // The card is asked of the host by name (sent to its checked address).
+    expect(
+      requestedUrl(
+        fetchFn.mock.calls[0]?.[0],
+        fetchFn.mock.calls[0]?.[1],
+      ).toString(),
+    ).toBe("https://yeehaa.example/.well-known/agent-card.json");
   });
 
   it("asks which contact when two saved agents share the name", async () => {
@@ -265,10 +270,20 @@ describe("agent_call agent resolution", () => {
     );
 
     expect(isError(result)).toBe(false);
-    expect(String(fetchFn.mock.calls[0]?.[0])).toBe(
-      "https://yeehaa.io/.well-known/agent-card.json",
+    // The card is asked of the host by name (sent to its checked address).
+    expect(
+      requestedUrl(
+        fetchFn.mock.calls[0]?.[0],
+        fetchFn.mock.calls[0]?.[1],
+      ).toString(),
+    ).toBe("https://yeehaa.io/.well-known/agent-card.json");
+    // Sent to the address the host was checked at, the name in the Host header.
+    expect(String(fetchFn.mock.calls[1]?.[0])).toBe(
+      "https://93.184.216.34/a2a",
     );
-    expect(String(fetchFn.mock.calls[1]?.[0])).toBe("https://yeehaa.io/a2a");
+    expect(new Headers(fetchFn.mock.calls[1]?.[1]?.headers).get("host")).toBe(
+      "yeehaa.io",
+    );
   });
 
   it("refuses a peer whose entry says approved when no admin approved it", async () => {
@@ -414,10 +429,20 @@ describe("agent_call agent resolution", () => {
     expect(isError(result)).toBe(false);
     expect("success" in result && result.success).toBe(true);
     expect(fetchFn).toHaveBeenCalledTimes(2);
-    expect(String(fetchFn.mock.calls[0]?.[0])).toBe(
-      "https://unknown.io/.well-known/agent-card.json",
+    // The card is asked of the host by name (sent to its checked address).
+    expect(
+      requestedUrl(
+        fetchFn.mock.calls[0]?.[0],
+        fetchFn.mock.calls[0]?.[1],
+      ).toString(),
+    ).toBe("https://unknown.io/.well-known/agent-card.json");
+    // Sent to the address the host was checked at, the name in the Host header.
+    expect(String(fetchFn.mock.calls[1]?.[0])).toBe(
+      "https://93.184.216.34/a2a",
     );
-    expect(String(fetchFn.mock.calls[1]?.[0])).toBe("https://unknown.io/a2a");
+    expect(new Headers(fetchFn.mock.calls[1]?.[1]?.headers).get("host")).toBe(
+      "unknown.io",
+    );
     if (!("success" in result) || result.success !== true) {
       throw new Error("Expected successful tool response");
     }
@@ -466,10 +491,20 @@ describe("agent_call agent resolution", () => {
     );
 
     expect(isError(result)).toBe(false);
-    expect(String(fetchFn.mock.calls[0]?.[0])).toBe(
-      "https://unknown.io/.well-known/agent-card.json",
+    // The card is asked of the host by name (sent to its checked address).
+    expect(
+      requestedUrl(
+        fetchFn.mock.calls[0]?.[0],
+        fetchFn.mock.calls[0]?.[1],
+      ).toString(),
+    ).toBe("https://unknown.io/.well-known/agent-card.json");
+    // Sent to the address the host was checked at, the name in the Host header.
+    expect(String(fetchFn.mock.calls[1]?.[0])).toBe(
+      "https://93.184.216.34/a2a",
     );
-    expect(String(fetchFn.mock.calls[1]?.[0])).toBe("https://unknown.io/a2a");
+    expect(new Headers(fetchFn.mock.calls[1]?.[1]?.headers).get("host")).toBe(
+      "unknown.io",
+    );
     if (!("success" in result) || result.success !== true) {
       throw new Error("Expected successful tool response");
     }

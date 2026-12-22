@@ -13,7 +13,9 @@ function openingsOf(seminar: {
   content: string;
   metadata: Record<string, unknown>;
 }): SeminarTurn[] {
-  return readSeminar(seminar).turns.filter(({ round }) => round === "opening");
+  return readSeminar(seminar, "body").turns.filter(
+    ({ round }) => round === "opening",
+  );
 }
 import { closingLines } from "../src/lib/messages";
 

@@ -1,11 +1,13 @@
-import type { FetchLike } from "@brains/utils/fetch-like";
 import { z } from "@brains/utils/zod";
 import type {
   AtprotoBrainCardRecord,
   AtprotoPdsClientLike,
 } from "@brains/atproto-contracts";
 import { didWebDocumentUrl, PublicRepoReader } from "@brains/atproto-client";
-import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
+import type {
+  GuardedFetch,
+  ResolveHostname,
+} from "@brains/utils/safe-public-fetch";
 
 /**
  * A candidate brain card that fails an identity check is rejected, not
@@ -30,7 +32,7 @@ const didDocumentSchema = z.looseObject({
 
 export interface AtprotoIdentityResolverOptions {
   /** Safe public fetch — discovery reads only attacker-supplied URLs. */
-  fetch: FetchLike;
+  fetch: GuardedFetch;
   /** Endpoint used to resolve handles that are not already DIDs. */
   pdsEndpoint: string;
   identifier: string;
@@ -42,7 +44,7 @@ export interface AtprotoIdentityResolverOptions {
         pdsEndpoint: string;
         identifier: string;
         appPassword: string;
-        fetch?: FetchLike | undefined;
+        fetch?: GuardedFetch | undefined;
       }) => AtprotoPdsClientLike)
     | undefined;
 }

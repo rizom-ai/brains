@@ -1,5 +1,343 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1158
+
+### Patch Changes
+
+- Updated dependencies [[`cd0f4b8`](https://github.com/rizom-ai/brains/commit/cd0f4b89a6353f67e75a15d5ae52a9f4bc7e96a5)]:
+  - @brains/contracts@0.2.0-alpha.1158
+  - @brains/atproto-contracts@0.2.0-alpha.1158
+  - @brains/content-formatters@0.2.0-alpha.1158
+  - @brains/site-composition@0.2.0-alpha.1158
+  - @brains/ai-service@0.2.0-alpha.1158
+  - @brains/content-service@0.2.0-alpha.1158
+  - @brains/conversation-service@0.2.0-alpha.1158
+  - @brains/entity-service@0.2.0-alpha.1158
+  - @brains/identity-service@0.2.0-alpha.1158
+  - @brains/job-queue@0.2.0-alpha.1158
+  - @brains/mcp-service@0.2.0-alpha.1158
+  - @brains/messaging-service@0.2.0-alpha.1158
+  - @brains/templates@0.2.0-alpha.1158
+  - @brains/recurring-checks@0.2.0-alpha.1158
+  - @brains/utils@0.2.0-alpha.1158
+  - @brains/runtime-state@0.2.0-alpha.1158
+
+## 0.2.0-alpha.1157
+
+### Patch Changes
+
+- Updated dependencies [[`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8)]:
+  - @brains/ai-service@0.2.0-alpha.1157
+  - @brains/site-composition@0.2.0-alpha.1157
+  - @brains/utils@0.2.0-alpha.1157
+  - @brains/content-service@0.2.0-alpha.1157
+  - @brains/atproto-contracts@0.2.0-alpha.1157
+  - @brains/content-formatters@0.2.0-alpha.1157
+  - @brains/contracts@0.2.0-alpha.1157
+  - @brains/conversation-service@0.2.0-alpha.1157
+  - @brains/entity-service@0.2.0-alpha.1157
+  - @brains/identity-service@0.2.0-alpha.1157
+  - @brains/job-queue@0.2.0-alpha.1157
+  - @brains/mcp-service@0.2.0-alpha.1157
+  - @brains/messaging-service@0.2.0-alpha.1157
+  - @brains/recurring-checks@0.2.0-alpha.1157
+  - @brains/runtime-state@0.2.0-alpha.1157
+  - @brains/templates@0.2.0-alpha.1157
+
+## 0.2.0-alpha.1156
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1156
+  - @brains/content-formatters@0.2.0-alpha.1156
+  - @brains/contracts@0.2.0-alpha.1156
+  - @brains/site-composition@0.2.0-alpha.1156
+  - @brains/utils@0.2.0-alpha.1156
+  - @brains/ai-service@0.2.0-alpha.1156
+  - @brains/content-service@0.2.0-alpha.1156
+  - @brains/conversation-service@0.2.0-alpha.1156
+  - @brains/entity-service@0.2.0-alpha.1156
+  - @brains/identity-service@0.2.0-alpha.1156
+  - @brains/job-queue@0.2.0-alpha.1156
+  - @brains/mcp-service@0.2.0-alpha.1156
+  - @brains/messaging-service@0.2.0-alpha.1156
+  - @brains/recurring-checks@0.2.0-alpha.1156
+  - @brains/runtime-state@0.2.0-alpha.1156
+  - @brains/templates@0.2.0-alpha.1156
+
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- Updated dependencies [[`df9e349`](https://github.com/rizom-ai/brains/commit/df9e349f3cb9951c72f1e43c932d72c1ed696bb3), [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b)]:
+  - @brains/contracts@0.2.0-alpha.1155
+  - @brains/atproto-contracts@0.2.0-alpha.1155
+  - @brains/content-formatters@0.2.0-alpha.1155
+  - @brains/site-composition@0.2.0-alpha.1155
+  - @brains/ai-service@0.2.0-alpha.1155
+  - @brains/content-service@0.2.0-alpha.1155
+  - @brains/conversation-service@0.2.0-alpha.1155
+  - @brains/entity-service@0.2.0-alpha.1155
+  - @brains/identity-service@0.2.0-alpha.1155
+  - @brains/job-queue@0.2.0-alpha.1155
+  - @brains/mcp-service@0.2.0-alpha.1155
+  - @brains/messaging-service@0.2.0-alpha.1155
+  - @brains/templates@0.2.0-alpha.1155
+  - @brains/recurring-checks@0.2.0-alpha.1155
+  - @brains/utils@0.2.0-alpha.1155
+  - @brains/runtime-state@0.2.0-alpha.1155
+
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- Updated dependencies [[`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c)]:
+  - @brains/contracts@0.2.0-alpha.1154
+  - @brains/atproto-contracts@0.2.0-alpha.1154
+  - @brains/content-formatters@0.2.0-alpha.1154
+  - @brains/site-composition@0.2.0-alpha.1154
+  - @brains/ai-service@0.2.0-alpha.1154
+  - @brains/content-service@0.2.0-alpha.1154
+  - @brains/conversation-service@0.2.0-alpha.1154
+  - @brains/entity-service@0.2.0-alpha.1154
+  - @brains/identity-service@0.2.0-alpha.1154
+  - @brains/job-queue@0.2.0-alpha.1154
+  - @brains/mcp-service@0.2.0-alpha.1154
+  - @brains/messaging-service@0.2.0-alpha.1154
+  - @brains/templates@0.2.0-alpha.1154
+  - @brains/recurring-checks@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+  - @brains/runtime-state@0.2.0-alpha.1154
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/atproto-contracts@0.2.0-alpha.1153
+  - @brains/content-formatters@0.2.0-alpha.1153
+  - @brains/site-composition@0.2.0-alpha.1153
+  - @brains/ai-service@0.2.0-alpha.1153
+  - @brains/content-service@0.2.0-alpha.1153
+  - @brains/conversation-service@0.2.0-alpha.1153
+  - @brains/entity-service@0.2.0-alpha.1153
+  - @brains/identity-service@0.2.0-alpha.1153
+  - @brains/job-queue@0.2.0-alpha.1153
+  - @brains/mcp-service@0.2.0-alpha.1153
+  - @brains/messaging-service@0.2.0-alpha.1153
+  - @brains/templates@0.2.0-alpha.1153
+  - @brains/recurring-checks@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+  - @brains/runtime-state@0.2.0-alpha.1153
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @brains/ai-service@0.2.0-alpha.1152
+  - @brains/contracts@0.2.0-alpha.1152
+  - @brains/content-service@0.2.0-alpha.1152
+  - @brains/atproto-contracts@0.2.0-alpha.1152
+  - @brains/content-formatters@0.2.0-alpha.1152
+  - @brains/site-composition@0.2.0-alpha.1152
+  - @brains/conversation-service@0.2.0-alpha.1152
+  - @brains/entity-service@0.2.0-alpha.1152
+  - @brains/identity-service@0.2.0-alpha.1152
+  - @brains/job-queue@0.2.0-alpha.1152
+  - @brains/mcp-service@0.2.0-alpha.1152
+  - @brains/messaging-service@0.2.0-alpha.1152
+  - @brains/templates@0.2.0-alpha.1152
+  - @brains/recurring-checks@0.2.0-alpha.1152
+  - @brains/utils@0.2.0-alpha.1152
+  - @brains/runtime-state@0.2.0-alpha.1152
+
+## 0.2.0-alpha.1151
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1151
+  - @brains/content-formatters@0.2.0-alpha.1151
+  - @brains/contracts@0.2.0-alpha.1151
+  - @brains/site-composition@0.2.0-alpha.1151
+  - @brains/utils@0.2.0-alpha.1151
+  - @brains/ai-service@0.2.0-alpha.1151
+  - @brains/content-service@0.2.0-alpha.1151
+  - @brains/conversation-service@0.2.0-alpha.1151
+  - @brains/entity-service@0.2.0-alpha.1151
+  - @brains/identity-service@0.2.0-alpha.1151
+  - @brains/job-queue@0.2.0-alpha.1151
+  - @brains/mcp-service@0.2.0-alpha.1151
+  - @brains/messaging-service@0.2.0-alpha.1151
+  - @brains/recurring-checks@0.2.0-alpha.1151
+  - @brains/runtime-state@0.2.0-alpha.1151
+  - @brains/templates@0.2.0-alpha.1151
+
+## 0.2.0-alpha.1150
+
+### Patch Changes
+
+- [#1817](https://github.com/rizom-ai/brains/pull/1817) [`96b2c38`](https://github.com/rizom-ai/brains/commit/96b2c38a9a207faa5116098a7cbd93fcc608dfcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep entity types available while the brain stops so directory sync can write pending Markdown files, including newly installed guides, before shutdown finishes. Stop polling unfinished startup imports before closing the database, without reporting them as failed.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1150
+  - @brains/content-formatters@0.2.0-alpha.1150
+  - @brains/contracts@0.2.0-alpha.1150
+  - @brains/site-composition@0.2.0-alpha.1150
+  - @brains/utils@0.2.0-alpha.1150
+  - @brains/ai-service@0.2.0-alpha.1150
+  - @brains/content-service@0.2.0-alpha.1150
+  - @brains/conversation-service@0.2.0-alpha.1150
+  - @brains/entity-service@0.2.0-alpha.1150
+  - @brains/identity-service@0.2.0-alpha.1150
+  - @brains/job-queue@0.2.0-alpha.1150
+  - @brains/mcp-service@0.2.0-alpha.1150
+  - @brains/messaging-service@0.2.0-alpha.1150
+  - @brains/recurring-checks@0.2.0-alpha.1150
+  - @brains/runtime-state@0.2.0-alpha.1150
+  - @brains/templates@0.2.0-alpha.1150
+
+## 0.2.0-alpha.1149
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1149
+  - @brains/content-formatters@0.2.0-alpha.1149
+  - @brains/contracts@0.2.0-alpha.1149
+  - @brains/site-composition@0.2.0-alpha.1149
+  - @brains/utils@0.2.0-alpha.1149
+  - @brains/ai-service@0.2.0-alpha.1149
+  - @brains/content-service@0.2.0-alpha.1149
+  - @brains/conversation-service@0.2.0-alpha.1149
+  - @brains/entity-service@0.2.0-alpha.1149
+  - @brains/identity-service@0.2.0-alpha.1149
+  - @brains/job-queue@0.2.0-alpha.1149
+  - @brains/mcp-service@0.2.0-alpha.1149
+  - @brains/messaging-service@0.2.0-alpha.1149
+  - @brains/recurring-checks@0.2.0-alpha.1149
+  - @brains/runtime-state@0.2.0-alpha.1149
+  - @brains/templates@0.2.0-alpha.1149
+
+## 0.2.0-alpha.1148
+
+### Patch Changes
+
+- Updated dependencies [[`979c660`](https://github.com/rizom-ai/brains/commit/979c66062670b581cc20c549046a3f5a6351f0ec)]:
+  - @brains/utils@0.2.0-alpha.1148
+  - @brains/atproto-contracts@0.2.0-alpha.1148
+  - @brains/content-formatters@0.2.0-alpha.1148
+  - @brains/contracts@0.2.0-alpha.1148
+  - @brains/site-composition@0.2.0-alpha.1148
+  - @brains/ai-service@0.2.0-alpha.1148
+  - @brains/content-service@0.2.0-alpha.1148
+  - @brains/conversation-service@0.2.0-alpha.1148
+  - @brains/entity-service@0.2.0-alpha.1148
+  - @brains/identity-service@0.2.0-alpha.1148
+  - @brains/job-queue@0.2.0-alpha.1148
+  - @brains/mcp-service@0.2.0-alpha.1148
+  - @brains/messaging-service@0.2.0-alpha.1148
+  - @brains/recurring-checks@0.2.0-alpha.1148
+  - @brains/runtime-state@0.2.0-alpha.1148
+  - @brains/templates@0.2.0-alpha.1148
+
+## 0.2.0-alpha.1147
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1147
+  - @brains/content-formatters@0.2.0-alpha.1147
+  - @brains/contracts@0.2.0-alpha.1147
+  - @brains/site-composition@0.2.0-alpha.1147
+  - @brains/utils@0.2.0-alpha.1147
+  - @brains/ai-service@0.2.0-alpha.1147
+  - @brains/content-service@0.2.0-alpha.1147
+  - @brains/conversation-service@0.2.0-alpha.1147
+  - @brains/entity-service@0.2.0-alpha.1147
+  - @brains/identity-service@0.2.0-alpha.1147
+  - @brains/job-queue@0.2.0-alpha.1147
+  - @brains/mcp-service@0.2.0-alpha.1147
+  - @brains/messaging-service@0.2.0-alpha.1147
+  - @brains/recurring-checks@0.2.0-alpha.1147
+  - @brains/runtime-state@0.2.0-alpha.1147
+  - @brains/templates@0.2.0-alpha.1147
+
+## 0.2.0-alpha.1146
+
+### Patch Changes
+
+- [#1815](https://github.com/rizom-ai/brains/pull/1815) [`1bf335e`](https://github.com/rizom-ai/brains/commit/1bf335ed94d2b253519abe30e638ad5eb28bc3e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A chat attachment that arrives as a link, and a message interface's linked inbound attachment, are now downloaded only from a public `https` address. A link to a loopback or private address, or one that redirects to one, is skipped with "Could not read file upload" instead of being fetched, and a download stops at the upload limit even when the platform declares no size. Each download gives up after a minute.
+
+- [#1812](https://github.com/rizom-ai/brains/pull/1812) [`0f772c4`](https://github.com/rizom-ai/brains/commit/0f772c491ac70de66b59cd56c252f24182226b94) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A generated refined note, newsletter issue, pamphlet, deck, paperstage, social post or blog post whose text opens with a `---` line (a block of `key: value` lines, a horizontal rule, a `---js` line or an empty `---` pair) keeps it as its text. Before, the block was cut, its keys could become the entry's fields (a `status:` line refused the save or set the status), a deck was refused for losing its first separator, and a refined note was placed in a grouping by a membership its text seemed to state.
+
+  Breaking for plugin authors: a generation's `EntityGenerationResult` states the form of its text. It returns `body` for text it or a model wrote, which the runtime frames with the result's `metadata` as its fields, or `document` for a whole document it built itself; `content` is gone. A result that states neither, or both, fails the generation with an error that says so.
+
+- Updated dependencies [[`064180b`](https://github.com/rizom-ai/brains/commit/064180b2b55ce1e43399b332ae72113368d71f14), [`1bf335e`](https://github.com/rizom-ai/brains/commit/1bf335ed94d2b253519abe30e638ad5eb28bc3e0)]:
+  - @brains/utils@0.2.0-alpha.1146
+  - @brains/atproto-contracts@0.2.0-alpha.1146
+  - @brains/content-formatters@0.2.0-alpha.1146
+  - @brains/contracts@0.2.0-alpha.1146
+  - @brains/site-composition@0.2.0-alpha.1146
+  - @brains/ai-service@0.2.0-alpha.1146
+  - @brains/content-service@0.2.0-alpha.1146
+  - @brains/conversation-service@0.2.0-alpha.1146
+  - @brains/entity-service@0.2.0-alpha.1146
+  - @brains/identity-service@0.2.0-alpha.1146
+  - @brains/job-queue@0.2.0-alpha.1146
+  - @brains/mcp-service@0.2.0-alpha.1146
+  - @brains/messaging-service@0.2.0-alpha.1146
+  - @brains/recurring-checks@0.2.0-alpha.1146
+  - @brains/runtime-state@0.2.0-alpha.1146
+  - @brains/templates@0.2.0-alpha.1146
+
+## 0.2.0-alpha.1145
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1145
+  - @brains/content-formatters@0.2.0-alpha.1145
+  - @brains/contracts@0.2.0-alpha.1145
+  - @brains/site-composition@0.2.0-alpha.1145
+  - @brains/utils@0.2.0-alpha.1145
+  - @brains/ai-service@0.2.0-alpha.1145
+  - @brains/content-service@0.2.0-alpha.1145
+  - @brains/conversation-service@0.2.0-alpha.1145
+  - @brains/entity-service@0.2.0-alpha.1145
+  - @brains/identity-service@0.2.0-alpha.1145
+  - @brains/job-queue@0.2.0-alpha.1145
+  - @brains/mcp-service@0.2.0-alpha.1145
+  - @brains/messaging-service@0.2.0-alpha.1145
+  - @brains/recurring-checks@0.2.0-alpha.1145
+  - @brains/runtime-state@0.2.0-alpha.1145
+  - @brains/templates@0.2.0-alpha.1145
+
+## 0.2.0-alpha.1144
+
+### Patch Changes
+
+- [#1810](https://github.com/rizom-ai/brains/pull/1810) [`e08f5a2`](https://github.com/rizom-ai/brains/commit/e08f5a23ca1aa388abe0d5caa09ccb215ba2d848) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A body that opens with a `---` line is no longer read for a header in the last places that still looked for one. A site page takes its cover and Open Graph images from an entry's fields, not from a block its body opens with. `system_create` of a paperstage from written text or from a deck keeps a body's opening block as text unless the caller says the content is a whole document. Memory excerpts and the action-item and claim lists no longer cut the text between two horizontal rules. A generated note whose body opens with a block of `key: value` lines or a rule keeps it as its text. Interface and projection entity reads now offer `getEntityReadForm`, so the web chat's Ask copy and series descriptions read the style guide in the form its type's reads hold it. The unused `shell:base-entity-display` template is removed.
+- Updated dependencies [[`e08f5a2`](https://github.com/rizom-ai/brains/commit/e08f5a23ca1aa388abe0d5caa09ccb215ba2d848)]:
+  - @brains/entity-service@0.2.0-alpha.1144
+  - @brains/ai-service@0.2.0-alpha.1144
+  - @brains/content-service@0.2.0-alpha.1144
+  - @brains/identity-service@0.2.0-alpha.1144
+  - @brains/atproto-contracts@0.2.0-alpha.1144
+  - @brains/content-formatters@0.2.0-alpha.1144
+  - @brains/contracts@0.2.0-alpha.1144
+  - @brains/site-composition@0.2.0-alpha.1144
+  - @brains/utils@0.2.0-alpha.1144
+  - @brains/conversation-service@0.2.0-alpha.1144
+  - @brains/job-queue@0.2.0-alpha.1144
+  - @brains/mcp-service@0.2.0-alpha.1144
+  - @brains/messaging-service@0.2.0-alpha.1144
+  - @brains/recurring-checks@0.2.0-alpha.1144
+  - @brains/runtime-state@0.2.0-alpha.1144
+  - @brains/templates@0.2.0-alpha.1144
+
 ## 0.2.0-alpha.1143
 
 ### Patch Changes

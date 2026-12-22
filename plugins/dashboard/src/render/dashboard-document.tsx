@@ -8,8 +8,10 @@ import { dashboardThemeCSS } from "./dashboard-theme";
 import type { JSX } from "react";
 import { OperatorDocumentBody } from "@brains/operator-view-react";
 import { Colophon } from "./colophon";
+import { QuestionDraft } from "./ask-panel";
 import { openAskHref } from "./doors";
 import { portraitPicks, publicCollections } from "./explorer-data";
+import { readingPaths } from "./reading-paths";
 import {
   ReadingIndex,
   Directory,
@@ -47,6 +49,7 @@ export function DashboardDocument({
   const askHref = openAskHref(input);
   const collections = publicCollections(input, knowledgeMap, proximityMap);
   const picks = portraitPicks(input, collections);
+  const paths = readingPaths(collections, input.references);
   const topics = collections.find((group) => group.id === "topics");
   const peers = collections.find((group) => group.id === "peers");
   const now = new Date();
@@ -161,6 +164,8 @@ export function DashboardDocument({
               key={collection.id}
               collection={collection}
               pick={picks[collection.id]}
+              host={input.title}
+              paths={paths}
               askHref={askHref}
             />
           ))}
@@ -176,12 +181,11 @@ export function DashboardDocument({
               hasNetworkMap={proximityMap !== undefined && !!peers}
             />
           </div>
-          <Colophon
-            title={input.title}
-            appInfo={input.appInfo}
-            baseUrl={input.baseUrl}
-          />
+          {askHref && collections.length > 0 && (
+            <QuestionDraft askHref={askHref} />
+          )}
         </main>
+        <Colophon appInfo={input.appInfo} />
 
         {input.assetUrls ? (
           <script data-dashboard-script src={input.assetUrls.dashboardScript} />

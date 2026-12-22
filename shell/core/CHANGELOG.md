@@ -1,5 +1,279 @@
 # @brains/core
 
+## 0.2.0-alpha.1158
+
+### Patch Changes
+
+- Updated dependencies [[`cd0f4b8`](https://github.com/rizom-ai/brains/commit/cd0f4b89a6353f67e75a15d5ae52a9f4bc7e96a5)]:
+  - @brains/contracts@0.2.0-alpha.1158
+  - @brains/atproto-contracts@0.2.0-alpha.1158
+  - @brains/operation-context@0.2.0-alpha.1158
+  - @brains/site-composition@0.2.0-alpha.1158
+  - @brains/http-host@0.2.0-alpha.1158
+  - @brains/plugins@0.2.0-alpha.1158
+  - @brains/templates@0.2.0-alpha.1158
+  - @brains/image@0.2.0-alpha.1158
+  - @brains/recurring-checks@0.2.0-alpha.1158
+  - @brains/utils@0.2.0-alpha.1158
+  - @brains/runtime-state@0.2.0-alpha.1158
+  - @brains/scheduler@0.2.0-alpha.1158
+
+## 0.2.0-alpha.1157
+
+### Patch Changes
+
+- [#1839](https://github.com/rizom-ai/brains/pull/1839) [`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Route network questions to peers with matching expertise rather than generic chat and search tools. Apply site-approved link corrections to generated guest answers, omit pages already linked from related reading, and show each contributing Brain's name only once per source row.
+- Updated dependencies [[`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8)]:
+  - @brains/site-composition@0.2.0-alpha.1157
+  - @brains/utils@0.2.0-alpha.1157
+  - @brains/plugins@0.2.0-alpha.1157
+  - @brains/atproto-contracts@0.2.0-alpha.1157
+  - @brains/contracts@0.2.0-alpha.1157
+  - @brains/image@0.2.0-alpha.1157
+  - @brains/http-host@0.2.0-alpha.1157
+  - @brains/recurring-checks@0.2.0-alpha.1157
+  - @brains/runtime-state@0.2.0-alpha.1157
+  - @brains/scheduler@0.2.0-alpha.1157
+  - @brains/templates@0.2.0-alpha.1157
+  - @brains/operation-context@0.2.0-alpha.1157
+
+## 0.2.0-alpha.1156
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1156
+  - @brains/contracts@0.2.0-alpha.1156
+  - @brains/image@0.2.0-alpha.1156
+  - @brains/operation-context@0.2.0-alpha.1156
+  - @brains/site-composition@0.2.0-alpha.1156
+  - @brains/utils@0.2.0-alpha.1156
+  - @brains/http-host@0.2.0-alpha.1156
+  - @brains/plugins@0.2.0-alpha.1156
+  - @brains/recurring-checks@0.2.0-alpha.1156
+  - @brains/runtime-state@0.2.0-alpha.1156
+  - @brains/scheduler@0.2.0-alpha.1156
+  - @brains/templates@0.2.0-alpha.1156
+
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- [#1833](https://github.com/rizom-ai/brains/pull/1833) [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's Matrix notifications, invitations and link messages are now encrypted in encrypted rooms. They used to arrive there as plain text, and Element marked them with a red warning. A message that cannot be encrypted is not sent: it is tried again while the bot's encryption is starting, and otherwise fails with a code that says why. Chats the brain opens to deliver a message are encrypted too when it holds the bot's keys. On a first deploy, where the homeserver starts after the brain, the bot now gets its encryption without a restart.
+- Updated dependencies [[`df9e349`](https://github.com/rizom-ai/brains/commit/df9e349f3cb9951c72f1e43c932d72c1ed696bb3), [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b)]:
+  - @brains/contracts@0.2.0-alpha.1155
+  - @brains/atproto-contracts@0.2.0-alpha.1155
+  - @brains/operation-context@0.2.0-alpha.1155
+  - @brains/site-composition@0.2.0-alpha.1155
+  - @brains/http-host@0.2.0-alpha.1155
+  - @brains/plugins@0.2.0-alpha.1155
+  - @brains/templates@0.2.0-alpha.1155
+  - @brains/image@0.2.0-alpha.1155
+  - @brains/recurring-checks@0.2.0-alpha.1155
+  - @brains/utils@0.2.0-alpha.1155
+  - @brains/runtime-state@0.2.0-alpha.1155
+  - @brains/scheduler@0.2.0-alpha.1155
+
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- Updated dependencies [[`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c)]:
+  - @brains/contracts@0.2.0-alpha.1154
+  - @brains/atproto-contracts@0.2.0-alpha.1154
+  - @brains/operation-context@0.2.0-alpha.1154
+  - @brains/site-composition@0.2.0-alpha.1154
+  - @brains/http-host@0.2.0-alpha.1154
+  - @brains/plugins@0.2.0-alpha.1154
+  - @brains/templates@0.2.0-alpha.1154
+  - @brains/image@0.2.0-alpha.1154
+  - @brains/recurring-checks@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+  - @brains/runtime-state@0.2.0-alpha.1154
+  - @brains/scheduler@0.2.0-alpha.1154
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/atproto-contracts@0.2.0-alpha.1153
+  - @brains/operation-context@0.2.0-alpha.1153
+  - @brains/site-composition@0.2.0-alpha.1153
+  - @brains/http-host@0.2.0-alpha.1153
+  - @brains/plugins@0.2.0-alpha.1153
+  - @brains/templates@0.2.0-alpha.1153
+  - @brains/image@0.2.0-alpha.1153
+  - @brains/recurring-checks@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+  - @brains/runtime-state@0.2.0-alpha.1153
+  - @brains/scheduler@0.2.0-alpha.1153
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- [#1825](https://github.com/rizom-ai/brains/pull/1825) [`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep the public sources a visitor's answer used, including pages read directly, cited search results and replies from other Brains. Offer semantic matches separately as related reading, without crediting them on the network or saving them as FAQ sources.
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @brains/contracts@0.2.0-alpha.1152
+  - @brains/plugins@0.2.0-alpha.1152
+  - @brains/atproto-contracts@0.2.0-alpha.1152
+  - @brains/operation-context@0.2.0-alpha.1152
+  - @brains/site-composition@0.2.0-alpha.1152
+  - @brains/http-host@0.2.0-alpha.1152
+  - @brains/templates@0.2.0-alpha.1152
+  - @brains/image@0.2.0-alpha.1152
+  - @brains/recurring-checks@0.2.0-alpha.1152
+  - @brains/utils@0.2.0-alpha.1152
+  - @brains/runtime-state@0.2.0-alpha.1152
+  - @brains/scheduler@0.2.0-alpha.1152
+
+## 0.2.0-alpha.1151
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1151
+  - @brains/contracts@0.2.0-alpha.1151
+  - @brains/image@0.2.0-alpha.1151
+  - @brains/operation-context@0.2.0-alpha.1151
+  - @brains/site-composition@0.2.0-alpha.1151
+  - @brains/utils@0.2.0-alpha.1151
+  - @brains/http-host@0.2.0-alpha.1151
+  - @brains/plugins@0.2.0-alpha.1151
+  - @brains/recurring-checks@0.2.0-alpha.1151
+  - @brains/runtime-state@0.2.0-alpha.1151
+  - @brains/scheduler@0.2.0-alpha.1151
+  - @brains/templates@0.2.0-alpha.1151
+
+## 0.2.0-alpha.1150
+
+### Patch Changes
+
+- Updated dependencies [[`96b2c38`](https://github.com/rizom-ai/brains/commit/96b2c38a9a207faa5116098a7cbd93fcc608dfcb)]:
+  - @brains/plugins@0.2.0-alpha.1150
+  - @brains/image@0.2.0-alpha.1150
+  - @brains/http-host@0.2.0-alpha.1150
+  - @brains/atproto-contracts@0.2.0-alpha.1150
+  - @brains/contracts@0.2.0-alpha.1150
+  - @brains/operation-context@0.2.0-alpha.1150
+  - @brains/site-composition@0.2.0-alpha.1150
+  - @brains/utils@0.2.0-alpha.1150
+  - @brains/recurring-checks@0.2.0-alpha.1150
+  - @brains/runtime-state@0.2.0-alpha.1150
+  - @brains/scheduler@0.2.0-alpha.1150
+  - @brains/templates@0.2.0-alpha.1150
+
+## 0.2.0-alpha.1149
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1149
+  - @brains/contracts@0.2.0-alpha.1149
+  - @brains/image@0.2.0-alpha.1149
+  - @brains/operation-context@0.2.0-alpha.1149
+  - @brains/site-composition@0.2.0-alpha.1149
+  - @brains/utils@0.2.0-alpha.1149
+  - @brains/http-host@0.2.0-alpha.1149
+  - @brains/plugins@0.2.0-alpha.1149
+  - @brains/recurring-checks@0.2.0-alpha.1149
+  - @brains/runtime-state@0.2.0-alpha.1149
+  - @brains/scheduler@0.2.0-alpha.1149
+  - @brains/templates@0.2.0-alpha.1149
+
+## 0.2.0-alpha.1148
+
+### Patch Changes
+
+- Updated dependencies [[`979c660`](https://github.com/rizom-ai/brains/commit/979c66062670b581cc20c549046a3f5a6351f0ec)]:
+  - @brains/utils@0.2.0-alpha.1148
+  - @brains/atproto-contracts@0.2.0-alpha.1148
+  - @brains/contracts@0.2.0-alpha.1148
+  - @brains/image@0.2.0-alpha.1148
+  - @brains/site-composition@0.2.0-alpha.1148
+  - @brains/http-host@0.2.0-alpha.1148
+  - @brains/plugins@0.2.0-alpha.1148
+  - @brains/recurring-checks@0.2.0-alpha.1148
+  - @brains/runtime-state@0.2.0-alpha.1148
+  - @brains/scheduler@0.2.0-alpha.1148
+  - @brains/templates@0.2.0-alpha.1148
+  - @brains/operation-context@0.2.0-alpha.1148
+
+## 0.2.0-alpha.1147
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1147
+  - @brains/contracts@0.2.0-alpha.1147
+  - @brains/image@0.2.0-alpha.1147
+  - @brains/operation-context@0.2.0-alpha.1147
+  - @brains/site-composition@0.2.0-alpha.1147
+  - @brains/utils@0.2.0-alpha.1147
+  - @brains/http-host@0.2.0-alpha.1147
+  - @brains/plugins@0.2.0-alpha.1147
+  - @brains/recurring-checks@0.2.0-alpha.1147
+  - @brains/runtime-state@0.2.0-alpha.1147
+  - @brains/scheduler@0.2.0-alpha.1147
+  - @brains/templates@0.2.0-alpha.1147
+
+## 0.2.0-alpha.1146
+
+### Patch Changes
+
+- Updated dependencies [[`064180b`](https://github.com/rizom-ai/brains/commit/064180b2b55ce1e43399b332ae72113368d71f14), [`1bf335e`](https://github.com/rizom-ai/brains/commit/1bf335ed94d2b253519abe30e638ad5eb28bc3e0), [`0f772c4`](https://github.com/rizom-ai/brains/commit/0f772c491ac70de66b59cd56c252f24182226b94)]:
+  - @brains/utils@0.2.0-alpha.1146
+  - @brains/plugins@0.2.0-alpha.1146
+  - @brains/atproto-contracts@0.2.0-alpha.1146
+  - @brains/contracts@0.2.0-alpha.1146
+  - @brains/image@0.2.0-alpha.1146
+  - @brains/site-composition@0.2.0-alpha.1146
+  - @brains/http-host@0.2.0-alpha.1146
+  - @brains/recurring-checks@0.2.0-alpha.1146
+  - @brains/runtime-state@0.2.0-alpha.1146
+  - @brains/scheduler@0.2.0-alpha.1146
+  - @brains/templates@0.2.0-alpha.1146
+  - @brains/operation-context@0.2.0-alpha.1146
+
+## 0.2.0-alpha.1145
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1145
+  - @brains/contracts@0.2.0-alpha.1145
+  - @brains/image@0.2.0-alpha.1145
+  - @brains/operation-context@0.2.0-alpha.1145
+  - @brains/site-composition@0.2.0-alpha.1145
+  - @brains/utils@0.2.0-alpha.1145
+  - @brains/http-host@0.2.0-alpha.1145
+  - @brains/plugins@0.2.0-alpha.1145
+  - @brains/recurring-checks@0.2.0-alpha.1145
+  - @brains/runtime-state@0.2.0-alpha.1145
+  - @brains/scheduler@0.2.0-alpha.1145
+  - @brains/templates@0.2.0-alpha.1145
+
+## 0.2.0-alpha.1144
+
+### Patch Changes
+
+- [#1810](https://github.com/rizom-ai/brains/pull/1810) [`e08f5a2`](https://github.com/rizom-ai/brains/commit/e08f5a23ca1aa388abe0d5caa09ccb215ba2d848) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A body that opens with a `---` line is no longer read for a header in the last places that still looked for one. A site page takes its cover and Open Graph images from an entry's fields, not from a block its body opens with. `system_create` of a paperstage from written text or from a deck keeps a body's opening block as text unless the caller says the content is a whole document. Memory excerpts and the action-item and claim lists no longer cut the text between two horizontal rules. A generated note whose body opens with a block of `key: value` lines or a rule keeps it as its text. Interface and projection entity reads now offer `getEntityReadForm`, so the web chat's Ask copy and series descriptions read the style guide in the form its type's reads hold it. The unused `shell:base-entity-display` template is removed.
+- Updated dependencies [[`e08f5a2`](https://github.com/rizom-ai/brains/commit/e08f5a23ca1aa388abe0d5caa09ccb215ba2d848)]:
+  - @brains/image@0.2.0-alpha.1144
+  - @brains/plugins@0.2.0-alpha.1144
+  - @brains/http-host@0.2.0-alpha.1144
+  - @brains/atproto-contracts@0.2.0-alpha.1144
+  - @brains/contracts@0.2.0-alpha.1144
+  - @brains/operation-context@0.2.0-alpha.1144
+  - @brains/site-composition@0.2.0-alpha.1144
+  - @brains/utils@0.2.0-alpha.1144
+  - @brains/recurring-checks@0.2.0-alpha.1144
+  - @brains/runtime-state@0.2.0-alpha.1144
+  - @brains/scheduler@0.2.0-alpha.1144
+  - @brains/templates@0.2.0-alpha.1144
+
 ## 0.2.0-alpha.1143
 
 ### Patch Changes

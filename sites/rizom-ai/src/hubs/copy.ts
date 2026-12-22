@@ -237,10 +237,15 @@ export const hubsRoute: RouteDefinitionInput = {
         title: "One challenge, and the people around the hub.",
         body: [
           "An organization brings a challenge and pays for six months of work on it. Startups and freelancers from the hub’s community work on it together, and the organization keeps the result in a Brain of its own.",
-          "The hub brings the space and the community. Before a lab starts, monthly meetings gather people around challenges, and the project’s Brain suggests who should be at the next one. The meetings start in April 2027, some at Microlab Eindhoven and some online, and the first lab follows from them.",
+          "The hub brings the space and the community. Before a lab starts, monthly meetings gather people around challenges, and the project’s Brain suggests who should be at the next one. The meetings start in April 2027, some in person and some online, and the first lab follows from them.",
           "Does your organization depend on platforms it has no say over? Bring that challenge to a meeting.",
         ],
-        links: [{ label: "Bring a challenge", href: "/challenge" }],
+        links: [
+          {
+            label: "Bring a challenge",
+            href: "/labs/digital-autonomy#challenge",
+          },
+        ],
       },
     },
     {
@@ -257,46 +262,6 @@ export const hubsRoute: RouteDefinitionInput = {
           { label: "Run a Brain", href: "https://docs.rizom.ai" },
           { label: "Source code", href: "https://github.com/rizom-ai/brains" },
         ],
-      },
-    },
-  ],
-};
-
-/** Where the hubs page's lab chapter sends an organization. Starting copy only. */
-export const challengeRoute: RouteDefinitionInput = {
-  id: "challenge",
-  path: "/challenge",
-  title: "Bring a challenge — Rizom",
-  description:
-    "Does your organization depend on platforms it has no say over? Describe what you would want to decide yourself.",
-  layout: "default",
-  navigation: { show: false },
-  sections: [
-    {
-      id: "form",
-      template: "hubs:challenge",
-      content: {
-        eyebrow: "Rizom Lab",
-        title: "Bring a challenge",
-        body: [
-          "Does your organization depend on platforms it has no say over? Describe what you would want to decide yourself.",
-          "From April 2027, one organization a month brings its challenge to a meeting, and people who know the subject join. One of those challenges becomes the first lab.",
-        ],
-        privacy:
-          "The people who run the Rizom Foundation’s Brain can read what you send. We reply by email.",
-        organization: "Organization",
-        name: "Your name",
-        email: "Email address",
-        challenge: "The challenge",
-        placeholder:
-          "What do you depend on today, and what would you want to decide yourself?",
-        submit: "Send the challenge",
-        topic: "A challenge for a Rizom Lab meeting.",
-        confirmation:
-          "The Foundation received your challenge and can reply by email.",
-        error:
-          "We couldn’t confirm your challenge. Please try again or use the contact form.",
-        contact: "Open the contact form",
       },
     },
   ],

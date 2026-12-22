@@ -1,6 +1,7 @@
 import { ASK_SHEET_ATTRIBUTE } from "@brains/contracts";
 import { BRANCH_SCRIPT } from "./branch-script";
 import { THREADS_SCRIPT } from "./threads-script";
+import { DRAFT_SCRIPT } from "./draft-script";
 
 export const EXPLORER_SCRIPT: string = `(function () {
   const visit = document.querySelector('.brain-visit');
@@ -22,7 +23,7 @@ export const EXPLORER_SCRIPT: string = `(function () {
     const link=event.target.closest('a');
     if(menu && (link || !menu.contains(event.target))) menu.open=false;
     if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    if(ask && link?.getAttribute('href')==='#ask') {
+    if(ask && link?.getAttribute('href')==='#ask' && !link.matches('[data-ask-reading],[data-use-example]')) {
       event.preventDefault();
       if(ask.open) ask.open=false;
       else openAsk();
@@ -38,7 +39,7 @@ export const EXPLORER_SCRIPT: string = `(function () {
   });
   document.addEventListener('keydown', event => {
     // Web Chat owns the full-screen phone sheet, including Back and Escape.
-    if(event.key!=='Escape' || event.defaultPrevented || ask?.querySelector('[${ASK_SHEET_ATTRIBUTE}]')) return;
+    if(event.key!=='Escape' || event.defaultPrevented || sheet?.open || ask?.querySelector('[${ASK_SHEET_ATTRIBUTE}]')) return;
     if(menu?.open) {
       menu.open=false;menu.querySelector('summary').focus();
     } else if(ask?.open) {
@@ -47,6 +48,16 @@ export const EXPLORER_SCRIPT: string = `(function () {
       location.hash='overview';
     }
   });
+  const backToTop=document.querySelector('.brain-top');
+  if(backToTop) {
+    const measure=()=>{backToTop.hidden=document.documentElement.scrollHeight<=window.innerHeight+1;};
+    new ResizeObserver(measure).observe(document.body);
+    window.addEventListener('resize',measure);
+    backToTop.onclick=()=>{
+      window.scrollTo(0,0);
+      document.querySelector('.brain-home').focus({preventScroll:true});
+    };
+  }
   const intro=visit.querySelector('.brain-voice > p');
   if(intro) {
     const more=visit.querySelector('.brain-more');
@@ -70,24 +81,7 @@ export const EXPLORER_SCRIPT: string = `(function () {
         source.hidden=!!select.value && select.value!==source.dataset.source;
     };
   }
-  // Drafts stay in this document. Never submit, mutate a chat draft, or index visitor edits.
-  for(const button of all(visit,'.brain-example button')) {
-    const example=button.previousElementSibling;
-    const draft=document.createElement('textarea');
-    draft.setAttribute('aria-label','Edit example question');
-    draft.value=example.textContent;
-    draft.rows=Math.min(6,Math.ceil(draft.value.length/44)+1);
-    example.hidden=true;
-    example.after(draft);
-    button.hidden=!navigator.clipboard?.writeText;
-    draft.oninput=()=>{button.textContent='Copy question';};
-    button.onclick=async()=>{
-      try {
-        await navigator.clipboard.writeText(draft.value);
-        button.textContent='Copied';
-      } catch {draft.select();button.textContent='Copy selected text';}
-    };
-  }
+${DRAFT_SCRIPT}
 ${BRANCH_SCRIPT}
 ${THREADS_SCRIPT}
   growTree();
@@ -107,8 +101,10 @@ ${THREADS_SCRIPT}
         back.dataset.title=back.textContent;
       }
       const overview=previous==='' || previous==='#overview';
-      back.href=overview?'#overview':previous==='#threads'?'#threads':back.dataset.home;
-      back.textContent=overview?'← Overview':previous==='#threads'?'← Follow a word':back.dataset.title;
+      const source=previous && document.getElementById(previous.slice(1));
+      const related=source && all(source,'a.reading-link').some(a=>a.hash===location.hash);
+      back.href=related?previous:overview?'#overview':previous==='#threads'?'#threads':back.dataset.home;
+      back.textContent=related?'← '+source.querySelector('h2').textContent:overview?'← Overview':previous==='#threads'?'← Follow a word':back.dataset.title;
     }
     if(target.id==='system') target.closest('details').open=true;
     screen.focus({preventScroll:true});

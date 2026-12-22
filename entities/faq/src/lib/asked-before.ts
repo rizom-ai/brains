@@ -88,7 +88,7 @@ export async function answerAskedBefore(
     current.metadata.status !== "published"
   )
     return {};
-  const { frontmatter, answer, sources } = readFaq(current);
+  const { frontmatter, answer, sources } = readFaq(current, "body");
   if (frontmatter.status !== "published") return {};
   return {
     hit: {

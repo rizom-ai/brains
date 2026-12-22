@@ -11,6 +11,7 @@ import { type FetchLike } from "@brains/utils/fetch-like";
 import {
   createSafePublicFetch,
   type ResolveHostname,
+  type GuardedFetch,
 } from "@brains/utils/safe-public-fetch";
 import {
   atprotoConfigSchema,
@@ -64,7 +65,7 @@ export interface AtprotoPluginDeps {
     pdsEndpoint: string;
     identifier: string;
     appPassword: string;
-    fetch?: FetchLike | undefined;
+    fetch?: GuardedFetch | undefined;
   }) => AtprotoPdsClientLike;
   projectionRegistry?: AtprotoProjectionRegistry;
   fetch?: FetchLike;
@@ -92,7 +93,7 @@ export class AtprotoService {
   private readonly config: AtprotoConfig;
   private readonly logger: Logger;
   private readonly publishingTasks: PublishingTaskQueue;
-  private readonly discoveryFetch: FetchLike;
+  private readonly discoveryFetch: GuardedFetch;
   private readonly identity: AtprotoIdentityResolver;
   private readonly records: ProjectedRecords;
   private readonly discovery: BrainCardDiscovery;

@@ -6,12 +6,14 @@
  *
  * 0. The opening: the Brains apart, each on its own.
  * 1. The case: Brains joined to their neighbors, with no center.
- * 2. Members' writing: four authors keep an article beside them; the
+ * 2. What a Brain is: one of them up close, with the notes it answers from.
+ * 3. Members' writing: four authors keep an article beside them; the
  *    Foundation's selection is a thread through the articles, not a hub.
- * 3. The mission: the Brains move out of the middle and connect around it.
- * 4. Events: the same Brains meet in three smaller groups.
- * 5. Supporters contribute to a common line, not to a central owner.
- * 6. The ring returns above that line. The drawing leaves with this chapter.
+ * 4. The mission: the Brains move out of the middle and connect around it.
+ * 5. Events: the same Brains meet in three smaller groups.
+ * 6. Why a foundation: the ring stands on a common line.
+ * 7. Supporters contribute to that line, not to a central owner. The drawing
+ *    leaves with this chapter.
  */
 import { illustratedOrganism, nodeIcon } from "../story/glyph";
 import commonsStyles from "./commons.css" with { type: "text" };
@@ -87,6 +89,16 @@ const neighbors = threads("nb", [
   ["L13", "L9", 10],
 ]);
 
+/* ---- one Brain up close, and the notes it answers from ---- */
+
+const CLOSE = "L10";
+const notesAt: Point[] = [
+  [180, 190],
+  [420, 190],
+  [180, 386],
+  [420, 386],
+];
+
 /* ---- members' writing: articles beside their authors ---- */
 
 const authors = [0, 3, 8, 11];
@@ -109,6 +121,11 @@ const selection = threads("se", [
   ["D2", "D0", -40],
 ]);
 
+const notes = threads(
+  "no",
+  D.map((id, i) => [CLOSE, id, i % 2 ? 14 : -14] as const),
+);
+
 /* ---- the mission: out of the middle, joined around it ---- */
 
 const angleOrder = scattered
@@ -119,6 +136,12 @@ const angleOrder = scattered
 const seats = ring(L.length, 229, -Math.PI + Math.PI / L.length);
 const decentered = scattered.map((_, i) =>
   pointAt(seats, angleOrder.indexOf(i)),
+);
+// Up close, the other Brains step back to a wider ring in the same order.
+const others = angleOrder.filter((i) => `L${i}` !== CLOSE);
+const behind = ring(others.length, 238, -Math.PI / 2, C, 288);
+const back = Object.fromEntries(
+  others.map((i, k) => [`L${i}`, at(pointAt(behind, k), 5, 0.2)] as const),
 );
 // Each participant connects to the next, never to a hub.
 const byAngle = angleOrder.map((i) => `L${i}`);
@@ -202,7 +225,13 @@ export const foundationOrganism: Organism = illustratedOrganism({
     placed(apart, "L"),
     // 1. The case.
     placed(scattered, "L"),
-    // 2. Members' writing.
+    // 2. What a Brain is.
+    {
+      ...back,
+      [CLOSE]: at([C, 288], 9),
+      ...placed(notesAt, "D"),
+    },
+    // 3. Members' writing.
     {
       ...placed(scattered, "L", 6, 0.32),
       // Leave the selection thread clear of the other members' marks.
@@ -215,16 +244,10 @@ export const foundationOrganism: Organism = illustratedOrganism({
       ),
       ...placed(articleAt, "D"),
     },
-    // 3. The mission.
+    // 4. The mission.
     { ...placed(decentered, "L", 8), ...gathered(articleAt, "D", [C, C]) },
-    // 4. Events.
+    // 5. Events.
     { ...met, SV: at(screen, 1) },
-    // 5. Founding supporters.
-    {
-      ...placed(lifted, "L", 7, 0.8),
-      ...rootPlaced,
-      ...placed(giftAt, "G", 7),
-    },
     // 6. Why a foundation.
     {
       ...placed(held, "L"),
@@ -234,9 +257,16 @@ export const foundationOrganism: Organism = illustratedOrganism({
       NAME: at(pointAt(rootAt, 6), 1),
       ...placed(rootAt, "G", 0, 0),
     },
+    // 7. Founding supporters.
+    {
+      ...placed(lifted, "L", 7, 0.8),
+      ...rootPlaced,
+      ...placed(giftAt, "G", 7),
+    },
   ],
   links: [
     ...neighbors,
+    ...notes,
     ...authorship,
     ...selection,
     ...around,
@@ -249,24 +279,27 @@ export const foundationOrganism: Organism = illustratedOrganism({
   visible: [
     [],
     names(neighbors),
+    names(notes),
     [...names(authorship), ...names(selection)],
     names(around),
     [...names(atTable), ...names(watching), ...names(together)],
-    [...names(neighbors), ...names(root), ...names(giving)],
     [...names(around), ...names(root)],
+    [...names(neighbors), ...names(root), ...names(giving)],
   ],
   flowing: [
     [],
     ["nb2", "nb9", "nb14"],
+    names(notes),
     names(selection),
     names(around).filter((_, i) => i % 3 === 0),
     names(watching),
-    names(giving).filter((_, i) => i % 2 === 0),
     [],
+    names(giving).filter((_, i) => i % 2 === 0),
   ],
   labels: [
     [],
     [],
+    [[C, 584, "one Brain, and the notes it answers from"]],
     [[C, 584, "each article stays beside its author"]],
     [[C, C + 4, "no one in the middle"]],
     [
@@ -274,7 +307,7 @@ export const foundationOrganism: Organism = illustratedOrganism({
       [421, 56, "the work, shown live"],
       [C, 578, "a public program"],
     ],
-    [[C, 584, "the first year, started by founding supporters"]],
     [[C, 584, "the code, the method, the name, held in common"]],
+    [[C, 584, "the first year, started by founding supporters"]],
   ] satisfies Label[][],
 });

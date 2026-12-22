@@ -21,7 +21,13 @@ async function tempStorageDir(): Promise<string> {
 async function settleStartupContent(
   harness: ReturnType<typeof createPluginHarness>,
 ): Promise<void> {
-  await harness.sendMessage(SYSTEM_CHANNELS.startupContentSettled, {});
+  // Like shell boot, notify every seed contributor, not just the first.
+  await harness.sendMessage(
+    SYSTEM_CHANNELS.startupContentSettled,
+    { timestamp: new Date().toISOString() },
+    "shell",
+    true,
+  );
 }
 
 async function installHarness(): Promise<

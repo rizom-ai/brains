@@ -51,7 +51,7 @@ async function summarize(
   return {
     success: true,
     id: context.entityId ?? `summary-${saved.id}`,
-    content: body,
+    body,
     metadata: { title: saved.metadata.title, bookmarkId: saved.id },
     linkInto: coverLink(saved.id),
   };
@@ -173,9 +173,37 @@ export const invalidGenerationResult: EntityGenerationResult<
   typeof summaryMetadata
 > = {
   success: true,
-  content: "",
+  body: "",
   // @ts-expect-error Generated metadata is the type's own schema input.
   metadata: { title: "Missing its bookmark" },
+};
+
+// A generation that built its whole document says so.
+export const documentGenerationResult: EntityGenerationResult<
+  typeof summaryMetadata
+> = {
+  success: true,
+  document: "---\ntitle: Saved\nbookmarkId: saved\n---\nA summary.\n",
+  metadata: { title: "Saved", bookmarkId: "saved" },
+};
+
+export const formlessGenerationResult: EntityGenerationResult<
+  typeof summaryMetadata
+> = {
+  success: true,
+  // @ts-expect-error A generation states its text's form: a body or a document.
+  content: "A summary.",
+  metadata: { title: "Saved", bookmarkId: "saved" },
+};
+
+export const twoFormGenerationResult: EntityGenerationResult<
+  typeof summaryMetadata
+> = {
+  success: true,
+  body: "A summary.",
+  // @ts-expect-error Its text is a body or a document, never both.
+  document: "---\ntitle: Saved\n---\nA summary.\n",
+  metadata: { title: "Saved", bookmarkId: "saved" },
 };
 
 // @ts-expect-error A link names the field or list it writes.

@@ -204,6 +204,32 @@ describe("setupInitialSync", () => {
     expect(completions(context)).toEqual([]);
   });
 
+  it("leaves unfinished imports for the next startup when shutting down", async () => {
+    const context = await createMockContext();
+    const operationStatus = createOperationStatus();
+    const reconciliation = createReconciliation(batchResult("initial-batch"));
+    const stop = setupInitialSync({
+      context,
+      getDirectorySync: () => createMockDirectorySync(),
+      config: baseConfig,
+      logger: createSilentLogger(),
+      gitSync: createMockGitSync(),
+      operationStatus,
+      reconciliation,
+    });
+    await registerPlugins(context);
+    expect(operationStatus.attachBatch).toHaveBeenCalledWith(
+      "startup-run",
+      "initial-batch",
+    );
+    await stop();
+    await settleBatch(context, "initial-batch", "failed", ["late failure"]);
+    expect(completions(context)).toEqual([]);
+    expect(operationStatus.failRun).not.toHaveBeenCalled();
+    expect(operationStatus.completeRun).not.toHaveBeenCalled();
+    expect(reconciliation.requireFullScan).not.toHaveBeenCalled();
+  });
+
   it("sends initialSyncCompleted when its batch completes", async () => {
     const context = await createMockContext();
 

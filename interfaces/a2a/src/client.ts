@@ -11,7 +11,12 @@ import {
 } from "@brains/sdk/internal/interface-runtime";
 import { runWithInterruptibleTimeout } from "./client-lifecycle";
 import { getErrorMessage } from "@brains/utils/error";
-import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
+import {
+  createPinnedPublicFetch,
+  UnsafePublicResourceError,
+  type ResolveHostname,
+  type GuardedFetch,
+} from "@brains/utils/safe-public-fetch";
 import {
   SourceCitationSchema,
   a2aPeerAnswerSchema,
@@ -316,7 +321,7 @@ function isExactDomainLikeAgentId(agentId: string): boolean {
 async function sendMessage(
   endpointUrl: string,
   message: string,
-  fetchFn: FetchFn,
+  fetchFn: GuardedFetch,
   requestSigner: A2ARequestSigner | undefined,
   options: Required<A2ANetworkOptions>,
   signal?: AbortSignal,
@@ -362,6 +367,10 @@ async function sendMessage(
           method: "POST",
           headers,
           body,
+          // The card's host was checked public; a redirect could point
+          // anywhere. It comes back as an answer, refused below as any
+          // other non-success status, and is never followed or retried.
+          redirect: "manual",
         },
         options.requestTimeoutMs,
         signal,
@@ -518,7 +527,7 @@ class A2AStreamIdleTimeoutError extends Error {
 }
 
 async function fetchWithTimeout(
-  fetchFn: FetchFn,
+  fetchFn: GuardedFetch,
   url: string,
   init: RequestInit,
   timeoutMs: number,
@@ -569,7 +578,8 @@ async function cancelReader(
 function isRetryableNetworkError(error: unknown): boolean {
   if (
     error instanceof A2ARequestTimeoutError ||
-    error instanceof A2AStreamIdleTimeoutError
+    error instanceof A2AStreamIdleTimeoutError ||
+    error instanceof UnsafePublicResourceError
   ) {
     return false;
   }
@@ -676,6 +686,12 @@ export async function executeAgentCall(
   options: ExecuteAgentCallOptions = {},
 ): Promise<ToolResponse> {
   const fetchFn = deps.fetch ?? globalThis.fetch;
+  // The card's host was checked public, but a second lookup could answer
+  // otherwise: the message goes only to an address checked as it is sent.
+  const peerFetch = createPinnedPublicFetch({
+    fetchFn,
+    resolveHostname: deps.resolveHostname,
+  });
   const signal = options.signal;
   signal?.throwIfAborted();
   const networkOptions: Required<A2ANetworkOptions> = {
@@ -771,7 +787,7 @@ export async function executeAgentCall(
       await sendMessage(
         verified.card.url,
         input.message,
-        fetchFn,
+        peerFetch,
         deps.requestSigner,
         networkOptions,
         signal,
@@ -838,7 +854,7 @@ export async function executeAgentCall(
     await sendMessage(
       verified.card.url,
       input.message,
-      fetchFn,
+      peerFetch,
       deps.requestSigner,
       networkOptions,
       signal,

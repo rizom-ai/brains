@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AUTH_ACCOUNT_MUTATION_ACTIONS,
   type AuthAccountAppPasswordSecret,
+  type AuthAccountLinkedBrain,
   type AuthAccountMutation,
   type AuthAppPasswordAccess,
   type AuthAccountPluginSettingsForm,
@@ -111,6 +112,8 @@ export interface AccountActions {
   revokeAppPassword: (appPasswordId: string) => void;
   /** Sends the person to the brain at this domain to link it. */
   linkBrain: (domain: string) => void;
+  /** Removes a linked brain, which signs the person out everywhere. */
+  removeLinkedBrain: (brain: AuthAccountLinkedBrain) => void;
   forgetSignInApproval: (clientId: string) => void;
 }
 
@@ -121,6 +124,8 @@ export interface AccountActions {
  */
 export function useAccountActions(input: AccountActionsInput): AccountActions {
   const { client, initialAccount } = input;
+  const navigate =
+    input.navigate ?? ((url: string): void => globalThis.location.assign(url));
   const [account, setAccount] = useState(initialAccount);
   const [displayName, setDisplayName] = useState(
     initialAccount?.displayName ?? input.initialDisplayName,
@@ -189,6 +194,22 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
   ): Promise<AuthAccountSnapshot | undefined> =>
     (await client.mutateAccount(mutation)).account;
 
+  /**
+   * A change that ends this session too: the page leaves for the login
+   * instead of showing an account it can no longer read.
+   */
+  const signOut = (
+    pending: string,
+    complete: string,
+    mutation: AuthAccountMutation,
+  ): void => {
+    void run(pending, complete, async () => {
+      await client.mutateAccount(mutation);
+      navigate(`/login?return_to=${encodeURIComponent(input.routePath)}`);
+      return undefined;
+    });
+  };
+
   const confirmMutation = (
     copy: ConfirmedMutationCopy,
     mutation: AuthAccountMutation,
@@ -256,26 +277,17 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
         action: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeOtherSessions,
         confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeOtherSessions,
       }),
-    // Ending this session too, so the page leaves for the login instead of
-    // showing an account it can no longer read.
     revokeAllSessions: () =>
       setConfirmation({
         title: "Sign out everywhere?",
         message:
           "This ends every session, including this one. You will need your passkey to return.",
         confirmLabel: "Sign out everywhere",
-        action: () => {
-          void run("Signing out everywhere…", "Signed out.", async () => {
-            await client.mutateAccount({
-              action: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAllSessions,
-              confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAllSessions,
-            });
-            window.location.assign(
-              `/login?return_to=${encodeURIComponent(input.routePath)}`,
-            );
-            return undefined;
-          });
-        },
+        action: () =>
+          signOut("Signing out everywhere…", "Signed out.", {
+            action: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAllSessions,
+            confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAllSessions,
+          }),
       }),
     saveSettings: (settings, formData): void => {
       const values = settingsFormValues(settings.fields, formData);
@@ -304,13 +316,23 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
     dismissCreatedAppPassword: () => setCreatedAppPassword(null),
     linkBrain: (domain): void => {
       void run("Finding your brain…", "Opening your brain…", async () => {
-        const location = await client.startBrainLink(domain, input.routePath);
-        (input.navigate ?? ((url): void => globalThis.location.assign(url)))(
-          location,
-        );
+        navigate(await client.startBrainLink(domain, input.routePath));
         return undefined;
       });
     },
+    removeLinkedBrain: (brain) =>
+      setConfirmation({
+        title: `Remove ${brain.host}?`,
+        message:
+          "You will no longer sign in to this brain through it. This signs you out everywhere, including here, ends your Claude connections and app passwords, and unlinks the Matrix account that came with it.",
+        confirmLabel: "Remove brain",
+        action: () =>
+          signOut("Removing brain…", "Brain removed.", {
+            action: AUTH_ACCOUNT_MUTATION_ACTIONS.removeLinkedBrain,
+            confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.removeLinkedBrain,
+            linkedBrainId: brain.id,
+          }),
+      }),
     forgetSignInApproval: (clientId) =>
       confirmMutation(CONFIRMED_MUTATIONS.forgetSignInApproval, {
         action: AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval,

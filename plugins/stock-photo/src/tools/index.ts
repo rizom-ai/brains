@@ -17,6 +17,7 @@ import {
 } from "../lib/set-cover-image";
 import { getErrorMessage } from "@brains/utils/error";
 import { definedFields } from "@brains/utils/strip-undefined";
+import { unsplashApiUrlSchema } from "../lib/unsplash-client";
 
 export interface StockPhotoToolsDeps {
   provider: StockPhotoProvider;
@@ -44,9 +45,9 @@ const searchInputSchema = z.object({
 
 const selectInputSchema = z.object({
   photoId: z.string().describe("Photo ID from search results"),
-  downloadLocation: z
-    .url()
-    .describe("Download tracking URL (required by provider ToS)"),
+  downloadLocation: unsplashApiUrlSchema.describe(
+    "Download tracking URL from search results, on api.unsplash.com (required by provider ToS)",
+  ),
   photographerName: z.string().describe("Photographer name for attribution"),
   photographerUrl: z.url().describe("Photographer profile URL for attribution"),
   sourceUrl: z.url().describe("Photo page URL on provider"),

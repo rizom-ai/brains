@@ -4,6 +4,7 @@ import { createPluginHarness } from "@brains/plugins/test";
 import { createMockProgressReporter } from "@brains/test-utils";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import { agentDiscoveryPlugins, installAll } from "./agent-discovery-plugins";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 /**
  * `agent:generation` makes an agent from its Agent Card, as the agent
@@ -20,7 +21,10 @@ function cardFetch(card: Record<string, unknown>): {
   return {
     calls,
     fetch: async (input, init): Promise<Response> => {
-      calls.push({ url: String(input), signal: init?.signal ?? undefined });
+      calls.push({
+        url: requestedUrl(input, init).toString(),
+        signal: init?.signal ?? undefined,
+      });
       return Response.json(card);
     },
   };

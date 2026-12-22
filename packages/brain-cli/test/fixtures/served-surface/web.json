@@ -477,12 +477,25 @@
         "iat",
         "nonce",
         "name",
-        "preferred_username"
+        "preferred_username",
+        "matrix_user_id"
       ]
     }
   },
   {
     "request": "GET localhost/login",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "11074",
+      "content-type": "text/html; charset=utf-8",
+      "date": "<date>",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY"
+    }
+  },
+  {
+    "request": "GET localhost/login {\"cookie\":\"brains_auth_session=old\"}",
     "status": 200,
     "headers": {
       "cache-control": "no-store",
@@ -619,9 +632,11 @@
     "status": 200,
     "headers": {
       "cache-control": "private, no-store",
-      "content-length": "22217 + 2 × <version>",
+      "content-length": "22054 + 1 × <version>",
+      "content-security-policy": "frame-ancestors 'none'",
       "content-type": "text/html; charset=utf-8",
-      "date": "<date>"
+      "date": "<date>",
+      "x-frame-options": "DENY"
     }
   },
   {
@@ -629,9 +644,11 @@
     "status": 200,
     "headers": {
       "cache-control": "private, no-store",
-      "content-length": "22227 + 2 × <version>",
+      "content-length": "22064 + 1 × <version>",
+      "content-security-policy": "frame-ancestors 'none'",
       "content-type": "text/html; charset=utf-8",
-      "date": "<date>"
+      "date": "<date>",
+      "x-frame-options": "DENY"
     }
   },
   {

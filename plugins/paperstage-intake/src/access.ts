@@ -3,7 +3,11 @@ import type {
   IRuntimeStateNamespace,
   IRuntimeStateStore,
 } from "@brains/sdk/internal/service-runtime";
-import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
+import {
+  isLoopbackIssuer,
+  type WebRouteDefinition,
+  type WebRouteTransportContext,
+} from "@brains/sdk/internal/interface-runtime";
 import { sha256Hex } from "@brains/utils/hash";
 import {
   MAIL_FONT,
@@ -57,7 +61,7 @@ const CODE = /^\d{6}$/;
 const PENDING = "ps_pending";
 const KEY = /^[a-f0-9]{64}$/;
 const DRAWER_LIFE_S = 90 * 86_400;
-const COOKIE = "ps_drawer";
+const DRAWER = "ps_drawer";
 const DAY = 86_400_000;
 
 /**
@@ -220,8 +224,7 @@ export class DrawAccess {
       method: "POST",
       public: true,
       preview: true,
-      handler: (request, transport) =>
-        this.requestLink(request, transport?.remoteAddress),
+      handler: (request, transport) => this.requestLink(request, transport),
     };
   }
 
@@ -232,8 +235,7 @@ export class DrawAccess {
       method: "POST",
       public: true,
       preview: true,
-      handler: (request, transport) =>
-        this.useCode(request, transport?.remoteAddress, "draw"),
+      handler: (request, transport) => this.useCode(request, transport, "draw"),
     };
   }
 
@@ -246,23 +248,21 @@ export class DrawAccess {
         public: true,
         preview: true,
         handler: (request, transport) =>
-          this.useCode(request, transport?.remoteAddress, "sign-in"),
+          this.useCode(request, transport, "sign-in"),
       },
       {
         path: SIGN_IN_PATH,
         method: "POST",
         public: true,
         preview: true,
-        handler: (request, transport) =>
-          this.requestSignIn(request, transport?.remoteAddress),
+        handler: (request, transport) => this.requestSignIn(request, transport),
       },
       {
         path: SIGN_OUT_PATH,
         method: "POST",
         public: true,
         preview: true,
-        handler: (request, transport) =>
-          this.signOut(request, transport?.remoteAddress),
+        handler: (request, transport) => this.signOut(request, transport),
       },
     ];
   }
@@ -270,16 +270,16 @@ export class DrawAccess {
   /** `POST /paperstage/draw/access` `{email, news}`: mail a link, if the limits allow. */
   async requestLink(
     request: Request,
-    peer: string | undefined,
+    transport: WebRouteTransportContext | undefined,
   ): Promise<Response> {
-    const network = visitorNetwork(request, peer, ACCESS_PATH);
+    const network = visitorNetwork(request, transport, ACCESS_PATH);
     if (network instanceof Response) return network;
     const body: unknown = await request.json().catch(() => null);
     const asked = z
       .object({ email: z.email().max(254), news: z.boolean() })
       .safeParse(body);
     if (!asked.success) return answer(400, { error: "invalid-email" });
-    const sent = await this.mailLink(request, peer, network, {
+    const sent = await this.mailLink(request, transport, network, {
       email: asked.data.email.trim(),
       news: asked.data.news,
       purpose: "draw",
@@ -298,9 +298,9 @@ export class DrawAccess {
    */
   async requestSignIn(
     request: Request,
-    peer: string | undefined,
+    transport: WebRouteTransportContext | undefined,
   ): Promise<Response> {
-    const network = visitorNetwork(request, peer, SIGN_IN_PATH);
+    const network = visitorNetwork(request, transport, SIGN_IN_PATH);
     if (network instanceof Response) return network;
     const form = new URLSearchParams(
       (await request.text().catch(() => "")).slice(0, 2048),
@@ -315,7 +315,7 @@ export class DrawAccess {
     const mine = (query: string): Response =>
       see(`${MINE_PATH}?${query}${edit ? `&edit=${edit}` : ""}`);
     if (!email.success) return mine("error=invalid-email");
-    const sent = await this.mailLink(request, peer, network, {
+    const sent = await this.mailLink(request, transport, network, {
       email: email.data,
       news: false,
       purpose: "sign-in",
@@ -327,16 +327,15 @@ export class DrawAccess {
   }
 
   /** `POST /paperstage/signout`: this browser is no one again. */
-  async signOut(request: Request, peer: string | undefined): Promise<Response> {
-    const network = visitorNetwork(request, peer, SIGN_OUT_PATH);
+  async signOut(
+    request: Request,
+    transport: WebRouteTransportContext | undefined,
+  ): Promise<Response> {
+    const network = visitorNetwork(request, transport, SIGN_OUT_PATH);
     if (network instanceof Response) return network;
-    const value = cookieOf(request);
+    const value = cookieOf(request, DRAWER);
     if (value) await this.drawers.delete(sha256Hex(value));
-    const secure =
-      visitorUrl(request, peer).protocol === "https:" ? "; Secure" : "";
-    return see(MINE_PATH, {
-      "Set-Cookie": `${COOKIE}=; Path=${PASTE_PAGE_PATH}; Max-Age=0; HttpOnly${secure}; SameSite=Lax`,
-    });
+    return see(MINE_PATH, { "Set-Cookie": setCookie(request, DRAWER, "", 0) });
   }
 
   /**
@@ -346,7 +345,7 @@ export class DrawAccess {
    */
   private async mailLink(
     request: Request,
-    peer: string | undefined,
+    transport: WebRouteTransportContext | undefined,
     network: string,
     link: {
       email: string;
@@ -371,7 +370,7 @@ export class DrawAccess {
       codeHash: codeHash(key, code),
       tries: 0,
     });
-    const url = visitorUrl(request, peer);
+    const url = visitorUrl(request, transport);
     const path = link.purpose === "draw" ? VERIFY_PATH : SIGN_IN_VERIFY_PATH;
     const sent = await this.runtime
       .sendLink(
@@ -387,10 +386,7 @@ export class DrawAccess {
     }
     const waiting = randomBytes(24).toString("base64url");
     await this.pending.set(sha256Hex(waiting), { link: key });
-    const secure = url.protocol === "https:" ? "; Secure" : "";
-    return {
-      cookie: `${PENDING}=${waiting}; Path=${PASTE_PAGE_PATH}; Max-Age=${life / 1000}; HttpOnly${secure}; SameSite=Lax`,
-    };
+    return { cookie: setCookie(request, PENDING, waiting, life / 1000) };
   }
 
   /**
@@ -403,9 +399,9 @@ export class DrawAccess {
   async verify(
     request: Request,
     opened: LinkPurpose = "draw",
-    peer?: string,
+    transport?: WebRouteTransportContext,
   ): Promise<Response> {
-    const url = visitorUrl(request, peer);
+    const url = visitorUrl(request, transport);
     const token = url.searchParams.get("t") ?? "";
     const key = sha256Hex(token);
     const link = token ? await this.links.get(key) : null;
@@ -415,7 +411,7 @@ export class DrawAccess {
       return opened === "draw"
         ? back("expired")
         : see(`${MINE_PATH}?link=expired`);
-    const cookie = await this.signIn(link, url.protocol === "https:");
+    const cookie = await this.signIn(request, link);
     await this.runtime.signedIn?.("link");
     if (link.purpose === "sign-in") return see(landing(link), cookie);
     return back("ready", cookie);
@@ -429,11 +425,11 @@ export class DrawAccess {
    */
   async useCode(
     request: Request,
-    peer: string | undefined,
+    transport: WebRouteTransportContext | undefined,
     purpose: LinkPurpose,
   ): Promise<Response> {
     const path = purpose === "draw" ? DRAW_CODE_PATH : SIGN_IN_CODE_PATH;
-    const network = visitorNetwork(request, peer, path);
+    const network = visitorNetwork(request, transport, path);
     if (network instanceof Response) return network;
     const wrong = (): Response =>
       purpose === "draw"
@@ -459,10 +455,7 @@ export class DrawAccess {
     // Single use, as the link: whoever deletes it first has it.
     if (!(await this.links.delete(pending.link))) return wrong();
     await this.pending.delete(sha256Hex(waiting ?? ""));
-    const cookie = await this.signIn(
-      link,
-      visitorUrl(request, peer).protocol === "https:",
-    );
+    const cookie = await this.signIn(request, link);
     await this.runtime.signedIn?.("code");
     if (purpose === "sign-in") return see(landing(link), cookie);
     const ready = answer(200, { status: "ready" });
@@ -472,8 +465,8 @@ export class DrawAccess {
 
   /** A used link's session: this browser signed in as its address, and a drawing link's choice kept. */
   private async signIn(
+    request: Request,
     link: Link,
-    secure: boolean,
   ): Promise<{ "Set-Cookie": string }> {
     const person = personKey(link.email);
     if (link.purpose === "draw")
@@ -486,7 +479,7 @@ export class DrawAccess {
     });
     if (link.purpose === "draw") await this.syncOne(person);
     return {
-      "Set-Cookie": `${COOKIE}=${drawer}; Path=${PASTE_PAGE_PATH}; Max-Age=${DRAWER_LIFE_S}; HttpOnly${secure ? "; Secure" : ""}; SameSite=Lax`,
+      "Set-Cookie": setCookie(request, DRAWER, drawer, DRAWER_LIFE_S),
     };
   }
 
@@ -517,7 +510,7 @@ export class DrawAccess {
   private async sessionOf(
     request: Request,
   ): Promise<z.output<typeof drawerSchema> | undefined> {
-    const value = cookieOf(request);
+    const value = cookieOf(request, DRAWER);
     if (!value) return undefined;
     const drawer = await this.drawers.get(sha256Hex(value));
     return drawer && drawer.expiresAt > this.now() ? drawer : undefined;
@@ -648,14 +641,76 @@ export class DrawAccess {
   }
 }
 
-/** A cookie this browser sent, the session's unless named, if any. */
-function cookieOf(request: Request, name: string = COOKIE): string | undefined {
-  const value = (request.headers.get("cookie") ?? "")
+/**
+ * Whether the visit is over HTTPS, so its cookies carry `Secure` and the
+ * `__Host-` prefix that binds them to this host. Only a brain on this machine
+ * (localhost and its subdomains) is visited over plain http, and there the
+ * names stay unprefixed.
+ */
+function overHttps(request: Request): boolean {
+  const { origin, hostname } = new URL(request.url);
+  return !isLoopbackIssuer(origin) && !hostname.endsWith(".localhost");
+}
+
+function cookieName(request: Request, name: string): string {
+  return overHttps(request) ? `__Host-${name}` : name;
+}
+
+/** The `Set-Cookie` that gives this browser `value` for `life` seconds; none to clear it. */
+function setCookie(
+  request: Request,
+  name: string,
+  value: string,
+  life: number,
+): string {
+  const secure = overHttps(request) ? "; Secure" : "";
+  return `${cookieName(request, name)}=${value}; Path=/; Max-Age=${life}; HttpOnly${secure}; SameSite=Lax`;
+}
+
+/** A cookie this browser sent, if any. */
+function cookieOf(request: Request, name: string): string | undefined {
+  const value = sentCookie(request, cookieName(request, name));
+  return value === "" ? undefined : value;
+}
+
+function sentCookie(request: Request, sent: string): string | undefined {
+  return (request.headers.get("cookie") ?? "")
     .split(";")
     .map((part) => part.trim())
-    .find((part) => part.startsWith(`${name}=`))
-    ?.slice(name.length + 1);
-  return value === "" ? undefined : value;
+    .find((part) => part.startsWith(`${sent}=`))
+    ?.slice(sent.length + 1);
+}
+
+/**
+ * A route that also clears the cookies from before the `__Host-` prefix,
+ * where a browser still holds one: they sign nobody in any more.
+ */
+export function clearingOldCookies(
+  route: WebRouteDefinition,
+): WebRouteDefinition {
+  return {
+    ...route,
+    handler: async (request, transport): Promise<Response> => {
+      const response = await route.handler(request, transport);
+      if (!overHttps(request)) return response;
+      const held = [DRAWER, PENDING].filter(
+        (name) => sentCookie(request, name) !== undefined,
+      );
+      if (held.length === 0) return response;
+      const headers = new Headers(response.headers);
+      held.forEach((name) =>
+        headers.append(
+          "Set-Cookie",
+          `${name}=; Path=${PASTE_PAGE_PATH}; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
+        ),
+      );
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    },
+  };
 }
 
 /** A code as kept: hashed with its link's key, so it is never stored or compared plain. */

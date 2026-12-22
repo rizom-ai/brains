@@ -13,7 +13,10 @@ import {
   type ServiceRuntime,
 } from "@brains/plugins";
 import { join } from "node:path";
-import { authPrincipalResolveContract } from "@brains/contracts";
+import {
+  authIdentityLinkedChannel,
+  authPrincipalResolveContract,
+} from "@brains/contracts";
 import { notificationsSendContract } from "@brains/contracts";
 import type {
   ChannelDeliveryProvider,
@@ -306,6 +309,16 @@ const authServiceDefinition = defineServicePlugin({
       ...(accountSettingsSealer ? { accountSettingsSealer } : {}),
       onAccountDeleted: (actorId): void => {
         authAuthority.accountSettings.accountDeleted(actorId);
+      },
+      onIdentityLinked: (linked): void => {
+        // After the sign-in: whoever listens must not hold it up or fail it.
+        void runtime.messaging
+          .broadcast(authIdentityLinkedChannel, linked)
+          .catch((error: unknown) => {
+            runtime.logger.warn("Could not announce a linked identity", {
+              error,
+            });
+          });
       },
       accountSettingsRegistry: authAuthority.accountSettings.registry,
       autoStartInvitationDeliveryRecovery: false,

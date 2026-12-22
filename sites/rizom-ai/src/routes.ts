@@ -1,23 +1,25 @@
 import type { RouteDefinitionInput } from "@rizom/site";
-import { calendarCopy, homeCopy } from "./foundation/home-copy";
+import { activitiesRoute, digitalAutonomyRoute } from "./activities/copy";
+import { homeCopy } from "./foundation/home-copy";
 import { commonSenseParts, supportParts } from "./foundation/reading-copy";
-import { challengeRoute, hubsRoute } from "./hubs/copy";
+import { hubsRoute } from "./hubs/copy";
 import { methodRoute } from "./method/copy";
 
 type Sections = NonNullable<RouteDefinitionInput["sections"]>;
 
 // The Foundation's home: its chapters in order. The ids are content identity
-// (site-content/foundation/<chapter>.md). The seven illustrated chapters end
-// at Why; the board takes the full width after the drawing, and the layout
+// (site-content/foundation/<chapter>.md). The eight illustrated chapters end
+// at the founding supporters; the board takes the full width after the drawing, and the layout
 // closes the page with the newsletter.
 const FOUNDATION_CHAPTERS = [
   "opening",
   "hero",
+  "brain",
   "writing",
   "mission",
   "events",
-  "support",
   "why",
+  "support",
   "board",
 ];
 
@@ -51,10 +53,11 @@ export const aiRoutes: RouteDefinitionInput[] = [
     }),
   },
   methodRoute,
-  // The method told for a hub, and the form its lab chapter sends an
-  // organization to (./hubs).
+  // The method told for a hub (./hubs).
   hubsRoute,
-  challengeRoute,
+  // What the Foundation does with other people, and its first lab (./activities).
+  activitiesRoute,
+  digitalAutonomyRoute,
   {
     // The Ask room: the guest box beside the live network, and what
     // visitors asked before, answered and kept by the owner, read live from
@@ -157,23 +160,6 @@ export const aiRoutes: RouteDefinitionInput[] = [
           text: "Try again from the form at the foot of any page, or write to yeehaa@rizom.ai.",
           doors: [{ label: "Back to the writing →", href: "/writing" }],
         },
-      },
-    ],
-  },
-  {
-    // The one calendar: the kinds of gathering, and their dates once set.
-    id: "events",
-    path: "/events",
-    title: "Events — Rizom Foundation",
-    description:
-      "Roundtables, sessions and public programs: where the people around the Rizom Foundation's work meet.",
-    layout: "default",
-    navigation: { show: false },
-    sections: [
-      {
-        id: "calendar",
-        template: "foundation:calendar",
-        content: calendarCopy,
       },
     ],
   },

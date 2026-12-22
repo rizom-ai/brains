@@ -1,14 +1,5 @@
-diff --git a/node_modules/@beeper/chat-adapter-matrix/.bun-tag-4e1e888caa899acd b/.bun-tag-4e1e888caa899acd
-new file mode 100644
-index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-diff --git a/node_modules/@beeper/chat-adapter-matrix/.bun-tag-559f37f04b9224a1 b/.bun-tag-559f37f04b9224a1
-new file mode 100644
-index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-diff --git a/node_modules/@beeper/chat-adapter-matrix/.bun-tag-a71f44fa23d3684e b/.bun-tag-a71f44fa23d3684e
-new file mode 100644
-index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 0ac94bc51269da01b9237cb342909673b8222b1b..cb1e76859230b5f2764d5f5f6fc461136e30ec58 100644
+index 0ac94bc51269da01b9237cb342909673b8222b1b..dc3b694f4a20da1f90c2b5c2c1da3a0970e8d97b 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
 @@ -62,12 +62,23 @@ interface MatrixAdapterConfig {
@@ -35,8 +26,26 @@ index 0ac94bc51269da01b9237cb342909673b8222b1b..cb1e76859230b5f2764d5f5f6fc46113
  }
  interface MatrixThreadID {
      roomID: string;
+@@ -102,6 +113,8 @@ interface MatrixAuthBootstrapClient {
+ 
+ declare class MatrixAdapter implements Adapter<MatrixThreadID, MatrixEvent> {
+     readonly name = "matrix";
++    /** The client once it has started. */
++    getClient(): MatrixClient | undefined;
+     readonly userName: string;
+     private readonly baseURL;
+     private readonly auth;
+@@ -148,7 +161,7 @@
+     postChannelMessage(channelId: string, message: AdapterPostableMessage): Promise<RawMessage<MatrixEvent>>;
+     editMessage(threadId: string, messageId: string, message: AdapterPostableMessage): Promise<RawMessage<MatrixEvent>>;
+     deleteMessage(threadId: string, messageId: string): Promise<void>;
+-    addReaction(threadId: string, messageId: string, emoji: EmojiValue | string): Promise<void>;
++    addReaction(threadId: string, messageId: string, emoji: EmojiValue | string): Promise<string>;
+     removeReaction(threadId: string, messageId: string, emoji: EmojiValue | string): Promise<void>;
+     startTyping(threadId: string): Promise<void>;
+     openDM(userId: string): Promise<string>;
 diff --git a/dist/index.js b/dist/index.js
-index 3360d7352fec0df580a474088205519227cc8be0..72994e3b6d63586cad7499203ac2f8493ed1e9db 100644
+index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a726c8f63e 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -466,6 +466,7 @@ var MatrixAdapter = class {
@@ -85,7 +94,15 @@ index 3360d7352fec0df580a474088205519227cc8be0..72994e3b6d63586cad7499203ac2f849
    renderFormatted(content) {
      return stringifyMarkdown(content);
    }
-@@ -1220,7 +1231,9 @@ var MatrixAdapter = class {
+@@ -682,6 +693,7 @@ var MatrixAdapter = class {
+     );
+     const key = this.myReactionKey(threadId, messageId, rawEmoji);
+     this.myReactionByKey.set(key, response.event_id);
++    return response.event_id;
+   }
+   async removeReaction(threadId, messageId, emoji) {
+     const rawEmoji = this.rawEmoji(emoji);
+@@ -1220,7 +1232,9 @@ var MatrixAdapter = class {
        return resolved2;
      }
      const restored = await this.loadPersistedSession();
@@ -96,7 +113,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..72994e3b6d63586cad7499203ac2f849
        try {
          const whoami = await this.lookupWhoAmIFromAccessToken(restored.accessToken);
          const deviceID2 = await this.resolveDeviceID(
-@@ -1728,7 +1741,12 @@ var MatrixAdapter = class {
+@@ -1728,7 +1742,12 @@ var MatrixAdapter = class {
        return;
      }
      const inviter = event.getSender();
@@ -110,7 +127,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..72994e3b6d63586cad7499203ac2f849
        this.logger.info("Declined Matrix invite due to invite auto-join policy", {
          roomId: roomID,
          inviter
-@@ -1737,6 +1755,14 @@ var MatrixAdapter = class {
+@@ -1737,6 +1756,14 @@ var MatrixAdapter = class {
      }
      try {
        await this.joinRoomWithRetry(roomID);
@@ -125,10 +142,14 @@ index 3360d7352fec0df580a474088205519227cc8be0..72994e3b6d63586cad7499203ac2f849
        this.logger.info("Accepted Matrix invite", {
          roomId: roomID,
          inviter
-@@ -2679,10 +2705,37 @@ ${suffix}` : suffix;
+@@ -2679,10 +2706,41 @@ ${suffix}` : suffix;
      }
      return null;
    }
++  // The client once it has started, for work the Chat SDK has no words for.
++  getClient() {
++    return this.started ? this.client : void 0;
++  }
 +  // Encryption settings that arrive after construction: a device and the
 +  // recovery key, read once at initialize, before the login that uses the
 +  // device. The device is fresh each start, so its session is never reused.

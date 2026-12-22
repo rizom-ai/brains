@@ -1,3 +1,4 @@
+import type { AuthIdentityLinkedPayload } from "@brains/contracts";
 import { isLoopbackIssuer, normalizeIssuer } from "@brains/plugins";
 import type {
   AccountSettingsRegistry,
@@ -70,6 +71,8 @@ export interface AuthServiceOptions {
   accountSettingsSealer?: Sealer;
   /** Notify the app-scoped registry after an account is permanently removed. */
   onAccountDeleted?: (actorId: string) => void;
+  /** Told when an identity came with a brain the person linked. */
+  onIdentityLinked?: (linked: AuthIdentityLinkedPayload) => void;
   accountSettingsRegistry?: AccountSettingsRegistry;
   logger?: Logger;
 }
@@ -164,6 +167,9 @@ export function authRuntimeOptions(
       : {}),
     ...(options.onAccountDeleted
       ? { onAccountDeleted: options.onAccountDeleted }
+      : {}),
+    ...(options.onIdentityLinked
+      ? { onIdentityLinked: options.onIdentityLinked }
       : {}),
     ...(options.logger ? { logger: options.logger } : {}),
   };

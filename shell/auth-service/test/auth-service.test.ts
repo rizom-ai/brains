@@ -1873,7 +1873,9 @@ describe("AuthService", () => {
     const verifier =
       "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~";
     const challenge = await pkceChallenge(verifier);
-    const session = await service.createAuthSession();
+    const session = await service.createAuthSession(undefined, {
+      secure: false,
+    });
     const authorizeUrl = new URL("http://localhost:8080/authorize");
     authorizeUrl.searchParams.set("response_type", "code");
     authorizeUrl.searchParams.set("client_id", client.client_id);
@@ -1938,7 +1940,7 @@ describe("AuthService", () => {
       issuer: "https://brain.example.com",
     });
     const session = await service.createAuthSession();
-    expect(session.cookie).toContain("brains_auth_session=");
+    expect(session.cookie).toContain("__Host-brains_auth_session=");
     const request = new Request("https://brain.example.com/dashboard", {
       headers: { cookie: session.cookie },
     });
@@ -1976,7 +1978,7 @@ describe("AuthService", () => {
     expect(cleared).toHaveLength(2);
     expect(cleared[1]).toContain("__Host-brains_notifications=");
     expect(cleared[1]).toContain("Max-Age=0");
-    expect(cleared[0]).toContain("brains_auth_session=");
+    expect(cleared[0]).toContain("__Host-brains_auth_session=");
     expect(cleared[0]).toContain("Max-Age=0");
     expect(cleared[0]).toContain("; Secure");
     expect(await service.getAuthSession(request)).toBeUndefined();
@@ -2036,7 +2038,9 @@ describe("AuthService", () => {
       storageDir: await tempStorageDir(),
       issuer: "http://localhost:8080",
     });
-    const session = await service.createAuthSession();
+    const session = await service.createAuthSession(undefined, {
+      secure: false,
+    });
 
     const response = await service.handleRequest(
       new Request("http://localhost:8080/logout", {

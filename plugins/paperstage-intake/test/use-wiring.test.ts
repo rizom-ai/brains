@@ -54,17 +54,18 @@ const signInAsk = (email: string): Request =>
 describe("sign-ins are counted, by link and by code", () => {
   it("counts a link opened", async () => {
     const s = signIns();
-    await s.access.requestSignIn(signInAsk("maker@example.com"), PEER);
+    await s.access.requestSignIn(signInAsk("maker@example.com"), {
+      remoteAddress: PEER,
+    });
     await s.access.verify(new Request(s.mails[0]?.link ?? ""), "sign-in");
     expect(s.signedIn).toEqual(["link"]);
   });
 
   it("counts a code typed, and not a link that no longer works", async () => {
     const s = signIns();
-    const asked = await s.access.requestSignIn(
-      signInAsk("maker@example.com"),
-      PEER,
-    );
+    const asked = await s.access.requestSignIn(signInAsk("maker@example.com"), {
+      remoteAddress: PEER,
+    });
     const pending = (asked.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
     await s.access.useCode(
       new Request(`${ORIGIN}${SIGN_IN_CODE_PATH}`, {
@@ -76,7 +77,7 @@ describe("sign-ins are counted, by link and by code", () => {
         },
         body: new URLSearchParams({ code: s.mails[0]?.code ?? "" }).toString(),
       }),
-      PEER,
+      { remoteAddress: PEER },
       "sign-in",
     );
     await s.access.verify(new Request(s.mails[0]?.link ?? ""), "sign-in");

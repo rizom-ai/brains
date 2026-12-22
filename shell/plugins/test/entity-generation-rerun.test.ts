@@ -70,7 +70,7 @@ function dispatch(counters: Counters): Parameters<typeof defineEntity>[0] {
           return entityRuntime(context).deduplicated({
             success: true,
             id: "taken",
-            content: `Generated ${counters.generated}`,
+            body: `Generated ${counters.generated}`,
             metadata: { title: "Taken", status: "queued" },
             resultExtras: { title: "Taken" },
           });

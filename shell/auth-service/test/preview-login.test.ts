@@ -280,7 +280,9 @@ describe("preview login", () => {
       "http://localhost:8199/auth/preview?",
     );
     expect(initial?.headers.get("set-cookie")).not.toContain("Secure");
-    const { cookie } = await service.createAuthSession();
+    const { cookie } = await service.createAuthSession(undefined, {
+      secure: false,
+    });
     const callback = redirect(
       await service.handleRequest(request(redirect(initial), cookie)),
     );

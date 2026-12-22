@@ -146,6 +146,8 @@ export function extendSite(
       }
     : baseSite.entityDisplay;
 
+  const guestLinkReplacements =
+    overrides.guestLinkReplacements ?? baseSite.guestLinkReplacements;
   const staticAssets = overrideStaticAssets
     ? { ...(baseSite.staticAssets ?? {}), ...overrideStaticAssets }
     : baseSite.staticAssets;
@@ -169,6 +171,7 @@ export function extendSite(
     layouts,
     routes: mergeRoutes(baseSite.routes, overrides.routes),
     entityDisplay,
+    ...(guestLinkReplacements ? { guestLinkReplacements } : {}),
     ...(content ? { content } : {}),
     ...(sections ? { sections } : {}),
     ...(themeOverride ? { themeOverride } : {}),
@@ -187,6 +190,8 @@ export function extendSite(
     : attachSiteRuntime(extended, runtime);
 }
 
+export const guestLinkReplacementsSchema: typeof siteDefinitionSchema.shape.guestLinkReplacements =
+  siteDefinitionSchema.shape.guestLinkReplacements;
 export const themeCssSchema: z.ZodString = z.string();
 
 // A site package is the canonical @rizom/site structure; what a first-party

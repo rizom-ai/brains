@@ -4,17 +4,22 @@ import {
 } from "@brains/sdk/services";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import {
+  SYSTEM_CHANNELS,
   serviceRuntime,
   withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
 import {
   a2aPeerTrustChangedChannel,
+  authIdentityLinkedChannel,
+  type AuthIdentitySummary,
   BRAIN_BOT_LOCALPART,
   matrixBotCredentialsContract,
   notificationsSendContract,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { ensureBotAccount, type MatrixFetch } from "./bot-account";
+import { brainChatStateSchema, keepOpening, openBrainChat } from "./brain-chat";
+import { personRequest } from "./person-request";
 import {
   BotKeys,
   botKeysStateSchema,
@@ -67,6 +72,7 @@ import {
 import { signInAsPerson, type PersonSession } from "./person-sign-in";
 import { forwardingRoutes, wellKnownRoutes } from "./routes";
 import { inviteToSharedRooms } from "./shared-room-invites";
+import { nameAccount, withoutAddedSuffix } from "./display-names";
 
 /** How long to wait before asking a homeserver that is still starting again. */
 const BOT_RETRY_DELAY_MS = 15_000;
@@ -82,6 +88,20 @@ const MATRIX_WORKSPACE_PATH =
 type ServiceAuth = NonNullable<
   ReturnType<ReturnType<typeof serviceRuntime>["auth"]>
 >;
+
+/** The host of the linked brain an identity came with, if one brought it. */
+function brainItCameWith(
+  identity: AuthIdentitySummary,
+  identities: readonly AuthIdentitySummary[],
+): string | undefined {
+  const issuer = identities.find(
+    (candidate) =>
+      candidate.type === "oauth" &&
+      !candidate.revokedAt &&
+      identity.evidence.some((item) => item.sourceId === candidate.id),
+  )?.issuer;
+  return issuer && URL.canParse(issuer) ? new URL(issuer).host : undefined;
+}
 
 /** How long a person's new device waits for them to compare emoji. */
 const APPROVAL_TIMEOUT_MS = 5 * 60_000;
@@ -152,6 +172,8 @@ export interface MatrixServerState {
 
 export interface MatrixServerDeps {
   fetch?: MatrixFetch | undefined;
+  /** How long to wait before trying the bot's account again. */
+  botRetryDelayMs?: number | undefined;
   /** Replaces the bot's direct message that carries a link. */
   sendMatrixMessage?:
     ((matrixUserId: string, body: string) => Promise<void>) | undefined;
@@ -227,6 +249,12 @@ export function createMatrixServerPackage(
           chatEncryption = { value };
         };
 
+        // Settles once the chat that answers direct messages has its bot.
+        let botAnswersDirectMessages: () => void = () => undefined;
+        const directMessagesAnswered = new Promise<void>((resolve) => {
+          botAnswersDirectMessages = resolve;
+        });
+
         runtime.answer(
           matrixBotCredentialsContract,
           async ({ request }) => {
@@ -241,6 +269,7 @@ export function createMatrixServerPackage(
                 "The Matrix bot's encryption is still being set up",
               );
             }
+            if (request.directMessages) botAnswersDirectMessages();
             return { userId: botUserId, password, ...chatEncryption.value };
           },
           { everyProcess: true },
@@ -328,34 +357,54 @@ export function createMatrixServerPackage(
               },
               { actorUserId: userId },
             );
-            // The new account picks up where the person already is. A room it
-            // misses can still invite it; the link stands either way.
-            try {
-              const bot = await botSession;
-              if (!bot) return;
-              const accounts = (await requireAuth().listUserIdentities(userId))
-                .filter(
-                  (identity) =>
-                    identity.type === "matrix" &&
-                    !identity.revokedAt &&
-                    identity.label !== undefined &&
-                    identity.label !== matrixUserId,
-                )
-                .map((identity) => identity.label ?? "");
-              await inviteToSharedRooms({
-                bot,
-                botUserId,
-                personAccounts: accounts,
-                newAccount: matrixUserId,
-              });
-            } catch (error) {
-              runtime.logger.warn(
-                "Could not invite a linked Matrix account to the person's rooms",
-                { error, userId },
-              );
-            }
+            await inviteLinkedAccount(userId, matrixUserId);
           },
         });
+        // The new account picks up where the person already is. A room it
+        // misses can still invite it; the link stands either way.
+        const inviteLinkedAccount = async (
+          userId: string,
+          matrixUserId: string,
+        ): Promise<void> => {
+          try {
+            const bot = await botSession;
+            if (!bot) return;
+            const accounts = (await requireAuth().listUserIdentities(userId))
+              .filter(
+                (identity) =>
+                  identity.type === "matrix" &&
+                  !identity.revokedAt &&
+                  identity.label !== undefined &&
+                  identity.label !== matrixUserId,
+              )
+              .map((identity) => identity.label ?? "");
+            await inviteToSharedRooms({
+              bot,
+              botUserId,
+              personAccounts: accounts,
+              newAccount: matrixUserId,
+            });
+          } catch (error) {
+            runtime.logger.warn(
+              "Could not invite a linked Matrix account to the person's rooms",
+              { error, userId },
+            );
+          }
+        };
+        // An account that came with a brain the person linked is invited as
+        // one they linked by hand is.
+        runtime.listen(
+          authIdentityLinkedChannel,
+          async ({ payload }) => {
+            if (payload.type !== "matrix") return;
+            const identity = (
+              await requireAuth().listUserIdentities(payload.userId)
+            ).find((candidate) => candidate.id === payload.identityId);
+            if (!identity?.label || identity.revokedAt) return;
+            await inviteLinkedAccount(payload.userId, identity.label);
+          },
+          { mode: "observe" },
+        );
         const requireAuth = (): ServiceAuth => {
           const auth = runtime.auth();
           if (!auth) throw new Error("This brain runs without sign-in");
@@ -366,8 +415,9 @@ export function createMatrixServerPackage(
           approvals: deps.approvals ?? approvals,
           links,
           linked: {
-            list: async (userId): Promise<LinkedAccount[]> =>
-              (await requireAuth().listUserIdentities(userId))
+            list: async (userId): Promise<LinkedAccount[]> => {
+              const identities = await requireAuth().listUserIdentities(userId);
+              return identities
                 .filter(
                   (identity) =>
                     identity.type === "matrix" &&
@@ -375,15 +425,56 @@ export function createMatrixServerPackage(
                     identity.label !== undefined &&
                     !identity.label.endsWith(`:${config.serverName}`),
                 )
-                .map((identity) => ({
-                  id: identity.id,
-                  matrixUserId: identity.label ?? "",
-                })),
+                .map((identity) => {
+                  const brain = brainItCameWith(identity, identities);
+                  return {
+                    id: identity.id,
+                    matrixUserId: identity.label ?? "",
+                    ...(brain ? { brain } : {}),
+                  };
+                });
+            },
             unlink: (userId, id): Promise<void> =>
               requireAuth().detachOwnIdentity({ userId, identityId: id }),
           },
         };
         const matrix = matrixHandlers(workspaceDeps);
+        const brainChats = runtime.classRuntimeState.scoped({
+          namespace: "matrix-server.brain-chats",
+          schema: brainChatStateSchema,
+        });
+        // People find their chat with the brain ready in any Matrix app.
+        const openChat = keepOpening<PersonSession>({
+          open: async (userId, session) => {
+            await directMessagesAnswered;
+            const bot = await botSession;
+            if (!bot) throw new Error("The Matrix bot has no password yet");
+            return openBrainChat({
+              request: personRequest({
+                homeserverUrl: config.homeserverUrl,
+                session,
+                fetch: deps.fetch ?? fetch,
+              }),
+              botRequest: bot.request.bind(bot),
+              personUserId: session.userId,
+              botUserId,
+              store: {
+                get: () => brainChats.get(userId),
+                claim: (expected, value) =>
+                  expected
+                    ? brainChats.compareAndSet(userId, expected, value)
+                    : brainChats.setIfNotExists(userId, value),
+                set: (value) => brainChats.set(userId, value),
+              },
+              now: Date.now,
+            });
+          },
+          failed: (error, userId): void =>
+            runtime.logger.warn(
+              "Could not open a person's chat with the bot; trying again later",
+              { error, userId },
+            ),
+        });
         let workspacePath = MATRIX_WORKSPACE_PATH;
         runtime.registered(async () => {
           workspacePath =
@@ -434,6 +525,57 @@ export function createMatrixServerPackage(
           { mode: "observe" },
         );
 
+        // The bot shows as the brain, by the name the brain has now.
+        const nameBot = async (): Promise<void> => {
+          try {
+            const bot = await botSession;
+            if (!bot) return;
+            await nameAccount({
+              request: bot.request.bind(bot),
+              userId: botUserId,
+              name: () => runtime.identity.get().name,
+            });
+          } catch (error) {
+            runtime.logger.warn("Could not name the Matrix bot", { error });
+          }
+        };
+        runtime.listen(SYSTEM_CHANNELS.identityChanged, nameBot, {
+          mode: "observe",
+        });
+        // Accounts made while the homeserver added hearts to every name lose
+        // them again, unless the person has chosen a name since.
+        const cleanName = async (
+          userId: string,
+          session: PersonSession,
+        ): Promise<void> => {
+          try {
+            const person = (await requireAuth().listUsers()).find(
+              (candidate) => candidate.userId === userId,
+            );
+            const localpart = session.userId.slice(1).split(":")[0];
+            await nameAccount({
+              request: personRequest({
+                homeserverUrl: config.homeserverUrl,
+                session,
+                fetch: deps.fetch ?? fetch,
+              }),
+              userId: session.userId,
+              name: (shown) =>
+                withoutAddedSuffix(
+                  shown,
+                  [person?.displayName, localpart].filter(
+                    (name): name is string => Boolean(name),
+                  ),
+                ),
+            });
+          } catch (error) {
+            runtime.logger.warn("Could not check a person's Matrix name", {
+              error,
+              userId,
+            });
+          }
+        };
+
         runtime.ready(async () => {
           const held = await requireSecrets();
           // Provisioning again on each start keeps the secret in step with
@@ -452,6 +594,10 @@ export function createMatrixServerPackage(
             },
           });
 
+          let botExists: () => void = () => undefined;
+          const botAccount = new Promise<void>((resolve) => {
+            botExists = resolve;
+          });
           const ensureBot = async (): Promise<void> => {
             try {
               const outcome = await ensureBotAccount({
@@ -466,13 +612,18 @@ export function createMatrixServerPackage(
                   userId: botUserId,
                 });
               }
+              void nameBot();
+              botExists();
             } catch (error) {
               // The homeserver may still be starting; the chat adapter retries
               // its own login, and this asks again until the bot exists.
               runtime.logger.warn("Matrix bot account not ready yet", {
                 error,
               });
-              setTimeout(() => void ensureBot(), BOT_RETRY_DELAY_MS).unref();
+              setTimeout(
+                () => void ensureBot(),
+                deps.botRetryDelayMs ?? BOT_RETRY_DELAY_MS,
+              ).unref();
             }
           };
           await ensureBot();
@@ -571,8 +722,12 @@ export function createMatrixServerPackage(
             logger: runtime.logger,
           });
           // In the background: the set-up may wait on the homeserver, and the
-          // brain must not wait for it to become ready.
-          void botKeys.start().then(chatEncryptionReady, (error: unknown) => {
+          // brain must not wait for it to become ready. On a first deploy the
+          // homeserver starts after the brain, so this waits for the account:
+          // tried too early it would fail, and leave the bot without encryption
+          // until the next start.
+          const encryption = botAccount.then(() => botKeys.start());
+          void encryption.then(chatEncryptionReady, (error: unknown) => {
             runtime.logger.warn(
               "Could not set up the Matrix bot's encryption; its chat runs without it",
               { error },
@@ -634,7 +789,9 @@ export function createMatrixServerPackage(
               );
             },
             logger: runtime.logger,
-            onStarted: (userId, device): void => {
+            onStarted: (userId, device, session): void => {
+              void cleanName(userId, session);
+              openChat(userId, session);
               if (isPersonDevice(device)) {
                 watchVerificationRequests(device, (request) =>
                   approvals.received(userId, request),

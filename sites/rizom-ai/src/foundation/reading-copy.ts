@@ -123,7 +123,7 @@ export const commonSenseParts: SectionDefinitionInput[] = [
         },
         {
           term: "Hubs",
-          text: "The first public program has run in a hub, and six months later at least half of its organizations still use the memory it left behind.",
+          text: "Digital Autonomy, the first lab, is under way, and at least half of the organizations from the monthly meetings before it still use the Brain those meetings built up.",
         },
         {
           term: "Research in public",
@@ -180,8 +180,8 @@ export const supportParts: SectionDefinitionInput[] = [
       ],
       ask: {
         label: "The ask",
-        sum: "€50,000",
-        text: "in founding support, to start the Foundation’s first year. Anything beyond that takes the work further.",
+        sum: "€115,000",
+        text: "is about what the Foundation’s first year costs. Any amount towards it is welcome.",
         pledge: { label: "Pledge as a founding supporter ↓", href: "#pledge" },
         note: "The form is not a payment and commits you to nothing.",
         more: { label: "What it pays for ↓", href: "#goals" },
@@ -197,7 +197,7 @@ export const supportParts: SectionDefinitionInput[] = [
       items: [
         {
           term: "An ecosystem that remembers",
-          text: "A first public program at a hub, whose memory its participants still use six months later. [What the Foundation offers hubs →](/hubs)",
+          text: "Digital Autonomy, the first lab, under way, and the participants of the monthly meetings before it still using the Brain those meetings built up. [What the Foundation offers hubs →](/hubs)",
         },
         {
           term: "Organizations that hold their own memory",
@@ -281,8 +281,8 @@ export const supportParts: SectionDefinitionInput[] = [
         },
         {
           figure: "1",
-          label: "Lab committed",
-          note: "An organization has promised to pay for it. It has not started yet.",
+          label: "Lab planned",
+          note: "Digital Autonomy, with a kick-off in early February 2027.",
         },
       ],
       items: [
@@ -316,7 +316,7 @@ export const supportParts: SectionDefinitionInput[] = [
         {
           glyph: "person",
           term: "As a gift",
-          text: "Anyone, a person or an organization, can give once or commit to a fixed amount each year for five years. The five-year form is a periodic gift: it is set down in a short written agreement with the Foundation, and for Dutch taxpayers it is fully deductible, without the threshold that applies to one-off gifts. The Foundation is applying for recognition as a public-benefit institution (ANBI), effective from its founding date. Once that is granted, gifts made from the start are deductible, and companies can deduct a gift from their corporate tax within the usual limits.",
+          text: "Anyone, a person or an organization, can give once or commit to a fixed amount each year for five years. The five-year form is set down in a short written agreement with the Foundation.",
         },
         {
           glyph: "team",

@@ -1,5 +1,39 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.337
+
+### Patch Changes
+
+- [#1839](https://github.com/rizom-ai/brains/pull/1839) [`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let sites specify exact HTTPS replacements for retired guest answer links. Point Rizom's audit, team and setup links at their published destinations and avoid repeated contributor names in saved answers.
+- Updated dependencies [[`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8)]:
+  - @rizom/site@0.2.0-alpha.264
+
+## 0.2.0-alpha.336
+
+### Patch Changes
+
+- [#1837](https://github.com/rizom-ai/brains/pull/1837) [`328178b`](https://github.com/rizom-ai/brains/commit/328178b959446829c83900950882ecd5724b7f32) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The homepage explains what a Brain is, with one real question and answer, puts "Why a foundation" before the ask, and gives the first year's cost as the one figure.
+
+## 0.2.0-alpha.335
+
+### Patch Changes
+
+- [#1835](https://github.com/rizom-ai/brains/pull/1835) [`292de8b`](https://github.com/rizom-ai/brains/commit/292de8bb3b891858513e7297fabfd4ffb5d520ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add an Activities page that lists labs, events and the newest writing, with what is planned above what has been. It takes Writing's place in the menu; the archive stays at `/writing`. The first lab, Digital Autonomy, gets a page of its own at `/labs/digital-autonomy` with the challenge form. `/events`, `/challenge` and `/foundation` now send visitors on to the pages that replaced them.
+
+## 0.2.0-alpha.334
+
+### Patch Changes
+
+- [#1825](https://github.com/rizom-ai/brains/pull/1825) [`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow sites to map individual public records to named sections of a page. Rizom's Ask room can cite seven Foundation and Method sections at their actual anchors.
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @rizom/site@0.2.0-alpha.263
+
+## 0.2.0-alpha.333
+
+### Patch Changes
+
+- [#1819](https://github.com/rizom-ai/brains/pull/1819) [`dda9d39`](https://github.com/rizom-ai/brains/commit/dda9d398bf986fd84698f054d7fb2bb0ae3bc80c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The hubs page no longer names a location for the lab meetings, and the homepage and founding supporters page no longer mention ANBI status or tax deductions.
+
 ## 0.2.0-alpha.332
 
 ### Patch Changes

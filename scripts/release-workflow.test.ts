@@ -99,20 +99,36 @@ const pathFilteredTriggerSchema = z.looseObject({
   }),
 });
 
-function siteCiTriggers(): z.output<typeof pathFilteredTriggerSchema>["on"] {
+function pathFilteredTriggers(
+  fileName: string,
+): z.output<typeof pathFilteredTriggerSchema>["on"] {
   const result = parseYamlDocument(
-    readWorkflow("site-ci.yml"),
+    readWorkflow(fileName),
     pathFilteredTriggerSchema,
   );
   if (!result.ok) {
-    throw new Error(`Invalid site-ci.yml: ${result.error}`);
+    throw new Error(`Invalid ${fileName}: ${result.error}`);
   }
   return result.data.on;
 }
 
+const packageDirectoryPattern = /^(?:packages|sites|shared)\/[^/]+\/\*\*$/u;
+
+async function siteLanePackageDirectories(): Promise<string[]> {
+  const { packages } = await getPackages(repositoryRoot);
+  return packages
+    .filter(({ packageJson }) =>
+      packageMatchesReleaseLane(packageJson.name, "site"),
+    )
+    .map(
+      ({ dir }) => `${relative(repositoryRoot, dir).split(sep).join("/")}/**`,
+    )
+    .sort();
+}
+
 describe("Site CI path filters", () => {
   test("pushes and pull requests watch the same paths", () => {
-    const on = siteCiTriggers();
+    const on = pathFilteredTriggers("site-ci.yml");
     expect(on.pull_request.paths).toEqual(on.push.paths);
   });
 
@@ -120,25 +136,36 @@ describe("Site CI path filters", () => {
   // filters (@rizom/site*, @rizom/theme*) select. A change to any of them
   // has to start it, and a directory that holds none of them is stale.
   test("the package directories it watches are the site lane's packages", async () => {
-    const { packages } = await getPackages(repositoryRoot);
-    const siteLane = packages
-      .filter(({ packageJson }) =>
-        packageMatchesReleaseLane(packageJson.name, "site"),
-      )
-      .map(
-        ({ dir }) => `${relative(repositoryRoot, dir).split(sep).join("/")}/**`,
-      )
-      .sort();
+    const siteLane = await siteLanePackageDirectories();
     // Release tooling is watched too, but is not a site lane package.
-    const watchedPackageDirectories = siteCiTriggers()
-      .push.paths.filter((path) =>
-        /^(?:packages|sites|shared)\/[^/]+\/\*\*$/u.test(path),
-      )
+    const watchedPackageDirectories = pathFilteredTriggers("site-ci.yml")
+      .push.paths.filter((path) => packageDirectoryPattern.test(path))
       .filter((path) => path !== "packages/build-tools/**")
       .sort();
 
     expect(siteLane.length).toBeGreaterThan(0);
     expect(watchedPackageDirectories).toEqual(siteLane);
+  });
+});
+
+describe("Core CI path filters", () => {
+  test("pushes and pull requests watch the same paths", () => {
+    const on = pathFilteredTriggers("ci.yml");
+    expect(on.pull_request.paths).toEqual(on.push.paths);
+  });
+
+  // Site CI owns the site lane, so a change only to its packages must not
+  // start Core CI, and an ignored directory that holds none of them is stale.
+  test("the package directories it ignores are the site lane's packages", async () => {
+    const siteLane = await siteLanePackageDirectories();
+    const ignoredPackageDirectories = pathFilteredTriggers("ci.yml")
+      .push.paths.filter((path) => path.startsWith("!"))
+      .map((path) => path.slice(1))
+      .filter((path) => packageDirectoryPattern.test(path))
+      .sort();
+
+    expect(siteLane.length).toBeGreaterThan(0);
+    expect(ignoredPackageDirectories).toEqual(siteLane);
   });
 });
 

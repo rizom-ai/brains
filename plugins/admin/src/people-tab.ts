@@ -137,7 +137,7 @@ const attachIdentity = workspaceActionOf(attachPersonIdentity, {
   label: "Attach channel",
 });
 const detachIdentity = workspaceActionOf(detachPersonIdentity, {
-  label: "Detach channel",
+  label: "Detach identity",
 });
 const unlinkPeer = workspaceActionOf(unlinkExternalPeer, {
   label: "Unlink peer",

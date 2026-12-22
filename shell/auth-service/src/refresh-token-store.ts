@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { hashToken } from "./token-hash";
 import { nowSeconds } from "@brains/utils/date";
 import { and, eq, gt, isNull } from "drizzle-orm";
-import type { AuthRuntimeDatabase } from "./runtime-db";
-import { oauthRefreshTokens } from "./runtime-schema";
+import { InvalidGrantError } from "./auth-code-store";
+import type { AuthRuntimeDatabase, AuthRuntimeWriter } from "./runtime-db";
+import { oauthAuthCodes, oauthRefreshTokens } from "./runtime-schema";
 
 const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
 
@@ -23,6 +24,11 @@ export interface IssueRefreshTokenInput {
   clientId: string;
   subject: string;
   scope?: string;
+  /**
+   * The code the client redeemed for it. What ends a person's access deletes
+   * their codes, so one redeemed just before gives no token after.
+   */
+  redeemedCode?: string;
 }
 
 export interface IssuedRefreshToken {
@@ -39,7 +45,11 @@ export interface RefreshTokenPersistence {
   issueToken(input: IssueRefreshTokenInput): Promise<IssuedRefreshToken>;
   rotateToken(token: string, clientId: string): Promise<ConsumedRefreshToken>;
   revokeToken(token: string, clientId?: string): Promise<boolean>;
-  revokeTokensForSubject(subject: string): Promise<number>;
+  /** Pass a transaction to end them with the change they depend on. */
+  revokeTokensForSubject(
+    subject: string,
+    writer?: AuthRuntimeWriter,
+  ): Promise<number>;
 }
 
 function createRefreshToken(): string {
@@ -55,9 +65,21 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
 
   async issueToken(input: IssueRefreshTokenInput): Promise<IssuedRefreshToken> {
     const issued = createIssuedRefreshToken(input);
-    await this.database.db
-      .insert(oauthRefreshTokens)
-      .values(refreshTokenToRow(issued.record));
+    const { redeemedCode } = input;
+    await this.database.db.transaction(async (tx) => {
+      if (redeemedCode !== undefined) {
+        const [code] = await tx
+          .select({ codeHash: oauthAuthCodes.codeHash })
+          .from(oauthAuthCodes)
+          .where(eq(oauthAuthCodes.codeHash, hashToken(redeemedCode)));
+        if (!code) {
+          throw new InvalidGrantError("Authorization code no longer valid");
+        }
+      }
+      await tx
+        .insert(oauthRefreshTokens)
+        .values(refreshTokenToRow(issued.record));
+    });
     return issued;
   }
 
@@ -138,8 +160,11 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
     return revoked.length > 0;
   }
 
-  async revokeTokensForSubject(subject: string): Promise<number> {
-    const revoked = await this.database.db
+  async revokeTokensForSubject(
+    subject: string,
+    writer: AuthRuntimeWriter = this.database.db,
+  ): Promise<number> {
+    const revoked = await writer
       .update(oauthRefreshTokens)
       .set({ revokedAt: nowSeconds() })
       .where(

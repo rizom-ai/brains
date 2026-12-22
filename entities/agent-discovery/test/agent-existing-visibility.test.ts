@@ -31,6 +31,7 @@ import { createAgentConnectTool } from "../src/tools/agent-connect";
 import { scanAgentDirectories } from "../src/tools/agent-scan-directories";
 import { createAgentSetStandingTool } from "../src/tools/agent-set-standing";
 import { createTestAgent } from "./fixtures/agent";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 /**
  * Agents saved above public, against the real entity service on SQLite: the
@@ -107,8 +108,8 @@ function network(directories: Record<string, string[]> = {}): {
   const calls: string[] = [];
   return {
     calls,
-    fetch: async (input): Promise<Response> => {
-      const url = new URL(String(input));
+    fetch: async (input, init): Promise<Response> => {
+      const url = requestedUrl(input, init);
       calls.push(url.toString());
       if (url.pathname === "/.well-known/agent-directory.json") {
         const listed = directories[url.hostname];

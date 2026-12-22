@@ -19,6 +19,7 @@ import {
   evaluatePageWith,
   navigateToNetworkIdle,
   waitForPage,
+  waitForSelector,
 } from "./page";
 
 /**
@@ -74,7 +75,24 @@ export async function exerciseDashboard({
         `dashboard-system-reference-${viewport.width}x${viewport.height}-${climate}.png`,
       );
     }
+    await evaluatePage(page, () =>
+      window.scrollTo(0, document.body.scrollHeight),
+    );
+    await clickSelector(page, ".brain-top:not([hidden])");
+    await waitForPage("Back to top keeps About open and focuses home", () =>
+      evaluatePage(
+        page,
+        () =>
+          window.scrollY === 0 &&
+          location.hash === "#connect" &&
+          document.activeElement?.matches(".brain-home") === true,
+      ),
+    );
     await clickSelector(page, ".brain-health summary");
+    await clickSelector(page, '.brain-footer [href="#overview"]');
+    await waitForSelector(page, "#overview:target");
+    await clickSelector(page, '.brain-footer [href="#connect"]');
+    await waitForSelector(page, "#connect:target");
     await clickSelector(page, ".brain-home");
   }
   if (surface === "dashboard-knowledge" || surface === "dashboard-network") {
@@ -184,6 +202,34 @@ async function verifyExplorer(
       () =>
         document.querySelector("#skills:target textarea")?.checkVisibility() ===
         true,
+    ),
+  );
+  await evaluatePage(page, () => {
+    const example =
+      document.querySelector<HTMLTextAreaElement>("#skills textarea");
+    if (!example) throw new Error("Missing skill example");
+    example.value = "How would this work for our team?";
+    example.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await clickSelector(page, "#skills [data-use-example]");
+  await waitForPage("editable, unsent question", () =>
+    evaluatePage(
+      page,
+      () =>
+        document.querySelector<HTMLTextAreaElement>("dialog[open] textarea")
+          ?.value === "How would this work for our team?" &&
+        location.hash === "#skills",
+    ),
+  );
+  await clickSelector(page, "dialog [data-close-draft]");
+  await waitForPage("return to skill without losing edits", () =>
+    evaluatePage(
+      page,
+      () =>
+        !history.state?.readingDraft &&
+        !document.querySelector("dialog[open]") &&
+        document.querySelector<HTMLTextAreaElement>("#skills-0 textarea")
+          ?.value === "How would this work for our team?",
     ),
   );
   await clickSelector(page, "#skills .brain-back");

@@ -311,6 +311,9 @@ function applySiteEntityDisplay(
   const existingEntityDisplay = existingShellConfig.entityDisplay ?? {};
   appConfig.shellConfig = {
     ...existingShellConfig,
+    ...(site.guestLinkReplacements
+      ? { guestLinkReplacements: site.guestLinkReplacements }
+      : {}),
     entityDisplay: {
       ...site.entityDisplay,
       ...existingEntityDisplay,

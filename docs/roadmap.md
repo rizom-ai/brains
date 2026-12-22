@@ -115,6 +115,7 @@ Plans:
 
 - [email-reply-drafts.md](./plans/email-reply-drafts.md) — a reply the brain writes on request is saved into the mailbox's Drafts folder and sent from the mail program; the brain never sends a reply, and the dormant send backend is removed.
 - [cross-brain-sign-in.md](./plans/cross-brain-sign-in.md) — one sign-in across brains: a person signs in to Studio, the drive and Claude on any brain through their account on a brain they chose, with no passkey per brain.
+- [team-rooms.md](./plans/team-rooms.md) — Studio is where a team talks: rooms, direct messages and shared chats with the brain, on Matrix underneath, with Slack and Discord as doors into the same rooms; first the brain keeps to what everyone in a shared place may know.
 - [whatsapp-interface.md](./plans/whatsapp-interface.md) — WhatsApp direct messages and groups through our own Baileys adapter in `@brains/chat`: unofficial, on a dedicated number.
 - [brain-web-chat-sdk-adapter.md](./plans/brain-web-chat-sdk-adapter.md) — parked strategy for deeper Chat SDK semantic alignment.
 - [chat-interface-forms-modals.md](./plans/chat-interface-forms-modals.md) — parked transport-neutral structured forms in chat, separate from the shipped site forms engine.

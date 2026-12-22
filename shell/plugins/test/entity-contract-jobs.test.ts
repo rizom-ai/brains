@@ -135,7 +135,7 @@ const render: EntityDefinition<"render", typeof renderMetadata> = defineEntity({
       generate: async (): Promise<EntityGenerationResult> => ({
         success: true,
         id: "public-render",
-        content: "Rendered",
+        body: "Rendered",
         metadata: { title: "public-render" },
         linkInto: {
           entityType: "post",
@@ -494,7 +494,7 @@ describe("a contract job", () => {
                 input: z.object({}),
                 generate: async () => ({
                   success: true,
-                  content: "",
+                  body: "",
                   metadata: { title: "x" },
                 }),
               },

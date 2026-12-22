@@ -798,6 +798,30 @@ export type EntityGenerationLink = {
 );
 
 /**
+ * The text a generation wrote, in the form it holds it. The runtime never
+ * guesses the form from the text: a body that opens with a `---` block
+ * keeps it as text.
+ */
+export type EntityGenerationText =
+  | {
+      /**
+       * The entity's text as written, never read for a header: the runtime
+       * frames it as a document whose fields are the result's `metadata`.
+       * The form for text a model or a caller wrote.
+       */
+      readonly body: string;
+      readonly document?: never;
+    }
+  | {
+      /**
+       * A whole document the generation built itself: its header states
+       * fields, read as the type's file is, over its body.
+       */
+      readonly document: string;
+      readonly body?: never;
+    };
+
+/**
  * What a generation produced, or why it could not. Content, not a written
  * entity: the runtime persists it, fills an allocated entity, or marks it
  * failed.
@@ -805,9 +829,8 @@ export type EntityGenerationLink = {
 export type EntityGenerationResult<
   TMetadataSchema extends EntityMetadataSchema = EntityMetadataSchema,
 > =
-  | {
+  | (EntityGenerationText & {
       readonly success: true;
-      readonly content: string;
       readonly metadata: EntityMetadataInput<TMetadataSchema>;
       /** The id when nothing was allocated; defaults to the slugified title. */
       readonly id?: string | undefined;
@@ -822,7 +845,7 @@ export type EntityGenerationResult<
       /** Extra fields merged into the job's success result. */
       readonly resultExtras?: Readonly<Record<string, unknown>> | undefined;
       readonly linkInto?: EntityGenerationLink | undefined;
-    }
+    })
   | { readonly success: false; readonly error: string };
 
 /** A durable job that does its own work and returns its result. */

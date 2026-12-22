@@ -1,5 +1,141 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1158
+
+### Patch Changes
+
+- [#1840](https://github.com/rizom-ai/brains/pull/1840) [`cd0f4b8`](https://github.com/rizom-ai/brains/commit/cd0f4b89a6353f67e75a15d5ae52a9f4bc7e96a5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep valid Chat conversations visible when a row is unreadable, report incomplete pages, and retry temporary session, history and draft sync failures without resending messages or actions. Distinguish access problems from connection failures and record signed-in read outcomes without logging conversation data.
+
+## 0.2.0-alpha.1157
+
+### Patch Changes
+
+- [#1839](https://github.com/rizom-ai/brains/pull/1839) [`4646e0d`](https://github.com/rizom-ai/brains/commit/4646e0d034feb054d1bb72472a33c5d6391599e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Route network questions to peers with matching expertise rather than generic chat and search tools. Apply site-approved link corrections to generated guest answers, omit pages already linked from related reading, and show each contributing Brain's name only once per source row.
+
+- [#1838](https://github.com/rizom-ai/brains/pull/1838) [`e19d054`](https://github.com/rizom-ai/brains/commit/e19d0544fa36f869f8184cb7d27e1403af0734ef) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask what needs attention, which opportunities to pursue or whether the team can deliver on its commitments. Admin chat can start the corresponding review without you naming a playbook. Simple lookups and requests for a list stay separate.
+
+## 0.2.0-alpha.1156
+
+### Patch Changes
+
+- [#1831](https://github.com/rizom-ai/brains/pull/1831) [`d87ecee`](https://github.com/rizom-ai/brains/commit/d87ecee69e54e74d0f25cd9aacdb73fd18eefb0e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On Discord, Slack and Matrix, a message sent while the brain is still answering is now marked with ⏳ until the brain picks it up. A message that is left out, because more than five were waiting, it waited over 30 minutes or the brain restarted, now gets a reply: "I didn't get to this one. Send it again if it still matters." Before, it was dropped without a word. Slack apps need the `reactions:write` scope and Discord bots the Add Reactions permission for the mark; the reply works without them.
+
+  During a deploy, the old and the new container no longer both answer a Discord or Matrix message: the new one does. In a followed thread where the brain needs a mention, a mention that waited behind a message without one is now answered.
+
+- [#1826](https://github.com/rizom-ai/brains/pull/1826) [`2bb665c`](https://github.com/rizom-ai/brains/commit/2bb665c6654f5cf1caf01794a937237b8776f665) Thanks [@yeehaa123](https://github.com/yeehaa123)! - **Everyone signs in once more after this upgrade.** That is everyone who uses Studio, the dashboard or chat, and every Paperstage visitor who signed in by email. Passkeys, accounts, connected AI apps, app passwords and notifications stay as they are.
+
+  The brain's sign-in cookies now carry the `__Host-` prefix, so a browser takes them only from the brain's own address: another site under the same parent domain can no longer plant a session in someone's browser. Cookies under the old names no longer sign anyone in, and the brain clears them when a browser still sends one. A brain on plain `http://localhost` keeps the unprefixed names.
+
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- [#1828](https://github.com/rizom-ai/brains/pull/1828) [`df9e349`](https://github.com/rizom-ai/brains/commit/df9e349f3cb9951c72f1e43c932d72c1ed696bb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - People no longer have to look up a brain's Matrix bot by its id. The brain opens each person's direct chat with it, so the chat is there when they first sign in to a Matrix app. The chat is private and encrypted, opened once per person, and doesn't return after someone leaves it. People who already have a chat with the bot keep that one, and a chat the bot invited them to is accepted for them and encrypted. A chat that cannot be opened is tried again while the brain runs.
+
+- [#1833](https://github.com/rizom-ai/brains/pull/1833) [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's Matrix notifications, invitations and link messages are now encrypted in encrypted rooms. They used to arrive there as plain text, and Element marked them with a red warning. A message that cannot be encrypted is not sent: it is tried again while the bot's encryption is starting, and otherwise fails with a code that says why. Chats the brain opens to deliver a message are encrypted too when it holds the bot's keys. On a first deploy, where the homeserver starts after the brain, the bot now gets its encryption without a restart.
+
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- [#1823](https://github.com/rizom-ai/brains/pull/1823) [`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can remove a brain they sign in through, under Account → Security, and an admin can on the People page. Removing it ends the person's sessions, Claude connections and app passwords. A person keeps at least one passkey or linked brain, so the last passkey can now go while a linked brain remains.
+
+  Linking a brain, or signing in through one already linked, also links the person's Matrix account on that brain and invites it to the rooms they share with the bot. Only an account on that brain's own homeserver is accepted. It goes when the brain is removed, unless the person also linked it by hand. The one-time link stays for Matrix accounts that are not on a linked brain.
+
+  `brain auth reset-passkeys` now removes linked brains too.
+
+- [#1824](https://github.com/rizom-ai/brains/pull/1824) [`181fe79`](https://github.com/rizom-ai/brains/commit/181fe7951105b9619ee03fb7ea24b4ef1c2dcb7b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The preview build is now offered only to those who can open the preview. While the preview requires login, only admins see **Build preview** in Studio's Site page and command palette, and the agent's `site-builder_act` tool runs `build-preview` only for admins, telling anyone else it needs admin permission. A public preview stays every Trusted member's to build.
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- [#1822](https://github.com/rizom-ai/brains/pull/1822) [`d92087b`](https://github.com/rizom-ai/brains/commit/d92087b3ce33c3950c465abdb21563f9589d0f2a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Chat conversations visible when a stored title exceeds the 48-character display limit. Shorten long labels without modifying the original conversations.
+
+- [#1829](https://github.com/rizom-ai/brains/pull/1829) [`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Link Dashboard topics to public readings, show what approved Brains have in common with attributed excerpts, and carry editable questions into Ask without sending them.
+
+- [#1836](https://github.com/rizom-ai/brains/pull/1836) [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can post to an organization's LinkedIn page through Studio's **Connect LinkedIn**. Set `plugins.linkedin-publishing.organizationId` and use a LinkedIn app with the Community Management API; the person connecting must be an admin of the page. Fleet users keep the app's client secret as `linkedinPublishingClientSecret` in their encrypted secrets.
+
+  LinkedIn posts with a document or a video keep parentheses, asterisks and other characters LinkedIn reads as markup; hashtags still link.
+
+- [#1827](https://github.com/rizom-ai/brains/pull/1827) [`0f18ef4`](https://github.com/rizom-ai/brains/commit/0f18ef430801a0176b49964202b328a905349f03) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Matrix bot shows under the brain's own name instead of "_brain 💕", and follows when the brain is renamed. The homeserver no longer adds 💕 to the names of new accounts, and the brain removes it from names the homeserver assigned earlier, for people whose Matrix keys it holds. Names people chose themselves stay as they are.
+
+- [#1834](https://github.com/rizom-ai/brains/pull/1834) [`f4fab18`](https://github.com/rizom-ai/brains/commit/f4fab18efad07eb5c51caa489815036de1bc3fc2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask to start an inbox, opportunity or board review by name without needing to say “playbook” or supply an ID. The bundled Inbox guide now checks individual blocked cards before recommending a first move.
+
+- [#1832](https://github.com/rizom-ai/brains/pull/1832) [`e390b9f`](https://github.com/rizom-ai/brains/commit/e390b9f3fb506fdeab68e2216c83638b41e0eadb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init --recipe team` now puts a sample essay by a team member of the fictional company Quillfern (`Keep the Binder.md`) in `examples/`. It replaces a real published essay that earlier versions copied into every new team brain.
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- [#1825](https://github.com/rizom-ai/brains/pull/1825) [`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep the public sources a visitor's answer used, including pages read directly, cited search results and replies from other Brains. Offer semantic matches separately as related reading, without crediting them on the network or saving them as FAQ sources.
+
+## 0.2.0-alpha.1151
+
+### Patch Changes
+
+- [#1821](https://github.com/rizom-ai/brains/pull/1821) [`9847eae`](https://github.com/rizom-ai/brains/commit/9847eaed30cac8f9aa9507d7cd498a2b1a67cb43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new Matrix device now appears on the Matrix page by itself. Before, the page had to be reloaded to show the emoji, while the request expires after minutes. The page asks again every three seconds while it is visible, and at once when you return to the tab. Studio now applies a plugin page's declared refresh wherever the page is drawn, on the Account too, and keeps refreshing when an answer brings nothing new.
+
+## 0.2.0-alpha.1150
+
+### Patch Changes
+
+- [#1817](https://github.com/rizom-ai/brains/pull/1817) [`96b2c38`](https://github.com/rizom-ai/brains/commit/96b2c38a9a207faa5116098a7cbd93fcc608dfcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brains with playbooks now include an Inbox review, an opportunity review and a board review when the corresponding capabilities are installed. Start one in admin chat to decide what deserves attention, what can wait and what to do next. Reviews don't run on a schedule or replace guides you've already written.
+
+- [#1817](https://github.com/rizom-ai/brains/pull/1817) [`96b2c38`](https://github.com/rizom-ai/brains/commit/96b2c38a9a207faa5116098a7cbd93fcc608dfcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep entity types available while the brain stops so directory sync can write pending Markdown files, including newly installed guides, before shutdown finishes. Stop polling unfinished startup imports before closing the database, without reporting them as failed.
+
+## 0.2.0-alpha.1149
+
+### Patch Changes
+
+- [#1818](https://github.com/rizom-ai/brains/pull/1818) [`91c57ce`](https://github.com/rizom-ai/brains/commit/91c57cee97286bc6e8858efe03acde9fab8374c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Fix Studio Chat draft sync and canvas recovery behind HTTPS proxies. Check requests against the public origin instead of the internal HTTP address.
+
+## 0.2.0-alpha.1148
+
+### Patch Changes
+
+- [#1816](https://github.com/rizom-ai/brains/pull/1816) [`979c660`](https://github.com/rizom-ai/brains/commit/979c66062670b581cc20c549046a3f5a6351f0ec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every fetch to an address someone else named now connects to the address that was checked. This covers Agent Cards, peer directories, standing JWKS, atproto discovery and did:web, PLC and PDS refresh, Bluesky web fetches, references, stock-photo images, HTTP-signature key fetches, chat attachments, brain sign-in, and OAuth client metadata documents. Each hop, redirects included, looks its host up once and refuses it unless every address is public. It then connects to the first of those addresses, keeping the name in the Host header and as the TLS server name, so the certificate is still verified against the name. Before, the check and the connection looked the name up separately, so a host whose DNS answer changed between the two could reach a private address.
+
+  Brain sign-in and client metadata documents now use the shared address check. They also refuse the special-purpose ranges it refuses, such as 6to4, Teredo and documentation addresses. A sign-in to a brain whose name cannot be looked up now ends as unreachable instead of failing with an unexplained error.
+
+  A guarded fetch now takes only a URL string or URL. Before, it sent only the URL and `init` of a `Request` it was given, silently dropping the request's method, headers, body and signal. Passing a `Request` is now a type error, and an untyped caller that passes one gets a `TypeError` before anything is sent.
+
+- [#1816](https://github.com/rizom-ai/brains/pull/1816) [`36670db`](https://github.com/rizom-ai/brains/commit/36670db5c1e872f83ca6b3e411a203da35c6b054) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `stock-photo_select` now takes a download location only on `https://api.unsplash.com/`, and the select-photo job checks it again. The Unsplash client sends its API key to no other host, refuses a download location anywhere else, and follows no redirect from a request that carries the key, search included. Before, the download location from the tool's input was fetched with the key in its `Authorization` header, wherever it pointed and wherever it redirected.
+
+## 0.2.0-alpha.1147
+
+### Patch Changes
+
+- [#1813](https://github.com/rizom-ai/brains/pull/1813) [`a3ca389`](https://github.com/rizom-ai/brains/commit/a3ca389a05f2745521c01b6eed545ac95eb81a01) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's **Content sync** page now shows a Git repository the brain has not reached yet as the state **Not connected yet**, with the reason, instead of only through a failed sync's issue, which opening the page could clear. A sync that first reaches the repository and refuses to connect it, because the repository and the brain both hold content, is now reported as a refused start is: a standing issue and a degraded `directory-sync:git-connection` health check, instead of a plain Git issue. Its message says that Git sync stays on but is not connected to this repository, and `directory-sync_status` (`git.notConnected`) and Studio give that refusal instead of saying the repository could not be reached. Both clear once a sync or a start connects.
+
+- [#1813](https://github.com/rizom-ai/brains/pull/1813) [`c9accbc`](https://github.com/rizom-ai/brains/commit/c9accbc4a724827b2ebf6665434efdec970c5f62) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio no longer keeps a browser's notification subscription forever when its push service refuses every delivery with a status other than 404 or 410. A subscription refused five times in a row over at least a day is dropped, as a gone one already was; a delivery accepted in between starts the count again. The count survives a restart and is kept apart from the browser registrations, which an earlier release still reads unchanged. A push service that is briefly unavailable (408, 429 or a 5xx answer) never drops a subscription.
+
+## 0.2.0-alpha.1146
+
+### Patch Changes
+
+- [#1815](https://github.com/rizom-ai/brains/pull/1815) [`064180b`](https://github.com/rizom-ai/brains/commit/064180b2b55ce1e43399b332ae72113368d71f14) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A message to another brain, and a one-shot request such as asking a peer for a shared entry or its trusted skills, now goes only to an address checked public as it is sent. The peer's host is looked up once for the request, every address it names is checked, and the connection is made to that address, with the host's name kept for the Host header and for the TLS certificate check. A peer whose name answered a public address while its Agent Card was checked and a private one when the message was sent is refused with "resolved to a non-public address" instead of being reached, and the refusal is not retried. Eval peers are answered at the address their names resolve to.
+
+- [#1815](https://github.com/rizom-ai/brains/pull/1815) [`1bf335e`](https://github.com/rizom-ai/brains/commit/1bf335ed94d2b253519abe30e638ad5eb28bc3e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A chat attachment that arrives as a link, and a message interface's linked inbound attachment, are now downloaded only from a public `https` address. A link to a loopback or private address, or one that redirects to one, is skipped with "Could not read file upload" instead of being fetched, and a download stops at the upload limit even when the platform declares no size. Each download gives up after a minute.
+
+- [#1812](https://github.com/rizom-ai/brains/pull/1812) [`0f772c4`](https://github.com/rizom-ai/brains/commit/0f772c491ac70de66b59cd56c252f24182226b94) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A generated refined note, newsletter issue, pamphlet, deck, paperstage, social post or blog post whose text opens with a `---` line (a block of `key: value` lines, a horizontal rule, a `---js` line or an empty `---` pair) keeps it as its text. Before, the block was cut, its keys could become the entry's fields (a `status:` line refused the save or set the status), a deck was refused for losing its first separator, and a refined note was placed in a grouping by a membership its text seemed to state.
+
+  Breaking for plugin authors: a generation's `EntityGenerationResult` states the form of its text. It returns `body` for text it or a model wrote, which the runtime frames with the result's `metadata` as its fields, or `document` for a whole document it built itself; `content` is gone. A result that states neither, or both, fails the generation with an error that says so.
+
+## 0.2.0-alpha.1145
+
+### Patch Changes
+
+- [#1811](https://github.com/rizom-ai/brains/pull/1811) [`0325280`](https://github.com/rizom-ai/brains/commit/0325280650ed5a8831e3d95ce193d45a51583504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking another brain no longer follows a redirect from that brain's endpoint. A brain whose checked public address answered the question with a redirect could send your Brain's signed request on to a private address or another host; the redirect is now refused as a failed answer, and the question is not sent again.
+
+- [#1811](https://github.com/rizom-ai/brains/pull/1811) [`24a2bc0`](https://github.com/rizom-ai/brains/commit/24a2bc0673beb5215f1142b1aef47ba4902d6e67) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio and the dashboard can no longer be shown inside another site's frame, so no page can trick a signed-in user into a hidden click on them.
+
+## 0.2.0-alpha.1144
+
+### Patch Changes
+
+- [#1810](https://github.com/rizom-ai/brains/pull/1810) [`e08f5a2`](https://github.com/rizom-ai/brains/commit/e08f5a23ca1aa388abe0d5caa09ccb215ba2d848) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A body that opens with a `---` line is no longer read for a header in the last places that still looked for one. A site page takes its cover and Open Graph images from an entry's fields, not from a block its body opens with. `system_create` of a paperstage from written text or from a deck keeps a body's opening block as text unless the caller says the content is a whole document. Memory excerpts and the action-item and claim lists no longer cut the text between two horizontal rules. A generated note whose body opens with a block of `key: value` lines or a rule keeps it as its text. Interface and projection entity reads now offer `getEntityReadForm`, so the web chat's Ask copy and series descriptions read the style guide in the form its type's reads hold it. The unused `shell:base-entity-display` template is removed.
+
 ## 0.2.0-alpha.1143
 
 ### Patch Changes

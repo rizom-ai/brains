@@ -57,15 +57,18 @@ const turns: SeminarTurn[] = [
 
 describe("a seminar's stored body", () => {
   it("keeps every turn as it was given, an answer's own headings among them", () => {
-    const read = readSeminar({
-      content: seminarBody({ turns }),
-      metadata: {
-        question: "What should a community remember?",
-        asked: "2026-11-26",
-        status: "draft",
-        language: "English",
+    const read = readSeminar(
+      {
+        content: seminarBody({ turns }),
+        metadata: {
+          question: "What should a community remember?",
+          asked: "2026-11-26",
+          status: "draft",
+          language: "English",
+        },
       },
-    });
+      "body",
+    );
 
     expect(read.turns).toEqual(turns);
     expect(read.frontmatter.question).toBe("What should a community remember?");

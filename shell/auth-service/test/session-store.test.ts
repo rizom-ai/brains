@@ -207,7 +207,7 @@ describe("RuntimeAuthSessionStore", () => {
 
       const listed = await sessions.listAccountSessionsForSubject(userId);
       const resolved = await sessions.getSessionFromRequest(
-        new Request("http://localhost/", {
+        new Request("https://brain.test/", {
           headers: { cookie: created.cookie.split(";")[0] ?? "" },
         }),
       );

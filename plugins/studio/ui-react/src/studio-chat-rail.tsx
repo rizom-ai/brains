@@ -51,6 +51,7 @@ function threadStatus(
  */
 export function SessionRail(props: {
   sessions: ChatSession[];
+  omitted: number;
   marks: ChatMarks;
   activeSessionId: string | null;
   hasDraft: (id: string) => boolean;
@@ -404,13 +405,14 @@ export function SessionRail(props: {
             })}
           </section>
         ))}
-        {(props.view.offset > 0 || props.sessions.length >= 25) && (
+        {(props.view.offset > 0 ||
+          props.sessions.length + props.omitted >= 25) && (
           <StudioCollectionPager
             label="Conversation pages"
             offset={props.view.offset}
             count={props.sessions.length}
             loading={props.loading}
-            hasNext={props.sessions.length >= 25}
+            hasNext={props.sessions.length + props.omitted >= 25}
             onPrevious={() =>
               props.onView({
                 ...props.view,

@@ -17,7 +17,8 @@ import {
 } from "./openai-guest-pricing";
 import type { AgentContextItem } from "@brains/contracts";
 import {
-  getGuestSourceCards,
+  getGuestDisplayCards,
+  RELATED_READING_ID,
   guestInterfaceType,
   type GuestExecutionPolicy,
   type GuestTurnSettlement,
@@ -30,6 +31,7 @@ import {
 import { getErrorMessage } from "@brains/utils/error";
 import { isRecord } from "@brains/utils/is-record";
 import { type Logger } from "@brains/utils/logger";
+import { correctGuestLinks } from "./entity-citation";
 import type { IMCPService } from "@brains/mcp-service";
 import type { ConversationMessageActor } from "@brains/conversation-service";
 import type { IBrainCharacterService } from "@brains/identity-service";
@@ -62,6 +64,7 @@ import {
 } from "./conversation-messages";
 import {
   buildSourcesCardFromContextItems,
+  linksTo,
   withAnswerSources,
 } from "./answer-sources";
 import {
@@ -559,25 +562,25 @@ export class TurnProcessor {
     };
   }
 
-  /** A visitor's sources are the public pages closest to the answer, when found. */
-  private async withGuestAnswerSources(
+  /** A search made after generation can suggest reading, never evidence. */
+  private async withRelatedReading(
     cards: StructuredChatCard[],
     answer: string,
   ): Promise<StructuredChatCard[]> {
     const find = this.deps.guestAnswerSources;
     if (!find || answer.trim().length === 0) return cards;
     try {
-      const pages = await find({ answer });
-      if (!pages.length) return cards;
-      // A nearby directory profile is not evidence that a peer answered.
-      // Keep explicit peer credits ahead of local pages, not inferred peers.
-      const peers = getGuestSourceCards(cards).flatMap((card) =>
-        card.sources.filter((source) => source.brain),
+      // An inline link isn't further reading. Nor does a post-hoc match
+      // prove the model retrieved that page before answering.
+      const pages = (await find({ answer })).filter(
+        (page) => !linksTo(answer, page.url),
       );
-      return withAnswerSources(cards, [
-        ...peers,
-        ...pages.filter((page) => !peers.length || page.entityType !== "agent"),
-      ]);
+      if (!pages.length) return cards;
+      const reading = getGuestDisplayCards([
+        ...cards,
+        { kind: "sources", id: RELATED_READING_ID, sources: pages },
+      ]).find((card) => card.id === RELATED_READING_ID);
+      return reading ? [...cards, reading] : cards;
     } catch (error) {
       // The answer stands without them; its lookups' sources remain.
       this.deps.logger.warn("Guest answer sources unavailable", {
@@ -597,6 +600,7 @@ export class TurnProcessor {
       result.text,
       this.deps.entityLinks,
       this.deps.entityReadForm,
+      turn.guest ? turn.input.message : undefined,
     );
     return turn.guest
       ? this.recordGuestResponse(turn, result, extracted)
@@ -615,15 +619,19 @@ export class TurnProcessor {
   ): Promise<AgentResponse> {
     if (pendingConfirmations.length > 0)
       throw new Error("Guest execution denied");
-    // A refusal is not an answer, so it has no sources to find.
-    const responseCards =
-      result.guestScreening?.outcome === "refused"
-        ? cards
-        : await this.withGuestAnswerSources(cards, result.text);
+    // Apply site-owned corrections after selecting evidence. A replacement
+    // destination isn't proof that the model read the page.
+    const refused = result.guestScreening?.outcome === "refused";
+    const answer = refused
+      ? result.text
+      : correctGuestLinks(result.text, this.deps.entityLinks);
+    const responseCards = refused
+      ? cards
+      : await this.withRelatedReading(cards, answer);
     const responseText =
-      result.text.trim().length > 0
-        ? result.text
-        : (buildToolResultPromptFallback(toolResults) ?? result.text);
+      answer.trim().length > 0
+        ? answer
+        : (buildToolResultPromptFallback(toolResults) ?? answer);
 
     if (responseText.trim())
       await this.messages.saveGuestReply(

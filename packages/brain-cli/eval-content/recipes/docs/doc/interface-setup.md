@@ -124,7 +124,7 @@ plugins:
     mode: basic # default; set to debug for local/operator inspection
 ```
 
-### Stdio MCP
+### <a name="stdio-mcp"></a>Stdio MCP
 
 When an MCP client launches a brain that does not host HTTP (for example, `bundles: [core]`), MCP uses stdio by default. Only protocol messages go to stdout; logs go to stderr. To use stdio even when the brain hosts HTTP, set:
 
@@ -277,6 +277,8 @@ The `chat` interface hosts Discord, Slack, and Matrix through the Chat SDK. Each
 
 Shared features include mentions, DMs, channel allowlists, subscribed-thread follow-ups, URL capture, confirmations, suggested actions, progress updates, permission-gated uploads, and native generated-artifact delivery.
 
+While the brain works on an answer, up to five newer messages in that thread wait their turn, marked with ⏳. They are answered together when the turn ends. When a message is left out, because a sixth arrived, it waited over 30 minutes or the brain restarted, the brain replies to it: “I didn't get to this one. Send it again if it still matters.”
+
 ### Shared connections in Studio
 
 On **Studio → Brain → Connections**, admins can manage the shared connections the operator has delegated. These are not tied to the admin who set them up. Use a secure browser session (HTTPS or loopback) and a stable `BRAIN_ENCRYPTION_KEY`. Store the key separately from backups of the runtime database. Markdown alone does not restore connections. Never paste credentials into chat or an agent tool.
@@ -287,7 +289,7 @@ Use **Add connection** to see installed services, setup requirements and account
 
 ### Discord adapter
 
-Create a Discord application and bot in the [Discord Developer Portal](https://discord.com/developers/applications). Enable **Message Content Intent** and invite the bot with channel, message, thread and history permissions. Choose one of the following ways to manage it.
+Create a Discord application and bot in the [Discord Developer Portal](https://discord.com/developers/applications). Enable **Message Content Intent** and invite the bot with channel, message, thread, history and Add Reactions permissions. Choose one of the following ways to manage it.
 
 #### Studio-managed bot
 
@@ -361,7 +363,7 @@ For webhook mode, replace `appToken` with `signingSecret: ${SLACK_SIGNING_SECRET
 POST /api/webhooks/chat/slack
 ```
 
-Grant `app_mentions:read`, `chat:write`, `users:read`, `channels:read` and `channels:history` for mentions and public channels. Add `groups:read` and `groups:history` for private channels, `im:read`, `im:history` and `im:write` for DMs, and `files:read` and `files:write` for attachments. Reinstall the app after changing its scopes. Testing does not establish that two opaque tokens belong to the same Slack app; verify the app in Slack and check an actual mention after setup.
+Grant `app_mentions:read`, `chat:write`, `users:read`, `channels:read` and `channels:history` for mentions and public channels. Add `groups:read` and `groups:history` for private channels, `im:read`, `im:history` and `im:write` for DMs, `files:read` and `files:write` for attachments, and `reactions:write` to mark messages that wait their turn. Reinstall the app after changing its scopes. Testing does not establish that two opaque tokens belong to the same Slack app; verify the app in Slack and check an actual mention after setup.
 
 ### <a name="matrix-adapter"></a>Matrix adapter
 

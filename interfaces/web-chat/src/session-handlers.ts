@@ -8,6 +8,7 @@ import {
   branchChatSessionRequestSchema,
   chatContextHandoffResponseSchema,
   chatContextHandoffRequestSchema,
+  chatSessionSchema,
   chatSessionsResponseSchema,
   chatSessionListQuerySchema,
   deleteChatSessionResponseSchema,
@@ -71,8 +72,21 @@ export async function handleSessionsRequest(
       ? { personId: access.personId }
       : {}),
   });
-  const sessions = await Promise.all(
+  const rows = await Promise.allSettled(
     conversations.map(async (conversation) => {
+      // Never turn a malformed identifier into a link to a different thread.
+      const id = chatSessionSchema.shape.id.safeParse(conversation.id);
+      if (!id.success || id.data !== conversation.id) return null;
+      const lastActiveAt = [
+        conversation.lastActiveAt,
+        conversation.updatedAt,
+        conversation.createdAt,
+        conversation.startedAt,
+      ].find(
+        (value) =>
+          chatSessionSchema.shape.lastActiveAt.safeParse(value).success,
+      );
+      if (!lastActiveAt) return null;
       const contextHandoff = chatContextHandoffRequestSchema.safeParse(
         coerceConversationMetadata(conversation.metadata)["contextHandoff"],
       );
@@ -97,10 +111,12 @@ export async function handleSessionsRequest(
             .slice(start, start + 160)
             .replace(/\s+/g, " ")
             .trim();
-          match = {
+          const candidate = chatSessionSchema.shape.match.safeParse({
             messageId: message.id,
             excerpt: `${start ? "…" : ""}${snippet}${text.length > start + 160 ? "…" : ""}`,
-          };
+          });
+          if (candidate.success && candidate.data?.messageId === message.id)
+            match = candidate.data;
         }
       }
       const pending = new Set<string>();
@@ -113,21 +129,35 @@ export async function handleSessionsRequest(
           if (card.state.startsWith("output-")) pending.delete(key);
         }
       }
-      return {
+      const row = chatSessionSchema.safeParse({
         id: conversation.id,
         ...(pending.size ? { pendingApprovals: pending.size } : {}),
         title: getConversationTitle(conversation, opening),
         ...(match ? { match } : {}),
-        lastActiveAt: conversation.lastActiveAt,
+        lastActiveAt,
         ...(query.archived ? { archived: true } : {}),
         ...(contextHandoff.success
           ? { contextHandoff: contextHandoff.data }
           : {}),
-      };
+      });
+      return row.success ? row.data : null;
     }),
   );
-
-  return Response.json(chatSessionsResponseSchema.parse({ sessions }));
+  const sessions = rows.flatMap((row) =>
+    row.status === "fulfilled" && row.value ? [row.value] : [],
+  );
+  // A failed history read must not hide unrelated conversations, nor should a
+  // complete outage look like a new account with an empty history.
+  if (rows.length && !sessions.length)
+    return new Response("Session list unavailable", { status: 503 });
+  return Response.json(chatSessionsResponseSchema.parse({ sessions }), {
+    headers: {
+      "Cache-Control": "private, no-store",
+      ...(sessions.length < rows.length
+        ? { "X-Chat-Omitted": String(rows.length - sessions.length) }
+        : {}),
+    },
+  });
 }
 
 // Branch only the visible text. Never clone an approval, an upload capability,
@@ -183,9 +213,8 @@ export async function handleBranchSessionRequest(
     await deps.conversations.updateMetadata({
       conversationId: id,
       metadata: {
-        title: `Branch · ${getConversationTitle(source, messages)}`.slice(
-          0,
-          webChatTitleMaxLength,
+        title: displayTitle(
+          `Branch · ${getConversationTitle(source, messages)}`,
         ),
       },
     });
@@ -305,7 +334,7 @@ function getConversationTitle(
   history: readonly { role: string; content: string }[],
 ): string {
   const renamedTitle = getMetadataTitle(conversation.metadata);
-  if (renamedTitle) return renamedTitle;
+  if (renamedTitle) return displayTitle(renamedTitle.trim());
 
   const messages = history.slice(0, webChatTitleMessageLimit);
   const firstUserMessage = messages.find(
@@ -327,8 +356,17 @@ function getConversationTitle(
   const firstLine = topic
     ? topic.charAt(0).toUpperCase() + topic.slice(1)
     : line;
-  if (firstLine.length <= webChatTitleMaxLength) return firstLine;
-  return `${firstLine.slice(0, webChatTitleMaxLength - 1).trimEnd()}…`;
+  return displayTitle(firstLine);
+}
+
+// Stored titles can come from outside Chat's rename form. Bound the projection,
+// not the source metadata, so one long title cannot invalidate the whole page.
+function displayTitle(title: string): string {
+  if (title.length <= webChatTitleMaxLength) return title;
+  let end = webChatTitleMaxLength - 1;
+  // The contract counts UTF-16 units. Don't split a surrogate pair at the cut.
+  if ((title.codePointAt(end - 1) ?? 0) > 0xffff) end--;
+  return `${title.slice(0, end).trimEnd()}…`;
 }
 
 function getMetadataTitle(metadata: unknown): string | undefined {

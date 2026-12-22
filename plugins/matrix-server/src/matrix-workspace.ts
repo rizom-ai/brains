@@ -27,6 +27,8 @@ export interface ApprovalsLike {
 export interface LinkedAccount {
   id: string;
   matrixUserId: string;
+  /** The host of the linked brain it came with, and goes with. */
+  brain?: string | undefined;
 }
 
 /** What the Matrix workspace reads and changes, for one person at a time. */
@@ -151,10 +153,19 @@ const querySchema: z.ZodObject<{ link: LinkOutcome }> = z.object({
 });
 
 type LinkedSchema = z.ZodArray<
-  z.ZodObject<{ id: z.ZodString; matrixUserId: z.ZodString }>
+  z.ZodObject<{
+    id: z.ZodString;
+    matrixUserId: z.ZodString;
+    brain: z.ZodOptional<z.ZodString>;
+  }>
 >;
 const linkedSchema: LinkedSchema = z.array(
-  z.object({ id: z.string(), matrixUserId: z.string() }),
+  z.object({
+    id: z.string(),
+    matrixUserId: z.string(),
+    // Set for an account that came with a brain the person linked.
+    brain: z.string().optional(),
+  }),
 );
 
 type PendingSchema = z.ZodObject<{
@@ -211,7 +222,7 @@ export const matrixAccount: ReadDefinition<
 > = defineRead({
   name: "account",
   description:
-    "Read the caller's own Matrix account on this brain: their Matrix id, whether the brain holds their encryption keys, a new device waiting for approval with the emoji to compare, and the accounts from other servers they linked. Approve or decline a device and unlink an account with matrix-server_act.",
+    "Read the caller's own Matrix account on this brain: their Matrix id, whether the brain holds their encryption keys, a new device waiting for approval with the emoji to compare, and the accounts from other servers they linked, with the brain an account came with, if any; that one goes only when the brain is removed in Studio. Approve or decline a device and unlink an account with matrix-server_act.",
   permission: "public",
   input: z.object({}),
   output: workspaceDataSchema,
@@ -261,6 +272,9 @@ const matrixWorkspace = defineStudioWorkspace({
     linkAccount,
     unlinkAccount,
   ],
+  // A new device waits only minutes for its emoji, and a new account appears
+  // by itself, so the page shows either without being reloaded.
+  refresh: ({ data }) => (data.keys === "elsewhere" ? undefined : 3000),
   view: ({ data }) => {
     if (data.keys === "none") {
       return {
@@ -284,15 +298,28 @@ const matrixWorkspace = defineStudioWorkspace({
           type: "text" as const,
           text: data.linked.length
             ? "Messages from these accounts are yours to this brain."
-            : "Use a Matrix account from another server here too: enter it, and open the link your brain sends to it while signed in here.",
+            : "Your Matrix account on another brain comes along when you link that brain under Account → Security.",
         },
-        ...data.linked.flatMap((account) => [
-          { type: "text" as const, text: account.matrixUserId },
-          {
-            type: "actions" as const,
-            items: [{ action: unlinkAccount, input: { id: account.id } }],
-          },
-        ]),
+        ...data.linked.flatMap((account) =>
+          account.brain
+            ? [
+                {
+                  type: "text" as const,
+                  text: `${account.matrixUserId} · through ${account.brain}, the brain you linked`,
+                },
+              ]
+            : [
+                { type: "text" as const, text: account.matrixUserId },
+                {
+                  type: "actions" as const,
+                  items: [{ action: unlinkAccount, input: { id: account.id } }],
+                },
+              ],
+        ),
+        {
+          type: "text" as const,
+          text: "For a Matrix account that is not on a brain you linked: enter it, and open the link your brain sends to it while signed in here.",
+        },
         {
           type: "action" as const,
           action: linkAccount,
@@ -448,7 +475,22 @@ export function matrixHandlers(deps: MatrixWorkspaceDeps): MatrixHandlers {
       return { declined: true };
     },
     unlink: async (caller, id): Promise<{ unlinked: boolean }> => {
-      await deps.linked.unlink(personId(caller), id);
+      const userId = personId(caller);
+      const account = (await deps.linked.list(userId)).find(
+        (candidate) => candidate.id === id,
+      );
+      if (!account) {
+        throw new SdkError("not_found", {
+          publicMessage: "No such linked Matrix account",
+        });
+      }
+      // The next sign-in through that brain would bring it back.
+      if (account.brain) {
+        throw new SdkError("conflict", {
+          publicMessage: `This account came with a brain you linked. Remove ${account.brain} under Account → Security to unlink it.`,
+        });
+      }
+      await deps.linked.unlink(userId, id);
       return { unlinked: true };
     },
   };

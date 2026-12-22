@@ -100,7 +100,6 @@ async function renderEffects(
   function Probe(): ReactElement | null {
     useStudioRouteEffects({
       history,
-      queryClient: client,
       studioBasePath: "/studio",
       routeTarget: { kind: "home" },
       routePathname: history.location.pathname,
@@ -115,7 +114,6 @@ async function renderEffects(
       entityCollectionQuery: studioCollectionQuerySchema.parse({}),
       entityListOffset: 0,
       entityListTotal: undefined,
-      declarativeWorkspaceData: null,
       initialUrlWorkspaceQuery: {},
       setActiveWorkspaceId: (update): void => {
         harness.activeWorkspaceIds.push(

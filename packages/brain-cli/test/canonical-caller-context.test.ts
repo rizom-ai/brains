@@ -1,4 +1,5 @@
 import type { AuthPrincipal } from "@brains/contracts";
+import { createChatClient } from "@brains/contracts/chat";
 import { createMockMCPService } from "@brains/mcp-service/test";
 import { afterEach, describe, expect, it } from "bun:test";
 import {
@@ -134,6 +135,158 @@ async function sendChat(
 }
 
 describe("canonical authenticated caller context", () => {
+  it("lists sessions and syncs a signed-in draft through HTTPS termination and an internal HTTP hop", async () => {
+    const directory = await tempStorageDir();
+    const key = join(directory, "key.pem"),
+      cert = join(directory, "cert.pem");
+    const generator = Bun.spawn({
+      cmd: [
+        "openssl",
+        "req",
+        "-x509",
+        "-newkey",
+        "ec",
+        "-pkeyopt",
+        "ec_paramgen_curve:prime256v1",
+        "-nodes",
+        "-days",
+        "1",
+        "-subj",
+        "/CN=localhost",
+        "-addext",
+        "subjectAltName=IP:127.0.0.1",
+        "-keyout",
+        key,
+        "-out",
+        cert,
+      ],
+      stdout: "ignore",
+      stderr: "pipe",
+    });
+    if ((await generator.exited) !== 0)
+      throw new Error("Could not create the temporary HTTPS proxy certificate");
+    const ca = await Bun.file(cert).text();
+    const routes: WebRouteDefinition[] = [];
+    const backend = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        const route = routes.find(
+          (r) =>
+            r.path === new URL(request.url).pathname &&
+            r.method === request.method,
+        );
+        return route
+          ? route.handler(request)
+          : new Response(null, { status: 404 });
+      },
+    });
+    // The socket is local, but production uses a non-loopback virtual host
+    // (and therefore the host-bound Secure cookie, not the dev cookie).
+    const issuer = "https://chat.example.test";
+    const proxy = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      tls: { cert: ca, key: await Bun.file(key).text() },
+      async fetch(request) {
+        const url = new URL(request.url);
+        const headers = new Headers(request.headers);
+        headers.delete("host");
+        headers.set("x-forwarded-host", new URL(issuer).host);
+        headers.set("x-forwarded-proto", "https");
+        return fetch(new URL(url.pathname + url.search, backend.url), {
+          method: request.method,
+          headers,
+          body: request.body,
+        });
+      },
+    });
+    try {
+      const auth = new AuthService({
+        storageDir: directory,
+        issuer,
+        anchor: "person",
+      });
+      services.push(auth);
+      await auth.initialize();
+      const user = await auth.createUser({
+        displayName: "Operator",
+        role: "trusted",
+      });
+      const sessionCookie = await auth.createAuthSession(user.userId);
+      const cookie = sessionCookie.cookie.split(";")[0] ?? "";
+      expect(cookie).toStartWith("__Host-brains_auth_session=");
+      const conversations = createMemoryConversationService();
+      const session = "browser-chat";
+      const metadata = {
+        channelId: session,
+        interfaceType: "web-chat",
+        channelName: "Web Chat",
+        title: "A".repeat(100),
+      };
+      await conversations.startConversation({
+        sessionId: session,
+        interfaceType: "web-chat",
+        channelId: session,
+        personId: user.personId,
+        metadata,
+      });
+      const harness = createPluginHarness<WebChatPlugin>({
+        logger: createSilentLogger("chat-proxy"),
+      });
+      harness.getMockShell().setConversationService(conversations);
+      const plugin = createWebChatPlugin({
+        resolveAuthPrincipal: (request) => auth.resolveSession(request),
+      });
+      await harness.installPlugin(plugin);
+      routes.push(...plugin.getWebRoutes());
+      const client = createChatClient({
+        fetch: (path, init) => {
+          const headers = new Headers(init?.headers);
+          headers.set("cookie", cookie);
+          headers.set("origin", issuer);
+          return fetch(new URL(String(path), proxy.url), {
+            ...init,
+            headers,
+            tls: { ca },
+          });
+        },
+      });
+      expect(await client.listSessions()).toMatchObject([
+        { id: session, title: `${"A".repeat(47)}…` },
+      ]);
+      const identity = { expectedUserId: user.userId, session };
+      const saved = await client.syncChat({
+        ...identity,
+        draft: { revision: "", text: "Unsent" },
+      });
+      expect(saved.conflict).toBe(false);
+      expect((await client.syncChat(identity)).draft.text).toBe("Unsent");
+      expect(
+        (await client.syncCanvas({ ...identity, canvas: null })).value,
+      ).toBeNull();
+      expect((await client.getThread(session)).messages).toEqual([]);
+      const denied = await fetch(new URL("/api/chat/continuity", proxy.url), {
+        method: "POST",
+        tls: { ca },
+        headers: {
+          cookie,
+          origin: "https://other.example",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(identity),
+      });
+      expect(denied.status).toBe(403);
+      const anonymous = await fetch(new URL("/api/chat/sessions", proxy.url), {
+        tls: { ca },
+      });
+      expect(anonymous.status).toBe(403);
+    } finally {
+      await proxy.stop(true);
+      await backend.stop(true);
+    }
+  });
+
   it("carries resolved Anchor and permission facts into AI call options", async () => {
     const auth = new AuthService({
       storageDir: await tempStorageDir(),

@@ -51,6 +51,7 @@ import {
   getSpaceThreadId,
   isAllowedChannel,
   isKnownBot,
+  isMentionOf,
   shouldHandleChatAction,
   shouldRouteChatMessage,
 } from "./discord-routing";
@@ -94,6 +95,40 @@ interface ChatTurnControllerDeps {
 }
 
 /**
+ * What a turn answers of the messages that waited together: the last one the
+ * brain may answer, with the ones before it as context, and whether any that
+ * it may answer mentions it. A message it ignores, such as another bot's,
+ * does not hide the ones that waited before it.
+ */
+function batchToAnswer(
+  thread: ChatThread,
+  latest: Message,
+  context: MessageContext | undefined,
+  policy: Parameters<typeof shouldRouteChatMessage>[2],
+):
+  | {
+      message: Message;
+      context: MessageContext | undefined;
+      isMention: boolean;
+    }
+  | undefined {
+  const waited = [...(context?.skipped ?? []), latest];
+  const routed = waited.filter((message) =>
+    shouldRouteChatMessage(thread, message, policy),
+  );
+  const message = routed.at(-1);
+  if (!message) return undefined;
+  return {
+    message,
+    context: context && {
+      ...context,
+      skipped: waited.slice(0, waited.lastIndexOf(message)),
+    },
+    isMention: routed.some((candidate) => candidate.isMention),
+  };
+}
+
+/**
  * Owns inbound Chat SDK handler registration and agent-turn routing. Daemon,
  * outbound-message, progress, and tool-status lifecycle stays in the chat interface.
  */
@@ -112,22 +147,23 @@ export class ChatTurnController {
     app.onNewMention(async (thread, message, context) => {
       const platformConfig = this.getPlatformConfig(thread);
       const platform = this.getPlatform(thread);
+      const batch =
+        platformConfig &&
+        batchToAnswer(thread, message, context, platformConfig);
       if (
         platform === "discord" &&
         this.deps.config.adapters.discord &&
-        platformConfig &&
-        shouldRouteChatMessage(thread, message, platformConfig) &&
+        batch &&
         !thread.isDM &&
         this.deps.config.adapters.discord.useThreads
       ) {
         await this.deps.subscriptionRouter.subscribeOwnedThread(
           thread,
-          message,
+          batch.message,
         );
       } else if (
         (platform === "slack" || platform === "matrix") &&
-        platformConfig &&
-        shouldRouteChatMessage(thread, message, platformConfig) &&
+        batch &&
         !thread.isDM
       ) {
         await this.deps.subscriptionRouter.subscribeThread(thread);
@@ -139,11 +175,12 @@ export class ChatTurnController {
       // A saved subscription can outlive channel access. The router itself may
       // post a mention notice, so check policy before looking up participants.
       const policy = this.getPlatformConfig(thread);
-      if (!policy || !shouldRouteChatMessage(thread, message, policy)) return;
+      const batch = policy && batchToAnswer(thread, message, context, policy);
+      if (!batch) return;
       if (
         !(await this.deps.subscriptionRouter.shouldRouteSubscribedMessage(
           thread,
-          message,
+          batch.isMention,
         ))
       )
         return;
@@ -205,6 +242,34 @@ export class ChatTurnController {
           : undefined;
       }, event);
     });
+  }
+
+  /**
+   * Whether a message waiting behind a running turn is one the brain will
+   * answer, as the handlers above decide it, or one it only listens to.
+   */
+  async expectsTurn(thread: ChatThread, message: Message): Promise<boolean> {
+    const platformConfig = this.getPlatformConfig(thread);
+    if (!platformConfig) return false;
+    const { author, raw } = message;
+    const isMention = isMentionOf(thread.adapter, message);
+    if (
+      !shouldRouteChatMessage(
+        thread,
+        { author, raw, isMention },
+        platformConfig,
+      )
+    )
+      return false;
+    if (!message.text.trim() && message.attachments.length === 0) return false;
+    if (thread.isDM) return true;
+    if (await thread.isSubscribed()) {
+      return this.deps.subscriptionRouter.wouldRouteSubscribedMessage(
+        thread,
+        isMention,
+      );
+    }
+    return isMention || !platformConfig.requireMention;
   }
 
   private async handlePromptAction(event: ActionEvent): Promise<void> {
@@ -365,9 +430,10 @@ export class ChatTurnController {
 
     const platformConfig = this.getPlatformConfig(thread);
     if (!platformConfig) return;
-    if (!shouldRouteChatMessage(thread, message, platformConfig)) return;
+    const batch = batchToAnswer(thread, message, context, platformConfig);
+    if (!batch) return;
 
-    await this.routeToAgent(platform, thread, message, context);
+    await this.routeToAgent(platform, thread, batch.message, batch.context);
   }
 
   private async runAgentTurn(input: {

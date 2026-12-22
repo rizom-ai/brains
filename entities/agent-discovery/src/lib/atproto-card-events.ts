@@ -18,6 +18,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import {
   createSafePublicFetch,
   type ResolveHostname,
+  type GuardedFetch,
 } from "@brains/utils/safe-public-fetch";
 import { slugifyUrl } from "@brains/utils/string-utils";
 import { internalFullScope } from "@brains/sdk/internal/service-runtime";
@@ -366,7 +367,7 @@ function getRepoDidFromCardUri(uri: string): string | null {
 
 export async function resolvePdsEndpoint(
   repoDid: string,
-  fetchFn: AtprotoCardFetch,
+  fetchFn: GuardedFetch,
   signal?: AbortSignal,
 ): Promise<string> {
   if (!repoDid.startsWith("did:plc:")) {
@@ -394,7 +395,7 @@ export async function resolvePdsEndpoint(
 async function fetchBrainCardSnapshot(input: {
   repoDid: string;
   cardUri: string;
-  fetchFn: AtprotoCardFetch;
+  fetchFn: GuardedFetch;
   signal?: AbortSignal;
 }): Promise<{
   repoDid: string;

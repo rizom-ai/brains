@@ -147,7 +147,7 @@ export const refinedNoteGeneration: EntityGenerationDeclaration<
     return runtime.deduplicated({
       success: true,
       id: slugify(finalTitle),
-      content: generated.body,
+      body: generated.body,
       metadata: { title: finalTitle, summary: generated.summary },
       resultExtras: { title: finalTitle },
     });

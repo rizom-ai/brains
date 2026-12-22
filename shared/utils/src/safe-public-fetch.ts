@@ -6,6 +6,27 @@ export type ResolveHostname = (hostname: string) => Promise<string[]>;
 
 export class UnsafePublicResourceError extends Error {}
 
+/**
+ * A fetch to an untrusted URL. It takes a URL, never a `Request`: what is
+ * sent is the URL and `init`, so a Request's method, headers, body and
+ * signal would be dropped. Pass its URL and an init instead.
+ */
+export type GuardedFetch = (
+  input: string | URL,
+  init?: RequestInit,
+) => Promise<Response>;
+
+/** A guarded fetch was given something other than a URL string or URL. */
+function guardedInput(input: unknown): string | URL {
+  if (typeof input === "string" || input instanceof URL) return input;
+  throw new TypeError(
+    "A guarded public fetch takes a URL string or URL, not a Request: pass the request's URL and an init",
+  );
+}
+
+/** The response was, or declared it would be, over `maxResponseBytes`. */
+export class PublicResponseTooLargeError extends UnsafePublicResourceError {}
+
 export interface SafePublicFetchOptions {
   fetchFn?: FetchLike | undefined;
   resolveHostname?: ResolveHostname | undefined;
@@ -133,6 +154,26 @@ export async function assertSafePublicHttpsUrl(
   input: string | URL,
   resolveHostname: ResolveHostname = defaultResolveHostname,
 ): Promise<URL> {
+  return (await checkPublicHttpsUrl(input, resolveHostname)).url;
+}
+
+/** The URL, its bare hostname, and the public addresses it names right now. */
+export interface CheckedPublicUrl {
+  readonly url: URL;
+  readonly hostname: string;
+  readonly addresses: readonly [string, ...string[]];
+}
+
+/**
+ * Check an untrusted URL as it is about to be fetched: HTTPS, no credentials,
+ * not a local name, and every address its host names right now public. A
+ * host with no address, or with any address that is not public, is refused,
+ * since a later lookup or a client's fallback could pick any of them.
+ */
+export async function checkPublicHttpsUrl(
+  input: string | URL,
+  resolveHostname: ResolveHostname = defaultResolveHostname,
+): Promise<CheckedPublicUrl> {
   const url = input instanceof URL ? new URL(input) : new URL(input);
   if (url.protocol !== "https:") {
     throw new UnsafePublicResourceError(
@@ -156,7 +197,8 @@ export async function assertSafePublicHttpsUrl(
   const addresses = isIP(hostname)
     ? [hostname]
     : await resolveHostname(hostname);
-  if (addresses.length === 0) {
+  const [first, ...rest] = addresses;
+  if (first === undefined) {
     throw new UnsafePublicResourceError(
       `Discovery endpoint hostname did not resolve: ${hostname}`,
     );
@@ -167,7 +209,94 @@ export async function assertSafePublicHttpsUrl(
       `Discovery endpoint resolved to a non-public address: ${unsafe}`,
     );
   }
+  return { url, hostname, addresses: [first, ...rest] };
+}
+
+export interface PinnedPublicFetchOptions {
+  fetchFn?: FetchLike | undefined;
+  resolveHostname?: ResolveHostname | undefined;
+}
+
+/**
+ * A request to an untrusted HTTPS URL that connects only to an address it has
+ * just checked public. Checking a host and then letting fetch look it up again
+ * would reach whatever a second answer names, so a host whose DNS answer
+ * changes in between (DNS rebinding) could point the request inside. This
+ * looks the host up once per request, checks every address it names, and
+ * connects to the first by address, keeping the name for the Host header and
+ * for the TLS server name the certificate is verified against.
+ *
+ * The response comes back as it arrives, its body unread, so a stream stays a
+ * stream; the caller bounds it. A redirect is handed back, never followed.
+ */
+export function createPinnedPublicFetch(
+  options: PinnedPublicFetchOptions = {},
+): GuardedFetch {
+  const fetchFn = options.fetchFn ?? fetch;
+  const resolveHostname = options.resolveHostname ?? defaultResolveHostname;
+
+  return async (input, init = {}) => {
+    const checked = await checkPublicHttpsUrl(
+      guardedInput(input),
+      resolveHostname,
+    );
+    return connectToChecked(
+      checked,
+      { ...init, redirect: unfollowed(init) },
+      fetchFn,
+    );
+  };
+}
+
+/**
+ * Send a request to the address a URL was just checked at, never to a fresh
+ * lookup of its name. The first address is the one connected to: every one
+ * was checked public, and the resolver's order (the system's, with
+ * `verbatim`) is its preference among them. The name stays in the Host
+ * header and is the TLS server name, so the certificate is verified against
+ * the name, not the address. A URL that names an address is sent as it is.
+ * Nothing is followed here: `init.redirect` is the caller's.
+ */
+export function connectToChecked(
+  checked: CheckedPublicUrl,
+  init: RequestInit = {},
+  fetchFn: FetchLike = fetch,
+): Promise<Response> {
+  if (isIP(checked.hostname)) return fetchFn(checked.url, init);
+  const [address] = checked.addresses;
+  const pinned = new URL(checked.url);
+  pinned.hostname = isIP(address) === 6 ? `[${address}]` : address;
+  const headers = new Headers(init.headers);
+  headers.set("host", checked.url.host);
+  const pinnedInit: BunFetchRequestInit = {
+    ...init,
+    headers,
+    tls: { serverName: checked.hostname },
+  };
+  return fetchFn(pinned, pinnedInit);
+}
+
+/**
+ * The URL a request is for, by name. One `connectToChecked` sent to an
+ * address names its host in the Host header; for whatever answers such a
+ * request in process, such as the eval network or a test's fake server.
+ */
+export function requestedUrl(
+  input: string | URL | Request,
+  init?: RequestInit,
+): URL {
+  const url = new URL(input instanceof Request ? input.url : input);
+  const headers = new Headers(
+    init?.headers ?? (input instanceof Request ? input.headers : undefined),
+  );
+  const host = headers.get("host");
+  if (host && isIP(url.hostname.replace(/^\[(.*)\]$/, "$1"))) url.host = host;
   return url;
+}
+
+/** A redirect from a checked address could point anywhere: hand it back or refuse it. */
+function unfollowed(init: RequestInit): RequestRedirect {
+  return init.redirect === "error" ? "error" : "manual";
 }
 
 async function readBoundedBody(
@@ -176,7 +305,8 @@ async function readBoundedBody(
 ): Promise<ArrayBuffer> {
   const contentLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > maxResponseBytes) {
-    throw new UnsafePublicResourceError(
+    await response.body?.cancel();
+    throw new PublicResponseTooLargeError(
       `Discovery response exceeds ${String(maxResponseBytes)} bytes`,
     );
   }
@@ -187,7 +317,7 @@ async function readBoundedBody(
   for await (const chunk of response.body) {
     total += chunk.byteLength;
     if (total > maxResponseBytes) {
-      throw new UnsafePublicResourceError(
+      throw new PublicResponseTooLargeError(
         `Discovery response exceeds ${String(maxResponseBytes)} bytes`,
       );
     }
@@ -204,16 +334,21 @@ async function readBoundedBody(
   return buffer;
 }
 
-/** Candidate-controlled, credential-free fetch with redirect and body caps. */
+/**
+ * Candidate-controlled, credential-free fetch with redirect and body caps.
+ * Every hop is checked as it is fetched and sent to the address it was
+ * checked at (`connectToChecked`), so a host whose DNS answer changes
+ * between the check and the connection never reaches a private address.
+ */
 export function createSafePublicFetch(
   options: SafePublicFetchOptions,
-): FetchLike {
+): GuardedFetch {
   const fetchFn = options.fetchFn ?? fetch;
   const resolveHostname = options.resolveHostname ?? defaultResolveHostname;
 
   /** One hop per step; every destination is re-checked before it is fetched. */
   const followFrom = async (
-    current: URL,
+    current: CheckedPublicUrl,
     headers: Headers,
     init: RequestInit,
     redirects: number,
@@ -222,13 +357,11 @@ export function createSafePublicFetch(
     const signal = init.signal
       ? AbortSignal.any([init.signal, timeoutSignal])
       : timeoutSignal;
-    const response = await fetchFn(current, {
-      ...init,
-      credentials: "omit",
-      headers,
-      redirect: "manual",
-      signal,
-    });
+    const response = await connectToChecked(
+      current,
+      { ...init, credentials: "omit", headers, redirect: "manual", signal },
+      fetchFn,
+    );
 
     if (redirectStatuses.has(response.status)) {
       if (redirects >= options.maxRedirects) {
@@ -237,13 +370,15 @@ export function createSafePublicFetch(
         );
       }
       const location = response.headers.get("location");
+      await response.body?.cancel();
       if (!location) {
         throw new UnsafePublicResourceError(
           "Discovery redirect has no location",
         );
       }
-      const next = await assertSafePublicHttpsUrl(
-        new URL(location, current),
+      // Relative to the name the hop was sent to, not the address.
+      const next = await checkPublicHttpsUrl(
+        new URL(location, current.url),
         resolveHostname,
       );
       return followFrom(next, headers, init, redirects + 1);
@@ -258,8 +393,8 @@ export function createSafePublicFetch(
   };
 
   return async (input, init = {}) => {
-    const current = await assertSafePublicHttpsUrl(
-      input instanceof Request ? input.url : input,
+    const current = await checkPublicHttpsUrl(
+      guardedInput(input),
       resolveHostname,
     );
     const headers = new Headers(init.headers);

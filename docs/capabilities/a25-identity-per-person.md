@@ -10,5 +10,5 @@ bundles: [web]
 docs: [docs/studio, guides/team]
 maturity: Shipped
 note: less mileage than the single-user path
-checkedAt: 0.2.0-alpha.1144 # A group names people for sharing. Logins, roles and personal settings are unchanged.
+checkedAt: 0.2.0-alpha.1158 # Pinned fetch review: brain sign-in and client metadata documents connect to the address they checked; this capability's surface is unchanged. Linked brain removal review: each person keeps at least one passkey or linked brain when they remove one; logins, roles and settings are unchanged. Records can be shared with a named group of people; membership is read at each access. This guide's steps are unchanged.
 ---

@@ -36,6 +36,8 @@ export interface SiteDefinition {
   themeOverride?: string | undefined;
   /** Global head scripts to inject into every rendered page. */
   headScripts?: string[] | undefined;
+  /** Exact retired HTTPS links and their replacements in generated visitor answers. */
+  guestLinkReplacements?: Record<string, string> | undefined;
   /** Display metadata per entity type. */
   entityDisplay: Record<string, EntityDisplayEntry>;
   /** Static assets to write into the site output directory at build time. */
@@ -201,6 +203,12 @@ const routeInputSchema: Strict<{
   copy: z.literal("brain").optional(),
 });
 
+const citationPageSchema: Strict<{ title: z.ZodString; path: z.ZodString }> =
+  z.strictObject({
+    title: z.string().trim().min(1),
+    path: z.string().regex(/^\/(?!\/)[^\\\s]*$/),
+  });
+
 /**
  * Display and behavior metadata for an entity type, as a site declares it.
  * The one definition: the site-builder takes it as it is.
@@ -213,6 +221,9 @@ export const entityDisplaySchema: Strict<{
   paginate: z.ZodOptional<z.ZodBoolean>;
   pageSize: z.ZodOptional<z.ZodNumber>;
   citable: z.ZodOptional<z.ZodBoolean>;
+  citationPages: z.ZodOptional<
+    z.ZodRecord<z.ZodString, typeof citationPageSchema>
+  >;
   pages: z.ZodOptional<z.ZodBoolean>;
   index: z.ZodOptional<
     Strict<{
@@ -242,6 +253,9 @@ export const entityDisplaySchema: Strict<{
    * This selects citations, not access permissions.
    */
   citable: z.boolean().optional(),
+  /** Exact entity ids shown inside public pages instead of generated detail
+   * pages. When set, only these ids can be cited for the type. */
+  citationPages: z.record(z.string().min(1), citationPageSchema).optional(),
   /**
    * Whether the site publishes the type's pages (default: true). False
    * keeps the type in the brain with no index, no entry pages and nothing in
@@ -340,6 +354,21 @@ const siteContentSchema: z.ZodRecord<
   z.ZodRecord<z.ZodString, typeof jsonObjectSchema>
 > = z.record(z.string(), z.record(z.string(), jsonObjectSchema));
 
+// Replacements go verbatim into Markdown destinations, not into HTML.
+const guestPage = z
+  .string()
+  .max(2048)
+  .refine((value) => {
+    if (/[\s<>\\()]/u.test(value) || !URL.canParse(value)) return false;
+    const page = new URL(value);
+    return (
+      page.protocol === "https:" &&
+      !page.username &&
+      !page.password &&
+      page.href === value
+    );
+  }, "Expected a canonical HTTPS page without credentials");
+
 /**
  * The fields a site definition may carry. Extracted so overrides can be
  * validated as a partial of the same shape rather than asserted into it.
@@ -358,6 +387,7 @@ const siteDefinitionShape: {
   >;
   themeOverride: z.ZodOptional<z.ZodString>;
   headScripts: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  guestLinkReplacements: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   entityDisplay: z.ZodRecord<z.ZodString, typeof entityDisplaySchema>;
   staticAssets: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   languages: z.ZodOptional<z.ZodArray<typeof languageTagSchema>>;
@@ -378,6 +408,7 @@ const siteDefinitionShape: {
     .optional(),
   themeOverride: z.string().optional(),
   headScripts: z.array(z.string()).optional(),
+  guestLinkReplacements: z.record(guestPage, guestPage).optional(),
   entityDisplay: z.record(z.string(), entityDisplaySchema),
   staticAssets: z.record(z.string(), z.string()).optional(),
   languages: z.array(languageTagSchema).min(1).optional(),

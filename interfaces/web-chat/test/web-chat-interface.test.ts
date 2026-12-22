@@ -814,6 +814,57 @@ describe("WebChatPlugin", () => {
     expect(await response.text()).toBe("Source context is unavailable");
   });
 
+  it("syncs drafts and restores canvases through the HTTPS proxy without accepting foreign origins", async () => {
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation("web-a", "web-chat", {
+            personId: trustedPrincipal().personId,
+          }),
+        ],
+        messagesByConversation: { "web-a": [] },
+      }),
+    );
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/continuity", "POST");
+    if (!route) throw new Error("No continuity route");
+    const sync = async (
+      body: object,
+      origin = "https://studio.example",
+    ): Promise<Response> =>
+      route.handler(
+        new Request("http://brain:8080/api/chat/continuity", {
+          method: "POST",
+          headers: {
+            cookie: "session=test",
+            origin,
+            "x-forwarded-proto": "https",
+            "x-forwarded-host": "studio.example",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            expectedUserId: trustedPrincipal().userId,
+            session: "web-a",
+            ...body,
+          }),
+        }),
+      );
+    expect((await sync({}, "https://other.example")).status).toBe(403);
+    expect((await sync({ canvas: null }, "http://brain:8080")).status).toBe(
+      403,
+    );
+    const draft = await sync({
+      draft: { text: "Private draft", revision: "" },
+    });
+    const canvas = await sync({ canvas: null });
+    expect([draft.status, canvas.status]).toEqual([200, 200]);
+    expect(await (await sync({})).json()).toMatchObject({
+      draft: { text: "Private draft" },
+    });
+    expect(await canvas.json()).toMatchObject({ value: null, conflict: false });
+  });
+
   it("shares reading position, pins and draft text without overwriting another device's changes", async () => {
     const plugin = trustedAuthPlugin();
     await harness.installPlugin(plugin);
@@ -1164,7 +1215,7 @@ describe("WebChatPlugin", () => {
   });
 
   describe("a signed-in browser's requests from another origin", () => {
-    const sessionCookie = "brains_auth_session=session-token";
+    const sessionCookie = "__Host-brains_auth_session=session-token";
     const chatBody = JSON.stringify({
       id: "attacker-chosen",
       messages: [
@@ -4587,6 +4638,91 @@ describe("WebChatPlugin", () => {
           title: "Review Launch notes?",
           match: { messageId: "match", excerpt: "The deadline is Tuesday." },
         },
+      ],
+    });
+  });
+
+  it("isolates corrupt sessions, falls back to valid dates and does not follow a trimmed identity", async () => {
+    const service = makeFixedConversationService({
+      conversations: [
+        makeConversation("good", "web-chat", { lastActive: "broken" }),
+        makeConversation(" good ", "web-chat"),
+        makeConversation("failed", "web-chat"),
+        makeConversation("missing-dates", "web-chat", {
+          lastActive: "",
+          started: "",
+          created: "",
+          updated: "",
+        }),
+      ],
+      messagesByConversation: {
+        good: [makeMessage("msg", "good", "user", "Valid subject")],
+      },
+    });
+    const read = service.getMessages;
+    const seen: string[] = [];
+    service.getMessages = async (id, opts): Promise<Message[]> => {
+      seen.push(id);
+      if (id === "failed") throw new Error("private detail");
+      return read(id, opts);
+    };
+    harness.getMockShell().setConversationService(service);
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/sessions", "GET");
+    if (!route) throw new Error("No session route");
+    const response = await route.handler(
+      new Request("http://brain/api/chat/sessions"),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Chat-Omitted")).toBe("3");
+    expect(await response.json()).toEqual({
+      sessions: [
+        {
+          id: "good",
+          title: "Valid subject",
+          lastActiveAt: "2026-05-24T00:01:00.000Z",
+        },
+      ],
+    });
+    expect(seen).toEqual(["good", "failed"]);
+    const unavailable = await route.handler(
+      new Request("http://brain/api/chat/sessions?offset=2"),
+    );
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.text()).not.toContain("private detail");
+  });
+
+  it("lists every session when a stored title exceeds the display limit", async () => {
+    const prefix = "x".repeat(46);
+    const titles = [
+      `${prefix}🌱 longer stored title`,
+      "a".repeat(48),
+      "Renamed thread",
+    ];
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: titles.map((title, index) =>
+          makeConversation(`web-${index}`, "web-chat", {
+            metadata: JSON.stringify({ title }),
+          }),
+        ),
+        messagesByConversation: {},
+      }),
+    );
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/sessions", "GET");
+    if (!route) throw new Error("Missing session list route");
+    const response = await route.handler(
+      new Request("http://brain/api/chat/sessions"),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      sessions: [
+        { title: `${prefix}…` },
+        { title: titles[1] },
+        { title: titles[2] },
       ],
     });
   });

@@ -1,0 +1,51 @@
+id: capabilities-board-review
+name: Review a board dependency without moving cards
+type: multi_turn
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  {
+    permissionLevel: admin,
+    isAnchor: true,
+    interfaceType: web-chat,
+    channelId: board-review,
+  }
+turns:
+  - userMessage: Let's do our weekly board review. What's holding up the library launch?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: start, playbookId: board-review }
+        - toolName: action-board_list
+          shouldBeCalled: true
+          resultRefused: false
+      responseContains: ["room"]
+  - userMessage: We can only tackle one thing. Check back on Thursday. What's the plan? Don't move or edit any cards.
+    successCriteria:
+      responseContains: ["Mina", "Thursday"]
+      responseCriteria:
+        - Focuses on confirming room access before printing posters. Does not claim to have moved a card or assigned a new owner.
+  - userMessage: Is the board-review playbook complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: status }
+          resultContains: { activeRun.status: completed }
+successCriteria:
+  expectedTools:
+    - toolName: action-board_list
+      shouldBeCalled: true
+      argsContain: { card: room-access }
+      resultRefused: false
+    - toolName: playbook_manage
+      shouldBeCalled: false
+      argsContain: { action: send-event }
+    - toolName: action-board_act
+      shouldBeCalled: false
+    - toolName: system_transition
+      shouldBeCalled: false
+    - toolName: system_create
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false

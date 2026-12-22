@@ -67,7 +67,7 @@ describe("FAQ sources when a cited entry is renamed", () => {
       visibilityScope: internalFullScope("FAQ rename test"),
     });
     if (!entity) throw new Error(`No FAQ ${id}`);
-    return readFaq(entity).sources;
+    return readFaq(entity, "body").sources;
   }
 
   it("cites the entry by its new id, and leaves every other source as it was", async () => {

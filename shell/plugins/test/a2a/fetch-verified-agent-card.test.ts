@@ -7,6 +7,7 @@ import {
   type FetchVerifiedAgentCardOptions,
   type VerifiedAgentCard,
 } from "../../src/a2a/fetch-verified-agent-card";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 /** Every `.example` host on a public address; named hosts as given. */
 function resolving(
@@ -37,7 +38,10 @@ function serving(respond: () => Response): RecordedFetch {
   return {
     calls,
     fetch: async (input, init): Promise<Response> => {
-      calls.push({ url: String(input), signal: init?.signal ?? undefined });
+      calls.push({
+        url: requestedUrl(input, init).toString(),
+        signal: init?.signal ?? undefined,
+      });
       return respond();
     },
   };
@@ -196,7 +200,7 @@ describe("fetchVerifiedAgentCard", () => {
       const asked: string[] = [];
       // As a real fetch does: it follows a redirect unless told not to.
       const fetch: FetchLike = async (input, init) => {
-        asked.push(String(input));
+        asked.push(requestedUrl(input, init).toString());
         if (init?.redirect !== "manual") asked.push(location);
         return new Response(null, { status: 302, headers: { location } });
       };
@@ -212,7 +216,8 @@ describe("fetchVerifiedAgentCard", () => {
     const redirects: Array<RequestRedirect | undefined> = [];
     const fetch: FetchLike = async (input, init) => {
       redirects.push(init?.redirect);
-      return String(input) === "https://a.example/.well-known/agent-card.json"
+      return requestedUrl(input, init).toString() ===
+        "https://a.example/.well-known/agent-card.json"
         ? new Response(null, {
             status: 301,
             headers: { location: "https://a.example/card.json" },

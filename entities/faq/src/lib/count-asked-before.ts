@@ -48,7 +48,7 @@ export async function countAskedBefore(
     });
     if (!snapshot) return false;
     const faq = faqSchema.parse(snapshot.entity);
-    const content = readFaq(faq);
+    const content = readFaq(faq, "body");
     if (
       faq.visibility !== "public" ||
       faq.metadata.status !== "published" ||
@@ -62,7 +62,7 @@ export async function countAskedBefore(
         receipt,
         operation: "update",
         request: {
-          entity: prepareFaqMerge(faq, { asks: 1 }),
+          entity: prepareFaqMerge(faq, "body", { asks: 1 }),
           options: {
             conditionalWrite: { expectedRevision: snapshot.revision },
           },

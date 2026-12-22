@@ -70,7 +70,7 @@ const assessed = defineEntity({
     generate: async (context) => ({
       success: true,
       id: "generated",
-      content: String(
+      body: String(
         await ruleOutcome(
           entityRuntime(context).runProjectionRule("assessment-derivation"),
         ),

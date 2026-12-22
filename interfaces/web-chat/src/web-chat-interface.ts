@@ -1,3 +1,8 @@
+import {
+  chatReadChecks,
+  observeChatRead,
+  type ReportChatRead,
+} from "./chat-read-checks";
 import { defineInterface } from "@brains/sdk/interfaces";
 import {
   agentActionContract,
@@ -98,6 +103,7 @@ export interface WebChatDeps extends BrowserAccessDeps {
 class WebChatHost {
   private readonly config: WebChatConfig;
   private readonly runtime: InterfaceRuntime;
+  private readonly reportRead: ReportChatRead;
   private readonly streams = new ChatStreamTransport((prefix) =>
     this.createId(prefix),
   );
@@ -125,6 +131,7 @@ class WebChatHost {
   ) {
     this.config = config;
     this.runtime = runtime;
+    this.reportRead = chatReadChecks(runtime.logger);
     this.askBoxAvailability = askBoxAvailability;
     this.runtimeGuestActivationAllowed =
       config.guest === undefined && deps.guestPolicy === undefined;
@@ -357,6 +364,7 @@ class WebChatHost {
             this.runtime.classRuntimeState,
             principal.userId,
             {
+              reportRead: this.reportRead,
               conversation: async (id) =>
                 !(await this.access.requireExistingWebChatConversation(
                   id,
@@ -379,7 +387,11 @@ class WebChatHost {
           );
         },
         handleSessionsRequest: (request): Promise<Response> =>
-          this.handleSessionsRequest(request),
+          observeChatRead(
+            "sessions",
+            () => this.handleSessionsRequest(request),
+            this.reportRead,
+          ),
         handleBranchSessionRequest: (request): Promise<Response> =>
           handleBranchSessionRequest(request, {
             conversations: this.runtime.conversations,
@@ -394,7 +406,11 @@ class WebChatHost {
         handleArchiveSessionRequest: (request): Promise<Response> =>
           this.handleArchiveSessionRequest(request),
         handleMessagesRequest: (request): Promise<Response> =>
-          this.handleMessagesRequest(request),
+          observeChatRead(
+            "history",
+            () => this.handleMessagesRequest(request),
+            this.reportRead,
+          ),
         handleContextSessionRequest: (request): Promise<Response> =>
           this.chat.handleContextSessionRequest(request),
         handleArtifactAttachmentRequest: (

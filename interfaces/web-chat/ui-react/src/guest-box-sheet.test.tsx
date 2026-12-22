@@ -630,6 +630,15 @@ describe("sources from other brains", () => {
               brain: { name: "Jo" },
             },
             {
+              id: "agent:jo.example",
+              source: "agent",
+              entityType: "agent",
+              entityId: "jo.example",
+              title: "Jo",
+              url: "https://jo.example/",
+              brain: { name: "Jo", url: "https://jo.example/" },
+            },
+            {
               id: "agent:docs.example",
               source: "agent",
               entityType: "agent",
@@ -639,12 +648,41 @@ describe("sources from other brains", () => {
             },
           ],
         },
+        {
+          kind: "sources",
+          id: "sources:related-reading",
+          sources: [
+            {
+              id: "site-content:foundation:mission",
+              entityType: "site-content",
+              entityId: "foundation:mission",
+              source: "site-content",
+              title: "Mission",
+              url: "https://brain.test/#mission",
+            },
+          ],
+        },
       ],
     },
   ];
   beforeEach(() => {
     setup(390, true);
     host.setAttribute(ASK_NAME_ATTRIBUTE, "Rizom");
+  });
+  it("offers reading separately, without a trace target or contributor credit", async () => {
+    await render({ messages: networkAnswer, state: "complete" });
+    const reading = host.querySelector("details.brain-box-reading");
+    expect(reading?.querySelector("summary")?.textContent).toBe(
+      "Related reading",
+    );
+    expect(reading?.querySelector("a")?.getAttribute("href")).toBe(
+      "https://brain.test/#mission",
+    );
+    expect(
+      reading?.querySelectorAll(
+        `[${ASK_SOURCE_ATTRIBUTE}], [data-ask-brain], .brain-box-source-mark`,
+      ).length,
+    ).toBe(0);
   });
   it("names each source's brain and says who answered", async () => {
     await render({ messages: networkAnswer, state: "complete" });
@@ -657,6 +695,14 @@ describe("sources from other brains", () => {
     expect(profile?.hasAttribute("data-ask-brain")).toBe(false);
     expect(profile?.textContent).toContain("Profile");
     expect(profile?.querySelector("a")?.textContent).toBe("Docs");
+    const peer = host.querySelector(
+      `[${ASK_SOURCE_ATTRIBUTE}="agent:jo.example"]`,
+    );
+    expect(peer?.textContent).toBe("Jo");
+    expect(peer?.getAttribute("data-ask-brain")).toBe("Jo");
+    expect(peer?.querySelector("a")?.getAttribute("href")).toBe(
+      "https://jo.example/",
+    );
     const row = host.querySelector(`[${ASK_SOURCE_ATTRIBUTE}="post:handoffs"]`);
     expect(row?.getAttribute("data-ask-brain")).toBe("Becca");
     expect(row?.querySelector(".brain-box-source-brain")?.textContent).toBe(

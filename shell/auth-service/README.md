@@ -36,6 +36,17 @@ The authorization server advertises Client ID Metadata Document (CIMD) support. 
 
 The deprecated Dynamic Client Registration endpoint remains available at `/register` for compatibility. It accepts `application_type` and enforces its redirect URI constraints when supplied. Dynamically registered credentials are bound to the authorization-server issuer that created them; CIMD URL identifiers remain portable across authorization servers as required by the specification.
 
+## Cookies
+
+Every cookie this package sets is `HttpOnly`, `SameSite=Lax`, `Secure` and `Path=/` with no `Domain`, and its name starts with `__Host-`. A browser then takes it only from this brain's own host, so a site on a sibling subdomain can neither plant one nor receive it.
+
+- `__Host-brains_auth_session`: the browser session, 12 hours.
+- `__Host-brains_brain_sign_in`: ties signing in through another brain to the browser that started it, 10 minutes.
+- `__Host-brains_preview`: the preview login, on the preview's own host.
+- `__Host-brains_notifications`: this browser's reminders, one year. It cannot sign in.
+
+On plain `http://localhost` the first three drop the prefix and `Secure`, because not every browser takes `Secure` cookies there. `isSecureRequest` decides it from the host the request reached, never from a setting. A deployed brain accepts no unprefixed session cookie; it clears one from before the prefix when a browser sends it to an auth route.
+
 ## Signing in through another brain
 
 A person can sign in to this brain through another brain they have an account on, with no passkey here. This brain is an OpenID Connect client of that brain, without registration: it serves its client metadata document at `/auth/brain-sign-in/client.json` and its callback at `/auth/brain-sign-in/callback`.
@@ -45,7 +56,9 @@ A person can sign in to this brain through another brain they have an account on
 - **Requests to the other brain** go only to public addresses, through the check CIMD fetches use, never follow redirects, and must stay on that brain's origin. Every refusal is audited as `auth.brain_sign_in.failed` with a reason, and the page offers the passkey.
 - **As the brain signed in through,** a request asking only `openid` and `profile` from a client named by its metadata document reads "Sign in to <host> as <name>?", with the host from the client id. The approval is remembered per person and client; a later sign-in with a session here passes without asking until the person removes it on their Account page.
 
-Removing a linked brain is the plan's phase 2 and not yet built.
+- **Removing.** The person removes a linked brain under Account → Security, an admin on the People page. It ends the person's sessions, the one doing it included, their refresh tokens, authorization codes not yet redeemed, and app passwords; an access token already issued lapses within 15 minutes. It is one transaction: if any part fails the link stands and can be removed again. A sign-in, app password or Claude connection that finishes at the same moment is refused, because each is written only while the link, session or code behind it still stands. The page then returns to the login. A person keeps at least one passkey or linked brain: the statement that removes either also checks another remains. An admin's revocation of a passkey is not held to that, so a lost or stolen one can always be revoked.
+- **The Matrix account there comes along.** The brain signed in through names the person's account on its own homeserver as `matrix_user_id` under the `profile` scope, only once a sign-in through its homeserver proved it. This brain takes it over when the verified ID token's issuer has the same host as the account's server name, and never the brain's own bot; anything else is ignored and audited as `auth.brain_sign_in.matrix_ignored`. It is brought up to date on each sign-in, has the link as its source, and goes with it. An account another person here holds stays theirs, and one linked by hand keeps its own source. `auth:identity-linked` announces a new one by id, without its address.
+- **Set up without a passkey.** A brain whose people sign in only through linked brains counts as set up and offers no first-passkey link. `brain auth reset-passkeys` removes linked brains too, so recovery still gets one.
 
 ## Subject and permission model
 

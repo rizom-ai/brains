@@ -8,7 +8,8 @@ import {
 import type { AuthAccountContext, AuthAccountService } from "./account-service";
 import { getErrorMessage } from "@brains/utils/error";
 import { privateJsonResponse, readJsonRequest } from "./http-responses";
-import { isSecureRequest, webAuthnRequestContext } from "./issuer";
+import { webAuthnRequestContext } from "./issuer";
+import { isSecureRequest } from "./secure-request";
 import { AuthRouteTable, type AuthRoute } from "./route-table";
 import {
   clearAuthSessionCookie,
@@ -73,6 +74,11 @@ const accountMutationSchema = z.union([
     action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval),
     confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval),
     clientId: z.string().trim().min(1).max(2_000),
+  }),
+  z.strictObject({
+    action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.removeLinkedBrain),
+    confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.removeLinkedBrain),
+    linkedBrainId: z.string().trim().min(1).max(200),
   }),
 ]);
 
@@ -219,6 +225,16 @@ async function handleAccountMutation(
         parsed.data.clientId,
       );
       return accountResponse(await accountSnapshot(context));
+    case "removeLinkedBrain": {
+      const revoked = await context.service.removeLinkedBrain(
+        context.account,
+        parsed.data.linkedBrainId,
+      );
+      return withClearedSessionCookies(
+        privateJsonResponse({ revoked, signedOut: true }),
+        request,
+      );
+    }
     case "revokeAllSessions": {
       const revoked = await context.service.revokeAllSessions(context.account);
       return withClearedSessionCookies(

@@ -216,7 +216,7 @@ When exports are pending, run `brain recovery exports` again after your edits an
 
 **Last resort, not a single-user reset.** Try [account recovery](../../../docs/access.md) first. Stop the instance and back up its full state before using one of the alternatives below.
 
-Break-glass recovery for lost or compromised auth passkeys. This is a local-only destructive command that atomically clears passkey credentials and claims, WebAuthn challenges, auth sessions, authorization codes, refresh tokens, and active global setup links from `auth.db`. It preserves users, non-passkey identities, OAuth clients, and signing keys. Legacy JSON/JWK backup files are never read or modified.
+Break-glass recovery for lost or compromised auth passkeys. This is a local-only destructive command that atomically clears passkey credentials and claims, linked brains people sign in through, WebAuthn challenges, auth sessions, authorization codes, refresh tokens, and active global setup links from `auth.db`. It preserves users, their other identities, OAuth clients, and signing keys. Legacy JSON/JWK backup files are never read or modified.
 
 ```bash
 cd mybrain
@@ -225,7 +225,7 @@ bunx brain auth reset-passkeys --yes
 # For a non-default auth directory, use --storage-dir <path> instead of relying on the default.
 ```
 
-After running it, restart the brain. On boot, the auth service detects that no passkeys remain and logs a fresh one-shot `/setup` URL. Auth storage must stay outside `brain-data`; the command refuses to modify paths under `brain-data`.
+After running it, restart the brain. On boot, the auth service detects that nobody can sign in any more and logs a fresh one-shot `/setup` URL. Auth storage must stay outside `brain-data`; the command refuses to modify paths under `brain-data`.
 
 ### `brain auth reinitialize-access`
 
