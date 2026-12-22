@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- [#1825](https://github.com/rizom-ai/brains/pull/1825) [`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep the public sources a visitor's answer used, including pages read directly, cited search results and replies from other Brains. Offer semantic matches separately as related reading, without crediting them on the network or saving them as FAQ sources.
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @brains/contracts@0.2.0-alpha.1152
+  - @brains/plugins@0.2.0-alpha.1152
+  - @brains/atproto-contracts@0.2.0-alpha.1152
+  - @brains/operation-context@0.2.0-alpha.1152
+  - @brains/site-composition@0.2.0-alpha.1152
+  - @brains/http-host@0.2.0-alpha.1152
+  - @brains/templates@0.2.0-alpha.1152
+  - @brains/image@0.2.0-alpha.1152
+  - @brains/recurring-checks@0.2.0-alpha.1152
+  - @brains/utils@0.2.0-alpha.1152
+  - @brains/runtime-state@0.2.0-alpha.1152
+  - @brains/scheduler@0.2.0-alpha.1152
+
 ## 0.2.0-alpha.1151
 
 ### Patch Changes
