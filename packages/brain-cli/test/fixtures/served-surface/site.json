@@ -612,7 +612,7 @@
     "status": 200,
     "headers": {
       "cache-control": "private, no-store",
-      "content-length": "23572 + 2 × <version>",
+      "content-length": "23705 + 1 × <version>",
       "content-security-policy": "frame-ancestors 'none'",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>",

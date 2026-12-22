@@ -1,56 +1,64 @@
 /** @jsxImportSource react */
 import type { AppInfo } from "@brains/sdk/internal/service-runtime";
-import { resolveUrl } from "@brains/utils/string-utils";
 import type { JSX } from "react";
-import {
-  OperatorFooter,
-  OperatorFooterLink,
-} from "@brains/operator-view-react";
+import { sourceHref } from "./reading-paths";
 
-function findDocsUrl(
-  appInfo: AppInfo,
-  baseUrl: string | undefined,
-): string | null {
-  const docsEndpoint = appInfo.endpoints.find((endpoint) =>
-    endpoint.label.toLowerCase().includes("doc"),
+export function Colophon({ appInfo }: { appInfo: AppInfo }): JSX.Element {
+  // The request origin may serve only this dashboard, not a public website.
+  const site = appInfo.interactions.find(
+    (door) =>
+      door.pluginId === "webserver" &&
+      door.id === "site" &&
+      door.visibility === "public" &&
+      door.status === "available",
   );
-
-  if (!docsEndpoint) {
-    return null;
-  }
-
-  return resolveUrl(docsEndpoint.url, baseUrl);
-}
-
-export function Colophon(props: {
-  title: string;
-  appInfo: AppInfo;
-  baseUrl: string | undefined;
-  operatorHref?: string | undefined;
-}): JSX.Element {
-  const { title, appInfo, baseUrl, operatorHref } = props;
-  const docsUrl = findDocsUrl(appInfo, baseUrl);
-
+  const href = sourceHref(site?.href);
   return (
-    <OperatorFooter
-      className="colophon"
-      mark={<OperatorFooterLink href="#overview">{title} ↑</OperatorFooterLink>}
-    >
-      <span>Runs on Brains {appInfo.version}</span>
-      {docsUrl && (
-        <OperatorFooterLink
-          href={docsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+    <footer className="brain-footer">
+      <nav aria-label="Footer">
+        {href && (
+          <a
+            className="brain-site"
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>{new URL(href).host}</span>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            >
+              <path d="M3 13 13 3M4 3h9v9" />
+            </svg>
+          </a>
+        )}
+        <a href="#connect">About &amp; connect</a>
+        <a href="#overview">Overview</a>
+        <button
+          type="button"
+          className="brain-top"
+          aria-label="Back to top"
+          hidden
         >
-          Open source ↗
-        </OperatorFooterLink>
-      )}
-      {operatorHref && (
-        <OperatorFooterLink href={operatorHref}>
-          Operators → Studio
-        </OperatorFooterLink>
-      )}
-    </OperatorFooter>
+          <span>Back to top</span>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 20 20"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+          >
+            <path d="M10 18V3M3 10l7-7 7 7" />
+          </svg>
+        </button>
+      </nav>
+    </footer>
   );
 }

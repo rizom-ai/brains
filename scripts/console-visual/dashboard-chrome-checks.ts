@@ -134,7 +134,7 @@ function portraitGeometry(): void {
     .querySelector(".brain-branches")
     ?.getBoundingClientRect();
   const invite = document.querySelector(".brain-invite");
-  const footer = document.querySelector(".colophon");
+  const footer = document.querySelector(".brain-footer");
   if (
     !intro ||
     !voice ||
@@ -144,6 +144,14 @@ function portraitGeometry(): void {
   )
     throw new Error("Missing identity, portrait, invitation or footer");
   if (
+    !footer.querySelector('a[href="https://rover.example/"]') ||
+    footer.getBoundingClientRect().bottom <
+      window.innerHeight - window.scrollY - 1
+  )
+    throw new Error(
+      "Public footer lost the site link or ended above the viewport bottom",
+    );
+  if (
     (window.innerWidth <= 970
       ? voice.bottom > art.top
       : voice.right > art.left) ||
@@ -152,7 +160,7 @@ function portraitGeometry(): void {
     throw new Error("Portrait overlaps the identity or exceeds page bounds");
   if (window.innerWidth <= 640) {
     for (const link of document.querySelectorAll(
-      ".brain-intro a:not(.canopy-mark,.branch-samples a), .colophon a, .brain-branches button",
+      ".brain-intro a:not(.canopy-mark,.branch-samples a), .brain-footer :is(a, button), .brain-branches button",
     ))
       if (
         link.getClientRects().length &&

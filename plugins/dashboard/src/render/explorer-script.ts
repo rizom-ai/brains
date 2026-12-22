@@ -48,6 +48,16 @@ export const EXPLORER_SCRIPT: string = `(function () {
       location.hash='overview';
     }
   });
+  const backToTop=document.querySelector('.brain-top');
+  if(backToTop) {
+    const measure=()=>{backToTop.hidden=document.documentElement.scrollHeight<=window.innerHeight+1;};
+    new ResizeObserver(measure).observe(document.body);
+    window.addEventListener('resize',measure);
+    backToTop.onclick=()=>{
+      window.scrollTo(0,0);
+      document.querySelector('.brain-home').focus({preventScroll:true});
+    };
+  }
   const intro=visit.querySelector('.brain-voice > p');
   if(intro) {
     const more=visit.querySelector('.brain-more');
