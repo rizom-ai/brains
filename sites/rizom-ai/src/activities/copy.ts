@@ -168,7 +168,7 @@ export const digitalAutonomyRoute: RouteDefinitionInput = {
       template: "lab:steps",
       content: {
         label: "How it runs",
-        heading: "From the kick-off to the lab",
+        heading: "From kick-off to lab",
         items: [
           {
             term: "Kick-off",
