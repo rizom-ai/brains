@@ -51,6 +51,7 @@ import {
   getSpaceThreadId,
   isAllowedChannel,
   isKnownBot,
+  isMentionOf,
   shouldHandleChatAction,
   shouldRouteChatMessage,
 } from "./discord-routing";
@@ -205,6 +206,34 @@ export class ChatTurnController {
           : undefined;
       }, event);
     });
+  }
+
+  /**
+   * Whether a message waiting behind a running turn is one the brain will
+   * answer, as the handlers above decide it, or one it only listens to.
+   */
+  async expectsTurn(thread: ChatThread, message: Message): Promise<boolean> {
+    const platformConfig = this.getPlatformConfig(thread);
+    if (!platformConfig) return false;
+    const { author, raw } = message;
+    const isMention = isMentionOf(thread.adapter, message);
+    if (
+      !shouldRouteChatMessage(
+        thread,
+        { author, raw, isMention },
+        platformConfig,
+      )
+    )
+      return false;
+    if (!message.text.trim() && message.attachments.length === 0) return false;
+    if (thread.isDM) return true;
+    if (await thread.isSubscribed()) {
+      return this.deps.subscriptionRouter.wouldRouteSubscribedMessage(
+        thread,
+        isMention,
+      );
+    }
+    return isMention || !platformConfig.requireMention;
   }
 
   private async handlePromptAction(event: ActionEvent): Promise<void> {

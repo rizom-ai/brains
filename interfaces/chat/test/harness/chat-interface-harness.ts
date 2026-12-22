@@ -60,8 +60,20 @@ export interface MockAgentService extends HarnessAgentService {
   invalidateAgent: () => void;
 }
 
+type MockReaction = Mock<
+  (threadId: string, messageId: string, emoji: string) => Promise<void>
+>;
+
+function createReactionMock(): MockReaction {
+  return mock((_threadId: string, _messageId: string, _emoji: string) =>
+    Promise.resolve(),
+  );
+}
+
 export interface MockDiscordAdapter extends DiscordChatAdapter {
   name: "discord";
+  addReaction: MockReaction;
+  removeReaction: MockReaction;
   startGatewayListener: Mock<
     (
       options: GatewayListenerOptions,
@@ -89,6 +101,8 @@ interface SlackAdapterFactoryConfig {
 
 export interface MockSlackAdapter {
   name: "slack";
+  addReaction: MockReaction;
+  removeReaction: MockReaction;
   handleWebhook: Mock<() => Promise<Response>>;
   startSocketModeListener: Mock<
     (
@@ -217,6 +231,8 @@ export const createDiscordAdapterMock: Mock<
 > = mock((_config: DiscordAdapterFactoryConfig): MockDiscordAdapter => {
   lastAdapter.discord = {
     name: "discord",
+    addReaction: createReactionMock(),
+    removeReaction: createReactionMock(),
     startGatewayListener: mock(
       (
         _options: GatewayListenerOptions,
@@ -236,6 +252,8 @@ export const createSlackAdapterMock: Mock<
 > = mock((_config: SlackAdapterFactoryConfig): MockSlackAdapter => {
   lastAdapter.slack = {
     name: "slack",
+    addReaction: createReactionMock(),
+    removeReaction: createReactionMock(),
     handleWebhook: mock(() => Promise.resolve(new Response("slack ok"))),
     startSocketModeListener: mock(
       (
@@ -427,6 +445,21 @@ export class MockChatSdk {
     if (handler) {
       this.handlers.actions.push({ actionIds: actionIdsOrHandler, handler });
     }
+  }
+
+  /** Threads the app hands out outside a received message, by thread id. */
+  readonly threads: Map<string, MockThread> = new Map();
+
+  thread(threadId: string): MockThread {
+    const existing = this.threads.get(threadId);
+    if (existing) return existing;
+    const created = createThread({
+      id: threadId,
+      channelId: threadId.split(":").slice(0, -1).join(":"),
+      adapter: { name: threadId.split(":")[0] ?? "", userName: "brain" },
+    });
+    this.threads.set(threadId, created);
+    return created;
   }
 
   /** Channels posted to outside a received message, by channel id. */
@@ -744,7 +777,8 @@ export interface MockThread {
   id: string;
   channelId: string;
   isDM: boolean;
-  adapter: { name: string };
+  adapter: { name: string; userName?: string };
+  isSubscribed: Mock<() => Promise<boolean>>;
   subscribe: Mock<() => Promise<void>>;
   post: Mock<(message: MockPostMessage) => Promise<MockSentMessage>>;
   startTyping: Mock<() => Promise<void>>;
@@ -819,6 +853,7 @@ export function createThread(overrides: Partial<MockThread> = {}): MockThread {
     channelId: "discord:guild-123:channel-123",
     isDM: false,
     adapter: { name: "discord" },
+    isSubscribed: mock(() => Promise.resolve(false)),
     subscribe: mock(() => Promise.resolve()),
     post: mock((_message: MockPostMessage) =>
       Promise.resolve(createSentMessage()),

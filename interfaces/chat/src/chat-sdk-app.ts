@@ -64,17 +64,27 @@ export interface ChatSdkApp {
   channel(channelId: string): Channel;
 }
 
+/** What the messages an earlier run left waiting are answered through. */
+export interface LeftWaiting {
+  answerLeftWaiting(): Promise<void>;
+}
+
+export interface BuiltChatApp {
+  app: ChatSdkApp;
+  waiting: LeftWaiting;
+}
+
 interface ChatSdkAppHostDeps {
   /** The Slack adapter's mode gates its webhook route. */
   slack: SlackChatAdapterConfig | undefined;
   /** Construct the Chat SDK app (see createChatSdkApp); injected so this stays SDK-free. */
-  buildApp: (runtimeState: ClassRuntimeState) => ChatSdkApp;
+  buildApp: (runtimeState: ClassRuntimeState) => BuiltChatApp;
 }
 
 /** Owns the multi-adapter Chat SDK lifecycle and HTTP surface. */
 export class ChatSdkAppHost {
   private readonly deps: ChatSdkAppHostDeps;
-  private app: ChatSdkApp | undefined;
+  private built: BuiltChatApp | undefined;
 
   constructor(deps: ChatSdkAppHostDeps) {
     this.deps = deps;
@@ -82,22 +92,26 @@ export class ChatSdkAppHost {
 
   /** Construct the Chat SDK app. Returns it so the interface can register handlers. */
   build(runtimeState: ClassRuntimeState): ChatSdkApp {
-    this.app = this.deps.buildApp(runtimeState);
-    return this.app;
+    this.built = this.deps.buildApp(runtimeState);
+    return this.built.app;
   }
 
   /** The built app, for handler registration by the interface. Undefined before build(). */
   get instance(): ChatSdkApp | undefined {
-    return this.app;
+    return this.built?.app;
+  }
+
+  async answerLeftWaiting(): Promise<void> {
+    await this.built?.waiting.answerLeftWaiting();
   }
 
   async initialize(): Promise<void> {
-    if (!this.app) throw new Error("Chat SDK app not initialized");
-    await this.app.initialize();
+    if (!this.instance) throw new Error("Chat SDK app not initialized");
+    await this.instance.initialize();
   }
 
   async shutdown(): Promise<void> {
-    await this.app?.shutdown();
+    await this.instance?.shutdown();
   }
 
   getWebRoutes(
@@ -109,7 +123,7 @@ export class ChatSdkAppHost {
         method: "POST",
         public: true,
         handler: async (request: Request): Promise<Response> => {
-          const app = (await ownerDiscord?.(request)) ?? this.app;
+          const app = (await ownerDiscord?.(request)) ?? this.instance;
           if (!app?.webhooks?.discord) {
             return new Response("Discord chat webhook not configured", {
               status: 404,
@@ -125,13 +139,13 @@ export class ChatSdkAppHost {
         handler: async (request: Request): Promise<Response> => {
           if (
             this.deps.slack?.mode !== "webhook" ||
-            !this.app?.webhooks?.slack
+            !this.instance?.webhooks?.slack
           ) {
             return new Response("Slack chat webhook not configured", {
               status: 404,
             });
           }
-          return this.app.webhooks.slack(request);
+          return this.instance.webhooks.slack(request);
         },
       },
     ];

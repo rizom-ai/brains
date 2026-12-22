@@ -87,6 +87,24 @@ export class SubscriptionRouter {
     return Boolean(message.isMention);
   }
 
+  /**
+   * What shouldRouteSubscribedMessage will answer for a message still
+   * waiting its turn, without posting or saving anything.
+   */
+  async wouldRouteSubscribedMessage(
+    thread: ChatThread,
+    isMention: boolean,
+  ): Promise<boolean> {
+    const subscriptions = this.getSubscriptions(thread);
+    if (!subscriptions) return false;
+    if (thread.isDM) return true;
+    const subscription = await subscriptions.get(thread.id);
+    if (!subscription) return false;
+    if (isMention) return true;
+    if (subscription.routingMode === "mention-required") return false;
+    return !(await this.shouldRequireMentionInSubscribedThread(thread));
+  }
+
   private async postMentionRequiredNotice(
     thread: ChatThread,
     subscription: ChatThreadSubscriptionState,

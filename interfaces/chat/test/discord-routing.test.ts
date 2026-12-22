@@ -6,6 +6,7 @@ import {
   getThreadIdParts,
   isAllowedChannel,
   isBotCreatedDiscordThread,
+  isMentionOf,
   shouldHandleChatAction,
   shouldRouteChatMessage,
   type RoutedMessage,
@@ -223,5 +224,20 @@ describe("getChannelName", () => {
   it("names DMs and falls back to the channel id", () => {
     expect(getChannelName(thread({ isDM: true }))).toBe("DM");
     expect(getChannelName(thread())).toBe("channel-1");
+  });
+});
+
+describe("isMentionOf", () => {
+  const bot = { userName: "brain", botUserId: "123" };
+
+  it("takes the adapter's word for it", () => {
+    expect(isMentionOf(bot, { text: "hello", isMention: true })).toBe(true);
+    expect(isMentionOf(bot, { text: "@brain", isMention: false })).toBe(false);
+  });
+
+  it("else looks for the bot's name or id, as the Chat SDK does", () => {
+    expect(isMentionOf(bot, { text: "Hey @Brain, ready?" })).toBe(true);
+    expect(isMentionOf(bot, { text: "<@!123> ready?" })).toBe(true);
+    expect(isMentionOf(bot, { text: "me@brain.example @brainy" })).toBe(false);
   });
 });

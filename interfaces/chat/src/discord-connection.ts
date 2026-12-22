@@ -13,7 +13,7 @@ import {
 import { SerialQueue } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
 import type { ChatFetch } from "./chat-input-builder";
-import type { ChatSdkApp } from "./chat-sdk-app";
+import type { ChatSdkApp, LeftWaiting } from "./chat-sdk-app";
 import {
   discordAdapterConfigSchema,
   type ChatConfig,
@@ -24,6 +24,7 @@ import { getThreadIdParts } from "./discord-routing";
 
 export interface DiscordSession {
   app: ChatSdkApp;
+  waiting: LeftWaiting;
   listener: { start(): void; stop(): Promise<void>; isRunning(): boolean };
 }
 interface ConnectionContext {
@@ -249,6 +250,9 @@ export class DiscordConnection {
   private activate(id: string, session: DiscordSession): void {
     this.sessions.set(id, session);
     session.listener.start();
+    // Here, not when the app was built: until the app it replaces stopped,
+    // that one could still give its waiting messages a turn.
+    void session.waiting.answerLeftWaiting();
   }
   private async retire(id: string): Promise<void> {
     const session = this.sessions.get(id);

@@ -11,6 +11,7 @@
 import type { PermissionLookupContext } from "@brains/sdk/internal/interface-runtime";
 import { isBrainBotUserId } from "@brains/contracts";
 import { isPlainRecord } from "@brains/utils/predicates";
+import { escapeRegExp } from "@brains/utils/string-utils";
 import type {
   DiscordChatAdapterConfig,
   SlackChatAdapterConfig,
@@ -144,6 +145,25 @@ export function shouldRouteChatMessage(
   if (message.author.isMe) return false;
   if (isKnownBot(message.author) && !message.isMention) return false;
   return isAllowedChannel(thread, config);
+}
+
+/**
+ * Whether the Chat SDK will count a message as a mention: as its adapter
+ * marked it, else by the bot's name or id in the text. The SDK decides this
+ * when a message gets its turn, and keeps the check to itself.
+ */
+export function isMentionOf(
+  bot: { userName: string; botUserId?: string | undefined },
+  message: { text: string; isMention?: boolean | undefined },
+): boolean {
+  if (message.isMention !== undefined) return message.isMention;
+  return [bot.userName, bot.botUserId]
+    .flatMap((name) => (name ? [escapeRegExp(name)] : []))
+    .some((name) =>
+      new RegExp(`(?<!\\w)@${name}(?![\\w-])|<@!?${name}>`, "i").test(
+        message.text,
+      ),
+    );
 }
 
 export function shouldHandleChatAction(

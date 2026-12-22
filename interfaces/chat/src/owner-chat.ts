@@ -7,7 +7,7 @@ import {
 } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import type { ChatFetch } from "./chat-input-builder";
-import type { ChatSdkApp } from "./chat-sdk-app";
+import type { ChatSdkApp, LeftWaiting } from "./chat-sdk-app";
 import {
   slackAdapterConfigSchema,
   matrixAdapterConfigSchema,
@@ -230,6 +230,7 @@ export class ChatListenerStartError extends Error {
 
 export interface ChatSession {
   app: ChatSdkApp;
+  waiting: LeftWaiting;
   listener?: { start(): void; stop(): Promise<void>; isRunning(): boolean };
 }
 export class ChatSlot<T> {
@@ -270,6 +271,7 @@ export class ChatSlot<T> {
     }
     this.session = candidate;
     this.value = value;
+    void candidate.waiting.answerLeftWaiting();
   }
 }
 

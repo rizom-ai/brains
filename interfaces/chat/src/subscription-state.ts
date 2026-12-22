@@ -3,6 +3,7 @@ import type { ClassRuntimeState } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import type { Lock, QueueEntry, StateAdapter } from "chat";
 import type { ChatPlatform } from "./types";
+import type { ChatQueue } from "./waiting-messages";
 
 export const chatThreadSubscriptionStateSchema: z.ZodObject<{
   subscribedAt: z.ZodString;
@@ -93,14 +94,16 @@ export function createSlackThreadSubscriptionStore(
 
 /**
  * Create Chat SDK state where thread subscriptions, and with Matrix the
- * adapter's own `matrix:` keys, are durable. Locks, cache, lists, queues and
- * every other key remain process-local in the memory adapter.
+ * adapter's own `matrix:` keys, are durable. Locks, cache, lists and every
+ * other key remain process-local in the memory adapter, and so do queues
+ * unless a queue is given to keep them.
  */
 export function createChatSubscriptionStateAdapter(
   runtimeState: ClassRuntimeState,
   platforms: readonly ChatPlatform[],
   memoryState: StateAdapter = createMemoryState(),
   persistMatrixSession = true,
+  queue?: ChatQueue,
 ): StateAdapter {
   const subscriptions = new Map<ChatPlatform, ChatThreadSubscriptionStore>();
   for (const platform of platforms) {
@@ -117,7 +120,12 @@ export function createChatSubscriptionStateAdapter(
           schema: durableValueSchema,
         })
       : undefined;
-  return new ChatSubscriptionStateAdapter(memoryState, subscriptions, durable);
+  return new ChatSubscriptionStateAdapter(
+    memoryState,
+    subscriptions,
+    durable,
+    queue,
+  );
 }
 
 export function createDiscordSubscriptionStateAdapter(
@@ -138,15 +146,18 @@ class ChatSubscriptionStateAdapter implements StateAdapter {
     ChatThreadSubscriptionStore
   >;
   private readonly durable: DurableValueStore | undefined;
+  private readonly queue: ChatQueue | undefined;
 
   constructor(
     memoryState: StateAdapter,
     subscriptions: ReadonlyMap<ChatPlatform, ChatThreadSubscriptionStore>,
     durable?: DurableValueStore,
+    queue?: ChatQueue,
   ) {
     this.memoryState = memoryState;
     this.subscriptions = subscriptions;
     this.durable = durable;
+    this.queue = queue;
   }
 
   /** The durable store when this key belongs in it. */
@@ -159,6 +170,7 @@ class ChatSubscriptionStateAdapter implements StateAdapter {
   }
 
   disconnect(): Promise<void> {
+    this.queue?.close();
     return this.memoryState.disconnect();
   }
 
@@ -200,7 +212,7 @@ class ChatSubscriptionStateAdapter implements StateAdapter {
   }
 
   dequeue(threadId: string): Promise<QueueEntry | null> {
-    return this.memoryState.dequeue(threadId);
+    return (this.queue ?? this.memoryState).dequeue(threadId);
   }
 
   enqueue(
@@ -208,7 +220,7 @@ class ChatSubscriptionStateAdapter implements StateAdapter {
     entry: QueueEntry,
     maxSize: number,
   ): Promise<number> {
-    return this.memoryState.enqueue(threadId, entry, maxSize);
+    return (this.queue ?? this.memoryState).enqueue(threadId, entry, maxSize);
   }
 
   extendLock(lock: Lock, ttlMs: number): Promise<boolean> {
@@ -239,7 +251,7 @@ class ChatSubscriptionStateAdapter implements StateAdapter {
   }
 
   queueDepth(threadId: string): Promise<number> {
-    return this.memoryState.queueDepth(threadId);
+    return (this.queue ?? this.memoryState).queueDepth(threadId);
   }
 
   releaseLock(lock: Lock): Promise<void> {
