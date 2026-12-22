@@ -1,5 +1,16 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- [#1834](https://github.com/rizom-ai/brains/pull/1834) [`f4fab18`](https://github.com/rizom-ai/brains/commit/f4fab18efad07eb5c51caa489815036de1bc3fc2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask to start an inbox, opportunity or board review by name without needing to say “playbook” or supply an ID. The bundled Inbox guide now checks individual blocked cards before recommending a first move.
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/sdk@0.2.0-alpha.1153
+  - @brains/content-formatters@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+
 ## 0.2.0-alpha.1152
 
 ### Patch Changes

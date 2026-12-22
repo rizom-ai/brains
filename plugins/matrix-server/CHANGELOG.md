@@ -1,5 +1,15 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- [#1827](https://github.com/rizom-ai/brains/pull/1827) [`0f18ef4`](https://github.com/rizom-ai/brains/commit/0f18ef430801a0176b49964202b328a905349f03) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Matrix bot shows under the brain's own name instead of "_brain 💕", and follows when the brain is renamed. The homeserver no longer adds 💕 to the names of new accounts, and the brain removes it from names the homeserver assigned earlier, for people whose Matrix keys it holds. Names people chose themselves stay as they are.
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/sdk@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+
 ## 0.2.0-alpha.1152
 
 ### Patch Changes
