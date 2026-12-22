@@ -181,6 +181,9 @@ describe("canonical authenticated caller context", () => {
           : new Response(null, { status: 404 });
       },
     });
+    // The socket is local, but production uses a non-loopback virtual host
+    // (and therefore the host-bound Secure cookie, not the dev cookie).
+    const issuer = "https://chat.example.test";
     const proxy = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
@@ -189,7 +192,7 @@ describe("canonical authenticated caller context", () => {
         const url = new URL(request.url);
         const headers = new Headers(request.headers);
         headers.delete("host");
-        headers.set("x-forwarded-host", url.host);
+        headers.set("x-forwarded-host", new URL(issuer).host);
         headers.set("x-forwarded-proto", "https");
         return fetch(new URL(url.pathname + url.search, backend.url), {
           method: request.method,
@@ -199,7 +202,6 @@ describe("canonical authenticated caller context", () => {
       },
     });
     try {
-      const issuer = proxy.url.origin;
       const auth = new AuthService({
         storageDir: directory,
         issuer,
@@ -211,7 +213,9 @@ describe("canonical authenticated caller context", () => {
         displayName: "Operator",
         role: "trusted",
       });
-      const { cookie } = await auth.createAuthSession(user.userId);
+      const sessionCookie = await auth.createAuthSession(user.userId);
+      const cookie = sessionCookie.cookie.split(";")[0] ?? "";
+      expect(cookie).toStartWith("__Host-brains_auth_session=");
       const conversations = createMemoryConversationService();
       const session = "browser-chat";
       const metadata = {
@@ -241,7 +245,7 @@ describe("canonical authenticated caller context", () => {
           const headers = new Headers(init?.headers);
           headers.set("cookie", cookie);
           headers.set("origin", issuer);
-          return fetch(new URL(String(path), issuer), {
+          return fetch(new URL(String(path), proxy.url), {
             ...init,
             headers,
             tls: { ca },
@@ -262,7 +266,7 @@ describe("canonical authenticated caller context", () => {
         (await client.syncCanvas({ ...identity, canvas: null })).value,
       ).toBeNull();
       expect((await client.getThread(session)).messages).toEqual([]);
-      const denied = await fetch(new URL("/api/chat/continuity", issuer), {
+      const denied = await fetch(new URL("/api/chat/continuity", proxy.url), {
         method: "POST",
         tls: { ca },
         headers: {
@@ -273,7 +277,7 @@ describe("canonical authenticated caller context", () => {
         body: JSON.stringify(identity),
       });
       expect(denied.status).toBe(403);
-      const anonymous = await fetch(new URL("/api/chat/sessions", issuer), {
+      const anonymous = await fetch(new URL("/api/chat/sessions", proxy.url), {
         tls: { ca },
       });
       expect(anonymous.status).toBe(403);
