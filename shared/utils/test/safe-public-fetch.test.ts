@@ -1,7 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { FetchLike } from "../src/fetch-like";
 import {
+  createPinnedPublicFetch,
   createSafePublicFetch,
+  type GuardedFetch,
   UnsafePublicResourceError,
 } from "../src/safe-public-fetch";
 
@@ -37,7 +39,7 @@ function recording(answers: Record<string, () => Response>): {
 function safeFetch(
   fetchFn: FetchLike,
   resolveHostname: (hostname: string) => Promise<string[]>,
-): FetchLike {
+): GuardedFetch {
   return createSafePublicFetch({
     fetchFn,
     resolveHostname,
@@ -189,5 +191,65 @@ describe("createSafePublicFetch connects to the address it checked", () => {
       ).rejects.toThrow(/non-public/);
     }
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a guarded fetch takes a URL, never a Request", () => {
+  // A Request's method, headers, body and signal are not what is sent: only
+  // the URL and init are. So a Request is refused, by type and at run time.
+  const guards = (fetchFn: FetchLike): Record<string, GuardedFetch> => ({
+    safe: safeFetch(fetchFn, async () => ["93.184.216.34"]),
+    pinned: createPinnedPublicFetch({
+      fetchFn,
+      resolveHostname: async () => ["93.184.216.34"],
+    }),
+  });
+
+  it("does not type-check a Request", () => {
+    const { fetchFn } = recording({});
+    const { safe, pinned } = guards(fetchFn);
+    const request = new Request("https://peer.example/card", {
+      method: "POST",
+    });
+
+    // Never called: this test is the compile-time check.
+    const typeOnly = (): void => {
+      // @ts-expect-error a guarded fetch takes a URL string or URL
+      void safe?.(request);
+      // @ts-expect-error a guarded fetch takes a URL string or URL
+      void pinned?.(request);
+    };
+
+    expect(typeof typeOnly).toBe("function");
+  });
+
+  it("refuses a Request at run time, sending nothing", async () => {
+    const { fetchFn } = recording({});
+    const request = new Request("https://peer.example/card", {
+      method: "POST",
+      body: "payload",
+    });
+
+    for (const guarded of Object.values(guards(fetchFn))) {
+      // As a caller with no types would: past the compile-time refusal.
+      const called: unknown = Reflect.apply(guarded, undefined, [request]);
+      await expect(Promise.resolve(called)).rejects.toThrow(
+        /takes a URL string or URL, not a Request/,
+      );
+    }
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("takes a URL object as well as a string", async () => {
+    const { fetchFn, sent } = recording({});
+
+    for (const guarded of Object.values(guards(fetchFn))) {
+      await guarded(new URL("https://peer.example/card"));
+    }
+
+    expect(sent.map(({ url, host }) => [url, host])).toEqual([
+      ["https://93.184.216.34/card", "peer.example"],
+      ["https://93.184.216.34/card", "peer.example"],
+    ]);
   });
 });

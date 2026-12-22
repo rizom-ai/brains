@@ -9,7 +9,10 @@ import type {
 import { getErrorMessage } from "@brains/utils/error";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import type { Logger } from "@brains/utils/logger";
-import { createSafePublicFetch } from "@brains/utils/safe-public-fetch";
+import {
+  createSafePublicFetch,
+  type GuardedFetch,
+} from "@brains/utils/safe-public-fetch";
 import type { BlueskyConfig } from "../platforms/bluesky-config";
 import {
   BLUESKY_VIDEO_SERVICE,
@@ -100,7 +103,7 @@ export interface BlueskyClientDeps {
   /** How the client reaches the PDS. */
   pdsFetch?: FetchLike;
   /** How the client reads a linked page for its card: public addresses only. */
-  webFetch?: FetchLike;
+  webFetch?: GuardedFetch;
   /** How the client reaches the video service. */
   videoFetch?: FetchLike;
   /** The video service; Bluesky's own by default. */
@@ -120,7 +123,7 @@ export class BlueskyClient implements PublishProvider {
   private readonly config: BlueskyConfig;
   private readonly logger: Logger;
   private readonly deps: BlueskyClientDeps;
-  private readonly webFetch: FetchLike;
+  private readonly webFetch: GuardedFetch;
 
   constructor(
     config: BlueskyConfig,

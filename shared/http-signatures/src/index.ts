@@ -12,6 +12,7 @@ import type { FetchLike } from "@brains/utils/fetch-like";
 import {
   createSafePublicFetch,
   type ResolveHostname,
+  type GuardedFetch,
 } from "@brains/utils/safe-public-fetch";
 
 const SIGNATURE_LABEL = "sig1";
@@ -128,7 +129,7 @@ export class HttpSignatureVerificationError extends Error {
 }
 
 export class JwksResolver {
-  private readonly fetchFn: FetchLike;
+  private readonly fetchFn: GuardedFetch;
   private readonly ttlMs: number;
   private readonly maxEntries: number;
   private readonly cache = new Map<string, CachedJwks>();

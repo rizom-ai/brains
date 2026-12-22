@@ -6,6 +6,24 @@ export type ResolveHostname = (hostname: string) => Promise<string[]>;
 
 export class UnsafePublicResourceError extends Error {}
 
+/**
+ * A fetch to an untrusted URL. It takes a URL, never a `Request`: what is
+ * sent is the URL and `init`, so a Request's method, headers, body and
+ * signal would be dropped. Pass its URL and an init instead.
+ */
+export type GuardedFetch = (
+  input: string | URL,
+  init?: RequestInit,
+) => Promise<Response>;
+
+/** A guarded fetch was given something other than a URL string or URL. */
+function guardedInput(input: unknown): string | URL {
+  if (typeof input === "string" || input instanceof URL) return input;
+  throw new TypeError(
+    "A guarded public fetch takes a URL string or URL, not a Request: pass the request's URL and an init",
+  );
+}
+
 /** The response was, or declared it would be, over `maxResponseBytes`. */
 export class PublicResponseTooLargeError extends UnsafePublicResourceError {}
 
@@ -213,13 +231,13 @@ export interface PinnedPublicFetchOptions {
  */
 export function createPinnedPublicFetch(
   options: PinnedPublicFetchOptions = {},
-): FetchLike {
+): GuardedFetch {
   const fetchFn = options.fetchFn ?? fetch;
   const resolveHostname = options.resolveHostname ?? defaultResolveHostname;
 
   return async (input, init = {}) => {
     const checked = await checkPublicHttpsUrl(
-      input instanceof Request ? input.url : input,
+      guardedInput(input),
       resolveHostname,
     );
     return connectToChecked(
@@ -324,7 +342,7 @@ async function readBoundedBody(
  */
 export function createSafePublicFetch(
   options: SafePublicFetchOptions,
-): FetchLike {
+): GuardedFetch {
   const fetchFn = options.fetchFn ?? fetch;
   const resolveHostname = options.resolveHostname ?? defaultResolveHostname;
 
@@ -376,7 +394,7 @@ export function createSafePublicFetch(
 
   return async (input, init = {}) => {
     const current = await checkPublicHttpsUrl(
-      input instanceof Request ? input.url : input,
+      guardedInput(input),
       resolveHostname,
     );
     const headers = new Headers(init.headers);
