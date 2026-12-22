@@ -136,6 +136,20 @@ export async function assertSafePublicHttpsUrl(
   input: string | URL,
   resolveHostname: ResolveHostname = defaultResolveHostname,
 ): Promise<URL> {
+  return (await checkPublicHttpsUrl(input, resolveHostname)).url;
+}
+
+/** The URL, its bare hostname, and the public addresses it names right now. */
+interface CheckedPublicUrl {
+  readonly url: URL;
+  readonly hostname: string;
+  readonly addresses: readonly [string, ...string[]];
+}
+
+async function checkPublicHttpsUrl(
+  input: string | URL,
+  resolveHostname: ResolveHostname,
+): Promise<CheckedPublicUrl> {
   const url = input instanceof URL ? new URL(input) : new URL(input);
   if (url.protocol !== "https:") {
     throw new UnsafePublicResourceError(
@@ -159,7 +173,8 @@ export async function assertSafePublicHttpsUrl(
   const addresses = isIP(hostname)
     ? [hostname]
     : await resolveHostname(hostname);
-  if (addresses.length === 0) {
+  const [first, ...rest] = addresses;
+  if (first === undefined) {
     throw new UnsafePublicResourceError(
       `Discovery endpoint hostname did not resolve: ${hostname}`,
     );
@@ -170,7 +185,58 @@ export async function assertSafePublicHttpsUrl(
       `Discovery endpoint resolved to a non-public address: ${unsafe}`,
     );
   }
-  return url;
+  return { url, hostname, addresses: [first, ...rest] };
+}
+
+export interface PinnedPublicFetchOptions {
+  fetchFn?: FetchLike | undefined;
+  resolveHostname?: ResolveHostname | undefined;
+}
+
+/**
+ * A request to an untrusted HTTPS URL that connects only to an address it has
+ * just checked public. Checking a host and then letting fetch look it up again
+ * would reach whatever a second answer names, so a host whose DNS answer
+ * changes in between (DNS rebinding) could point the request inside. This
+ * looks the host up once per request, checks every address it names, and
+ * connects to the first by address, keeping the name for the Host header and
+ * for the TLS server name the certificate is verified against.
+ *
+ * The response comes back as it arrives, its body unread, so a stream stays a
+ * stream; the caller bounds it. A redirect is handed back, never followed.
+ */
+export function createPinnedPublicFetch(
+  options: PinnedPublicFetchOptions = {},
+): FetchLike {
+  const fetchFn = options.fetchFn ?? fetch;
+  const resolveHostname = options.resolveHostname ?? defaultResolveHostname;
+
+  return async (input, init = {}) => {
+    const checked = await checkPublicHttpsUrl(
+      input instanceof Request ? input.url : input,
+      resolveHostname,
+    );
+    if (isIP(checked.hostname)) {
+      return fetchFn(checked.url, { ...init, redirect: unfollowed(init) });
+    }
+    const [address] = checked.addresses;
+    const pinned = new URL(checked.url);
+    pinned.hostname = isIP(address) === 6 ? `[${address}]` : address;
+    const headers = new Headers(init.headers);
+    headers.set("host", checked.url.host);
+    const pinnedInit: BunFetchRequestInit = {
+      ...init,
+      headers,
+      redirect: unfollowed(init),
+      tls: { serverName: checked.hostname },
+    };
+    return fetchFn(pinned, pinnedInit);
+  };
+}
+
+/** A redirect from a checked address could point anywhere: hand it back or refuse it. */
+function unfollowed(init: RequestInit): RequestRedirect {
+  return init.redirect === "error" ? "error" : "manual";
 }
 
 async function readBoundedBody(
