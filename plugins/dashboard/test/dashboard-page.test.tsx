@@ -608,7 +608,54 @@ describe("renderDashboardPageHtml", () => {
     expect(html).toContain('id="connect"');
     expect(html).not.toMatch(/<nav[^>]+role="tablist"/);
     expect(html).not.toContain('data-ui-tabs-default="overview"');
-    expect(html).not.toContain('hidden=""');
+    expect(html.split("<footer ")[0]).not.toContain('hidden=""');
+    const footer = html.match(/<footer [\s\S]*?<\/footer>/)?.[0];
+    expect(footer).toContain('href="#connect"');
+    expect(footer).toContain('href="#overview"');
+    expect(footer).toContain('aria-label="Back to top" hidden=""');
+    expect(footer).not.toContain('href="https://brain.test');
+  });
+
+  it("links the available public site and keeps the runtime version in System only", () => {
+    const render = (href: string, status: "available" | "disabled"): string =>
+      renderDashboardPageHtml({
+        title: "Test Owner",
+        baseUrl: "https://brain.test",
+        character: { role: "", purpose: "", values: [] },
+        profile: { name: "Test Owner" },
+        appInfo: createMockAppInfo({
+          version: "1.2.3-test",
+          interactions: [
+            {
+              id: "site",
+              pluginId: "webserver",
+              href,
+              status,
+              label: "Public site",
+              kind: "human",
+              priority: 10,
+              visibility: "public",
+            },
+          ],
+        }),
+        widgets: {},
+      });
+    const html = render("https://site.example/reading/", "available");
+    const footer = html.match(/<footer [\s\S]*?<\/footer>/)?.[0];
+    expect(footer).toContain('href="https://site.example/reading/"');
+    expect(footer).toContain('rel="noopener noreferrer"');
+    expect(footer).toContain(">site.example</span>");
+    expect(footer).not.toContain("Test Owner");
+    expect(html.match(/1\.2\.3-test/g)).toHaveLength(1);
+    expect(html).toMatch(
+      /<details class="brain-health">[\s\S]*v1\.2\.3-test[\s\S]*<\/details>/,
+    );
+    expect(render("https://site.example/", "disabled")).not.toContain(
+      'class="brain-site"',
+    );
+    expect(render("https://private@site.example/", "available")).not.toContain(
+      'class="brain-site"',
+    );
   });
 
   it("shows public system metadata without private runtime diagnostics", () => {

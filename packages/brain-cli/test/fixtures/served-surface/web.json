@@ -632,7 +632,7 @@
     "status": 200,
     "headers": {
       "cache-control": "private, no-store",
-      "content-length": "22217 + 2 × <version>",
+      "content-length": "22054 + 1 × <version>",
       "content-security-policy": "frame-ancestors 'none'",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>",
@@ -644,7 +644,7 @@
     "status": 200,
     "headers": {
       "cache-control": "private, no-store",
-      "content-length": "22227 + 2 × <version>",
+      "content-length": "22064 + 1 × <version>",
       "content-security-policy": "frame-ancestors 'none'",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>",
