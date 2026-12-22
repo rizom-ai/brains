@@ -40,9 +40,14 @@ export interface ToolContext {
   runId?: string; // Runtime workflow/playbook run context when available
   playbookStep?: string; // Host-bound step explicitly selected on an approval
   toolCallId?: string; // AI SDK tool call id when invoked by an agent
-  /** Caller's permission level. Tools that read/write entities use this to derive
-   *  the content-visibility scope they are allowed to see. */
+  /** What the call may read and show: the caller's permission level, or a
+   *  shared place's when that is lower. Tools that read/write entities use this
+   *  to derive the content-visibility scope they are allowed to see. */
   userPermissionLevel?: UserPermissionLevel;
+  /** The caller's own level when the answer appears in a shared place. Only
+   *  leave to act goes by it, through actingPermissionLevel: never read or show
+   *  content with it. */
+  actorPermissionLevel?: UserPermissionLevel;
   /** Whether the authenticated caller is the brain's configured Anchor. */
   isAnchor?: boolean;
 }
@@ -255,6 +260,12 @@ export interface Tool<TOutput = ToolResponse> {
   visibility?: ToolVisibility; // Default: "admin" for safety - only explicitly marked tools are public
   /** Declares whether this tool is safe to repeat/cache within one model turn. Undefined defaults to not cacheable. */
   sideEffects?: ToolSideEffects;
+  /**
+   * The tool reads and shows at userPermissionLevel and authorizes with
+   * actingPermissionLevel, so in a shared place it runs as it is. Without this,
+   * a call that needs more than the place may see reports only whether it ran.
+   */
+  keepsToPlace?: true;
   /** Whether the LLM agent may receive this tool in its callable tool set. Defaults to true. */
   agentTool?: boolean;
   /** A different catalogue for the agent. Undefined keeps the direct view;
@@ -444,10 +455,13 @@ export interface IMCPService extends IMCPTransport {
   ): Array<{ pluginId: string; tool: Tool }>;
 
   /**
-   * List agent-visible tools filtered by user permission level
+   * List agent-visible tools filtered by user permission level. In a shared
+   * place that is what the place may read, and `actorLevel` is the asker's
+   * own: the tools that act are offered at it.
    */
   listAgentToolsForPermissionLevel(
     userLevel: UserPermissionLevel,
+    actorLevel?: UserPermissionLevel,
   ): Array<{ pluginId: string; tool: Tool }>;
 
   /**

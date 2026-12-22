@@ -27,6 +27,7 @@ export {
   contentVisibilitySchema,
   getVisibleContentVisibilities,
   isVisibleWithinScope,
+  narrowerVisibilityScope,
   normalizeContentVisibility,
   permissionToVisibilityScope,
   type ContentVisibility,

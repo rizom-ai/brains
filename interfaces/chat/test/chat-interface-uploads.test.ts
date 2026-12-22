@@ -15,6 +15,7 @@ import {
   createThread,
   setupChatInterfaceTest,
 } from "./harness/chat-interface-harness";
+import { matrixRoom } from "./harness/matrix-room";
 import { requestedUrl } from "@brains/utils/safe-public-fetch";
 
 /** The runtime's shared upload store, where chat keeps what it is sent. */
@@ -184,12 +185,8 @@ describe("ChatInterface uploads", () => {
       createChatPlugin({ adapters: { matrix: baseMatrixConfig } }),
     );
     const chat = MockChatSdk.instances[0];
-    const thread = createThread({
-      id: "matrix:!room%3Abrain.example.com",
-      channelId: "matrix:!room%3Abrain.example.com",
-      isDM: true,
-      adapter: { name: "matrix" },
-    });
+    // A chat with the bot and nobody else, as Element makes it.
+    const { thread } = matrixRoom([createMessage().author.userId]);
 
     await chat?.handlers.directMessages[0]?.(
       thread,
@@ -222,6 +219,43 @@ describe("ChatInterface uploads", () => {
     expect(suite.agentService.chat.mock.calls[1]?.[2]?.attachments).toEqual([
       file,
     ]);
+  });
+
+  it("does not bring a Matrix file back once a stranger is in the room", async () => {
+    suite.harness.setPermissionService(
+      new PermissionService({
+        rules: [{ pattern: "matrix:*", level: "trusted" }],
+      }),
+    );
+    const fetchData = mock(() => Promise.resolve(Buffer.from("secret")));
+    await suite.harness.installPlugin(
+      createChatPlugin({ adapters: { matrix: baseMatrixConfig } }),
+    );
+    const chat = MockChatSdk.instances[0];
+    const { thread, invite } = matrixRoom([createMessage().author.userId]);
+
+    await chat?.handlers.directMessages[0]?.(
+      thread,
+      createMessage({
+        text: "",
+        isMention: false,
+        attachments: [
+          { name: "secret.txt", mimeType: "text/plain", size: 6, fetchData },
+        ],
+      }),
+      thread,
+    );
+    invite("@sam:elsewhere.example");
+    await chat?.handlers.directMessages[0]?.(
+      thread,
+      createMessage({ text: "What does it say?", isMention: false }),
+      thread,
+    );
+
+    expect(suite.agentService.chat).toHaveBeenCalledTimes(2);
+    expect(
+      suite.agentService.chat.mock.calls[1]?.[2]?.attachments,
+    ).toBeUndefined();
   });
 
   it("does not fetch Matrix files for public users", async () => {
@@ -1018,6 +1052,7 @@ describe("ChatInterface uploads", () => {
 
   async function restoreAfterRestart(
     scope: RuntimeUploadScopeOptions,
+    teamChannels?: string[],
   ): Promise<{ image: Buffer; attachments: unknown }> {
     suite.harness.setPermissionService(
       new PermissionService({
@@ -1070,7 +1105,7 @@ describe("ChatInterface uploads", () => {
         deleteExpiredGuestConversations: mock(() => Promise.resolve(0)),
         close: mock(() => {}),
       });
-    const plugin = createPlugin();
+    const plugin = createPlugin(teamChannels ? { teamChannels } : {});
     await suite.harness.installPlugin(plugin);
     const chat = MockChatSdk.instances[0];
 
@@ -1102,6 +1137,14 @@ describe("ChatInterface uploads", () => {
         source: expect.objectContaining({ kind: "upload" }),
       }),
     ]);
+  });
+
+  it("does not bring earlier uploads back in a channel anyone may read", async () => {
+    const { attachments } = await restoreAfterRestart(sharedUploadStoreScope, [
+      "another-channel",
+    ]);
+
+    expect(attachments).toBeUndefined();
   });
 
   it("does not restore prior uploads stored under a platform upload kind", async () => {

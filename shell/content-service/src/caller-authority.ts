@@ -1,5 +1,7 @@
 import { actorRefSchema, type ActorRef } from "@brains/contracts";
 import {
+  canonicalContentVisibilitySchema,
+  narrowerVisibilityScope,
   permissionToVisibilityScope,
   type ContentVisibility,
 } from "@brains/entity-service";
@@ -13,12 +15,16 @@ import { z } from "@brains/utils/zod";
 type CallerSchema = z.ZodObject<{
   actor: typeof actorRefSchema;
   permissionLevel: typeof UserPermissionLevelSchema;
+  visibilityScope: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
 }>;
 
 /** Supplied by a trusted runtime binding, never by a tool's input schema. */
 export const callerSchema: CallerSchema = z.object({
   actor: actorRefSchema,
   permissionLevel: UserPermissionLevelSchema,
+  /** What the work may read, when it was asked for somewhere shared: a place
+   * may see less than the caller may do. */
+  visibilityScope: canonicalContentVisibilitySchema.optional(),
 });
 
 export type Caller = z.output<typeof callerSchema>;
@@ -26,10 +32,13 @@ export type Caller = z.output<typeof callerSchema>;
 const callerAuthorityShape: z.ZodObject<{
   actor: typeof actorRefSchema;
   permissionCeiling: typeof UserPermissionLevelSchema;
+  visibilityCeiling: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
   principalId: z.ZodOptional<z.ZodString>;
 }> = z.object({
   actor: actorRefSchema,
   permissionCeiling: UserPermissionLevelSchema,
+  /** The most the work may read, where that is less than its permission. */
+  visibilityCeiling: canonicalContentVisibilitySchema.optional(),
   principalId: z.string().min(1).optional(),
 });
 
@@ -112,9 +121,12 @@ function accessFor(
     current.permissionLevel,
     authority.permissionCeiling,
   );
+  const readable = permissionToVisibilityScope(permissionLevel);
   return {
     permissionLevel,
-    visibilityScope: permissionToVisibilityScope(permissionLevel),
+    visibilityScope: authority.visibilityCeiling
+      ? narrowerVisibilityScope(readable, authority.visibilityCeiling)
+      : readable,
   };
 }
 
@@ -171,11 +183,13 @@ export class CallerAuthorizer {
     caller: Caller,
     account: CallerAccountRule,
   ): Promise<CallerAdmission> {
-    const { actor, permissionLevel } = callerSchema.parse(caller);
+    const { actor, permissionLevel, visibilityScope } =
+      callerSchema.parse(caller);
     const current = await this.current(actor, permissionLevel, account);
     const authority: CallerAuthority = {
       actor,
       permissionCeiling: ceiling(current.permissionLevel, permissionLevel),
+      ...(visibilityScope && { visibilityCeiling: visibilityScope }),
       ...(current.principalId && { principalId: current.principalId }),
     };
     return { authority, access: accessFor(current, authority) };

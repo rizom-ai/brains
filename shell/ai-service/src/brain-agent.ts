@@ -275,7 +275,10 @@ export function createBrainAgentFactory(
           ? []
           : await availableTools(
               filterToolsForCallOptions(
-                config.getToolsForPermission(callOptions.userPermissionLevel),
+                config.getToolsForPermission(
+                  callOptions.userPermissionLevel,
+                  callOptions.sharedPlace?.actorPermissionLevel,
+                ),
                 callOptions,
               ),
               // Only a model held to strict tools is shown a model input.
@@ -304,6 +307,7 @@ export function createBrainAgentFactory(
             actor: callOptions.actor,
             displayName: callOptions.displayName,
             userPermissionLevel: callOptions.userPermissionLevel,
+            actorPermissionLevel: callOptions.sharedPlace?.actorPermissionLevel,
             isAnchor: callOptions.isAnchor,
             enableCreateUpload: callOptions.enableCreateUpload,
             enableCreateTransform: callOptions.enableCreateTransform,

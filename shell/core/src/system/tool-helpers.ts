@@ -5,7 +5,12 @@ import type {
   CreateInput,
   EntityMutationEventContext,
 } from "@brains/entity-service";
-import type { Tool, ToolContext, ToolResponse } from "@brains/mcp-service";
+import {
+  actingPermissionLevel,
+  type Tool,
+  type ToolContext,
+  type ToolResponse,
+} from "@brains/mcp-service";
 import { getErrorMessage } from "@brains/utils/error";
 import type { z } from "@brains/utils/zod";
 import { entityActionRefusal } from "./entity-action-policy";
@@ -55,10 +60,11 @@ export function createSystemTool<TSchema extends z.ZodObject<z.ZodRawShape>>(
     localDescription?: string;
     visibility?: Tool["visibility"];
     sideEffects?: Tool["sideEffects"];
+    keepsToPlace?: true;
     outputSchema: NonNullable<Tool["outputSchema"]>;
   },
 ): Tool {
-  const { visibility = "admin", sideEffects } = options;
+  const { visibility = "admin", sideEffects, keepsToPlace } = options;
   return {
     name: `${PLUGIN_ID}_${name}`,
     description,
@@ -83,6 +89,7 @@ export function createSystemTool<TSchema extends z.ZodObject<z.ZodRawShape>>(
     },
     visibility,
     ...(sideEffects ? { sideEffects } : {}),
+    ...(keepsToPlace && { keepsToPlace }),
   };
 }
 
@@ -99,6 +106,9 @@ export function createExecutionContextFrom(
     interfaceType: toolContext.interfaceType,
     actor: toolContext.actor,
     userPermissionLevel: toolContext.userPermissionLevel ?? "public",
+    ...(toolContext.actorPermissionLevel && {
+      actorPermissionLevel: toolContext.actorPermissionLevel,
+    }),
     ...(toolContext.conversationId && {
       conversationId: toolContext.conversationId,
     }),
@@ -328,7 +338,7 @@ export async function resolveCreateTarget(
   // Replacing deletes, so it takes the authority system_delete takes.
   if (
     existing.metadata["status"] === "failed" &&
-    toolContext.userPermissionLevel === "admin" &&
+    actingPermissionLevel(toolContext) === "admin" &&
     !entityActionRefusal(services, target.entityType, "delete", toolContext)
   ) {
     return {

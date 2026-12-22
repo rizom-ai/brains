@@ -58,6 +58,14 @@ export function isVisibleWithinScope(
   return getVisibleContentVisibilities(scope).includes(visibility ?? "public");
 }
 
+/** The narrower of two scopes: what both allow. */
+export function narrowerVisibilityScope(
+  one: ContentVisibility,
+  other: ContentVisibility,
+): ContentVisibility {
+  return isVisibleWithinScope(one, other) ? one : other;
+}
+
 /**
  * Map a caller's permission level to the content-visibility scope they may see.
  * public  → public         (only public content)

@@ -1,0 +1,73 @@
+import {
+  PermissionService,
+  UserPermissionLevelSchema,
+  type UserPermissionLevel,
+} from "@brains/templates";
+import { z } from "@brains/utils/zod";
+import type { ChatContext } from "./chat-context";
+
+/**
+ * A turn asked in a shared place. From here on the turn's
+ * `userPermissionLevel` is what everyone in the place may see, so whatever
+ * reads or shows by it keeps to the place; the asker's own level travels
+ * here and only authorizes what they do.
+ */
+export const sharedPlaceSchema: z.ZodObject<{
+  actorPermissionLevel: typeof UserPermissionLevelSchema;
+  directMessages: z.ZodBoolean;
+}> = z.object({
+  actorPermissionLevel: UserPermissionLevelSchema,
+  directMessages: z.boolean(),
+});
+
+export type SharedPlace = z.output<typeof sharedPlaceSchema>;
+
+export interface TurnLevels {
+  /** What the turn may read and show. */
+  userPermissionLevel: UserPermissionLevel;
+  sharedPlace: SharedPlace | undefined;
+}
+
+/** The lower of the asker's level and the place's; in private, the asker's. */
+export function turnLevels(
+  context: Pick<ChatContext, "userPermissionLevel" | "audience"> | undefined,
+): TurnLevels {
+  const actorPermissionLevel = context?.userPermissionLevel ?? "public";
+  const audience = context?.audience;
+  if (!audience)
+    return {
+      userPermissionLevel: actorPermissionLevel,
+      sharedPlace: undefined,
+    };
+  return {
+    userPermissionLevel: PermissionService.hasPermission(
+      actorPermissionLevel,
+      audience.permissionLevel,
+    )
+      ? audience.permissionLevel
+      : actorPermissionLevel,
+    sharedPlace: {
+      actorPermissionLevel,
+      directMessages: audience.directMessages,
+    },
+  };
+}
+
+/** The level a turn's caller acts at: their own, wherever they ask. */
+export function actingLevelOf(
+  turn: Pick<TurnLevels, "userPermissionLevel"> & {
+    sharedPlace?: SharedPlace | undefined;
+  },
+): UserPermissionLevel {
+  return turn.sharedPlace?.actorPermissionLevel ?? turn.userPermissionLevel;
+}
+
+/**
+ * What the brain says to someone who may see more than the place. The same
+ * words whether or not there is more to find.
+ */
+export function privateOffer(place: SharedPlace): string {
+  return `Here I keep to what everyone in this conversation may see. You can also ask me ${
+    place.directMessages ? "in a direct message" : "in a private chat"
+  }.`;
+}

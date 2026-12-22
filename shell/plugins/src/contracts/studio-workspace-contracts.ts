@@ -18,7 +18,10 @@ export interface StudioWorkspaceActor {
   /** The signed-in person's name, for providers that record who acted. */
   displayName?: string | undefined;
   actor: ActorRef;
+  /** What the actor may read here. */
   userPermissionLevel: UserPermissionLevel;
+  /** The actor's own level in a shared place, which only authorizes. */
+  actorPermissionLevel?: UserPermissionLevel | undefined;
   visibilityScope: ContentVisibility;
   isAnchor: boolean;
   /** The conversation the brain's agent acts in; none in Studio. */

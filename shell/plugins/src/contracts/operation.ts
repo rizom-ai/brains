@@ -29,6 +29,8 @@ export interface OperationCall {
   readonly interfaceType: string;
   readonly interfaceId?: string;
   readonly userPermissionLevel?: UserPermissionLevel;
+  /** The caller's own level in a shared place, which only authorizes. */
+  readonly actorPermissionLevel?: UserPermissionLevel;
   readonly isAnchor?: boolean;
   readonly displayName?: string;
   readonly conversationId?: string;

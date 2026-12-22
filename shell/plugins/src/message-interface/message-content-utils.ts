@@ -1,6 +1,6 @@
 import { z } from "@brains/utils/zod";
 import type { PermissionLookupContext } from "@brains/templates";
-import type { AgentNamespace } from "../contracts/agent";
+import type { AgentNamespace, ChatAudience } from "../contracts/agent";
 import type { IPermissionsNamespace } from "../interface/context";
 
 const URL_PATTERN = /https?:\/\/[^\s<>"{}|\\^`[\]]+?(?=[,;:\s]|$)/gi;
@@ -72,16 +72,21 @@ export async function captureUrlViaAgent(
   channelId: string,
   authorId: string,
   interfaceType: string,
-  permissionContext?: PermissionLookupContext,
+  options: {
+    permissionContext?: PermissionLookupContext | undefined;
+    /** Who can read the channel the link was shared in; none in private. */
+    audience?: ChatAudience | undefined;
+  } = {},
 ): Promise<void> {
   const userPermissionLevel = host.permissions.getUserLevel(
     interfaceType,
     authorId,
-    permissionContext,
+    options.permissionContext,
   );
   await host.agent.chat(`Save this link: ${url}`, `links-${channelId}`, {
     userPermissionLevel,
     interfaceType,
     channelId,
+    ...(options.audience ? { audience: options.audience } : {}),
   });
 }

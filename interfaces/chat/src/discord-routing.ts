@@ -99,7 +99,7 @@ export function isBotCreatedDiscordThread(
  * (`!room:server`, URL-encoded in the thread id), the form an operator
  * writes in allowedChannels and permission rules.
  */
-function nativeChannelId(threadId: string): string | undefined {
+export function nativeChannelId(threadId: string): string | undefined {
   const [platform, channel] = threadId.split(":");
   if (!channel) return undefined;
   if (platform === "slack") return channel;
@@ -112,6 +112,14 @@ export function isAllowedChannel(
   config: Pick<RoutingPolicyConfig, "allowedChannels">,
 ): boolean {
   if (config.allowedChannels.length === 0 || thread.isDM) return true;
+  return listsChannel(config.allowedChannels, thread);
+}
+
+/** Whether a list of channels, in any form of id, has the thread's channel. */
+export function listsChannel(
+  channels: readonly string[],
+  thread: Pick<RoutedThread, "id" | "channelId">,
+): boolean {
   const ids = getThreadIdParts(thread.id);
   return [
     thread.id,
@@ -119,7 +127,7 @@ export function isAllowedChannel(
     ids.channelId,
     ids.threadId,
     nativeChannelId(thread.id),
-  ].some((id) => typeof id === "string" && config.allowedChannels.includes(id));
+  ].some((id) => typeof id === "string" && channels.includes(id));
 }
 
 /**

@@ -9,7 +9,11 @@ import { guestInterfaceType, isPeerMessageTool } from "@brains/contracts/chat";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import { emptyUsage } from "./agent-machine";
-import type { IMCPService, ToolContext } from "@brains/mcp-service";
+import {
+  runToolAtPlaceLevel,
+  type IMCPService,
+  type ToolContext,
+} from "@brains/mcp-service";
 import type {
   AgentConfig,
   AgentResponse,
@@ -31,6 +35,7 @@ import {
 import { buildConfirmedActionResult } from "./confirmed-action";
 import { composeConfirmationReply } from "./confirmation-reply";
 import { toTokenUsage } from "./generation-options";
+import type { SharedPlace } from "./shared-place";
 import { fetchAgentContext } from "./agent-context-fetch";
 import type {
   AgentConversationStore,
@@ -54,6 +59,7 @@ interface PostConfirmationFollowUpParams {
   channelId: string | undefined;
   channelName: string;
   userPermissionLevel: NonNullable<ChatContext["userPermissionLevel"]>;
+  sharedPlace: SharedPlace | undefined;
   isAnchor: boolean;
   signal: AbortSignal | undefined;
 }
@@ -103,15 +109,16 @@ export class ConfirmedActionRunner {
       channelId,
       channelName,
       userPermissionLevel,
+      sharedPlace,
       isAnchor,
       actor,
     } = input;
     const attributedActor = await this.messages.enrichActor(actor);
 
-    const tools =
-      this.deps.mcpService.listAgentToolsForPermissionLevel(
-        userPermissionLevel,
-      );
+    const tools = this.deps.mcpService.listAgentToolsForPermissionLevel(
+      userPermissionLevel,
+      sharedPlace?.actorPermissionLevel,
+    );
     const tool = tools.find(
       (t) => t.tool.name === pendingConfirmation.toolName,
     );
@@ -137,6 +144,9 @@ export class ConfirmedActionRunner {
         ...(channelId ? { channelId } : {}),
         channelName,
         userPermissionLevel,
+        ...(sharedPlace && {
+          actorPermissionLevel: sharedPlace.actorPermissionLevel,
+        }),
         ...(pendingConfirmation.playbookStep
           ? { playbookStep: pendingConfirmation.playbookStep }
           : {}),
@@ -149,7 +159,11 @@ export class ConfirmedActionRunner {
       // reach conversation history even if nobody is waiting for the reply.
       signal?.throwIfAborted();
       try {
-        result = await tool.tool.handler(pendingConfirmation.args, context);
+        result = await runToolAtPlaceLevel(
+          tool.tool,
+          pendingConfirmation.args,
+          context,
+        );
       } catch (error) {
         result = {
           success: false,
@@ -179,6 +193,7 @@ export class ConfirmedActionRunner {
             channelId,
             channelName,
             userPermissionLevel,
+            sharedPlace,
             isAnchor,
             signal,
           });
@@ -208,6 +223,7 @@ export class ConfirmedActionRunner {
       channelId,
       channelName,
       userPermissionLevel,
+      sharedPlace,
       cards,
       entityMemoryRefs,
       ...(peer &&
@@ -301,6 +317,7 @@ For a successful save, use the saved item as the starting point. Never ask the u
       messages,
       options: {
         userPermissionLevel: params.userPermissionLevel,
+        ...(params.sharedPlace && { sharedPlace: params.sharedPlace }),
         isAnchor: params.isAnchor,
         conversationId: params.conversationId,
         ...(params.channelId ? { channelId: params.channelId } : {}),

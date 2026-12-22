@@ -214,15 +214,27 @@ export function filterToolsForPermission(
   return narrowedFor(tools, userLevel, () => true);
 }
 
+/** A tool declared to change something; an undeclared one may be a read. */
+function acts(tool: Tool): boolean {
+  return tool.sideEffects === "writes" || tool.sideEffects === "external";
+}
+
+/**
+ * The tools an agent turn is offered. In a shared place a tool that reads is
+ * offered at the place's level and one that acts at the asker's own.
+ */
 export function filterAgentToolsForPermission(
   tools: RegisteredTool[],
   userLevel: UserPermissionLevel,
+  actorLevel: UserPermissionLevel = userLevel,
 ): RegisteredTool[] {
-  return narrowedFor(
-    tools,
-    userLevel,
-    (tool) => tool.agentTool !== false,
-    true,
+  return tools.flatMap((entry) =>
+    narrowedFor(
+      [entry],
+      acts(entry.tool) ? actorLevel : userLevel,
+      (tool) => tool.agentTool !== false,
+      true,
+    ),
   );
 }
 

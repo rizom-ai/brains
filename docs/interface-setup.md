@@ -288,7 +288,7 @@ Create a Discord application and bot in the [Discord Developer Portal](https://d
 On a new web-enabled scaffold, the operator supplies a stable `BRAIN_ENCRYPTION_KEY` (at least 32 characters of high-entropy secret material). Keep this key outside the content repository and back it up separately from the runtime database. On an existing installation also enable `plugins.chat.ownerDiscord: true` and restart. This requires the `chat` interface, Studio and authentication. It does not install code.
 
 1. As an admin, open **Studio → Brain → Connections → Add connection** and choose **Discord**. Give the connection a recognizable name. Use HTTPS or local loopback. Enter the bot token here, never in conversation.
-2. Add one to twenty text or announcement channel IDs. Use Discord's Developer Mode to copy IDs. DMs and background link capture start off. Mentions and threaded replies start on. `spaces` can still record messages independently of replies.
+2. Add one to twenty text or announcement channel IDs. Use Discord's Developer Mode to copy IDs. DMs and background link capture start off. Mentions and threaded replies start on. `spaces` can still record messages independently of replies. **Team channel IDs** are the channels [only your team can read](#what-the-brain-shows-in-a-shared-place); in the others the brain uses public content only.
 3. **Test connection** reads the application and channels from Discord without saving or sending a message. **Connect Discord** repeats the check, stores the encrypted settings and starts the listener. Mention the bot in a selected channel to check actual delivery. A running listener is not a delivery receipt.
 4. Change options and save, leaving the token blank to keep it, or paste a replacement for the same application. **Disconnect** stops the listener and clears the saved connection. It does not revoke the token at Discord or erase existing knowledge. Disconnect before switching bots or transferring management to the deployment.
 
@@ -417,10 +417,31 @@ permissions:
       level: trusted
 ```
 
+### What the brain shows in a shared place
+
+In a channel or room, the brain keeps to what everyone there may see. That is the lower of two levels: the asker's own and the place's.
+
+| Place                                             | What the brain uses there                   |
+| ------------------------------------------------- | ------------------------------------------- |
+| Direct message                                    | whatever the asker may see                  |
+| Discord or Slack channel marked as the team's     | public and shared content, never restricted |
+| Any other Discord or Slack channel, group message | public content only                         |
+| Matrix room where the brain knows everyone        | public and shared content, never restricted |
+| Matrix room with anyone it does not know          | public content only                         |
+
+This covers everything it posts: answers, recalled memory, cards, links, files, earlier uploads, approvals and the results of background work. Decisions and action items picked up in a channel follow their own visibility: with `memoryVisibility: restricted`, the default outside the `team` bundle, the brain recalls them in direct messages only.
+
+**Discord and Slack** don't tell the brain reliably who can read a channel, so an admin does. Under **Studio → Brain → Connections**, open the connection and enter the **Team channel IDs**: the channels only your team can read. An operator-managed adapter has `teamChannels` for the same list. While the list is empty, channels in the brain's `spaces` count as the team's. Once it has an entry, only the channels in it do. Leave a channel out when guests can read it.
+
+**Matrix** says who is in a room, and the brain looks again for every answer. People who are only invited count too. Someone from another server, or another team's brain, is unknown until linked to a person here. A room people can join by themselves, or whose history anyone can read, is public. Inviting someone the brain does not know lowers the room from the next answer on, and earlier answers written for the team are not used there again.
+
+People keep their own rights to act. A trusted person can still ask for a change in a public channel. When a change needs more than the place may see, the brain does it and says only whether it worked. If it needs approval first, the brain asks the person to do it in a direct message instead. Someone who may see more than the place can ask the same question in a direct message, so keep `allowDMs` on for them.
+
 Recommended production settings:
 
 - keep `requireMention: true` unless all channel messages should reach the brain;
 - restrict `allowedChannels` where appropriate;
+- list the channels only your team can read as team channels, and no others;
 - disable `allowDMs` unless direct messages are intentional;
 - grant `trusted` or `admin` only to users who may supply reusable uploads or perform writes.
 

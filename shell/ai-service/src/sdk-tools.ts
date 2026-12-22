@@ -11,7 +11,12 @@ import {
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { isPlainRecord } from "@brains/utils/predicates";
-import { inputCheckOf, type Tool, type ToolContext } from "@brains/mcp-service";
+import {
+  inputCheckOf,
+  runToolAtPlaceLevel,
+  type Tool,
+  type ToolContext,
+} from "@brains/mcp-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import { createToolExecuteWrapper, type ToolEventEmitter } from "./tool-events";
 import { definedFields } from "@brains/utils/strip-undefined";
@@ -53,6 +58,8 @@ export interface ToolContextInfo {
   actor?: ActorRef | undefined;
   displayName?: string | undefined;
   userPermissionLevel?: UserPermissionLevel;
+  /** The asker's own level in a shared place: see ToolContext. */
+  actorPermissionLevel?: UserPermissionLevel | undefined;
   isAnchor?: boolean | undefined;
   enableCreateUpload?: boolean | undefined;
   enableCreateTransform?: boolean | undefined;
@@ -424,6 +431,9 @@ export function convertToSDKTools(
           ...(contextInfo.userPermissionLevel && {
             userPermissionLevel: contextInfo.userPermissionLevel,
           }),
+          ...(contextInfo.actorPermissionLevel && {
+            actorPermissionLevel: contextInfo.actorPermissionLevel,
+          }),
           ...(contextInfo.isAnchor !== undefined && {
             isAnchor: contextInfo.isAnchor,
           }),
@@ -437,7 +447,7 @@ export function convertToSDKTools(
           if (t.sideEffects === "writes" || t.sideEffects === "external") {
             readCache.clear();
           }
-          return t.handler(args, context);
+          return runToolAtPlaceLevel(t, args, context);
         }
 
         const cacheKey = `${t.name}:${JSON.stringify(args)}`;
@@ -448,7 +458,7 @@ export function convertToSDKTools(
         try {
           result = guest
             ? guestOutcome(await t.handler(args, context))
-            : await t.handler(args, context);
+            : await runToolAtPlaceLevel(t, args, context);
         } catch (error) {
           if (!guest) throw error;
           // Storage/provider exceptions may contain private internals or SQL parameters.

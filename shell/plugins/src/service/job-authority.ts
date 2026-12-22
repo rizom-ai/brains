@@ -8,9 +8,10 @@ import {
 import type { ActorRef } from "@brains/contracts";
 import {
   internalFullScope,
+  permissionToVisibilityScope,
   type ContentVisibility,
 } from "@brains/entity-service";
-import type { ToolContext } from "@brains/mcp-service";
+import { actingPermissionLevel, type ToolContext } from "@brains/mcp-service";
 import type { PermissionService } from "@brains/templates";
 import { z } from "@brains/utils/zod";
 import type {
@@ -22,6 +23,7 @@ import type {
 } from "../entity/entity-definition-contract";
 import { createEntityReader } from "../entity/entity-reader";
 import type { IShell } from "../interfaces";
+import type { OperatorCaller } from "../operator/operator-context-contract";
 import type { ServiceSchema } from "./service-definition-contract";
 
 /**
@@ -44,15 +46,38 @@ export interface IJobAuthorityNamespace {
 
 /**
  * A tool call's trusted caller, at the level its interface gave it; a create
- * route's caller is a tool call's, through the system tool that routed it.
+ * route's caller is a tool call's, through the system tool that routed it. In
+ * a shared place it acts at its own level and reads at the place's.
  */
 export function toolCaller(
-  toolContext: Pick<ToolContext, "actor" | "userPermissionLevel">,
+  toolContext: Pick<
+    ToolContext,
+    "actor" | "userPermissionLevel" | "actorPermissionLevel"
+  >,
 ): Caller {
   return {
     actor: toolContext.actor,
-    permissionLevel: toolContext.userPermissionLevel ?? "public",
+    permissionLevel: actingPermissionLevel(toolContext),
+    ...(toolContext.actorPermissionLevel && {
+      visibilityScope: permissionToVisibilityScope(
+        toolContext.userPermissionLevel,
+      ),
+    }),
   };
+}
+
+/** An operator callback's caller, acting at their own level as a tool call does. */
+export function operatorCallAuthority(
+  caller: Pick<OperatorCaller, "ref" | "permission" | "actingPermission">,
+  actor: ActorRef = caller.ref,
+): Caller {
+  return toolCaller({
+    actor,
+    userPermissionLevel: caller.permission,
+    ...(caller.actingPermission && {
+      actorPermissionLevel: caller.actingPermission,
+    }),
+  });
 }
 
 /** A plugin acting for itself: its configured grant, never ambient admin. */

@@ -470,6 +470,9 @@ export class MockChatSdk {
     if (existing) return existing;
     const created: MockChannel = {
       id: channelId,
+      adapter: channelId.startsWith("matrix:")
+        ? (state().matrixAdapter ?? { name: "matrix" })
+        : { name: channelId.split(":")[0] ?? "" },
       post: mock((_message: MockPostMessage) =>
         Promise.resolve(createSentMessage(`posted-${this.channels.size}`)),
       ),
@@ -481,6 +484,7 @@ export class MockChatSdk {
 
 export interface MockChannel {
   id: string;
+  adapter: { name: string };
   post: Mock<(message: MockPostMessage) => Promise<MockSentMessage>>;
 }
 
@@ -904,6 +908,8 @@ export const baseDiscordConfig: DiscordChatAdapterConfig = {
   applicationId: "bot-user-123",
   mentionRoleIds: [],
   allowedChannels: [],
+  // The harness's own channel is the team's; other channels are public.
+  teamChannels: ["channel-123"],
   blockedUrlDomains: [],
   requireMention: true,
   allowDMs: true,
@@ -918,6 +924,7 @@ export const baseSlackConfig: SlackChatAdapterConfig = {
   mode: "webhook",
   signingSecret: "slack-signing-secret",
   allowedChannels: [],
+  teamChannels: ["C123"],
   blockedUrlDomains: [],
   requireMention: true,
   allowDMs: true,

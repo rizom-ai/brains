@@ -49,6 +49,9 @@ export function operatorCaller(actor: StudioWorkspaceActor): OperatorCaller {
     }),
     ref: actor.actor,
     permission: actor.userPermissionLevel,
+    ...(actor.actorPermissionLevel && {
+      actingPermission: actor.actorPermissionLevel,
+    }),
     isAnchor: actor.isAnchor,
     ...(actor.conversation
       ? { conversation: Object.freeze({ ...actor.conversation }) }

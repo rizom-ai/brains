@@ -1,5 +1,6 @@
 import type { AuthPrincipal } from "@brains/contracts";
 import { createExternalActorId } from "@brains/contracts";
+import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
   buildCoalescedInput,
   buildMessageActorMetadata,
@@ -102,10 +103,14 @@ export function buildChatSpaceMessageMetadata(
   channelName: string,
   spaceThreadId: string,
   message: ChatMetadataMessage,
-  principal?: AuthPrincipal,
+  principal: AuthPrincipal | undefined,
+  placeLevel: UserPermissionLevel,
 ): Record<string, unknown> {
   const ids = getThreadIdParts(thread.id);
   return {
+    // Everyone in the place could read it, and only they: a later answer may
+    // use it while the place is held to this level or higher.
+    userPermissionLevel: placeLevel,
     spaceId: getSpaceId(platform, thread),
     actor: buildChatActorMetadata(
       platform,

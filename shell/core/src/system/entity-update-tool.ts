@@ -4,7 +4,12 @@ import {
   resolveEntityOrError,
 } from "@brains/entity-service";
 import type { BaseEntity, EntityContentForm } from "@brains/entity-service";
-import type { Tool, ToolContext, ToolResponse } from "@brains/mcp-service";
+import {
+  actingPermissionLevel,
+  type Tool,
+  type ToolContext,
+  type ToolResponse,
+} from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
 import { getErrorMessage } from "@brains/utils/error";
 import { updateInputSchema, exactlyOneUpdateOperation } from "./schemas";
@@ -161,12 +166,13 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       entityRegistry,
       form,
     );
+    const acting = actingPermissionLevel(context);
     if (
       updated.visibility !== entity.visibility &&
-      !canWriteVisibility(context.userPermissionLevel, updated.visibility)
+      !canWriteVisibility(acting, updated.visibility)
     )
       return failure(
-        `Cannot set entity visibility to "${updated.visibility}" — caller permission "${context.userPermissionLevel ?? "public"}" is not allowed to write at that level.`,
+        `Cannot set entity visibility to "${updated.visibility}" — caller permission "${acting}" is not allowed to write at that level.`,
       );
 
     try {
@@ -376,6 +382,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
     {
       visibility: "trusted",
       sideEffects: "writes",
+      keepsToPlace: true,
       localDescription: `One operation only: fields for metadata, content for your full replacement body (keeps frontmatter), document for your whole replacement with frontmatter, edits for exact patches, source for user-supplied replacement with exact user-message boundaries. Request confirmation by calling without confirmed, not in prose. Apply named fields directly. Before editing text, read the current content unless already supplied by a saved upload. Use non-overlapping oldText/newText edits together; never abbreviate unchanged content. Set an existing image as cover via fields coverImageId (not ogImageId), without lookup for explicit IDs. New cover: system_generate cover-image. Use a publishing tool if available for explicit publish requests; 'it' is the last read or edited entity.`,
       outputSchema: z.object({ updated: z.string() }),
     },

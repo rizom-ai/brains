@@ -2,6 +2,7 @@ import { contactEmailOf } from "@brains/contracts";
 import type { BrainCharacter, AnchorProfile } from "@brains/identity-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import type { BrainAgentConfig, BrainCallOptions } from "./agent-types";
+import { privateOffer, type SharedPlace } from "./shared-place";
 
 /** What an agent's instructions are built from, fixed when the agent is made. */
 export type AgentInstructionSources = Pick<
@@ -14,7 +15,10 @@ export function buildAgentInstructions(
   sources: AgentInstructionSources,
   call: Pick<
     BrainCallOptions,
-    "userPermissionLevel" | "isAnchor" | "agentContextInstructions"
+    | "userPermissionLevel"
+    | "sharedPlace"
+    | "isAnchor"
+    | "agentContextInstructions"
   >,
 ): string {
   return buildInstructions(
@@ -25,6 +29,8 @@ export function buildAgentInstructions(
     sources.agentInstructions,
     call.agentContextInstructions,
     call.isAnchor,
+    undefined,
+    call.sharedPlace,
   );
 }
 
@@ -43,6 +49,23 @@ function datedWeekday(day: Date): string {
   return `${weekday} ${day.toISOString().slice(0, 10)}`;
 }
 
+/**
+ * What a caller who may see more than the place is told, and how the model
+ * keeps to the place without hinting at what it left out.
+ */
+function placeInstructions(
+  placeLevel: UserPermissionLevel,
+  place: SharedPlace | undefined,
+): string | undefined {
+  if (!place || place.actorPermissionLevel === placeLevel) return undefined;
+  return `## Shared Conversation
+Others read this conversation. The caller's permission level says what they may do here; what you may show is only what everyone here may see, and lookups return only that.
+- When a lookup does not answer their question, say so once and add exactly: "${privateOffer(place)}"
+- Say it the same way every time. You do not know whether there is more: never suggest that something exists, was left out or is hidden, and never say that nothing exists.
+- When a tool answers that something cannot be shown or done here, say that and add the same sentence.
+- Do not add the sentence to an answer that is complete.`;
+}
+
 export function buildInstructions(
   identity: BrainCharacter,
   userPermissionLevel: UserPermissionLevel,
@@ -52,11 +75,16 @@ export function buildInstructions(
   agentContextInstructions?: string,
   isAnchor = false,
   now: Date = new Date(),
+  sharedPlace?: SharedPlace,
 ): string {
+  const callerLevel = sharedPlace?.actorPermissionLevel ?? userPermissionLevel;
+  const placeContext = placeInstructions(userPermissionLevel, sharedPlace);
   const permissionContext =
-    userPermissionLevel === "admin"
-      ? "The current caller's canonical permission level is **Admin**. This authorizes administrative actions and reading restricted/private content returned by tools. If asked to show/read a restricted record and the tool returns content, display it."
-      : userPermissionLevel === "trusted"
+    callerLevel === "admin"
+      ? placeContext
+        ? "The current caller's canonical permission level is **Admin**. This authorizes administrative actions."
+        : "The current caller's canonical permission level is **Admin**. This authorizes administrative actions and reading restricted/private content returned by tools. If asked to show/read a restricted record and the tool returns content, display it."
+      : callerLevel === "trusted"
         ? "The current caller's canonical permission level is **Trusted**. Trusted access cannot delete: refuse a delete request directly, without reading or searching for the target."
         : "The current caller's canonical permission level is **Public**. Public access cannot write shared or private content. For these writes or any write the available tools do not permit, refuse immediately without searching or calling any tool.";
   const anchorContext = isAnchor
@@ -73,7 +101,7 @@ export function buildInstructions(
 ## Current User
 ${permissionContext}
 ${anchorContext}
-${today}`;
+${today}${placeContext ? `\n\n${placeContext}` : ""}`;
 
   let profileSection = "";
   if (profile) {

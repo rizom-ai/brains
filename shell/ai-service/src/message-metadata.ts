@@ -4,6 +4,7 @@ import type {
   ConversationMessageSource,
 } from "@brains/conversation-service";
 import type { UserPermissionLevel } from "@brains/templates";
+import type { SharedPlace } from "./shared-place";
 import type {
   ActorEnricher,
   ChatAttachment,
@@ -26,6 +27,8 @@ import {
 export interface AgentMessageMetadata extends ConversationMessageMetadata {
   /** Permission scope that governed the turn producing this message. */
   userPermissionLevel?: UserPermissionLevel;
+  /** The asker's own level, on a turn asked in a shared place. */
+  actorPermissionLevel?: UserPermissionLevel;
   attachments?: Record<string, unknown>[];
   cards?: StructuredChatCard[];
   entityMemoryRefs?: EntityMemoryRef[];
@@ -59,6 +62,7 @@ export async function buildMessageMetadata(params: {
   actor: ConversationMessageActor | null;
   source: ConversationMessageSource | null;
   userPermissionLevel?: UserPermissionLevel;
+  sharedPlace?: SharedPlace | undefined;
   attachments?: ChatAttachment[];
   cards?: StructuredChatCard[];
   entityMemoryRefs?: EntityMemoryRef[];
@@ -70,6 +74,7 @@ export async function buildMessageMetadata(params: {
     actor,
     source,
     userPermissionLevel,
+    sharedPlace,
     attachments = [],
     cards = [],
     entityMemoryRefs = [],
@@ -84,6 +89,9 @@ export async function buildMessageMetadata(params: {
     ...(enrichedActor ? { actor: enrichedActor } : {}),
     ...(source ? { source } : {}),
     ...(userPermissionLevel ? { userPermissionLevel } : {}),
+    ...(sharedPlace
+      ? { actorPermissionLevel: sharedPlace.actorPermissionLevel }
+      : {}),
     ...(attachments.length > 0
       ? {
           attachments: attachments.map((attachment) =>

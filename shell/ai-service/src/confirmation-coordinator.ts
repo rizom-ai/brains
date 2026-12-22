@@ -26,6 +26,8 @@ import {
   type RuntimePendingConfirmation,
 } from "./agent-machine";
 import type { AgentResponse, ChatContext } from "./agent-types";
+import type { ChatAudience } from "./chat-context";
+import { actingLevelOf, turnLevels, type SharedPlace } from "./shared-place";
 
 type ConversationActor = ReturnType<typeof createActor<typeof agentMachine>>;
 
@@ -36,6 +38,7 @@ export interface ConfirmationContext {
   channelId: string | undefined;
   channelName: string;
   userPermissionLevel: NonNullable<ChatContext["userPermissionLevel"]>;
+  sharedPlace: SharedPlace | undefined;
   isAnchor: boolean;
   actor: ConversationMessageActor | null;
   source: ConversationMessageSource | null;
@@ -50,14 +53,16 @@ export function canConfirmPendingAction(
   pendingConfirmation: RuntimePendingConfirmation,
   context: {
     userPermissionLevel: NonNullable<ChatContext["userPermissionLevel"]>;
+    sharedPlace?: SharedPlace | undefined;
     actor: ConversationMessageActor | null;
   },
 ): boolean {
+  const acting = actingLevelOf(context);
   const requesterActorKey = pendingConfirmation.requester.actorKey;
   if (isPeerMessageTool(pendingConfirmation.toolName)) {
     if (!requesterActorKey || context.actor?.interfaceType !== "web-chat")
       return false;
-  } else if (context.userPermissionLevel === "admin") return true;
+  } else if (acting === "admin") return true;
 
   if (requesterActorKey) {
     const callerActorKey = actorKey(context.actor);
@@ -65,7 +70,7 @@ export function canConfirmPendingAction(
   }
 
   return PermissionService.hasPermission(
-    context.userPermissionLevel,
+    acting,
     pendingConfirmation.requester.userPermissionLevel,
   );
 }
@@ -87,7 +92,7 @@ export function resolveConfirmationContext(
     interfaceId: context.interfaceId ?? previousContext.interfaceId,
     channelId: context.channelId ?? previousContext.channelId,
     channelName: context.channelName ?? previousContext.channelName,
-    userPermissionLevel: context.userPermissionLevel,
+    ...turnLevels(context),
     isAnchor: context.isAnchor ?? false,
     actor: context.actor ?? null,
     source: context.source ?? null,
@@ -145,15 +150,28 @@ export class ConfirmationCoordinator {
       );
   }
 
-  /** Runs inside the conversation queue, before interpreting a click or a reply. */
-  public async expire(actor: ConversationActor): Promise<void> {
+  /**
+   * Runs inside the conversation queue, before interpreting a click or a
+   * reply. A request shown when the place was held to a higher level expires
+   * too: its outcome would show what not everyone there may see any more.
+   */
+  public async expire(
+    actor: ConversationActor,
+    audience?: ChatAudience,
+  ): Promise<void> {
     const ttl = this.approvalTtlMs;
     const snapshot = actor.getSnapshot();
     if (!snapshot.matches("awaitingConfirmation")) return;
     const context = snapshot.context;
     const cutoff = Date.now() - ttl;
     const expired = context.pendingConfirmations.filter(
-      (action) => action.requestedAt <= cutoff,
+      (action) =>
+        action.requestedAt <= cutoff ||
+        (audience !== undefined &&
+          !PermissionService.hasPermission(
+            audience.permissionLevel,
+            action.requester.shownAt,
+          )),
     );
     if (!expired.length) return;
 
@@ -185,7 +203,7 @@ export class ConfirmationCoordinator {
     conversationId: string,
     confirmed: boolean,
     approvalId: string,
-    context: ChatContext,
+    context: ChatContext | undefined,
     signal?: AbortSignal,
   ): Promise<AgentResponse> {
     signal?.throwIfAborted();
@@ -197,7 +215,7 @@ export class ConfirmationCoordinator {
       };
     }
 
-    await this.expire(actor);
+    await this.expire(actor, context?.audience);
     const snapshotBeforeConfirm = actor.getSnapshot();
     if (snapshotBeforeConfirm.context.expiredApprovalIds.includes(approvalId))
       return expiredResponse();
@@ -286,6 +304,7 @@ export class ConfirmationCoordinator {
         channelId: confirmationContext.channelId,
         channelName: confirmationContext.channelName,
         userPermissionLevel: confirmationContext.userPermissionLevel,
+        sharedPlace: confirmationContext.sharedPlace,
         isAnchor: confirmationContext.isAnchor,
         actor: confirmationContext.actor,
         source: confirmationContext.source,

@@ -70,11 +70,26 @@ export type TextChatAttachment = z.output<typeof TextChatAttachmentSchema>;
 export type FileChatAttachment = z.output<typeof FileChatAttachmentSchema>;
 export type ChatAttachment = z.output<typeof ChatAttachmentSchema>;
 
+/** The people who can read a shared place, as one level. */
+export const ChatAudienceSchema: z.ZodObject<{
+  permissionLevel: z.ZodEnum<{ public: "public"; trusted: "trusted" }>;
+  directMessages: z.ZodBoolean;
+}> = z.object({
+  /** The lowest level among them; anyone the brain does not know is public.
+   * Never admin: restricted content is not shown in a shared place. */
+  permissionLevel: z.enum(["public", "trusted"]),
+  /** Whether the place has direct messages to offer beside it. */
+  directMessages: z.boolean(),
+});
+
+export type ChatAudience = z.output<typeof ChatAudienceSchema>;
+
 type ChatContextSchema = z.ZodObject<{
   forPlaybook: z.ZodOptional<z.ZodBoolean>;
   guestExecution: z.ZodOptional<typeof guestExecutionPolicySchema>;
   guestScreening: z.ZodOptional<typeof guestScreeningSchema>;
   userPermissionLevel: z.ZodOptional<typeof UserPermissionLevelSchema>;
+  audience: z.ZodOptional<typeof ChatAudienceSchema>;
   isAnchor: z.ZodOptional<z.ZodBoolean>;
   interfaceType: z.ZodOptional<z.ZodString>;
   interfaceId: z.ZodOptional<z.ZodString>;
@@ -92,6 +107,13 @@ export const ChatContextSchema: ChatContextSchema = z.object({
   guestScreening: guestScreeningSchema.optional(),
   // Read as "public" when absent, for safety.
   userPermissionLevel: UserPermissionLevelSchema.optional(),
+  /**
+   * Who else reads the answer, when it appears in a shared place such as a
+   * channel. The turn then shows only what they all may see, while the
+   * caller's own level still decides what they may do. Absent: only the
+   * caller reads it.
+   */
+  audience: ChatAudienceSchema.optional(),
   isAnchor: z.boolean().optional(),
   interfaceType: z.string().optional(),
   /**

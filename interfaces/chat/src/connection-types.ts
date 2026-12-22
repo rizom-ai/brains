@@ -24,6 +24,13 @@ const behavior: ConnectionField[] = [
     enabledBy: "requireMention",
   },
 ];
+const teamChannels: ConnectionField = {
+  kind: "list",
+  key: "teamChannels",
+  label: "Team channel IDs",
+  optional: true,
+  hint: "Channels only your team can read. Here the brain may use what is shared with the team; in every other channel it keeps to what is public. Leave empty to use the brain's configured spaces.",
+};
 const messaging = { kind: "connection", group: "Messaging" } as const;
 export const discordType: ConnectionType = {
   ...messaging,
@@ -41,6 +48,7 @@ export const discordType: ConnectionType = {
       label: "Channel IDs",
       hint: "Turn on Developer Mode, then right-click a channel and choose Copy Channel ID. Enter up to 20 IDs, separated by commas.",
     },
+    teamChannels,
     ...behavior,
     {
       kind: "toggle",
@@ -67,6 +75,7 @@ export const slackType: ConnectionType = {
       label: "Channel IDs",
       hint: "Enter up to 20 IDs such as C0123456789, separated by commas.",
     },
+    teamChannels,
     ...behavior,
   ],
 };

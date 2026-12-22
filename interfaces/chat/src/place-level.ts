@@ -1,0 +1,218 @@
+import { isBrainBotUserId } from "@brains/contracts";
+import type { UserPermissionLevel } from "@brains/sdk/interfaces";
+import {
+  matchSpaceSelector,
+  type ChatContext,
+} from "@brains/sdk/internal/interface-runtime";
+import {
+  resolveChatIdentity,
+  type ChatIdentityAccess,
+  type ChatPermissionLookup,
+} from "./chat-identity";
+import {
+  getSpaceId,
+  isKnownBot,
+  listsChannel,
+  nativeChannelId,
+  type RoutedThread,
+} from "./discord-routing";
+import { readMatrixRoom } from "./matrix-room";
+
+export type ChatAudience = NonNullable<ChatContext["audience"]>;
+
+/** Where a conversation is held, by who can read along. */
+export type Place =
+  | {
+      kind: "private";
+      /** The one person in it, where the platform names them. */
+      person?: string | undefined;
+    }
+  | { kind: "shared"; audience: ChatAudience };
+
+/** Who asks, at their own level wherever they ask. */
+export interface Asker {
+  userId: string;
+  permissionLevel: UserPermissionLevel;
+}
+
+/** What a platform's settings say about its places. */
+export interface PlacePolicy {
+  allowDMs: boolean;
+  /** Discord and Slack: the channels an admin says only the team reads. */
+  teamChannels?: string[] | undefined;
+  /** Matrix: the bot's own user id. */
+  userId?: string | undefined;
+}
+
+/** A thread and the adapter that brought it; Matrix's can read the room. */
+export interface PlacedThread extends RoutedThread {
+  adapter: { name: string };
+}
+
+interface PlaceLevelsDeps {
+  policyOf: (thread: PlacedThread) => PlacePolicy | undefined;
+  spaces: () => readonly string[];
+  permissions: ChatPermissionLookup;
+  identityAccess: () => ChatIdentityAccess | undefined;
+  logger: {
+    debug: (message: string, context?: Record<string, unknown>) => void;
+  };
+}
+
+/**
+ * The level of the place a conversation is held in: the lowest among the
+ * people who can read it, where anyone the brain does not know is public.
+ *
+ * Matrix says who is in a room, so it is read from there each time. Discord
+ * and Slack do not say reliably who can read a channel, so an admin does:
+ * the channels listed as the team's own, else the brain's configured spaces.
+ * What cannot be read is public.
+ */
+export class PlaceLevels {
+  private readonly deps: PlaceLevelsDeps;
+
+  constructor(deps: PlaceLevelsDeps) {
+    this.deps = deps;
+  }
+
+  async of(thread: PlacedThread): Promise<Place> {
+    const policy = this.deps.policyOf(thread);
+    if (thread.adapter.name === "matrix")
+      return this.matrixPlace(thread, policy);
+    // Discord and Slack mark a direct message in the channel's own id. A
+    // group message has a channel's id there, and is a shared place.
+    if (thread.isDM) return { kind: "private" };
+    return shared(policy, this.isTeamChannel(thread, policy));
+  }
+
+  private isTeamChannel(
+    thread: PlacedThread,
+    policy: PlacePolicy | undefined,
+  ): boolean {
+    if (!policy) return false;
+    if (policy.teamChannels?.length)
+      return listsChannel(policy.teamChannels, thread);
+    const spaceId = getSpaceId(thread.adapter.name, thread);
+    return this.deps
+      .spaces()
+      .some((selector) => matchSpaceSelector(selector, spaceId));
+  }
+
+  /** The adapter's own word for a direct message is a bookmark, not a fact. */
+  private async matrixPlace(
+    thread: PlacedThread,
+    policy: PlacePolicy | undefined,
+  ): Promise<Place> {
+    const bot = policy?.userId;
+    const roomId = nativeChannelId(thread.id);
+    if (!bot || !roomId) return shared(policy, false);
+    try {
+      const room = readMatrixRoom(
+        await readRoomState(thread.adapter, roomId),
+        bot,
+      );
+      // A room people may join by themselves is as open as its door.
+      if (
+        !room?.closedHistory ||
+        (room.joinRule !== "invite" && room.joinRule !== "knock")
+      )
+        return shared(policy, false);
+      const [person, ...rest] = room.others;
+      if (person && rest.length === 0) return { kind: "private", person };
+      const known = await Promise.all(
+        room.others.map((userId) => this.isKnownMember(userId, bot)),
+      );
+      return shared(policy, known.length > 0 && known.every(Boolean));
+    } catch (error) {
+      this.deps.logger.debug("Could not read who is in a Matrix room", {
+        error,
+        channelId: thread.id,
+      });
+      return shared(policy, false);
+    }
+  }
+
+  /**
+   * Whether a member may see what the team shares. The permission rules speak
+   * for people on the bot's own server only: someone from another server, and
+   * another brain, is unknown until linked to a person here.
+   */
+  private async isKnownMember(userId: string, bot: string): Promise<boolean> {
+    const identity = await resolveChatIdentity(
+      this.deps.permissions,
+      "matrix",
+      userId,
+      // No channel: what a configured space grants whoever speaks in it does
+      // not say who they are.
+      { isBot: isKnownBot({ userId, isBot: false }) },
+      this.deps.identityAccess(),
+    );
+    if (
+      !identity.principal &&
+      (isBrainBotUserId(userId) || serverOf(userId) !== serverOf(bot))
+    )
+      return false;
+    return identity.permissionLevel !== "public";
+  }
+}
+
+function shared(policy: PlacePolicy | undefined, team: boolean): Place {
+  return {
+    kind: "shared",
+    audience: {
+      permissionLevel: team ? "trusted" : "public",
+      directMessages: policy?.allowDMs ?? false,
+    },
+  };
+}
+
+function serverOf(userId: string): string {
+  return userId.slice(userId.indexOf(":") + 1);
+}
+
+/** The room's state from its homeserver, not from what the bot last synced. */
+async function readRoomState(
+  adapter: object,
+  roomId: string,
+): Promise<unknown> {
+  if (!("getClient" in adapter) || typeof adapter.getClient !== "function")
+    throw new Error("The Matrix adapter has no client");
+  const client: unknown = adapter.getClient();
+  if (
+    typeof client !== "object" ||
+    client === null ||
+    !("roomState" in client) ||
+    typeof client.roomState !== "function"
+  )
+    throw new Error("The Matrix client is not running");
+  const state: unknown = await client.roomState(roomId);
+  return state;
+}
+
+/** What an answer to `userId` there must keep to; undefined in private. */
+export function audienceFor(
+  place: Place,
+  userId: string,
+): ChatAudience | undefined {
+  if (place.kind === "shared") return place.audience;
+  // Someone who is not in the private room they asked from: nothing is known.
+  return place.person === undefined || place.person === userId
+    ? undefined
+    : { permissionLevel: "public", directMessages: false };
+}
+
+/** The lower of the asker's level and the place's: what is shown there. */
+export function contentLevel(place: Place, asker: Asker): UserPermissionLevel {
+  const audience = audienceFor(place, asker.userId);
+  return asker.permissionLevel === "public" || !audience
+    ? asker.permissionLevel
+    : audience.permissionLevel;
+}
+
+/** Whether what was written for a place as it was may still be shown there. */
+export function stillFits(now: Place, then: Place): boolean {
+  if (then.kind === "private")
+    return now.kind === "private" && now.person === then.person;
+  if (then.audience.permissionLevel === "public") return true;
+  return now.kind === "shared" && now.audience.permissionLevel === "trusted";
+}

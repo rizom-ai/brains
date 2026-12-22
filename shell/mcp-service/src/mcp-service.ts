@@ -266,8 +266,13 @@ export class MCPService implements IMCPService {
 
   public listAgentToolsForPermissionLevel(
     userLevel: UserPermissionLevel,
+    actorLevel?: UserPermissionLevel,
   ): RegisteredTool[] {
-    return filterAgentToolsForPermission(this.listTools(), userLevel);
+    return filterAgentToolsForPermission(
+      this.listTools(),
+      userLevel,
+      actorLevel,
+    );
   }
 
   public listProtocolToolsForPermissionLevel(

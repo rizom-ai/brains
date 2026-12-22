@@ -49,7 +49,13 @@ export interface OperatorCaller {
    * names this.
    */
   readonly ref: ActorRef;
+  /** What the caller may be shown: in a shared place, no more than the place. */
   readonly permission: UserPermissionLevel;
+  /**
+   * The caller's own level when they asked in a shared place. It only
+   * authorizes what they do; never read or show anything by it.
+   */
+  readonly actingPermission?: UserPermissionLevel | undefined;
   readonly isAnchor: boolean;
   /**
    * Where the brain's agent was asked to act, so what it writes can say so;

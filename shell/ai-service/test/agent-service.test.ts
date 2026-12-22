@@ -4915,7 +4915,7 @@ describe("AgentService", () => {
 
       expect(
         mockMCPService.listAgentToolsForPermissionLevel,
-      ).toHaveBeenCalledWith("trusted");
+      ).toHaveBeenCalledWith("trusted", undefined);
       expect(deleteHandler).toHaveBeenCalledWith(
         { noteId: "123" },
         expect.objectContaining({

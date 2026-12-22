@@ -19,12 +19,25 @@ const blockedUrlDomainsDefault: string[] = [
   "file.io",
 ];
 
+/**
+ * The channels only the team can read, by id. Neither platform tells a bot
+ * reliably who can read a channel, so an admin says it. Unset, the brain's
+ * configured spaces are the team's; every other channel counts as public.
+ */
+const teamChannelsSchema: z.ZodOptional<z.ZodArray<z.ZodString>> = z
+  .array(z.string())
+  .optional()
+  .describe(
+    "Channels only the team can read; the configured spaces when unset",
+  );
+
 type DiscordChatAdapterConfigSchema = z.ZodObject<{
   botToken: z.ZodString;
   publicKey: z.ZodString;
   applicationId: z.ZodString;
   mentionRoleIds: z.ZodDefault<z.ZodArray<z.ZodString>>;
   allowedChannels: z.ZodDefault<z.ZodArray<z.ZodString>>;
+  teamChannels: z.ZodOptional<z.ZodArray<z.ZodString>>;
   requireMention: z.ZodDefault<z.ZodBoolean>;
   allowDMs: z.ZodDefault<z.ZodBoolean>;
   showTypingIndicator: z.ZodDefault<z.ZodBoolean>;
@@ -41,6 +54,7 @@ export const discordAdapterConfigSchema: DiscordChatAdapterConfigSchema =
     applicationId: z.string().min(1).describe("Discord application ID"),
     mentionRoleIds: z.array(z.string()).default([]),
     allowedChannels: z.array(z.string()).default([]),
+    teamChannels: teamChannelsSchema,
     requireMention: z.boolean().default(true),
     allowDMs: z.boolean().default(true),
     showTypingIndicator: z.boolean().default(true),
@@ -60,6 +74,7 @@ type SlackChatAdapterConfigSchema = z.ZodObject<{
   signingSecret: z.ZodOptional<z.ZodString>;
   appToken: z.ZodOptional<z.ZodString>;
   allowedChannels: z.ZodDefault<z.ZodArray<z.ZodString>>;
+  teamChannels: z.ZodOptional<z.ZodArray<z.ZodString>>;
   requireMention: z.ZodDefault<z.ZodBoolean>;
   allowDMs: z.ZodDefault<z.ZodBoolean>;
   showTypingIndicator: z.ZodDefault<z.ZodBoolean>;
@@ -78,6 +93,7 @@ export const slackAdapterConfigSchema: SlackChatAdapterConfigSchema = z
       .describe("Slack signing secret"),
     appToken: z.string().min(1).optional().describe("Slack app-level token"),
     allowedChannels: z.array(z.string()).default([]),
+    teamChannels: teamChannelsSchema,
     requireMention: z.boolean().default(true),
     allowDMs: z.boolean().default(true),
     showTypingIndicator: z.boolean().default(true),

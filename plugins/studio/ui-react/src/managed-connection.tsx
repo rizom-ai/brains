@@ -303,7 +303,7 @@ export function ManagedConnection({
                       ) : (
                         <Input
                           name={field.key}
-                          required
+                          required={!field.optional}
                           disabled={disabled}
                           readOnly={!!instance && field.fixed}
                           type={field.kind === "email" ? "email" : "text"}

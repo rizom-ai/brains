@@ -1,5 +1,10 @@
 import { SdkError, toSdkError } from "@brains/contracts";
-import type { Tool, ToolResponse } from "@brains/mcp-service";
+import {
+  actingPermissionLevel,
+  runAtPlaceLevel,
+  type Tool,
+  type ToolResponse,
+} from "@brains/mcp-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import { z } from "@brains/utils/zod";
 import type { AgentCapabilityRegistry } from "../agent-capability-registry";
@@ -70,6 +75,7 @@ export function createAgentCapabilityTools(
         description,
         visibility: "public",
         sideEffects: first.kind === "action" ? "writes" : "none",
+        keepsToPlace: true,
         handler: async (raw, call): Promise<ToolResponse> => {
           try {
             const request =
@@ -83,7 +89,12 @@ export function createAgentCapabilityTools(
             const key =
               "connection" in request ? request.connection : request.member;
             const selected = registry
-              .members(name, call.userPermissionLevel ?? "public")
+              .members(
+                name,
+                first.kind === "action"
+                  ? actingPermissionLevel(call)
+                  : (call.userPermissionLevel ?? "public"),
+              )
               .find(({ route }) => route.member === key);
             if (!selected) throw new SdkError("permission_denied");
             if (selected.kind === "read") {
@@ -94,22 +105,29 @@ export function createAgentCapabilityTools(
               };
             }
             const { confirmationToken } = disconnect.parse(raw);
-            const outcome = await selected.operation.run(
-              { items: [{}], confirmationToken },
+            const { operation } = selected;
+            return await runAtPlaceLevel(
+              operation.definition.permission,
               call,
+              async (given) => {
+                const outcome = await operation.run(
+                  { items: [{}], confirmationToken },
+                  given,
+                );
+                const result = actionResponse(name, key, outcome);
+                if (
+                  outcome.kind === "confirmation" &&
+                  "needsConfirmation" in result
+                ) {
+                  result.args = {
+                    connection: key,
+                    confirmed: true,
+                    confirmationToken: outcome.token,
+                  };
+                }
+                return result;
+              },
             );
-            const result = actionResponse(name, key, outcome);
-            if (
-              outcome.kind === "confirmation" &&
-              "needsConfirmation" in result
-            ) {
-              result.args = {
-                connection: key,
-                confirmed: true,
-                confirmationToken: outcome.token,
-              };
-            }
-            return result;
           } catch (error) {
             const failure = toSdkError(error, "invalid_input").toJSON();
             return {

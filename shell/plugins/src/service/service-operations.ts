@@ -188,6 +188,9 @@ function operationCaller(call: OperationCall): OperatorCaller {
     }),
     ref: actor,
     permission: call.userPermissionLevel ?? "public",
+    ...(call.actorPermissionLevel && {
+      actingPermission: call.actorPermissionLevel,
+    }),
     isAnchor: call.isAnchor ?? false,
     ...(conversationId && channelId
       ? {

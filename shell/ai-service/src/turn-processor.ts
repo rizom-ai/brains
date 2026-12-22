@@ -442,7 +442,10 @@ export class TurnProcessor {
 
   private logAvailableTools(turn: AdmittedTurn): void {
     const tools = this.deps.mcpService
-      .listAgentToolsForPermissionLevel(turn.input.userPermissionLevel)
+      .listAgentToolsForPermissionLevel(
+        turn.input.userPermissionLevel,
+        turn.input.sharedPlace?.actorPermissionLevel,
+      )
       .filter(({ tool }) => !turn.guest || isGuestToolAllowed(tool))
       .map((t) => t.tool.name);
     this.deps.logger.debug("Available tools for this call", {
@@ -456,7 +459,8 @@ export class TurnProcessor {
     message: string,
     attachments: ChatAttachment[],
   ): Promise<void> {
-    const { conversationId, source, userPermissionLevel } = turn.input;
+    const { conversationId, source, userPermissionLevel, sharedPlace } =
+      turn.input;
     await this.deps.conversationService.addMessage({
       conversationId,
       role: "user",
@@ -467,6 +471,7 @@ export class TurnProcessor {
             actor: turn.attributedActor,
             source,
             userPermissionLevel,
+            sharedPlace,
             attachments,
             actorAlreadyEnriched: true,
           })),
@@ -484,6 +489,7 @@ export class TurnProcessor {
       channelId,
       channelName,
       userPermissionLevel,
+      sharedPlace,
       isAnchor,
     } = turn.input;
     const hasCurrentUploadAttachments = prepared.effectiveAttachments.some(
@@ -497,6 +503,7 @@ export class TurnProcessor {
         ? { guestScreening: turn.input.guestScreening }
         : {}),
       userPermissionLevel,
+      sharedPlace,
       isAnchor,
       conversationId,
       channelId,
@@ -721,6 +728,7 @@ export class TurnProcessor {
         channelId,
         channelName,
         userPermissionLevel,
+        sharedPlace: turn.input.sharedPlace,
         cards: responseCards,
         ...turnFacts,
       });

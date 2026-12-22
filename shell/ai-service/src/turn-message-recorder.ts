@@ -23,6 +23,7 @@ import type {
   AgentContactCandidate,
   EntityMemoryRef,
 } from "./entity-memory-refs";
+import type { SharedPlace } from "./shared-place";
 import { buildAssistantActor } from "./assistant-actor";
 import { buildMessageMetadata, withMessageMetadata } from "./message-metadata";
 
@@ -49,6 +50,7 @@ export interface MemberMessageMetadataParams {
   actor: ConversationMessageActor | null;
   source: ConversationMessageSource | null;
   userPermissionLevel: NonNullable<ChatContext["userPermissionLevel"]>;
+  sharedPlace?: SharedPlace | undefined;
   attachments?: ChatAttachment[];
   cards?: StructuredChatCard[];
   entityMemoryRefs?: EntityMemoryRef[];

@@ -35,6 +35,10 @@ const slackInput = z.strictObject({
     .array(z.string().regex(/^[CG][A-Z0-9]{8,19}$/))
     .min(1)
     .max(20),
+  teamChannels: z
+    .array(z.string().regex(/^[CG][A-Z0-9]{8,19}$/))
+    .max(20)
+    .optional(),
   botToken: z
     .string()
     .regex(/^xoxb-[\w-]+$/)
@@ -287,6 +291,9 @@ function describe(
     identity,
     values: {
       allowedChannels: adapter.allowedChannels,
+      ...("botToken" in adapter && {
+        teamChannels: adapter.teamChannels ?? [],
+      }),
       requireMention: adapter.requireMention,
       allowDMs: adapter.allowDMs,
       captureUrls: adapter.captureUrls,

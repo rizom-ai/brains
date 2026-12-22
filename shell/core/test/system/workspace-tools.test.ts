@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import type { ToolContext, ToolResponse } from "@brains/mcp-service";
+import {
+  PRIVATE_ELSEWHERE_ERROR,
+  type ToolContext,
+  type ToolResponse,
+} from "@brains/mcp-service";
 import {
   StudioWorkspaceRegistry,
   type StudioWorkspaceActor,
@@ -547,5 +551,87 @@ describe("the success data each tool declares", () => {
     expect(
       schemaOf("workspace_run").safeParse(dataOf(await run(asked.args))),
     ).toMatchObject({ success: true });
+  });
+});
+
+describe("workspace tools in a shared place, for an admin", () => {
+  const inTeamChannel: ToolContext = {
+    ...context("trusted"),
+    actorPermissionLevel: "admin",
+    conversationId: "discord-general",
+    channelId: "discord:guild:general",
+  };
+  const inPublicChannel: ToolContext = {
+    ...inTeamChannel,
+    userPermissionLevel: "public",
+  };
+
+  it("lists only what the place may see", async () => {
+    const { read } = setup(fresh());
+    const data = dataOf(
+      await read({ workspace: "fixture:tasks" }, inTeamChannel),
+    );
+    expect(actionNames(data)).toEqual(["finish", "publish"]);
+  });
+
+  it("runs an action the place may see with its outcome, as the asker", async () => {
+    const seen = fresh();
+    const { run } = setup(seen);
+    const data = dataOf(
+      await run(
+        {
+          workspace: "fixture:tasks",
+          action: "finish",
+          inputs: [{ id: "one" }],
+        },
+        inTeamChannel,
+      ),
+    );
+    expect(data["results"]).toEqual([
+      { item: 1, status: "done", output: { finish: "one" } },
+    ]);
+    expect(seen.actors[0]).toMatchObject({
+      userPermissionLevel: "trusted",
+      actorPermissionLevel: "admin",
+      visibilityScope: "shared",
+    });
+  });
+
+  it("runs one above the place without showing it, and keeps no address there", async () => {
+    const seen = fresh();
+    const { run } = setup(seen, { permission: "admin" });
+    const response = await run(
+      {
+        workspace: "fixture:tasks",
+        action: "finish",
+        inputs: [{ id: "one" }],
+      },
+      inPublicChannel,
+    );
+    expect(response).toMatchObject({ success: true });
+    expect(JSON.stringify(response)).not.toContain("finish");
+    expect(seen.requests.map(({ mode }) => mode)).toEqual(["check", "execute"]);
+    expect(seen.actors.map(({ conversation }) => conversation)).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("runs nothing that needs an approval the place may not see", async () => {
+    const seen = fresh();
+    const { run } = setup(seen);
+    const response = await run(
+      {
+        workspace: "fixture:tasks",
+        action: "purge",
+        inputs: [{ id: "one" }],
+      },
+      inTeamChannel,
+    );
+    expect(response).toEqual({
+      success: false,
+      error: PRIVATE_ELSEWHERE_ERROR,
+    });
+    expect(seen.requests.map(({ mode }) => mode)).toEqual(["check"]);
   });
 });

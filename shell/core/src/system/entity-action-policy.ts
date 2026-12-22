@@ -1,5 +1,5 @@
 import type { EntityAction } from "@brains/templates";
-import type { Tool } from "@brains/mcp-service";
+import { actingPermissionLevel, type Tool } from "@brains/mcp-service";
 import type { SystemServices } from "./types";
 
 /**
@@ -16,7 +16,7 @@ export function entityActionRefusal(
     services.permissionService.assertEntityActionAllowed(
       entityType,
       action,
-      context.userPermissionLevel,
+      actingPermissionLevel(context),
     );
     return undefined;
   } catch (error) {
