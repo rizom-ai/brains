@@ -173,6 +173,14 @@ describe("skills a peer shows only this brain", () => {
 
     expect(await skillNames("shared")).toContain("Analyze Soil Chemistry");
     expect(await skillNames("restricted")).toContain("Analyze Soil Chemistry");
+    const anonymous = await buildAgentNetworkWidgetData(context, "public");
+    expect(
+      anonymous.agents.all.find(({ id }) => id === "jo.example")?.home,
+    ).toBe("https://jo.example");
+    expect(
+      anonymous.skills.find(({ id }) => id === "jo.example:0")?.description,
+    ).toBe(gardens[0]?.description);
+    expect(JSON.stringify(anonymous)).not.toContain(soilChemistry.description);
     expect(await skillNames("public")).not.toContain("Analyze Soil Chemistry");
   });
 

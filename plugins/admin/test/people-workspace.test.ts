@@ -1,6 +1,7 @@
 import type { Plugin } from "@brains/plugins";
 import { afterEach, describe, expect, it } from "bun:test";
 import { authServiceOf, authServicePlugin } from "@brains/auth-service";
+import { toSdkError } from "@brains/contracts";
 import type { StudioWorkspaceActor } from "@brains/plugins";
 import { createMockShell, createTempDataDir } from "@brains/plugins/test";
 
@@ -214,7 +215,7 @@ describe("Administration People tab", () => {
       ),
     ).not.toContain(setupUrl);
 
-    const detach = findAction(afterRole, "Detach channel");
+    const detach = findAction(afterRole, "Detach identity");
     expect(detach).toBeDefined();
     const detachPrepared = await workspace.actionHandler?.(
       actionRequest(
@@ -290,5 +291,77 @@ describe("Administration People tab", () => {
         admin.userId,
       );
     }
+  });
+
+  it("says what ends with a linked brain, and keeps the only way in", async () => {
+    const shell = createMockShell({ domain: "brain.test" });
+    shell.getChannelRegistry().finalize();
+    const auth = authServicePlugin({
+      storageDir: await createTempDataDir("brains-admin-linked-brain-"),
+    });
+    authPlugins.push(auth);
+    await auth.register(shell);
+    const service = authServiceOf(shell.getAuthRegistry());
+    await service.initialize();
+    const admin = await service.createUser({
+      displayName: "Ada Admin",
+      role: "admin",
+    });
+    const member = await service.createUser({
+      displayName: "Tess Trusted",
+      role: "trusted",
+    });
+    const linkBrain = (host: string): Promise<{ id: string }> =>
+      service.attachIdentity({
+        userId: member.userId,
+        type: "oauth",
+        issuer: `https://${host}`,
+        subject: "usr_tess",
+        label: `tess@${host}`,
+        verifiedAt: Date.now(),
+        source: { kind: "provider", id: `https://${host}` },
+      });
+    const home = await linkBrain("home.example");
+    const actor = actorFor(adminActor, admin);
+    const workspace = administrationTab(
+      await captureAdminWorkspaces(shell),
+      "people",
+    );
+    const view = await workspace.dataProvider(actor, {
+      selected: member.userId,
+    });
+    expect(JSON.stringify(findById(view, "person-identities"))).toContain(
+      "Linked brain",
+    );
+    const input = { userId: member.userId, identityId: home.id };
+    const detach = async (): Promise<unknown> => {
+      const action = findAction(view, "Detach identity");
+      const prepared = await workspace.actionHandler?.(
+        actionRequest(action, input, { mode: "prepare" }),
+        actor,
+      );
+      const said = JSON.stringify(prepared);
+      expect(said).toContain("tess@home.example");
+      expect(said).toContain("app passwords");
+      const token = resultField(prepared, "token");
+      if (typeof token !== "string") throw new Error("Expected a token");
+      return workspace.actionHandler?.(
+        actionRequest(action, input, { mode: "execute", token }),
+        actor,
+      );
+    };
+
+    const refusal = await detach().then(
+      () => "removed",
+      (error: unknown) => toSdkError(error).toJSON().message,
+    );
+    expect(refusal).toContain("only way to sign in");
+
+    await linkBrain("work.example");
+    await detach();
+    const left = (await service.listUserIdentities(member.userId))
+      .filter((identity) => !identity.revokedAt)
+      .map((identity) => identity.label);
+    expect(left).toEqual(["tess@work.example"]);
   });
 });

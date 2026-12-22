@@ -37,7 +37,7 @@ Save this as `playbook/from-thought-to-outline.md` in the brain's content direct
 
 ## Built-in reviews
 
-When playbooks are enabled, each of these capabilities adds an admin guide. Try one in chat:
+When playbooks are enabled, each of these capabilities adds an admin guide. Ask for the review by name, for example, “Start an inbox review. I have ten minutes. What needs my attention?” Asking how a review works or how many items are open doesn't request a run. You can also use the exact ID:
 
 | Capability    | Start a review                       | Result                                                                    |
 | ------------- | ------------------------------------ | ------------------------------------------------------------------------- |

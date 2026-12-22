@@ -28,7 +28,10 @@ export type EndpointSessions = Pick<AuthSessionPersistence, "createSession">;
 /** The setup-token operations these endpoints perform. */
 export type EndpointSetupFlow = Pick<
   SetupFlow,
-  "resolveSetupToken" | "hasConflictingAccountSession" | "consumeSetupToken"
+  | "resolveSetupToken"
+  | "hasConflictingAccountSession"
+  | "consumeSetupToken"
+  | "isSetUp"
 >;
 
 export interface WebAuthnEndpointsOptions {
@@ -191,17 +194,14 @@ export class WebAuthnEndpoints {
 
   /**
    * The setup gate both registration endpoints sit behind: a setup token is
-   * required, and once a passkey exists only a targeted token can add one.
+   * required, and once someone can sign in only a targeted token can add one.
    * Returns the resolved setup, or the refusal to send instead.
    */
   private async resolveRegistrationSetup(
     request: Request,
   ): Promise<ResolvedSetupToken | Response> {
     const setup = await this.setupFlow.resolveSetupToken(request);
-    if (
-      (await this.passkeyService.hasCredentials()) &&
-      setup?.targetUserId == null
-    ) {
+    if (setup?.targetUserId == null && (await this.setupFlow.isSetUp())) {
       return oauthErrorResponse(
         "access_denied",
         "Passkey setup already completed",

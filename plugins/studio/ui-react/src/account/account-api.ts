@@ -66,6 +66,7 @@ const rawAccountSnapshotSchema = z.object({
   ),
   linkedBrains: z.array(
     z.object({
+      id: z.string(),
       issuer: z.string(),
       host: z.string(),
       label: z.string(),

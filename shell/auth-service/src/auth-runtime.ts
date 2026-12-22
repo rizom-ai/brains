@@ -1,6 +1,10 @@
 import { isLoopbackIssuer } from "@brains/plugins";
 import type { Sealer } from "@brains/plugins";
-import type { A2APrivateJwk, UserPasskeyRegistration } from "@brains/contracts";
+import type {
+  A2APrivateJwk,
+  AuthIdentityLinkedPayload,
+  UserPasskeyRegistration,
+} from "@brains/contracts";
 import type {
   ChannelDeliveryProvider,
   ChannelDescriptor,
@@ -18,7 +22,11 @@ import { RuntimeOAuthClientStore } from "./client-store";
 import type { ClientMetadataDocumentResolver } from "./client-metadata-document";
 import { AuthCredentialStore } from "./credential-store";
 import { IdentityReconciliationService } from "./identity-reconciliation-service";
-import { AuthIdentityStore } from "./identity-store";
+import {
+  AuthIdentityStore,
+  hashIdentityKey,
+  normalizeIdentityKey,
+} from "./identity-store";
 import { InterfacePrincipalStore } from "./interface-principal-store";
 import {
   AuthInvitationService,
@@ -59,9 +67,15 @@ import type { JwksResponse } from "./types";
 import { AuthUserManagementService } from "./user-management-service";
 import { AuthUserStore } from "./user-store";
 import { WebAuthnEndpoints } from "./webauthn-endpoints";
-import { BrainSignIn, type BrainSignInNetwork } from "./brain-sign-in";
+import {
+  BrainSignIn,
+  type BrainSignInNetwork,
+  type LinkedBrainAccount,
+  type MatrixIgnoredReason,
+} from "./brain-sign-in";
 import { isSecureRequest } from "./issuer";
 import { SignInApprovalStore } from "./sign-in-approval-store";
+import { isLinkedThrough, LinkedBrains } from "./linked-brains";
 
 export interface AuthRuntimeOptions {
   storageDir: string;
@@ -100,6 +114,7 @@ export interface AuthRuntimeOptions {
   brainSignInNetwork?: BrainSignInNetwork;
   accountSettingsSealer?: Sealer;
   onAccountDeleted?: (actorId: string) => void;
+  onIdentityLinked?: (linked: AuthIdentityLinkedPayload) => void;
   logger?: Logger;
 }
 
@@ -143,10 +158,13 @@ export class AuthRuntime {
     ((profileEntityId: string) => Promise<string | undefined>) | undefined;
   private readonly accountSettingsSealer: Sealer | undefined;
   private readonly onAccountDeleted: ((actorId: string) => void) | undefined;
+  private readonly onIdentityLinked:
+    ((linked: AuthIdentityLinkedPayload) => void) | undefined;
   private readonly logger: Logger | undefined;
   private accountSettingsStore: AuthAccountSettingsStore | undefined;
   private userStore: AuthUserStore | undefined;
   private identityStore: AuthIdentityStore | undefined;
+  private linkedBrains: LinkedBrains | undefined;
   private identityReconciliationService:
     IdentityReconciliationService | undefined;
   private passkeySetupCoordinator: PasskeySetupCoordinator | undefined;
@@ -189,6 +207,7 @@ export class AuthRuntime {
     this.resolveProfileDisplayName = options.resolveProfileDisplayName;
     this.accountSettingsSealer = options.accountSettingsSealer;
     this.onAccountDeleted = options.onAccountDeleted;
+    this.onIdentityLinked = options.onIdentityLinked;
     this.logger = options.logger;
     this.runtimeDatabase = new AuthRuntimeDatabase({
       storageDir: options.storageDir,
@@ -218,6 +237,8 @@ export class AuthRuntime {
         : {}),
       setupStateStore,
       passkeyService: this.passkeyService,
+      hasOtherSignIn: async (): Promise<boolean> =>
+        (await this.linkedBrains?.exist()) ?? false,
       setupTokenTtlSeconds: this.setupTokenTtlSeconds,
       resolveSessionUserId: async (request): Promise<string | undefined> =>
         (await this.resolveActiveSession(request))?.user.id,
@@ -263,12 +284,26 @@ export class AuthRuntime {
         if (access.state === "resolved") return { userId: access.user.id };
         return { refused: access.state === "denied" ? "inactive" : "unlinked" };
       },
-      createSession: async (userId, request): Promise<{ cookie: string }> => {
-        const session = await this.sessionStore.createSession(userId, {
-          browserRequest: request,
-          secure: isSecureRequest(request),
-          userAgent: request.headers.get("user-agent"),
-        });
+      linkMatrixAccount: (userId, account, matrixUserId): Promise<void> =>
+        this.linkMatrixAccount(userId, account, matrixUserId),
+      recordMatrixIgnored: async (reason, userId, issuer): Promise<void> => {
+        await this.recordMatrixIgnored(reason, userId, issuer);
+      },
+      createSession: async (
+        userId,
+        account,
+        request,
+      ): Promise<{ cookie: string } | undefined> => {
+        const session = await this.sessionStore.createSessionWhile(
+          userId,
+          isLinkedThrough(this.runtimeDatabase.db, { userId, ...account }),
+          {
+            browserRequest: request,
+            secure: isSecureRequest(request),
+            userAgent: request.headers.get("user-agent"),
+          },
+        );
+        if (!session) return undefined;
         await this.getAuditStore().append({
           actorUserId: userId,
           action: "auth.brain_sign_in.signed_in",
@@ -296,9 +331,13 @@ export class AuthRuntime {
       getJwks: (): Promise<JwksResponse> => this.getJwks(),
       resolveProfile: async (subject): Promise<OpenIdProfile | undefined> => {
         const user = await this.getUserStore().ensureUsername(subject);
-        return user?.status === "active" && user.username
-          ? { name: user.displayName, preferredUsername: user.username }
-          : undefined;
+        if (user?.status !== "active" || !user.username) return undefined;
+        const matrixUserId = await this.ownMatrixAccount(user.id);
+        return {
+          name: user.displayName,
+          preferredUsername: user.username,
+          ...(matrixUserId ? { matrixUserId } : {}),
+        };
       },
       onCodeRedeemed: (input): Promise<void> =>
         this.recordSignInIdentity(input),
@@ -434,6 +473,13 @@ export class AuthRuntime {
       identities: identityStore,
       users: this.userStore,
     });
+    this.linkedBrains = new LinkedBrains({
+      db: this.runtimeDatabase.db,
+      sessions: this.sessionStore,
+      refreshTokens: this.refreshTokenStore,
+      appPasswords: this.appPasswordStore,
+      authCodes: this.authCodeStore,
+    });
     const targetedSetupService = new TargetedSetupService(
       this.runtimeDatabase.db,
       identityStore,
@@ -529,6 +575,7 @@ export class AuthRuntime {
       passkeys: this.passkeyService,
       audit: this.auditStore,
       signInApprovals: this.signInApprovals,
+      linkedBrains: this.linkedBrains,
       ...(this.isChannelTypeRegistered
         ? { isChannelTypeRegistered: this.isChannelTypeRegistered }
         : {}),
@@ -545,6 +592,7 @@ export class AuthRuntime {
       invitations: this.getInvitationService(),
       audit: this.auditStore,
       management: this.getUserManagementService(),
+      linkedBrains: this.linkedBrains,
       ...(this.getChannelDescriptor
         ? { getChannelDescriptor: this.getChannelDescriptor }
         : {}),
@@ -596,6 +644,108 @@ export class AuthRuntime {
       this.logger?.warn("Could not record the identity a sign-in proved", {
         error,
         clientId: input.clientId,
+      });
+    }
+  }
+
+  /**
+   * The person's account on this brain's own homeserver: one a sign-in through
+   * the homeserver's client proved, never one made up from their username.
+   */
+  private async ownMatrixAccount(userId: string): Promise<string | undefined> {
+    if (!this.identityStore || !this.isChannelTypeRegistered?.("matrix")) {
+      return undefined;
+    }
+    for (const identity of await this.identityStore.listIdentities(userId)) {
+      const { label } = identity;
+      if (
+        identity.type !== "matrix" ||
+        identity.revokedAt !== null ||
+        !label ||
+        // The label is what it reads as; the key is what was proved.
+        hashIdentityKey(
+          normalizeIdentityKey({ type: "matrix", subject: label }),
+        ) !== identity.identityKeyHash
+      ) {
+        continue;
+      }
+      for (const item of identity.evidence) {
+        if (
+          item.sourceKind !== "provider" ||
+          item.sourceId === null ||
+          item.assurance !== "verified"
+        ) {
+          continue;
+        }
+        const claim = await this.clientStore.getIdentityClaim(item.sourceId);
+        if (claim?.type === "matrix" && label.endsWith(claim.subjectSuffix)) {
+          return label;
+        }
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Links the Matrix account a linked brain speaks for. A side effect of a
+   * sign-in that already succeeded: nothing here may undo it.
+   */
+  private async linkMatrixAccount(
+    userId: string,
+    account: LinkedBrainAccount,
+    matrixUserId: string,
+  ): Promise<void> {
+    if (!this.linkedBrains || !this.isChannelTypeRegistered?.("matrix")) return;
+    try {
+      const outcome = await this.linkedBrains.attachMatrixAccount({
+        userId,
+        issuer: account.issuer,
+        subject: account.subject,
+        matrixUserId,
+      });
+      if (outcome.status === "taken") {
+        await this.recordMatrixIgnored("taken", userId, account.issuer);
+      }
+      if (outcome.status !== "attached") return;
+      await this.getAuditStore().append({
+        actorUserId: userId,
+        action: "auth.brain_sign_in.matrix_linked",
+        targetType: "identity",
+        targetId: outcome.identityId,
+        metadata: { issuer: account.issuer },
+      });
+      this.onIdentityLinked?.({
+        userId,
+        identityId: outcome.identityId,
+        type: "matrix",
+      });
+    } catch (error) {
+      this.logger?.warn("Could not link the Matrix account of a linked brain", {
+        error,
+        userId,
+      });
+    }
+  }
+
+  /** Part of the same side effect: failing to audit fails no sign-in. */
+  private async recordMatrixIgnored(
+    reason: MatrixIgnoredReason | "taken",
+    userId: string,
+    issuer: string,
+  ): Promise<void> {
+    try {
+      await this.getAuditStore().append({
+        actorUserId: userId,
+        action: "auth.brain_sign_in.matrix_ignored",
+        targetType: "user",
+        targetId: userId,
+        metadata: { reason, issuer },
+      });
+    } catch (error) {
+      this.logger?.warn("Could not audit an ignored Matrix account", {
+        error,
+        userId,
+        reason,
       });
     }
   }
@@ -676,7 +826,7 @@ export class AuthRuntime {
   hasPasskeyCredentials(): Promise<boolean> {
     return this.startLifecycle(async () => {
       await this.ensureStartedInternal();
-      return this.passkeyService.hasCredentials();
+      return this.setupFlow.isSetUp();
     });
   }
 
@@ -723,10 +873,7 @@ export class AuthRuntime {
     await this.loadSigningKeys();
     this.logger?.debug("Auth service signing keys loaded");
 
-    if (
-      this.issuesSetupLinks &&
-      !(await this.passkeyService.hasCredentials())
-    ) {
+    if (this.issuesSetupLinks && !(await this.setupFlow.isSetUp())) {
       await this.setupFlow.ensureSetupToken();
       const setupUrl = this.getSetupUrl();
       if (setupUrl) {
@@ -758,6 +905,7 @@ export class AuthRuntime {
     this.invitationDeliverySupervisor = undefined;
     this.accountSettingsStore = undefined;
     this.userStore = undefined;
+    this.linkedBrains = undefined;
     this.identityReconciliationService = undefined;
     this.passkeySetupCoordinator = undefined;
     this.userManagementService = undefined;

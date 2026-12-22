@@ -288,11 +288,17 @@ export function createPlaybooksPackage(
       tools: (context) => {
         const runtime = serviceRuntime(context);
         const playbooks = context.state.operations(runtime, context.entities);
+        const reviewNames = reviews
+          .filter(({ plugin }) => runtime.hasPlugin(plugin))
+          .map(({ id }) => `${id.replaceAll("-", " ")} → playbookId=${id}`);
+        const reviewStarts = reviewNames.length
+          ? `Only start a review when asked to run it now, even without the word “playbook”. Do NOT start for lookups, counts, or questions about a review (including how to start one). To run a review, call action=start first: ${reviewNames.join("; ")}. Then follow its instructions using live records. `
+          : "";
         return [
           firstPartyTool(
             {
               name: "playbook_manage",
-              description: PLAYBOOK_MANAGE_DESCRIPTION,
+              description: reviewStarts + PLAYBOOK_MANAGE_DESCRIPTION,
               input: z.object(manageInputSchema),
               output: playbookStatusResponseSchema,
               permission: "admin",

@@ -1,5 +1,29 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- [#1822](https://github.com/rizom-ai/brains/pull/1822) [`d92087b`](https://github.com/rizom-ai/brains/commit/d92087b3ce33c3950c465abdb21563f9589d0f2a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Chat conversations visible when a stored title exceeds the 48-character display limit. Shorten long labels without modifying the original conversations.
+
+- [#1829](https://github.com/rizom-ai/brains/pull/1829) [`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Link Dashboard topics to public readings, show what approved Brains have in common with attributed excerpts, and carry editable questions into Ask without sending them.
+
+- [#1836](https://github.com/rizom-ai/brains/pull/1836) [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can post to an organization's LinkedIn page through Studio's **Connect LinkedIn**. Set `plugins.linkedin-publishing.organizationId` and use a LinkedIn app with the Community Management API; the person connecting must be an admin of the page. Fleet users keep the app's client secret as `linkedinPublishingClientSecret` in their encrypted secrets.
+
+  LinkedIn posts with a document or a video keep parentheses, asterisks and other characters LinkedIn reads as markup; hashtags still link.
+
+- [#1827](https://github.com/rizom-ai/brains/pull/1827) [`0f18ef4`](https://github.com/rizom-ai/brains/commit/0f18ef430801a0176b49964202b328a905349f03) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Matrix bot shows under the brain's own name instead of "_brain 💕", and follows when the brain is renamed. The homeserver no longer adds 💕 to the names of new accounts, and the brain removes it from names the homeserver assigned earlier, for people whose Matrix keys it holds. Names people chose themselves stay as they are.
+
+- [#1834](https://github.com/rizom-ai/brains/pull/1834) [`f4fab18`](https://github.com/rizom-ai/brains/commit/f4fab18efad07eb5c51caa489815036de1bc3fc2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask to start an inbox, opportunity or board review by name without needing to say “playbook” or supply an ID. The bundled Inbox guide now checks individual blocked cards before recommending a first move.
+
+- [#1832](https://github.com/rizom-ai/brains/pull/1832) [`e390b9f`](https://github.com/rizom-ai/brains/commit/e390b9f3fb506fdeab68e2216c83638b41e0eadb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init --recipe team` now puts a sample essay by a team member of the fictional company Quillfern (`Keep the Binder.md`) in `examples/`. It replaces a real published essay that earlier versions copied into every new team brain.
+
+## 0.2.0-alpha.1152
+
+### Patch Changes
+
+- [#1825](https://github.com/rizom-ai/brains/pull/1825) [`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep the public sources a visitor's answer used, including pages read directly, cited search results and replies from other Brains. Offer semantic matches separately as related reading, without crediting them on the network or saving them as FAQ sources.
+
 ## 0.2.0-alpha.1151
 
 ### Patch Changes
