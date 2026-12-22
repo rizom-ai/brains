@@ -15,6 +15,19 @@ import { promptInitOptions } from "../src/lib/init-prompts";
 import cliPackage from "../package.json" with { type: "json" };
 import { buildInstanceEnvSchema } from "../src/lib/env-schema";
 import { renderDockerfile } from "@brains/deploy-support";
+import { runCommand } from "@brains/build-tools";
+import { z } from "@brains/utils/zod";
+
+const packedTarballsSchema = z.tuple([
+  z.looseObject({ files: z.array(z.looseObject({ path: z.string() })) }),
+]);
+
+/** Every document the team recipe ships as an example; all are fictional. */
+const teamExampleFiles = [
+  "Keep the Binder.md",
+  "Quillfern Brand Book.md",
+  "Quillfern Business Brief.md",
+];
 
 const priorEnvExample = `# Required
 AI_API_KEY=
@@ -343,11 +356,7 @@ describe("brain init", () => {
         "deck/my-first-deck.md",
         "project/sample-project.md",
       ],
-      team: [
-        "Quillfern Brand Book.md",
-        "Quillfern Business Brief.md",
-        "The Future of Work is Play.md",
-      ],
+      team: teamExampleFiles,
     };
     for (const recipe of ["professional", "team"] as const) {
       const dir = join(testDir, recipe);
@@ -371,12 +380,20 @@ describe("brain init", () => {
     const files = readdirSync(recipesDir, { recursive: true })
       .map(String)
       .filter((path) => path.endsWith(".md"));
-    const teamExamples = files.filter((path) =>
-      path.startsWith(join("team", "examples")),
-    );
+    const teamExamplesDir = join(recipesDir, "team", "examples");
 
-    expect(teamExamples.length).toBeGreaterThan(0);
-    expect(teamExamples.filter((path) => /rizom/i.test(path))).toEqual([]);
+    // The exact set, so a real organization's file cannot return unnoticed.
+    expect(
+      readdirSync(teamExamplesDir, { recursive: true }).map(String).sort(),
+    ).toEqual(teamExampleFiles);
+    expect(
+      teamExampleFiles.filter(
+        (path) =>
+          !readFileSync(join(teamExamplesDir, path), "utf8").includes(
+            "Quillfern is a fictional company made up for this example",
+          ),
+      ),
+    ).toEqual([]);
     // Notion exports carry the author and edit history as body lines.
     const exportByline =
       /^(Created by|Last edited by|Last edited time|Created time):/m;
@@ -386,6 +403,27 @@ describe("brain init", () => {
       ),
     ).toEqual([]);
   });
+
+  it("packs exactly the fictional team examples", async () => {
+    // --ignore-scripts: prepack would rewrite the manifest for a dry run.
+    const [tarball] = packedTarballsSchema.parse(
+      JSON.parse(
+        await runCommand(
+          ["npm", "pack", "--dry-run", "--json", "--ignore-scripts"],
+          join(import.meta.dir, ".."),
+        ),
+      ),
+    );
+    const prefix = "templates/recipes/team/examples/";
+
+    expect(
+      tarball.files
+        .map(({ path }) => path)
+        .filter((path) => path.startsWith(prefix))
+        .map((path) => path.slice(prefix.length))
+        .sort(),
+    ).toEqual(teamExampleFiles);
+  }, 60_000);
 
   describe("base scaffold (default personal recipe)", () => {
     it("should create brain.yaml", () => {
