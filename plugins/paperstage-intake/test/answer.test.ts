@@ -190,12 +190,30 @@ describe("answering on stage", () => {
     expect((await none.handle(ask(question))).status).toBe(429);
   });
 
+  it("answers the brain's own page behind the TLS-terminating proxy, which forwards https as http", async () => {
+    const answers = new PaperstageAnswers(deps().deps);
+    const proxied = new Request("http://brain.test/paperstage/answer", {
+      method: "POST",
+      body: JSON.stringify(question),
+      headers: {
+        origin,
+        host: "brain.test",
+        "x-forwarded-proto": "https",
+        "content-type": "application/json",
+      },
+    });
+    expect((await answers.handle(proxied)).status).toBe(200);
+  });
+
   it("refuses another origin, a malformed question and an unknown paperstage", async () => {
     const answers = new PaperstageAnswers(deps().deps);
     expect(
       (await answers.handle(ask(question, { origin: "https://evil.test" })))
         .status,
     ).toBe(403);
+    const noOrigin = ask(question);
+    noOrigin.headers.delete("origin");
+    expect((await answers.handle(noOrigin)).status).toBe(403);
     expect(
       (await answers.handle(ask({ ...question, question: "?" }))).status,
     ).toBe(400);
