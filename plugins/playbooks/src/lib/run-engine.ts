@@ -284,9 +284,8 @@ export class RunEngine {
 
   /**
    * A saved assistant reply proves a step only when the step declares
-   * `Proven by: reply`, the host recorded the reply's turn, and that turn
-   * began after the run entered the step. The reply of the turn that moved
-   * the run into a step never counts toward it.
+   * `Proven by: reply` and the turn began in that step or started this run
+   * on its first step. A turn cannot prove a later step it moved into.
    */
   public async recordAssistantReplyEvidence(
     sender: string,
@@ -304,10 +303,22 @@ export class RunEngine {
 
     const run = await this.deps.store.findActiveByConversation(conversationId);
     if (run?.status !== "active") return { recorded: false };
-    if (!run.stateEnteredAt || run.stateEnteredAt > turn.startedAt)
-      return { recorded: false };
+    if (!run.stateEnteredAt) return { recorded: false };
     const playbook = await this.deps.getPlaybook(run.playbookId);
     if (run.playbookVersion !== playbook?.version) return { recorded: false };
+    if (run.stateEnteredAt > turn.startedAt) {
+      const startedHere =
+        run.currentState === playbook.body.initialState &&
+        run.stateEnteredAt === run.startedAt &&
+        run.completedStates.length === 0 &&
+        turn.toolCalls?.some(
+          (call) =>
+            call.toolName === "playbook_manage" &&
+            call.ok &&
+            call.startedRunId === run.id,
+        );
+      if (!startedHere) return { recorded: false };
+    }
     const state = getState(playbook.body, run.currentState);
     if (!state?.provenBy?.includes("reply")) return { recorded: false };
 

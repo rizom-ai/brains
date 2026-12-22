@@ -55,6 +55,7 @@ export {
   moveActionItem,
   reviseActionItem,
   trackInboxItem,
+  updateActionItemPlan,
   type ActionItemMoveDeps,
   type ActionItemMoveRequest,
   type ActionItemMoveResult,

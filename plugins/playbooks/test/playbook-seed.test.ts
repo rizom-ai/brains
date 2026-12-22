@@ -1,12 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { SYSTEM_CHANNELS } from "@brains/plugins";
-import { playbookSeedContract } from "@brains/contracts";
+import { agentContextContract, playbookSeedContract } from "@brains/contracts";
 import {
   createPluginHarness,
   createServicePluginContext,
   createTempDataDir,
 } from "@brains/plugins/test";
 import { createPlaybookContent, parsePlaybookBody } from "../src";
+import { playbookRunSchema } from "../src/run-store";
 import { createPlaybooksPlugins } from "./playbooks-plugins";
 
 /**
@@ -43,12 +44,12 @@ const bundled = createPlaybookContent(
 );
 
 async function installPlaybook(
-  capability?: string,
+  ...capabilities: string[]
 ): Promise<ReturnType<typeof createPluginHarness>> {
   const harness = createPluginHarness({
     dataDir: await createTempDataDir("brains-playbook-seed-"),
   });
-  if (capability) {
+  for (const capability of capabilities) {
     harness.getMockShell().registerPlugin({
       id: capability,
       type: "service",
@@ -63,7 +64,14 @@ async function installPlaybook(
     });
   }
   // The playbooks package stewards the type: both its plugins install.
-  for (const plugin of createPlaybooksPlugins()) {
+  for (const plugin of createPlaybooksPlugins(
+    {},
+    {
+      goalCheck: {
+        evaluate: async () => ({ met: true, reason: "Review delivered" }),
+      },
+    },
+  )) {
     await harness.installPlugin(plugin);
   }
   return harness;
@@ -77,6 +85,121 @@ describe("operational reviews", () => {
   ] as const;
 
   for (const [pluginId, playbookId] of reviews) {
+    it(`reuses a completed ${playbookId} until a fresh review names that completion`, async () => {
+      const [otherPlugin, otherReview] =
+        pluginId === "action-board" ? reviews[0] : reviews[2];
+      const harness = await installPlaybook(pluginId, otherPlugin);
+      await harness.sendMessage(
+        SYSTEM_CHANNELS.startupContentSettled,
+        {},
+        "shell",
+        true,
+      );
+      const store = harness
+        .getMockShell()
+        .getRuntimeState()
+        .scoped({ namespace: "playbooks.runs", schema: playbookRunSchema });
+      const conversationId = "review";
+      const start = (
+        repeatAfter?: string,
+        conversation = conversationId,
+        guide = playbookId,
+      ): ReturnType<typeof harness.executeTool> =>
+        harness.executeTool(
+          "playbook_manage",
+          {
+            action: "start",
+            playbookId: guide,
+            ...(repeatAfter ? { repeatAfter } : {}),
+          },
+          { conversationId: conversation },
+        );
+      const finish = async (messageId: string): Promise<void> => {
+        const timestamp = new Date(Date.now() + 1000).toISOString();
+        await harness.sendMessage(
+          "conversation:messageAdded",
+          {
+            conversationId,
+            messageId,
+            role: "assistant",
+            content: "Resolve the dependency first.",
+            timestamp,
+            metadata: {
+              assistantTurn: { startedAt: timestamp, retrieved: [] },
+            },
+          },
+          "conversation-service",
+          true,
+        );
+      };
+      await start();
+      await finish("first");
+      const before = await store.list();
+      const id = before[0]?.value.id;
+      if (!id || before[0]?.value.status !== "completed")
+        throw new Error("Missing completed review");
+      const context = async (
+        userPermissionLevel: string,
+        conversation = conversationId,
+        phase?: "confirmation",
+      ): Promise<string[]> => {
+        const response = agentContextContract.response.parse(
+          await harness.sendMessage(agentContextContract.name, {
+            conversationId: conversation,
+            message: "What if we changed it?",
+            interfaceType: "web-chat",
+            userPermissionLevel,
+            phase,
+          }),
+        );
+        return response.items.map((item) => item.content);
+      };
+      const handoff = await context("admin");
+      expect(handoff[0]).toContain(playbookId);
+      expect(handoff[0]).not.toContain("Resolve the dependency");
+      expect(await context("trusted")).toEqual([]);
+      expect(await context("admin", "unrelated")).toEqual([]);
+      expect(await context("admin", conversationId, "confirmation")).toEqual(
+        [],
+      );
+      const reused = await start();
+      expect(reused).not.toHaveProperty("data.currentState");
+      expect(reused).not.toHaveProperty("data.activeRun");
+      expect(reused).not.toHaveProperty("data.completedReview.evidence");
+      expect(reused).toMatchObject({
+        success: true,
+        data: {
+          completedReview: { id, playbookId, status: "completed" },
+          guidance: expect.stringContaining("repeatAfter"),
+        },
+      });
+      expect(await start(id, "unrelated")).toMatchObject({ success: false });
+      expect(await start("wrong")).toMatchObject({ success: false });
+      expect(await start(id, conversationId, otherReview)).toMatchObject({
+        success: false,
+      });
+      expect(await store.list()).toEqual(before);
+      await Promise.all([start(id), start(id)]);
+      const runs = await store.list();
+      expect(runs).toHaveLength(2);
+      expect(runs.find((row) => row.value.id !== id)?.value.status).toBe(
+        "active",
+      );
+      await finish("second");
+      expect(await start(id)).toMatchObject({ success: false });
+      expect(await store.list()).toHaveLength(2);
+      expect(await start(undefined, conversationId, otherReview)).toMatchObject(
+        {
+          success: true,
+          data: { activeRun: { playbookId: otherReview, status: "active" } },
+        },
+      );
+      expect(await start(undefined, "unrelated")).toMatchObject({
+        success: true,
+        data: { activeRun: { status: "active" } },
+      });
+    });
+
     it(`seeds only ${playbookId} when only ${pluginId} is installed`, async () => {
       const harness = await installPlaybook(pluginId);
       const manage = harness

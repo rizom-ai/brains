@@ -83,6 +83,59 @@ async function startRun(
 }
 
 describe("short guides", () => {
+  it("judges a first-turn review only for the run that turn actually started", async () => {
+    const playbook = parsePlaybookBody(`# Review
+
+Identify the most important work.
+
+## Decide
+
+Choose a priority.
+
+Done when:
+- The reply recommends a priority.
+
+## Finish
+
+The review is ready.`);
+    const { engine, store, goalCheckCalls } = createEngine({
+      playbook,
+      goalCheckResult: { met: true, reason: "Prioritized" },
+    });
+    const run = await engine.createStartedRun({
+      playbookId: "test-playbook",
+      playbookVersion: "hash-1",
+      body: playbook,
+      conversationId: "review",
+    });
+    for (const [startedRunId, ok] of [
+      ["another-run", true],
+      [run.id, false],
+      [run.id, true],
+    ] as const) {
+      const result = await engine.recordAssistantReplyEvidence(
+        "conversation-service",
+        {
+          conversationId: "review",
+          role: "assistant",
+          messageId: "answer",
+          content: "Resolve access first.",
+          timestamp: new Date().toISOString(),
+          metadata: {
+            assistantTurn: {
+              startedAt: "2020-01-01T00:00:00.000Z",
+              retrieved: [],
+              toolCalls: [{ toolName: "playbook_manage", ok, startedRunId }],
+            },
+          },
+        },
+      );
+      expect(result.recorded).toBe(ok && startedRunId === run.id);
+    }
+    expect(goalCheckCalls).toHaveLength(1);
+    expect((await store.findById(run.id))?.status).toBe("completed");
+  });
+
   const guide = parsePlaybookBody(`# First idea
 
 Make one thought useful.
@@ -144,6 +197,25 @@ Your original is saved.`);
       const waiting = await store.findById(run.id);
       if (!waiting) throw new Error("Missing run");
       expect(waiting.currentState).toBe("transform");
+      // A start is not permission to count the same answer on a later step.
+      expect(
+        await engine.recordAssistantReplyEvidence("conversation-service", {
+          conversationId,
+          role: "assistant",
+          messageId: "start",
+          content: "Here is the outline.",
+          timestamp: new Date().toISOString(),
+          metadata: {
+            assistantTurn: {
+              startedAt: "2020-01-01T00:00:00.000Z",
+              retrieved: [],
+              toolCalls: [
+                { toolName: "playbook_manage", ok: true, startedRunId: run.id },
+              ],
+            },
+          },
+        }),
+      ).toEqual({ recorded: false });
       expect((await engine.transitionRun(waiting, guide, "NEXT")).success).toBe(
         false,
       );
