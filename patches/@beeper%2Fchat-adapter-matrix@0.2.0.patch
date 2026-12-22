@@ -1,8 +1,8 @@
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 0ac94bc51269da01b9237cb342909673b8222b1b..dc3b694f4a20da1f90c2b5c2c1da3a0970e8d97b 100644
+index 0ac94bc51269da01b9237cb342909673b8222b1b..170511a63dbb21b118ccdf66f6be340d497c058a 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
-@@ -62,12 +62,23 @@ interface MatrixAdapterConfig {
+@@ -62,12 +62,37 @@ interface MatrixAdapterConfig {
      matrixSDKLogLevel?: "trace" | "debug" | "info" | "warn" | "error";
      persistence?: MatrixPersistenceConfig;
      recoveryKey?: string;
@@ -11,6 +11,20 @@ index 0ac94bc51269da01b9237cb342909673b8222b1b..dc3b694f4a20da1f90c2b5c2c1da3a09
 +        deviceID: string;
 +        recoveryKey: string;
 +    } | undefined;
++    /** Reads the files people send, and encrypts those sent to encrypted rooms. */
++    media?: {
++        download: (source: {
++            url: string;
++            file?: unknown;
++        }, session: {
++            baseUrl: string;
++            accessToken: string | undefined;
++        }) => Promise<Buffer>;
++        encrypt: (data: Uint8Array) => Promise<{
++            data: Uint8Array<ArrayBuffer>;
++            file: object;
++        }>;
++    };
      roomAllowlist?: string[];
      sync?: IStartClientOpts;
      userName?: string;
@@ -26,7 +40,7 @@ index 0ac94bc51269da01b9237cb342909673b8222b1b..dc3b694f4a20da1f90c2b5c2c1da3a09
  }
  interface MatrixThreadID {
      roomID: string;
-@@ -102,6 +113,8 @@ interface MatrixAuthBootstrapClient {
+@@ -102,6 +127,8 @@ interface MatrixAuthBootstrapClient {
  
  declare class MatrixAdapter implements Adapter<MatrixThreadID, MatrixEvent> {
      readonly name = "matrix";
@@ -35,7 +49,7 @@ index 0ac94bc51269da01b9237cb342909673b8222b1b..dc3b694f4a20da1f90c2b5c2c1da3a09
      readonly userName: string;
      private readonly baseURL;
      private readonly auth;
-@@ -148,7 +161,7 @@
+@@ -148,7 +175,7 @@ declare class MatrixAdapter implements Adapter<MatrixThreadID, MatrixEvent> {
      postChannelMessage(channelId: string, message: AdapterPostableMessage): Promise<RawMessage<MatrixEvent>>;
      editMessage(threadId: string, messageId: string, message: AdapterPostableMessage): Promise<RawMessage<MatrixEvent>>;
      deleteMessage(threadId: string, messageId: string): Promise<void>;
@@ -45,7 +59,7 @@ index 0ac94bc51269da01b9237cb342909673b8222b1b..dc3b694f4a20da1f90c2b5c2c1da3a09
      startTyping(threadId: string): Promise<void>;
      openDM(userId: string): Promise<string>;
 diff --git a/dist/index.js b/dist/index.js
-index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a726c8f63e 100644
+index 3360d7352fec0df580a474088205519227cc8be0..d45b6c890325e76c510ec8223c2a509abf5e05c4 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -466,6 +466,7 @@ var MatrixAdapter = class {
@@ -64,15 +78,16 @@ index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a7
      this.inviteAutoJoinInviterAllowlist = inviteAutoJoinInviterAllowlist.length > 0 ? new Set(inviteAutoJoinInviterAllowlist) : void 0;
      this.syncOptions = config.sync ?? FAST_SYNC_DEFAULTS;
      this.createClientFn = config.createClient;
-@@ -491,6 +493,7 @@ var MatrixAdapter = class {
+@@ -491,6 +493,8 @@ var MatrixAdapter = class {
      };
      this.persistenceConfig = normalizePersistenceConfig(config.persistence);
      this.recoveryKey = normalizeOptionalString(config.recoveryKey);
 +    this.encryptionHook = typeof config.encryption === "function" ? config.encryption : void 0;
++    this.media = config.media;
      this.matrixSDKLogLevel = config.matrixSDKLogLevel;
      this.loggerProvided = Boolean(config.logger);
      this.logger = config.logger ?? new ConsoleLogger("info").child("matrix");
-@@ -505,6 +508,7 @@ var MatrixAdapter = class {
+@@ -505,6 +509,7 @@ var MatrixAdapter = class {
      }
      this.stateAdapter = chat.getState();
      this.configureMatrixSDKLogging();
@@ -80,7 +95,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a7
      let resolvedAuth = null;
      if (this.createClientFn) {
        await this.resolveDeviceID();
-@@ -591,6 +595,13 @@ var MatrixAdapter = class {
+@@ -591,6 +596,13 @@ var MatrixAdapter = class {
      const { roomID } = this.decodeThreadId(threadId);
      return this.encodeThreadId({ roomID });
    }
@@ -94,7 +109,16 @@ index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a7
    renderFormatted(content) {
      return stringifyMarkdown(content);
    }
-@@ -682,6 +693,7 @@ var MatrixAdapter = class {
+@@ -599,7 +611,7 @@ var MatrixAdapter = class {
+   }
+   async postMessage(threadId, message) {
+     const { roomID, rootEventID } = this.decodeThreadId(threadId);
+-    const contents = await this.toRoomMessageContents(message);
++    const contents = await this.toRoomMessageContents(message, roomID);
+     const [firstContent, ...extraContents] = contents;
+     if (!firstContent) {
+       throw new Error("Cannot post an empty Matrix message.");
+@@ -682,6 +694,7 @@ var MatrixAdapter = class {
      );
      const key = this.myReactionKey(threadId, messageId, rawEmoji);
      this.myReactionByKey.set(key, response.event_id);
@@ -102,7 +126,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a7
    }
    async removeReaction(threadId, messageId, emoji) {
      const rawEmoji = this.rawEmoji(emoji);
-@@ -1220,7 +1232,9 @@ var MatrixAdapter = class {
+@@ -1220,7 +1233,9 @@ var MatrixAdapter = class {
        return resolved2;
      }
      const restored = await this.loadPersistedSession();
@@ -113,7 +137,64 @@ index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a7
        try {
          const whoami = await this.lookupWhoAmIFromAccessToken(restored.accessToken);
          const deviceID2 = await this.resolveDeviceID(
-@@ -1728,7 +1742,12 @@ var MatrixAdapter = class {
+@@ -1439,7 +1454,38 @@ var MatrixAdapter = class {
+     void this.maybePersistSecretsBundle();
+     return response;
+   }
+-  async toRoomMessageContents(message) {
++  // Whether what goes to a room must be encrypted, files included.
++  async encryptsRoom(roomID) {
++    const client = this.requireClient();
++    if (await client.getCrypto()?.isEncryptionEnabledInRoom(roomID)) {
++      return true;
++    }
++    const room = client.getRoom(roomID);
++    if (!room) {
++      throw new Error("Whether this Matrix room is encrypted is not known yet");
++    }
++    return room.hasEncryptionStateEvent();
++  }
++  // An encrypted room gets the file encrypted, uploaded without its name or
++  // type; the message, encrypted itself, carries those and the key.
++  async uploadEncrypted(upload) {
++    if (!this.media) {
++      throw new Error("Files cannot be encrypted for this Matrix room");
++    }
++    const sealed = await this.media.encrypt(new Uint8Array(await upload.data.arrayBuffer()));
++    const uploaded = await this.requireClient().uploadContent(new Blob([sealed.data]), {
++      type: "application/octet-stream",
++      includeFilename: false
++    });
++    return {
++      body: upload.fileName,
++      filename: upload.fileName,
++      msgtype: upload.msgtype,
++      file: { ...sealed.file, url: uploaded.content_uri },
++      info: upload.info
++    };
++  }
++  async toRoomMessageContents(message, roomID) {
+     const textContent = this.toRoomMessageContent(message);
+     const attachments = this.extractAttachmentsFromMessage(message);
+     const uploads = await this.collectUploads(message, attachments);
+@@ -1449,8 +1495,16 @@ var MatrixAdapter = class {
+     if ((normalizeOptionalString(textBody.body) ?? "").length > 0) {
+       contents.push(textBody);
+     }
++    const encrypted = uploads.length > 0 && await this.encryptsRoom(roomID);
+     const uploadedContents = await Promise.all(
+       uploads.map(async (upload) => {
++        if (encrypted) {
++          return this.withLoggedMatrixOperation(
++            "Matrix upload content failed",
++            { msgtype: upload.msgtype },
++            () => this.uploadEncrypted(upload)
++          );
++        }
+         const uploadResponse = await this.withLoggedMatrixOperation(
+           "Matrix upload content failed",
+           {
+@@ -1728,7 +1782,12 @@ var MatrixAdapter = class {
        return;
      }
      const inviter = event.getSender();
@@ -127,7 +208,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a7
        this.logger.info("Declined Matrix invite due to invite auto-join policy", {
          roomId: roomID,
          inviter
-@@ -1737,6 +1756,14 @@ var MatrixAdapter = class {
+@@ -1737,6 +1796,14 @@ var MatrixAdapter = class {
      }
      try {
        await this.joinRoomWithRetry(roomID);
@@ -142,7 +223,81 @@ index 3360d7352fec0df580a474088205519227cc8be0..8dbd70efddb5389e5af100e77b1462a7
        this.logger.info("Accepted Matrix invite", {
          roomId: roomID,
          inviter
-@@ -2679,10 +2706,41 @@ ${suffix}` : suffix;
+@@ -1935,7 +2002,22 @@ var MatrixAdapter = class {
+     }
+     return room.getMember(userId) ?? void 0;
+   }
++  // A file message: its body is a caption only next to a filename of its own.
++  isFileMessage(content) {
++    return [MsgType.File, MsgType.Image, MsgType.Video, MsgType.Audio].includes(content.msgtype);
++  }
++  isFileWithoutCaption(content) {
++    return this.isFileMessage(content) && (typeof content.filename !== "string" || content.filename === content.body);
++  }
+   parseMatrixContent(content) {
++    if (this.isFileWithoutCaption(content)) {
++      return {
++        text: "",
++        markdown: "",
++        mentionedUserIDs: this.extractMentionedUserIDs(content),
++        mentionsRoom: this.extractRoomMention(content)
++      };
++    }
+     const mentionedUserIDs = this.extractMentionedUserIDs(content);
+     const mentionsRoom = this.extractRoomMention(content);
+     const formattedBody = normalizeOptionalString(content.formatted_body);
+@@ -2128,21 +2210,26 @@ ${codeContent}
+     return root.toString();
+   }
+   extractAttachments(content) {
+-    const url = typeof content.url === "string" ? content.url : void 0;
+-    if (!url) {
++    const file = isRecord2(content.file) ? content.file : void 0;
++    const url = file ? file.url : content.url;
++    // The sender writes this. An address that is not Matrix media is not passed
++    // on: it is kept as a file only for the download hook to refuse.
++    const isMedia = typeof url === "string" && url.startsWith("mxc://");
++    if (!isMedia && !(this.media && this.isFileMessage(content))) {
+       return [];
+     }
+     const info = isRecord2(content.info) ? content.info : void 0;
+     const mimeType = typeof info?.mimetype === "string" ? info.mimetype : void 0;
++    const type = this.attachmentTypeForContent(content, mimeType);
+     const attachment = {
+-      type: this.attachmentTypeForContent(content, mimeType),
+-      url,
+-      name: normalizeOptionalString(content.body),
++      type,
++      ...isMedia ? { url } : {},
++      name: normalizeOptionalString(content.filename) ?? normalizeOptionalString(content.body) ?? this.defaultAttachmentName({ type }),
+       mimeType,
+       size: typeof info?.size === "number" ? info.size : void 0,
+       width: typeof info?.w === "number" ? info.w : void 0,
+       height: typeof info?.h === "number" ? info.h : void 0,
+-      fetchData: this.createAttachmentFetcher(url)
++      fetchData: this.createAttachmentFetcher(typeof url === "string" ? url : "", file)
+     };
+     return [attachment];
+   }
+@@ -2183,7 +2270,16 @@ ${codeContent}
+       }
+     }
+   }
+-  createAttachmentFetcher(url) {
++  createAttachmentFetcher(url, file) {
++    if (this.media) {
++      return () => {
++        const client = this.requireClient();
++        return this.media.download(file ? { url, file } : { url }, {
++          baseUrl: client.baseUrl,
++          accessToken: client.getAccessToken() ?? void 0
++        });
++      };
++    }
+     if (typeof fetch !== "function") {
+       return void 0;
+     }
+@@ -2679,10 +2775,41 @@ ${suffix}` : suffix;
      }
      return null;
    }

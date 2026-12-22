@@ -49,6 +49,10 @@ describe("Matrix in the chat interface", () => {
       userName: "brain",
       inviteAutoJoin: { accept: expect.any(Function) },
       encryption: expect.any(Function),
+      media: {
+        download: expect.any(Function),
+        encrypt: expect.any(Function),
+      },
       matrixSDKLogLevel: "warn",
     });
     expect(MockChatSdk.instances[0]?.config.adapters).toMatchObject({

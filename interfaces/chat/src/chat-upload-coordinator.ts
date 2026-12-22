@@ -41,6 +41,7 @@ export class ChatUploadCoordinator {
   clear(): void {
     this.continuity.discord.clear();
     this.continuity.slack.clear();
+    this.continuity.matrix.clear();
   }
 
   getCanonicalStore(): ScopedRuntimeUploadStore {
