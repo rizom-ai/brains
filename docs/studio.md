@@ -268,7 +268,11 @@ The dashboard is the brain's public card, at `/` on a brain without a site and a
 
 The overview introduces the Brain in its owner’s words. Visitors can open **Knowledge**, **Network** and **Skills** from the illustrated branches or the menu when those records are available. In **Knowledge**, **Follow a word** shows matching excerpts from different kinds of public records. **About & connect** includes contact routes and system status. Visitors can read published answers and edit example questions without starting a conversation. When `plugins.dashboard.ask` is on and Ask is served, opening **Ask** starts the embedded guest chat.
 
-In **Knowledge**, choose a topic to highlight its entries on the terrain map. **Network** shows nearby Brains and distinguishes pending review from approved connections. The list below the map also identifies sightings through peers. **Connect** lists ways to get in touch. **System** opens to show public health and runtime details.
+In **Knowledge**, choose a topic to highlight its entries on the terrain map. **On this map** links to public readings in that topic. **Further reading** shows other records that mention the topic by name.
+
+**Network** distinguishes approved connections from pending review and sightings through peers. A connected Brain’s profile can show a public skill alongside a reading from this Brain, with the word they have in common highlighted in both excerpts.
+
+When Ask is available, visitors can start with a reading or choose **Use in Ask** on a skill example. They can edit the draft, copy it or keep reading. **Open Ask** takes the question to chat for review, without sending it. If automatic transfer is unavailable, copy and paste the draft instead.
 
 ## Related docs
 

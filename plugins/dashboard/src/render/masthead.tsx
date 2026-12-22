@@ -156,7 +156,11 @@ function Features({ picks }: { picks: Picks }): JSX.Element | null {
       {skill && (
         <section>
           <h2>{example ? "Try asking" : "Featured skill"}</h2>
-          <a className="brain-quote" href={skill.href}>
+          <a
+            className="brain-quote"
+            data-try-example={example ? `${skill.href.slice(1)}:0` : undefined}
+            href={skill.href}
+          >
             {example ? `“${example}”` : skill.title}
           </a>
           {!example && skill.description && <p>{skill.description}</p>}

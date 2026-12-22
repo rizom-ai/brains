@@ -17,5 +17,5 @@ maturity:
     note: one workspace per brain
   - part: Matrix
     tag: Pilot
-checkedAt: 0.2.0-alpha.1150 # Attachment download review: a Discord or Slack attachment that arrives as a link is downloaded only from a public address; Matrix attachments are not read; the surface is unchanged. Page refresh review: plugin pages that declare a refresh now keep refreshing, on the Account too; what this capability offers is unchanged. Linked brain Matrix review: a person's Matrix account on a brain they linked is theirs here too, without the one-time link; that link stays for accounts elsewhere.
+checkedAt: 0.2.0-alpha.1150 # Attachment download review: a Discord or Slack attachment that arrives as a link is downloaded only from a public address; Matrix attachments are not read; the surface is unchanged. Page refresh review: plugin pages that declare a refresh now keep refreshing, on the Account too; what this capability offers is unchanged. Matrix names review: the bot shows the brain's name and accounts lose the added hearts; chatting is unchanged.
 ---

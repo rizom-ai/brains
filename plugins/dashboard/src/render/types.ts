@@ -76,6 +76,7 @@ export interface PublishedWork {
   title: string;
   type: string;
   url: string;
+  excerpt?: string | undefined;
   year?: number;
 }
 
@@ -85,6 +86,7 @@ export interface DashboardRenderInput {
   widgets: Record<string, RenderableWidgetData>;
   questions?: readonly PublishedQuestion[];
   works?: readonly PublishedWork[];
+  references?: readonly PublishedWork[];
   /** Client styles and scripts collected from first-party widget renderers. */
   widgetStyles?: string[];
   widgetScripts?: string[];
