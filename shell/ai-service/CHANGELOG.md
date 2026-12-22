@@ -1,5 +1,21 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1166
+
+### Patch Changes
+
+- [#1848](https://github.com/rizom-ai/brains/pull/1848) [`ba6dc40`](https://github.com/rizom-ai/brains/commit/ba6dc40ed12ba6148904046fa0246fdf219d40a5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Small edits to a note now match the text the brain reads, so adding a line at the end of a note or changing a field in its header works. An edit that fails names the text it did not find. The brain no longer says "Confirmation required" when there is nothing to approve: it requests the approval, or says that nothing is waiting.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1166
+  - @brains/document@0.2.0-alpha.1166
+  - @brains/utils@0.2.0-alpha.1166
+  - @brains/conversation-service@0.2.0-alpha.1166
+  - @brains/entity-service@0.2.0-alpha.1166
+  - @brains/identity-service@0.2.0-alpha.1166
+  - @brains/mcp-service@0.2.0-alpha.1166
+  - @brains/messaging-service@0.2.0-alpha.1166
+  - @brains/templates@0.2.0-alpha.1166
+
 ## 0.2.0-alpha.1165
 
 ### Patch Changes
