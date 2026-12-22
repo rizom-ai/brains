@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1163
+
+### Patch Changes
+
+- [#1846](https://github.com/rizom-ai/brains/pull/1846) [`73707b2`](https://github.com/rizom-ai/brains/commit/73707b2391673b8e778e191cea4f32d602857d03) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open a project workspace inside a collection. Start separate conversations with the saved collection as a permission-checked brief, choose member references for a draft, and return to pinned chats, bookmarked decisions, pending approvals and tracked jobs.
+- Updated dependencies [[`73707b2`](https://github.com/rizom-ai/brains/commit/73707b2391673b8e778e191cea4f32d602857d03)]:
+  - @brains/contracts@0.2.0-alpha.1163
+  - @brains/sdk@0.2.0-alpha.1163
+  - @brains/document@0.2.0-alpha.1163
+  - @brains/operator-view-react@0.2.0-alpha.1163
+  - @brains/app-ui-react@0.2.0-alpha.1163
+  - @brains/brand-rizom@0.2.0-alpha.1163
+  - @brains/console-theme@0.2.0-alpha.1163
+  - @brains/installable@0.2.0-alpha.1163
+  - @brains/utils@0.2.0-alpha.1163
+
 ## 0.2.0-alpha.1162
 
 ### Patch Changes
