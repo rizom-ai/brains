@@ -37,13 +37,13 @@ Save this as `playbook/from-thought-to-outline.md` in the brain's content direct
 
 ## Built-in reviews
 
-When playbooks are enabled, each of these capabilities adds an admin guide. Ask for the review by name, for example, “Start an inbox review. I have ten minutes. What needs my attention?” Asking how a review works or how many items are open doesn't request a run. You can also use the exact ID:
+When playbooks are enabled, each of these capabilities adds an admin guide. Ask for a review by name or describe the decision you need help with. Requests for a list, count, fact or explanation don't request a review. You can also use the exact ID:
 
-| Capability    | Start a review                       | Result                                                                    |
-| ------------- | ------------------------------------ | ------------------------------------------------------------------------- |
-| Unified Inbox | `Start playbook inbox-review.`       | What needs attention today, a first move and what can wait.               |
-| Opportunities | `Start playbook opportunity-review.` | A candidate worth discussing, the trade-off and a recommended next move.  |
-| Action Board  | `Start playbook board-review.`       | A priority for the week, the blocker, who can act and when to check back. |
+| Capability    | Ask in chat                                       | Explicit start                       |
+| ------------- | ------------------------------------------------- | ------------------------------------ |
+| Unified Inbox | I have ten minutes. What deserves my attention?   | `Start playbook inbox-review.`       |
+| Opportunities | Which opportunities are worth pursuing this week? | `Start playbook opportunity-review.` |
+| Action Board  | Are we going to deliver what we promised?         | `Start playbook board-review.`       |
 
 The reviews use live records. Give a constraint or correct the first suggestion to shape the plan. Finishing a review means the plan was delivered in chat, not that items were cleared, opportunities pursued or cards moved. Ask for those actions separately; normal permissions and approvals apply.
 

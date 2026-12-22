@@ -10,5 +10,5 @@ bundles: [automation]
 docs: [docs/feature-overview]
 maturity: Pilot
 note: Inbox, opportunity and board reviews are included with their respective capabilities. Onboarding is opt-in.
-checkedAt: 0.2.0-alpha.1152
+checkedAt: 0.2.0-alpha.1155
 ---
