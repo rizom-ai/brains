@@ -82,7 +82,22 @@ The rule above, in every shared place the brain is in now.
 
 _Everyone_ exists from the start, holds each active person and the brain, and follows the People page. In Chat a person reads and writes in it, replies, shares files, mentions the brain and sees what is new, alongside people in Element.
 
-First, a spike: twenty people's devices syncing full rooms on a fleet server (4 GB). Today each device syncs one event per room and keeps its crypto in memory. If that does not fit, devices sleep and wake on demand, and the plan changes here.
+**The devices move to the native crypto library.** Twenty people's devices in five encrypted rooms were measured on two cores, with the setup of today (matrix-js-sdk, crypto in memory) and with `@matrix-org/matrix-sdk-crypto-nodejs` and an encrypted store on disk per person:
+
+| Twenty people                          | Today                                            | Native, on disk |
+| -------------------------------------- | ------------------------------------------------ | --------------- |
+| Processor at a message every 2 s       | 67% of a core                                    | 3%              |
+| From sent to readable, median          | 1.1 s                                            | 27 ms           |
+| Memory of the process                  | 150 MB                                           | 65–79 MB        |
+| Messages sent while the brain was down | lost, unless another app of that person has them | all readable    |
+
+Losing messages at every deploy rules today's setup out for a room people rely on. What the change asks for:
+
+- Our own small loop for syncing and sending, backup of new keys, and emoji verification, which the prototype did not cover.
+- Every device stays the same across restarts and stays awake. No device reads for someone else: that would pass over who joined when, and the bot cannot read rooms it is not in.
+- The stores hold keys: sealed on disk, and part of the backup and restore of the brain.
+- The library cannot take in keys from the existing backup, so messages from before the change need a path of their own.
+- Still to prove before building on it: the library inside the brain image, a store that survives a crash in the middle of a write, and a day of running on smoke.
 
 Tests first: a message written in Studio reaches Element as that person, and the other way around; a suspended person loses the room; someone whose keys another app holds is asked for their recovery key instead of seeing an empty room; a restart loses and repeats nothing.
 
