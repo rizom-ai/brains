@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { getGuestSourceCards } from "../src/chat";
+import {
+  getGuestSourceCards,
+  getGuestDisplayCards,
+  RELATED_READING_ID,
+} from "../src/chat";
 
 const citation = {
   id: "note:public-note",
@@ -43,6 +47,49 @@ describe("guest source projection", () => {
       },
     ]);
     expect(getGuestSourceCards(result)).toEqual(result);
+  });
+
+  it("keeps reading out of evidence, even when suggestions arrive first", () => {
+    const suggestion = (
+      id: string,
+      url = `https://example.org/${id}`,
+    ): typeof citation => ({
+      ...citation,
+      id: `note:${id}`,
+      entityId: id,
+      url,
+    });
+    const recommendations = {
+      ...card,
+      id: RELATED_READING_ID,
+      sources: [
+        citation,
+        suggestion("duplicate", citation.url),
+        suggestion("credentials", "https://user:pass@example.org/s"),
+        { ...suggestion("peer"), brain: { name: "Jo" } },
+        {
+          ...suggestion("docs"),
+          id: "agent:docs",
+          entityType: "agent",
+          source: "agent",
+        },
+        ...["one", "two", "three", "four"].map((id) => suggestion(id)),
+      ],
+    };
+    const display = getGuestDisplayCards([recommendations, card]);
+    expect(display.map((item) => item.id)).toEqual([
+      card.id,
+      RELATED_READING_ID,
+    ]);
+    expect(display[1]?.sources.map((item) => item.id)).toEqual([
+      "note:one",
+      "note:two",
+      "note:three",
+    ]);
+    expect(JSON.stringify(display[1])).not.toContain("excerpt");
+    expect(getGuestDisplayCards(display)).toEqual(display);
+    expect(getGuestSourceCards(display)).toEqual(getGuestSourceCards([card]));
+    expect(getGuestSourceCards([recommendations])).toEqual([]);
   });
 
   it("omits unsafe and operator-relative navigation", () => {

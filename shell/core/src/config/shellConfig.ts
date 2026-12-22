@@ -41,6 +41,7 @@ const entityDisplayEntrySchema: z.ZodObject<
     layout: z.ZodOptional<z.ZodString>;
     paginate: z.ZodOptional<z.ZodBoolean>;
     pageSize: z.ZodOptional<z.ZodNumber>;
+    citationPages: (typeof entityDisplaySchema)["shape"]["citationPages"];
     navigation: (typeof entityDisplaySchema)["shape"]["navigation"];
   },
   z.core.$loose
@@ -50,6 +51,7 @@ const entityDisplayEntrySchema: z.ZodObject<
   layout: z.string().optional(),
   paginate: z.boolean().optional(),
   pageSize: z.number().optional(),
+  citationPages: entityDisplaySchema.shape.citationPages,
   // The site's own navigation shape, so what a site sets (its menu label
   // included) reaches the route generator whole.
   navigation: entityDisplaySchema.shape.navigation,
