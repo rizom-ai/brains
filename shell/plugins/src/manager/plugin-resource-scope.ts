@@ -38,6 +38,7 @@ export class PluginResourceScope {
   private readonly scope: Scope.Closeable;
   private readonly ingress = new Set<PluginIngress>();
   private closePromise: Promise<void> | null = null;
+  private entityTypeLifetime?: PluginResourceScope;
   private closed = false;
 
   public constructor() {
@@ -83,6 +84,17 @@ export class PluginResourceScope {
         }),
       ),
     );
+  }
+
+  /** Only a whole-brain shutdown extends type ownership past plugin cleanup. */
+  public retainEntityTypesUntil(lifetime: PluginResourceScope): void {
+    this.entityTypeLifetime = lifetime;
+  }
+
+  public releaseEntityType(unregister: () => void): void {
+    if (this.entityTypeLifetime)
+      this.entityTypeLifetime.addFinalizer(unregister);
+    else unregister();
   }
 
   /** Register Promise-based ingress that must stop admission and drain on close. */
@@ -338,8 +350,11 @@ export function createPluginScopedShell(
     resources,
     (args): void => {
       const entityType = args[0];
-      if (typeof entityType === "string")
-        entityRegistry.unregisterEntityType(entityType);
+      if (typeof entityType === "string") {
+        resources.releaseEntityType(() =>
+          entityRegistry.unregisterEntityType(entityType),
+        );
+      }
     },
   );
   const scopedProfileKindRegistry = scopePluginRegistry(

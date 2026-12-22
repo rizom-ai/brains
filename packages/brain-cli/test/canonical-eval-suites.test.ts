@@ -21,6 +21,7 @@ import { SpendLedger } from "@brains/public-spend";
 import { authServiceOf } from "@brains/auth-service";
 import { toStrictModelSchema } from "@brains/ai-service";
 import { seedPaperstageCounts } from "../scripts/eval-paperstage";
+import { parseMarkdown } from "@brains/utils/markdown";
 import { parseYamlDocument } from "@brains/utils/yaml";
 import { computeContentHash } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
@@ -122,7 +123,7 @@ const expectedCaseCounts: Record<SuiteName, number> = {
   paperstage: 2,
   "paperstage-reports": 2,
   providers: 2,
-  capabilities: 5,
+  capabilities: 8,
   network: 21,
   team: 45,
   docs: 8,
@@ -378,7 +379,7 @@ describe("canonical eval recipe ladder", () => {
         ),
       )
     ).flat();
-    expect(testCases.length).toBe(268);
+    expect(testCases.length).toBe(271);
     for (const testCase of testCases) {
       expect(
         testCase.tags?.filter(
@@ -477,6 +478,41 @@ describe("canonical eval recipe ladder", () => {
       }
     }
   }, 120_000);
+
+  test("an immediate stop exports the seeded guides to Markdown", async () => {
+    const selection = suiteSelection("capabilities");
+    const { app } = createSuiteApp(
+      "capabilities",
+      selection,
+      seedContentPath(selection),
+    );
+    let directory: string;
+    try {
+      await initializeImported(app);
+      directory = join(app.getShell().getDataDir(), "playbook");
+    } finally {
+      await app.stop();
+    }
+    for (const id of [
+      "onboarding",
+      "inbox-review",
+      "opportunity-review",
+      "board-review",
+    ]) {
+      const plugin = id === "onboarding" ? "onboarding" : "playbooks";
+      const source = join(
+        packageDirectory,
+        "../../plugins",
+        plugin,
+        "content/playbook",
+        `${id}.md`,
+      );
+      const file = readFileSync(join(directory, `${id}.md`), "utf8");
+      expect(parseMarkdown(file)).toEqual(
+        parseMarkdown(readFileSync(source, "utf8")),
+      );
+    }
+  }, 60_000);
 
   test.each(["paperstage", "paperstage-reports"] as const)(
     "%s gives the owner one route to the same counts, without changing direct MCP",
