@@ -133,22 +133,23 @@ describe("the Foundation's pages on rizom.ai", () => {
     }
   });
 
-  test("the home runs through eight chapters, the opening first", () => {
+  test("the home runs through nine chapters, the opening first", () => {
     expect(
       (route("foundation").sections ?? []).map((section) => section.id),
     ).toEqual([
       "opening",
       "hero",
+      "brain",
       "writing",
       "mission",
       "events",
-      "support",
       "why",
+      "support",
       "board",
     ]);
     const html = renderRoute("foundation");
-    expect(html.match(/<section [^>]*class="chapter"/g)).toHaveLength(8);
-    for (const id of ["writing", "events", "support", "board"]) {
+    expect(html.match(/<section [^>]*class="chapter"/g)).toHaveLength(9);
+    for (const id of ["brain", "writing", "events", "support", "board"]) {
       expect(html).toContain(`<section id="${id}" class="chapter"`);
     }
   });
@@ -202,6 +203,16 @@ describe("the Foundation's pages on rizom.ai", () => {
     expect(html).toContain('href="/styles/foundation.css"');
   });
 
+  test("the Brain chapter shows one real question, its answer and where to check it", () => {
+    const html = renderRoute("foundation");
+    expect(html).toContain(
+      '<p class="asked-once__question">Why does the Rizom Foundation take no investors?</p><blockquote>',
+    );
+    expect(html).toContain(
+      '<p class="asked-once__source"><a href="/common-sense">',
+    );
+  });
+
   test("the board is named, with each member's role", () => {
     const html = renderRoute("foundation");
     expect(html).toContain(
@@ -252,7 +263,8 @@ describe("the Foundation's pages on rizom.ai", () => {
 
   test("the founding ask names no deadline", () => {
     const html = renderRoute("foundation") + renderRoute("support");
-    expect(html).toContain("€50,000");
+    expect(html).toContain("€115,000");
+    expect(html).not.toContain("€50,000");
     expect(html).not.toMatch(/31 December|deadline/i);
   });
 
@@ -271,7 +283,7 @@ describe("the Foundation's pages on rizom.ai", () => {
     expect(html.match(/<h1>/g)).toHaveLength(1);
     expect(html).toContain("<h1>Become a founding supporter</h1>");
     expect(html).toContain(
-      '<p class="sup-ask__sum">€50,000</p><p>in founding support, to start the Foundation’s first year. Anything beyond that takes the work further.</p><a class="sup-button" href="#pledge">Pledge as a founding supporter ↓</a>',
+      '<p class="sup-ask__sum">€115,000</p><p>is about what the Foundation’s first year costs. Any amount towards it is welcome.</p><a class="sup-button" href="#pledge">Pledge as a founding supporter ↓</a>',
     );
     expect(html).toContain('<a href="#goals">What it pays for ↓</a>');
     expect(html).toContain('<section class="sup-goals" id="goals">');
@@ -436,13 +448,13 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
     }
   });
 
-  test("only the homepage is told beside the drawing, of seven stages", () => {
+  test("only the homepage is told beside the drawing, of eight stages", () => {
     expect(page("/")).toContain(
-      'class="figure commons-org" data-stage="0" data-stages="7"',
+      'class="figure commons-org" data-stage="0" data-stages="8"',
     );
     expect(page("/common-sense")).not.toContain("<figure");
     expect(page("/support")).not.toContain("<figure");
-    expect(foundationOrganism.stageCount).toBe(7);
+    expect(foundationOrganism.stageCount).toBe(8);
   });
 
   test("rizom.ai serves both drawings' styles, the Foundation's stylesheet and the lexicons", () => {
@@ -457,9 +469,9 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
 });
 
 describe("the Foundation's drawing", () => {
-  test("the closing ring has the same fourteen peers as the mission and no more traffic", () => {
+  test("the ring under Why a foundation has the same fourteen peers as the mission and no more traffic", () => {
     const css = foundationOrganism.css();
-    for (const stage of [3, 6]) {
+    for (const stage of [4, 6]) {
       const rules = css
         .split("\n")
         .filter((line) =>

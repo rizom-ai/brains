@@ -7,6 +7,12 @@
 export const FOUNDATION_STYLESHEET_PATH = "/styles/foundation.css";
 
 export const foundationStyles = `
+/* One question to a Brain, its answer, and where to check it. */
+.asked-once { margin: 1.9rem 0 0; max-width: 33rem; border: 1px solid color-mix(in srgb, var(--color-text) 26%, transparent); padding: 1.15rem 1.35rem 1.25rem; }
+.asked-once figcaption { color: var(--color-text-muted); font: 400 0.95rem/1.3 var(--font-body); }
+.asked-once__question { margin-top: 0.7rem; color: var(--color-text); font: 560 1.22rem/1.3 var(--font-display); text-wrap: balance; }
+.asked-once blockquote { margin: 0.75rem 0 0; padding: 0; border: 0; color: var(--color-text); font: 400 1.08rem/1.5 var(--font-body); font-style: normal; text-wrap: pretty; }
+.asked-once__source { margin-top: 0.9rem; color: var(--color-accent-text); font: 400 0.98rem/1.4 var(--font-body); }
 /* The opening: the name's two halves, each in one bracket of the mark. */
 #foundation-opening.chapter { border: none; display: flex; flex-direction: column; justify-content: center; min-height: calc(100svh - var(--bar-height, 4.6rem)); padding-block: 2rem; }
 #foundation-opening h1 { container-type: inline-size; font-weight: 560; line-height: 1.055; letter-spacing: -0.014em; }

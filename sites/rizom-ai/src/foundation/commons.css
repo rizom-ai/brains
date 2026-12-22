@@ -1,9 +1,9 @@
 /* The first row reserves space for the phone strip (zero beside the text).
-   Share chapter rows with the track so the drawing leaves *with* Why, even
+   Share chapter rows with the track so the drawing leaves *with* the supporters, even
    if the copy, type size or viewport changes while reading. */
 @supports (grid-template-rows: subgrid) {
   .story:has(.figure.commons-org) {
-    grid-template-rows: var(--strip-h) repeat(7, auto) [board] auto auto;
+    grid-template-rows: var(--strip-h) repeat(8, auto) [board] auto auto;
     & .chapters {
       grid-area: 2 / 1 / -1;
       display: grid;
@@ -67,20 +67,26 @@
     stroke-opacity: 1;
     stroke-width: 5;
   }
-  & [id^="commons-org-art-L"] > g {
+  & :is([id^="commons-org-art-L"], [id^="commons-org-art-D"]) > g {
     transition: scale 0.6s ease;
   }
-  &[data-stage="2"] [id^="commons-org-art-L"] > g {
+  &[data-stage="2"] #commons-org-art-L10 > g {
+    scale: 2.6;
+  }
+  &[data-stage="2"] [id^="commons-org-art-D"] > g {
+    scale: 1.35;
+  }
+  &[data-stage="3"] [id^="commons-org-art-L"] > g {
     scale: 0.82;
   }
-  &[data-stage="4"] [id^="commons-org-art-L"] > g {
+  &[data-stage="5"] [id^="commons-org-art-L"] > g {
     scale: 0.74;
   }
   & .o-name {
     font-size: clamp(0.82rem, 3.2cqi, 1.125rem);
     text-wrap: balance;
   }
-  & [data-for="3"] .o-name:only-child {
+  & [data-for="4"] .o-name:only-child {
     font: 530 7.4cqi/1.06 var(--font-display);
     width: 50%;
     background: none;
@@ -93,23 +99,24 @@
   &[data-stage="3"] [data-for="3"],
   &[data-stage="4"] [data-for="4"],
   &[data-stage="5"] [data-for="5"],
-  &[data-stage="6"] [data-for="6"] {
+  &[data-stage="6"] [data-for="6"],
+  &[data-stage="7"] [data-for="7"] {
     transition: opacity 0.32s 0.55s;
   }
   @media (prefers-reduced-motion: reduce) {
-    & [id^="commons-org-art-L"] > g {
+    & :is([id^="commons-org-art-L"], [id^="commons-org-art-D"]) > g {
       transition: none;
     }
   }
 }
 @container (width < 23rem) {
-  .figure.commons-org .o-names:not([data-for="3"]) .o-name:only-child {
+  .figure.commons-org .o-names:not([data-for="4"]) .o-name:only-child {
     max-width: min(var(--caption-width), 175cqi);
     line-height: 1.1;
     font-size: min(0.85rem, 8.2cqi);
     transform: translate(-50%, -38%);
   }
-  .figure.commons-org [data-for="4"] .o-name {
+  .figure.commons-org [data-for="5"] .o-name {
     font-size: min(0.8rem, 6.2cqi);
     text-wrap: nowrap;
   }
