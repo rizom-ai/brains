@@ -63,3 +63,34 @@ describe("the default stage", () => {
     expect(themeCSSOnly).not.toContain("@import");
   });
 });
+
+const packedTarballsSchema = z.tuple([
+  z.looseObject({ files: z.array(z.looseObject({ path: z.string() })) }),
+]);
+
+describe("packed files", () => {
+  it("packs only what the published exports resolve to", async () => {
+    const build = await runProcess(["bun", "scripts/build.ts"], {
+      cwd: packageDir,
+    });
+    expect(build.exitCode).toBe(0);
+    // --ignore-scripts: prepack would rewrite the manifest for a dry run.
+    const pack = await runProcess(
+      ["npm", "pack", "--dry-run", "--json", "--ignore-scripts"],
+      { cwd: packageDir },
+    );
+    expect(pack.exitCode).toBe(0);
+    const [tarball] = packedTarballsSchema.parse(JSON.parse(pack.stdout));
+
+    // The published exports resolve to dist alone, and a site build reads
+    // the theme only as the CSS string dist exports, so src/ would ship
+    // files nothing can import.
+    expect(tarball.files.map((file) => file.path).sort()).toEqual([
+      "LICENSE",
+      "README.md",
+      "dist/index.d.ts",
+      "dist/index.js",
+      "package.json",
+    ]);
+  }, 60_000);
+});
