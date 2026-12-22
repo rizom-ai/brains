@@ -153,7 +153,7 @@ describe("DASHBOARD_STYLES", () => {
     expect(DASHBOARD_STYLES).not.toContain("data-agent-network");
   });
 
-  it("uses shared compiled framing, sections, and footer without legacy selectors", () => {
+  it("uses shared compiled framing and sections without legacy selectors", () => {
     const localStyles = DASHBOARD_STYLES.replace(CONSOLE_THEME_CSS, "");
     expect(localStyles).not.toMatch(
       /\.(console|frame|canvas|colophon|colophon-mark|colophon-actions|dashboard-tab-panels|dashboard-tab-panel|tab-section-head)[\s.{:[,]/,

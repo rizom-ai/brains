@@ -1922,7 +1922,14 @@ html {
 /* Fragment navigation is the router even without JavaScript. Map screens own
    their directory fragments, and About owns the System disclosure. */
 html {
+  height: 100%;
   scroll-padding-top: calc(84px + env(safe-area-inset-top));
+}
+/* Give the document body's 100% minimum height a definite reference. The
+   footer uses spare space on short screens but never overlays a reading. */
+body {
+  display: flex;
+  flex-direction: column;
 }
 #knowledge,
 #network,
@@ -1933,11 +1940,17 @@ html {
 .brain-visit:has(.brain-screen:target:not([hidden]), .brain-screen :target)
   #overview,
 .brain-visit [hidden],
-.brain-bar [hidden] {
+.brain-bar [hidden],
+.brain-footer [hidden],
+body:has(#connect:target, #system:target) .brain-footer [href="#connect"],
+body:not(:has(#connect:target, #system:target))
+  .brain-footer
+  [href="#overview"] {
   display: none !important;
 }
 .brain-page,
-.brain-bar {
+.brain-bar,
+.brain-footer {
   position: relative;
   z-index: 1;
   width: min(1190px, 90vw);
@@ -2106,7 +2119,75 @@ html {
 .dashboard-ask > summary span {
   font-size: 24px;
 }
-:is(.brain-bar, .brain-visit)
+.brain-footer {
+  margin-top: auto;
+  padding-top: 32px;
+  font-size: 15px;
+  color: var(--color-text-muted);
+}
+.brain-footer nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(17px, 2.6vw, 34px);
+  border-top: 1px solid var(--color-border);
+  padding: 10px 0 max(13px, env(safe-area-inset-bottom));
+}
+.brain-footer :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brain-footer .brain-site {
+  min-width: 0;
+  font-weight: 600;
+  color: var(--color-text);
+}
+.brain-site span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.brain-site svg {
+  flex: none;
+  color: var(--color-accent-text);
+}
+.brain-footer :is(a, button):hover {
+  color: var(--color-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.brain-site:has(~ .brain-top[hidden]) {
+  margin-right: auto;
+}
+.brain-top {
+  margin-left: auto;
+  font: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+@media (max-width: 540px) {
+  .brain-footer {
+    padding-top: 17px;
+    font-size: 14px;
+  }
+  .brain-footer nav {
+    padding-top: 6px;
+  }
+  .brain-top {
+    flex: none;
+    width: 44px;
+    margin-right: -10px;
+    justify-content: center;
+  }
+  .brain-top span {
+    display: none;
+  }
+}
+:is(.brain-bar, .brain-visit, .brain-footer)
   :is(a, button, summary, input, select, textarea):focus-visible {
   outline: 2px solid var(--color-accent-text);
   outline-offset: 2px;
@@ -5728,53 +5809,78 @@ html:has(.reading-draft[open]) {
                   "namespace": "http://www.w3.org/1999/xhtml",
                   "type": "element",
                 },
+              ],
+              "name": "main",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "attributes": [
+                [
+                  "class",
+                  "brain-footer",
+                ],
+              ],
+              "children": [
                 {
                   "attributes": [
                     [
-                      "class",
-                      "colophon xeuugli xg87l8a x1glq3gq x10rxooz x178xt8z x13fuv20 xvg7k2t xbslqsl x78zum5 x1qughib x1pha0wt x1pftkvw x1q0g3np x1g3ag0e xaobbuh xa9opjo x1j6dyjg x11fj6oh xtvhhri x1v3krkk",
+                      "aria-label",
+                      "Footer",
                     ],
                   ],
                   "children": [
                     {
                       "attributes": [
                         [
-                          "class",
-                          "xeuugli xj0a0fe",
+                          "href",
+                          "#connect",
                         ],
                       ],
                       "children": [
                         {
-                          "attributes": [
-                            [
-                              "class",
-                              "x1ar3pfp x1711cle xjbqb8w xc342km xjb2p0i x1qlqyl8 x1pd3egz x15bjb6t x4gjf66 x5ftkge x1ypdohk x1717udv xkrqix3 xj0a0fe x13v5x0x xp7j7s0 x1c4ya5t x784prv x9v5kkp xxh1od1 x7s97pk",
-                            ],
-                            [
-                              "href",
-                              "#overview",
-                            ],
-                          ],
-                          "children": [
-                            {
-                              "type": "text",
-                              "value": "Test Owner ↑",
-                            },
-                          ],
-                          "name": "a",
-                          "namespace": "http://www.w3.org/1999/xhtml",
-                          "type": "element",
+                          "type": "text",
+                          "value": "About & connect",
                         },
                       ],
-                      "name": "span",
+                      "name": "a",
                       "namespace": "http://www.w3.org/1999/xhtml",
                       "type": "element",
                     },
                     {
                       "attributes": [
                         [
+                          "href",
+                          "#overview",
+                        ],
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "Overview",
+                        },
+                      ],
+                      "name": "a",
+                      "namespace": "http://www.w3.org/1999/xhtml",
+                      "type": "element",
+                    },
+                    {
+                      "attributes": [
+                        [
+                          "aria-label",
+                          "Back to top",
+                        ],
+                        [
                           "class",
-                          "x3nfvp2 x1a02dak xeuugli x193iq5w xj0a0fe xou54vl x13a6bvl xx5kb6y",
+                          "brain-top",
+                        ],
+                        [
+                          "hidden",
+                          "",
+                        ],
+                        [
+                          "type",
+                          "button",
                         ],
                       ],
                       "children": [
@@ -5783,25 +5889,74 @@ html:has(.reading-draft[open]) {
                           "children": [
                             {
                               "type": "text",
-                              "value": "Runs on Brains 0.0.0",
+                              "value": "Back to top",
                             },
                           ],
                           "name": "span",
                           "namespace": "http://www.w3.org/1999/xhtml",
                           "type": "element",
                         },
+                        {
+                          "attributes": [
+                            [
+                              "aria-hidden",
+                              "true",
+                            ],
+                            [
+                              "fill",
+                              "none",
+                            ],
+                            [
+                              "height",
+                              "18",
+                            ],
+                            [
+                              "stroke",
+                              "currentColor",
+                            ],
+                            [
+                              "stroke-width",
+                              "1.6",
+                            ],
+                            [
+                              "viewBox",
+                              "0 0 20 20",
+                            ],
+                            [
+                              "width",
+                              "18",
+                            ],
+                          ],
+                          "children": [
+                            {
+                              "attributes": [
+                                [
+                                  "d",
+                                  "M10 18V3M3 10l7-7 7 7",
+                                ],
+                              ],
+                              "children": [],
+                              "name": "path",
+                              "namespace": "http://www.w3.org/2000/svg",
+                              "type": "element",
+                            },
+                          ],
+                          "name": "svg",
+                          "namespace": "http://www.w3.org/2000/svg",
+                          "type": "element",
+                        },
                       ],
-                      "name": "span",
+                      "name": "button",
                       "namespace": "http://www.w3.org/1999/xhtml",
                       "type": "element",
                     },
                   ],
-                  "name": "footer",
+                  "name": "nav",
                   "namespace": "http://www.w3.org/1999/xhtml",
                   "type": "element",
                 },
               ],
-              "name": "main",
+              "name": "footer",
               "namespace": "http://www.w3.org/1999/xhtml",
               "type": "element",
             },
@@ -6043,6 +6198,16 @@ html:has(.reading-draft[open]) {
       location.hash='overview';
     }
   });
+  const backToTop=document.querySelector('.brain-top');
+  if(backToTop) {
+    const measure=()=>{backToTop.hidden=document.documentElement.scrollHeight<=window.innerHeight+1;};
+    new ResizeObserver(measure).observe(document.body);
+    window.addEventListener('resize',measure);
+    backToTop.onclick=()=>{
+      window.scrollTo(0,0);
+      document.querySelector('.brain-home').focus({preventScroll:true});
+    };
+  }
   const intro=visit.querySelector('.brain-voice > p');
   if(intro) {
     const more=visit.querySelector('.brain-more');

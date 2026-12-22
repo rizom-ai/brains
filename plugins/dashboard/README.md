@@ -26,8 +26,10 @@ connections; hollow marks are pending review. The nearest-first list also
 identifies sightings and archived records. Profiles can link to the approved
 Brain’s HTTPS origin and pair a public skill with a local reading when both
 excerpts contain the highlighted word. Neither map needs chat enabled.
-**Menu → About & connect** lists ownership and public contact routes. System status and
-public runtime checks are collapsed there. The menu also offers sign-in and the climate switch.
+The footer links to the published site when available and to **About & connect**.
+**Back to top** appears only on scrollable pages and keeps the current reading open.
+**About & connect** lists ownership and public contact routes. The runtime version and
+public checks are under **System status**. The menu also offers sign-in and the climate switch.
 
 With `plugins.dashboard.ask: true` (default `false`) and a route serving the
 `ask` role, opening **Ask** mounts the guest conversation from

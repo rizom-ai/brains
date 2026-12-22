@@ -184,12 +184,8 @@ export function DashboardDocument({
           {askHref && collections.length > 0 && (
             <QuestionDraft askHref={askHref} />
           )}
-          <Colophon
-            title={input.title}
-            appInfo={input.appInfo}
-            baseUrl={input.baseUrl}
-          />
         </main>
+        <Colophon appInfo={input.appInfo} />
 
         {input.assetUrls ? (
           <script data-dashboard-script src={input.assetUrls.dashboardScript} />
