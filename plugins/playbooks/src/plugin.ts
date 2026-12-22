@@ -44,13 +44,26 @@ import opportunityReview from "../content/playbook/opportunity-review.md" with {
 import boardReview from "../content/playbook/board-review.md" with { type: "text" };
 
 const reviews = [
-  { plugin: "unified-inbox", id: "inbox-review", markdown: inboxReview },
+  {
+    plugin: "unified-inbox",
+    id: "inbox-review",
+    markdown: inboxReview,
+    intent: "prioritize what deserves attention now and what can wait",
+  },
   {
     plugin: "opportunity",
     id: "opportunity-review",
     markdown: opportunityReview,
+    intent:
+      "choose which opportunities, grants or applications are worth pursuing",
   },
-  { plugin: "action-board", id: "board-review", markdown: boardReview },
+  {
+    plugin: "action-board",
+    id: "board-review",
+    markdown: boardReview,
+    intent:
+      "assess whether the team will deliver on commitments and what is at risk",
+  },
 ];
 
 export type {
@@ -290,9 +303,12 @@ export function createPlaybooksPackage(
         const playbooks = context.state.operations(runtime, context.entities);
         const reviewNames = reviews
           .filter(({ plugin }) => runtime.hasPlugin(plugin))
-          .map(({ id }) => `${id.replaceAll("-", " ")} → playbookId=${id}`);
+          .map(
+            ({ id, intent }) =>
+              `${id.replaceAll("-", " ")} → playbookId=${id}: ${intent}`,
+          );
         const reviewStarts = reviewNames.length
-          ? `Only start a review when asked to run it now, even without the word “playbook”. Do NOT start for lookups, counts, or questions about a review (including how to start one). To run a review, call action=start first: ${reviewNames.join("; ")}. Then follow its instructions using live records. `
+          ? `To explain a review or how to start one, inspect it with action=status and its playbookId, never action=start. For a request to run a review or make one of these judgments about current work, call action=start first, even without the words “review” or “playbook”: ${reviewNames.join("; ")}. Follow the guide and open the individual records it calls for, not just summaries. Don't start for lists, counts, facts, general advice, specific edits, follow-ups to an active review, or when the user declines. `
           : "";
         return [
           firstPartyTool(
