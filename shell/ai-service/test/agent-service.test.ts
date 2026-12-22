@@ -2601,6 +2601,110 @@ describe("AgentService", () => {
       expect(handler).toHaveBeenCalledTimes(1);
     });
 
+    describe("a reply that asks for confirmation with nothing to approve", () => {
+      const usage = { inputTokens: 1, outputTokens: 2, totalTokens: 3 };
+      const claim = (
+        steps: BrainAgentResult["steps"] = [],
+        text = "Confirmation required.",
+      ): BrainAgentResult => ({ text, steps, usage });
+      const call = (
+        toolName: string,
+        output: unknown,
+      ): BrainAgentResult["steps"][number] => ({
+        toolCalls: [{ toolCallId: `call-${toolName}`, toolName, input: {} }],
+        toolResults: [{ toolCallId: `call-${toolName}`, toolName, output }],
+      });
+      const proposal = call("system_update", {
+        needsConfirmation: true,
+        toolName: "system_update",
+        summary: "Update the note?",
+        args: { id: "note" },
+      });
+      const ask = async (
+        ...results: BrainAgentResult[]
+      ): Promise<AgentResponse> => {
+        const remaining = [...results];
+        mockGenerate.mockImplementation(
+          async () => remaining.shift() ?? claim(),
+        );
+        const tool = (
+          name: string,
+          sideEffects: NonNullable<Tool["sideEffects"]>,
+        ): { pluginId: string; tool: Tool } => ({
+          pluginId: "system",
+          tool: {
+            name,
+            description: name,
+            inputSchema: {},
+            handler: async () => ({ success: true, data: {} }),
+            sideEffects,
+          },
+        });
+        mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+          tool("system_get", "none"),
+          tool("system_update", "writes"),
+        ]);
+        return AgentService.createFresh(
+          mockMCPService,
+          mockConversationService,
+          mockCharacterService,
+          mockProfileService,
+          logger,
+          { agentFactory: mockAgentFactory },
+        ).chat(
+          "replace the note",
+          "test-conversation",
+          adminConfirmationContext,
+        );
+      };
+
+      it("asks the model again and returns the approval it then requests", async () => {
+        const response = await ask(claim(), claim([proposal], ""));
+
+        expect(mockGenerate).toHaveBeenCalledTimes(2);
+        expect(response.text).toBe("Confirmation required.");
+        expect(response.pendingConfirmations).toHaveLength(1);
+        expect(response.usage.totalTokens).toBe(6);
+        expect(mockGenerate.mock.calls[1]?.[0].messages.at(-1)).toMatchObject({
+          role: "user",
+        });
+      });
+
+      it("asks again after reads and after an update that was refused", async () => {
+        const response = await ask(
+          claim(
+            [
+              call("system_get", { success: true, data: {} }),
+              call("system_update", { success: false, error: "Not found" }),
+            ],
+            "Here is the change.\n\nConfirmation required.",
+          ),
+          claim([proposal], ""),
+        );
+
+        expect(mockGenerate).toHaveBeenCalledTimes(2);
+        expect(response.pendingConfirmations).toHaveLength(1);
+      });
+
+      it("says nothing is waiting when the model still requests no approval", async () => {
+        const response = await ask(claim(), claim());
+
+        expect(mockGenerate).toHaveBeenCalledTimes(2);
+        expect(response.pendingConfirmations).toBeUndefined();
+        expect(response.text).not.toContain("Confirmation required");
+        expect(response.text).toContain("Nothing is waiting for your approval");
+      });
+
+      it("does not run the turn again once something was written", async () => {
+        const response = await ask(
+          claim([call("system_update", { success: true, data: {} })]),
+        );
+
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+        expect(response.text).not.toContain("Confirmation required");
+      });
+    });
+
     it("implicitly declines an authorized pending confirmation before processing a topic change", async () => {
       setupConfirmationResponse("Please confirm deleting the note.");
 
