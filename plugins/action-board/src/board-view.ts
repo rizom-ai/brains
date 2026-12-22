@@ -635,6 +635,7 @@ export function toOpenCard(entity: ActionItemEntity): OpenCard {
   const { text, notes } = actionItemParts(entity.content);
   return {
     id: entity.id,
+    revision: entity.contentHash,
     title: actionItemTitle(entity),
     ...(text.length > 0 && text !== actionItemTitle(entity) ? { text } : {}),
     status: entity.metadata.status,

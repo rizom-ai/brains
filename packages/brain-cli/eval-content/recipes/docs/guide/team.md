@@ -76,6 +76,8 @@ When shared space memory is enabled and the channel is configured, the Brain can
 
 Ask the brain to add an action item, with an owner from the team and a due date if you have one. The **Board** in Studio, under **Home**, shows open items in To do, Doing and Blocked, and in Done the items finished in the last 14 days, up to 20. Dropped items leave the board. Blocked items also show up in the admins' Inbox, so nothing stalls quietly.
 
+If the task is already on the Board, ask to change that card: “Assign the room booking to me and make it due Thursday.” Check the owner and date before approving. The card stays in its column and keeps its notes. If someone edits it while you’re deciding, open it again to review the latest version.
+
 For a decision you already saved as a Shared note, open **More document actions → Create card from note**. Review the audience and wording, choose an assignee and date, then select **Add to To do**. Your teammate can choose **Assigned to me** on the Board and follow **Open source note** to see why the work matters.
 
 Exact steps: [Studio](/docs/studio#home), [Entity types](/docs/entity-types-reference).

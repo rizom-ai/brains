@@ -11,5 +11,5 @@ bundles: [add-on]
 docs: [docs/feature-overview]
 maturity: Pilot
 note: opt-in; first on the board brain
-checkedAt: 0.2.0-alpha.1142
+checkedAt: 0.2.0-alpha.1163
 ---

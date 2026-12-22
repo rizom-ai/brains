@@ -51,6 +51,24 @@ describe("BrainAgent stop conditions", () => {
     ).toBe(stop);
   });
 
+  it("keeps talking when a start finds an already completed review", () => {
+    const tool = { toolName: "playbook_manage", toolCallId: "review" };
+    const data = {
+      completedReview: { id: "prior", status: "completed" },
+      guidance: "Answer the follow-up or repeat this review on request.",
+    };
+    expect(
+      shouldStopToolLoop({
+        steps: [
+          {
+            toolCalls: [{ ...tool, input: { action: "start" } }],
+            toolResults: [{ ...tool, output: { success: true, data } }],
+          },
+        ],
+      }),
+    ).toBe(false);
+  });
+
   it("stops the tool loop after playbook_manage starts a playbook", () => {
     const shouldStop = shouldStopToolLoop({
       steps: [

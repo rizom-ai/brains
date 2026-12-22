@@ -52,6 +52,7 @@ export const playbookManageInputSchema: z.ZodDiscriminatedUnion<
       {
         action: z.ZodLiteral<"start">;
         playbookId: z.ZodString;
+        repeatAfter: z.ZodOptional<z.ZodString>;
         lifecycle: z.ZodOptional<z.ZodString>;
       },
       z.core.$strip
@@ -78,6 +79,7 @@ export const playbookManageInputSchema: z.ZodDiscriminatedUnion<
   z.object({
     action: z.literal("start"),
     playbookId: z.string().min(1),
+    repeatAfter: z.string().min(1).optional(),
     lifecycle: z.string().min(1).optional(),
   }),
   z.object({
@@ -97,6 +99,7 @@ export type ManageResult =
 /** What the operations read playbooks with, and where they keep runs. */
 interface PlaybookOperationsDeps {
   readonly config: PlaybooksConfig;
+  readonly reviewIds: ReadonlySet<string>;
   readonly store: PlaybookRunStore;
   readonly goalCheck: GoalCheck;
   readonly logger: Logger;
@@ -122,11 +125,12 @@ export class PlaybookOperations {
   readonly goalCheck: GoalCheck;
   readonly runs: RunEngine;
   readonly lifecycleStarters: LifecycleStarterRegistry;
-  private readonly startLocks = new Map<string, Promise<ManageResult>>();
+  private readonly reviewIds: ReadonlySet<string>;
   private readonly runLocks = new Map<string, Promise<void>>();
 
   constructor(deps: PlaybookOperationsDeps) {
     this.config = deps.config;
+    this.reviewIds = deps.reviewIds;
     this.store = deps.store;
     this.goalCheck = deps.goalCheck;
     this.readPlaybook = deps.readPlaybook;
@@ -181,12 +185,17 @@ export class PlaybookOperations {
     return runProgress(run, book.body, book.entity.metadata.title);
   }
 
-  /** The agent's context for a conversation's active run, if any. */
+  /** Active guidance takes precedence over the last completed review. */
   async agentContext(
     conversationId: string,
     phase?: "confirmation",
+    includeReview = false,
   ): Promise<AgentContextItem[]> {
-    const item = await this.buildAgentContextItem(conversationId, phase);
+    const item = await this.buildAgentContextItem(
+      conversationId,
+      phase,
+      includeReview,
+    );
     return item ? [item] : [];
   }
 
@@ -217,25 +226,61 @@ export class PlaybookOperations {
   }
 
   private async handleStart(
-    input: { playbookId: string; lifecycle?: string | undefined },
+    input: Extract<
+      z.output<typeof playbookManageInputSchema>,
+      { action: "start" }
+    >,
     conversationId: string | undefined,
   ): Promise<ManageResult> {
-    const lockKey = conversationId
-      ? `${conversationId}:${input.playbookId}`
-      : `playbook:${input.playbookId}`;
-    return this.withStartLock(lockKey, async () => {
+    // Serialize rather than sharing a pending result: a repeat and a plain
+    // start for the same conversation carry different intent.
+    const lockKey = JSON.stringify(["start", conversationId, input.playbookId]);
+    return this.withRunLock(lockKey, async (): Promise<ManageResult> => {
       const playbook = await this.requirePlaybook(input.playbookId);
       assertValidPlaybookBody(playbook.body);
       const lifecycle = playbook.entity.metadata.lifecycle ?? input.lifecycle;
-      const existing = conversationId
-        ? (await this.store.listActiveByConversation(conversationId)).find(
-            (run) => run.playbookId === input.playbookId,
+      const prior = conversationId
+        ? preferActiveRun(
+            await this.store.list(),
+            (run) =>
+              run.conversationId === conversationId &&
+              run.playbookId === input.playbookId,
           )
         : await this.store.findActiveByPlaybook(input.playbookId);
+      const completed =
+        conversationId &&
+        this.reviewIds.has(input.playbookId) &&
+        prior?.status === "completed"
+          ? prior
+          : undefined;
+      if (input.repeatAfter && input.repeatAfter !== completed?.id) {
+        return {
+          success: false,
+          error:
+            "That is not the latest completed review in this conversation. Check its status before repeating it.",
+        };
+      }
+      if (completed && !input.repeatAfter) {
+        // No currentState: its closing prompt would stop the tool loop and
+        // replay the old ending instead of answering the new question.
+        return {
+          success: true,
+          data: {
+            completedReview: summarizeRun(completed),
+            guidance:
+              "No new review was started. If the latest message asks for a fresh review, call start now with repeatAfter set to completedReview.id, then read the live records and answer in chat. Otherwise answer the follow-up directly using the relevant record tools.",
+          },
+        };
+      }
+      const existing =
+        prior?.status === "active" || prior?.status === "offered"
+          ? prior
+          : undefined;
       const run = existing
         ? await this.withRunLock(existing.id, async () => {
             const current =
               (await this.store.findById(existing.id)) ?? existing;
+            if (current.status !== "offered") return current;
             return this.store.upsert({
               ...current,
               status: "active",
@@ -287,20 +332,6 @@ export class PlaybookOperations {
     return result.success
       ? { success: true, data: result.data }
       : { success: false, error: result.error };
-  }
-
-  private async withStartLock(
-    key: string,
-    task: () => Promise<ManageResult>,
-  ): Promise<ManageResult> {
-    const existing = this.startLocks.get(key);
-    if (existing) return existing;
-
-    const pending = task().finally(() => {
-      this.startLocks.delete(key);
-    });
-    this.startLocks.set(key, pending);
-    return pending;
   }
 
   /**
@@ -707,9 +738,28 @@ export class PlaybookOperations {
   private async buildAgentContextItem(
     conversationId: string,
     phase?: "confirmation",
+    includeReview = false,
   ): Promise<AgentContextItem | undefined> {
-    const run = await this.store.findActiveByConversation(conversationId);
-    if (!run) return undefined;
+    const runs = (await this.store.list()).filter(
+      (run) => run.conversationId === conversationId,
+    );
+    const run = runs.find(
+      (entry) => entry.status === "active" || entry.status === "offered",
+    );
+    if (!run) {
+      if (phase || !includeReview) return undefined;
+      const last = latestRun(runs);
+      if (last?.status !== "completed" || !this.reviewIds.has(last.playbookId))
+        return undefined;
+      // Only the kind of review, never the old answer or its evidence. This
+      // remains useful when a fresh request comes after several follow-ups.
+      return {
+        id: last.playbookId,
+        source: "active-playbook",
+        title: "Completed review (not active)",
+        content: `Last review in this conversation: ${last.playbookId}, finished. Answer follow-ups directly. Discuss hypothetical changes without acting; use the record's own tools for decisions and edits. Only start a review for a fresh request. If asked to repeat the review, use ${last.playbookId} unless they name another.`,
+      };
+    }
     const playbook = await this.getPlaybook(run.playbookId);
     if (!playbook) return undefined;
     const state = getState(playbook.body, run.currentState);

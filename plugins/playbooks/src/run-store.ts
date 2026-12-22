@@ -170,9 +170,13 @@ export class PlaybookRunStore {
         (existing.status !== "active" && run.status === "active");
       const nextRun = playbookRunSchema.parse({
         ...run,
-        stateEnteredAt: enteredState
-          ? now
-          : (existing.stateEnteredAt ?? run.stateEnteredAt),
+        // The first visit began when the run was created, not when this
+        // queued write reached the store. Later visits use a fresh timestamp.
+        stateEnteredAt: !existing
+          ? (run.stateEnteredAt ?? now)
+          : enteredState
+            ? now
+            : (existing.stateEnteredAt ?? run.stateEnteredAt),
         evidence: mergeEvidence(existing?.evidence ?? [], run.evidence),
         gateVerdicts: mergeGateVerdicts(
           existing?.gateVerdicts ?? [],

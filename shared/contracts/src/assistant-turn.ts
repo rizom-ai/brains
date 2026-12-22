@@ -14,19 +14,25 @@ const retrievedEntitySchema: RetrievedEntitySchema = z.strictObject({
 });
 
 type TurnToolCallSchema = z.ZodObject<
-  { toolName: z.ZodString; ok: z.ZodBoolean; code: z.ZodOptional<z.ZodString> },
+  {
+    toolName: z.ZodString;
+    ok: z.ZodBoolean;
+    code: z.ZodOptional<z.ZodString>;
+    startedRunId: z.ZodOptional<z.ZodString>;
+  },
   z.core.$strict
 >;
 
 /**
  * A tool the turn called and whether it answered: a refused or failed call
- * keeps its public error code. Never its arguments or what it returned,
- * which can hold private content.
+ * keeps its public error code. For a successful playbook start, keep only
+ * the run reference, never the tool arguments or raw result.
  */
 const turnToolCallSchema: TurnToolCallSchema = z.strictObject({
   toolName: z.string().min(1),
   ok: z.boolean(),
   code: z.string().min(1).optional(),
+  startedRunId: z.string().min(1).optional(),
 });
 
 /**

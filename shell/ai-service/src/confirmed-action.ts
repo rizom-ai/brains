@@ -22,9 +22,15 @@ const failedToolOutputSchema = z.looseObject({
   success: z.literal(false),
 });
 
-function isFailedToolOutput(value: unknown): boolean {
-  return failedToolOutputSchema.safeParse(value).success;
-}
+/** A batch can run successfully without applying its only change. */
+const unappliedActionSchema = z.object({
+  done: z.literal(0),
+  skipped: z.number(),
+  failed: z.number(),
+  results: z.tuple([
+    z.object({ status: z.enum(["skipped", "failed"]), message: z.string() }),
+  ]),
+});
 
 function statementFromConfirmationSummary(summary: string): string {
   return summary.trim().replace(/[?？]+$/u, "");
@@ -64,17 +70,21 @@ export function buildConfirmedActionResult(
   pendingConfirmation: PendingConfirmation,
   result: unknown,
 ): ConfirmedActionResult {
-  const failed = isFailedToolOutput(result);
+  const successResult = toolSuccessSchema.safeParse(result);
+  const unapplied = unappliedActionSchema.safeParse(successResult.data?.data);
+  const failed =
+    unapplied.success || failedToolOutputSchema.safeParse(result).success;
   const prefix = failed ? "Failed" : "Completed";
-  const errorMessage = failed
-    ? (readString(result, "error") ?? readString(result, "message"))
-    : undefined;
+  const errorMessage = unapplied.success
+    ? unapplied.data.results[0].message
+    : failed
+      ? (readString(result, "error") ?? readString(result, "message"))
+      : undefined;
   const actionLabel = statementFromConfirmationSummary(
     failed
       ? pendingConfirmation.summary
       : (pendingConfirmation.completionSummary ?? pendingConfirmation.summary),
   );
-  const successResult = toolSuccessSchema.safeParse(result);
   // What the action verified, such as what storage now holds after a write.
   const detail = errorMessage ?? successResult.data?.completionDetail;
   const peer = isPeerMessageTool(pendingConfirmation.toolName);
@@ -119,9 +129,7 @@ export function buildConfirmedActionResult(
       : {}),
     state: failed ? "output-error" : "output-available",
     output: result,
-    ...(failed
-      ? { error: readString(result, "error") ?? "Action failed" }
-      : {}),
+    ...(failed ? { error: errorMessage ?? "Action failed" } : {}),
   };
   // A save of several files shows each saved file's attachment.
   const attachmentCards = successResult.success
