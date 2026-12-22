@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  identityChangedChannel,
   instantiatePluginPackageDefinition,
   type Plugin,
   type WebRouteDefinition,
@@ -46,8 +47,17 @@ type Fetch = (
   init?: RequestInit,
 ) => Promise<Response>;
 
+/** Waits for the plugin's background work, up to half a second. */
+async function until(done: () => boolean): Promise<void> {
+  for (const _ of Array.from({ length: 50 })) {
+    if (done()) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 async function installed(
   options: {
+    brainName?: () => string;
     executionOnly?: boolean;
     fetch?: Fetch;
     auth?: Parameters<typeof createMockAuthBackend>[0];
@@ -58,9 +68,18 @@ async function installed(
   routes: WebRouteDefinition[];
   provisioned: ProvisionOAuthClientInput[];
   dataDir: string;
+  shell: ReturnType<typeof createMockShell>;
 }> {
   const CONFIG = await freshConfig();
   const shell = createMockShell({ encryptionKey: KEYS_SECRET });
+  const { brainName } = options;
+  if (brainName) {
+    const identity = shell.getIdentity();
+    shell.getIdentity = (): typeof identity => ({
+      ...identity,
+      name: brainName(),
+    });
+  }
   const provisioned: ProvisionOAuthClientInput[] = [];
   shell.getAuthRegistry().bindBackend(
     createMockAuthBackend({
@@ -97,6 +116,7 @@ async function installed(
     routes: plugins.flatMap((plugin) => plugin.getWebRoutes?.() ?? []),
     provisioned,
     dataDir: CONFIG.dataDir,
+    shell,
   };
 }
 
@@ -157,11 +177,51 @@ describe("the matrix-server plugin", () => {
         },
       },
     ]);
-    // The bot's account check, then its keys device signing in.
-    expect(requests).toEqual([
-      "/_matrix/client/v3/login",
-      "/_matrix/client/v3/login",
-    ]);
+    // The bot's account check comes first; its other work signs in after.
+    expect(requests[0]).toBe("/_matrix/client/v3/login");
+  });
+
+  it("shows the bot under the brain's name, and follows a new one", async () => {
+    let shown = "_brain 💕";
+    const names: string[] = [];
+    let brainName = "Team Brain";
+    const { plugins, shell } = await installed({
+      brainName: () => brainName,
+      fetch: async (input, init) => {
+        const path = decodeURIComponent(new URL(String(input)).pathname);
+        if (
+          path ===
+          "/_matrix/client/v3/profile/@_brain:brain.example.com/displayname"
+        ) {
+          if (init?.method === "PUT") {
+            shown = z
+              .object({ displayname: z.string() })
+              .parse(JSON.parse(String(init.body))).displayname;
+            names.push(shown);
+            return Response.json({});
+          }
+          return Response.json({ displayname: shown });
+        }
+        return Response.json({ access_token: "t" });
+      },
+    });
+
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    await until(() => names.length === 1);
+    brainName = "Renamed Brain";
+    const changed = {
+      type: identityChangedChannel.name,
+      payload: { entityType: "brain-character" },
+      sender: "shell",
+      broadcast: true,
+    };
+    await shell.getMessageBus().send(changed);
+    await until(() => names.length === 2);
+    await shell.getMessageBus().send(changed);
+
+    expect(names).toEqual(["Team Brain", "Renamed Brain"]);
   });
 });
 
@@ -185,9 +245,20 @@ describe("the brain's device on each person's account", () => {
     const callback =
       "https://brain.example.com/_matrix/client/unstable/login/sso/callback/matrix-homeserver";
     const setUps: PersonSession[] = [];
+    const renamed: string[] = [];
     const { plugins } = await installed({
       fetch: async (input, init) => {
         const url = new URL(String(input));
+        if (decodeURIComponent(url.pathname).includes("/profile/@ada:")) {
+          if (init?.method !== "PUT") {
+            return Response.json({ displayname: "usr_ada 💕" });
+          }
+          expect(new Headers(init.headers).get("authorization")).toBe(
+            "Bearer AT",
+          );
+          renamed.push(String(init.body));
+          return Response.json({});
+        }
         if (url.pathname.endsWith("/login/sso/redirect/matrix-homeserver")) {
           return new Response(null, {
             status: 302,
@@ -254,6 +325,9 @@ describe("the brain's device on each person's account", () => {
     ).toEqual([
       { userId: "@ada:brain.example.com", accessToken: "AT", deviceId: "DEV" },
     ]);
+    // The hearts the homeserver put after their name go.
+    await until(() => renamed.length > 0);
+    expect(renamed).toEqual(['{"displayname":"usr_ada"}']);
   });
 });
 
