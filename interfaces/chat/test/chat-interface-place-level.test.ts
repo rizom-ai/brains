@@ -17,12 +17,11 @@ import {
   type MockMessage,
   type MockThread,
 } from "./harness/chat-interface-harness";
+import { ROOM, matrixRoom } from "./harness/matrix-room";
 
-const BOT = "@_brain:brain.example.com";
 const MIRA = "@mira:brain.example.com";
 const JO = "@jo:brain.example.com";
 const STRANGER = "@sam:elsewhere.example";
-const ROOM = `matrix:${encodeURIComponent("!room:brain.example.com")}`;
 
 function principal(
   userId: string,
@@ -49,45 +48,6 @@ function link(
       ? { state: "resolved" as const, principal: principal(subject, level) }
       : { state: "unbound" as const };
   });
-}
-
-/** A Matrix room whose members a test changes as it goes. */
-function matrixRoom(members: string[]): {
-  thread: MockThread;
-  invite: (userId: string) => void;
-  roomState: ReturnType<typeof mock>;
-} {
-  const present = new Map(members.map((id) => [id, "join"]));
-  present.set(BOT, "join");
-  const roomState = mock(async (_roomId: string) => [
-    {
-      type: "m.room.join_rules",
-      state_key: "",
-      content: { join_rule: "invite" },
-    },
-    {
-      type: "m.room.history_visibility",
-      state_key: "",
-      content: { history_visibility: "shared" },
-    },
-    ...[...present].map(([id, membership]) => ({
-      type: "m.room.member",
-      state_key: id,
-      content: { membership },
-    })),
-  ]);
-  return {
-    thread: createThread({
-      id: ROOM,
-      channelId: ROOM,
-      adapter: Object.assign(
-        { name: "matrix" },
-        { getClient: () => ({ roomState }) },
-      ),
-    }),
-    invite: (userId): void => void present.set(userId, "invite"),
-    roomState,
-  };
 }
 
 function from(userId: string, text = "What is our plan?"): MockMessage {

@@ -145,15 +145,17 @@ See [what the brain shows in a shared place](../../docs/interface-setup.md#what-
 
 Public agent turns require [available public spending credit](../../docs/interface-setup.md#switching-guest-chat-on), including DMs, suggested prompts, paid follow-ups and background link capture. The shared ledger reserves $0.05 and counts the full reservation when the agent reports no measured cost. Owners and granted roles bypass this check.
 
-Upload handling is permission-gated before download: public users' Discord or Slack attachments are not fetched or passed to the agent. Confirmation safety is enforced by the agent permission layer and explicit approval-id selection when multiple approvals are pending.
+Upload handling is permission-gated before download: public users' Discord, Slack or Matrix attachments are not fetched or passed to the agent. Confirmation safety is enforced by the agent permission layer and explicit approval-id selection when multiple approvals are pending.
 
 ## Stored uploads
 
-Discord and Slack source uploads are kept in the runtime's shared upload store (`upload`), with unguessable `upload-<uuid>` refs, as web chat's are. Chat serves no upload route of its own. Guardrails:
+Discord, Slack and Matrix source uploads are kept in the runtime's shared upload store (`upload`), with unguessable `upload-<uuid>` refs, as web chat's are. Chat serves no upload route of its own. Guardrails:
 
 - only trusted/admin platform users can create reusable upload refs;
 - public users cannot cause attachments to be fetched or reused;
 - refs are random UUIDs and runtime uploads are pruned by the shared upload registry.
+
+On Matrix, a file is downloaded from the bot's own homeserver with the bot's session, never from an address in the message: only an `mxc://` address names a file. The download stops at the upload limit. In an encrypted room the file is checked against the hash in its message, then decrypted with the key there. A file that fails either check is reported as one that could not be read. When a message has a caption, the caption is the text and the file keeps its own name; a message that is only a file has no text. Generated files are sent as native Matrix files, and to an encrypted room only encrypted: if the bot cannot tell yet whether a room is encrypted, sending fails.
 
 The per-platform upload stores chat kept before it wrote the shared one (`discord-chat`, `slack-chat`) are retired: chat deletes their `uploads` directories at startup, and their old URLs (`/api/webhooks/chat/discord/uploads`, `/api/webhooks/chat/slack/uploads`) answer 404.
 

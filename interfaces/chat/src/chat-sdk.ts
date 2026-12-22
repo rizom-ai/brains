@@ -1,5 +1,6 @@
 import type { ClassRuntimeState } from "@brains/sdk/internal/interface-runtime";
 import type { EncryptingMatrixClient } from "./matrix-encryption";
+import { downloadMatrixMedia, encryptMatrixMedia } from "./matrix-media";
 import { Chat, type Adapter, type Message } from "chat";
 import { createDiscordAdapter } from "@chat-adapter/discord";
 import { OwnerDiscordAdapter } from "./owner-discord-adapter";
@@ -165,6 +166,12 @@ export function createChatSdkApp(
                 recoveryKey: credentials.recoveryKey,
               }
             : undefined;
+        },
+        // Files, read and sent: what the adapter lacks for encrypted rooms.
+        media: {
+          download: (source, session): Promise<Buffer> =>
+            downloadMatrixMedia(source, session),
+          encrypt: encryptMatrixMedia,
         },
         userName: options.userName,
         // Joining on invite is how a person opens a DM with the bot and how

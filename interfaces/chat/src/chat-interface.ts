@@ -74,6 +74,7 @@ import {
 } from "./matrix-delivery";
 import { encryptAsBot } from "./matrix-encryption";
 import { matrixInviteDecision } from "./matrix-invites";
+import { CHAT_PLATFORMS } from "./types";
 import type { ChatIdentityAccess } from "./chat-identity";
 import {
   PlaceLevels,
@@ -651,7 +652,7 @@ export function createChatInterface(
           getUploadStore: (
             platform: string,
           ): ScopedRuntimeUploadStore | undefined =>
-            platform === "discord" || platform === "slack"
+            CHAT_PLATFORMS.some((candidate) => candidate === platform)
               ? uploadCoordinator.getCanonicalStore()
               : undefined,
           getThreadIdParts,

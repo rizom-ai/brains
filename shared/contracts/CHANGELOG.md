@@ -1,5 +1,14 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1160
+
+### Patch Changes
+
+- [#1814](https://github.com/rizom-ai/brains/pull/1814) [`e29e759`](https://github.com/rizom-ai/brains/commit/e29e7596905e368abd145a07da2863355c7ec213) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can share a record with a group of people at once. Create a group such as Board under **Administration → Groups** and add its members, then choose the group in a record's **Share** dialog, which lists who is in it. Membership is live: someone added to the group later reads everything already shared with it, and someone removed from it stops reading those records. Current members are sent the same private notice as individual readers.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1160
+  - @brains/utils@0.2.0-alpha.1160
+
 ## 0.2.0-alpha.1159
 
 ### Patch Changes

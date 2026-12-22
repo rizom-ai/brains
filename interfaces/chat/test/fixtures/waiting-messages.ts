@@ -45,7 +45,8 @@ const waiting = new WaitingMessages({
   bots: { slack: "slack" },
   expectsTurn: (): Promise<boolean> => Promise.resolve(true),
   now: Date.now,
-  wait: (ms): Promise<void> => Bun.sleep(ms),
+  // Limits on how long a stop may take. None is reached here.
+  wait: (): Promise<void> => Promise.withResolvers<void>().promise,
   every: (): (() => void) => (): void => {},
   warn: (message): void => {
     seen.push(message);
