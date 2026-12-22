@@ -56,6 +56,7 @@ describe("Matrix media", () => {
     for (const url of [
       "https://evil.test/steal",
       "mxc://friend.test/../../v3/account/whoami",
+      "mxc://../config",
       "mxc://friend.test/abc?x=1",
       "mxc://friend.test",
     ]) {

@@ -5,7 +5,7 @@ import type { ChatFetch } from "./chat-input-builder";
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 /** A server name and a media id, neither able to leave the media path. */
-const MXC = /^mxc:\/\/([A-Za-z0-9.:[\]-]+)\/([A-Za-z0-9_-]+)$/;
+const MXC = /^mxc:\/\/([A-Za-z0-9[][A-Za-z0-9.:[\]-]*)\/([A-Za-z0-9_-]+)$/;
 
 /** The key of an encrypted file, as its message carries it. */
 const encryptedFileSchema = z.object({
