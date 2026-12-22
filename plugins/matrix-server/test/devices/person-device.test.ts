@@ -429,10 +429,16 @@ describe("a long history in the key backup", () => {
 
   it("goes on where it stopped", async () => {
     const { who } = await withHistory(3_000);
-    let commits = 0;
-    const store = { ...beside(who), onCommit: (): void => void commits++ };
-    const device = await run(who, store);
-    await until(() => commits > 60);
+    let moments = 0;
+    const halfway = Promise.withResolvers<void>();
+    const device = await run(who, {
+      ...beside(who),
+      onCommit: (): void => {
+        moments += 1;
+        if (moments === 60) halfway.resolve();
+      },
+    });
+    await halfway.promise;
     await device.close();
     const before = await storedBeside(who);
     expect(before).toBeGreaterThan(200);
@@ -440,7 +446,7 @@ describe("a long history in the key backup", () => {
 
     let taken = 0;
     beforeImport((count) => (taken += count));
-    const again = await run(who, store);
+    const again = await run(who, beside(who));
     await until(() => !again.takingOldKeys, Date.now() + 50_000);
     await again.close();
     expect(await storedBeside(who)).toBe(3_001);
@@ -450,12 +456,15 @@ describe("a long history in the key backup", () => {
   it("does not have a room read again for every few keys, only once at the end", async () => {
     const { who } = await withHistory(1_000);
     const device = await run(who, beside(who));
-    await until(() => device.inSync);
     const updates: RoomUpdate[] = [];
     device.watch("!old0:test", (update) => updates.push(update));
-    await until(() => !device.takingOldKeys, Date.now() + 20_000);
+    await until(
+      () => device.inSync && !device.takingOldKeys,
+      Date.now() + 20_000,
+    );
     await Bun.sleep(20);
-    expect(updates).toEqual([{ type: "changed" }]);
+    // One for the first round with the homeserver, and one for the keys.
+    expect(updates).toEqual([{ type: "changed" }, { type: "changed" }]);
   }, 30_000);
 
   it("leaves out an entry that does not open", async () => {
@@ -483,8 +492,44 @@ describe("a long history in the key backup", () => {
     };
     const device = await run(who, beside(who));
     expect(await until(() => !device.takingOldKeys)).toBe(true);
-    expect(device.inSync).toBe(true);
+    expect(await until(() => device.inSync)).toBe(true);
   });
+
+  it("stops in order when the device closes right as the last key is in", async () => {
+    const { who } = await withHistory(8);
+    const closed = Promise.withResolvers<void>();
+    let device: PersonDevice | undefined;
+    device = await run(who, {
+      ...beside(who),
+      onCommit: (moment): void => {
+        if (moment === "after" && device?.takingOldKeys === false) {
+          closed.resolve(device.close());
+          device = undefined;
+        }
+      },
+    });
+    const { ended } = device;
+    await closed.promise;
+    expect(await ended).toEqual({ reason: "closed" });
+  });
+
+  it("is no news any more once the device was signed out", async () => {
+    const { who } = await withHistory(1_000);
+    const device = await run(who, beside(who));
+    await until(() => device.inSync);
+    let ended = false;
+    const late: RoomUpdate[] = [];
+    device.watch("!old0:test", (update) => {
+      if (ended) late.push(update);
+    });
+    homeserver.signOut(who.accessToken);
+    expect(await device.ended).toMatchObject({ reason: "signed-out" });
+    ended = true;
+    expect(device.takingOldKeys).toBe(true);
+    await until(() => !device.takingOldKeys, Date.now() + 20_000);
+    await Bun.sleep(20);
+    expect(late).toEqual([]);
+  }, 30_000);
 
   it("is asked for again when the homeserver was away", async () => {
     const { who } = await withHistory(8);

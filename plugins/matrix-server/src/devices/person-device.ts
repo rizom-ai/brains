@@ -83,6 +83,7 @@ export class PersonDevice {
   /** What the last sync said of the keys the homeserver has left. */
   private keysLeft: string | undefined;
   private syncing = false;
+  private over = false;
 
   private constructor(options: PersonDeviceOptions, parts: Parts) {
     this.deviceId = options.deviceId;
@@ -180,7 +181,13 @@ export class PersonDevice {
     await this.parts.machine.close();
     await this.backups.idle();
     await this.history;
-    this.stopped.resolve({ reason: "closed" });
+    this.end({ reason: "closed" });
+  }
+
+  /** Whoever watched a room hears of the end, and of nothing after it. */
+  private end(stopped: StoppedDevice): void {
+    this.over = true;
+    this.stopped.resolve(stopped);
   }
 
   /** What `open` does with a new device; nothing else calls it. */
@@ -228,7 +235,7 @@ export class PersonDevice {
   private start(): void {
     if (this.takingOldKeys) {
       this.history = this.takeOldKeys().catch((error: unknown) =>
-        this.stopped.resolve({ reason: "failed", error }),
+        this.end({ reason: "failed", error }),
       );
     }
     void this.run().then(
@@ -236,7 +243,7 @@ export class PersonDevice {
       (error: unknown) => {
         this.syncing = false;
         const signedOut = error instanceof HomeserverError;
-        this.stopped.resolve(
+        this.end(
           signedOut ? { reason: "signed-out" } : { reason: "failed", error },
         );
       },
@@ -252,7 +259,8 @@ export class PersonDevice {
     const { accountKeys, database } = this.parts;
     const { signal } = this.stopping;
     let retryMs = SYNC_RETRY_MS;
-    while (this.takingOldKeys) {
+    // Closing gives the store up: it cannot be asked any more then.
+    while (!this.isClosing() && this.takingOldKeys) {
       try {
         await this.histories.run(
           () =>
@@ -272,7 +280,6 @@ export class PersonDevice {
           error,
         });
         await this.pause(retryMs);
-        if (this.isClosing()) return;
         retryMs = Math.min(retryMs * 2, OLD_KEYS_RETRY_CAP_MS);
       }
     }
@@ -422,6 +429,7 @@ export class PersonDevice {
   }
 
   private tell(roomId: string, update: RoomUpdate): void {
+    if (this.over) return;
     for (const listener of this.watchers.get(roomId) ?? []) listener(update);
   }
 
@@ -433,7 +441,7 @@ export class PersonDevice {
       } catch (error) {
         if (this.isClosing()) return;
         if (error instanceof DeviceProcessError) {
-          this.stopped.resolve({ reason: "failed", error });
+          this.end({ reason: "failed", error });
           return;
         }
         // Tried again with the next keys, and when the device next starts.
