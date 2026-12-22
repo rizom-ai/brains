@@ -92,11 +92,11 @@ export interface ScaffoldOptions {
  * The scaffolded shape is a real package: it has its own `package.json`
  * with `@rizom/brain`, React, and React DOM as deps so `bun install && bunx brain
  * start` works from the new dir. Recipes with an active website surface
- * also ship local `src/site.tsx` and `src/theme.css` convention files as
- * editable starting points while `brain.yaml` stays pinned to the recipe's
- * built-in site. The local theme scaffold layers on top of the active
- * base theme automatically; the local site scaffold activates when the
- * operator switches `brain.yaml` to the local site convention.
+ * also ship `src/site.example.tsx` and `src/theme.css` as editable starting
+ * points while the brain serves the recipe's built-in site. The local theme
+ * scaffold layers on top of the active base theme automatically; the site
+ * starter does nothing until the operator renames it to `src/site.tsx`,
+ * which the runtime always uses when present.
  *
  * The `tsconfig.json` extends the public `@rizom/brain` instance config
  * so standalone apps share the same JSX/runtime authoring contract.
@@ -683,7 +683,8 @@ function writePackageJson(dir: string): void {
 }
 
 function writeSiteSource(dir: string): void {
-  writeScaffoldFile(join(dir, "src", "site.tsx"), starterSite);
+  if (existsSync(join(dir, "src", "site.tsx"))) return;
+  writeScaffoldFile(join(dir, "src", "site.example.tsx"), starterSite);
 }
 
 export const starterSite = `import { defineSection, defineSite, sectionGroup, z } from "@rizom/site";
@@ -773,7 +774,7 @@ function writeThemeCss(dir: string): void {
 function writeReadme(dir: string, recipe: BrainRecipeName): void {
   const name = basename(dir);
   const siteAuthoringLines = shouldScaffoldLocalSiteTheme(recipe)
-    ? "- `src/site.tsx` — local schema-first site scaffold built on `@rizom/site`\n- `src/theme.css` — local theme scaffold\n"
+    ? "- `src/site.example.tsx` — a starter for your own site, built on `@rizom/site`; rename it to `src/site.tsx` to use it\n- `src/theme.css` — local theme scaffold\n"
     : "";
   const examples = existsSync(join(dir, "examples"))
     ? `The optional examples in \`examples/\` are not imported or published. Before first start, review them and copy only files you want into the same paths under \`seed-content/\`. Check visibility and publication status first.\n\n`

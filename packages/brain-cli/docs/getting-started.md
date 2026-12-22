@@ -117,7 +117,7 @@ Existing Brains keep their content. Before publishing, review the actual entries
 - `.env.example` and `.env.schema` — environment contract
 - `.gitignore` and `tsconfig.json`
 - `.env` — only when a provider key is given (`--openai-api-key` or the interactive prompt)
-- `src/site.tsx` and `src/theme.css` for site-enabled recipes
+- `src/site.example.tsx` and `src/theme.css` for site-enabled recipes. The Brain serves its built-in site until you rename the first to `src/site.tsx`
 - optional deployment files with `--deploy`
 
 ## Init options
