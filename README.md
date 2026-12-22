@@ -1,26 +1,39 @@
-# brains
+# Rizom Brain
 
-**A self-hosted AI knowledge agent that reads and writes your markdown.**
+**Turn what you know into an agent that works for you.**
 
-`brains` lets you run an AI assistant around files you own. Your notes, posts, pages, images, and profile data live as markdown in a local `brain-data/` folder. The running brain can search that content, update it, expose it to tools like Claude or Cursor, and publish a static website from the same source.
+A Brain is an open-source AI agent built on your own markdown files. Ask it questions, have it draft from your notes, and publish the result to your own website. You run it, and the files stay yours.
 
-> **Status:** `0.2.0` alpha. A candidate is nominated for stable `0.2.0` and passed its registry, packed, live and evaluation checks; deployment certification, a soak and explicit authorization remain before stable publication. It works today, but APIs outside the documented `0.2` candidate surface may still change before `1.0`. See [the roadmap](docs/roadmap.md) and [STABILITY.md](STABILITY.md).
+[![Demo: a question is answered from saved notes, a blog post is drafted and edited, and the post appears on a website](docs/assets/demo.gif)](docs/assets/demo.mp4)
 
-## Who this is for
+_A real Brain with fictional notes. Waiting time is shortened. [Watch it as a video](docs/assets/demo.mp4)._
 
-Use `brains` if you want to:
+[Quickstart](#quickstart) · [Documentation](https://docs.rizom.ai) · [Ask a live Brain](https://rizom.ai/ask) · [Roadmap](docs/roadmap.md)
 
-- keep your knowledge in markdown instead of a hosted app
-- run a personal or site-focused AI assistant on your own machine or server
-- connect that assistant to Claude Desktop, Cursor, or other MCP clients
-- publish a website from the same content the assistant uses
-- customize behavior with plugins when the defaults are not enough
+> **Alpha.** It works today, but APIs may still change before `1.0`. See [what is stable](STABILITY.md).
 
-It is **not** a hosted SaaS, a Notion/Obsidian clone, or a stable third-party plugin platform yet.
+## What you can do with it
+
+- **Ask your own notes.** Answers link to the notes they came from.
+- **Write from what you already have.** Turn notes into posts, presentations and newsletters, then edit them in the browser, Obsidian or any text editor.
+- **Publish a website** from the same files, and choose who can read each one.
+- **Use it from Claude, Cursor** or another MCP client, or chat with it in Discord, Slack or Matrix.
+- **Connect it to other Brains**, so people can ask each other without sharing a whole notebook.
+
+<p>
+  <img src="docs/assets/studio.png" width="49%" alt="Studio, the browser workspace, with a post open in the editor">
+  <img src="docs/assets/site.png" width="49%" alt="The website a Brain publishes from the same files">
+</p>
+
+## Brains you can visit
+
+- [rizom.ai](https://rizom.ai) is the project's own site. [Ask it something](https://rizom.ai/ask).
+- [docs.rizom.ai](https://docs.rizom.ai) is this documentation, served by a Brain.
+- [yeehaa.io](https://yeehaa.io) is a personal site and essays.
 
 ## Quickstart
 
-Install Bun first, then:
+You need [Bun](https://bun.sh) 1.5.0 or newer (macOS, Linux, or Windows via WSL2) and an OpenAI API key. [Other providers and local models](packages/brain-cli/docs/getting-started.md#model-keys) work too.
 
 ```bash
 bun add -g @rizom/brain
@@ -31,82 +44,35 @@ bun install
 bunx brain start
 ```
 
-This creates a new brain instance with:
+Open the one-time `/setup` link it prints, register a passkey, and save your first note in Studio.
 
-- `brain.yaml` — main configuration
-- `.env.example` and `.env.schema` — environment/secrets reference
-- `package.json` — pins the runtime package
-- `tsconfig.json`, `.gitignore`, and a local `README.md`
-- `brain-data/` — created/seeded on first run when file sync is active
+The `personal` recipe gives you notes and chat. Use `professional` to add a website and publishing, as in the demo, or `team` for a shared workspace. [Compare the recipes](packages/brain-cli/docs/getting-started.md#recipes).
 
-On first start, instances with the `web` bundle (including personal) print a one-time `/setup` URL. Open it locally, register a passkey, and use that passkey for browser and OAuth-based MCP access. Auth state is stored in `./data/auth`; keep it when deploying or backing up.
+A `professional` Brain starts with a blank homepage in `src/site.tsx` for you to build on. To get the built-in site from the demo instead, remove `src/site.tsx` and `src/theme.css` before the first start.
 
 **Before importing notes:** Markdown without a visibility setting defaults to `public`, even on a personal brain. Use `visibility: restricted` in the YAML frontmatter for admin-only notes. See [import and backup guidance](docs/guides/self-hosting.md#bring-a-folder) and [Getting Started](packages/brain-cli/docs/getting-started.md).
 
 ## Connect Claude, Cursor, or another MCP client
 
-MCP is the protocol many AI apps use to connect to external tools and data.
+With your Brain running, add `http://localhost:8080/mcp` to any MCP client that supports OAuth and approve access in the browser. After deployment, use `https://your-domain.com/mcp`.
 
-For a running personal brain, connect an OAuth-capable client to `http://localhost:8080/mcp` and approve access in the browser.
-
-For stdio instead, stop the running instance. The client will launch it. Add `mcp` under the existing `plugins` key in `brain.yaml`:
-
-```yaml
-plugins:
-  mcp:
-    transport: stdio
-```
-
-Point the client at your brain directory:
-
-```json
-{
-  "mcpServers": {
-    "mybrain": {
-      "command": "brain",
-      "args": ["start"],
-      "cwd": "/absolute/path/to/mybrain"
-    }
-  }
-}
-```
-
-The brain logs to stderr in this mode and stops when the client disconnects. If the client cannot find `brain`, use the absolute path that `which brain` prints. See [Interface Setup](docs/interface-setup.md#stdio-mcp).
-
-For HTTP MCP after deployment:
-
-```text
-https://your-domain.com/mcp
-```
-
-OAuth-capable clients can use the built-in browser/passkey login. `MCP_AUTH_TOKEN` is a static token for local development only; a production brain refuses it.
+For clients that launch the Brain themselves, see [stdio setup](docs/interface-setup.md#stdio-mcp).
 
 ## How it works
 
-A brain has three main pieces:
-
-1. **Content** — markdown files in `brain-data/`
-2. **Definition + bundles** — one ordered catalog with nine capability bundles and the policy-only `team` bundle
-3. **Runtime** — the `brain` process that resolves selection, indexes content, serves tools, and optionally builds a site
-
 ```text
-brain.yaml + brain-data/
-  → brain start
-  → running AI knowledge agent
-     ├─ content tools
-     ├─ MCP endpoint
-     ├─ optional web dashboard / site
-     └─ optional integrations like Discord
+brain-data/   your notes, posts and images, as files
+brain.yaml    which features are switched on
+    │
+    ▼
+brain start
+    ├─ Studio: write, chat and publish in the browser
+    ├─ MCP: Claude, Cursor and other assistants
+    ├─ website: built from the entries you publish
+    └─ integrations: Discord, Slack, Matrix, other Brains
 ```
 
-## Recipes and postures
-
-- `headless` — `core`
-- `personal` — `core + media + web + chat`
-- `professional` — `core + media + automation + web + chat + site + publishing + federation`
-- `team` — `core + media + automation + web + chat + site + team`, plus `docs` and `action-board`
-
-If you are trying `brains` for the first time, use `brain init --recipe personal`. Recipes expand to explicit YAML and have no runtime meaning.
+Edit a file and the Brain picks up the change. Change something in Studio or chat and the file changes. The [architecture overview](docs/architecture-overview.md) explains the rest.
 
 ## Documentation
 
@@ -131,37 +97,9 @@ Deeper topics:
 - [Theming Guide](docs/theming-guide.md)
 - [Roadmap](docs/roadmap.md)
 
-## Repository map
-
-This is mainly useful if you are developing the framework itself:
-
-```text
-packages/brain-cli/    canonical definition, recipes, assets, and @rizom/brain CLI/runtime
-packages/brains-ops/   operator CLI for fleets: @rizom/ops
-packages/site/         site authoring surface: @rizom/site
-packages/ui/           React components for sites and plugin views: @rizom/brain-ui
-shell/                 core runtime and services
-plugins/               built-in service plugins
-entities/              built-in content/entity plugins
-interfaces/            built-in interfaces: MCP, web, Discord, etc.
-shared/                shared utilities, themes, site engine
-sites/                 site packages
-docs/                  documentation and plans
-scripts/               repository checks and release tooling
-patches/               version-pinned dependency patches
-```
-
-## Requirements
-
-| Requirement | Support                        |
-| ----------- | ------------------------------ |
-| Bun         | `>= 1.5.0`                     |
-| Runtime     | Bun only                       |
-| OS          | macOS, Linux, Windows via WSL2 |
-
 ## Contributing
 
-This project is currently maintainer-led. Bug reports, documentation fixes, and focused patches are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+This project is currently maintainer-led. Bug reports, documentation fixes, and focused patches are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup and the repository layout.
 
 ## License
 

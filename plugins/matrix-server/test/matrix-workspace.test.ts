@@ -276,6 +276,20 @@ describe("the Matrix workspace", () => {
     ]);
   });
 
+  it("refreshes while a device can arrive or the account is being set up, and not when the keys are elsewhere", async () => {
+    const state = await fixture({
+      ada: HELD,
+      bob: { keys: "elsewhere", matrixUserId: "@bob:brain.example.com" },
+    });
+    const refresh = z.object({ refreshAfterMs: z.number().optional() });
+    const after = async (userId: string): Promise<number | undefined> =>
+      refresh.parse(JSON.parse(await state.view(userId))).refreshAfterMs;
+
+    expect(await after("ada")).toBe(3000);
+    expect(await after("new-person")).toBe(3000);
+    expect(await after("bob")).toBeUndefined();
+  });
+
   it("lets the agent read a person's own account and settle their device, asking first", async () => {
     const approvals: Approvals = {
       pending: new Map([

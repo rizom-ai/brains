@@ -272,6 +272,9 @@ const matrixWorkspace = defineStudioWorkspace({
     linkAccount,
     unlinkAccount,
   ],
+  // A new device waits only minutes for its emoji, and a new account appears
+  // by itself, so the page shows either without being reloaded.
+  refresh: ({ data }) => (data.keys === "elsewhere" ? undefined : 3000),
   view: ({ data }) => {
     if (data.keys === "none") {
       return {
