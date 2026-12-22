@@ -1,5 +1,11 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.333
+
+### Patch Changes
+
+- [#1819](https://github.com/rizom-ai/brains/pull/1819) [`dda9d39`](https://github.com/rizom-ai/brains/commit/dda9d398bf986fd84698f054d7fb2bb0ae3bc80c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The hubs page no longer names a location for the lab meetings, and the homepage and founding supporters page no longer mention ANBI status or tax deductions.
+
 ## 0.2.0-alpha.332
 
 ### Patch Changes
