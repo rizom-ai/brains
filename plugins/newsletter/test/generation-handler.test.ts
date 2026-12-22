@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
 import type { ContentGenerationConfig, JobHandler } from "@brains/plugins";
-import { createMockProgressReporter } from "@brains/test-utils";
+import {
+  BODY_OPENING_BLOCK_CASES,
+  createMockProgressReporter,
+} from "@brains/test-utils";
 import { generationJobSchema } from "../src/entity/generation";
 import { newsletterMetadataSchema } from "../src/entity/schemas/newsletter";
 import { z } from "@brains/utils/zod";
@@ -201,5 +204,32 @@ describe("the newsletter generation", () => {
         expect(prompt).not.toContain(voiceRule);
       }
     });
+
+    // The issue is asked for a subject and a markdown body, never for
+    // frontmatter: whatever the body opens with is the issue's text.
+    it.each(BODY_OPENING_BLOCK_CASES)(
+      "keeps a written body that opens with %s as the issue's text",
+      async (_name, body) => {
+        harness.getMockShell().generateContent =
+          async (): Promise<unknown> => ({
+            subject: "Weekly Digest",
+            content: body,
+          });
+
+        const result = await run({ prompt: "Write a systems update" });
+
+        expect(result.success).toBe(true);
+        const issue = await harness.getEntityService().getEntity({
+          entityType: "newsletter",
+          id: "weekly-digest",
+          visibilityScope: "restricted",
+        });
+        expect(issue?.content.trim()).toBe(body.trim());
+        expect(issue?.metadata).toEqual({
+          subject: "Weekly Digest",
+          status: "draft",
+        });
+      },
+    );
   });
 });

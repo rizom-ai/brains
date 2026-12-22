@@ -233,7 +233,7 @@ export const newsletterGeneration: EntityGenerationDeclaration<
     return runtime.deduplicated({
       success: true,
       id: slugify(finalSubject),
-      content,
+      body: content,
       metadata,
     });
   },
