@@ -68,7 +68,7 @@ describe("a seminar held from the three brains' recorded openings", () => {
 
     const [seminar] = stored;
     if (!seminar) throw new Error("no seminar written");
-    const turns = readSeminar(seminar).turns.filter(
+    const turns = readSeminar(seminar, "body").turns.filter(
       ({ round }) => round === "opening",
     );
     expect(turns.map((turn) => turn.speaker)).toEqual([

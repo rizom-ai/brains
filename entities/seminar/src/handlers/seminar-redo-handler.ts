@@ -64,7 +64,7 @@ export async function redoSeminar(
 ): Promise<SeminarRedoResult> {
   const stored = await deps.load(data.seminar);
   if (!stored) throw new Error(`No seminar ${data.seminar}`);
-  const { frontmatter, turns } = readSeminar(stored);
+  const { frontmatter, turns } = readSeminar(stored, "body");
   if (frontmatter.status !== "draft") {
     throw new Error(`Seminar ${data.seminar} is published and is not redone`);
   }

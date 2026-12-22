@@ -5,7 +5,7 @@ import {
   storedSourceSchema,
   type FieldMapping,
 } from "@brains/content-formatters";
-import { recordFields } from "@brains/contracts";
+import { recordFields, type EntityContentForm } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import {
   seminarBodySchema,
@@ -90,14 +90,18 @@ export interface SeminarParts {
 }
 
 /**
- * A seminar as read: its fields from its metadata, or from the stored
- * document when it is read as stored, and its body's turns.
+ * A seminar as read, in the form its caller holds it: an ordinary read is
+ * its body, its fields its metadata; one read as stored (`source: true`) is
+ * its document. Its fields, and its body's turns.
  */
-export function readSeminar(record: {
-  readonly content: string;
-  readonly metadata?: Readonly<Record<string, unknown>> | undefined;
-}): SeminarParts {
-  const { fields, body } = recordFields(record);
+export function readSeminar(
+  record: {
+    readonly content: string;
+    readonly metadata?: Readonly<Record<string, unknown>> | undefined;
+  },
+  form: EntityContentForm,
+): SeminarParts {
+  const { fields, body } = recordFields(record, form);
   const { turns, closing } = readSeminarBody(body);
   return {
     frontmatter: seminarFrontmatterSchema.parse(fields),
