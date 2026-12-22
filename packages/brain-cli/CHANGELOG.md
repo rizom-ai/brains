@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1168
+
+### Patch Changes
+
+- [#1847](https://github.com/rizom-ai/brains/pull/1847) [`6efcee2`](https://github.com/rizom-ai/brains/commit/6efcee2bff413db77f45147a5fc3dc30dbfe61d6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every team has a room: _Everyone_, an encrypted Matrix room with the brain and each active Trusted and Admin person. Its members follow the People page. Someone who leaves it by themselves is not brought back. People read and write in it in Studio's Chat, beside those who use Element.
+
+- [#1847](https://github.com/rizom-ai/brains/pull/1847) [`52cbc87`](https://github.com/rizom-ai/brains/commit/52cbc87e80e8da297fceebad43ba5625f3730fda) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a room in Studio's Chat, people reply to a message and mention someone, the brain included, by typing @ and a name. The list shows how many messages are new; what someone read in Studio counts as read in Element, and the other way around. Files of up to 24 MB are sent and opened there too, encrypted as Element does it: images show in place, anything else is downloaded. A conversation also stays at its newest message when an image in it loads.
+
 ## 0.2.0-alpha.1167
 
 ### Patch Changes
