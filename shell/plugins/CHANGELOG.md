@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1160
+
+### Patch Changes
+
+- [#1814](https://github.com/rizom-ai/brains/pull/1814) [`e29e759`](https://github.com/rizom-ai/brains/commit/e29e7596905e368abd145a07da2863355c7ec213) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can share a record with a group of people at once. Create a group such as Board under **Administration → Groups** and add its members, then choose the group in a record's **Share** dialog, which lists who is in it. Membership is live: someone added to the group later reads everything already shared with it, and someone removed from it stops reading those records. Current members are sent the same private notice as individual readers.
+- Updated dependencies [[`e29e759`](https://github.com/rizom-ai/brains/commit/e29e7596905e368abd145a07da2863355c7ec213)]:
+  - @brains/contracts@0.2.0-alpha.1160
+  - @brains/atproto-contracts@0.2.0-alpha.1160
+  - @brains/content-formatters@0.2.0-alpha.1160
+  - @brains/site-composition@0.2.0-alpha.1160
+  - @brains/ai-service@0.2.0-alpha.1160
+  - @brains/content-service@0.2.0-alpha.1160
+  - @brains/conversation-service@0.2.0-alpha.1160
+  - @brains/entity-service@0.2.0-alpha.1160
+  - @brains/identity-service@0.2.0-alpha.1160
+  - @brains/job-queue@0.2.0-alpha.1160
+  - @brains/mcp-service@0.2.0-alpha.1160
+  - @brains/messaging-service@0.2.0-alpha.1160
+  - @brains/templates@0.2.0-alpha.1160
+  - @brains/recurring-checks@0.2.0-alpha.1160
+  - @brains/utils@0.2.0-alpha.1160
+  - @brains/runtime-state@0.2.0-alpha.1160
+
 ## 0.2.0-alpha.1159
 
 ### Patch Changes
