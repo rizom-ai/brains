@@ -5,6 +5,7 @@ import { hashToken } from "./token-hash";
 import {
   and,
   eq,
+  exists,
   gt,
   isNotNull,
   isNull,
@@ -14,8 +15,12 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { nowSeconds } from "@brains/utils/date";
-import type { AuthRuntimeDatabase } from "./runtime-db";
-import { authSessions } from "./runtime-schema";
+import type {
+  AuthRuntimeDatabase,
+  AuthRuntimeDB,
+  AuthRuntimeWriter,
+} from "./runtime-db";
+import { authSessions, authUsers } from "./runtime-schema";
 import { describeUserAgent } from "./user-agent";
 
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
@@ -28,6 +33,22 @@ function liveDevice(): SQL | undefined {
   return and(
     isNotNull(authSessions.notificationDevice),
     gt(authSessions.notificationUntil, nowSeconds()),
+  );
+}
+
+/** Whether a session has neither ended nor expired, as a condition. */
+export function isLiveSession(db: AuthRuntimeDB, sessionId: string): SQL {
+  return exists(
+    db
+      .select({ id: authSessions.tokenHash })
+      .from(authSessions)
+      .where(
+        and(
+          eq(authSessions.tokenHash, sessionId),
+          isNull(authSessions.revokedAt),
+          gt(authSessions.expiresAt, nowSeconds()),
+        ),
+      ),
   );
 }
 
@@ -70,7 +91,11 @@ export interface AuthSessionPersistence {
     request: Request,
   ): Promise<AuthSessionRecord | undefined>;
   revokeSessionFromRequest(request: Request): Promise<boolean>;
-  revokeSessionsForSubject(subject: string): Promise<number>;
+  /** Pass a transaction to end them with the change they depend on. */
+  revokeSessionsForSubject(
+    subject: string,
+    writer?: AuthRuntimeWriter,
+  ): Promise<number>;
 }
 
 function sessionCookie(
@@ -116,6 +141,29 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
     subject: string,
     options: CreateAuthSessionOptions = {},
   ): Promise<CreateAuthSessionResult> {
+    const session = await this.insertSession(subject, options);
+    if (!session) throw new Error("The session could not be created");
+    return session;
+  }
+
+  /**
+   * Creates a session only while the condition holds, checked in the same
+   * write transaction: what ends the condition also ends this session, or
+   * comes first and there is none.
+   */
+  createSessionWhile(
+    subject: string,
+    condition: SQL,
+    options: CreateAuthSessionOptions = {},
+  ): Promise<CreateAuthSessionResult | undefined> {
+    return this.insertSession(subject, options, condition);
+  }
+
+  private async insertSession(
+    subject: string,
+    options: CreateAuthSessionOptions,
+    condition?: SQL,
+  ): Promise<CreateAuthSessionResult | undefined> {
     const token = `sess_${randomUUID()}`;
     const createdAt = nowSeconds();
     const expiresAt = createdAt + SESSION_TTL_SECONDS;
@@ -129,9 +177,21 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
     };
     const device =
       options.browserRequest && notificationHash(options.browserRequest);
-    if (!device) await this.database.db.insert(authSessions).values(row);
-    else
-      await this.database.db.transaction(async (tx) => {
+    if (!device && !condition)
+      await this.database.db.insert(authSessions).values(row);
+    else {
+      const created = await this.database.db.transaction(async (tx) => {
+        if (condition) {
+          const [holds] = await tx
+            .select({ id: authUsers.id })
+            .from(authUsers)
+            .where(and(eq(authUsers.id, subject), condition));
+          if (!holds) return false;
+        }
+        if (!device) {
+          await tx.insert(authSessions).values(row);
+          return true;
+        }
         // Move, never copy. Signing into another account disconnects the old
         // recipient instead of transferring consent to the new account.
         const [previous] = await tx
@@ -157,7 +217,10 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
               }
             : row,
         );
+        return true;
       });
+      if (!created) return undefined;
+    }
     return {
       subject,
       cookie: sessionCookie(token, expiresAt, options.secure ?? true),
@@ -275,9 +338,10 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
    * how many were revoked. Account actions include reminders on expired sessions.
    */
   private async revokeSessions(
+    writer: AuthRuntimeWriter,
     ...predicates: (SQL | undefined)[]
   ): Promise<number> {
-    const revoked = await this.database.db
+    const revoked = await writer
       .update(authSessions)
       .set({ revokedAt: nowSeconds(), notificationDevice: null })
       .where(and(isNull(authSessions.revokedAt), ...predicates))
@@ -290,6 +354,7 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
     sessionId: string,
   ): Promise<boolean> {
     const revoked = await this.revokeSessions(
+      this.database.db,
       eq(authSessions.userId, subject),
       eq(authSessions.tokenHash, sessionId),
       or(gt(authSessions.expiresAt, nowSeconds()), liveDevice()),
@@ -341,13 +406,17 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
     if (!token) return false;
     return (
       (await this.revokeSessions(
+        this.database.db,
         eq(authSessions.tokenHash, hashToken(token)),
       )) > 0
     );
   }
 
-  async revokeSessionsForSubject(subject: string): Promise<number> {
-    return this.revokeSessions(eq(authSessions.userId, subject));
+  async revokeSessionsForSubject(
+    subject: string,
+    writer: AuthRuntimeWriter = this.database.db,
+  ): Promise<number> {
+    return this.revokeSessions(writer, eq(authSessions.userId, subject));
   }
 }
 

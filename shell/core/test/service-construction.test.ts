@@ -248,7 +248,9 @@ describe("Shell service construction", () => {
           { peerChannel },
         ),
       ).toThrow("template registry failed");
-      expect(peerChannel.onEvent).toHaveBeenCalledTimes(1);
+      // Its events and its requests; a failed construction hears neither.
+      expect(peerChannel.onEvent).toHaveBeenCalledTimes(2);
+      expect(listeners.size).toBe(0);
       const event = {
         type: ENTITY_CHANNELS.updated,
         payload: { entityType: "note", entityId: "after-failure" },

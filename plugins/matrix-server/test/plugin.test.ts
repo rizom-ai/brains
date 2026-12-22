@@ -331,6 +331,85 @@ describe("the brain's device on each person's account", () => {
   });
 });
 
+describe("the ready-made chat with the bot", () => {
+  /** A brain with Ada's device running, and what was asked for her account. */
+  async function withAda(): Promise<{
+    chatStarts: (directMessages: boolean) => Promise<void>;
+    created: string[];
+  }> {
+    const callback = "https://brain.example.com/callback";
+    const created: string[] = [];
+    let ready = false;
+    const { plugins, shell } = await installed({
+      fetch: async (input, init) => {
+        const { pathname } = new URL(String(input));
+        if (pathname.includes("/login/sso/redirect/")) {
+          return new Response(null, {
+            status: 302,
+            headers: { location: "https://brain.example.com/authorize" },
+          });
+        }
+        if (pathname === "/callback") return new Response("?loginToken=LT");
+        if (pathname.endsWith("/createRoom")) {
+          created.push(new Headers(init?.headers).get("authorization") ?? "");
+          return Response.json({ room_id: "!chat:brain.example.com" });
+        }
+        if (pathname.endsWith("/joined_rooms")) {
+          return Response.json({ joined_rooms: [] });
+        }
+        if (pathname.endsWith("/m.direct")) return Response.json({});
+        const bot = String(init?.body ?? "").includes("m.login.password");
+        return Response.json({
+          user_id: bot ? "@_brain:brain.example.com" : "@ada:brain.example.com",
+          access_token: bot ? "bot" : "ADA",
+          device_id: "DEV",
+        });
+      },
+      auth: {
+        listUsers: async () => [person("usr_ada", "active")],
+        authorizeForUser: async () => callback,
+      },
+      setUpPersonKeys: async ({ session }) => {
+        if (session.userId.startsWith("@ada:")) ready = true;
+        return {
+          outcome: { status: "created", recoveryKey: "key" },
+          device: { stop: (): void => undefined },
+        };
+      },
+    });
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    await until(() => ready);
+    return {
+      created,
+      chatStarts: async (directMessages): Promise<void> => {
+        await shell.getMessageBus().send({
+          type: matrixBotCredentialsContract.name,
+          payload: { purpose: "chat", directMessages },
+          sender: "chat",
+        });
+        await until(() => created.length > 0);
+      },
+    };
+  }
+
+  it("is opened from the person's account once the chat answers direct messages", async () => {
+    const { created, chatStarts } = await withAda();
+    expect(created).toEqual([]);
+
+    await chatStarts(true);
+    expect(created).toEqual(["Bearer ADA"]);
+  });
+
+  it("is not opened when the bot would not join it", async () => {
+    const { created, chatStarts } = await withAda();
+
+    await chatStarts(false);
+    expect(created).toEqual([]);
+  });
+});
+
 describe("rooms for trusted peers, as the plugin hears them", () => {
   it("opens the peer's room when its trust is granted, and closes it on a revoke", async () => {
     const CONFIG = await freshConfig();
@@ -385,6 +464,63 @@ describe("rooms for trusted peers, as the plugin hears them", () => {
       "POST /_matrix/client/v3/rooms/!peer:brain.example.com/kick",
       "PUT /_matrix/client/v3/rooms/!peer:brain.example.com/state/m.room.server_acl/",
     ]);
+  });
+});
+
+describe("a homeserver that starts after the brain", () => {
+  it("still gives the bot its encryption, once its account can be made", async () => {
+    const CONFIG = await freshConfig();
+    const shell = createMockShell({ encryptionKey: KEYS_SECRET });
+    let up = false;
+    let setUps = 0;
+    const plugins = instantiatePluginPackageDefinition(
+      createMatrixServerPackage({
+        botRetryDelayMs: 5,
+        fetch: async (): Promise<Response> => {
+          if (!up) throw new Error("ECONNREFUSED");
+          return Response.json({
+            user_id: "@_brain:brain.example.com",
+            access_token: "t",
+            device_id: "brain-keys-1",
+          });
+        },
+        setUpPersonKeys: async () => {
+          setUps += 1;
+          return {
+            outcome: { status: "created", recoveryKey: "BOT KEY" },
+            device: { stop: (): void => undefined },
+          };
+        },
+      }),
+      CONFIG,
+      { name: packageJson.name, version: packageJson.version },
+      { pluginId: "matrix-server" },
+    );
+    await registerAll(shell, plugins);
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    const ask = async (): Promise<string> =>
+      JSON.stringify(
+        await shell.getMessageBus().send({
+          type: matrixBotCredentialsContract.name,
+          payload: { purpose: "chat" },
+          sender: "chat",
+        }),
+      );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Undecided, so the chat asks again instead of starting without it.
+    expect(await ask()).toContain('"success":false');
+
+    up = true;
+    let answer = "";
+    for (const _ of Array.from({ length: 50 })) {
+      answer = await ask();
+      if (answer.includes("BOT KEY")) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(answer).toContain("BOT KEY");
+    expect(setUps).toBe(1);
   });
 });
 

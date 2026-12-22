@@ -76,6 +76,7 @@ function setup(overrides: Partial<EndpointSetupFlow>): EndpointSetupFlow {
     resolveSetupToken: unexpected("resolveSetupToken"),
     hasConflictingAccountSession: unexpected("hasConflictingAccountSession"),
     consumeSetupToken: unexpected("consumeSetupToken"),
+    isSetUp: unexpected("isSetUp"),
     ...overrides,
   };
 }
@@ -375,7 +376,6 @@ describe("WebAuthnEndpoints", () => {
     }): WebAuthnEndpoints {
       return new WebAuthnEndpoints({
         passkeyService: passkeys({
-          hasCredentials: async () => gate.hasCredentials,
           generateRegistrationOptions: async () => ({
             rp: { name: "Brain" },
             user: { id: "user-id", name: "Mira", displayName: "Mira" },
@@ -397,6 +397,7 @@ describe("WebAuthnEndpoints", () => {
           }),
         } satisfies EndpointSessions,
         setupFlow: setup({
+          isSetUp: async () => gate.hasCredentials,
           resolveSetupToken: async () => gate.setup,
           ...(gate.conflictingSession !== undefined && {
             hasConflictingAccountSession: async () =>

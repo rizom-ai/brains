@@ -1,7 +1,9 @@
+import { MATRIX_USER_ID_CLAIM } from "./openid-claims";
 import { randomUUID } from "node:crypto";
 import type { Clock } from "@brains/utils/effect";
 import {
   InvalidGrantError,
+  SessionEndedError,
   type AuthorizationCodePersistence,
 } from "./auth-code-store";
 import {
@@ -100,6 +102,8 @@ export interface OAuthEndpointsOptions {
 export interface OpenIdProfile {
   name: string;
   preferredUsername: string;
+  /** Their account on this brain's own homeserver, once they proved it. */
+  matrixUserId?: string;
 }
 
 /**
@@ -124,9 +128,15 @@ function hasScope(scope: string | undefined, name: string): boolean {
 function profileClaims(
   profile: OpenIdProfile | undefined,
   scope: string | undefined,
-): { name?: string; preferred_username?: string } {
+): Record<string, string> {
   return profile && hasScope(scope, "profile")
-    ? { name: profile.name, preferred_username: profile.preferredUsername }
+    ? {
+        name: profile.name,
+        preferred_username: profile.preferredUsername,
+        ...(profile.matrixUserId
+          ? { [MATRIX_USER_ID_CLAIM]: profile.matrixUserId }
+          : {}),
+      }
     : {};
 }
 
@@ -237,10 +247,7 @@ export class OAuthEndpoints {
         validation.params.clientId,
       ))
     ) {
-      return Response.redirect(
-        await this.issueCodeRedirect(validation.params, session.subject),
-        302,
-      );
+      return this.codeResponse(request, validation.params, session);
     }
 
     const approvalToken = this.createAuthorizationApprovalToken(
@@ -312,10 +319,7 @@ export class OAuthEndpoints {
       );
     }
 
-    return Response.redirect(
-      await this.issueCodeRedirect(validation.params, session.subject),
-      302,
-    );
+    return this.codeResponse(request, validation.params, session);
   }
 
   /**
@@ -330,12 +334,32 @@ export class OAuthEndpoints {
   ): Promise<string> {
     const validation = await this.validateAuthorizationRequest(params, issuer);
     if (!validation.success) throw new Error(validation.error);
-    return this.issueCodeRedirect(validation.params, subject);
+    return this.issueCodeRedirect(validation.params, { subject });
   }
 
+  /** Sends the code to the client, or the person to the login once signed out. */
+  private async codeResponse(
+    request: Request,
+    params: ValidAuthorizationRequest,
+    session: AuthSessionRecord,
+  ): Promise<Response> {
+    try {
+      return Response.redirect(
+        await this.issueCodeRedirect(params, session),
+        302,
+      );
+    } catch (error) {
+      if (error instanceof SessionEndedError) {
+        return unauthorizedHtmlResponse(request);
+      }
+      throw error;
+    }
+  }
+
+  /** A session's id makes the code depend on that session still standing. */
   private async issueCodeRedirect(
     params: ValidAuthorizationRequest,
-    subject: string,
+    { subject, id: sessionId }: { subject: string; id?: string },
   ): Promise<string> {
     const code = await this.authCodeStore.createCode({
       clientId: params.clientId,
@@ -344,6 +368,7 @@ export class OAuthEndpoints {
       ...(params.scope ? { scope: params.scope } : {}),
       ...(params.nonce ? { nonce: params.nonce } : {}),
       subject,
+      ...(sessionId ? { sessionId } : {}),
     });
 
     const redirect = new URL(params.redirectUri);
@@ -691,6 +716,7 @@ export class OAuthEndpoints {
         subject: consumed.subject,
         ...(consumed.scope ? { scope: consumed.scope } : {}),
         ...(consumed.nonce ? { nonce: consumed.nonce } : {}),
+        redeemedCode: code,
       });
     } catch (error) {
       if (error instanceof InvalidGrantError) {
@@ -737,6 +763,7 @@ export class OAuthEndpoints {
     scope?: string;
     nonce?: string;
     refreshToken?: string;
+    redeemedCode?: string;
   }): Promise<Response> {
     const issuedAt = Math.floor(Date.now() / 1000);
     const expiresIn = 15 * 60;
@@ -755,6 +782,9 @@ export class OAuthEndpoints {
           clientId: options.clientId,
           subject: options.subject,
           ...(options.scope ? { scope: options.scope } : {}),
+          ...(options.redeemedCode
+            ? { redeemedCode: options.redeemedCode }
+            : {}),
         })
       ).token;
 

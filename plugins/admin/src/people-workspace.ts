@@ -33,6 +33,11 @@ export function isLinkedIdentity(identity: {
   return identity.revokedAt === undefined && identity.type !== "passkey";
 }
 
+/** A brain the person signs in through, which more than a channel ends with. */
+function isLinkedBrain(identity: { type: string }): boolean {
+  return identity.type === "oauth";
+}
+
 /**
  * The same names Account gives a person's own passkeys: the one they chose,
  * or its kind until they name it.
@@ -138,7 +143,7 @@ export interface PeopleHandlers {
   ): Promise<StatusResult>;
   prepareDetachIdentity(
     input: z.output<typeof identityIdInputSchema>,
-  ): PreparedConfirmation;
+  ): Promise<PreparedConfirmation>;
   unlinkPeer(
     caller: OperatorCaller | null,
     input: z.output<typeof unlinkPeerInputSchema>,
@@ -211,9 +216,10 @@ export function createPeopleHandlers(
                 .map((identity) => ({
                   id: identity.id,
                   type: identity.type,
-                  displayName:
-                    channelNames.get(identity.type) ??
-                    capitalize(identity.type),
+                  displayName: isLinkedBrain(identity)
+                    ? "Linked brain"
+                    : (channelNames.get(identity.type) ??
+                      capitalize(identity.type)),
                   label: identity.label ?? "Connected identity",
                   verified: identity.verifiedAt !== undefined,
                 })),
@@ -303,12 +309,20 @@ export function createPeopleHandlers(
     },
     detachIdentity: async (caller, input): Promise<StatusResult> => {
       await auth().detachIdentity(input.identityId, mutationContext(caller));
-      return { status: "Channel detached." };
+      return { status: "Identity detached." };
     },
-    prepareDetachIdentity: (input): PreparedConfirmation => ({
-      summary: "Detach this channel identity?",
-      revision: `${input.userId}:${input.identityId}`,
-    }),
+    prepareDetachIdentity: async (input): Promise<PreparedConfirmation> => {
+      const identity = (await auth().listUserIdentities(input.userId)).find(
+        (candidate) => candidate.id === input.identityId,
+      );
+      return {
+        summary:
+          identity && isLinkedBrain(identity)
+            ? `Remove ${identity.label ?? "this linked brain"} as a way for ${await nameOf(input.userId)} to sign in? This ends all their sessions, Claude connections and app passwords, and unlinks the Matrix account that came with it.`
+            : "Detach this channel identity?",
+        revision: `${input.userId}:${input.identityId}`,
+      };
+    },
     unlinkPeer: async (caller, input): Promise<StatusResult> => {
       await auth().unlinkExternalPeer(input, mutationContext(caller));
       return { status: "External peer unlinked from the local person." };

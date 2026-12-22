@@ -52,6 +52,11 @@ describe("AuthAdministrationService", () => {
         }),
         audit,
         management,
+        linkedBrains: {
+          remove: async (): Promise<never> => {
+            throw new Error("not used");
+          },
+        },
         startPasskeyRegistration: async (): Promise<never> => {
           throw new Error("not used");
         },

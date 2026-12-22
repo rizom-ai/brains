@@ -477,7 +477,8 @@
         "iat",
         "nonce",
         "name",
-        "preferred_username"
+        "preferred_username",
+        "matrix_user_id"
       ]
     }
   },

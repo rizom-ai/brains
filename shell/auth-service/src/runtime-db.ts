@@ -9,6 +9,9 @@ import { authRuntimeSchema } from "./runtime-schema";
 
 export type AuthRuntimeDB = LibSQLDatabase<typeof authRuntimeSchema>;
 
+/** The database, or a transaction on it that a change is part of. */
+export type AuthRuntimeWriter = Pick<AuthRuntimeDB, "update" | "delete">;
+
 export interface AuthRuntimeReplicaOptions {
   /** Private remote libSQL primary used by the local embedded replica. */
   syncUrl: string;

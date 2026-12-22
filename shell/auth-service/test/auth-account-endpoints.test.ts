@@ -421,7 +421,8 @@ describe("auth account API", () => {
     );
     expect(last.status).toBe(400);
     expect(await last.json()).toEqual({
-      error: "The last passkey cannot be revoked",
+      error:
+        "This is the only way to sign in to this account. Add a passkey or link another brain first.",
     });
     expect(await service.listUserPasskeys(admin.userId)).toEqual([
       expect.objectContaining({ id: "admin-passkey" }),
