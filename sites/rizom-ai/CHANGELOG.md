@@ -1,5 +1,11 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.335
+
+### Patch Changes
+
+- [#1835](https://github.com/rizom-ai/brains/pull/1835) [`292de8b`](https://github.com/rizom-ai/brains/commit/292de8bb3b891858513e7297fabfd4ffb5d520ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add an Activities page that lists labs, events and the newest writing, with what is planned above what has been. It takes Writing's place in the menu; the archive stays at `/writing`. The first lab, Digital Autonomy, gets a page of its own at `/labs/digital-autonomy` with the challenge form. `/events`, `/challenge` and `/foundation` now send visitors on to the pages that replaced them.
+
 ## 0.2.0-alpha.334
 
 ### Patch Changes
