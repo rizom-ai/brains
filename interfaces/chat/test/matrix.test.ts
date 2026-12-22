@@ -452,6 +452,40 @@ describe("Matrix on the brain's own homeserver", () => {
     );
   });
 
+  it.each([true, false])(
+    "tells the homeserver whether it answers direct messages (%p)",
+    async (allowDMs) => {
+      const asked: unknown[] = [];
+      suite.harness
+        .getMockShell()
+        .getMessageBus()
+        .subscribe(matrixBotCredentialsContract.name, async ({ payload }) => {
+          asked.push(payload);
+          return {
+            success: true,
+            data: { userId: "@_brain:brain.example.com", password: "p" },
+          };
+        });
+      await suite.harness.installPlugin(
+        createChatPlugin(
+          { adapters: { matrix: { ...withoutPassword, allowDMs } } },
+          undefined,
+          loginAccepted,
+        ),
+      );
+      await suite.harness
+        .getMockShell()
+        .getDaemonRegistry()
+        .getByPlugin("chat")[0]
+        ?.daemon.start();
+
+      expect(asked).toContainEqual({
+        purpose: "chat",
+        directMessages: allowDMs,
+      });
+    },
+  );
+
   it("chats encrypted, on the device the brain's homeserver hands it with the bot's recovery key", async () => {
     suite.harness
       .getMockShell()

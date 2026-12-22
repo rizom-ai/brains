@@ -111,11 +111,11 @@ async function homeserverBotPassword(
 /** The bot's credentials as the brain's homeserver plugin answers them. */
 async function homeserverBotCredentials(
   runtime: Pick<InterfaceRuntime, "request">,
-  purpose?: "chat",
+  chat?: { directMessages: boolean },
 ): Promise<MatrixBotCredentials> {
   const answer = await runtime.request(
     matrixBotCredentialsContract,
-    purpose ? { purpose } : {},
+    chat ? { purpose: "chat", ...chat } : {},
   );
   if (answer.status === "failed") {
     // A registered homeserver can still be starting up.
@@ -455,7 +455,9 @@ export function createChatInterface(
           } else {
             // The brain's own homeserver: its password, and the device and
             // recovery key of the bot's encryption when it has them.
-            const credentials = await homeserverBotCredentials(runtime, "chat");
+            const credentials = await homeserverBotCredentials(runtime, {
+              directMessages: matrix.allowDMs,
+            });
             matrixCredentials.password = credentials.password;
             matrixCredentials.deviceId = credentials.deviceId;
             matrixCredentials.recoveryKey = credentials.recoveryKey;

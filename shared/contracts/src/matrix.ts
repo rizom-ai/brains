@@ -3,6 +3,7 @@ import { defineBusContract, type BusContract } from "./bus-contract";
 
 type MatrixBotCredentialsRequestSchema = z.ZodObject<{
   purpose: z.ZodOptional<z.ZodEnum<{ chat: "chat" }>>;
+  directMessages: z.ZodOptional<z.ZodBoolean>;
 }>;
 type MatrixBotCredentialsSchema = z.ZodObject<{
   userId: z.ZodString;
@@ -19,6 +20,11 @@ const matrixBotCredentialsRequestSchema: MatrixBotCredentialsRequestSchema =
      * being set up, so it tries again. Delivery asks without a purpose.
      */
     purpose: z.enum(["chat"]).optional(),
+    /**
+     * Whether the chat answers direct messages, so the homeserver plugin
+     * opens people's chats with the bot only when it will join them.
+     */
+    directMessages: z.boolean().optional(),
   });
 
 export const matrixBotCredentialsSchema: MatrixBotCredentialsSchema = z.object({

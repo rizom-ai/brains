@@ -17,6 +17,12 @@ import {
 import { z } from "@brains/utils/zod";
 import { ensureBotAccount, type MatrixFetch } from "./bot-account";
 import {
+  BRAIN_CHAT_CLAIM_MS,
+  brainChatStateSchema,
+  openBrainChat,
+} from "./brain-chat";
+import { personRequest } from "./person-request";
+import {
   BotKeys,
   botKeysStateSchema,
   type BotKeysState,
@@ -69,7 +75,6 @@ import { signInAsPerson, type PersonSession } from "./person-sign-in";
 import { forwardingRoutes, wellKnownRoutes } from "./routes";
 import { inviteToSharedRooms } from "./shared-room-invites";
 import { nameAccount, withoutAddedSuffix } from "./display-names";
-import { personRequest } from "./person-request";
 
 /** How long to wait before asking a homeserver that is still starting again. */
 const BOT_RETRY_DELAY_MS = 15_000;
@@ -230,6 +235,12 @@ export function createMatrixServerPackage(
           chatEncryption = { value };
         };
 
+        // Settles once the chat that answers direct messages has its bot.
+        let botAnswersDirectMessages: () => void = () => undefined;
+        const directMessagesAnswered = new Promise<void>((resolve) => {
+          botAnswersDirectMessages = resolve;
+        });
+
         runtime.answer(
           matrixBotCredentialsContract,
           async ({ request }) => {
@@ -244,6 +255,7 @@ export function createMatrixServerPackage(
                 "The Matrix bot's encryption is still being set up",
               );
             }
+            if (request.directMessages) botAnswersDirectMessages();
             return { userId: botUserId, password, ...chatEncryption.value };
           },
           { everyProcess: true },
@@ -387,6 +399,49 @@ export function createMatrixServerPackage(
           },
         };
         const matrix = matrixHandlers(workspaceDeps);
+        const brainChats = runtime.classRuntimeState.scoped({
+          namespace: "matrix-server.brain-chats",
+          schema: brainChatStateSchema,
+        });
+        // People find their chat with the brain ready in any Matrix app.
+        const openChat = async (
+          userId: string,
+          session: PersonSession,
+        ): Promise<void> => {
+          await directMessagesAnswered;
+          try {
+            const outcome = await openBrainChat({
+              request: personRequest({
+                homeserverUrl: config.homeserverUrl,
+                session,
+                fetch: deps.fetch ?? fetch,
+              }),
+              personUserId: session.userId,
+              botUserId,
+              store: {
+                get: () => brainChats.get(userId),
+                claim: (expected, value) =>
+                  expected
+                    ? brainChats.compareAndSet(userId, expected, value)
+                    : brainChats.setIfNotExists(userId, value),
+                set: (value) => brainChats.set(userId, value),
+              },
+              now: Date.now,
+            });
+            if (outcome === "busy") {
+              setTimeout(
+                () => void openChat(userId, session),
+                BRAIN_CHAT_CLAIM_MS,
+              ).unref();
+            }
+          } catch (error) {
+            // The next start picks it up where this one stopped.
+            runtime.logger.warn("Could not open a person's chat with the bot", {
+              error,
+              userId,
+            });
+          }
+        };
         let workspacePath = MATRIX_WORKSPACE_PATH;
         runtime.registered(async () => {
           workspacePath =
@@ -691,6 +746,7 @@ export function createMatrixServerPackage(
             logger: runtime.logger,
             onStarted: (userId, device, session): void => {
               void cleanName(userId, session);
+              void openChat(userId, session);
               if (isPersonDevice(device)) {
                 watchVerificationRequests(device, (request) =>
                   approvals.received(userId, request),
