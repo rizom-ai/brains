@@ -13,12 +13,33 @@ import {
   authIdentityLinkedChannel,
   type AuthIdentitySummary,
   BRAIN_BOT_LOCALPART,
+  roomReadContract,
+  ROOM_FILE_MAX_BYTES,
+  roomFileContract,
+  roomFileSendContract,
+  roomSeenContract,
+  roomSendContract,
+  roomsListContract,
+  roomWaitContract,
+  type RoomPerson,
   matrixBotCredentialsContract,
   notificationsSendContract,
 } from "@brains/contracts";
+import {
+  downloadMatrixMedia,
+  uploadMatrixMedia,
+  type MatrixMediaSession,
+} from "@brains/utils/matrix-media";
+import { SerialQueue } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
 import { ensureBotAccount, type MatrixFetch } from "./bot-account";
 import { brainChatStateSchema, keepOpening, openBrainChat } from "./brain-chat";
+import {
+  claimRoomMaking,
+  keepEveryoneRoom,
+  roomClaimSchema,
+  type TeamMember,
+} from "./everyone-room";
 import { personRequest } from "./person-request";
 import {
   BotKeys,
@@ -65,6 +86,7 @@ import {
   PersonDevices,
   personStateSchema,
 } from "./person-devices";
+import { TeamRooms, type RoomAccount, type Team } from "./team-rooms";
 import { signInAsPerson, type PersonSession } from "./person-sign-in";
 import { forwardingRoutes, wellKnownRoutes } from "./routes";
 import { inviteToSharedRooms } from "./shared-room-invites";
@@ -102,6 +124,7 @@ function brainItCameWith(
 /** The longest the bot waits when its homeserver limits its sign-ins. */
 const LOGIN_RETRY_CAP_MS = 2 * 60_000;
 
+const readMarkSchema = z.object({ event_id: z.string() });
 const rateLimitSchema = z.object({
   retry_after_ms: z.number().default(LOGIN_RETRY_CAP_MS),
 });
@@ -129,6 +152,9 @@ const SEALING_PURPOSE = "matrix-server held keys";
 
 /** How often the brain looks whether each person's device runs. */
 const DEVICES_ROUND_MS = 2_000;
+
+/** How often the team's room is put in step with the brain's people. */
+const EVERYONE_ROOM_ROUND_MS = 60_000;
 
 export const matrixServerConfigSchema: z.ZodObject<{
   homeserverUrl: z.ZodURL;
@@ -798,8 +824,198 @@ export function createMatrixServerPackage(
             onStarted: (userId, session): void => {
               void cleanName(userId, session);
               openChat(userId, session);
+              void tendEveryoneRoom();
             },
           });
+          /** What a person has on Matrix: here, and on servers they linked. */
+          const requestAs = (
+            session: Pick<PersonSession, "accessToken">,
+          ): BotSession["request"] =>
+            personRequest({
+              homeserverUrl: config.homeserverUrl,
+              session,
+              fetch: fetchFn,
+            });
+          const teamMember = async (person: {
+            userId: string;
+            status: string;
+            role: string;
+          }): Promise<TeamMember> => {
+            const [state, identities] = await Promise.all([
+              peopleState.get(person.userId),
+              auth.listUserIdentities(person.userId),
+            ]);
+            const linked = identities
+              .filter(({ type, revokedAt }) => type === "matrix" && !revokedAt)
+              .flatMap(({ label }) => label ?? []);
+            return {
+              // A public account is an outsider's: what the team says is not theirs.
+              active: person.status === "active" && person.role !== "public",
+              accounts: [
+                ...new Set([...(state ? [state.matrixUserId] : []), ...linked]),
+              ],
+              ...(state?.keys === "held" && {
+                device: {
+                  matrixUserId: state.matrixUserId,
+                  join: async (roomId): Promise<void> => {
+                    await requestAs(state)(
+                      "POST",
+                      `/join/${encodeURIComponent(roomId)}`,
+                      {},
+                    );
+                  },
+                },
+              }),
+            };
+          };
+          const roomClaims = runtime.classRuntimeState.scoped({
+            namespace: "matrix-server.everyone-room",
+            schema: roomClaimSchema,
+          });
+          let team: Team | undefined;
+          const mediaAs = async (
+            userId: string,
+          ): Promise<MatrixMediaSession & { fetch: MatrixFetch }> => {
+            const state = await peopleState.get(userId);
+            if (state?.keys !== "held") {
+              throw new Error("The brain has no session of theirs");
+            }
+            const { homeserverUrl: baseUrl } = config;
+            return { baseUrl, accessToken: state.accessToken, fetch: fetchFn };
+          };
+          const rooms = new TeamRooms({
+            brain: (): RoomPerson => ({
+              id: botUserId,
+              name: runtime.identity.get().name,
+            }),
+            team: (): Team | undefined => team,
+            account: async (userId): Promise<RoomAccount | undefined> => {
+              const state = await peopleState.get(userId);
+              if (!state) return undefined;
+              const { matrixUserId } = state;
+              return {
+                matrixUserId,
+                access:
+                  state.keys === "elsewhere"
+                    ? "keys-elsewhere"
+                    : devices.runs(userId)
+                      ? "ready"
+                      : "starting",
+              };
+            },
+            devices: deviceProcess,
+            media: {
+              upload: async (userId, data): Promise<string> =>
+                uploadMatrixMedia(data, await mediaAs(userId)),
+              download: async (
+                userId,
+                source,
+              ): Promise<Uint8Array<ArrayBuffer>> =>
+                Uint8Array.from(
+                  await downloadMatrixMedia(source, {
+                    ...(await mediaAs(userId)),
+                    maxBytes: ROOM_FILE_MAX_BYTES,
+                  }),
+                ),
+            },
+            readMark: {
+              get: async (userId, roomId): Promise<string | undefined> => {
+                const state = await peopleState.get(userId);
+                if (state?.keys !== "held") return undefined;
+                const mark = await requestAs(state)(
+                  "GET",
+                  `/user/${encodeURIComponent(state.matrixUserId)}/rooms/${encodeURIComponent(roomId)}/account_data/m.fully_read`,
+                  undefined,
+                  [404],
+                );
+                return readMarkSchema.safeParse(mark).data?.event_id;
+              },
+              set: async (userId, roomId, messageId): Promise<void> => {
+                const state = await peopleState.get(userId);
+                if (state?.keys !== "held") return;
+                await requestAs(state)(
+                  "POST",
+                  `/rooms/${encodeURIComponent(roomId)}/read_markers`,
+                  {
+                    "m.fully_read": messageId,
+                    // Clears the count in their other apps, and tells nobody.
+                    "m.read.private": messageId,
+                  },
+                );
+              },
+            },
+          });
+          runtime.answer(roomFileSendContract, async ({ request }) => ({
+            messageId: await rooms.sendFile(request),
+          }));
+          runtime.answer(roomFileContract, async ({ request }) => ({
+            file: await rooms.file(request),
+          }));
+          runtime.answer(roomSeenContract, async ({ request }) => {
+            await rooms.seen(request);
+            return { marked: true as const };
+          });
+          runtime.answer(roomsListContract, async ({ request }) => ({
+            rooms: await rooms.list(request.userId),
+          }));
+          runtime.answer(roomReadContract, ({ request }) =>
+            rooms.read(request),
+          );
+          runtime.answer(roomSendContract, async ({ request }) => ({
+            messageId: await rooms.send(request),
+          }));
+          runtime.answer(roomWaitContract, async ({ request }) => ({
+            seen: await rooms.wait(request),
+          }));
+          const everyoneRounds = new SerialQueue();
+          const tendEveryoneRoom = (): Promise<void> =>
+            everyoneRounds.run(async () => {
+              const failed = (error: unknown): void =>
+                runtime.logger.warn("Could not keep the team's room in step", {
+                  error,
+                });
+              try {
+                const bot = await botSession;
+                if (!bot) return;
+                const users = await auth.listUsers();
+                const members = await Promise.all(users.map(teamMember));
+                const kept = await keepEveryoneRoom({
+                  request: bot.request.bind(bot),
+                  botUserId,
+                  serverName: config.serverName,
+                  people: members,
+                  mayMake: () =>
+                    claimRoomMaking(
+                      {
+                        get: () => roomClaims.get("claim"),
+                        swap: (expected, value) =>
+                          expected
+                            ? roomClaims.compareAndSet("claim", expected, value)
+                            : roomClaims.setIfNotExists("claim", value),
+                      },
+                      Date.now,
+                    ),
+                  failed,
+                });
+                team = kept && {
+                  ...kept,
+                  people: users.flatMap((user, index) => {
+                    const { active, accounts } = members[index] ?? {};
+                    return active && accounts?.length
+                      ? [
+                          {
+                            userId: user.userId,
+                            name: user.displayName,
+                            accounts,
+                          },
+                        ]
+                      : [];
+                  }),
+                };
+              } catch (error) {
+                failed(error);
+              }
+            });
           people = devices;
           runtime.operationalHealth("matrix-devices", () => devices.health());
           const round = async (): Promise<void> => {
@@ -813,6 +1029,10 @@ export function createMatrixServerPackage(
           };
           void round();
           setInterval(() => void round(), DEVICES_ROUND_MS).unref();
+          setInterval(
+            () => void tendEveryoneRoom(),
+            EVERYONE_ROOM_ROUND_MS,
+          ).unref();
         });
 
         return {

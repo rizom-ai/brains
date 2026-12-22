@@ -105,6 +105,27 @@ describe("useFollowTail", () => {
     expect(harness.tail().awayFromLatest).toBe(false);
   });
 
+  it("keeps following when content grew before its own scroll was reported", async () => {
+    const harness = createHarness();
+    await harness.render({ resetKey: "a", contentKey: 1 });
+    await harness.render({ resetKey: "a", contentKey: 2 });
+    const region = harness.element();
+    // An image in the newest message loads.
+    Object.defineProperty(region, "scrollHeight", {
+      value: 1600,
+      configurable: true,
+    });
+
+    await harness.scrollTo(region.scrollTop);
+
+    expect(harness.tail().awayFromLatest).toBe(false);
+    expect(region.scrollTop).toBe(1600);
+
+    await harness.scrollTo(900);
+    expect(harness.tail().awayFromLatest).toBe(true);
+    expect(region.scrollTop).toBe(900);
+  });
+
   it("shows the region from a chosen element and stops following", async () => {
     const harness = createHarness();
     await harness.render({ resetKey: "a", contentKey: 1 });

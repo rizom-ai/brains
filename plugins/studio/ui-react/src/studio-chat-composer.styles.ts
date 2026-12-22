@@ -35,6 +35,7 @@ export const chatComposerStyles: Record<
   | "composer"
   | "input"
   | "attachButton"
+  | "attachIcon"
   | "uploadInput"
   | "uploadList"
   | "upload",
@@ -339,6 +340,12 @@ export const chatComposerStyles: Record<
       outlineColor: "var(--console-accent)",
       outlineOffset: 2,
     },
+  },
+  attachIcon: {
+    padding: 0,
+    width: 40,
+    justifyContent: "center",
+    borderWidth: 0,
   },
   uploadInput: {
     position: "absolute",

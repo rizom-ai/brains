@@ -1,5 +1,21 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1167
+
+### Patch Changes
+
+- [#1850](https://github.com/rizom-ai/brains/pull/1850) [`56f7741`](https://github.com/rizom-ai/brains/commit/56f77418ec77bc9e7bd826cd99191d912a0d8a37) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give Ask visitors a second local lookup before consulting peers. Retry an empty or profile-only search, and let the Brain read a promising page in full when the excerpt leaves out the requested detail.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1167
+  - @brains/document@0.2.0-alpha.1167
+  - @brains/utils@0.2.0-alpha.1167
+  - @brains/conversation-service@0.2.0-alpha.1167
+  - @brains/entity-service@0.2.0-alpha.1167
+  - @brains/identity-service@0.2.0-alpha.1167
+  - @brains/mcp-service@0.2.0-alpha.1167
+  - @brains/messaging-service@0.2.0-alpha.1167
+  - @brains/templates@0.2.0-alpha.1167
+
 ## 0.2.0-alpha.1166
 
 ### Patch Changes

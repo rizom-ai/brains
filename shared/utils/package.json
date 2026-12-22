@@ -1,7 +1,7 @@
 {
   "name": "@brains/utils",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1166",
+  "version": "0.2.0-alpha.1167",
   "dependencies": {
     "@effect/platform-bun": "4.0.1",
     "effect": "4.0.1",
@@ -81,6 +81,7 @@
     "./language-entry": "./src/language-entry.ts",
     "./translatable": "./src/translatable.ts",
     "./translation-path": "./src/translation-path.ts",
+    "./matrix-media": "./src/matrix-media.ts",
     "./mail-frame": "./src/mail-frame.ts"
   },
   "private": true,

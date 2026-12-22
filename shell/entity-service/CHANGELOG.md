@@ -1,5 +1,17 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1167
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1167
+  - @brains/contracts@0.2.0-alpha.1167
+  - @brains/db@0.2.0-alpha.1167
+  - @brains/utils@0.2.0-alpha.1167
+  - @brains/job-queue@0.2.0-alpha.1167
+  - @brains/messaging-service@0.2.0-alpha.1167
+
 ## 0.2.0-alpha.1166
 
 ### Patch Changes

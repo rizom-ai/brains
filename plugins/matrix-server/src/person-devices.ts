@@ -179,6 +179,11 @@ export class PersonDevices {
         };
   }
 
+  /** Whether the brain can read and write as this person now. */
+  runs(userId: string): boolean {
+    return this.runningOf(userId) !== undefined;
+  }
+
   /** The new device of the person's that waits for them, if one does. */
   pending(userId: string): PendingApproval | undefined {
     return this.runningOf(userId)?.pending;

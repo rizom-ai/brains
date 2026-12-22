@@ -78,6 +78,10 @@
 + studio|handler|GET|/studio/api/palette|exact|true
 + studio|handler|GET|/studio/api/published-file|exact|true
 + studio|handler|GET|/studio/api/published-records|exact|true
++ studio|handler|GET|/studio/api/room-file|exact|true
++ studio|handler|GET|/studio/api/room-messages|exact|true
++ studio|handler|GET|/studio/api/room-news|exact|true
++ studio|handler|GET|/studio/api/rooms|exact|true
 + studio|handler|GET|/studio/api/schema|exact|true
 + studio|handler|GET|/studio/api/shared-file|exact|true
 + studio|handler|GET|/studio/api/shared-records|exact|true
@@ -108,6 +112,9 @@
 + studio|handler|POST|/studio/api/record-sharing|exact|true
 + studio|handler|POST|/studio/api/refine|exact|true
 + studio|handler|POST|/studio/api/related-entries|exact|true
++ studio|handler|POST|/studio/api/room-files|exact|true
++ studio|handler|POST|/studio/api/room-messages|exact|true
++ studio|handler|POST|/studio/api/room-seen|exact|true
 + studio|handler|POST|/studio/api/shared-chat|exact|true
 + studio|handler|POST|/studio/api/shared-search|exact|true
 + studio|handler|POST|/studio/api/upload|exact|true
