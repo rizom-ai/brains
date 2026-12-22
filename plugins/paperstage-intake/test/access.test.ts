@@ -123,7 +123,9 @@ async function verified(
   email = "reader@example.com",
   news = true,
 ): Promise<string> {
-  await s.access.requestLink(requestLink({ email, news }), PEER);
+  await s.access.requestLink(requestLink({ email, news }), {
+    remoteAddress: PEER,
+  });
   const link = s.mails.at(-1)?.link ?? "";
   const response = await s.access.verify(new Request(link));
   const cookie = response.headers.get("set-cookie") ?? "";
@@ -135,7 +137,7 @@ describe("drawing behind an email", () => {
     const s = setup();
     const response = await s.access.requestLink(
       requestLink({ email: "reader@example.com", news: true }),
-      PEER,
+      { remoteAddress: PEER },
     );
     expect(response.status).toBe(202);
     expect(await response.json()).toEqual({ status: "sent" });
@@ -150,7 +152,7 @@ describe("drawing behind an email", () => {
     const s = setup();
     const bad = await s.access.requestLink(
       requestLink({ email: "not an email", news: true }),
-      PEER,
+      { remoteAddress: PEER },
     );
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({ error: "invalid-email" });
@@ -161,7 +163,7 @@ describe("drawing behind an email", () => {
             { email: "reader@example.com", news: true },
             { origin: "https://evil.test" },
           ),
-          PEER,
+          { remoteAddress: PEER },
         )
       ).status,
     ).toBe(403);
@@ -177,8 +179,11 @@ describe("drawing behind an email", () => {
     const statuses: number[] = [];
     for (const email of asks)
       statuses.push(
-        (await s.access.requestLink(requestLink({ email, news: true }), PEER))
-          .status,
+        (
+          await s.access.requestLink(requestLink({ email, news: true }), {
+            remoteAddress: PEER,
+          })
+        ).status,
       );
     expect(statuses.at(-1)).toBe(429);
 
@@ -189,7 +194,7 @@ describe("drawing behind an email", () => {
         (
           await s.access.requestLink(
             requestLink({ email: "same@example.com", news: true }),
-            other,
+            { remoteAddress: other },
           )
         ).status,
       );
@@ -204,7 +209,7 @@ describe("drawing behind an email", () => {
         (
           await s.access.requestLink(
             requestLink({ email: `r${i}@example.com`, news: true }),
-            `198.${i}.100.4`,
+            { remoteAddress: `198.${i}.100.4` },
           )
         ).status,
       );
@@ -215,7 +220,7 @@ describe("drawing behind an email", () => {
       (
         await s.access.requestLink(
           requestLink({ email: "later@example.com", news: true }),
-          PEER,
+          { remoteAddress: PEER },
         )
       ).status,
     ).toBe(202);
@@ -226,7 +231,7 @@ describe("drawing behind an email", () => {
     s.mail.works = false;
     const response = await s.access.requestLink(
       requestLink({ email: "reader@example.com", news: true }),
-      PEER,
+      { remoteAddress: PEER },
     );
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "unavailable" });
@@ -236,7 +241,7 @@ describe("drawing behind an email", () => {
     const s = setup();
     await s.access.requestLink(
       requestLink({ email: "reader@example.com", news: false }),
-      PEER,
+      { remoteAddress: PEER },
     );
     const link = s.mails[0]?.link ?? "";
     const first = await s.access.verify(new Request(link));
@@ -259,7 +264,7 @@ describe("drawing behind an email", () => {
     const s = setup();
     await s.access.requestLink(
       requestLink({ email: "reader@example.com", news: true }),
-      PEER,
+      { remoteAddress: PEER },
     );
     s.clock.now += 31 * 60_000;
     const late = await s.access.verify(new Request(s.mails[0]?.link ?? ""));
@@ -290,7 +295,7 @@ describe("drawing behind an email", () => {
 describe("drawing, once verified", () => {
   it("asks for an email before the first draw", async () => {
     const s = setup();
-    const response = await s.drawing.start(drawAsk(), PEER);
+    const response = await s.drawing.start(drawAsk(), { remoteAddress: PEER });
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ error: "email-needed" });
     expect(s.queued).toHaveLength(0);
@@ -302,10 +307,16 @@ describe("drawing, once verified", () => {
     const statuses: number[] = [];
     for (let i = 0; i < DRAWS_PER_DAY; i++)
       statuses.push(
-        (await s.drawing.start(drawAsk(cookie), `198.51.100.${i}`)).status,
+        (
+          await s.drawing.start(drawAsk(cookie), {
+            remoteAddress: `198.51.100.${i}`,
+          })
+        ).status,
       );
     expect(statuses.every((status) => status === 202)).toBe(true);
-    const sixth = await s.drawing.start(drawAsk(cookie), "198.51.100.99");
+    const sixth = await s.drawing.start(drawAsk(cookie), {
+      remoteAddress: "198.51.100.99",
+    });
     expect(sixth.status).toBe(429);
     expect(await sixth.json()).toEqual({ error: "allowance" });
 
@@ -313,17 +324,25 @@ describe("drawing, once verified", () => {
     s.clock.now += 60_000;
     const second = await verified(s);
     expect(
-      (await s.drawing.start(drawAsk(second), "198.51.100.98")).status,
+      (
+        await s.drawing.start(drawAsk(second), {
+          remoteAddress: "198.51.100.98",
+        })
+      ).status,
     ).toBe(429);
 
     s.clock.now = NOON + 86_400_000;
-    expect((await s.drawing.start(drawAsk(cookie), PEER)).status).toBe(202);
+    expect(
+      (await s.drawing.start(drawAsk(cookie), { remoteAddress: PEER })).status,
+    ).toBe(202);
   });
 
   it("does not count a draw that failed", async () => {
     const s = setup();
     const cookie = await verified(s);
-    const started = await s.drawing.start(drawAsk(cookie), PEER);
+    const started = await s.drawing.start(drawAsk(cookie), {
+      remoteAddress: PEER,
+    });
     const { id } = z.object({ id: z.string() }).parse(await started.json());
     s.jobs.set("job-1", "failed");
     const polled = await s.drawing.progress(
@@ -345,8 +364,12 @@ describe("drawing, once verified", () => {
     // Room for one piece only.
     const s = setup(0.06);
     const cookie = await verified(s);
-    expect((await s.drawing.start(drawAsk(cookie), PEER)).status).toBe(202);
-    const refused = await s.drawing.start(drawAsk(cookie), "198.51.100.7");
+    expect(
+      (await s.drawing.start(drawAsk(cookie), { remoteAddress: PEER })).status,
+    ).toBe(202);
+    const refused = await s.drawing.start(drawAsk(cookie), {
+      remoteAddress: "198.51.100.7",
+    });
     expect(refused.status).toBe(429);
     expect(await refused.json()).toEqual({ error: "spent" });
     const status = await s.access.status(
@@ -382,7 +405,9 @@ describe("the newsletter, for those who did not decline", () => {
     expect((await s.access.consentOf("quiet@example.com"))?.choice).toBe(
       "no-news",
     );
-    expect((await s.drawing.start(drawAsk(cookie), PEER)).status).toBe(202);
+    expect(
+      (await s.drawing.start(drawAsk(cookie), { remoteAddress: PEER })).status,
+    ).toBe(202);
   });
 
   it("keeps the addition until the list is there, and makes it then", async () => {
@@ -435,7 +460,7 @@ describe("signing in by email, to edit", () => {
     const s = setup();
     const response = await s.access.requestSignIn(
       signInAsk({ email: "maker@example.com" }),
-      PEER,
+      { remoteAddress: PEER },
     );
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/paperstage/mine?sent=1");
@@ -446,7 +471,7 @@ describe("signing in by email, to edit", () => {
     expect(link.href).not.toContain("maker");
     const other = await s.access.requestSignIn(
       signInAsk({ email: "nobody@example.com" }),
-      "198.51.100.4",
+      { remoteAddress: "198.51.100.4" },
     );
     expect(other.headers.get("location")).toBe("/paperstage/mine?sent=1");
   });
@@ -455,7 +480,7 @@ describe("signing in by email, to edit", () => {
     const s = setup();
     const bad = await s.access.requestSignIn(
       signInAsk({ email: "nope", edit: EDIT_KEY }),
-      PEER,
+      { remoteAddress: PEER },
     );
     expect(bad.headers.get("location")).toBe(
       `/paperstage/mine?error=invalid-email&edit=${EDIT_KEY}`,
@@ -465,7 +490,7 @@ describe("signing in by email, to edit", () => {
         { email: "maker@example.com" },
         { origin: "https://evil.test" },
       ),
-      PEER,
+      { remoteAddress: PEER },
     );
     expect(evil.status).toBe(403);
     expect(s.mails).toHaveLength(0);
@@ -475,7 +500,7 @@ describe("signing in by email, to edit", () => {
     const s = setup();
     await s.access.requestLink(
       requestLink({ email: "maker@example.com", news: true }),
-      PEER,
+      { remoteAddress: PEER },
     );
     const said: (string | null)[] = [];
     for (let i = 0; i < 3; i++)
@@ -483,7 +508,7 @@ describe("signing in by email, to edit", () => {
         (
           await s.access.requestSignIn(
             signInAsk({ email: "maker@example.com" }),
-            `198.51.100.${i}`,
+            { remoteAddress: `198.51.100.${i}` },
           )
         ).headers.get("location"),
       );
@@ -499,7 +524,7 @@ describe("signing in by email, to edit", () => {
     const s = setup();
     await s.access.requestSignIn(
       signInAsk({ email: "Maker@Example.com", edit: EDIT_KEY }),
-      PEER,
+      { remoteAddress: PEER },
     );
     const link = s.mails[0]?.link ?? "";
     const first = await s.access.verify(new Request(link), "sign-in");
@@ -519,10 +544,9 @@ describe("signing in by email, to edit", () => {
     const again = await s.access.verify(new Request(link), "sign-in");
     expect(again.headers.get("location")).toBe("/paperstage/mine?link=expired");
 
-    await s.access.requestSignIn(
-      signInAsk({ email: "maker@example.com" }),
-      "198.51.100.8",
-    );
+    await s.access.requestSignIn(signInAsk({ email: "maker@example.com" }), {
+      remoteAddress: "198.51.100.8",
+    });
     s.clock.now += 16 * 60_000;
     const late = await s.access.verify(
       new Request(s.mails[1]?.link ?? ""),
@@ -533,16 +557,15 @@ describe("signing in by email, to edit", () => {
 
   it("marks the cookie Secure behind the brain's proxy, which forwards https as http", async () => {
     const s = setup();
-    await s.access.requestSignIn(
-      signInAsk({ email: "maker@example.com" }),
-      PEER,
-    );
+    await s.access.requestSignIn(signInAsk({ email: "maker@example.com" }), {
+      remoteAddress: PEER,
+    });
     const link = new URL(s.mails[0]?.link ?? "");
     link.protocol = "http:";
     const landed = await s.access.verify(
       new Request(link, { headers: { "x-forwarded-proto": "https" } }),
       "sign-in",
-      "10.0.0.2",
+      { remoteAddress: "10.0.0.2" },
     );
     const cookie = landed.headers.get("set-cookie") ?? "";
     expect(cookie).toMatch(/^ps_drawer=/);
@@ -553,10 +576,9 @@ describe("signing in by email, to edit", () => {
 
   it("lands on My paperstages when no paperstage was named", async () => {
     const s = setup();
-    await s.access.requestSignIn(
-      signInAsk({ email: "maker@example.com" }),
-      PEER,
-    );
+    await s.access.requestSignIn(signInAsk({ email: "maker@example.com" }), {
+      remoteAddress: PEER,
+    });
     const landed = await s.access.verify(
       new Request(s.mails[0]?.link ?? ""),
       "sign-in",
@@ -566,10 +588,9 @@ describe("signing in by email, to edit", () => {
 
   it("neither draws nor joins the newsletter, and signs out", async () => {
     const s = setup();
-    await s.access.requestSignIn(
-      signInAsk({ email: "maker@example.com" }),
-      PEER,
-    );
+    await s.access.requestSignIn(signInAsk({ email: "maker@example.com" }), {
+      remoteAddress: PEER,
+    });
     const landed = await s.access.verify(
       new Request(s.mails[0]?.link ?? ""),
       "sign-in",
@@ -581,14 +602,16 @@ describe("signing in by email, to edit", () => {
       new Request(`${ORIGIN}${ACCESS_PATH}`, { headers: { cookie } }),
     );
     expect(await status.json()).toEqual({ verified: false });
-    expect((await s.drawing.start(drawAsk(cookie), PEER)).status).toBe(401);
+    expect(
+      (await s.drawing.start(drawAsk(cookie), { remoteAddress: PEER })).status,
+    ).toBe(401);
 
     const out = await s.access.signOut(
       new Request(`${ORIGIN}${SIGN_OUT_PATH}`, {
         method: "POST",
         headers: { origin: ORIGIN, cookie },
       }),
-      PEER,
+      { remoteAddress: PEER },
     );
     expect(out.status).toBe(303);
     expect(out.headers.get("set-cookie")).toContain("Max-Age=0");
@@ -652,10 +675,9 @@ const wrong = (code: string): string =>
 describe("a code from the email, for a browser or app the link does not open in", () => {
   it("mails a six-digit code with the link, in the text and the html", async () => {
     const s = setup();
-    await s.access.requestSignIn(
-      signInAsk({ email: "maker@example.com" }),
-      PEER,
-    );
+    await s.access.requestSignIn(signInAsk({ email: "maker@example.com" }), {
+      remoteAddress: PEER,
+    });
     const code = s.mails[0]?.code ?? "";
     expect(code).toMatch(/^\d{6}$/);
     const mail = linkMail("https://x.test/l", "Paperstage", "sign-in", code);
@@ -667,7 +689,7 @@ describe("a code from the email, for a browser or app the link does not open in"
     const s = setup();
     const asked = await s.access.requestSignIn(
       signInAsk({ email: "maker@example.com", edit: EDIT_KEY }),
-      PEER,
+      { remoteAddress: PEER },
     );
     const pending = pendingOf(asked);
     expect(pending).toMatch(/^ps_pending=[A-Za-z0-9_-]{32,}$/);
@@ -675,7 +697,7 @@ describe("a code from the email, for a browser or app the link does not open in"
     expect(asked.headers.get("set-cookie")).toContain("SameSite=Lax");
     const used = await s.access.useCode(
       codeAsk(s.mails[0]?.code ?? "", pending),
-      PEER,
+      { remoteAddress: PEER },
       "sign-in",
     );
     expect(used.status).toBe(303);
@@ -696,12 +718,12 @@ describe("a code from the email, for a browser or app the link does not open in"
     const s = setup();
     const asked = await s.access.requestSignIn(
       signInAsk({ email: "maker@example.com" }),
-      PEER,
+      { remoteAddress: PEER },
     );
     await s.access.verify(new Request(s.mails[0]?.link ?? ""), "sign-in");
     const used = await s.access.useCode(
       codeAsk(s.mails[0]?.code ?? "", pendingOf(asked)),
-      PEER,
+      { remoteAddress: PEER },
       "sign-in",
     );
     expect(used.headers.get("location")).toBe(
@@ -714,24 +736,32 @@ describe("a code from the email, for a browser or app the link does not open in"
     const s = setup();
     const asked = await s.access.requestSignIn(
       signInAsk({ email: "maker@example.com" }),
-      PEER,
+      { remoteAddress: PEER },
     );
     const pending = pendingOf(asked);
     const code = s.mails[0]?.code ?? "";
-    const unknown = await s.access.useCode(codeAsk(code, ""), PEER, "sign-in");
+    const unknown = await s.access.useCode(
+      codeAsk(code, ""),
+      { remoteAddress: PEER },
+      "sign-in",
+    );
     const bad = await s.access.useCode(
       codeAsk(wrong(code), pending),
-      PEER,
+      { remoteAddress: PEER },
       "sign-in",
     );
     expect(unknown.status).toBe(bad.status);
     expect(unknown.headers.get("location")).toBe(bad.headers.get("location"));
     await inTurn(CODE_TRIES - 1, () =>
-      s.access.useCode(codeAsk(wrong(code), pending), PEER, "sign-in"),
+      s.access.useCode(
+        codeAsk(wrong(code), pending),
+        { remoteAddress: PEER },
+        "sign-in",
+      ),
     );
     const late = await s.access.useCode(
       codeAsk(code, pending),
-      PEER,
+      { remoteAddress: PEER },
       "sign-in",
     );
     expect(late.headers.get("set-cookie")).toBeNull();
@@ -746,12 +776,12 @@ describe("a code from the email, for a browser or app the link does not open in"
     const s = setup();
     const asked = await s.access.requestSignIn(
       signInAsk({ email: "maker@example.com" }),
-      PEER,
+      { remoteAddress: PEER },
     );
     s.clock.now += 16 * 60_000;
     const late = await s.access.useCode(
       codeAsk(s.mails[0]?.code ?? "", pendingOf(asked)),
-      PEER,
+      { remoteAddress: PEER },
       "sign-in",
     );
     expect(late.headers.get("set-cookie")).toBeNull();
@@ -761,13 +791,13 @@ describe("a code from the email, for a browser or app the link does not open in"
     const s = setup();
     const asked = await s.access.requestSignIn(
       signInAsk({ email: "maker@example.com" }),
-      PEER,
+      { remoteAddress: PEER },
     );
     const answers = await inTurn(CODE_TRIES_PER_HOUR + 1, async () =>
       (
         await s.access.useCode(
           codeAsk("000000", "ps_pending=nothing"),
-          "198.51.100.7",
+          { remoteAddress: "198.51.100.7" },
           "sign-in",
         )
       ).headers.get("location"),
@@ -776,7 +806,7 @@ describe("a code from the email, for a browser or app the link does not open in"
     // Another network is not held, and the code still works there.
     const used = await s.access.useCode(
       codeAsk(s.mails[0]?.code ?? "", pendingOf(asked)),
-      PEER,
+      { remoteAddress: PEER },
       "sign-in",
     );
     expect(drawerOf(used)).toMatch(/^ps_drawer=/);
@@ -786,13 +816,13 @@ describe("a code from the email, for a browser or app the link does not open in"
     const s = setup();
     const asked = await s.access.requestSignIn(
       signInAsk({ email: "maker@example.com" }),
-      PEER,
+      { remoteAddress: PEER },
     );
     const forged = await s.access.useCode(
       codeAsk(s.mails[0]?.code ?? "", pendingOf(asked), {
         origin: "https://elsewhere.test",
       }),
-      PEER,
+      { remoteAddress: PEER },
       "sign-in",
     );
     expect(forged.status).toBe(403);
@@ -800,10 +830,9 @@ describe("a code from the email, for a browser or app the link does not open in"
 
   it("keeps only a hash of the code", async () => {
     const s = setup();
-    await s.access.requestSignIn(
-      signInAsk({ email: "maker@example.com" }),
-      PEER,
-    );
+    await s.access.requestSignIn(signInAsk({ email: "maker@example.com" }), {
+      remoteAddress: PEER,
+    });
     const code = s.mails[0]?.code ?? "";
     const stored = await s.state
       .scoped({ namespace: "paperstage-draw-links", schema: z.unknown() })
@@ -816,26 +845,26 @@ describe("a code from the email, for a browser or app the link does not open in"
     const s = setup();
     const asked = await s.access.requestLink(
       requestLink({ email: "reader@example.com", news: true }),
-      PEER,
+      { remoteAddress: PEER },
     );
     expect(asked.status).toBe(202);
     const pending = pendingOf(asked);
     const bad = await s.access.useCode(
       drawCodeAsk("12", pending),
-      PEER,
+      { remoteAddress: PEER },
       "draw",
     );
     expect(bad.status).toBe(400);
     const nope = await s.access.useCode(
       drawCodeAsk(wrong(s.mails[0]?.code ?? ""), pending),
-      PEER,
+      { remoteAddress: PEER },
       "draw",
     );
     expect(nope.status).toBe(400);
     expect(await nope.json()).toEqual({ error: "wrong-code" });
     const used = await s.access.useCode(
       drawCodeAsk(s.mails[0]?.code ?? "", pending),
-      PEER,
+      { remoteAddress: PEER },
       "draw",
     );
     expect(used.status).toBe(200);

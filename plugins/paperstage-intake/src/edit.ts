@@ -1,5 +1,8 @@
 import type { IRuntimeStateNamespace } from "@brains/sdk/internal/service-runtime";
-import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
+import type {
+  WebRouteDefinition,
+  WebRouteTransportContext,
+} from "@brains/sdk/internal/interface-runtime";
 import { sha256Hex } from "@brains/utils/hash";
 import { headerlessDocument } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
@@ -154,31 +157,31 @@ export class PaperstageEditing {
         method: "POST",
         public: true,
         preview: true,
-        handler: (request, transport) =>
-          this.load(request, transport?.remoteAddress),
+        handler: (request, transport) => this.load(request, transport),
       },
       {
         path: SAVE_PATH,
         method: "POST",
         public: true,
         preview: true,
-        handler: (request, transport) =>
-          this.save(request, transport?.remoteAddress),
+        handler: (request, transport) => this.save(request, transport),
       },
       {
         path: MADE_PATH,
         method: "POST",
         public: true,
         preview: true,
-        handler: (request, transport) =>
-          this.keepMade(request, transport?.remoteAddress),
+        handler: (request, transport) => this.keepMade(request, transport),
       },
     ];
   }
 
   /** `POST /paperstage/edit` `{key, secret?}`: the outline and its version, to whoever may edit it. */
-  async load(request: Request, peer: string | undefined): Promise<Response> {
-    const network = visitorNetwork(request, peer, EDIT_PATH);
+  async load(
+    request: Request,
+    transport: WebRouteTransportContext | undefined,
+  ): Promise<Response> {
+    const network = visitorNetwork(request, transport, EDIT_PATH);
     if (network instanceof Response) return network;
     const asked = loadSchema.safeParse(await request.json().catch(() => null));
     if (!asked.success) return answer(400, { error: "invalid" });
@@ -191,8 +194,11 @@ export class PaperstageEditing {
   }
 
   /** `POST /paperstage/save` `{key, secret?, version, markdown}`: the outline over the same link. */
-  async save(request: Request, peer: string | undefined): Promise<Response> {
-    const network = visitorNetwork(request, peer, SAVE_PATH);
+  async save(
+    request: Request,
+    transport: WebRouteTransportContext | undefined,
+  ): Promise<Response> {
+    const network = visitorNetwork(request, transport, SAVE_PATH);
     if (network instanceof Response) return network;
     const asked = saveSchema.safeParse(await request.json().catch(() => null));
     if (!asked.success) return answer(400, { error: "invalid" });
@@ -224,9 +230,9 @@ export class PaperstageEditing {
    */
   async keepMade(
     request: Request,
-    peer: string | undefined,
+    transport: WebRouteTransportContext | undefined,
   ): Promise<Response> {
-    const network = visitorNetwork(request, peer, MADE_PATH);
+    const network = visitorNetwork(request, transport, MADE_PATH);
     if (network instanceof Response) return network;
     const asked = madeSchema.safeParse(await request.json().catch(() => null));
     if (!asked.success) return answer(400, { error: "invalid" });

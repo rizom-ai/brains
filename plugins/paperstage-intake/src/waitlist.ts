@@ -2,7 +2,10 @@ import type {
   IRuntimeStateNamespace,
   IRuntimeStateStore,
 } from "@brains/sdk/internal/service-runtime";
-import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
+import type {
+  WebRouteDefinition,
+  WebRouteTransportContext,
+} from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import { LINK_LIMITS, personKey, type AccessRuntime } from "./access";
 import { PASTE_PAGE_PATH } from "./state";
@@ -147,8 +150,7 @@ export class PaidWaitlist {
       method: "POST",
       public: true,
       preview: true,
-      handler: (request, transport) =>
-        this.join(request, transport?.remoteAddress),
+      handler: (request, transport) => this.join(request, transport),
     };
   }
 
@@ -164,8 +166,11 @@ export class PaidWaitlist {
    * `POST /paperstage/waitlist` `{email}`: join, if the hour's limits allow.
    * An address already on the list gets the same answer as a new one.
    */
-  async join(request: Request, peer: string | undefined): Promise<Response> {
-    const network = visitorNetwork(request, peer, WAITLIST_PATH);
+  async join(
+    request: Request,
+    transport: WebRouteTransportContext | undefined,
+  ): Promise<Response> {
+    const network = visitorNetwork(request, transport, WAITLIST_PATH);
     if (network instanceof Response) return network;
     const body: unknown = await request.json().catch(() => null);
     const asked = z.object({ email: z.string() }).safeParse(body);
