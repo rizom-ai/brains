@@ -79,7 +79,12 @@ import {
   buildRetrievedEntityRefs,
 } from "./entity-memory-refs";
 import { buildBrainCallOptions } from "./call-options";
-import { composeConfirmationReply } from "./confirmation-reply";
+import {
+  MISSING_APPROVAL_REMINDER,
+  asksForConfirmation,
+  composeConfirmationReply,
+  withoutConfirmationRequest,
+} from "./confirmation-reply";
 import { toTokenUsage } from "./generation-options";
 import { aiProviderDeclinedMessage } from "./errors";
 import { fetchAgentContext } from "./agent-context-fetch";
@@ -253,14 +258,32 @@ export class TurnProcessor {
       prepared.effectiveAttachments,
     );
 
-    const answer = async (): Promise<AgentResponse> => {
+    const generate = async (
+      messages: PreparedTurn["messages"],
+    ): Promise<GenerateResult> => {
       const result = await this.deps.getAgent(input.interfaceType).generate({
-        messages: prepared.messages,
+        messages,
         options: this.callOptions(turn, prepared),
         ...(signal ? { abortSignal: signal } : {}),
       });
       signal?.throwIfAborted();
-      return this.recordResponse(turn, prepared, result);
+      return result;
+    };
+    const answer = async (): Promise<AgentResponse> => {
+      const result = await generate(prepared.messages);
+      return this.recordResponse(
+        turn,
+        prepared,
+        turn.guest
+          ? result
+          : await this.withBackedConfirmation(turn, result, () =>
+              generate([
+                ...prepared.messages,
+                { role: "assistant", content: result.text },
+                { role: "user", content: MISSING_APPROVAL_REMINDER },
+              ]),
+            ),
+      );
     };
     const response = await answer();
     return preflight
@@ -272,6 +295,78 @@ export class TurnProcessor {
           ),
         }
       : response;
+  }
+
+  /**
+   * A reply asks for confirmation only over an approval the user can give.
+   * Earlier replies in the history end in that request, so the model can
+   * write it without calling the tool: it is asked once more, unless the turn
+   * already changed something, and the request is dropped if none follows.
+   */
+  private async withBackedConfirmation(
+    turn: AdmittedTurn,
+    first: GenerateResult,
+    askAgain: () => Promise<GenerateResult>,
+  ): Promise<GenerateResult> {
+    const unbacked = (result: GenerateResult): boolean =>
+      asksForConfirmation(result.text) &&
+      extractToolResults(
+        result.steps,
+        result.text,
+        this.deps.entityLinks,
+        this.deps.entityReadForm,
+      ).pendingConfirmations.length === 0;
+    if (!unbacked(first)) return first;
+    this.deps.logger.warn("Reply asked for confirmation without an approval", {
+      conversationId: turn.input.conversationId,
+    });
+    const withdrawn = (result: GenerateResult): GenerateResult => ({
+      ...result,
+      text: withoutConfirmationRequest(result.text),
+    });
+    if (this.mayHaveWritten(turn, first)) return withdrawn(first);
+    const second = await askAgain();
+    const both: GenerateResult = {
+      ...second,
+      steps: [...first.steps, ...second.steps],
+      usage: {
+        inputTokens:
+          (first.usage.inputTokens ?? 0) + (second.usage.inputTokens ?? 0),
+        outputTokens:
+          (first.usage.outputTokens ?? 0) + (second.usage.outputTokens ?? 0),
+        totalTokens:
+          (first.usage.totalTokens ?? 0) + (second.usage.totalTokens ?? 0),
+      },
+    };
+    return unbacked(second) ? withdrawn(both) : both;
+  }
+
+  /** Whether a call of the turn may have changed something. */
+  private mayHaveWritten(turn: AdmittedTurn, result: GenerateResult): boolean {
+    const effects = new Map(
+      this.deps.mcpService
+        .listAgentToolsForPermissionLevel(
+          turn.input.userPermissionLevel,
+          turn.input.sharedPlace?.actorPermissionLevel,
+        )
+        .map(({ tool }) => [tool.name, tool.sideEffects]),
+    );
+    return result.steps.some((step) =>
+      step.toolCalls.some((call) => {
+        // Input the SDK refused never reached the tool.
+        if (call.invalid === true) return false;
+        const effect = effects.get(call.toolName);
+        if (effect === "none") return false;
+        const output = step.toolResults.find(
+          (outcome) => outcome.toolCallId === call.toolCallId,
+        )?.output;
+        return !(
+          effect === "writes" &&
+          isRecord(output) &&
+          output["success"] === false
+        );
+      }),
+    );
   }
 
   /**
