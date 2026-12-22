@@ -7,6 +7,7 @@
     "@brains/contracts": "workspace:*",
     "@brains/sdk": "workspace:*",
     "@brains/utils": "workspace:*",
+    "@matrix-org/matrix-sdk-crypto-wasm": "18.9.2",
     "matrix-js-sdk": "^41.9.0"
   },
   "devDependencies": {
@@ -19,10 +20,14 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./device-client": "./src/devices/device-client.ts",
+    "./device-paths": "./src/devices/paths.ts",
+    "./device-process": "./src/devices/device-process.ts",
     "./env-schema": "./src/env-schema.ts"
   },
   "private": true,
   "scripts": {
+    "crash-sweep": "bun test/devices/crash-sweep.ts",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

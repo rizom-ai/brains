@@ -130,6 +130,7 @@ module.exports = {
         pathNot: [
           "^plugins/directory-sync/(test/|src/lib/content-remote-bootstrap\\.ts$)",
           "^plugins/studio/scripts/",
+          "^plugins/matrix-server/src/devices/store/device-database\\.ts$",
         ],
       },
       to: {
@@ -156,6 +157,21 @@ module.exports = {
           "\\.(test|spec)\\.(ts|tsx|js|jsx)$", // Allow test files
           "^(bun:test|path|fs|fs/promises|crypto|os|url|child_process|net)$", // Allow Node.js/Bun builtins
         ],
+      },
+    },
+    {
+      name: "plugins-matrix-device-store-can-use-sqlite",
+      severity: "error",
+      comment:
+        "The Matrix devices keep their keys in SQLite files of their own, " +
+        "outside the brain's process and its databases; otherwise same " +
+        "restrictions as plugins-can-only-import-shell-and-shared",
+      from: {
+        path: "^plugins/matrix-server/src/devices/store/device-database\\.ts$",
+      },
+      to: {
+        path: "^((?!shell/|shared/|plugins/|node_modules/).)*$",
+        pathNot: ["^(bun:sqlite|path|fs)$"],
       },
     },
     {

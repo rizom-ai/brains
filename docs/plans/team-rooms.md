@@ -20,7 +20,7 @@ Studio is where a team talks, wherever each person happens to be.
 **Matrix carries conversations between people. The brain's own store is its memory. A2A stays for one brain asking another.** Studio gets no group chat of its own.
 
 - **A room is a Matrix room** on the brain's homeserver. It is encrypted, invitation only, and readable from the moment someone is invited.
-- **Studio reads and writes through the device the brain already has on each person's account** (`plugins/matrix-server/src/person-keys.ts`). What a person types in Studio is sent as them. The browser holds no keys and is not one more device to verify.
+- **Studio reads and writes through the device the brain already has on each person's account** (`plugins/matrix-server/src/devices/`). What a person types in Studio is sent as them. The browser holds no keys and is not one more device to verify.
 - **Studio's rooms do not know about Matrix.** A room, its members and its messages are a contract in `shared/contracts`; matrix-server answers it. Slack and Discord join behind the same contract.
 - **The conversation store keeps what the brain takes part in,** as today. It is no second copy of rooms the brain is not in.
 
@@ -82,21 +82,26 @@ The rule above, in every shared place the brain is in now.
 
 _Everyone_ exists from the start, holds each active person and the brain, and follows the People page. In Chat a person reads and writes in it, replies, shares files, mentions the brain and sees what is new, alongside people in Element.
 
-**The devices need a store on disk, and less work per message.** Twenty people's devices in five encrypted rooms were measured on two cores, with the setup of today (matrix-js-sdk, crypto in memory) and with `@matrix-org/matrix-sdk-crypto-nodejs` and an encrypted store on disk per person:
+**The devices are built** (`plugins/matrix-server/README.md`, _People's devices_). They have a store on disk and run in a process of their own beside the brain, which a room in Studio sends, reads and follows through. Two routes were tried with twenty people's devices in one encrypted room, on two cores shared with the homeserver:
 
-| Twenty people                          | Today                                            | Native, on disk |
-| -------------------------------------- | ------------------------------------------------ | --------------- |
-| Processor at a message every 2 s       | 67% of a core                                    | 3%              |
-| From sent to readable, median          | 1.1 s                                            | 27 ms           |
-| Memory of the process                  | 150 MB                                           | 65–79 MB        |
-| Messages sent while the brain was down | lost, unless another app of that person has them | all readable    |
+| Twenty people, a message every 2 s     | matrix-js-sdk, as before                         | Its crypto library, our store | mautrix-go   |
+| -------------------------------------- | ------------------------------------------------ | ----------------------------- | ------------ |
+| Processor                              | 62.5% of a core                                  | 5.0%                          | 2.1%         |
+| From sent to readable, median          | 1.4 s                                            | 52 ms                         | 35 ms        |
+| Memory of the process                  | 146 MB                                           | 155 MB                        | 79 MB        |
+| Messages sent while the brain was down | lost, unless another app of that person has them | all readable                  | all readable |
 
-Losing messages at every deploy rules today's setup out for a room people rely on. The measured library is not the answer either: version 0.8.0 has no emoji verification, cannot take in keys from an existing backup, and fetches its binary in an install script that the brain image does not run. Two routes are being tested: the library in use today with a lasting store and our own small sync loop, and a separate process beside the brain that holds the devices. Whichever it is:
+The choice is `@matrix-org/matrix-sdk-crypto-wasm`, the library matrix-js-sdk uses, with our own small sync loop and a store in SQLite. It is fast enough, already in the brain image, and what Element runs too. mautrix-go is lighter, but would add a second language and a build per processor type to every release. The Node build of the same library was ruled out earlier: no emoji verification, and no way to take in keys from a backup.
 
-- Emoji verification, the recovery key, and backup of new keys keep working, and messages from before the change stay readable.
+What the trials taught holds from here on:
+
+- One call to the library is one transaction, on disk before the homeserver hears of it. Without that, a crash at 3 of 20 points lost a message; with it, none in 600 random kills or at any point of the sweep. `bun run crash-sweep` in `plugins/matrix-server` repeats the sweep, at each upgrade of the library.
 - Every device stays the same across restarts and stays awake. No device reads for someone else: that would pass over who joined when, and the bot cannot read rooms it is not in.
-- The stores hold keys: sealed on disk, and part of the backup and restore of the brain.
-- Proven before building on it: it runs inside the brain image, its store survives a crash in the middle of a write, and it holds for a day on smoke.
+- The stores are not part of the brain's backup. An old store would use keys again that were already given out, so a copy that is put back is refused, and the person gets a new device from their recovery key and key backup.
+- Older room keys come in behind the running device, 50 at a time. Of 50,000 keys, the longest hold-up is 18 ms with 237 MB of memory; taken in at once, it was 7.6 s and 1.9 GB.
+- A crash of the library ends the process for everyone. The person whose data it was at work on is held back, longer each time, so the others keep running.
+
+The built brain was then run against the same homeserver and Element Web, with twenty people in the real process: 4.5% of a core and 32 ms at a message every 2 s, 143 MB. An account made by the release before needed no approval and kept its old messages, and nothing was lost when the process or the whole brain was killed. Before a room is built on it, it holds for a day on smoke.
 
 Tests first: a message written in Studio reaches Element as that person, and the other way around; a suspended person loses the room; someone whose keys another app holds is asked for their recovery key instead of seeing an empty room; a restart loses and repeats nothing.
 

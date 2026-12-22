@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { BotKeys, type BotKeysState } from "../src/bot-keys";
-import type { PersonKeysOutcome } from "../src/person-keys";
+import { BotKeys, type BotKeysState, type KeysOutcome } from "../src/bot-keys";
 import type { PersonSession } from "../src/person-sign-in";
 
 interface Harness {
@@ -15,7 +14,7 @@ interface Harness {
 
 function harness(options: {
   state?: BotKeysState | null;
-  outcome?: PersonKeysOutcome;
+  outcome?: KeysOutcome;
   devices?: string[];
   /** The state and devices of another process on the same homeserver. */
   sharedWith?: Harness;
@@ -51,7 +50,7 @@ function harness(options: {
     setUpKeys: async ({
       recoveryKey,
     }): Promise<{
-      outcome: PersonKeysOutcome;
+      outcome: KeysOutcome;
       device: { stop(): void; crossSign(deviceId: string): Promise<void> };
     }> => {
       setUps.push(recoveryKey);

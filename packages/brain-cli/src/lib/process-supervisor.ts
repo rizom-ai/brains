@@ -3,8 +3,14 @@ import {
   GIT_BROKER_CHECKOUT_ENV,
   GIT_BROKER_SOCKET_ENV,
 } from "@brains/directory-sync/broker-paths";
+import { MATRIX_DEVICES_SOCKET_ENV } from "@brains/matrix-server/device-paths";
 import type { CommandResult } from "./command-result";
+import {
+  MatrixDevicesSupervisor,
+  type MatrixDevicesSpec,
+} from "./matrix-devices-supervisor";
 import { peerEventMessageSchema } from "./peer-event-message";
+import type { SupervisorClock, SupervisorTimer } from "./supervisor-clock";
 import { supervisorConclusion } from "./shutdown-sequence";
 import {
   runtimeSignalProcess,
@@ -28,16 +34,19 @@ export type BrainChildRole = "web" | "worker";
 /**
  * Every process this supervisor owns. `git-broker` is not a Brain role — it
  * boots no shell and serves no traffic; it owns the managed checkout so web and
- * worker never execute Git themselves.
+ * worker never execute Git themselves. `matrix-devices` runs the devices on
+ * people's Matrix accounts, and is no Brain role either.
  */
-export type SupervisedChildRole = BrainChildRole | "git-broker";
+export type SupervisedChildRole =
+  BrainChildRole | "git-broker" | "matrix-devices";
 
 /**
  * Every role `brain start` is started in by its supervisor: the supervised
  * ones, and `migrate`, which runs the migrations once and exits before any
  * of them starts.
  */
-export type BrainStartChildRole = SupervisedChildRole | "migrate";
+export type BrainStartChildRole =
+  Exclude<SupervisedChildRole, "matrix-devices"> | "migrate";
 
 /**
  * Present only for a Brain with Git configured. Its absence is what makes a
@@ -62,7 +71,7 @@ export interface GitBrokerSpec {
  * it or a library it loads prints can land between two protocol messages.
  */
 export function childStdio(
-  role: BrainStartChildRole,
+  role: SupervisedChildRole | "migrate",
   stdioProtocol: boolean,
 ): NonNullable<SpawnOptions["stdio"]> {
   if (role === "migrate") {
@@ -76,7 +85,7 @@ export function childStdio(
 // Defined by the package that consumes it, so the supervisor and the roles
 // cannot disagree about the names of the handoff.
 export { GIT_BROKER_CHECKOUT_ENV, GIT_BROKER_SOCKET_ENV };
-type SupervisorTimer = ReturnType<typeof setTimeout> | number;
+export type { MatrixDevicesSpec, SupervisorClock };
 type WorkerHeartbeatTimer = ReturnType<typeof setInterval> | number;
 
 export const WORKER_HEARTBEAT_INTERVAL_MS = 5_000;
@@ -89,12 +98,6 @@ export const BROKER_GROUP_PROBE_ATTEMPTS = 20;
 export interface WorkerHeartbeatClock {
   setInterval(callback: () => void, intervalMs: number): WorkerHeartbeatTimer;
   clearInterval(handle: WorkerHeartbeatTimer): void;
-}
-
-export interface SupervisorClock {
-  now(): number;
-  setTimeout(callback: () => void, delayMs: number): SupervisorTimer;
-  clearTimeout(handle: SupervisorTimer): void;
 }
 
 export interface ProcessSupervisorDependencies extends SpawnBunRunnerDependencies {
@@ -112,6 +115,8 @@ export interface ProcessSupervisorDependencies extends SpawnBunRunnerDependencie
   reportIncident?: (incident: Record<string, unknown>) => void;
   reportReady?: (role: SupervisedChildRole) => void;
   gitBroker?: GitBrokerSpec;
+  /** Present only for a brain with devices on its people's Matrix accounts. */
+  matrixDevices?: MatrixDevicesSpec | undefined;
   /**
    * The brain serves MCP over stdio: stdin and stdout belong to the web
    * child, and nothing else may write to stdout (see `childStdio`).
@@ -242,11 +247,14 @@ interface RuntimeSupervisorOptions {
   reportIncident: (incident: Record<string, unknown>) => void;
   reportReady: (role: SupervisedChildRole) => void;
   gitBroker: GitBrokerSpec | undefined;
+  matrixDevices: MatrixDevicesSpec | undefined;
   stdioProtocol: boolean;
 }
 
+type ManagedRole = Exclude<SupervisedChildRole, "matrix-devices">;
+
 interface ManagedChild {
-  readonly role: SupervisedChildRole;
+  readonly role: ManagedRole;
   readonly process: SpawnedProcess;
   ready: boolean;
   closed: boolean;
@@ -279,6 +287,31 @@ function runRuntimeSupervisor(
     let workerRestartTimer: SupervisorTimer | undefined;
     let consecutiveWorkerFailures = 0;
     const workerAttempts: number[] = [];
+    /** What the parent hands every role: its environment, and who listens where. */
+    const childEnv: NodeJS.ProcessEnv = {
+      ...options.processImpl.env,
+      ...(options.gitBroker && {
+        [GIT_BROKER_SOCKET_ENV]: options.gitBroker.socketPath,
+        [GIT_BROKER_CHECKOUT_ENV]: options.gitBroker.checkoutPath,
+      }),
+      ...(options.matrixDevices && {
+        [MATRIX_DEVICES_SOCKET_ENV]: options.matrixDevices.socketPath,
+      }),
+    };
+    const devices =
+      options.matrixDevices &&
+      new MatrixDevicesSupervisor({
+        spec: options.matrixDevices,
+        cwd: options.cwd,
+        env: childEnv,
+        stdio: childStdio("matrix-devices", options.stdioProtocol),
+        spawnImpl: options.spawnImpl,
+        clock: options.clock,
+        startupTimeoutMs: options.startupTimeoutMs,
+        reportIncident: options.reportIncident,
+        reportReady: (): void => options.reportReady("matrix-devices"),
+        onStopped: (): void => maybeFinish(),
+      });
 
     const activeChildren = (): ManagedChild[] =>
       [broker, web, worker].filter(
@@ -306,6 +339,7 @@ function runRuntimeSupervisor(
       if (workerRestartTimer !== undefined) {
         options.clock.clearTimeout(workerRestartTimer);
       }
+      devices?.prepareToStop();
       if (broker) clearChildTimers(broker);
       if (web) clearChildTimers(web);
       if (worker) clearChildTimers(worker);
@@ -425,7 +459,7 @@ function runRuntimeSupervisor(
 
     const maybeFinish = (): void => {
       const conclusion = supervisorConclusion(
-        activeChildren().length,
+        activeChildren().length + (devices?.running ? 1 : 0),
         finalResult,
         parentShutdownRequested,
       );
@@ -452,13 +486,14 @@ function runRuntimeSupervisor(
      * still be finishing a Git request, and taking the socket away then is
      * exactly the loss the ordering exists to prevent. So the broker is
      * signalled once web and worker have actually exited — or once the grace
-     * deadline says a role is never going to.
+     * deadline says a role is never going to. The Matrix devices stop with
+     * the owner: a role may still be sending through them until then.
      */
     const requestChildrenShutdown = (signal: "SIGINT" | "SIGTERM"): void => {
       shutdownSignal = signal;
       signalChild(worker, signal);
       signalChild(web, signal);
-      stopBrokerWhenRolesAreGone();
+      stopOwnersWhenRolesAreGone();
       forceKillTimer ??= options.clock.setTimeout(() => {
         signalChild(worker, "SIGKILL");
         signalChild(web, "SIGKILL");
@@ -466,21 +501,24 @@ function runRuntimeSupervisor(
         // up forever, so the owner stops regardless at this point.
         signalChild(broker, signal);
         signalChild(broker, "SIGKILL");
+        devices?.signal("SIGKILL");
       }, options.shutdownGraceMs);
     };
 
-    const stopBrokerWhenRolesAreGone = (): void => {
+    const stopOwnersWhenRolesAreGone = (): void => {
       if (shutdownSignal === undefined) return;
       const roles = [web, worker].filter(
         (child): child is ManagedChild => child !== undefined && !child.closed,
       );
       if (roles.length > 0) return;
       signalChild(broker, shutdownSignal);
+      devices?.signal(shutdownSignal);
     };
 
     const requestParentShutdown = (signal: "SIGINT" | "SIGTERM"): void => {
       parentShutdownRequested = true;
       cancelModelRestart();
+      devices?.prepareToStop();
       if (workerRestartTimer !== undefined) {
         options.clock.clearTimeout(workerRestartTimer);
         workerRestartTimer = undefined;
@@ -555,7 +593,7 @@ function runRuntimeSupervisor(
       child.process.removeListener("message", child.handleMessage);
 
       // A role exiting may be the last thing the owner was waiting for.
-      if (child.role !== "git-broker") stopBrokerWhenRolesAreGone();
+      if (child.role !== "git-broker") stopOwnersWhenRolesAreGone();
 
       if (child.role === "git-broker") {
         if (!parentShutdownRequested && !finalResult) {
@@ -625,7 +663,7 @@ function runRuntimeSupervisor(
       scheduleWorker();
     };
 
-    const spawnChild = (role: SupervisedChildRole): void => {
+    const spawnChild = (role: ManagedRole): void => {
       if (settled || parentShutdownRequested || finalResult) return;
       if (role === "worker") workerAttempts.push(options.clock.now());
 
@@ -642,13 +680,7 @@ function runRuntimeSupervisor(
           // The broker leads its own process group so its Git children can be
           // terminated as a unit without touching web or worker.
           detached: role === "git-broker",
-          env: options.gitBroker
-            ? {
-                ...options.processImpl.env,
-                [GIT_BROKER_SOCKET_ENV]: options.gitBroker.socketPath,
-                [GIT_BROKER_CHECKOUT_ENV]: options.gitBroker.checkoutPath,
-              }
-            : options.processImpl.env,
+          env: childEnv,
         } satisfies SpawnOptions,
       );
       const child: ManagedChild = {
@@ -785,6 +817,7 @@ function runRuntimeSupervisor(
     options.processImpl.on("SIGINT", handleSigint);
     options.processImpl.on("SIGTERM", handleSigterm);
     options.processImpl.on("exit", handleParentExit);
+    devices?.start();
     spawnChild(options.gitBroker ? "git-broker" : "web");
   });
 }
@@ -813,6 +846,7 @@ export function superviseRuntimeChildren(
     brokerGroupProbeAttempts:
       dependencies.brokerGroupProbeAttempts ?? BROKER_GROUP_PROBE_ATTEMPTS,
     gitBroker: dependencies.gitBroker,
+    matrixDevices: dependencies.matrixDevices,
     stdioProtocol: dependencies.stdioProtocol ?? false,
     reportIncident:
       dependencies.reportIncident ??

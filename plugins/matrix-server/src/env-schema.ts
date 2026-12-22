@@ -1,3 +1,4 @@
+import { MATRIX_DEVICES_SOCKET_ENV } from "./devices/paths";
 import type { EnvVarDecl } from "@brains/utils/env-schema";
 
 /**
@@ -25,10 +26,13 @@ export function matrixServerConfigFromEnv(
   const dataDir = env["MATRIX_DATA_DIR"];
   if (!homeserverUrl || !serverName || !dataDir) return {};
   const publicBaseUrl = env["MATRIX_PUBLIC_URL"];
+  // Set by the brain's supervisor, not by whoever deploys.
+  const devicesSocket = env[MATRIX_DEVICES_SOCKET_ENV];
   return {
     homeserverUrl,
     serverName,
     dataDir,
     ...(publicBaseUrl ? { publicBaseUrl } : {}),
+    ...(devicesSocket ? { devicesSocket } : {}),
   };
 }
