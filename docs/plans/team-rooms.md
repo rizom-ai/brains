@@ -82,7 +82,7 @@ The rule above, in every shared place the brain is in now.
 
 _Everyone_ exists from the start, holds each active person and the brain, and follows the People page. In Chat a person reads and writes in it, replies, shares files, mentions the brain and sees what is new, alongside people in Element.
 
-**The devices move to the native crypto library.** Twenty people's devices in five encrypted rooms were measured on two cores, with the setup of today (matrix-js-sdk, crypto in memory) and with `@matrix-org/matrix-sdk-crypto-nodejs` and an encrypted store on disk per person:
+**The devices need a store on disk, and less work per message.** Twenty people's devices in five encrypted rooms were measured on two cores, with the setup of today (matrix-js-sdk, crypto in memory) and with `@matrix-org/matrix-sdk-crypto-nodejs` and an encrypted store on disk per person:
 
 | Twenty people                          | Today                                            | Native, on disk |
 | -------------------------------------- | ------------------------------------------------ | --------------- |
@@ -91,13 +91,12 @@ _Everyone_ exists from the start, holds each active person and the brain, and fo
 | Memory of the process                  | 150 MB                                           | 65–79 MB        |
 | Messages sent while the brain was down | lost, unless another app of that person has them | all readable    |
 
-Losing messages at every deploy rules today's setup out for a room people rely on. What the change asks for:
+Losing messages at every deploy rules today's setup out for a room people rely on. The measured library is not the answer either: version 0.8.0 has no emoji verification, cannot take in keys from an existing backup, and fetches its binary in an install script that the brain image does not run. Two routes are being tested: the library in use today with a lasting store and our own small sync loop, and a separate process beside the brain that holds the devices. Whichever it is:
 
-- Our own small loop for syncing and sending, backup of new keys, and emoji verification, which the prototype did not cover.
+- Emoji verification, the recovery key, and backup of new keys keep working, and messages from before the change stay readable.
 - Every device stays the same across restarts and stays awake. No device reads for someone else: that would pass over who joined when, and the bot cannot read rooms it is not in.
 - The stores hold keys: sealed on disk, and part of the backup and restore of the brain.
-- The library cannot take in keys from the existing backup, so messages from before the change need a path of their own.
-- Still to prove before building on it: the library inside the brain image, a store that survives a crash in the middle of a write, and a day of running on smoke.
+- Proven before building on it: it runs inside the brain image, its store survives a crash in the middle of a write, and it holds for a day on smoke.
 
 Tests first: a message written in Studio reaches Element as that person, and the other way around; a suspended person loses the room; someone whose keys another app holds is asked for their recovery key instead of seeing an empty room; a restart loses and repeats nothing.
 
