@@ -751,6 +751,9 @@ export {
 } from "./reasoning-effort";
 export {
   BRAIN_BOT_LOCALPART,
+  matrixEncryptContract,
+  type MatrixEncryptAnswer,
+  type MatrixEncryptRequest,
   isBrainBotUserId,
   matrixBotCredentialsContract,
   matrixBotCredentialsSchema,

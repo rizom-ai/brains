@@ -67,6 +67,10 @@ import {
   type RuntimeProcessRole,
 } from "../runtime-process-role";
 import { relayPeerEvents, type PeerChannel } from "../peer-event-relay";
+import {
+  answerPeerRequests,
+  forwardRequestsToPeer,
+} from "../peer-request-relay";
 import { createProviderKeyGuard } from "../provider-key-guard";
 import { initializeIdentityAndAgentServices } from "./identity-agent-services";
 import { initializeJobServices } from "./job-services";
@@ -77,6 +81,9 @@ import {
   createDatabaseConfig,
   createServiceLogger,
 } from "./service-config";
+
+/** Longer than the web process lets an answer take, so its own failure wins. */
+const PEER_REQUEST_TIMEOUT_MS = 30_000;
 
 export function createShellServices(options: {
   config: ShellConfig;
@@ -117,6 +124,14 @@ export function createShellServices(options: {
   if (peerChannel) {
     lifecycle.addSyncFinalizer(
       relayPeerEvents(messageBus, peerChannel, logger),
+    );
+    // What only the web process can answer, it answers for the worker too.
+    lifecycle.addSyncFinalizer(
+      role.serves
+        ? answerPeerRequests(messageBus, peerChannel, logger)
+        : forwardRequestsToPeer(messageBus, peerChannel, {
+            timeoutMs: PEER_REQUEST_TIMEOUT_MS,
+          }),
     );
   }
   const templateRegistry =

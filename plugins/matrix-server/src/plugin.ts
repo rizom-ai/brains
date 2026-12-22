@@ -152,6 +152,8 @@ export interface MatrixServerState {
 
 export interface MatrixServerDeps {
   fetch?: MatrixFetch | undefined;
+  /** How long to wait before trying the bot's account again. */
+  botRetryDelayMs?: number | undefined;
   /** Replaces the bot's direct message that carries a link. */
   sendMatrixMessage?:
     ((matrixUserId: string, body: string) => Promise<void>) | undefined;
@@ -452,6 +454,10 @@ export function createMatrixServerPackage(
             },
           });
 
+          let botExists: () => void = () => undefined;
+          const botAccount = new Promise<void>((resolve) => {
+            botExists = resolve;
+          });
           const ensureBot = async (): Promise<void> => {
             try {
               const outcome = await ensureBotAccount({
@@ -466,13 +472,17 @@ export function createMatrixServerPackage(
                   userId: botUserId,
                 });
               }
+              botExists();
             } catch (error) {
               // The homeserver may still be starting; the chat adapter retries
               // its own login, and this asks again until the bot exists.
               runtime.logger.warn("Matrix bot account not ready yet", {
                 error,
               });
-              setTimeout(() => void ensureBot(), BOT_RETRY_DELAY_MS).unref();
+              setTimeout(
+                () => void ensureBot(),
+                deps.botRetryDelayMs ?? BOT_RETRY_DELAY_MS,
+              ).unref();
             }
           };
           await ensureBot();
@@ -571,8 +581,12 @@ export function createMatrixServerPackage(
             logger: runtime.logger,
           });
           // In the background: the set-up may wait on the homeserver, and the
-          // brain must not wait for it to become ready.
-          void botKeys.start().then(chatEncryptionReady, (error: unknown) => {
+          // brain must not wait for it to become ready. On a first deploy the
+          // homeserver starts after the brain, so this waits for the account:
+          // tried too early it would fail, and leave the bot without encryption
+          // until the next start.
+          const encryption = botAccount.then(() => botKeys.start());
+          void encryption.then(chatEncryptionReady, (error: unknown) => {
             runtime.logger.warn(
               "Could not set up the Matrix bot's encryption; its chat runs without it",
               { error },

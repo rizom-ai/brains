@@ -1,3 +1,7 @@
+import type {
+  MatrixEncryptAnswer,
+  MatrixEncryptRequest,
+} from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type {
   ChannelDeliveryInput,
@@ -20,12 +24,22 @@ type MatrixFetch = (
   init?: RequestInit,
 ) => Promise<Response>;
 
+/** What holds the bot's crypto, which may be another process of the brain. */
+export interface MatrixDeliveryEncryption {
+  /** The answer, or none while the bot's encryption is not there to ask. */
+  encrypt(
+    request: MatrixEncryptRequest,
+  ): Promise<MatrixEncryptAnswer | undefined>;
+}
+
 export interface MatrixDeliveryOptions {
   baseUrl: string;
   /** The bot's full Matrix user id. */
   userId: string;
   /** The bot's password, or how to ask for it when delivery first logs in. */
   password: string | (() => Promise<string>);
+  /** Left out for a bot that has no encryption. */
+  encryption?: MatrixDeliveryEncryption;
   fetch?: MatrixFetch;
 }
 
@@ -94,6 +108,17 @@ class MatrixRequestError extends Error {
 
 class MatrixLoginError extends MatrixRequestError {}
 
+/** Nothing was sent, for a reason that has its own failure code. */
+class UndeliverableError extends Error {
+  readonly failureCode: string;
+
+  constructor(failureCode: string) {
+    super(`Matrix delivery refused: ${failureCode}`);
+    this.name = "UndeliverableError";
+    this.failureCode = failureCode;
+  }
+}
+
 /**
  * Delivery over the Matrix client-server API, for invitations and
  * notifications. It talks to the homeserver directly rather than through the
@@ -101,12 +126,18 @@ class MatrixLoginError extends MatrixRequestError {}
  * Matrix sync runs. Direct rooms are recorded in the bot's `m.direct` account
  * data, the list the chat adapter's `openDM` reads, so both use one room per
  * person.
+ *
+ * In an encrypted room the message goes out encrypted or not at all. The
+ * bot's crypto is asked for the encrypted form, and delivery sends it from its
+ * own device: the homeserver tells repeats apart per device, and this one stays
+ * the same across retries and restarts, which the chat's does not.
  */
 export class MatrixDelivery {
   private readonly baseUrl: string;
   private readonly userId: string;
   private readonly localpart: string;
   private readonly password: string | (() => Promise<string>);
+  private readonly encryption: MatrixDeliveryEncryption | undefined;
   private readonly fetch: MatrixFetch;
   private accessToken: string | undefined;
 
@@ -115,6 +146,7 @@ export class MatrixDelivery {
     this.userId = options.userId;
     this.localpart = options.userId.slice(1).split(":")[0] ?? "";
     this.password = options.password;
+    this.encryption = options.encryption;
     this.fetch = options.fetch ?? fetch;
   }
 
@@ -129,16 +161,18 @@ export class MatrixDelivery {
           input.sensitivity === "secret",
         );
         if (!roomId) return null;
-        return this.sendText(
-          roomId,
-          input.idempotencyKey,
-          [input.subject, input.text].filter(Boolean).join("\n\n"),
-        );
+        return this.sendMessage(roomId, input.recipient, input.idempotencyKey, {
+          msgtype: "m.text",
+          body: [input.subject, input.text].filter(Boolean).join("\n\n"),
+        });
       });
       if (!eventId)
         return { status: "failed", failureCode: "matrix:unverified-audience" };
       return { status: "sent", providerDeliveryId: eventId };
     } catch (error) {
+      if (error instanceof UndeliverableError) {
+        return { status: "failed", failureCode: error.failureCode };
+      }
       if (error instanceof MatrixLoginError) {
         return {
           status: "failed",
@@ -213,6 +247,9 @@ export class MatrixDelivery {
     if (existing && (!secret || (await this.isPrivate(existing, recipient))))
       return existing;
 
+    // Asked before the room exists, so none is left that cannot be written to.
+    const encrypted =
+      (await this.askEncryption({ recipient })).status === "ready";
     const created = createRoomResponseSchema.parse(
       await this.request("/createRoom", "POST", {
         is_direct: true,
@@ -220,6 +257,15 @@ export class MatrixDelivery {
         preset: "trusted_private_chat",
         // Explicit, so a homeserver default cannot widen a new direct room.
         initial_state: [
+          ...(encrypted
+            ? [
+                {
+                  type: "m.room.encryption",
+                  state_key: "",
+                  content: { algorithm: "m.megolm.v1.aes-sha2" },
+                },
+              ]
+            : []),
           {
             type: "m.room.join_rules",
             state_key: "",
@@ -251,15 +297,61 @@ export class MatrixDelivery {
     return privateAudience(state, this.userId, recipient);
   }
 
-  private async sendText(
+  private async sendMessage(
     roomId: string,
+    recipient: string,
     txnId: string,
-    body: string,
+    content: Record<string, unknown>,
   ): Promise<string> {
-    const path = `/rooms/${encodeURIComponent(roomId)}/send/m.room.message/${encodeURIComponent(txnId)}`;
+    const room = `/rooms/${encodeURIComponent(roomId)}`;
+    // Any other refusal leaves it unknown, and then nothing is sent.
+    const encryption = await this.request(
+      `${room}/state/m.room.encryption/`,
+      "GET",
+      undefined,
+      [404],
+    );
+    const event =
+      encryption === undefined
+        ? { type: "m.room.message", content }
+        : {
+            type: "m.room.encrypted",
+            content: await this.encrypted(roomId, recipient, content),
+          };
     return sendResponseSchema.parse(
-      await this.request(path, "PUT", { msgtype: "m.text", body }),
+      await this.request(
+        `${room}/send/${event.type}/${encodeURIComponent(txnId)}`,
+        "PUT",
+        event.content,
+      ),
     ).event_id;
+  }
+
+  private async encrypted(
+    roomId: string,
+    recipient: string,
+    content: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const answer = await this.askEncryption({
+      recipient,
+      message: { roomId, content },
+    });
+    if (answer.status !== "encrypted")
+      throw new UndeliverableError("matrix:encrypted-room");
+    return answer.content;
+  }
+
+  /** The crypto's answer; no answer, or nobody to read it, ends delivery. */
+  private async askEncryption(
+    request: MatrixEncryptRequest,
+  ): Promise<Exclude<MatrixEncryptAnswer, { status: "no-device" }>> {
+    if (!this.encryption) return { status: "off" };
+    const answer = await this.encryption.encrypt(request);
+    // A fault, not a refusal: whoever sent this tries again later.
+    if (!answer) throw new Error("The Matrix bot's encryption is not ready");
+    if (answer.status === "no-device")
+      throw new UndeliverableError("matrix:recipient-no-device");
+    return answer;
   }
 
   /** A JSON request; undefined when the status is one the caller allows. */

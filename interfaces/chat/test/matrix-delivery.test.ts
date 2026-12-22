@@ -1,12 +1,17 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
-import { MatrixDelivery } from "../src/matrix-delivery";
+import type { MatrixEncryptAnswer } from "@brains/contracts";
+import {
+  MatrixDelivery,
+  type MatrixDeliveryEncryption,
+} from "../src/matrix-delivery";
 
 const BASE_URL = "https://brain.example.com";
 const BOT = "@_brain:brain.example.com";
 
 interface Sent {
   roomId: string;
+  type: string;
   txnId: string;
   content: Record<string, unknown>;
 }
@@ -20,6 +25,8 @@ function fakeHomeserver(
     joinRule?: string;
     history?: string;
     extraMember?: string;
+    /** Rooms that are encrypted; "unknown" when the homeserver will not say. */
+    encrypted?: boolean | "unknown";
     /** The recipient's membership in recorded rooms. */
     recipientMembership?: string;
     /** State of rooms this delivery creates; the recipient is invited. */
@@ -137,11 +144,30 @@ function fakeHomeserver(
       ]);
     }
 
+    const encryption = path.match(
+      /^\/_matrix\/client\/v3\/rooms\/([^/]+)\/state\/m\.room\.encryption\/$/,
+    );
+    if (encryption && method === "GET") {
+      if (options.encrypted === "unknown") {
+        return json({ errcode: "M_FORBIDDEN", error: "Not in room" }, 403);
+      }
+      const madeEncrypted = createdRooms.some((room) =>
+        JSON.stringify(room).includes("m.megolm.v1.aes-sha2"),
+      );
+      return options.encrypted || madeEncrypted
+        ? json({ algorithm: "m.megolm.v1.aes-sha2" })
+        : json({ errcode: "M_NOT_FOUND", error: "Not found" }, 404);
+    }
+
     const send = path.match(
-      /^\/_matrix\/client\/v3\/rooms\/([^/]+)\/send\/m\.room\.message\/(.+)$/,
+      /^\/_matrix\/client\/v3\/rooms\/([^/]+)\/send\/([^/]+)\/(.+)$/,
     );
     if (send && method === "PUT") {
-      sent.push({ roomId: send[1] ?? "", txnId: send[2] ?? "", content: body });
+      const [, roomId = "", type = "", txnId = ""] = send;
+      // As a homeserver does: one event per transaction id.
+      const known = sent.findIndex((event) => event.txnId === txnId);
+      if (known >= 0) return json({ event_id: `$event${known + 1}` });
+      sent.push({ roomId, type, txnId, content: body });
       return json({ event_id: `$event${sent.length}` });
     }
 
@@ -160,8 +186,12 @@ function fakeHomeserver(
   };
 }
 
-function delivery(server: ReturnType<typeof fakeHomeserver>): MatrixDelivery {
+function delivery(
+  server: ReturnType<typeof fakeHomeserver>,
+  encryption?: MatrixDeliveryEncryption,
+): MatrixDelivery {
   return new MatrixDelivery({
+    ...(encryption ? { encryption } : {}),
     baseUrl: BASE_URL,
     userId: BOT,
     password: "bot-password",
@@ -220,6 +250,7 @@ describe("MatrixDelivery", () => {
     expect(server.sent).toEqual([
       {
         roomId: "!dm1:brain.example.com",
+        type: "m.room.message",
         txnId: "delivery-1",
         content: {
           msgtype: "m.text",
@@ -367,5 +398,161 @@ describe("MatrixDelivery", () => {
       failureCode: "matrix:invalid-recipient",
     });
     expect(server.logins).toHaveLength(0);
+  });
+
+  describe("in an encrypted room", () => {
+    const NORMAL = { ...INPUT, sensitivity: "normal" as const };
+    const ROOM = { "@alice:other.example": ["!enc:brain.example.com"] };
+
+    /** The process that holds the bot's crypto, answering as told. */
+    function holder(
+      answer: (ask: number) => MatrixEncryptAnswer | "failed",
+    ): MatrixDeliveryEncryption & { asked: unknown[] } {
+      const asked: unknown[] = [];
+      return {
+        asked,
+        encrypt: async (request): Promise<MatrixEncryptAnswer | undefined> => {
+          asked.push(request);
+          const given = answer(asked.length);
+          return given === "failed" ? undefined : given;
+        },
+      };
+    }
+
+    it("sends what the bot's crypto made of the message, once per key", async () => {
+      const server = fakeHomeserver({ direct: ROOM, encrypted: true });
+      const crypto = holder((ask) => ({
+        status: "encrypted",
+        content: { ciphertext: `sealed-${ask}` },
+      }));
+      const matrix = delivery(server, crypto);
+
+      const first = await matrix.send(NORMAL);
+      // The answer was lost and the job runs again: another ciphertext, the
+      // same delivery.
+      const again = await matrix.send(NORMAL);
+
+      expect(first).toEqual({ status: "sent", providerDeliveryId: "$event1" });
+      expect(again).toEqual(first);
+      expect(server.sent).toEqual([
+        {
+          roomId: "!enc:brain.example.com",
+          type: "m.room.encrypted",
+          txnId: "delivery-1",
+          content: { ciphertext: "sealed-1" },
+        },
+      ]);
+      expect(crypto.asked[0]).toEqual({
+        recipient: "@alice:other.example",
+        message: {
+          roomId: "!enc:brain.example.com",
+          content: {
+            msgtype: "m.text",
+            body: "Your invitation\n\nOpen the link to set up your account.",
+          },
+        },
+      });
+    });
+
+    it.each([
+      ["the bot has no encryption", { status: "off" }, "matrix:encrypted-room"],
+      [
+        "the person has no device to read it",
+        { status: "no-device" },
+        "matrix:recipient-no-device",
+      ],
+    ] as const)(
+      "fails and sends nothing when %s",
+      async (_why, answer, failureCode) => {
+        const server = fakeHomeserver({ direct: ROOM, encrypted: true });
+
+        const result = await delivery(
+          server,
+          holder(() => answer),
+        ).send(NORMAL);
+
+        expect(result).toEqual({ status: "failed", failureCode });
+        expect(server.sent).toEqual([]);
+      },
+    );
+
+    it.each([
+      ["in the room they share", ROOM],
+      ["before opening one", {}],
+    ])(
+      "throws while the bot's encryption is not ready, so the job tries again (%s)",
+      async (_where, direct) => {
+        const server = fakeHomeserver({ direct, encrypted: true });
+        const outcome = await delivery(
+          server,
+          holder(() => "failed"),
+        )
+          .send(NORMAL)
+          .then(
+            () => "settled",
+            (error: unknown) => String(error),
+          );
+
+        expect(outcome).toContain("encryption is not ready");
+        expect(server.sent).toEqual([]);
+        expect(server.createdRooms).toEqual([]);
+      },
+    );
+
+    it("fails without a holder of the bot's crypto", async () => {
+      const server = fakeHomeserver({ direct: ROOM, encrypted: true });
+
+      expect(await delivery(server).send(NORMAL)).toEqual({
+        status: "failed",
+        failureCode: "matrix:encrypted-room",
+      });
+      expect(server.sent).toEqual([]);
+    });
+
+    it("sends nothing when the homeserver will not say whether it is encrypted", async () => {
+      const server = fakeHomeserver({ direct: ROOM, encrypted: "unknown" });
+
+      expect(await delivery(server).send(NORMAL)).toEqual({
+        status: "failed",
+        failureCode: "matrix:M_FORBIDDEN",
+      });
+      expect(server.sent).toEqual([]);
+    });
+
+    it("opens new rooms encrypted when the bot has encryption", async () => {
+      const server = fakeHomeserver();
+      const crypto = holder((ask) =>
+        ask === 1
+          ? { status: "ready" }
+          : { status: "encrypted", content: { ciphertext: "sealed" } },
+      );
+
+      const result = await delivery(server, crypto).send(INPUT);
+
+      expect(result).toMatchObject({ status: "sent" });
+      expect(server.createdRooms[0]?.["initial_state"]).toContainEqual({
+        type: "m.room.encryption",
+        state_key: "",
+        content: { algorithm: "m.megolm.v1.aes-sha2" },
+      });
+      // A secret's audience is still read back first.
+      expect(server.stateReads).toEqual(["!dm1:brain.example.com"]);
+      expect(server.sent.map(({ type }) => type)).toEqual(["m.room.encrypted"]);
+    });
+
+    it.each([[{ status: "no-device" }, "matrix:recipient-no-device"]] as const)(
+      "opens no room it could not write to (%p)",
+      async (answer, failureCode) => {
+        const server = fakeHomeserver();
+
+        const result = await delivery(
+          server,
+          holder(() => answer),
+        ).send(INPUT);
+
+        expect(result).toEqual({ status: "failed", failureCode });
+        expect(server.createdRooms).toEqual([]);
+      },
+    );
   });
 });
