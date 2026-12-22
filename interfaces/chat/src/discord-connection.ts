@@ -235,6 +235,11 @@ export class DiscordConnection {
         throw new Error("Discord shutdown incomplete");
     });
   }
+  async leave(): Promise<void> {
+    await Promise.all(
+      [...this.sessions.values()].map(({ waiting }) => waiting.leave()),
+    );
+  }
   private async prepare(
     value: DiscordChatAdapterConfig,
   ): Promise<DiscordSession> {
@@ -250,8 +255,6 @@ export class DiscordConnection {
   private activate(id: string, session: DiscordSession): void {
     this.sessions.set(id, session);
     session.listener.start();
-    // Here, not when the app was built: until the app it replaces stopped,
-    // that one could still give its waiting messages a turn.
     void session.waiting.answerLeftWaiting();
   }
   private async retire(id: string): Promise<void> {
@@ -259,6 +262,7 @@ export class DiscordConnection {
     this.sessions.delete(id);
     if (!session) return;
     try {
+      await session.waiting.leave();
       await session.listener.stop();
     } finally {
       this.ctx.clearThreads(id);

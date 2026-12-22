@@ -158,6 +158,7 @@ export {
   createConfirmationGate,
   ToolVisibilitySchema,
   jobProgressChannel,
+  shuttingDownChannel,
   permissionToVisibilityScope,
   resolveTextProvider,
   type AnchorProfile,

@@ -70,7 +70,10 @@ function makeApp(options?: {
   const app = options?.app ?? createFakeApp();
   const buildApp = mock(() => ({
     app,
-    waiting: { answerLeftWaiting: (): Promise<void> => Promise.resolve() },
+    waiting: {
+      answerLeftWaiting: (): Promise<void> => Promise.resolve(),
+      leave: (): Promise<void> => Promise.resolve(),
+    },
   }));
   const discordApp = new ChatSdkAppHost({
     slack: options && "slack" in options ? options.slack : SLACK_CONFIG,

@@ -29,3 +29,18 @@ describe("the patched Matrix adapter's saved session", () => {
     expect(rows).toContain("syt_new_session");
   });
 });
+
+describe("the patched Matrix adapter's reactions", () => {
+  it("can be taken back by an adapter that did not send them", async () => {
+    const run = Bun.spawn(
+      ["bun", join(import.meta.dir, "fixtures", "matrix-adapter-reaction.ts")],
+      { stdout: "pipe", stderr: "pipe" },
+    );
+    const asked = await new Response(run.stdout).json();
+    expect(await run.exited).toBe(0);
+    expect(asked).toEqual([
+      ["send", "!room:brain.test", "m.reaction"],
+      ["redact", "!room:brain.test", "$reaction"],
+    ]);
+  });
+});

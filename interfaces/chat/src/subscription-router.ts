@@ -51,9 +51,10 @@ export class SubscriptionRouter {
     }
   }
 
+  /** `isMention`: whether any of the messages that waited together is one. */
   async shouldRouteSubscribedMessage(
     thread: ChatThread,
-    message: Message,
+    isMention: boolean,
   ): Promise<boolean> {
     const subscriptions = this.getSubscriptions(thread);
     if (!subscriptions) return false;
@@ -63,10 +64,10 @@ export class SubscriptionRouter {
     if (!subscription) return false;
 
     if (subscription.routingMode === "mention-required") {
-      if (!message.isMention && !subscription.mentionRequiredNoticeSent) {
+      if (!isMention && !subscription.mentionRequiredNoticeSent) {
         await this.postMentionRequiredNotice(thread, subscription);
       }
-      return Boolean(message.isMention);
+      return isMention;
     }
 
     const mentionRequired =
@@ -78,13 +79,13 @@ export class SubscriptionRouter {
       routingMode: "mention-required",
     };
 
-    if (!message.isMention && !subscription.mentionRequiredNoticeSent) {
+    if (!isMention && !subscription.mentionRequiredNoticeSent) {
       await this.postMentionRequiredNotice(thread, nextSubscription);
     } else {
       await subscriptions.set(thread.id, nextSubscription);
     }
 
-    return Boolean(message.isMention);
+    return isMention;
   }
 
   /**

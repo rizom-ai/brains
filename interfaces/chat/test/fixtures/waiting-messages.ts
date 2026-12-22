@@ -4,12 +4,13 @@
  * Prints the turns that ran and what the senders saw, as JSON.
  */
 import { createMockShell } from "@brains/plugins/test";
+import { z } from "@brains/utils/zod";
 import { createMemoryState } from "@chat-adapter/state-memory";
 import { Chat, Message, type Adapter, type Logger } from "chat";
 import { createChatSubscriptionStateAdapter } from "../../src/subscription-state";
 import {
   WaitingMessages,
-  createWaitingMessageStore,
+  createWaitingMessageStores,
 } from "../../src/waiting-messages";
 
 const THREAD = "slack:C1:17.01";
@@ -29,29 +30,33 @@ const logger: Logger = {
 const seen: string[] = [];
 const note =
   (sign: string) =>
-  async ({ messageId }: { messageId: string }): Promise<void> => {
+  async ({ messageId }: { messageId: string }): Promise<undefined> => {
     seen.push(`${sign}${messageId}`);
   };
 const runtimeState = createMockShell().getRuntimeState();
+const waiting = new WaitingMessages({
+  stores: createWaitingMessageStores(runtimeState),
+  instance: "one",
+  actions: {
+    addReaction: note("+"),
+    removeReaction: note("-"),
+    reply: note("!"),
+  },
+  bots: { slack: "slack" },
+  expectsTurn: (): Promise<boolean> => Promise.resolve(true),
+  now: Date.now,
+  wait: (ms): Promise<void> => Bun.sleep(ms),
+  every: (): (() => void) => (): void => {},
+  warn: (message): void => {
+    seen.push(message);
+  },
+});
 const state = createChatSubscriptionStateAdapter(
   runtimeState,
   ["slack"],
   createMemoryState(),
   true,
-  new WaitingMessages({
-    store: createWaitingMessageStore(runtimeState),
-    actions: {
-      addReaction: note("+"),
-      removeReaction: note("-"),
-      reply: note("!"),
-    },
-    bots: { slack: "slack" },
-    expectsTurn: (): Promise<boolean> => Promise.resolve(true),
-    now: Date.now,
-    warn: (message): void => {
-      seen.push(message);
-    },
-  }),
+  waiting,
 );
 const slack = {
   name: "slack",
@@ -131,5 +136,23 @@ await receive("fresh");
 running.resolve();
 await second;
 await Bun.sleep(5);
-console.log(JSON.stringify({ full, expired: { turns, seen } }));
+const expired = { turns: turns.splice(0), seen: seen.splice(0) };
+
+// A message the other container of a deploy took on, and a stop with one
+// message still waiting.
+await runtimeState
+  .scoped({
+    namespace: "chat.received-messages",
+    schema: z.object({ expiresAt: z.number() }),
+  })
+  .set("slack/elsewhere", { expiresAt: Date.now() + TTL });
+await receive("elsewhere");
+running = Promise.withResolvers<void>();
+const third = receive("turn-3", "slow");
+await Bun.sleep(5);
+await receive("waiting");
+const left = waiting.leave();
+running.resolve();
+await Promise.all([third, left]);
+console.log(JSON.stringify({ full, expired, stopped: { turns, seen } }));
 await app.shutdown();

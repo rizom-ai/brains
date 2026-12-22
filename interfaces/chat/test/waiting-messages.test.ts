@@ -2,9 +2,14 @@ import { createMockShell } from "@brains/plugins/test";
 import { describe, expect, it } from "bun:test";
 import type { QueueEntry } from "chat";
 import {
+  INSTANCE_BEAT_MS,
+  INSTANCE_STALE_MS,
+  LEAVE_NOTICES_MS,
+  LEAVE_TURN_MS,
   WaitingMessages,
-  createWaitingMessageStore,
+  createWaitingMessageStores,
   type WaitingMessageActions,
+  type WaitingMessageStores,
   type WaitingMessagesDeps,
 } from "../src/waiting-messages";
 
@@ -20,47 +25,71 @@ function queued(
   return { id, threadId, text } as QueueEntry["message"];
 }
 
+type RuntimeState = ReturnType<
+  ReturnType<typeof createMockShell>["getRuntimeState"]
+>;
+
 interface Suite {
   waiting: WaitingMessages;
+  stores: WaitingMessageStores;
   /** What the sender saw, in order: "+id" marked, "-id" unmarked, "!id" told. */
   seen: string[];
   warnings: string[];
   clock: { now: number };
   arrive(id: string, threadId?: string): Promise<number>;
   kept(): Promise<string[]>;
+  /** What the instance does each time its timer fires. */
+  beat(): Promise<void>;
+  /** Lets every wait of this length pass. */
+  pass(ms: number): Promise<void>;
 }
 
 function setUp(
-  overrides: Partial<Omit<WaitingMessagesDeps, "actions">> & {
+  overrides: Partial<Omit<WaitingMessagesDeps, "actions" | "stores">> & {
     actions?: Partial<WaitingMessageActions>;
-    runtimeState?: ReturnType<
-      ReturnType<typeof createMockShell>["getRuntimeState"]
-    >;
+    stores?: Partial<WaitingMessageStores>;
+    runtimeState?: RuntimeState;
+    clock?: { now: number };
+    seen?: string[];
   } = {},
 ): Suite {
-  const { actions, runtimeState, ...deps } = overrides;
-  const seen: string[] = [];
+  const {
+    actions,
+    stores: replaced,
+    runtimeState = createMockShell().getRuntimeState(),
+    clock = { now: 0 },
+    seen = [],
+    ...deps
+  } = overrides;
   const warnings: string[] = [];
-  const clock = { now: 0 };
-  const store = createWaitingMessageStore(
-    runtimeState ?? createMockShell().getRuntimeState(),
-  );
+  const timers = new Set<() => void>();
+  const waits: { ms: number; resolve: () => void }[] = [];
+  const stores = { ...createWaitingMessageStores(runtimeState), ...replaced };
   const note =
     (sign: string) =>
-    async ({ messageId }: { messageId: string }): Promise<void> => {
+    async ({ messageId }: { messageId: string }): Promise<undefined> => {
       seen.push(`${sign}${messageId}`);
     };
   const waiting = new WaitingMessages({
-    store,
+    stores,
     actions: {
       addReaction: note("+"),
       removeReaction: note("-"),
       reply: note("!"),
       ...actions,
     },
+    instance: "one",
     bots: { slack: "slack" },
     expectsTurn: (): Promise<boolean> => Promise.resolve(true),
     now: (): number => clock.now,
+    wait: (ms): Promise<void> =>
+      new Promise((resolve) => waits.push({ ms, resolve })),
+    every: (_ms, run): (() => void) => {
+      timers.add(run);
+      return (): void => {
+        timers.delete(run);
+      };
+    },
     warn: (message): void => {
       warnings.push(message);
     },
@@ -68,6 +97,7 @@ function setUp(
   });
   return {
     waiting,
+    stores,
     seen,
     warnings,
     clock,
@@ -82,7 +112,19 @@ function setUp(
         5,
       ),
     kept: async () =>
-      (await store.list({ keyPrefix: "" })).map(({ value }) => value.messageId),
+      (await stores.waiting.list({ keyPrefix: "" })).map(
+        ({ value }) => value.messageId,
+      ),
+    beat: async (): Promise<void> => {
+      timers.forEach((run) => run());
+      await settle();
+    },
+    pass: async (ms): Promise<void> => {
+      waits
+        .filter((wait) => wait.ms === ms)
+        .forEach(({ resolve }) => resolve());
+      await settle();
+    },
   };
 }
 
@@ -158,59 +200,13 @@ describe("WaitingMessages", () => {
     expect(await kept()).toEqual([]);
   });
 
-  it("answers the messages a stop left waiting on the next start, and forgets them", async () => {
-    const runtimeState = createMockShell().getRuntimeState();
-    const before = setUp({ runtimeState });
-    await before.arrive("one");
-    await before.arrive("two");
-    await settle();
-    before.waiting.close();
-    expect(await before.waiting.dequeue(THREAD)).toBeNull();
-
-    const after = setUp({ runtimeState });
-    await after.waiting.answerLeftWaiting();
-    expect(after.seen.sort()).toEqual(["!one", "!two", "-one", "-two"]);
-    expect(await after.kept()).toEqual([]);
-
-    await after.waiting.answerLeftWaiting();
-    expect(after.seen).toHaveLength(4);
-    expect(before.seen).toEqual(["+one", "+two"]);
-  });
-
   it("does not take a message that is waiting now for one left behind", async () => {
     const { waiting, seen, arrive, kept } = setUp();
     await arrive("one");
     await settle();
     await waiting.answerLeftWaiting();
+    await settle();
     expect(seen).toEqual(["+one"]);
-    expect(await kept()).toEqual(["one"]);
-  });
-
-  it("leaves another bot's messages for that bot", async () => {
-    const runtimeState = createMockShell().getRuntimeState();
-    const before = setUp({ runtimeState, bots: { slack: "slack:T1:U1" } });
-    await before.arrive("one");
-    await settle();
-    before.waiting.close();
-
-    const other = setUp({ runtimeState, bots: { slack: "slack:T2:U2" } });
-    await other.waiting.answerLeftWaiting();
-    expect(other.seen).toEqual([]);
-    expect(await other.kept()).toEqual(["one"]);
-  });
-
-  it("keeps a message whose notice the stop cut off", async () => {
-    const reply = Promise.withResolvers<void>();
-    const { waiting, clock, arrive, kept } = setUp({
-      actions: { reply: () => reply.promise },
-    });
-    await arrive("one");
-    clock.now = TTL + 1;
-    await waiting.dequeue(THREAD);
-    await settle();
-    waiting.close();
-    reply.reject(new Error("The connection closed"));
-    await settle();
     expect(await kept()).toEqual(["one"]);
   });
 
@@ -265,7 +261,15 @@ describe("WaitingMessages", () => {
   it("hands messages over when they cannot be kept or replied to", async () => {
     const refuse = (): Promise<never> => Promise.reject(new Error("Refused"));
     const { waiting, warnings, clock, arrive } = setUp({
-      store: { set: refuse, delete: refuse, list: refuse },
+      stores: {
+        waiting: {
+          set: refuse,
+          setIfNotExists: refuse,
+          compareAndSet: refuse,
+          delete: refuse,
+          list: refuse,
+        },
+      },
       actions: { reply: refuse },
     });
     await waiting.answerLeftWaiting();
@@ -274,7 +278,7 @@ describe("WaitingMessages", () => {
     await arrive("two");
     expect(await drain(waiting)).toEqual(["one", "two"]);
     await settle();
-    expect(warnings).toContain("Could not read the waiting messages");
+    expect(warnings).toContain("Could not answer for a crashed instance");
     expect(warnings).toContain("Could not keep a waiting message");
     expect(warnings).toContain(
       "Could not reply to a message that was left out",
@@ -307,5 +311,251 @@ describe("WaitingMessages", () => {
     await settle();
     expect(replies[0]).toStartWith("!channel ask @\u200bmira about it about");
     expect(replies[0]).toEndWith("…");
+  });
+});
+
+describe("two instances of a brain, side by side in a deploy", () => {
+  interface Pair {
+    /** What the senders saw of each instance. */
+    old: Suite;
+    next: Suite;
+    another(instance: string): Suite;
+    clock: { now: number };
+  }
+  const setUpPair = async (
+    oldOverrides: Parameters<typeof setUp>[0] = {},
+  ): Promise<Pair> => {
+    const shared = {
+      runtimeState: createMockShell().getRuntimeState(),
+      clock: { now: 0 },
+      bots: { discord: "discord:1", slack: "slack" },
+    };
+    const another = (instance: string): Suite => setUp({ ...shared, instance });
+    const old = setUp({ ...shared, instance: "old", ...oldOverrides });
+    await old.waiting.start();
+    return { old, next: another("next"), another, clock: shared.clock };
+  };
+  const connect = async ({ waiting }: Suite): Promise<void> => {
+    await waiting.start();
+    await waiting.answerLeftWaiting();
+    await settle();
+  };
+  /** The time passes in beats of the instances that are alive. */
+  const live = async (
+    clock: { now: number },
+    beats: number,
+    suites: Suite[],
+  ): Promise<void> => {
+    if (beats === 0) return;
+    clock.now += INSTANCE_BEAT_MS;
+    await suites.reduce(
+      (previous, suite) => previous.then(() => suite.beat()),
+      Promise.resolve(),
+    );
+    await live(clock, beats - 1, suites);
+  };
+  const told = ({ seen }: Suite): string[] =>
+    seen.filter((entry) => entry.startsWith("!")).sort();
+
+  it("sends no notice for a message whose instance still runs", async () => {
+    const { old, next, clock } = await setUpPair();
+    await old.arrive("one");
+    await settle();
+    await connect(next);
+    await live(clock, 30, [old, next]);
+    expect(next.seen).toEqual([]);
+    expect(old.seen).toEqual(["+one"]);
+    expect(await old.kept()).toEqual(["one"]);
+  });
+
+  it("has an instance that stops tell its own senders, once its turn ended", async () => {
+    const { old, next, clock } = await setUpPair();
+    await old.arrive("one");
+    await connect(next);
+    // Queued with the next instance already running.
+    await old.arrive("two");
+    await settle();
+
+    const left = old.waiting.leave();
+    await settle();
+    await next.beat();
+    expect(told(old)).toEqual([]);
+    // The turn ends, and the waiting messages get none.
+    expect(await old.waiting.dequeue(THREAD)).toBeNull();
+    await left;
+    expect(told(old)).toEqual(["!one", "!two"]);
+    expect(old.seen).toContain("-one");
+    expect(old.seen).toContain("-two");
+    expect(await old.kept()).toEqual([]);
+    expect(await old.stores.instances.list({ keyPrefix: "slack/" })).toEqual([
+      expect.objectContaining({ key: "slack/next" }),
+    ]);
+
+    await live(clock, 30, [next]);
+    expect(next.seen).toEqual([]);
+  });
+
+  it("does not wait for a long turn: the notices go out at the deadline", async () => {
+    const { old, next, clock } = await setUpPair();
+    await old.arrive("one");
+    await settle();
+    const left = old.waiting.leave();
+    await old.pass(LEAVE_TURN_MS);
+    await left;
+    expect(told(old)).toEqual(["!one"]);
+    // The turn that ended later finds nothing more to answer.
+    expect(await old.waiting.dequeue(THREAD)).toBeNull();
+    await connect(next);
+    await live(clock, 30, [next]);
+    expect(next.seen).toEqual([]);
+  });
+
+  it("answers for an instance that crashed, once it is stale", async () => {
+    const { old, next, clock } = await setUpPair();
+    await old.arrive("one");
+    await old.arrive("two");
+    await settle();
+    await connect(next);
+    await live(clock, INSTANCE_STALE_MS / INSTANCE_BEAT_MS, [next]);
+    expect(next.seen).toEqual([]);
+    await live(clock, 1, [next]);
+    expect(told(next)).toEqual(["!one", "!two"]);
+    expect(next.seen).toContain("-one");
+    expect(next.seen).toContain("-two");
+    await live(clock, 30, [next]);
+    expect(told(next)).toHaveLength(2);
+    expect(told(old)).toEqual([]);
+    expect(await next.kept()).toEqual([]);
+  });
+
+  it("sends one notice when two instances find the same crash", async () => {
+    const { old, next, another, clock } = await setUpPair();
+    const third = another("third");
+    await old.arrive("one");
+    await old.arrive("two");
+    await settle();
+    clock.now = INSTANCE_STALE_MS + 1;
+    await Promise.all([connect(next), connect(third)]);
+    expect([...told(next), ...told(third)].sort()).toEqual(["!one", "!two"]);
+  });
+
+  it("sends one notice when an instance taken for crashed stops after all", async () => {
+    const { old, next, clock } = await setUpPair();
+    await old.arrive("one");
+    await settle();
+    clock.now = INSTANCE_STALE_MS + 1;
+    await connect(next);
+    const left = old.waiting.leave();
+    await old.waiting.dequeue(THREAD);
+    await left;
+    expect([...told(old), ...told(next)]).toEqual(["!one"]);
+  });
+
+  it("leaves a notice that could not be sent any more to the next instance", async () => {
+    const { old, next } = await setUpPair({
+      actions: { reply: () => Promise.reject(new Error("Connection closed")) },
+    });
+    await old.arrive("one");
+    await settle();
+    const left = old.waiting.leave();
+    await old.waiting.dequeue(THREAD);
+    await left;
+    expect(await old.kept()).toEqual(["one"]);
+    await connect(next);
+    expect(told(next)).toEqual(["!one"]);
+  });
+
+  it("gives a notice still on its way time to arrive before another sends it", async () => {
+    const { old, next, clock } = await setUpPair({
+      actions: { reply: () => new Promise<void>(() => {}) },
+    });
+    await old.arrive("one");
+    await settle();
+    const left = old.waiting.leave();
+    await old.waiting.dequeue(THREAD);
+    await settle();
+    await old.pass(LEAVE_NOTICES_MS);
+    await left;
+    await connect(next);
+    expect(told(next)).toEqual([]);
+    await live(clock, INSTANCE_STALE_MS / INSTANCE_BEAT_MS + 1, [next]);
+    expect(told(next)).toEqual(["!one"]);
+  });
+
+  it("tells the sender of a message that arrives during the stop", async () => {
+    const { old } = await setUpPair();
+    await old.waiting.leave();
+    await old.arrive("one");
+    await settle();
+    expect(told(old)).toEqual(["!one"]);
+    expect(await old.kept()).toEqual([]);
+  });
+
+  it("has one of them take on a message both received", async () => {
+    const { old, next, clock } = await setUpPair();
+    await connect(next);
+    expect(
+      (
+        await Promise.all([
+          old.waiting.claim("discord", "one", TTL),
+          next.waiting.claim("discord", "one", TTL),
+        ])
+      ).filter(Boolean),
+    ).toHaveLength(1);
+    await live(clock, 1, [old, next]);
+    expect(await next.stores.received.list({ keyPrefix: "" })).toEqual([]);
+  });
+
+  it("leaves a message to the other one when it is stopping", async () => {
+    const { old, next } = await setUpPair();
+    await old.waiting.leave();
+    // Nobody else would answer it.
+    expect(await old.waiting.claim("discord", "one", TTL)).toBe(true);
+    // It is alive, but does not receive messages yet.
+    await next.waiting.start();
+    expect(await old.waiting.claim("discord", "early", TTL)).toBe(true);
+    await connect(next);
+    expect(await old.waiting.claim("discord", "two", TTL)).toBe(false);
+    expect(await next.waiting.claim("discord", "two", TTL)).toBe(true);
+    // Slack gave it to this connection alone.
+    expect(await old.waiting.claim("slack", "three", TTL)).toBe(true);
+  });
+
+  it("hands on the id of the mark it leaves", async () => {
+    const { old, clock } = await setUpPair({
+      actions: { addReaction: () => Promise.resolve("$reaction") },
+    });
+    await old.arrive("one");
+    await settle();
+    const unmarked: unknown[] = [];
+    const next = setUp({
+      instance: "next",
+      stores: old.stores,
+      clock,
+      actions: {
+        removeReaction: async ({ reactionId }): Promise<void> => {
+          unmarked.push(reactionId);
+        },
+      },
+    });
+    clock.now = INSTANCE_STALE_MS + 1;
+    await connect(next);
+    expect(unmarked).toEqual(["$reaction"]);
+  });
+
+  it("leaves another bot's messages for that bot", async () => {
+    const { old, clock } = await setUpPair();
+    await old.arrive("one");
+    await settle();
+    clock.now = INSTANCE_STALE_MS + 1;
+    const other = setUp({
+      instance: "next",
+      stores: old.stores,
+      clock,
+      bots: { slack: "slack:T2:U2" },
+    });
+    await connect(other);
+    expect(other.seen).toEqual([]);
+    expect(await other.kept()).toEqual(["one"]);
   });
 });

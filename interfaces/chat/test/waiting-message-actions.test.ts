@@ -9,6 +9,7 @@ import {
 } from "../src/waiting-messages";
 
 const discordMessage = {
+  owner: "one",
   threadId: "discord:guild:channel:thread",
   messageId: "message",
   excerpt: "Hello bot",
@@ -17,14 +18,22 @@ const slackMessage = { ...discordMessage, threadId: "slack:C1:17.01" };
 const matrixMessage = { ...discordMessage, threadId: "matrix:!room" };
 
 function setUp(
-  options: { memberCounts?: number[]; discordStatus?: number } = {},
+  options: {
+    memberCounts?: number[];
+    discordStatus?: number;
+    reactionId?: string;
+  } = {},
 ): { actions: WaitingMessageActions; calls: unknown[]; waits: number[] } {
   const calls: unknown[] = [];
   const waits: number[] = [];
   const memberCounts = [...(options.memberCounts ?? [2])];
   const adapter: WaitingMessageAdapter = {
-    addReaction: async (...args): Promise<void> => {
+    addReaction: async (...args): Promise<unknown> => {
       calls.push(["add", ...args]);
+      return options.reactionId;
+    },
+    deleteMessage: async (...args): Promise<void> => {
+      calls.push(["delete", ...args]);
     },
     removeReaction: async (...args): Promise<void> => {
       calls.push(["remove", ...args]);
@@ -68,6 +77,14 @@ describe("waiting message actions", () => {
       ["add", matrixMessage.threadId, "message", "⏳"],
       ["remove", slackMessage.threadId, "message", "hourglass_flowing_sand"],
     ]);
+  });
+
+  it("takes back a Matrix reaction by its own id, as after a restart", async () => {
+    const { actions, calls } = setUp({ reactionId: "$reaction" });
+    expect(await actions.addReaction(matrixMessage)).toBe("$reaction");
+    calls.length = 0;
+    await actions.removeReaction({ ...matrixMessage, reactionId: "$reaction" });
+    expect(calls).toEqual([["delete", matrixMessage.threadId, "$reaction"]]);
   });
 
   it("replies to the message itself on Discord", async () => {

@@ -8,75 +8,144 @@ import type { ChatPlatform } from "./types";
 export const LEFT_OUT_NOTICE =
   "I didn't get to this one. Send it again if it still matters.";
 
-export const waitingMessagesNamespace = "chat.waiting-messages";
+/** How often an instance says it is alive, and looks for ones that are not. */
+export const INSTANCE_BEAT_MS = 10_000;
+/** An instance that has not said so for this long has crashed. */
+export const INSTANCE_STALE_MS = 60_000;
+
+/**
+ * Docker kills a container ten seconds after asking it to stop, which Kamal
+ * leaves as it is: this long for the running turn, then this long for the
+ * notices, leaves room for the rest of the shutdown.
+ */
+export const LEAVE_TURN_MS = 3_000;
+export const LEAVE_NOTICES_MS = 3_000;
 
 const EXCERPT_LENGTH = 80;
 
 /** A message waiting for a turn, as it is kept on disk until it gets one. */
 export const waitingMessageSchema: z.ZodObject<{
+  owner: z.ZodString;
   threadId: z.ZodString;
   messageId: z.ZodString;
   excerpt: z.ZodString;
+  reactionId: z.ZodOptional<z.ZodString>;
+  answering: z.ZodOptional<z.ZodLiteral<true>>;
 }> = z.object({
+  /** The instance that has it in its queue. */
+  owner: z.string(),
   threadId: z.string(),
   messageId: z.string(),
   /** Its opening words, for the notice to quote where nothing can be replied to. */
   excerpt: z.string(),
+  /** The waiting mark, where the platform removes one by its own id. */
+  reactionId: z.string().optional(),
+  /** Its owner is sending the notice. */
+  answering: z.literal(true).optional(),
 });
 
 export type WaitingMessage = z.output<typeof waitingMessageSchema>;
 
+const instanceSchema: z.ZodObject<{
+  beatAt: z.ZodNumber;
+  connected: z.ZodBoolean;
+}> = z.object({
+  beatAt: z.number(),
+  /** Whether it receives messages: a starting one is alive before it does. */
+  connected: z.boolean(),
+});
+const receivedSchema: z.ZodObject<{ expiresAt: z.ZodNumber }> = z.object({
+  expiresAt: z.number(),
+});
+
 type QueuedMessage = QueueEntry["message"];
 
-export interface WaitingMessageStore {
-  set(key: string, value: WaitingMessage): Promise<void>;
+interface Store<T> {
+  set(key: string, value: T): Promise<void>;
+  setIfNotExists(key: string, value: T): Promise<boolean>;
+  compareAndSet(key: string, expected: T, value: T): Promise<boolean>;
   delete(key: string): Promise<boolean>;
-  list(options: {
-    keyPrefix: string;
-  }): Promise<{ key: string; value: WaitingMessage }[]>;
+  list(options: { keyPrefix: string }): Promise<{ key: string; value: T }[]>;
 }
 
-export function createWaitingMessageStore(
+/** Shared by every instance of the brain: two run side by side in a deploy. */
+export interface WaitingMessageStores {
+  waiting: Store<WaitingMessage>;
+  /** The running instances, by bot. */
+  instances: Store<z.output<typeof instanceSchema>>;
+  /** The messages some instance took on. */
+  received: Store<z.output<typeof receivedSchema>>;
+}
+
+export function createWaitingMessageStores(
   runtimeState: ClassRuntimeState,
-): WaitingMessageStore {
-  return runtimeState.scoped({
-    namespace: waitingMessagesNamespace,
-    schema: waitingMessageSchema,
-  });
+): WaitingMessageStores {
+  return {
+    waiting: runtimeState.scoped({
+      namespace: "chat.waiting-messages",
+      schema: waitingMessageSchema,
+    }),
+    instances: runtimeState.scoped({
+      namespace: "chat.instances",
+      schema: instanceSchema,
+    }),
+    received: runtimeState.scoped({
+      namespace: "chat.received-messages",
+      schema: receivedSchema,
+    }),
+  };
 }
 
 /** What the platforms do for a waiting message. Each may fail. */
 export interface WaitingMessageActions {
-  addReaction(message: WaitingMessage): Promise<void>;
+  /** Answers with the mark's id where removing it takes one. */
+  addReaction(message: WaitingMessage): Promise<string | undefined>;
   removeReaction(message: WaitingMessage): Promise<void>;
   /** Replies with LEFT_OUT_NOTICE. */
   reply(message: WaitingMessage): Promise<void>;
 }
 
-/** The queue operations of the Chat SDK's state, which this module answers. */
+/** The parts of the Chat SDK's state that this module answers. */
 export type ChatQueue = Pick<
   StateAdapter,
   "enqueue" | "dequeue" | "queueDepth"
 > & {
-  /** The app stopped: nothing queued gets a turn any more. */
-  close(): void;
+  /**
+   * Whether this instance takes on a message it received. Discord and Matrix
+   * send every message to every connected instance; one answers it.
+   */
+  claim(
+    platform: ChatPlatform,
+    messageId: string,
+    ttlMs: number,
+  ): Promise<boolean>;
+  start(): Promise<void>;
+  leave(): Promise<void>;
 };
 
 export interface WaitingMessagesDeps {
-  store: WaitingMessageStore;
+  stores: WaitingMessageStores;
   actions: WaitingMessageActions;
+  /** This instance, as no other is called. */
+  instance: string;
   /** The bot of each platform here; another bot's messages are left alone. */
   bots: Partial<Record<ChatPlatform, string>>;
   /** Whether the brain would answer this message, or only listens to it. */
   expectsTurn(message: QueuedMessage): Promise<boolean>;
   now(): number;
+  wait(ms: number): Promise<void>;
+  /** Runs something again and again until the returned function is called. */
+  every(ms: number, run: () => void): () => void;
   warn(message: string, details: Record<string, unknown>): void;
 }
 
 interface Mark {
   /** The kept record, or undefined for a message that expects no turn. */
   record: Promise<WaitingMessage | undefined>;
-  reacted: Promise<boolean>;
+  /** The record with its reaction, or undefined when it carries none. */
+  reacted: Promise<WaitingMessage | undefined>;
+  /** Whether the record is on disk, where another instance can see it. */
+  kept: boolean;
   over: boolean;
 }
 
@@ -86,17 +155,57 @@ interface Mark {
  * for either, so the queue is kept here: what it drops and what it hands out
  * is decided once, and the sender sees it. A waiting message carries a
  * reaction until it is picked up; one that is left out gets a reply.
+ *
+ * Each message belongs to the instance that queued it. That instance tells
+ * the senders itself when it stops; another does so only once the owner has
+ * stopped saying it is alive.
  */
 export class WaitingMessages implements ChatQueue {
   private readonly deps: WaitingMessagesDeps;
   private readonly queues = new Map<string, QueueEntry[]>();
   private readonly marks = new Map<string, Mark>();
-  /** Messages whose notice is on its way. */
-  private readonly leaving = new Set<string>();
-  private closed = false;
+  /** What is under way for the senders. */
+  private readonly work = new Set<Promise<unknown>>();
+  private stopBeating: (() => void) | undefined;
+  private leaving: Promise<void> | undefined;
+  private stopped = false;
+  /** Whether the platforms can be reached to answer for another instance. */
+  private connected = false;
+  private emptied: (() => void) | undefined;
 
   constructor(deps: WaitingMessagesDeps) {
     this.deps = deps;
+  }
+
+  async claim(
+    platform: ChatPlatform,
+    messageId: string,
+    ttlMs: number,
+  ): Promise<boolean> {
+    const bot = this.deps.bots[platform];
+    if (!bot) return true;
+    // A stopping instance leaves a message to the one that replaces it, which
+    // got it too. Slack sends a message to one connection only.
+    if (this.stopped && platform !== "slack") {
+      const alive = await this.attempt("look for other instances", {}, () =>
+        this.aliveInstances(bot),
+      );
+      if (
+        alive?.some(
+          ({ instance, connected }) =>
+            connected && instance !== this.deps.instance,
+        )
+      ) {
+        return false;
+      }
+    }
+    const claimed = await this.attempt("claim a message", { messageId }, () =>
+      this.deps.stores.received.setIfNotExists(`${bot}/${messageId}`, {
+        expiresAt: this.deps.now() + ttlMs,
+      }),
+    );
+    // Better answered twice than not at all.
+    return claimed ?? true;
   }
 
   // The queue changes before the first await: the SDK may drain a queue
@@ -106,17 +215,29 @@ export class WaitingMessages implements ChatQueue {
     entry: QueueEntry,
     maxSize: number,
   ): Promise<number> {
+    this.mark(entry.message);
+    if (this.stopped) {
+      this.leaveOut(entry.message);
+      return 0;
+    }
     const all = [...(this.queues.get(lockKey) ?? []), entry];
     const overflow = Math.max(0, all.length - maxSize);
     const kept = all.slice(overflow);
     this.queues.set(lockKey, kept);
-    this.mark(entry.message);
     all.slice(0, overflow).forEach(({ message }) => this.leaveOut(message));
     return kept.length;
   }
 
   async dequeue(lockKey: string): Promise<QueueEntry | null> {
-    const [entry, ...rest] = this.queues.get(lockKey) ?? [];
+    const queue = this.queues.get(lockKey) ?? [];
+    if (this.stopped) {
+      // The running turn has ended, and there is no next one.
+      this.queues.delete(lockKey);
+      queue.forEach(({ message }) => this.leaveOut(message));
+      if (this.queues.size === 0) this.emptied?.();
+      return null;
+    }
+    const [entry, ...rest] = queue;
     if (!entry) return null;
     if (rest.length > 0) this.queues.set(lockKey, rest);
     else this.queues.delete(lockKey);
@@ -134,31 +255,148 @@ export class WaitingMessages implements ChatQueue {
     return this.queues.get(lockKey)?.length ?? 0;
   }
 
-  /** What was waiting stays on disk, for the next start to answer. */
-  close(): void {
-    this.closed = true;
-    [...this.queues.values()].flat().forEach(({ message }) => {
-      const key = this.keyOf(message);
-      if (key) this.marks.delete(key);
+  /** Says this instance is alive, before it takes on any message. */
+  async start(): Promise<void> {
+    if (this.stopBeating) return;
+    this.stopped = false;
+    this.connected = false;
+    this.leaving = undefined;
+    this.stopBeating = this.deps.every(INSTANCE_BEAT_MS, () => {
+      void this.beat();
+      if (this.connected && !this.stopped) void this.takeOver();
     });
-    this.queues.clear();
+    await this.beat();
   }
 
-  /** Reply to the messages that were still waiting when the brain stopped. */
+  /**
+   * No waiting message gets a turn from here on. Lets the running turn end,
+   * for a short while, and then tells the senders of the waiting messages.
+   */
+  leave(): Promise<void> {
+    this.stopped = true;
+    this.leaving ??= this.settleQueues();
+    return this.leaving;
+  }
+
+  /**
+   * Once the platforms can be reached: answers the messages of instances
+   * that crashed, now and for as long as this instance runs.
+   */
   async answerLeftWaiting(): Promise<void> {
-    this.closed = false;
-    await Promise.all(
-      Object.values(this.deps.bots).map(async (bot) => {
-        const left = await this.attempt("read the waiting messages", {}, () =>
-          this.deps.store.list({ keyPrefix: `${bot}/` }),
-        );
-        await Promise.all(
-          (left ?? [])
-            .filter(({ key }) => !this.marks.has(key) && !this.leaving.has(key))
-            .map(({ key, value }) => this.sayLeftOut(key, value, true)),
-        );
+    this.connected = true;
+    await this.beat();
+    await this.takeOver();
+  }
+
+  private async takeOver(): Promise<void> {
+    await this.attempt("answer for a crashed instance", {}, async () => {
+      await Promise.all(
+        Object.values(this.deps.bots).map(async (bot) => {
+          const { waiting, received } = this.deps.stores;
+          // Read before the instances: an owner says it is alive before it
+          // keeps its first message.
+          const messages = await waiting.list({ keyPrefix: `${bot}/` });
+          const alive = new Set(
+            (await this.aliveInstances(bot)).map(({ instance }) => instance),
+          );
+          messages
+            .filter(({ value }) => !alive.has(value.owner))
+            .forEach(({ key, value }) =>
+              this.track(this.answerFor(key, value)),
+            );
+          const old = await received.list({ keyPrefix: `${bot}/` });
+          await Promise.all(
+            old
+              .filter(({ value }) => value.expiresAt <= this.deps.now())
+              .map(({ key }) => received.delete(key)),
+          );
+        }),
+      );
+    });
+  }
+
+  private async beat(): Promise<void> {
+    await this.attempt("say this instance is alive", {}, () =>
+      Promise.all(
+        Object.values(this.deps.bots).map((bot) =>
+          this.deps.stores.instances.set(`${bot}/${this.deps.instance}`, {
+            beatAt: this.deps.now(),
+            connected: this.connected,
+          }),
+        ),
+      ),
+    );
+  }
+
+  /** The instances of a bot that are running; the crashed are forgotten. */
+  private async aliveInstances(
+    bot: string,
+  ): Promise<{ instance: string; connected: boolean }[]> {
+    const { instances } = this.deps.stores;
+    const listed = (await instances.list({ keyPrefix: `${bot}/` })).map(
+      ({ key, value }) => ({
+        key,
+        instance: key.slice(bot.length + 1),
+        connected: value.connected,
+        stale: this.deps.now() - value.beatAt > INSTANCE_STALE_MS,
       }),
     );
+    const own = this.deps.instance;
+    await Promise.all(
+      listed
+        .filter(({ stale, instance }) => stale && instance !== own)
+        .map(({ key }) => instances.delete(key)),
+    );
+    return [
+      { instance: own, connected: this.connected },
+      ...listed
+        .filter(({ stale, instance }) => !stale && instance !== own)
+        .map(({ instance, connected }) => ({ instance, connected })),
+    ];
+  }
+
+  private async settleQueues(): Promise<void> {
+    if (this.queues.size > 0) {
+      await Promise.race([
+        new Promise<void>((resolve) => {
+          this.emptied = resolve;
+        }),
+        this.deps.wait(LEAVE_TURN_MS),
+      ]);
+    }
+    [...this.queues.values()]
+      .flat()
+      .forEach(({ message }) => this.leaveOut(message));
+    this.queues.clear();
+    const settled = await Promise.race([
+      this.settled().then(() => true),
+      this.deps.wait(LEAVE_NOTICES_MS).then(() => false),
+    ]);
+    this.stopBeating?.();
+    this.stopBeating = undefined;
+    // With a notice still on its way, the next instance waits until this one
+    // counts as crashed, by when the notice has been sent or has failed.
+    if (!settled) return;
+    await this.attempt("say this instance stopped", {}, () =>
+      Promise.all(
+        Object.values(this.deps.bots).map((bot) =>
+          this.deps.stores.instances.delete(`${bot}/${this.deps.instance}`),
+        ),
+      ),
+    );
+  }
+
+  private async settled(): Promise<void> {
+    if (this.work.size === 0) return;
+    await Promise.allSettled([...this.work]);
+    await this.settled();
+  }
+
+  private track(work: Promise<unknown>): void {
+    const tracked: Promise<unknown> = work.finally(() =>
+      this.work.delete(tracked),
+    );
+    this.work.add(tracked);
   }
 
   private mark(message: QueuedMessage): void {
@@ -166,24 +404,25 @@ export class WaitingMessages implements ChatQueue {
     if (!key) return;
     const mark: Mark = {
       record: Promise.resolve(undefined),
-      reacted: Promise.resolve(false),
+      reacted: Promise.resolve(undefined),
+      kept: false,
       over: false,
     };
-    mark.record = this.record(key, message);
-    mark.reacted = mark.record.then(async (record) => {
-      if (!record || mark.over) return false;
-      return this.done("mark a waiting message", record, () =>
-        this.deps.actions.addReaction(record),
-      );
-    });
+    mark.record = this.record(key, message, mark);
+    mark.reacted = mark.record.then(async (record) =>
+      record && !mark.over ? this.react(key, record) : undefined,
+    );
     this.marks.set(key, mark);
+    this.track(mark.reacted);
   }
 
   private async record(
     key: string,
     message: QueuedMessage,
+    mark: Mark,
   ): Promise<WaitingMessage | undefined> {
     const waiting: WaitingMessage = {
+      owner: this.deps.instance,
       threadId: message.threadId,
       messageId: message.id,
       excerpt: excerptOf(message.text),
@@ -194,43 +433,82 @@ export class WaitingMessages implements ChatQueue {
       () => this.deps.expectsTurn(message),
     );
     if (!expected) return undefined;
-    await this.done("keep a waiting message", waiting, () =>
-      this.deps.store.set(key, waiting),
+    mark.kept = await this.done("keep a waiting message", waiting, () =>
+      this.deps.stores.waiting.set(key, waiting),
     );
     return waiting;
   }
 
+  private async react(
+    key: string,
+    record: WaitingMessage,
+  ): Promise<WaitingMessage | undefined> {
+    return this.attempt("mark a waiting message", record, async () => {
+      const reactionId = await this.deps.actions.addReaction(record);
+      if (reactionId === undefined) return record;
+      const marked: WaitingMessage = { ...record, reactionId };
+      await this.deps.stores.waiting.compareAndSet(key, record, marked);
+      return marked;
+    });
+  }
+
   private pickUp(message: QueuedMessage): void {
-    this.settle(message, async (key, record, reacted) => {
+    this.settle(message, async (key, record, mark) => {
       await this.forget(key, record);
-      if (await reacted) await this.clearReaction(record);
+      const marked = await mark.reacted;
+      if (marked) await this.clearReaction(marked);
     });
   }
 
   private leaveOut(message: QueuedMessage): void {
-    this.settle(message, async (key, record, reacted) =>
-      this.sayLeftOut(key, record, await reacted),
-    );
+    this.settle(message, async (key, record, mark) => {
+      const marked = await mark.reacted;
+      const current = marked ?? record;
+      const mine =
+        !mark.kept ||
+        ((await this.takeNotice(key, current, current.owner)) ?? true);
+      if (mine) await this.sayLeftOut(key, current, marked !== undefined);
+    });
   }
 
   /** Ends a message's wait, in the background: a turn never waits for it. */
   private settle(
     message: QueuedMessage,
-    finish: (
-      key: string,
-      record: WaitingMessage,
-      reacted: Promise<boolean>,
-    ) => Promise<void>,
+    finish: (key: string, record: WaitingMessage, mark: Mark) => Promise<void>,
   ): void {
     const key = this.keyOf(message);
     const mark = key ? this.marks.get(key) : undefined;
     if (!key || !mark) return;
     mark.over = true;
-    void mark.record
-      .then((record) =>
-        record ? finish(key, record, mark.reacted) : undefined,
-      )
-      .finally(() => this.marks.delete(key));
+    this.track(
+      mark.record
+        .then((record) => (record ? finish(key, record, mark) : undefined))
+        .finally(() => this.marks.delete(key)),
+    );
+  }
+
+  private async answerFor(key: string, record: WaitingMessage): Promise<void> {
+    if (await this.takeNotice(key, record, this.deps.instance)) {
+      await this.sayLeftOut(key, record, true);
+    }
+  }
+
+  /**
+   * One notice per message: whoever changes the record as it was read sends
+   * it. Undefined when the store could not say.
+   */
+  private takeNotice(
+    key: string,
+    record: WaitingMessage,
+    owner: string,
+  ): Promise<boolean | undefined> {
+    return this.attempt("take on a notice", record, () =>
+      this.deps.stores.waiting.compareAndSet(key, record, {
+        ...record,
+        owner,
+        answering: true,
+      }),
+    );
   }
 
   private async sayLeftOut(
@@ -238,16 +516,14 @@ export class WaitingMessages implements ChatQueue {
     record: WaitingMessage,
     reacted: boolean,
   ): Promise<void> {
-    this.leaving.add(key);
     const replied = await this.done(
       "reply to a message that was left out",
       record,
       () => this.deps.actions.reply(record),
     );
     if (reacted) await this.clearReaction(record);
-    // A reply the stop cut off is the next start's to send.
-    if (replied || !this.closed) await this.forget(key, record);
-    this.leaving.delete(key);
+    // A reply the stop cut off is the next instance's to send.
+    if (replied || !this.stopped) await this.forget(key, record);
   }
 
   private async clearReaction(record: WaitingMessage): Promise<void> {
@@ -258,7 +534,7 @@ export class WaitingMessages implements ChatQueue {
 
   private async forget(key: string, record: WaitingMessage): Promise<void> {
     await this.done("forget a waiting message", record, () =>
-      this.deps.store.delete(key),
+      this.deps.stores.waiting.delete(key),
     );
   }
 

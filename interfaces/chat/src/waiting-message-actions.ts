@@ -22,11 +22,14 @@ const ROOM_SYNC_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 32_000];
 
 export type WaitingMessageAdapter = Pick<
   Adapter,
-  | "addReaction"
   | "removeReaction"
+  | "deleteMessage"
   | "fetchChannelInfo"
   | "channelIdFromThreadId"
->;
+> & {
+  /** The patched Matrix adapter answers with the reaction's event id. */
+  addReaction(...args: Parameters<Adapter["addReaction"]>): Promise<unknown>;
+};
 
 export interface WaitingMessageActionsDeps {
   /** The platform's adapter, while it is configured. */
@@ -51,16 +54,23 @@ export function createWaitingMessageActions(
   };
 
   return {
-    addReaction: async (message): Promise<void> => {
+    addReaction: async (message): Promise<string | undefined> => {
       const { platform, adapter } = target(message);
-      await adapter.addReaction(
+      const reactionId = await adapter.addReaction(
         message.threadId,
         message.messageId,
         WAITING_REACTION[platform],
       );
+      return typeof reactionId === "string" ? reactionId : undefined;
     },
     removeReaction: async (message): Promise<void> => {
       const { platform, adapter } = target(message);
+      if (message.reactionId) {
+        // A Matrix reaction is an event of its own, and the adapter forgets
+        // which one it sent when the brain restarts.
+        await adapter.deleteMessage(message.threadId, message.reactionId);
+        return;
+      }
       await adapter.removeReaction(
         message.threadId,
         message.messageId,

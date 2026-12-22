@@ -245,6 +245,9 @@ export class ChatSlot<T> {
   get app(): ChatSdkApp | undefined {
     return this.session?.app;
   }
+  async leave(): Promise<void> {
+    await this.session?.waiting.leave();
+  }
   running(): boolean {
     return this.session?.listener?.isRunning() ?? Boolean(this.session);
   }
@@ -254,6 +257,7 @@ export class ChatSlot<T> {
     this.value = undefined;
     if (previous) {
       try {
+        await previous.waiting.leave();
         await previous.listener?.stop();
       } finally {
         this.clear();

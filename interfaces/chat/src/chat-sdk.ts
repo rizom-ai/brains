@@ -23,7 +23,10 @@ import type { BuiltChatApp } from "./chat-sdk-app";
 import type { ChatFetch } from "./chat-input-builder";
 import type { MatrixInvite } from "./matrix-invites";
 import { createWaitingMessageActions } from "./waiting-message-actions";
-import { WaitingMessages, createWaitingMessageStore } from "./waiting-messages";
+import {
+  WaitingMessages,
+  createWaitingMessageStores,
+} from "./waiting-messages";
 
 /**
  * Ordinary turns have a step limit, not a wall-clock deadline. Allow three
@@ -190,7 +193,8 @@ export function createChatSdkApp(
     ...(matrix ? (["matrix"] as const) : []),
   ];
   const waiting = new WaitingMessages({
-    store: createWaitingMessageStore(options.runtimeState),
+    stores: createWaitingMessageStores(options.runtimeState),
+    instance: crypto.randomUUID(),
     actions: createWaitingMessageActions({
       adapter: (platform): Adapter | undefined =>
         platform === "discord"
@@ -217,6 +221,12 @@ export function createChatSdkApp(
     expectsTurn: (message): Promise<boolean> =>
       options.expectsTurn(app.thread(message.threadId), message),
     now: Date.now,
+    wait: (ms): Promise<void> => Bun.sleep(ms),
+    every: (ms, run): (() => void) => {
+      const timer = setInterval(run, ms);
+      timer.unref();
+      return (): void => clearInterval(timer);
+    },
     warn: options.waitingWarning,
   });
   const state =

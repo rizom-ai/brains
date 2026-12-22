@@ -5,7 +5,7 @@ import { QUEUED_MESSAGE_TTL_MS } from "../src/chat-sdk";
 import { createThreadSubscriptionStore } from "../src/subscription-state";
 import {
   LEFT_OUT_NOTICE,
-  createWaitingMessageStore,
+  createWaitingMessageStores,
 } from "../src/waiting-messages";
 import {
   MockChatSdk,
@@ -123,12 +123,13 @@ describe("ChatInterface queued messages", () => {
       return new Response("{}");
     });
     await suite.harness.installPlugin(createPlugin());
-    const store = createWaitingMessageStore(
+    const { waiting: store } = createWaitingMessageStores(
       suite.harness.getMockShell().getRuntimeState(),
     );
     await Promise.all(
       ["one", "two"].map((messageId) =>
         store.set(`discord:bot-user-123/${DISCORD_THREAD}/${messageId}`, {
+          owner: "crashed",
           threadId: DISCORD_THREAD,
           messageId,
           excerpt: "",
@@ -151,6 +152,29 @@ describe("ChatInterface queued messages", () => {
     });
     expect(lastAdapter.discord?.removeReaction).toHaveBeenCalledTimes(2);
     expect(await store.list({ keyPrefix: "" })).toEqual([]);
+  });
+
+  it("answers what is waiting when the brain starts to stop", async () => {
+    await install();
+    const thread = givenThread({ id: SLACK_THREAD });
+    await queue({ id: "17.02", text: "Any news?" });
+    const stopping = suite.harness
+      .getMockShell()
+      .getMessageBus()
+      .send({
+        type: "system:shutting-down",
+        payload: { timestamp: new Date().toISOString() },
+        sender: "shell",
+        broadcast: true,
+      });
+    await settle();
+    expect(thread.post).not.toHaveBeenCalled();
+    // The running turn ends; the shutdown goes on after the notice.
+    await MockChatSdk.instances[0]?.config.state?.dequeue(SLACK_THREAD);
+    await stopping;
+    expect(thread.post.mock.calls).toEqual([
+      [{ markdown: `> Any news?\n\n${LEFT_OUT_NOTICE}` }],
+    ]);
   });
 
   describe("marks only a message the brain will answer", () => {
@@ -213,6 +237,68 @@ describe("ChatInterface queued messages", () => {
       );
     });
   });
+
+  describe("in a followed thread where a mention is needed", () => {
+    const bot = { ...createMessage().author, userId: "bot-9", isBot: true };
+    const mention = createMessage({ id: "17.02", text: "@brain which one?" });
+    const chatter = createMessage({
+      id: "17.03",
+      text: "The blue one, I think",
+      isMention: false,
+    });
+
+    /** Hands the thread what waited behind a turn, as the Chat SDK does. */
+    const endTurn = async (
+      messages: MockMessage[],
+      latest: MockMessage,
+    ): Promise<MockThread> => {
+      await install();
+      const thread = givenThread({ id: SLACK_THREAD });
+      const subscriptions = createThreadSubscriptionStore(
+        suite.harness.getMockShell().getRuntimeState(),
+        "slack",
+      );
+      await subscriptions.set(SLACK_THREAD, {
+        subscribedAt: new Date().toISOString(),
+        routingMode: "mention-required",
+      });
+      await MockChatSdk.instances[0]?.handlers.subscribedMessages[0]?.(
+        thread,
+        latest,
+        {
+          skipped: messages,
+          totalSinceLastHandler: messages.length + 1,
+        },
+      );
+      return thread;
+    };
+
+    it("answers a mention that waited behind a message without one", async () => {
+      const thread = await endTurn([mention], chatter);
+      expect(suite.agentService.chat).toHaveBeenCalledTimes(1);
+      const [input] = suite.agentService.chat.mock.calls[0] ?? [];
+      expect(input).toContain("@brain which one?");
+      expect(input).toContain(
+        "Latest message to answer:\nThe blue one, I think",
+      );
+      // It was mentioned, so it does not ask for a mention.
+      expect(thread.post.mock.calls).toEqual([
+        [{ markdown: "Agent response text." }],
+      ]);
+    });
+
+    it("answers a mention that waited behind another bot's message", async () => {
+      await endTurn([mention], { ...chatter, author: bot });
+      expect(suite.agentService.chat.mock.calls[0]?.[0]).toBe(
+        "@brain which one?",
+      );
+    });
+
+    it("stays silent when none of the messages mentions it", async () => {
+      await endTurn([chatter], { ...chatter, id: "17.04" });
+      expect(suite.agentService.chat).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("the real Chat SDK", () => {
@@ -235,5 +321,8 @@ describe("the real Chat SDK", () => {
     expect(result.expired.seen.sort()).toEqual(
       ["+late", "+fresh", "-late", "-fresh", "!late"].sort(),
     );
+    // Neither the message taken on elsewhere nor the waiting one got a turn.
+    expect(result.stopped.turns).toEqual([["turn-3"]]);
+    expect(result.stopped.seen).toEqual(["+waiting", "!waiting", "-waiting"]);
   });
 });

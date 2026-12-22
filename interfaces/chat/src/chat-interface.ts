@@ -17,6 +17,7 @@ import {
   type MessageTransportSend,
   extractCaptureableUrls,
   getToolStatusKey,
+  shuttingDownChannel,
   type ChannelDeliveryInput,
   type ChannelDeliveryResult,
   type DaemonHealth,
@@ -616,6 +617,17 @@ export function createChatInterface(
         );
       }
 
+      // Heard before the brain interrupts its running turns: the messages
+      // waiting behind them are answered while the platforms can be reached.
+      runtime.listen(shuttingDownChannel, async () => {
+        await Promise.all([
+          state.chatApp.leave(),
+          discord.leave(),
+          slack.leave(),
+          matrixSlot.leave(),
+        ]);
+      });
+
       // Another plugin's note for a configured space, e.g. the cards a
       // channel pickup added; posted where the chat app runs.
       runtime.answer(spaceNoticeContract, async ({ request }) => {
@@ -757,6 +769,7 @@ export function createChatInterface(
         stop: async (): Promise<void> => {
           state.appStart.stop();
           await state.appStart.settled();
+          await state.chatApp.leave();
           await state.connections.stop();
           await state.discord.stop();
           await state.gatewayLoop.stop();

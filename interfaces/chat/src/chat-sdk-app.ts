@@ -64,9 +64,12 @@ export interface ChatSdkApp {
   channel(channelId: string): Channel;
 }
 
-/** What the messages an earlier run left waiting are answered through. */
+/** The messages waiting for a turn, across starts and stops of the app. */
 export interface LeftWaiting {
+  /** Answers those of an instance that crashed, once the app runs. */
   answerLeftWaiting(): Promise<void>;
+  /** Answers this app's own, while it can still reach the platforms. */
+  leave(): Promise<void>;
 }
 
 export interface BuiltChatApp {
@@ -103,6 +106,10 @@ export class ChatSdkAppHost {
 
   async answerLeftWaiting(): Promise<void> {
     await this.built?.waiting.answerLeftWaiting();
+  }
+
+  async leave(): Promise<void> {
+    await this.built?.waiting.leave();
   }
 
   async initialize(): Promise<void> {
