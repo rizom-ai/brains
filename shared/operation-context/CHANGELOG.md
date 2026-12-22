@@ -1,5 +1,12 @@
 # @brains/operation-context
 
+## 0.2.0-alpha.1159
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1159
+
 ## 0.2.0-alpha.1158
 
 ### Patch Changes
