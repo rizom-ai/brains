@@ -12,6 +12,7 @@ import {
   renderKamalDeploy,
 } from "../src";
 import { buildHomeserverReloadScript } from "../src/deploy-scripts/reload-homeserver";
+import { buildHomeserverRestoreScript } from "../src/deploy-scripts/restore-homeserver";
 import { renderPredeployBackupRemoteScript } from "../src/deploy-scripts/create-predeploy-backup";
 import { renderHomeserverBackupStep } from "../src/deploy-scripts/predeploy-backup-remote-steps";
 
@@ -198,11 +199,21 @@ describe("backing up the homeserver before a deploy", () => {
   async function runBackupStep(options: {
     running: boolean;
     producesBackup: boolean;
-  }): Promise<{ exitCode: number; stderr: string; backups: string[] }> {
+  }): Promise<{
+    exitCode: number;
+    stderr: string;
+    backups: string[];
+    media: string[];
+  }> {
     const dir = await mkdtemp(join(tmpdir(), "brains-matrix-backup-"));
     const fakeBin = await mkdtemp(join(tmpdir(), "brains-fake-docker-"));
     await mkdir(join(dir, "backup", "meta"), { recursive: true });
     await writeFile(join(dir, "backup", "meta", "1"), "");
+    await mkdir(join(dir, "db", "media"), { recursive: true });
+    await writeFile(join(dir, "db", "media", "photo"), "a photo");
+    // From an earlier deploy; its file was deleted since.
+    await mkdir(join(dir, "backup-media"));
+    await writeFile(join(dir, "backup-media", "deleted"), "");
     await writeFile(
       join(fakeBin, "docker"),
       `#!/usr/bin/env bash
@@ -218,7 +229,13 @@ esac
       env: { ...process.env, PATH: `${fakeBin}:${process.env["PATH"] ?? ""}` },
     });
     const backups = (await readdir(join(dir, "backup", "meta"))).sort();
-    return { exitCode: result.exitCode, stderr: result.stderr, backups };
+    const media = await readdir(join(dir, "backup-media"));
+    return {
+      exitCode: result.exitCode,
+      stderr: result.stderr,
+      backups,
+      media,
+    };
   }
 
   it("takes a fresh online backup of a running homeserver", async () => {
@@ -227,6 +244,8 @@ esac
     ).toMatchObject({
       exitCode: 0,
       backups: ["2"],
+      // Tuwunel's own backup leaves out the files people sent.
+      media: ["photo"],
     });
   });
 
@@ -252,5 +271,82 @@ esac
     expect(renderPredeployBackupRemoteScript()).toContain(
       'homeserver="${SERVICE_NAME}-matrix"',
     );
+  });
+});
+
+describe("restoring the homeserver", () => {
+  async function restore(options: {
+    hasBackup?: boolean;
+    succeeds?: boolean;
+  }): Promise<{
+    exitCode: number;
+    calls: string[];
+    database: string[];
+    media: string[];
+    kept: number;
+  }> {
+    const dir = await mkdtemp(join(tmpdir(), "brains-matrix-restore-"));
+    const fakeBin = await mkdtemp(join(tmpdir(), "brains-fake-docker-"));
+    await mkdir(join(dir, "backup", "meta"), { recursive: true });
+    if (options.hasBackup !== false) {
+      await writeFile(join(dir, "backup", "meta", "2"), "");
+    }
+    await mkdir(join(dir, "backup-media"));
+    await writeFile(join(dir, "backup-media", "lost"), "");
+    await writeFile(join(dir, "backup-media", "both"), "");
+    await mkdir(join(dir, "db", "media"), { recursive: true });
+    await writeFile(join(dir, "db", "media", "both"), "");
+    await writeFile(join(dir, "db", "media", "newer"), "");
+    await writeFile(join(dir, "db", "broken"), "");
+    await writeFile(join(dir, "tuwunel.toml"), "");
+    await writeFile(
+      join(fakeBin, "docker"),
+      `#!/usr/bin/env bash
+echo "$1" >> "${dir}/calls"
+[ "$1" != run ] || ${options.succeeds === false ? "exit 1" : `touch "${dir}/db/restored"`}
+`,
+      { mode: 0o755 },
+    );
+    const { exitCode } = await runProcess(["bash", "-s"], {
+      stdin: buildHomeserverRestoreScript("rover", dir),
+      env: { ...process.env, PATH: `${fakeBin}:${process.env["PATH"] ?? ""}` },
+    });
+    const calls = await readFile(join(dir, "calls"), "utf8").catch(() => "");
+    return {
+      exitCode,
+      calls: calls.split("\n").filter((call) => call && call !== "inspect"),
+      database: (await readdir(join(dir, "db"))).sort(),
+      media: (await readdir(join(dir, "db", "media"))).sort(),
+      kept: (await readdir(dir)).filter((name) => name.startsWith("db."))
+        .length,
+    };
+  }
+
+  it("puts back the backup with every file, and keeps what it replaced", async () => {
+    expect(await restore({})).toEqual({
+      exitCode: 0,
+      calls: ["stop", "run", "start"],
+      database: ["media", "restored"],
+      media: ["both", "lost", "newer"],
+      kept: 1,
+    });
+  });
+
+  it("goes on with the database it had when the restore fails", async () => {
+    expect(await restore({ succeeds: false })).toEqual({
+      exitCode: 1,
+      calls: ["stop", "run", "start"],
+      database: ["broken", "media"],
+      media: ["both", "newer"],
+      kept: 0,
+    });
+  });
+
+  it("touches nothing without a backup", async () => {
+    expect(await restore({ hasBackup: false })).toMatchObject({
+      exitCode: 1,
+      calls: [],
+      database: ["broken", "media"],
+    });
   });
 });

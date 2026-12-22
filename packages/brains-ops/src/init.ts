@@ -59,6 +59,7 @@ const starterFilePaths = [
   "deploy/scripts/verify-origin.ts",
   "deploy/scripts/pull-local-models.ts",
   "deploy/scripts/reload-homeserver.ts",
+  "deploy/scripts/restore-homeserver.ts",
   "deploy/scripts/update-dns.ts",
   "deploy/scripts/write-ssh-key.ts",
   "deploy/scripts/decrypt-user-secrets.ts",
@@ -284,6 +285,9 @@ const stalenessChecks: Partial<Record<StarterFilePath, StalenessCheck>> = {
     hasOpsScriptFingerprint("GIT_SYNC_TOKEN"),
   "deploy/scripts/reload-homeserver.ts": hasOpsScriptFingerprint(
     "export async function reloadHomeserver",
+  ),
+  "deploy/scripts/restore-homeserver.ts": hasOpsScriptFingerprint(
+    "export async function restoreHomeserver",
   ),
   // Tooling workflows must track the template. directory-sync-stress.yml and
   // health-watchdog-smoke.yml are deliberately absent: operators tune them

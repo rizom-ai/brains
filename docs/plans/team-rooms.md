@@ -127,7 +127,11 @@ People from another team join from their own brain. This includes accepting an i
 
 ## What this asks of the homeserver
 
-Once a team talks here, losing the homeserver means losing its conversations. Before phase 3, it is part of the backup and the restore trial of [brain-backup-and-recovery.md](./brain-backup-and-recovery.md), and its outage raises an alert.
+Once a team talks here, losing the homeserver means losing its conversations.
+
+**Built:** the backup before each deploy holds its database and the files people sent, a deploy script puts it back, and the brain's health says when it does not answer. In a trial with Tuwunel 2.0.0, the database was destroyed under a running brain and put back in a second. In Studio, people read their history and files and talked on without a new sign-in, and the brain answered; only what was said after the backup was gone.
+
+**Open:** these backups are on the same server. A copy elsewhere, and an alert that reaches someone when a server stops answering, are part of [brain-backup-and-recovery.md](./brain-backup-and-recovery.md) for the whole brain.
 
 ## Not in this plan
 

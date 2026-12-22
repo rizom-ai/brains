@@ -34,6 +34,7 @@ import {
   HOMESERVER_CLIENT_ID,
   homeserverCallbackUrl,
 } from "./homeserver-config";
+import { homeserverHealth } from "./homeserver-health";
 import {
   ensureHomeserverConfig,
   readHomeserverSecrets,
@@ -738,6 +739,9 @@ export function createMatrixServerPackage(
           // The brain's device on each person's account sets up their keys
           // before their own Matrix app does, so the app asks them to confirm
           // their identity instead of to create a recovery key.
+          runtime.operationalHealth("matrix-homeserver", () =>
+            homeserverHealth(config.homeserverUrl, deps.fetch ?? fetch),
+          );
           const auth = runtime.auth();
           if (!auth) return;
           const deviceProcess =
