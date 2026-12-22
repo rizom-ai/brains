@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1145
+
+### Patch Changes
+
+- [#1811](https://github.com/rizom-ai/brains/pull/1811) [`0325280`](https://github.com/rizom-ai/brains/commit/0325280650ed5a8831e3d95ce193d45a51583504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking another brain no longer follows a redirect from that brain's endpoint. A brain whose checked public address answered the question with a redirect could send your Brain's signed request on to a private address or another host; the redirect is now refused as a failed answer, and the question is not sent again.
+
+- [#1811](https://github.com/rizom-ai/brains/pull/1811) [`24a2bc0`](https://github.com/rizom-ai/brains/commit/24a2bc0673beb5215f1142b1aef47ba4902d6e67) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio and the dashboard can no longer be shown inside another site's frame, so no page can trick a signed-in user into a hidden click on them.
+
 ## 0.2.0-alpha.1144
 
 ### Patch Changes

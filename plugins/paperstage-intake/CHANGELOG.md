@@ -1,5 +1,22 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1145
+
+### Patch Changes
+
+- [#1811](https://github.com/rizom-ai/brains/pull/1811) [`864fc7c`](https://github.com/rizom-ai/brains/commit/864fc7c20fcc7bca509531200a4a7ae1b686cc3b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A presenter can ask a question on stage on a deployed brain again. Behind the brain's TLS-terminating proxy every question was refused as coming from elsewhere, because the brain compared the browser's https address with the plain-http request the proxy forwards.
+
+- [#1811](https://github.com/rizom-ai/brains/pull/1811) [`9dcf082`](https://github.com/rizom-ai/brains/commit/9dcf08272fcb90c8d1aace3937da7397899759db) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's visitor limits now follow the brain's `http.proxy` setting. Paperstage worked out each visitor's address itself as if Cloudflare were always in front, so behind another reverse proxy every visitor shared one hourly allowance, and a visitor could claim a fresh address with each request. It now counts the address the brain resolved for the request.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1145
+  - @rizom/brain-ui@0.2.0-alpha.1145
+  - @brains/assets@0.2.0-alpha.1145
+  - @brains/contracts@0.2.0-alpha.1145
+  - @brains/forms@0.2.0-alpha.1145
+  - @brains/paperstage-format@0.2.0-alpha.1145
+  - @brains/site-composition@0.2.0-alpha.1145
+  - @brains/utils@0.2.0-alpha.1145
+
 ## 0.2.0-alpha.1144
 
 ### Patch Changes

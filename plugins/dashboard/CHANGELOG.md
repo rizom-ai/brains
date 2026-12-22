@@ -1,5 +1,20 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.1145
+
+### Patch Changes
+
+- [#1811](https://github.com/rizom-ai/brains/pull/1811) [`24a2bc0`](https://github.com/rizom-ai/brains/commit/24a2bc0673beb5215f1142b1aef47ba4902d6e67) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio and the dashboard can no longer be shown inside another site's frame, so no page can trick a signed-in user into a hidden click on them.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1145
+  - @brains/brand-rizom@0.2.0-alpha.1145
+  - @brains/console-theme@0.2.0-alpha.1145
+  - @brains/contracts@0.2.0-alpha.1145
+  - @brains/operator-view-react@0.2.0-alpha.1145
+  - @brains/site-atlas@0.2.0-alpha.1145
+  - @brains/site-composition@0.2.0-alpha.1145
+  - @brains/utils@0.2.0-alpha.1145
+
 ## 0.2.0-alpha.1144
 
 ### Patch Changes
