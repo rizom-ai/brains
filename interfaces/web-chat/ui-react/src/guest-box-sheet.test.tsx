@@ -639,12 +639,41 @@ describe("sources from other brains", () => {
             },
           ],
         },
+        {
+          kind: "sources",
+          id: "sources:related-reading",
+          sources: [
+            {
+              id: "site-content:foundation:mission",
+              entityType: "site-content",
+              entityId: "foundation:mission",
+              source: "site-content",
+              title: "Mission",
+              url: "https://brain.test/#mission",
+            },
+          ],
+        },
       ],
     },
   ];
   beforeEach(() => {
     setup(390, true);
     host.setAttribute(ASK_NAME_ATTRIBUTE, "Rizom");
+  });
+  it("offers reading separately, without a trace target or contributor credit", async () => {
+    await render({ messages: networkAnswer, state: "complete" });
+    const reading = host.querySelector("details.brain-box-reading");
+    expect(reading?.querySelector("summary")?.textContent).toBe(
+      "Related reading",
+    );
+    expect(reading?.querySelector("a")?.getAttribute("href")).toBe(
+      "https://brain.test/#mission",
+    );
+    expect(
+      reading?.querySelectorAll(
+        `[${ASK_SOURCE_ATTRIBUTE}], [data-ask-brain], .brain-box-source-mark`,
+      ).length,
+    ).toBe(0);
   });
   it("names each source's brain and says who answered", async () => {
     await render({ messages: networkAnswer, state: "complete" });

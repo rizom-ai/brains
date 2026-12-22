@@ -4,7 +4,7 @@ import {
   ChatApiError,
   CHAT_CONVERSATION_ID_HEADER,
   readChatProtocolEvents,
-  getGuestSourceCards,
+  getGuestDisplayCards,
   type ChatCard,
   type ChatClient,
   type ChatHistoryMessage,
@@ -152,7 +152,7 @@ export function useGuestSend(input: GuestSendInput): GuestSend {
               throw new Error("Response unavailable");
             if (event.type === "text-delta") responseText += event.delta;
             if (event.type === "data-sources")
-              responseCards = getGuestSourceCards([
+              responseCards = getGuestDisplayCards([
                 ...responseCards,
                 event.data,
               ]);

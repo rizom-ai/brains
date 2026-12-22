@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1151
+
+### Patch Changes
+
+- [#1821](https://github.com/rizom-ai/brains/pull/1821) [`9847eae`](https://github.com/rizom-ai/brains/commit/9847eaed30cac8f9aa9507d7cd498a2b1a67cb43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new Matrix device now appears on the Matrix page by itself. Before, the page had to be reloaded to show the emoji, while the request expires after minutes. The page asks again every three seconds while it is visible, and at once when you return to the tab. Studio now applies a plugin page's declared refresh wherever the page is drawn, on the Account too, and keeps refreshing when an answer brings nothing new.
+
 ## 0.2.0-alpha.1150
 
 ### Patch Changes

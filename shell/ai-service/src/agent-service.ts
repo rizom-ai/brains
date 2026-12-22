@@ -251,7 +251,7 @@ export class AgentService implements IAgentService {
       (guest ? this.guestAgent : this.agent) ??
       this.agentFactory({
         ...this.instructionSources(guest),
-        ...(!guest && this.entityLinks && { entityLinks: this.entityLinks }),
+        ...(this.entityLinks && { entityLinks: this.entityLinks }),
         tools: guest
           ? guestTools()
           : this.mcpService

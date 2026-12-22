@@ -201,6 +201,12 @@ const routeInputSchema: Strict<{
   copy: z.literal("brain").optional(),
 });
 
+const citationPageSchema: Strict<{ title: z.ZodString; path: z.ZodString }> =
+  z.strictObject({
+    title: z.string().trim().min(1),
+    path: z.string().regex(/^\/(?!\/)[^\\\s]*$/),
+  });
+
 /**
  * Display and behavior metadata for an entity type, as a site declares it.
  * The one definition: the site-builder takes it as it is.
@@ -213,6 +219,9 @@ export const entityDisplaySchema: Strict<{
   paginate: z.ZodOptional<z.ZodBoolean>;
   pageSize: z.ZodOptional<z.ZodNumber>;
   citable: z.ZodOptional<z.ZodBoolean>;
+  citationPages: z.ZodOptional<
+    z.ZodRecord<z.ZodString, typeof citationPageSchema>
+  >;
   pages: z.ZodOptional<z.ZodBoolean>;
   index: z.ZodOptional<
     Strict<{
@@ -242,6 +251,9 @@ export const entityDisplaySchema: Strict<{
    * This selects citations, not access permissions.
    */
   citable: z.boolean().optional(),
+  /** Exact entity ids shown inside public pages instead of generated detail
+   * pages. When set, only these ids can be cited for the type. */
+  citationPages: z.record(z.string().min(1), citationPageSchema).optional(),
   /**
    * Whether the site publishes the type's pages (default: true). False
    * keeps the type in the brain with no index, no entry pages and nothing in
