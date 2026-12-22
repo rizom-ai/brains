@@ -1,5 +1,35 @@
 # @brains/site-info
 
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1155
+  - @brains/content-formatters@0.2.0-alpha.1155
+  - @brains/site-composition@0.2.0-alpha.1155
+  - @brains/utils@0.2.0-alpha.1155
+
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1154
+  - @brains/content-formatters@0.2.0-alpha.1154
+  - @brains/site-composition@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1153
+  - @brains/content-formatters@0.2.0-alpha.1153
+  - @brains/site-composition@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+
 ## 0.2.0-alpha.1152
 
 ### Patch Changes

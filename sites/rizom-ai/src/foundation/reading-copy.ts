@@ -281,8 +281,8 @@ export const supportParts: SectionDefinitionInput[] = [
         },
         {
           figure: "1",
-          label: "Lab committed",
-          note: "An organization has promised to pay for it. It has not started yet.",
+          label: "Lab planned",
+          note: "Digital Autonomy, with a kick-off in early February 2027.",
         },
       ],
       items: [

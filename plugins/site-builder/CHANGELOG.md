@@ -1,5 +1,51 @@
 # @brains/site-builder-plugin
 
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- Updated dependencies [[`df9e349`](https://github.com/rizom-ai/brains/commit/df9e349f3cb9951c72f1e43c932d72c1ed696bb3), [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b)]:
+  - @brains/contracts@0.2.0-alpha.1155
+  - @brains/sdk@0.2.0-alpha.1155
+  - @rizom/brain-ui@0.2.0-alpha.1155
+  - @brains/site-composition@0.2.0-alpha.1155
+  - @brains/site-engine@0.2.0-alpha.1155
+  - @brains/image@0.2.0-alpha.1155
+  - @brains/installable@0.2.0-alpha.1155
+  - @brains/utils@0.2.0-alpha.1155
+  - @brains/webfonts@0.2.0-alpha.1155
+
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- [#1824](https://github.com/rizom-ai/brains/pull/1824) [`181fe79`](https://github.com/rizom-ai/brains/commit/181fe7951105b9619ee03fb7ea24b4ef1c2dcb7b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The preview build is now offered only to those who can open the preview. While the preview requires login, only admins see **Build preview** in Studio's Site page and command palette, and the agent's `site-builder_act` tool runs `build-preview` only for admins, telling anyone else it needs admin permission. A public preview stays every Trusted member's to build.
+- Updated dependencies [[`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c)]:
+  - @brains/contracts@0.2.0-alpha.1154
+  - @brains/sdk@0.2.0-alpha.1154
+  - @rizom/brain-ui@0.2.0-alpha.1154
+  - @brains/site-composition@0.2.0-alpha.1154
+  - @brains/site-engine@0.2.0-alpha.1154
+  - @brains/image@0.2.0-alpha.1154
+  - @brains/installable@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+  - @brains/webfonts@0.2.0-alpha.1154
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/sdk@0.2.0-alpha.1153
+  - @rizom/brain-ui@0.2.0-alpha.1153
+  - @brains/site-composition@0.2.0-alpha.1153
+  - @brains/site-engine@0.2.0-alpha.1153
+  - @brains/image@0.2.0-alpha.1153
+  - @brains/installable@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+  - @brains/webfonts@0.2.0-alpha.1153
+
 ## 0.2.0-alpha.1152
 
 ### Patch Changes

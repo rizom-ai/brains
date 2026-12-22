@@ -15,8 +15,9 @@ it builds.
 
 ## What it registers
 
-- **Actions:** `build-preview` (Trusted, offered when the brain has a
-  preview) and `build-production` (Admin, asks first), on the agent's
+- **Actions:** `build-preview` (offered when the brain has a preview, to
+  whoever can open it: Admin while the preview requires login, Trusted when
+  it is public) and `build-production` (Admin, asks first), on the agent's
   `site-builder_act` tool and as Studio's **Build preview** and **Build
   production**. Each requests a debounced build.
 - **Job:** `site-builder:site-build`, one build at a time with a 30-minute

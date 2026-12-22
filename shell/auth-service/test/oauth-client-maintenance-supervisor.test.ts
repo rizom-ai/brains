@@ -141,6 +141,7 @@ describe("OAuthClientMaintenanceSupervisor", () => {
           authCodeStore: {
             createCode: notUsedHere("createCode"),
             consumeCode: notUsedHere("consumeCode"),
+            revokeCodesForSubject: notUsedHere("revokeCodesForSubject"),
           },
           refreshTokenStore: {
             issueToken: notUsedHere("issueToken"),

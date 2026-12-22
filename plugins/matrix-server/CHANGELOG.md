@@ -1,5 +1,42 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1155
+
+### Patch Changes
+
+- [#1828](https://github.com/rizom-ai/brains/pull/1828) [`df9e349`](https://github.com/rizom-ai/brains/commit/df9e349f3cb9951c72f1e43c932d72c1ed696bb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - People no longer have to look up a brain's Matrix bot by its id. The brain opens each person's direct chat with it, so the chat is there when they first sign in to a Matrix app. The chat is private and encrypted, opened once per person, and doesn't return after someone leaves it. People who already have a chat with the bot keep that one, and a chat the bot invited them to is accepted for them and encrypted. A chat that cannot be opened is tried again while the brain runs.
+
+- [#1833](https://github.com/rizom-ai/brains/pull/1833) [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's Matrix notifications, invitations and link messages are now encrypted in encrypted rooms. They used to arrive there as plain text, and Element marked them with a red warning. A message that cannot be encrypted is not sent: it is tried again while the bot's encryption is starting, and otherwise fails with a code that says why. Chats the brain opens to deliver a message are encrypted too when it holds the bot's keys. On a first deploy, where the homeserver starts after the brain, the bot now gets its encryption without a restart.
+- Updated dependencies [[`df9e349`](https://github.com/rizom-ai/brains/commit/df9e349f3cb9951c72f1e43c932d72c1ed696bb3), [`6e0fe03`](https://github.com/rizom-ai/brains/commit/6e0fe030802edf1f045296e187b50584aa3bfb9b)]:
+  - @brains/contracts@0.2.0-alpha.1155
+  - @brains/sdk@0.2.0-alpha.1155
+  - @brains/utils@0.2.0-alpha.1155
+
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- [#1823](https://github.com/rizom-ai/brains/pull/1823) [`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can remove a brain they sign in through, under Account → Security, and an admin can on the People page. Removing it ends the person's sessions, Claude connections and app passwords. A person keeps at least one passkey or linked brain, so the last passkey can now go while a linked brain remains.
+
+  Linking a brain, or signing in through one already linked, also links the person's Matrix account on that brain and invites it to the rooms they share with the bot. Only an account on that brain's own homeserver is accepted. It goes when the brain is removed, unless the person also linked it by hand. The one-time link stays for Matrix accounts that are not on a linked brain.
+
+  `brain auth reset-passkeys` now removes linked brains too.
+
+- Updated dependencies [[`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c)]:
+  - @brains/contracts@0.2.0-alpha.1154
+  - @brains/sdk@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+
+## 0.2.0-alpha.1153
+
+### Patch Changes
+
+- [#1827](https://github.com/rizom-ai/brains/pull/1827) [`0f18ef4`](https://github.com/rizom-ai/brains/commit/0f18ef430801a0176b49964202b328a905349f03) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Matrix bot shows under the brain's own name instead of "_brain 💕", and follows when the brain is renamed. The homeserver no longer adds 💕 to the names of new accounts, and the brain removes it from names the homeserver assigned earlier, for people whose Matrix keys it holds. Names people chose themselves stay as they are.
+- Updated dependencies [[`d668be6`](https://github.com/rizom-ai/brains/commit/d668be68fc590862c52c0966ca1c7cf93e6a9f3a), [`6e15aac`](https://github.com/rizom-ai/brains/commit/6e15aace95c190464b0c43e8c500871d18c94acc)]:
+  - @brains/contracts@0.2.0-alpha.1153
+  - @brains/sdk@0.2.0-alpha.1153
+  - @brains/utils@0.2.0-alpha.1153
+
 ## 0.2.0-alpha.1152
 
 ### Patch Changes

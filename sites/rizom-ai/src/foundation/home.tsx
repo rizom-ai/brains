@@ -15,7 +15,7 @@ import { FOUNDATION_STYLESHEET_PATH } from "./styles";
  * chapter is authored from one zod schema; its words live in the brain as
  * site-content/foundation/<chapter>.md and start from ./home-copy. The
  * writing chapter reads the archive (see ./writing-chapter); the events
- * chapter leads to /events, whose list is the `calendar` section here.
+ * chapter leads to the activities page (../activities).
  */
 
 const doorSchema = z.object({ label: z.string(), href: z.string() });
@@ -100,7 +100,7 @@ function Hero({
   );
 }
 
-/* ============ events: the chapter, and the list on /events ============ */
+/* ============ events ============ */
 
 const eventsSchema = z.object({
   cap: z.string(),
@@ -124,75 +124,6 @@ function Events({
       <p className="onward">
         <a href={more.href}>{more.label}</a>
       </p>
-    </section>
-  );
-}
-
-const gatheringSchema = z.object({
-  kicker: z.string(),
-  title: z.string(),
-  text: z.string(),
-  href: z.string().nullable().default(null),
-});
-
-const calendarSchema = z.object({
-  cap: z.string(),
-  headline: z.string(),
-  intro: z.string(),
-  items: z.array(gatheringSchema),
-});
-
-function GatheringBody({
-  gathering,
-}: {
-  gathering: z.infer<typeof gatheringSchema>;
-}): JSX.Element {
-  return (
-    <>
-      <div className="piece__source">{gathering.kicker}</div>
-      <div className="piece__copy">
-        <h2>{gathering.title}</h2>
-        <p>{gathering.text}</p>
-      </div>
-      {gathering.href && (
-        <span aria-hidden="true" className="piece__arrow">
-          ↗
-        </span>
-      )}
-    </>
-  );
-}
-
-/** /events: the one calendar, on the same thread as the writing. */
-function Calendar({
-  cap,
-  headline,
-  intro,
-  items,
-}: z.infer<typeof calendarSchema>): JSX.Element {
-  return (
-    <section id="events" className="archive">
-      <link rel="stylesheet" href="/styles/writing.css" precedence="page" />
-      <header className="archive__head">
-        <p className="eyebrow">{cap}</p>
-        <h1>{emphasize(headline)}</h1>
-        <p className="lede">{intro}</p>
-      </header>
-      <ol className="thread-list">
-        {items.map((gathering) => (
-          <li key={gathering.title} className="piece piece--event">
-            {gathering.href ? (
-              <a href={gathering.href}>
-                <GatheringBody gathering={gathering} />
-              </a>
-            ) : (
-              <div>
-                <GatheringBody gathering={gathering} />
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
     </section>
   );
 }
@@ -389,12 +320,7 @@ export const foundationSections: SiteSectionGroup = sectionGroup("foundation", {
   }),
   events: defineSection(eventsSchema, Events, {
     title: "Events",
-    description: "What the gatherings are, and the way to the events page",
-  }),
-  calendar: defineSection(calendarSchema, Calendar, {
-    title: "Events",
-    description:
-      "The events page: the kinds of gathering, and their dates once set",
+    description: "What the gatherings are, and the way to all of them",
   }),
   support: defineSection(supportSchema, Support, {
     title: "Founding supporters",

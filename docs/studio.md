@@ -135,10 +135,10 @@ A new entry of a publishable type starts as a draft. Studio asks only for what t
 
 **Site** (Trusted, with `site-builder`) leads with one sentence on how the preview stands against the live site, links to **Open preview** and **Open live site**, and two actions:
 
-- **Build preview** (Trusted) requests a rebuild of the preview site, which includes drafts. Check the latest build in **Builds** before inspecting the result. Locally, preview uses `http://preview.localhost:8080` and the live build uses `http://localhost:8080` (replace `8080` if configured differently).
+- **Build preview** (Admin while the preview requires login, Trusted when it is public) requests a rebuild of the preview site, which includes drafts. Check the latest build in **Builds** before inspecting the result. Locally, preview uses `http://preview.localhost:8080` and the live build uses `http://localhost:8080` (replace `8080` if configured differently).
 - **Publish site** (Admin) builds and publishes the production site, after a confirmation. Production includes only published entries.
 
-A preview that requires login opens only for admins, so only admins see **Open preview**; the page shows the live site to everyone else. Trusted members can still **Build preview** and check its builds. A public preview is linked for everyone who opens Site.
+A preview that requires login opens only for admins, so only admins see **Open preview** and **Build preview**, and the agent builds it only for them; the page shows the live site and its builds to everyone else. A public preview is linked, and offered to build, for everyone who opens Site.
 
 Build details, routes and automation follow under **Technical**.
 
@@ -211,7 +211,7 @@ Tap your initial → **Your account**. Check your name, role and Brain before ma
 - **Appearance**: choose System, Light or Dark for Studio and Dashboard on this device. This does not change the public website.
 - **Security**: your passkeys and active sessions.
 - **Connected accounts**: linked identities and personal plugin settings, such as your mailbox.
-- **Matrix**: on a brain with its own Matrix server, your Matrix account, your recovery key, new devices waiting for approval, and Matrix accounts from other servers you link here.
+- **Matrix**: on a brain with its own Matrix server, your Matrix account, your recovery key, new devices waiting for approval, and your Matrix accounts elsewhere: the one on a brain you linked comes along by itself, others you link here.
 - **Apps & devices**: installation, **AI tools** for the MCP address, and **Drive** for app passwords. Only available options appear. See [The Drive and Obsidian](./drive-and-obsidian.md).
 
 ### <a name="connect-an-assistant"></a>Connect Claude or ChatGPT

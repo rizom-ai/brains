@@ -26,6 +26,7 @@ const encryptedUserSecretsSchema: z.ZodObject<{
   openaiApiKey: z.ZodOptional<z.ZodString>;
   atprotoAppPassword: z.ZodOptional<z.ZodString>;
   resendApiKey: z.ZodOptional<z.ZodString>;
+  linkedinPublishingClientSecret: z.ZodOptional<z.ZodString>;
   certificatePem: z.ZodOptional<z.ZodString>;
   privateKeyPem: z.ZodOptional<z.ZodString>;
   brainEncryptionKey: z.ZodOptional<z.ZodString>;
@@ -37,6 +38,7 @@ const encryptedUserSecretsSchema: z.ZodObject<{
   openaiApiKey: z.string().min(1).optional(),
   atprotoAppPassword: z.string().min(1).optional(),
   resendApiKey: z.string().min(1).optional(),
+  linkedinPublishingClientSecret: z.string().min(1).optional(),
   certificatePem: z.string().min(1).optional(),
   privateKeyPem: z.string().min(1).optional(),
   /**
@@ -252,6 +254,12 @@ function buildEncryptedUserSecrets(
     existingSecrets,
     "resendApiKey",
   );
+  // The LinkedIn app belongs to one brain, so its secret is never shared.
+  const linkedinPublishingClientSecret = resolveUserOnlySecretValue(
+    plaintextSecrets,
+    existingSecrets,
+    "linkedinPublishingClientSecret",
+  );
   // A TLS override is a pair, never two independently resolved defaults.
   // An unrelated edit keeps the user's pair even in a fleet operator shell.
   const tls =
@@ -297,6 +305,9 @@ function buildEncryptedUserSecrets(
     ...(discordApplicationId ? { discordApplicationId } : {}),
     ...(atprotoAppPassword ? { atprotoAppPassword } : {}),
     ...(resendApiKey ? { resendApiKey } : {}),
+    ...(linkedinPublishingClientSecret
+      ? { linkedinPublishingClientSecret }
+      : {}),
     ...(certificatePem ? { certificatePem } : {}),
     ...(privateKeyPem ? { privateKeyPem } : {}),
     ...(brainEncryptionKey ? { brainEncryptionKey } : {}),

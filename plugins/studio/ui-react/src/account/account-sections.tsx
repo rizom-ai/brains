@@ -518,6 +518,11 @@ function PasskeyRow(props: {
   );
 }
 
+/** How many passkeys and linked brains let this person in; the last one stays. */
+function waysIn(account: AuthAccountSnapshot): number {
+  return account.passkeys.length + account.linkedBrains.length;
+}
+
 /**
  * The brains this person signs in to this brain through, and linking one:
  * linking sends them to that brain to sign in there and approve.
@@ -537,9 +542,22 @@ export function AccountLinkedBrainsSection(
         <AccountRows>
           {account.linkedBrains.map((brain) => (
             <AccountRow
-              key={brain.issuer}
+              key={brain.id}
               name={brain.host}
               detail={`${brain.label} · linked ${accountDate(brain.linkedAt, true)}`}
+              action={
+                waysIn(account) > 1 ? (
+                  <Button
+                    variant="link"
+                    xstyle={accountLayout.quietDanger}
+                    disabled={actions.busy}
+                    type="button"
+                    onClick={() => actions.removeLinkedBrain(brain)}
+                  >
+                    Remove
+                  </Button>
+                ) : undefined
+              }
             />
           ))}
         </AccountRows>
@@ -580,7 +598,8 @@ export function AccountLinkedBrainsSection(
       </form>
       <AccountNote>
         Sign in to this brain through a brain you already use: you approve
-        there, and need no passkey here.
+        there, and need no passkey here. Your Matrix account there is linked
+        along with it.
       </AccountNote>
     </AccountSection>
   );
@@ -637,7 +656,7 @@ export function AccountSignInSection(props: AccountSectionProps): ReactElement {
             <PasskeyRow
               key={passkey.id}
               passkey={passkey}
-              removable={account.passkeys.length > 1}
+              removable={waysIn(account) > 1}
               actions={actions}
             />
           ))}
@@ -648,7 +667,9 @@ export function AccountSignInSection(props: AccountSectionProps): ReactElement {
           </AccountButton>
         </div>
         <AccountNote>
-          Keep at least one passkey: the last one can&apos;t be removed.
+          {account.linkedBrains.length > 0
+            ? "Keep at least one passkey or linked brain: your last way to sign in can't be removed."
+            : "Keep at least one passkey: the last one can't be removed."}
         </AccountNote>
       </AccountDetailSection>
 

@@ -1,3 +1,4 @@
+import { MATRIX_USER_ID_CLAIM } from "./openid-claims";
 import { normalizeIssuer } from "@brains/plugins";
 import { absoluteUrl } from "./issuer";
 import type {
@@ -39,6 +40,7 @@ export function authorizationServerMetadata(
       "nonce",
       "name",
       "preferred_username",
+      MATRIX_USER_ID_CLAIM,
     ],
   };
 }

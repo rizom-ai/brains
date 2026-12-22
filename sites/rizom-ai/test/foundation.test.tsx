@@ -80,7 +80,8 @@ const FOUNDATION_PAGES = [
   "/common-sense",
   "/support",
   "/writing",
-  "/events",
+  "/activities",
+  "/labs/digital-autonomy",
 ];
 
 describe("the Foundation's pages on rizom.ai", () => {
@@ -92,7 +93,7 @@ describe("the Foundation's pages on rizom.ai", () => {
       expect(html).toContain(`<section id="${chapter}"`);
     }
   });
-  test("its home, two reading pages, its writing and its events", () => {
+  test("its home, two reading pages, its activities, its lab and its writing", () => {
     const paths = Object.fromEntries(
       site.routes.map((entry) => [entry.id, entry.path]),
     );
@@ -100,7 +101,8 @@ describe("the Foundation's pages on rizom.ai", () => {
     expect(paths["common-sense"]).toBe("/common-sense");
     expect(paths["support"]).toBe("/support");
     expect(paths["writing"]).toBe("/writing");
-    expect(paths["events"]).toBe("/events");
+    expect(paths["activities"]).toBe("/activities");
+    expect(paths["digital-autonomy"]).toBe("/labs/digital-autonomy");
   });
 
   // The brain keeps its own text per section id. A section whose shape
@@ -152,7 +154,7 @@ describe("the Foundation's pages on rizom.ai", () => {
   });
 
   test("every authored section starts from copy of its own", () => {
-    for (const id of ["foundation", "common-sense", "support", "events"]) {
+    for (const id of ["foundation", "common-sense", "support"]) {
       for (const section of route(id).sections ?? []) {
         if (section.dataQuery) continue;
         expect(section.content).toBeDefined();
@@ -186,18 +188,11 @@ describe("the Foundation's pages on rizom.ai", () => {
     expect(html).toContain('<a href="/writing">All writing →</a>');
   });
 
-  test("the home's events chapter leads to the events page, which keeps the list", () => {
+  test("the home's events chapter leads to the activities page, which keeps the list", () => {
     const home = renderRoute("foundation");
     expect(home).toContain('<section id="events" class="chapter"');
-    expect(home).toContain('<a href="/events">All events →</a>');
+    expect(home).toContain('<a href="/activities#events">All events →</a>');
     expect(home).not.toContain("Fatality!");
-
-    const events = renderRoute("events");
-    expect(events).toContain('<ol class="thread-list">');
-    expect(events).toContain(
-      '<a href="https://luma.com/user/rizom"><div class="piece__source">Taipei, Rotterdam, Amsterdam</div><div class="piece__copy"><h2>Fatality!</h2>',
-    );
-    expect(events).toContain('href="/styles/writing.css"');
   });
 
   test("the three figures are set large, each with what it counts", () => {
@@ -247,9 +242,11 @@ describe("the Foundation's pages on rizom.ai", () => {
     );
   });
 
-  test("the figures count use, independence and committed work, not code changes", () => {
+  test("the figures count use, independence and planned work, not code changes", () => {
     const html = renderRoute("foundation");
-    expect(html).toContain("<dt>1</dt><dd><b>Lab committed</b>");
+    expect(html).toContain(
+      "<dt>1</dt><dd><b>Lab planned</b>Digital Autonomy, with a kick-off in early February 2027.",
+    );
     expect(html).not.toContain("10,000");
   });
 
@@ -357,7 +354,7 @@ describe("the Foundation's pages on rizom.ai", () => {
   });
 
   test("the copy is in American spelling and speaks for the Foundation, not the company", () => {
-    const html = ["foundation", "common-sense", "support", "events"]
+    const html = ["foundation", "common-sense", "support"]
       .map(renderRoute)
       .join("");
     expect(html).not.toMatch(/organis(?!m)|programme|licence|centre\b/i);
@@ -405,17 +402,18 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
     }
   });
 
-  test("the bar links the Foundation from every page", () => {
+  test("the bar's logo leads home from every page, with no second link there", () => {
     for (const path of ["/", ...FOUNDATION_PAGES]) {
       const bar = page(path).slice(
         page(path).indexOf("<header"),
         page(path).indexOf("</header>"),
       );
-      expect(bar).toMatch(/<a href="\/"[^>]*>Foundation<\/a>/);
+      expect(bar.match(/<a href="\/"/g)).toHaveLength(1);
+      expect(bar).toMatch(/<a href="\/" class="wordmark/);
     }
   });
 
-  test("every page carries the same bar: the Foundation first, the code one link away", () => {
+  test("every page carries the same bar, the code one link away", () => {
     const barLinks = (path: string): string[] => {
       const html = page(path);
       const bar = html.slice(
@@ -427,20 +425,12 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
         (m) => `${m[2]} ${m[1]}`,
       );
     };
-    for (const path of [
-      "/",
-      "/method",
-      "/hubs",
-      "/challenge",
-      "/ask",
-      ...FOUNDATION_PAGES,
-    ]) {
-      expect(barLinks(path).slice(0, 6)).toEqual([
-        "Foundation /",
+    for (const path of ["/", "/method", "/hubs", "/ask", ...FOUNDATION_PAGES]) {
+      expect(barLinks(path).slice(0, 5)).toEqual([
         "Hubs /hubs",
         "Ask /ask",
         "Method /method",
-        "Writing /writing",
+        "Activities /activities",
         "GitHub https://github.com/rizom-ai/brains",
       ]);
     }

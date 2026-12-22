@@ -11,6 +11,7 @@ export const AUTH_ACCOUNT_MUTATION_ACTIONS = {
   createAppPassword: "createAppPassword",
   revokeAppPassword: "revokeAppPassword",
   forgetSignInApproval: "forgetSignInApproval",
+  removeLinkedBrain: "removeLinkedBrain",
 } as const;
 
 export type AuthAccountRole = "admin" | "trusted" | "public";
@@ -62,6 +63,12 @@ export type AuthAccountMutation =
       action: typeof AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval;
       confirmation: typeof AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval;
       clientId: string;
+    }
+  | {
+      /** Ends all the person's access here, this session included. */
+      action: typeof AUTH_ACCOUNT_MUTATION_ACTIONS.removeLinkedBrain;
+      confirmation: typeof AUTH_ACCOUNT_MUTATION_ACTIONS.removeLinkedBrain;
+      linkedBrainId: string;
     };
 
 /** An app password as its owner sees it afterwards: never the password. */
@@ -100,6 +107,7 @@ export interface AuthAccountConnectedChannel {
 
 /** A brain the person signs in through, linked to their account here. */
 export interface AuthAccountLinkedBrain {
+  id: string;
   issuer: string;
   host: string;
   /** Their account there, e.g. ada@a.example. */

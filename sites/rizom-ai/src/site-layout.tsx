@@ -22,7 +22,6 @@ export type RizomSite = "ai" | "work";
 export interface SiteBarLink {
   label: string;
   href: string;
-  room?: Room;
 }
 
 export interface SiteCta {
@@ -138,8 +137,8 @@ const COLUMNS: {
     links: [
       { label: "The Foundation", href: "/" },
       { label: "Common Sense", href: "/common-sense" },
+      { label: "Activities", href: "/activities" },
       { label: "Writing", href: "/writing" },
-      { label: "Events", href: "/events" },
       { label: "Founding supporters", href: "/support" },
       { label: "The board", href: "/#board" },
       { label: "Bluesky ↗", href: "https://bsky.app/profile/rizom.ai" },
@@ -188,6 +187,13 @@ export function otherSiteColumns(current: RizomSite): SiteFooterColumn[] {
 /** The generated entity indexes and detail routes belong to Writing on rizom.ai. */
 export function isPublication(path: string): boolean {
   return /^\/(essays|talks)(?:\/|$)/.test(path);
+}
+
+/** The bar link a page belongs under: labs and writing are activities. */
+function barSection(path: string): string {
+  return isPublication(path) || /^\/(writing|labs)(?:\/|$)/.test(path)
+    ? "/activities"
+    : path;
 }
 
 function isCurrent(path: string, href: string): boolean {
@@ -326,7 +332,6 @@ function Bar({
               key={link.href}
               href={link.href}
               className={`bar__link font-body text-[16px] transition-colors hover:text-theme${isCurrent(section, link.href) ? " text-theme" : " text-theme-light"}`}
-              data-room={link.room}
               aria-current={
                 isCurrent(section, link.href)
                   ? section === path
@@ -462,7 +467,6 @@ function SiteChrome({
     typeof options.barLinks === "function"
       ? options.barLinks(path)
       : options.barLinks;
-  const archive = publication && links.find((link) => link.href === "/writing");
   const signup = options.signup;
   const entries = signup ? (slots?.getSlot(SIGNUP_SLOT) ?? []) : [];
   const offered = signup && entries.length > 0 ? signup : undefined;
@@ -478,7 +482,7 @@ function SiteChrome({
           path={path}
           options={options}
           barLinks={links}
-          section={archive ? archive.href : path}
+          section={options.site === "ai" ? barSection(path) : path}
         />
         <main>
           {publication && (
@@ -496,10 +500,10 @@ function SiteChrome({
           ) : (
             children
           )}
-          {archive && (
+          {publication && (
             <div className="archive-return">
-              <a href={archive.href}>
-                <span aria-hidden="true">←</span> {archive.label}
+              <a href="/writing">
+                <span aria-hidden="true">←</span> Writing
               </a>
             </div>
           )}
@@ -535,8 +539,6 @@ export interface ChromeOptions {
   figures: Record<string, StoryFigure | null>;
   /** The chrome's starting words, until the brain has its own. */
   words: ChromeWords;
-  /** The light a bar link wears, by its address. */
-  barRooms?: Record<string, Room>;
   /** The footer's columns around the site's own: the other site's, which link the two. */
   footer?: (own: SiteFooterColumn[]) => SiteFooterColumn[];
 }
@@ -556,10 +558,7 @@ function chromeOptions(
     ...(options.signupChapter && { signupChapter: options.signupChapter }),
     room: options.room,
     figures: options.figures,
-    barLinks: words.bar.map((link) => {
-      const room = options.barRooms?.[link.href];
-      return room ? { ...link, room } : link;
-    }),
+    barLinks: words.bar,
     cta: (path): SiteCta => {
       const room = roomOf(path);
       const cta =

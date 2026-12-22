@@ -407,6 +407,11 @@ export {
 } from "./message-channels";
 export { defineChannel, isChannel, type Channel } from "./channel";
 export {
+  authIdentityLinkedChannel,
+  authIdentityLinkedPayloadSchema,
+  type AuthIdentityLinkedPayload,
+} from "./auth-events";
+export {
   ASK_BOX_STATE_KEY,
   askBoxAvailabilityState,
   type AskBoxAvailability,
@@ -752,6 +757,9 @@ export {
 } from "./reasoning-effort";
 export {
   BRAIN_BOT_LOCALPART,
+  matrixEncryptContract,
+  type MatrixEncryptAnswer,
+  type MatrixEncryptRequest,
   isBrainBotUserId,
   matrixBotCredentialsContract,
   matrixBotCredentialsSchema,

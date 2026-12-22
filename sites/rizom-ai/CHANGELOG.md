@@ -1,5 +1,19 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.335
+
+### Patch Changes
+
+- [#1835](https://github.com/rizom-ai/brains/pull/1835) [`292de8b`](https://github.com/rizom-ai/brains/commit/292de8bb3b891858513e7297fabfd4ffb5d520ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add an Activities page that lists labs, events and the newest writing, with what is planned above what has been. It takes Writing's place in the menu; the archive stays at `/writing`. The first lab, Digital Autonomy, gets a page of its own at `/labs/digital-autonomy` with the challenge form. `/events`, `/challenge` and `/foundation` now send visitors on to the pages that replaced them.
+
+## 0.2.0-alpha.334
+
+### Patch Changes
+
+- [#1825](https://github.com/rizom-ai/brains/pull/1825) [`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow sites to map individual public records to named sections of a page. Rizom's Ask room can cite seven Foundation and Method sections at their actual anchors.
+- Updated dependencies [[`baa9006`](https://github.com/rizom-ai/brains/commit/baa90060913e39ca0e3c22d5fd45ca5cf7ecc504)]:
+  - @rizom/site@0.2.0-alpha.263
+
 ## 0.2.0-alpha.333
 
 ### Patch Changes

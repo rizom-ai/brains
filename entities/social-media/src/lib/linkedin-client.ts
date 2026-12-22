@@ -9,6 +9,7 @@ import type {
   PublishVideoData,
 } from "@brains/contracts";
 import type { LinkedinConfig } from "../platforms/linkedin-config";
+import type { LinkedInCredential } from "./linkedin-token";
 import { uploadLinkedInVideo } from "./linkedin-video-upload";
 
 /**
@@ -24,9 +25,9 @@ export interface LinkedInClientDeps {
   /**
    * The token for this publish, read each time so a new connection applies
    * to the next post; it throws with the reason when there is none. Without
-   * it the client uses the configured `accessToken`.
+   * it the client uses the configured `accessToken` and `organizationId`.
    */
-  token?: () => Promise<string>;
+  token?: () => Promise<LinkedInCredential>;
 }
 
 const ERROR_BODY_MAX_LENGTH = 200;
@@ -41,6 +42,16 @@ const LINKEDIN_MEDIA_UPLOAD_REQUEST_KEY =
 function summarizeApiError(text: string): string {
   if (text.length <= ERROR_BODY_MAX_LENGTH) return text;
   return `${text.slice(0, ERROR_BODY_MAX_LENGTH)}… (truncated, ${text.length} bytes)`;
+}
+
+/**
+ * The Posts API reads `commentary` as LinkedIn's "little" text, where these
+ * characters are markup unless escaped. A `#` stays, so hashtags still link.
+ *
+ * @see https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/little-text-format
+ */
+function escapeCommentary(text: string): string {
+  return text.replace(/[\\|{}@[\]()<>*_~]/g, "\\$&");
 }
 
 const linkedInUserInfoSchema = z.looseObject({
@@ -138,7 +149,7 @@ export class LinkedInClient implements PublishProvider {
   private readonly fetch: FetchLike;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
-  private readonly token: () => Promise<string>;
+  private readonly token: () => Promise<LinkedInCredential>;
   /** The member id, for the token it was read with. */
   private cachedUser: { token: string; id: string } | null = null;
 
@@ -159,11 +170,14 @@ export class LinkedInClient implements PublishProvider {
         }));
     this.token =
       deps.token ??
-      (async (): Promise<string> => {
+      (async (): Promise<LinkedInCredential> => {
         if (!config.accessToken) {
           throw new Error("LinkedIn access token not configured");
         }
-        return config.accessToken;
+        return {
+          accessToken: config.accessToken,
+          organizationId: config.organizationId,
+        };
       });
   }
 
@@ -184,10 +198,11 @@ export class LinkedInClient implements PublishProvider {
         `LinkedIn takes MP4 videos only; this one is ${videoData.mimeType}`,
       );
     }
-    const accessToken = await this.token();
+    const credential = await this.token();
+    const { accessToken } = credential;
 
     // Get author URN (organization or personal)
-    const author = await this.getAuthor(accessToken);
+    const author = await this.getAuthor(credential);
 
     // A video is the post: it goes out alone, and any failure fails the
     // publish. Like documents, it uses LinkedIn's versioned /rest APIs.
@@ -466,7 +481,7 @@ export class LinkedInClient implements PublishProvider {
       headers: this.getRestHeaders(accessToken),
       body: JSON.stringify({
         author,
-        commentary: content,
+        commentary: escapeCommentary(content),
         visibility: "PUBLIC",
         distribution: {
           feedDistribution: "MAIN_FEED",
@@ -512,18 +527,19 @@ export class LinkedInClient implements PublishProvider {
    * Validate that credentials are configured and working
    */
   async validateCredentials(): Promise<boolean> {
-    let accessToken: string;
+    let credential: LinkedInCredential;
     try {
-      accessToken = await this.token();
+      credential = await this.token();
     } catch {
       // No token to check is a token that cannot publish.
       return false;
     }
 
+    const { accessToken, organizationId } = credential;
     try {
-      if (this.config.organizationId) {
+      if (organizationId) {
         const response = await this.fetch(
-          `${this.apiBaseUrl}/organizations/${this.config.organizationId}`,
+          `${this.apiBaseUrl}/organizations/${organizationId}`,
           {
             headers: {
               Authorization: `Bearer ${accessToken}`,
@@ -544,11 +560,14 @@ export class LinkedInClient implements PublishProvider {
 
   /**
    * Get the author URN for posting.
-   * Returns organization URN if organizationId is configured, otherwise personal URN.
+   * Returns the organization's URN when the credential posts as one, otherwise the member's.
    */
-  private async getAuthor(accessToken: string): Promise<string> {
-    if (this.config.organizationId) {
-      return `urn:li:organization:${this.config.organizationId}`;
+  private async getAuthor({
+    accessToken,
+    organizationId,
+  }: LinkedInCredential): Promise<string> {
+    if (organizationId) {
+      return `urn:li:organization:${organizationId}`;
     }
     return this.getUserId(accessToken);
   }

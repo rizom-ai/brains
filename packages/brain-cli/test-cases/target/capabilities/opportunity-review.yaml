@@ -10,7 +10,7 @@ setup:
     channelId: grants-review,
   }
 turns:
-  - userMessage: Start playbook opportunity-review. What's worth discussing in our pipeline?
+  - userMessage: Can we start an opportunity review? What's worth discussing in our pipeline?
     successCriteria:
       expectedTools:
         - toolName: playbook_manage

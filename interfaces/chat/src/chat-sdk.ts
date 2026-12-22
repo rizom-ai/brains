@@ -1,4 +1,5 @@
 import type { ClassRuntimeState } from "@brains/sdk/internal/interface-runtime";
+import type { EncryptingMatrixClient } from "./matrix-encryption";
 import { Chat, type Adapter, type Message } from "chat";
 import { createDiscordAdapter } from "@chat-adapter/discord";
 import { OwnerDiscordAdapter } from "./owner-discord-adapter";
@@ -41,6 +42,8 @@ export interface MatrixCredentials {
   /** This start's device, when the bot chats with encryption. */
   deviceId?: string | undefined;
   recoveryKey?: string | undefined;
+  /** The bot's client, once the chat runs; set when the adapter is built. */
+  client?: (() => EncryptingMatrixClient | undefined) | undefined;
 }
 
 interface CreateChatSdkAppOptions {
@@ -176,6 +179,10 @@ export function createChatSdkApp(
         matrixSDKLogLevel: "warn",
       })
     : undefined;
+  if (createdMatrixAdapter && options.matrixCredentials) {
+    options.matrixCredentials.client = (): EncryptingMatrixClient | undefined =>
+      createdMatrixAdapter.getClient();
+  }
   // Under exactOptionalPropertyTypes, the Chat SDK adapters' botUserId
   // (string | undefined) does not satisfy Adapter's optional botUserId (absent
   // or string). The runtime contract is the same.

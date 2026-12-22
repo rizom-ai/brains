@@ -9,14 +9,14 @@ describe("@rizom/site-rizom-ai", () => {
       "foundation",
       "method",
       "hubs",
-      "challenge",
+      "activities",
+      "digital-autonomy",
       "public-ask",
       "writing",
       "common-sense",
       "support",
       "subscribe-thanks",
       "subscribe-error",
-      "events",
     ]);
     expect(site.routes[0]?.path).toBe("/");
     // Every page is authored schema-first, so content travels via `sections`.
@@ -32,6 +32,8 @@ describe("@rizom/site-rizom-ai", () => {
       "work",
       "method",
       "hubs",
+      "activities",
+      "lab",
       "foundation",
       "reading",
       "support",

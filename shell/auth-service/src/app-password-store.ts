@@ -2,8 +2,9 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { AuthAppPasswordAccess } from "@brains/contracts";
 import { nowSeconds } from "@brains/utils/date";
 import { and, desc, eq, isNull } from "drizzle-orm";
-import type { AuthRuntimeDatabase } from "./runtime-db";
-import { authAppPasswords } from "./runtime-schema";
+import type { AuthRuntimeDatabase, AuthRuntimeWriter } from "./runtime-db";
+import { authAppPasswords, authUsers } from "./runtime-schema";
+import { isLiveSession } from "./session-store";
 import { hashToken } from "./token-hash";
 
 export const APP_PASSWORD_TTL_SECONDS: number = 365 * 24 * 60 * 60;
@@ -28,6 +29,8 @@ export interface CreateAppPasswordInput {
   userId: string;
   label: string;
   access: AuthAppPasswordAccess;
+  /** The session that asks: once it has ended, no password is made. */
+  sessionId?: string;
 }
 
 /** The only moment the password exists in the clear. */
@@ -48,6 +51,8 @@ export interface AppPasswordPersistence {
   /** A person's passwords that are not revoked, newest first; expired ones included. */
   list(userId: string): Promise<AppPasswordRecord[]>;
   revoke(userId: string, id: string): Promise<boolean>;
+  /** Ends every app password the person has. */
+  revokeAll(userId: string, writer?: AuthRuntimeWriter): Promise<number>;
   resolve(
     username: string,
     password: string,
@@ -79,9 +84,24 @@ export class RuntimeAppPasswordStore implements AppPasswordPersistence {
       createdAt,
       expiresAt: createdAt + APP_PASSWORD_TTL_SECONDS,
     };
-    await this.database.db
-      .insert(authAppPasswords)
-      .values({ ...record, secretHash: hashToken(password) });
+    const { sessionId } = input;
+    await this.database.db.transaction(async (tx) => {
+      if (sessionId !== undefined) {
+        const [live] = await tx
+          .select({ id: authUsers.id })
+          .from(authUsers)
+          .where(
+            and(
+              eq(authUsers.id, input.userId),
+              isLiveSession(this.database.db, sessionId),
+            ),
+          );
+        if (!live) throw new Error("You are no longer signed in");
+      }
+      await tx
+        .insert(authAppPasswords)
+        .values({ ...record, secretHash: hashToken(password) });
+    });
     return {
       username: appPasswordUsername(record.id),
       password,
@@ -116,6 +136,23 @@ export class RuntimeAppPasswordStore implements AppPasswordPersistence {
       )
       .returning({ id: authAppPasswords.id });
     return revoked.length > 0;
+  }
+
+  async revokeAll(
+    userId: string,
+    writer: AuthRuntimeWriter = this.database.db,
+  ): Promise<number> {
+    const revoked = await writer
+      .update(authAppPasswords)
+      .set({ revokedAt: this.now() })
+      .where(
+        and(
+          eq(authAppPasswords.userId, userId),
+          isNull(authAppPasswords.revokedAt),
+        ),
+      )
+      .returning({ id: authAppPasswords.id });
+    return revoked.length;
   }
 
   async resolve(
