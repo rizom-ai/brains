@@ -252,6 +252,7 @@ export function initializeIdentityAndAgentServices(
     citationPages: (entityType: string) =>
       config.entityDisplay?.[entityType]?.citationPages,
     siteBaseUrl: config.siteBaseUrl,
+    guestLinkReplacements: config.guestLinkReplacements,
   };
 
   const agentService = AgentService.createFresh(

@@ -1,5 +1,6 @@
 import type { SourceCitation } from "@brains/contracts";
 import { httpUrlSchema } from "@brains/utils/http-url";
+import { rewriteMarkdownLinks } from "@brains/utils/markdown";
 import { z } from "@brains/utils/zod";
 
 /** Where the site shows an entity, read from its display config. */
@@ -14,6 +15,8 @@ export interface EntityLinks {
   ) => Record<string, { title: string; path: string }> | undefined;
   /** The domain the site is published at; without it, sources carry no address. */
   siteBaseUrl: string | undefined;
+  /** Exact retired links, never a source of attribution. */
+  guestLinkReplacements?: Record<string, string> | undefined;
 }
 
 /** What a citation needs of an entity. */
@@ -38,6 +41,25 @@ function siteBase(links: EntityLinks): string | undefined {
     ?.replace(/^https?:\/\//, "")
     .replace(/\/+$/, "");
   return domain ? `https://${domain}` : undefined;
+}
+
+/** Only a site can retire addresses. A path belongs to this site, never a peer. */
+export function correctGuestLinks(
+  answer: string,
+  links: EntityLinks | undefined,
+): string {
+  const replacements = links?.guestLinkReplacements;
+  if (
+    !links ||
+    !replacements ||
+    !(answer.includes("[") || answer.includes("<"))
+  )
+    return answer;
+  const base = siteBase(links);
+  return rewriteMarkdownLinks(answer, (url) => {
+    const key = base && /^\/[^/]/.test(url) ? base + url : url;
+    return Object.hasOwn(replacements, key) ? replacements[key] : undefined;
+  });
 }
 
 /** The address of an entity's page, when the site cites its type. */

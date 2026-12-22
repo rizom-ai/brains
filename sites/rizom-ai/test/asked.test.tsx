@@ -121,6 +121,31 @@ describe("the Asked-before chapter", () => {
     expect(second?.querySelector(".asked__by")).toBe(null);
   });
 
+  test("names a contributing Brain only once in its own source row", () => {
+    const document = new Window().document;
+    const sources = [
+      {
+        id: "agent:jo.example",
+        title: "Jo",
+        url: "https://jo.example/",
+        brain: { name: "Jo", url: "https://jo.example/" },
+      },
+    ];
+    document.body.innerHTML = renderToStaticMarkup(
+      <Asked
+        {...askedSchema.parse({ ...map, faqs: [{ ...faqs[0], sources }] })}
+      />,
+    );
+    const row = document.querySelector('[data-ask-brain="Jo"]');
+    expect(row?.textContent).toBe("Jo");
+    expect(row?.querySelector("a")?.getAttribute("href")).toBe(
+      "https://jo.example/",
+    );
+    expect(document.querySelector(".asked__by")?.textContent).toBe(
+      "Rizom, with Jo",
+    );
+  });
+
   test("links saved directory citations to known profiles without claiming those Brains answered", () => {
     const document = new Window().document;
     const sources = ["jo.rizom.ai", "unknown.example"].map((id) => ({

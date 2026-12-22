@@ -683,6 +683,60 @@ describe("guest runtime boundary", () => {
       );
     }
 
+    it("corrects only retired guest destinations before recording, without inventing evidence or repeating inline links as reading", async () => {
+      const section = {
+        id: "site-content:foundation:why",
+        source: "site-content",
+        entityType: "site-content",
+        entityId: "foundation:why",
+        title: "Why a foundation",
+        url: "https://brain.example/#why",
+      };
+      const mission = {
+        ...section,
+        id: "site-content:foundation:mission",
+        entityId: "foundation:mission",
+        title: "Our mission",
+        url: "https://brain.example/#mission",
+      };
+      const replacements = {
+        "https://brain.example/old": section.url,
+        "https://other.example/teams": "https://other.example/#teams",
+      };
+      const h = harness(conversation, [], {
+        entityLinks: { ...entityLinks, guestLinkReplacements: replacements },
+        guestAnswerSources: async () => [section, mission, essay],
+      });
+      const text =
+        "[Local](/old) [Peer](https://other.example/teams) [Mission](https://brain.example/#mission) [Elsewhere](https://elsewhere.example/old) [Query](/old?q=1) [Anchor](/old#keep) `[/old](/old)`";
+      h.generate.mockResolvedValue({
+        text,
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        steps: [],
+      });
+      const response = await h.service.chat(
+        "What is this?",
+        conversation.id,
+        guestContext,
+      );
+      const corrected = text
+        .replace("(/old)", "(https://brain.example/#why)")
+        .replace("other.example/teams", "other.example/#teams");
+      expect(response.text).toBe(corrected);
+      expect(JSON.stringify(h.conversations.addMessage.mock.calls)).toContain(
+        corrected,
+      );
+      expect(getGuestSourceCards(response.cards)).toEqual([]);
+      expect(response.cards).toEqual([
+        {
+          kind: "sources",
+          id: RELATED_READING_ID,
+          title: "Related reading",
+          sources: [essay],
+        },
+      ]);
+    });
+
     it("does not turn an incidental lookup or later recommendation into evidence", async () => {
       const guestAnswerSources = mock(async () => [essay]);
       const h = harness(conversation, [], { guestAnswerSources });

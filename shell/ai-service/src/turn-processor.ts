@@ -31,6 +31,7 @@ import {
 import { getErrorMessage } from "@brains/utils/error";
 import { isRecord } from "@brains/utils/is-record";
 import { type Logger } from "@brains/utils/logger";
+import { correctGuestLinks } from "./entity-citation";
 import type { IMCPService } from "@brains/mcp-service";
 import type { ConversationMessageActor } from "@brains/conversation-service";
 import type { IBrainCharacterService } from "@brains/identity-service";
@@ -63,6 +64,7 @@ import {
 } from "./conversation-messages";
 import {
   buildSourcesCardFromContextItems,
+  linksTo,
   withAnswerSources,
 } from "./answer-sources";
 import {
@@ -568,7 +570,11 @@ export class TurnProcessor {
     const find = this.deps.guestAnswerSources;
     if (!find || answer.trim().length === 0) return cards;
     try {
-      const pages = await find({ answer });
+      // An inline link isn't further reading. Nor does a post-hoc match
+      // prove the model retrieved that page before answering.
+      const pages = (await find({ answer })).filter(
+        (page) => !linksTo(answer, page.url),
+      );
       if (!pages.length) return cards;
       const reading = getGuestDisplayCards([
         ...cards,
@@ -613,15 +619,19 @@ export class TurnProcessor {
   ): Promise<AgentResponse> {
     if (pendingConfirmations.length > 0)
       throw new Error("Guest execution denied");
-    // A refusal is not an answer, so it has no sources to find.
-    const responseCards =
-      result.guestScreening?.outcome === "refused"
-        ? cards
-        : await this.withRelatedReading(cards, result.text);
+    // Apply site-owned corrections after selecting evidence. A replacement
+    // destination isn't proof that the model read the page.
+    const refused = result.guestScreening?.outcome === "refused";
+    const answer = refused
+      ? result.text
+      : correctGuestLinks(result.text, this.deps.entityLinks);
+    const responseCards = refused
+      ? cards
+      : await this.withRelatedReading(cards, answer);
     const responseText =
-      result.text.trim().length > 0
-        ? result.text
-        : (buildToolResultPromptFallback(toolResults) ?? result.text);
+      answer.trim().length > 0
+        ? answer
+        : (buildToolResultPromptFallback(toolResults) ?? answer);
 
     if (responseText.trim())
       await this.messages.saveGuestReply(

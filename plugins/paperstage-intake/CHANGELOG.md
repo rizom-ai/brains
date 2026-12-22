@@ -1,5 +1,23 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1156
+
+### Patch Changes
+
+- [#1826](https://github.com/rizom-ai/brains/pull/1826) [`2bb665c`](https://github.com/rizom-ai/brains/commit/2bb665c6654f5cf1caf01794a937237b8776f665) Thanks [@yeehaa123](https://github.com/yeehaa123)! - **Everyone signs in once more after this upgrade.** That is everyone who uses Studio, the dashboard or chat, and every Paperstage visitor who signed in by email. Passkeys, accounts, connected AI apps, app passwords and notifications stay as they are.
+
+  The brain's sign-in cookies now carry the `__Host-` prefix, so a browser takes them only from the brain's own address: another site under the same parent domain can no longer plant a session in someone's browser. Cookies under the old names no longer sign anyone in, and the brain clears them when a browser still sends one. A brain on plain `http://localhost` keeps the unprefixed names.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1156
+  - @rizom/brain-ui@0.2.0-alpha.1156
+  - @brains/assets@0.2.0-alpha.1156
+  - @brains/contracts@0.2.0-alpha.1156
+  - @brains/forms@0.2.0-alpha.1156
+  - @brains/paperstage-format@0.2.0-alpha.1156
+  - @brains/site-composition@0.2.0-alpha.1156
+  - @brains/utils@0.2.0-alpha.1156
+
 ## 0.2.0-alpha.1155
 
 ### Patch Changes

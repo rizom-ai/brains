@@ -1,5 +1,11 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.336
+
+### Patch Changes
+
+- [#1837](https://github.com/rizom-ai/brains/pull/1837) [`328178b`](https://github.com/rizom-ai/brains/commit/328178b959446829c83900950882ecd5724b7f32) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The homepage explains what a Brain is, with one real question and answer, puts "Why a foundation" before the ask, and gives the first year's cost as the one figure.
+
 ## 0.2.0-alpha.335
 
 ### Patch Changes

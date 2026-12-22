@@ -3,11 +3,25 @@ import {
   parseMarkdown,
   firstMarkdownHeading,
   markdownSections,
+  rewriteMarkdownLinks,
   generateMarkdown,
   updateFrontmatterField,
 } from "../src/markdown";
 
 describe("Markdown Utilities", () => {
+  it("rewrites literal link destinations without editing examples, labels or titles", () => {
+    const old = "https://example.org/old";
+    const page = "https://example.org/new#section";
+    const example = `\`${old}\`\n\n\`\`\`md\n[label](${old})\n\`\`\``;
+    const text = (url: string): string =>
+      `- [**${old}**](${url} "${old}") and <${url}>\n\n[other](${old}#keep) [ref][a]\n\n[a]: <${url}>\n\n${example}`;
+    expect(
+      rewriteMarkdownLinks(text(old), (url) =>
+        url === old ? page : undefined,
+      ),
+    ).toBe(text(page));
+  });
+
   it("indexes visible heading labels and bounded prose, not code or link targets", () => {
     expect(
       markdownSections(

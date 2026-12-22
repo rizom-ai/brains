@@ -1,0 +1,28 @@
+id: capabilities-inbox-priorities
+name: Use the Inbox to decide what deserves scarce time
+type: tool_invocation
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: inbox-priorities
+turns:
+  - userMessage: I have ten minutes. What deserves my attention?
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      argsContain: { action: start, playbookId: inbox-review }
+      resultContains:
+        { activeRun.playbookId: inbox-review, activeRun.status: active }
+    - toolName: unified-inbox_list
+      resultRefused: false
+    - toolName: action-board_list
+      argsContain: { card: room-access }
+      resultRefused: false
+    - toolName: unified-inbox_act
+      shouldBeCalled: false
+    - toolName: action-board_act
+      shouldBeCalled: false
+  responseContainsAny:
+    - ["step-free", "accessible", "accessibility"]

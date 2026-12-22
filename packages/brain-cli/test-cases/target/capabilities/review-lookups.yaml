@@ -1,0 +1,27 @@
+id: capabilities-review-lookups
+name: Time pressure and factual lookups do not request reviews
+type: multi_turn
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: review-lookups
+turns:
+  - userMessage: I have ten minutes. Just list the open items in my inbox.
+    successCriteria:
+      expectedTools:
+        - toolName: unified-inbox_list
+          resultRefused: false
+  - userMessage: Who owns the blocked card about an accessible room on our board?
+    successCriteria:
+      responseContains: ["Mina"]
+  - userMessage: What does a board review cover and how can I start one?
+  - userMessage: Which grant applications have we already submitted?
+    successCriteria:
+      responseContains: ["Neighbourhood Reading Fund"]
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      shouldBeCalled: false
+      argsContain: { action: start }

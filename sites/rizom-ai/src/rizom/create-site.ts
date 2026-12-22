@@ -72,6 +72,7 @@ export interface CreateRizomSiteOptions {
    * surface plugin lists — e.g. `post`→"Essay", `deck`→"Talk" — set it here.
    */
   entityDisplay?: Record<string, EntityDisplayEntry>;
+  guestLinkReplacements?: SitePackage["guestLinkReplacements"];
   /** Each story contributes its illustration styles to the story stylesheet. */
   organisms?: readonly StorySequence[];
   /** The site's own static files, served beside the base's. */
@@ -97,6 +98,7 @@ export function createRizomSite(options: CreateRizomSiteOptions): SitePackage {
   const site = extendSite(rizomBaseSite, {
     layouts: { default: options.layout },
     routes: options.routes,
+    guestLinkReplacements: options.guestLinkReplacements,
     ...(options.entityDisplay ? { entityDisplay: options.entityDisplay } : {}),
     ...(options.content ? { content: options.content } : {}),
     ...(options.sections ? { sections: options.sections } : {}),

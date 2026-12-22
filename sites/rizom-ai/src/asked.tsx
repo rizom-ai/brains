@@ -123,9 +123,9 @@ function Sources({ sources }: { sources: AskedSource[] }): JSX.Element | null {
           >
             <span className="asked__mark" aria-hidden="true" />
             <span className="asked__piece">
-              {source.brain ? (
+              {source.brain && source.brain.name !== source.title ? (
                 <b>{source.brain.name}</b>
-              ) : source.id.startsWith("agent:") ? (
+              ) : !source.brain && source.id.startsWith("agent:") ? (
                 <b>Profile</b>
               ) : null}
               {source.url ? (

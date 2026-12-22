@@ -220,7 +220,7 @@ export function buildToolSourceCitations(params: {
 }
 
 /** Whether the answer links the page at this address, by path or in full. */
-function linksTo(answer: string, url: string | undefined): boolean {
+export function linksTo(answer: string, url: string | undefined): boolean {
   // The contract lets a citation carry any address; only a web page is linked.
   const page = httpUrlSchema.safeParse(url);
   if (!page.success) return false;
