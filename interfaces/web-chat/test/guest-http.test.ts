@@ -858,17 +858,36 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
           },
         ],
       },
+      {
+        kind: "sources",
+        id: "sources:related-reading",
+        sources: [
+          {
+            id: "post:related",
+            source: "post",
+            entityType: "post",
+            entityId: "related",
+            url: "https://example.test/posts/related",
+            title: "An essay",
+            excerpt: "PRIVATE",
+          },
+        ],
+      },
     ];
     const browser = state.browser();
     await browser.client.openGuestSession();
     const response = await browser.client.streamMessages(message("Question"));
     const id = response.headers.get(CHAT_CONVERSATION_ID_HEADER);
     const received = await events(response);
-    const source = received.find((event) => event.type === "data-sources");
-    expect(source).toBeDefined();
-    if (source?.type !== "data-sources") throw new Error("Missing sources");
+    const cards = received.flatMap((event) =>
+      event.type === "data-sources" ? [event.data] : [],
+    );
+    expect(cards.map((card) => card.id)).toEqual([
+      "sources:tool-results",
+      "sources:related-reading",
+    ]);
     const history = await browser.client.getMessages(id ?? "");
-    expect(history.at(-1)?.cards).toEqual([source.data]);
+    expect(history.at(-1)?.cards).toEqual(cards);
     expect(JSON.stringify(received)).not.toContain("PRIVATE");
     expect(JSON.stringify(history)).not.toContain("provenance");
   });

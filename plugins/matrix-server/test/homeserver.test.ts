@@ -139,6 +139,9 @@ signal_execute = ["server backup-database"]
 burst_count = 20
 per_second = 0.05
 
+[global.registration]
+displayname_suffix = ""
+
 [[global.identity_provider]]
 brand = "brain"
 name = "your brain"

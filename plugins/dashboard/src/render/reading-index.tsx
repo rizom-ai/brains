@@ -4,6 +4,8 @@ import type { JSX } from "react";
 import type { Collection, Reading } from "./explorer-data";
 import { Glyph } from "./public-header";
 import { AnswerExcerpt } from "./masthead";
+import { ReadingEvidence } from "./reading-evidence";
+import { sourceHref, type ReadingPath } from "./reading-paths";
 
 const symbols = {
   topics: "network",
@@ -13,13 +15,13 @@ const symbols = {
   works: "answer",
 } as const;
 
-function sourceHref(value: string | null): string | undefined {
-  if (!value || !URL.canParse(value)) return undefined;
-  const url = new URL(value);
-  return url.protocol === "https:" || url.protocol === "http:"
-    ? url.href
-    : undefined;
-}
+const askLabel = {
+  topics: "Ask about this topic",
+  peers: "Ask about this Brain",
+  skills: "Ask about this skill",
+  questions: "Ask a follow-up",
+  works: "Discuss this work",
+};
 
 function Citations({
   sources,
@@ -109,12 +111,25 @@ export function SharedWords(): JSX.Element {
   );
 }
 
-function Example({ text }: { text: string }): JSX.Element {
+function Example({
+  text,
+  askHref,
+  id,
+}: {
+  text: string;
+  askHref: string | undefined;
+  id: string;
+}): JSX.Element {
   return (
-    <div className="brain-example">
+    <div className="brain-example" data-example={id}>
       <p>{text}</p>
+      {askHref && (
+        <a className="reading-ask" data-use-example="" href={askHref}>
+          Use in Ask →
+        </a>
+      )}
       <button hidden type="button">
-        Copy question
+        Copy
       </button>
     </div>
   );
@@ -123,15 +138,29 @@ function Example({ text }: { text: string }): JSX.Element {
 interface IndexProps {
   collection: Collection;
   askHref: string | undefined;
+  paths: ReadonlyMap<Reading, ReadingPath>;
+  host: string;
 }
 function ReadingPanel({
   item,
   collection,
   index,
+  featured,
   askHref,
-}: IndexProps & { item: Reading; index: number }): JSX.Element {
+  paths,
+  host,
+}: IndexProps & {
+  item: Reading;
+  index: number;
+  featured: boolean;
+}): JSX.Element {
   const { id, label } = collection;
   const url = item.work && sourceHref(item.work.url);
+  const path = paths.get(item);
+  const home = sourceHref(item.home);
+  const tags = !!item.tags?.length && (
+    <p className="brain-tags">{item.tags.join(" · ")}</p>
+  );
   return (
     <article
       className="brain-screen brain-reading"
@@ -139,6 +168,7 @@ function ReadingPanel({
       data-collection={id}
       data-label={label}
       data-peer-id={id === "peers" ? item.id : undefined}
+      data-featured-peer={(id === "peers" && featured) || undefined}
       tabIndex={-1}
     >
       <div>
@@ -165,34 +195,58 @@ function ReadingPanel({
           ) : (
             <p>{item.description}</p>
           ))}
-        {!!item.tags?.length && (
-          <p className="brain-tags">{item.tags.join(" · ")}</p>
+        {id !== "peers" && !item.examples?.length && tags}
+        {home && (
+          <a
+            className="reading-home"
+            href={home}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            Visit {new URL(home).host} ↗
+          </a>
         )}
+        {item.work?.excerpt && <p>{stripMarkdown(item.work.excerpt)}</p>}
         {url && (
           <a className="brain-option" href={url} rel="noopener noreferrer">
             Read on the site
           </a>
         )}
+        {!!item.examples?.length && <h3>Try asking</h3>}
         {item.examples?.map((text, i) => (
-          <Example key={i} text={text} />
+          <Example
+            key={i}
+            text={text}
+            askHref={askHref}
+            id={`${id}-${index}:${i}`}
+          />
         ))}
-        {askHref && (
-          <a className="brain-option" href={askHref}>
-            Ask a question
+        {askHref && !item.examples?.length && (
+          <a className="reading-ask" data-ask-reading="" href={askHref}>
+            <Glyph name="answer" />
+            {askLabel[id]}
           </a>
         )}
       </div>
       <div>
         {!!item.sources?.length && <Citations sources={item.sources} />}
-        {!!item.entries?.length && (
+        {path && <ReadingEvidence path={path} name={item.title} host={host} />}
+        {!path?.shared && item.capabilities?.[0] && (
           <div className="brain-members">
-            <h3>On the map</h3>
-            <ul>
-              {item.entries.map((title, i) => (
-                <li key={i}>{title}</li>
-              ))}
-            </ul>
+            <h3>Public skill</h3>
+            <div className="reading-link">
+              <strong data-peer-skill="">{item.capabilities[0].title}</strong>
+              <span className="reading-excerpt">
+                {item.capabilities[0].description}
+              </span>
+            </div>
           </div>
+        )}
+        {id === "peers" && tags && (
+          <details>
+            <summary>Public tags · {item.tags?.length}</summary>
+            {tags}
+          </details>
         )}
         {item.zone && (
           <a
@@ -274,6 +328,8 @@ export function Directory({
 export function ReadingIndex({
   collection,
   askHref,
+  paths,
+  host,
   pick,
 }: IndexProps & {
   pick: (Reading & { href: string }) | undefined;
@@ -308,12 +364,11 @@ export function ReadingIndex({
                 {pick.examples?.[0] && (
                   <>
                     <h3>Try asking</h3>
-                    <Example text={pick.examples[0]} />
-                    {askHref && (
-                      <a href={askHref} className="brain-option">
-                        Ask a question
-                      </a>
-                    )}
+                    <Example
+                      text={pick.examples[0]}
+                      askHref={askHref}
+                      id={`${pick.href.slice(1)}:0`}
+                    />
                   </>
                 )}
               </div>
@@ -330,6 +385,9 @@ export function ReadingIndex({
           item={item}
           collection={collection}
           index={index}
+          featured={pick?.id === item.id}
+          paths={paths}
+          host={host}
           askHref={askHref}
         />
       ))}

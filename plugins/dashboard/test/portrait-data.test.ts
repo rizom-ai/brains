@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { defaultDashboardAppearance } from "@brains/contracts/dashboard-appearance";
-import { publishedWorks } from "../src/portrait-data";
+import { publishedReferences, publishedWorks } from "../src/portrait-data";
+import { readingPaths, sourceHref } from "../src/render/reading-paths";
 import {
   portraitPicks,
   publicCollections,
@@ -22,6 +23,7 @@ describe("public portrait", () => {
         status: "published",
         title: "Context",
         slug: "context",
+        excerpt: "Public summary",
         publishedAt: "2024-01-01T00:00:00Z",
       },
     };
@@ -57,8 +59,189 @@ describe("public portrait", () => {
         title: "Context",
         year: 2024,
         type: "Essay",
+        excerpt: "Public summary",
         url: "https://brain.test/essays/context",
       },
+    ]);
+  });
+
+  it("links only published active references and never treats them as host work", async () => {
+    const metadata = {
+      status: "published",
+      sourceState: "active",
+      url: "https://writer.example/one",
+      title: "Networks",
+      author: "A. Writer",
+      summary: "A short introduction.",
+    };
+    const entry = {
+      entityType: "reference",
+      id: "one",
+      content: "Private notes",
+      contentHash: "",
+      created: "",
+      updated: "",
+      visibility: "public" as const,
+      metadata,
+    };
+    const references = await publishedReferences({
+      hasEntityType: () => true,
+      listEntities: async (request) => {
+        expect(request.options).toMatchObject({
+          filter: {
+            visibilityScope: "public",
+            metadata: { sourceState: "active" },
+          },
+          publishedOnly: true,
+        });
+        return [
+          entry,
+          { ...entry, visibility: "restricted" },
+          ...[
+            { status: "draft" },
+            { url: "javascript:alert(1)" },
+            { sourceState: "withdrawn" },
+          ].map((change) => ({
+            ...entry,
+            metadata: { ...metadata, ...change },
+          })),
+        ];
+      },
+    });
+    expect(references).toEqual([
+      {
+        id: "reference:one",
+        title: "Networks",
+        type: "Reference · A. Writer",
+        url: metadata.url,
+        excerpt: metadata.summary,
+      },
+    ]);
+    expect(sourceHref("https://person:password@example.org")).toBeUndefined();
+    const topic = {
+      id: "topic:networks",
+      title: "Networks",
+      memberIds: ["reference:one"],
+    };
+    const paths = readingPaths(
+      [{ id: "topics", label: "Topics", items: [topic] }],
+      references,
+    );
+    expect(paths.get(topic)?.mapped?.[0]?.href).toBe(metadata.url);
+    expect(paths.get(topic)?.further).toEqual([]);
+  });
+
+  it("joins exact membership keys, not labels, and separates literal further reading", () => {
+    const topic = {
+      id: "topic:a",
+      title: "Climate",
+      memberIds: [
+        "post:x",
+        "agent:one",
+        "agent:two",
+        "post:x",
+        "faq:x",
+        "skill:removed",
+      ],
+    };
+    const work = {
+      id: "post:x",
+      title: "Same title",
+      type: "Essay",
+      url: "https://brain.test/x",
+    };
+    const paths = readingPaths([
+      { id: "topics", label: "Topics", items: [topic] },
+      { id: "works", label: "Works", items: [{ ...work, work }] },
+      {
+        id: "skills",
+        label: "Skills",
+        items: [
+          {
+            id: "x",
+            title: "Same title",
+            description: "Microclimate planning",
+          },
+          { id: "y", title: "Climate adaptation" },
+        ],
+      },
+      {
+        id: "questions",
+        label: "Answers",
+        items: [{ id: "x", title: "Where?", description: "**Here.**" }],
+      },
+    ]);
+    expect(paths.get(topic)?.mapped?.map((link) => link.href)).toEqual([
+      "#works-0",
+      "#questions-0",
+    ]);
+    expect(paths.get(topic)?.mapped?.[1]?.excerpt).toBe("Here.");
+    expect(paths.get(topic)?.further?.map((link) => link.href)).toEqual([
+      "#skills-1",
+    ]);
+  });
+
+  it("attributes shared words to the right approved peer despite identical display names", () => {
+    const items = ["a", "b", "c"].map((id) => ({
+      id,
+      title: "Peer",
+      badges: [{ label: id === "c" ? "review" : "approved", tone: "good" }],
+    }));
+    const skills = [
+      {
+        id: "b:1",
+        title: "Gardening",
+        description: "Design for biodiversity.",
+      },
+      { id: "c:0", title: "Hidden", description: "Preserve biodiversity." },
+    ];
+    const collections = publicCollections({
+      widgets: {
+        "agent-discovery:agent-network": {
+          widget: {
+            id: "agent-network",
+            pluginId: "agent-discovery",
+            title: "Network",
+            group: "network",
+            section: "primary",
+            priority: 1,
+            rendererName: "DeclarativeOperatorWidget",
+            visibility: "public",
+          },
+          data: {
+            view: {
+              blocks: [
+                { type: "list", id: "agents", empty: "None", items },
+                {
+                  type: "list",
+                  id: "network-skills",
+                  empty: "None",
+                  items: skills,
+                },
+              ],
+            },
+          },
+        },
+      },
+      questions: [
+        {
+          id: "q",
+          question: "Why garden?",
+          answer: "Biodiversity matters.",
+          sources: [],
+        },
+      ],
+    });
+    const peers = collections.find(({ id }) => id === "peers")?.items ?? [];
+    const paths = readingPaths(collections);
+    expect(peers.map((peer) => peer.id)).toEqual(["a", "b"]);
+    expect(peers.map((peer) => paths.get(peer)?.shared?.word)).toEqual([
+      undefined,
+      "biodiversity",
+    ]);
+    expect(peers.map((peer) => paths.get(peer)?.shared?.local.href)).toEqual([
+      undefined,
+      "#questions-0",
     ]);
   });
 
