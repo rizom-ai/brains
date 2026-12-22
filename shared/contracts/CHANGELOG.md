@@ -1,5 +1,13 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1164
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1164
+  - @brains/utils@0.2.0-alpha.1164
+
 ## 0.2.0-alpha.1163
 
 ### Patch Changes
