@@ -3,7 +3,8 @@ import { previewLoginAdmits } from "@brains/contracts";
 import { nowSeconds } from "@brains/utils/date";
 import { htmlResponse, safeRelativeReturnTo } from "./http-responses";
 import { renderPreviewAdminsOnlyPage } from "./pages";
-import { getCookie, type AuthSessionRecord } from "./session-store";
+import { getCookie } from "./host-cookies";
+import type { AuthSessionRecord } from "./session-store";
 import { hashToken } from "./token-hash";
 import type { AuthUserRole } from "./user-store";
 

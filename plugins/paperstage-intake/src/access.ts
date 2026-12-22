@@ -3,9 +3,10 @@ import type {
   IRuntimeStateNamespace,
   IRuntimeStateStore,
 } from "@brains/sdk/internal/service-runtime";
-import type {
-  WebRouteDefinition,
-  WebRouteTransportContext,
+import {
+  isLoopbackIssuer,
+  type WebRouteDefinition,
+  type WebRouteTransportContext,
 } from "@brains/sdk/internal/interface-runtime";
 import { sha256Hex } from "@brains/utils/hash";
 import {
@@ -60,7 +61,7 @@ const CODE = /^\d{6}$/;
 const PENDING = "ps_pending";
 const KEY = /^[a-f0-9]{64}$/;
 const DRAWER_LIFE_S = 90 * 86_400;
-const COOKIE = "ps_drawer";
+const DRAWER = "ps_drawer";
 const DAY = 86_400_000;
 
 /**
@@ -332,13 +333,9 @@ export class DrawAccess {
   ): Promise<Response> {
     const network = visitorNetwork(request, transport, SIGN_OUT_PATH);
     if (network instanceof Response) return network;
-    const value = cookieOf(request);
+    const value = cookieOf(request, DRAWER);
     if (value) await this.drawers.delete(sha256Hex(value));
-    const secure =
-      visitorUrl(request, transport).protocol === "https:" ? "; Secure" : "";
-    return see(MINE_PATH, {
-      "Set-Cookie": `${COOKIE}=; Path=${PASTE_PAGE_PATH}; Max-Age=0; HttpOnly${secure}; SameSite=Lax`,
-    });
+    return see(MINE_PATH, { "Set-Cookie": setCookie(request, DRAWER, "", 0) });
   }
 
   /**
@@ -389,10 +386,7 @@ export class DrawAccess {
     }
     const waiting = randomBytes(24).toString("base64url");
     await this.pending.set(sha256Hex(waiting), { link: key });
-    const secure = url.protocol === "https:" ? "; Secure" : "";
-    return {
-      cookie: `${PENDING}=${waiting}; Path=${PASTE_PAGE_PATH}; Max-Age=${life / 1000}; HttpOnly${secure}; SameSite=Lax`,
-    };
+    return { cookie: setCookie(request, PENDING, waiting, life / 1000) };
   }
 
   /**
@@ -417,7 +411,7 @@ export class DrawAccess {
       return opened === "draw"
         ? back("expired")
         : see(`${MINE_PATH}?link=expired`);
-    const cookie = await this.signIn(link, url.protocol === "https:");
+    const cookie = await this.signIn(request, link);
     await this.runtime.signedIn?.("link");
     if (link.purpose === "sign-in") return see(landing(link), cookie);
     return back("ready", cookie);
@@ -461,10 +455,7 @@ export class DrawAccess {
     // Single use, as the link: whoever deletes it first has it.
     if (!(await this.links.delete(pending.link))) return wrong();
     await this.pending.delete(sha256Hex(waiting ?? ""));
-    const cookie = await this.signIn(
-      link,
-      visitorUrl(request, transport).protocol === "https:",
-    );
+    const cookie = await this.signIn(request, link);
     await this.runtime.signedIn?.("code");
     if (purpose === "sign-in") return see(landing(link), cookie);
     const ready = answer(200, { status: "ready" });
@@ -474,8 +465,8 @@ export class DrawAccess {
 
   /** A used link's session: this browser signed in as its address, and a drawing link's choice kept. */
   private async signIn(
+    request: Request,
     link: Link,
-    secure: boolean,
   ): Promise<{ "Set-Cookie": string }> {
     const person = personKey(link.email);
     if (link.purpose === "draw")
@@ -488,7 +479,7 @@ export class DrawAccess {
     });
     if (link.purpose === "draw") await this.syncOne(person);
     return {
-      "Set-Cookie": `${COOKIE}=${drawer}; Path=${PASTE_PAGE_PATH}; Max-Age=${DRAWER_LIFE_S}; HttpOnly${secure ? "; Secure" : ""}; SameSite=Lax`,
+      "Set-Cookie": setCookie(request, DRAWER, drawer, DRAWER_LIFE_S),
     };
   }
 
@@ -519,7 +510,7 @@ export class DrawAccess {
   private async sessionOf(
     request: Request,
   ): Promise<z.output<typeof drawerSchema> | undefined> {
-    const value = cookieOf(request);
+    const value = cookieOf(request, DRAWER);
     if (!value) return undefined;
     const drawer = await this.drawers.get(sha256Hex(value));
     return drawer && drawer.expiresAt > this.now() ? drawer : undefined;
@@ -650,14 +641,76 @@ export class DrawAccess {
   }
 }
 
-/** A cookie this browser sent, the session's unless named, if any. */
-function cookieOf(request: Request, name: string = COOKIE): string | undefined {
-  const value = (request.headers.get("cookie") ?? "")
+/**
+ * Whether the visit is over HTTPS, so its cookies carry `Secure` and the
+ * `__Host-` prefix that binds them to this host. Only a brain on this machine
+ * (localhost and its subdomains) is visited over plain http, and there the
+ * names stay unprefixed.
+ */
+function overHttps(request: Request): boolean {
+  const { origin, hostname } = new URL(request.url);
+  return !isLoopbackIssuer(origin) && !hostname.endsWith(".localhost");
+}
+
+function cookieName(request: Request, name: string): string {
+  return overHttps(request) ? `__Host-${name}` : name;
+}
+
+/** The `Set-Cookie` that gives this browser `value` for `life` seconds; none to clear it. */
+function setCookie(
+  request: Request,
+  name: string,
+  value: string,
+  life: number,
+): string {
+  const secure = overHttps(request) ? "; Secure" : "";
+  return `${cookieName(request, name)}=${value}; Path=/; Max-Age=${life}; HttpOnly${secure}; SameSite=Lax`;
+}
+
+/** A cookie this browser sent, if any. */
+function cookieOf(request: Request, name: string): string | undefined {
+  const value = sentCookie(request, cookieName(request, name));
+  return value === "" ? undefined : value;
+}
+
+function sentCookie(request: Request, sent: string): string | undefined {
+  return (request.headers.get("cookie") ?? "")
     .split(";")
     .map((part) => part.trim())
-    .find((part) => part.startsWith(`${name}=`))
-    ?.slice(name.length + 1);
-  return value === "" ? undefined : value;
+    .find((part) => part.startsWith(`${sent}=`))
+    ?.slice(sent.length + 1);
+}
+
+/**
+ * A route that also clears the cookies from before the `__Host-` prefix,
+ * where a browser still holds one: they sign nobody in any more.
+ */
+export function clearingOldCookies(
+  route: WebRouteDefinition,
+): WebRouteDefinition {
+  return {
+    ...route,
+    handler: async (request, transport): Promise<Response> => {
+      const response = await route.handler(request, transport);
+      if (!overHttps(request)) return response;
+      const held = [DRAWER, PENDING].filter(
+        (name) => sentCookie(request, name) !== undefined,
+      );
+      if (held.length === 0) return response;
+      const headers = new Headers(response.headers);
+      held.forEach((name) =>
+        headers.append(
+          "Set-Cookie",
+          `${name}=; Path=${PASTE_PAGE_PATH}; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
+        ),
+      );
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    },
+  };
 }
 
 /** A code as kept: hashed with its link's key, so it is never stored or compared plain. */

@@ -452,6 +452,15 @@
     }
   },
   {
+    "request": "GET localhost/login {\"cookie\":\"brains_auth_session=old\"}",
+    "status": 400,
+    "headers": {
+      "content-length": "22",
+      "content-type": "text/plain;charset=utf-8",
+      "date": "<date>"
+    }
+  },
+  {
     "request": "GET localhost/setup",
     "status": 400,
     "headers": {
@@ -584,6 +593,19 @@
       "vary": "Accept-Encoding"
     },
     "body": "sha256:59121069bfc2cc4f6cbc8bb3e24e8b811cbbc031981be130117c8d41eb6a27bd"
+  },
+  {
+    "request": "GET brain.example.test/login {\"cookie\":\"brains_auth_session=old\",\"x-forwarded-proto\":\"https\"}",
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "11074",
+      "content-type": "text/html; charset=utf-8",
+      "date": "<date>",
+      "set-cookie": "brains_auth_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY"
+    }
   },
   {
     "request": "GET localhost/dashboard",

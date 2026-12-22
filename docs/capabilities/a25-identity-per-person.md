@@ -10,5 +10,5 @@ bundles: [web]
 docs: [docs/studio, guides/team]
 maturity: Shipped
 note: less mileage than the single-user path
-checkedAt: 0.2.0-alpha.1147 # Pinned fetch review: brain sign-in and client metadata documents connect to the address they checked; this capability's surface is unchanged.
+checkedAt: 0.2.0-alpha.1150 # Pinned fetch review: brain sign-in and client metadata documents connect to the address they checked; this capability's surface is unchanged. Session cookie review: sign-in cookies are bound to the brain's own host, so everyone signs in once more after the upgrade; what this capability offers is unchanged.
 ---

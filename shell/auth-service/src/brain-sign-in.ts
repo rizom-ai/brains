@@ -12,7 +12,7 @@ import {
   type CheckedPublicUrl,
 } from "@brains/utils/safe-public-fetch";
 import type { ResolvedAddress } from "./public-destination";
-import { getCookie } from "./session-store";
+import { getCookie, hostCookieName } from "./host-cookies";
 
 export const BRAIN_SIGN_IN_CLIENT_PATH = "/auth/brain-sign-in/client.json";
 export const BRAIN_SIGN_IN_START_PATH = "/auth/brain-sign-in/start";
@@ -297,7 +297,10 @@ export class BrainSignIn {
     };
     const otherHost = new URL(pending.issuer).host;
 
-    const binding = getCookie(request.headers.get("cookie"), BINDING_COOKIE);
+    const binding = getCookie(
+      request.headers.get("cookie"),
+      hostCookieName(BINDING_COOKIE, isSecureRequest(request)),
+    );
     if (!binding || sha256(binding) !== pending.bindingHash) {
       return fail(
         "invalid_binding",
@@ -608,7 +611,7 @@ export function issuerFromDomain(domain: string): string | undefined {
 }
 
 function bindingCookie(value: string, secure: boolean, maxAge = 600): string {
-  return `${BINDING_COOKIE}=${value}; Path=/auth/brain-sign-in; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+  return `${hostCookieName(BINDING_COOKIE, secure)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 }
 
 function randomToken(): string {

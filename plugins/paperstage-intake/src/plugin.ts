@@ -36,7 +36,12 @@ import {
 import { PieceDrawing, drawRuntime } from "./draw";
 import { PieceRedrawing, redrawRuntime } from "./redraw";
 import { InkedPictures, inkedRuntime } from "./inked";
-import { DrawAccess, linkMail, type AccessRuntime } from "./access";
+import {
+  DrawAccess,
+  clearingOldCookies,
+  linkMail,
+  type AccessRuntime,
+} from "./access";
 import {
   newsletterSubscribersContract,
   notificationsSendContract,
@@ -129,7 +134,7 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
           tidying.startRoute(),
           waitlist.joinRoute(),
           use.eventsRoute(),
-        ],
+        ].map(clearingOldCookies),
         // A talk made: counted once, and a count that fails is no failed make.
         stored: async (_form, id): Promise<void> => {
           await use.made(id).catch(() => undefined);

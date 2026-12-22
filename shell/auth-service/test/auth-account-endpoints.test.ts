@@ -607,7 +607,9 @@ describe("auth account API", () => {
       }),
     );
     expect(all.status).toBe(200);
-    expect(all.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect(all.headers.getSetCookie()).toEqual([
+      "__Host-brains_auth_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure",
+    ]);
     expect(await all.json()).toMatchObject({ signedOut: true });
     expect(
       (

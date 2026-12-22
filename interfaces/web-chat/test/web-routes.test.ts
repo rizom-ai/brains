@@ -81,7 +81,7 @@ describe("Web Chat public API routes", () => {
           }),
         )
       ).status;
-    const cookie = { Cookie: "brains_auth_session=session-token" };
+    const cookie = { Cookie: "__Host-brains_auth_session=session-token" };
     const json = { "Content-Type": "application/json" };
     const own = { Origin: "https://brain.example.com" };
 

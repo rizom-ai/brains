@@ -96,10 +96,12 @@ describe("WebAuthnEndpoints", () => {
           subject: string,
           options?: CreateAuthSessionOptions,
         ): Promise<CreateAuthSessionResult> => {
-          calls.push(`session:${subject}:${options?.userAgent ?? "none"}`);
+          calls.push(
+            `session:${subject}:${options?.userAgent ?? "none"}:secure=${options?.secure}`,
+          );
           return {
             subject,
-            cookie: "brains_auth_session=session-token",
+            cookie: "__Host-brains_auth_session=session-token",
             expiresAt: Date.now() + 60_000,
           };
         },
@@ -150,7 +152,7 @@ describe("WebAuthnEndpoints", () => {
     expect(calls).toEqual([
       "validate:usr_invited:aid_email",
       "complete:usr_invited:aid_email",
-      "session:usr_invited:Firefox/133.0",
+      "session:usr_invited:Firefox/133.0:secure=true",
     ]);
   });
 
@@ -240,7 +242,7 @@ describe("WebAuthnEndpoints", () => {
       sessionStore: {
         createSession: async (): Promise<CreateAuthSessionResult> => ({
           subject: "usr_invited",
-          cookie: "brains_auth_session=session-token",
+          cookie: "__Host-brains_auth_session=session-token",
           expiresAt: Date.now() + 60_000,
         }),
       } satisfies EndpointSessions,
@@ -310,10 +312,12 @@ describe("WebAuthnEndpoints", () => {
           subject: string,
           options?: CreateAuthSessionOptions,
         ): Promise<CreateAuthSessionResult> => {
-          calls.push(`session:${subject}:${options?.userAgent ?? "none"}`);
+          calls.push(
+            `session:${subject}:${options?.userAgent ?? "none"}:secure=${options?.secure}`,
+          );
           return {
             subject,
-            cookie: "brains_auth_session=session-token",
+            cookie: "__Host-brains_auth_session=session-token",
             expiresAt: Date.now() + 60_000,
           };
         },
@@ -344,7 +348,7 @@ describe("WebAuthnEndpoints", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(calls).toEqual(["session:usr_member:Firefox/133.0"]);
+    expect(calls).toEqual(["session:usr_member:Firefox/133.0:secure=true"]);
   });
 
   /**
@@ -388,7 +392,7 @@ describe("WebAuthnEndpoints", () => {
             subject: string,
           ): Promise<CreateAuthSessionResult> => ({
             subject,
-            cookie: "brains_auth_session=session-token",
+            cookie: "__Host-brains_auth_session=session-token",
             expiresAt: Date.now() + 60_000,
           }),
         } satisfies EndpointSessions,
