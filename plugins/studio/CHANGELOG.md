@@ -1,5 +1,26 @@
 # @brains/studio
 
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- [#1823](https://github.com/rizom-ai/brains/pull/1823) [`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can remove a brain they sign in through, under Account → Security, and an admin can on the People page. Removing it ends the person's sessions, Claude connections and app passwords. A person keeps at least one passkey or linked brain, so the last passkey can now go while a linked brain remains.
+
+  Linking a brain, or signing in through one already linked, also links the person's Matrix account on that brain and invites it to the rooms they share with the bot. Only an account on that brain's own homeserver is accepted. It goes when the brain is removed, unless the person also linked it by hand. The one-time link stays for Matrix accounts that are not on a linked brain.
+
+  `brain auth reset-passkeys` now removes linked brains too.
+
+- Updated dependencies [[`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c)]:
+  - @brains/contracts@0.2.0-alpha.1154
+  - @brains/sdk@0.2.0-alpha.1154
+  - @brains/document@0.2.0-alpha.1154
+  - @brains/operator-view-react@0.2.0-alpha.1154
+  - @brains/app-ui-react@0.2.0-alpha.1154
+  - @brains/brand-rizom@0.2.0-alpha.1154
+  - @brains/console-theme@0.2.0-alpha.1154
+  - @brains/installable@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+
 ## 0.2.0-alpha.1153
 
 ### Patch Changes

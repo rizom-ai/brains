@@ -1,5 +1,17 @@
 # @brains/contact
 
+## 0.2.0-alpha.1154
+
+### Patch Changes
+
+- Updated dependencies [[`48f574a`](https://github.com/rizom-ai/brains/commit/48f574acc80d018643d21594943331578a47d79c)]:
+  - @brains/contracts@0.2.0-alpha.1154
+  - @brains/sdk@0.2.0-alpha.1154
+  - @brains/forms@0.2.0-alpha.1154
+  - @brains/site-composition@0.2.0-alpha.1154
+  - @brains/console-theme@0.2.0-alpha.1154
+  - @brains/utils@0.2.0-alpha.1154
+
 ## 0.2.0-alpha.1153
 
 ### Patch Changes
