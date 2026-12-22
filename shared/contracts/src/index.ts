@@ -646,6 +646,8 @@ export {
 } from "./collection-members";
 export {
   STUDIO_ENTRY_CONTEXT_SOURCE,
+  STUDIO_PROJECT_SOURCE,
+  projectEntryItem,
   parseStudioEntryContextItemId,
   studioEntryContextContract,
   studioEntryContextItemId,

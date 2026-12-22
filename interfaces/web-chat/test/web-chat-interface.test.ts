@@ -522,7 +522,10 @@ describe("WebChatPlugin", () => {
   });
 
   // Chat beside an open entry reads it through Studio on every turn.
-  async function entryTurn(entry: unknown): Promise<{
+  async function entryTurn(
+    entry: unknown,
+    project?: string,
+  ): Promise<{
     response: Response;
     agent: ReturnType<typeof createSpyAgentService>;
     asked: unknown[];
@@ -536,8 +539,9 @@ describe("WebChatPlugin", () => {
             metadata: JSON.stringify({
               contextHandoff: {
                 version: 1,
-                sourceId: "studio-entry",
-                itemId: "post:commons",
+                sourceId:
+                  project === undefined ? "studio-entry" : "studio-project",
+                itemId: project ?? "post:commons",
                 titleSeed: "The Commons",
               },
             }),
@@ -592,6 +596,46 @@ describe("WebChatPlugin", () => {
       filename: "open-entry.md",
       content: expect.stringContaining("A commons starts here."),
     });
+  });
+
+  it("reads the saved project brief at turn time, without using the thread key as an entry id", async () => {
+    const { response, agent, asked } = await entryTurn(
+      {
+        title: "Trust",
+        typeLabel: "series",
+        markdown: "A saved project brief.",
+        fields: [],
+      },
+      `${crypto.randomUUID()}:series:trust`,
+    );
+    expect(response.status).toBe(200);
+    expect(asked).toEqual([
+      {
+        entityType: "series",
+        entityId: "trust",
+        visibilityScope: "restricted",
+      },
+    ]);
+    expect(agent.chatCalls[0]?.context?.attachments).toMatchObject([
+      {
+        filename: "open-entry.md",
+        content: expect.stringContaining("A saved project brief."),
+      },
+    ]);
+  });
+  it("does not run the assistant after collection access is revoked", async () => {
+    const { response, agent } = await entryTurn(
+      null,
+      `${crypto.randomUUID()}:series:trust`,
+    );
+    expect(response.status).toBe(409);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+  it("rejects malformed project handoffs before reading content", async () => {
+    const { response, agent, asked } = await entryTurn(null, "series:trust");
+    expect(response.status).toBe(409);
+    expect(asked).toEqual([]);
+    expect(agent.chatCalls).toHaveLength(0);
   });
 
   it("refuses a turn about an entry the asker cannot read", async () => {
