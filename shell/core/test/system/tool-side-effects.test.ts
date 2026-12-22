@@ -185,6 +185,30 @@ describe("system_create conversation-message sources", () => {
     expect(named).toMatchObject({ success: false });
   });
 
+  it("saves an earlier answer named by its opening words", async () => {
+    const services = servicesWithMessages([
+      message("assistant-1", "assistant", "The ferry leaves\nat 19:15."),
+      message("assistant-2", "assistant", "The canoe course is on Friday."),
+    ]);
+    const tool = createEntityCreateTool(services);
+    const save = (startsWith: string): Promise<ToolResponse> =>
+      tool.handler(
+        {
+          entityType: "note",
+          title: "Ferry",
+          source: { kind: "prior-response", startsWith },
+        },
+        toolContext,
+      );
+
+    const asked = await save("The ferry leaves at");
+    expect(expectConfirmation(asked).args).toMatchObject({
+      source: { kind: "prior-response", messageId: "assistant-1" },
+    });
+    // Never the latest instead of the one it meant.
+    expect(await save("The bus leaves")).toMatchObject({ success: false });
+  });
+
   it("resolves an explicit message id from the current conversation", async () => {
     const services = servicesWithMessages([
       message("assistant-1", "assistant", "First answer."),

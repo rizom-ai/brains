@@ -112,7 +112,14 @@ function matrixThread(
     isDM,
     adapter: Object.assign(
       { name: "matrix" },
-      { getClient: () => ({ roomState }) },
+      {
+        getClient: () => ({
+          roomState,
+          getJoinedRooms: async () => ({ joined_rooms: [] }),
+          sendStateEvent: async () => ({}),
+          sendTyping: async () => ({}),
+        }),
+      },
     ),
   };
 }

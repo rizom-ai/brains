@@ -165,6 +165,26 @@ function toolNamed(
   return tool;
 }
 
+describe("system_update's model input", () => {
+  it("lets the model change who may see an entity of any type", () => {
+    const { modelInput } = toolNamed("system_update");
+    if (!modelInput) throw new Error("Expected a model input");
+    const input = z.object(modelInput.inputSchema());
+    const change = (value: unknown): boolean =>
+      input.safeParse({
+        entityType: "topic",
+        id: "topic-1",
+        operation: { fields: [{ name: "visibility", value }] },
+      }).success;
+
+    expect(change("shared")).toBe(true);
+    expect(change("restricted")).toBe(true);
+    // An entity always has a visibility: there is none to remove.
+    expect(change(null)).toBe(false);
+    expect(change("published")).toBe(false);
+  });
+});
+
 describe("system_create's model input", () => {
   it("takes field changes for the entity and for each uploaded file", () => {
     const { modelInput } = toolNamed("system_create");

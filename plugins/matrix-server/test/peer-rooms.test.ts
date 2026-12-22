@@ -105,6 +105,11 @@ describe("rooms for trusted peers", () => {
                 allow_ip_literals: false,
               },
             },
+            {
+              type: "m.room.history_visibility",
+              state_key: "",
+              content: { history_visibility: "invited" },
+            },
           ],
         },
       },

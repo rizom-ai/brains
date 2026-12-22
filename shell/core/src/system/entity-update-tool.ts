@@ -44,6 +44,7 @@ import {
   createSystemTool,
   getEntityDisplayLabel,
   humanizeEntityType,
+  notFoundHere,
 } from "./tool-helpers";
 
 type UpdateInput = z.output<typeof updateInputSchema>;
@@ -328,7 +329,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
           logger,
         },
       );
-      if (!resolved.ok) return failure(resolved.error);
+      if (!resolved.ok) return failure(notFoundHere(resolved.error, context));
 
       const normalized = await normalizeOperation(
         services,

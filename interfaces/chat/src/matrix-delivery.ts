@@ -245,7 +245,7 @@ export class MatrixDelivery {
           {
             type: "m.room.history_visibility",
             state_key: "",
-            content: { history_visibility: "shared" },
+            content: { history_visibility: "invited" },
           },
         ],
       }),

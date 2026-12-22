@@ -77,9 +77,19 @@ export async function resolveConversationMessageContent(
       services.permissionService.hasPermission(level, storedLevel)
     );
   });
+  const opening =
+    input.kind === "prior-response" && input.startsWith
+      ? collapseWhitespace(input.startsWith)
+      : undefined;
   const message = input.messageId
     ? candidates.find((candidate) => candidate.id === input.messageId)
-    : candidates.at(-1);
+    : opening
+      ? candidates
+          .filter((candidate) =>
+            collapseWhitespace(candidate.content).startsWith(opening),
+          )
+          .at(-1)
+      : candidates.at(-1);
 
   if (!message) {
     return {

@@ -417,16 +417,34 @@ describe("write tools cap visibility by caller permission", () => {
           { entityType: "doc", id, operation: { fields: { title: "New" } } },
           inTeamChannel,
         );
-      const hidden = expectError(await update("doc-restricted"));
-      const absent = expectError(await update("doc-absent"));
-      expect(hidden.replaceAll("doc-restricted", "ID")).toBe(
-        absent.replaceAll("doc-absent", "ID"),
+      const remove = (id: string): Promise<unknown> =>
+        getTool("system_delete").handler(
+          { entityType: "doc", id },
+          inTeamChannel,
+        );
+      const read = (id: string): Promise<unknown> =>
+        getTool("system_get").handler({ entityType: "doc", id }, inTeamChannel);
+      for (const call of [update, remove, read]) {
+        const hidden = expectError(await call("doc-restricted"));
+        const absent = expectError(await call("doc-absent"));
+        expect(hidden.replaceAll("doc-restricted", "ID")).toBe(
+          absent.replaceAll("doc-absent", "ID"),
+        );
+        expect(hidden).toContain("not found");
+        expect(hidden).toContain("offer to do it privately instead");
+      }
+    });
+
+    it("offers no private answer to someone who would find no more there", async () => {
+      const absent = await getTool("system_update").handler(
+        {
+          entityType: "doc",
+          id: "doc-absent",
+          operation: { fields: { title: "New" } },
+        },
+        { ...baseContext("trusted"), actorPermissionLevel: "trusted" },
       );
-      const remove = await getTool("system_delete").handler(
-        { entityType: "doc", id: "doc-restricted" },
-        inTeamChannel,
-      );
-      expect(expectError(remove)).toContain("not found");
+      expect(expectError(absent)).toBe("Entity not found: doc/doc-absent");
     });
 
     it("still lets them do what only an admin may, to what the place shows", async () => {

@@ -16,6 +16,12 @@ interface ApprovalCardTrackerDeps {
   ) => Promise<void>;
 }
 
+interface TrackedCard {
+  message: SentMessage;
+  summary: string;
+  threadId: string;
+}
+
 /**
  * Tracks the approval-request card posted for each pending confirmation so a
  * later confirm/cancel can edit it in place to its resolved state. Keyed by
@@ -24,10 +30,7 @@ interface ApprovalCardTrackerDeps {
  */
 export class ApprovalCardTracker {
   private readonly deps: ApprovalCardTrackerDeps;
-  private readonly cards = new Map<
-    string,
-    { message: SentMessage; summary: string; threadId: string }
-  >();
+  private readonly cards = new Map<string, TrackedCard>();
 
   constructor(deps: ApprovalCardTrackerDeps) {
     this.deps = deps;
@@ -70,15 +73,30 @@ export class ApprovalCardTracker {
     });
   }
 
+  /**
+   * Close the card of an approval that lapsed. It no longer says what it was
+   * for: people may read along now who could not when it was asked.
+   */
+  async expire(conversationId: string, approvalId: string): Promise<void> {
+    const tracked = this.take(conversationId, approvalId);
+    if (!tracked) return;
+    await tracked.message.edit({
+      card: this.deps.cardBuilder.buildExpiredApprovalCard(),
+      fallbackText: "Approval expired",
+    });
+    await this.deps.clearMessageComponents(
+      tracked.threadId,
+      tracked.message.id,
+    );
+  }
+
   async resolve(
     conversationId: string,
     approvalId: string,
     resolution: { title: string; detail: string },
   ): Promise<boolean> {
-    const key = this.key(conversationId, approvalId);
-    const tracked = this.cards.get(key);
+    const tracked = this.take(conversationId, approvalId);
     if (!tracked) return false;
-    this.cards.delete(key);
     await tracked.message.edit({
       card: this.deps.cardBuilder.buildResolvedApprovalCard(
         tracked.summary,
@@ -93,6 +111,17 @@ export class ApprovalCardTracker {
       tracked.message.id,
     );
     return true;
+  }
+
+  /** The card, tracked no longer: an approval is answered once. */
+  private take(
+    conversationId: string,
+    approvalId: string,
+  ): TrackedCard | undefined {
+    const key = this.key(conversationId, approvalId);
+    const tracked = this.cards.get(key);
+    this.cards.delete(key);
+    return tracked;
   }
 
   private key(conversationId: string, approvalId: string): string {

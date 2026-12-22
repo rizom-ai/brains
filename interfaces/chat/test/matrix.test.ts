@@ -47,7 +47,11 @@ describe("Matrix in the chat interface", () => {
         userID: "@_brain:brain.example.com",
       },
       userName: "brain",
-      inviteAutoJoin: { accept: expect.any(Function) },
+      inviteAutoJoin: {
+        accept: expect.any(Function),
+        joined: expect.any(Function),
+      },
+      isDirect: expect.any(Function),
       encryption: expect.any(Function),
       media: {
         download: expect.any(Function),
@@ -239,7 +243,6 @@ describe("A peer brain's bot in a shared room", () => {
       room,
       createMessage({ text: "@brain what do you know?", author: peerBot }),
     );
-    expect(room.subscribe).toHaveBeenCalledTimes(1);
     expect(suite.agentService.chat).toHaveBeenCalledTimes(1);
 
     suite.agentService.chat.mockClear();

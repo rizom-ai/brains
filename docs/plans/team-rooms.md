@@ -50,8 +50,8 @@ Built for Discord, Slack and Matrix ([Interface Setup](../interface-setup.md#wha
 1. A shared place has a level: the lowest among the people in it. Anyone the brain does not know counts as public. In a Matrix room it follows from the members, invited ones included.
 2. The brain answers with the lower of the asker's level and the place's. Restricted content is never used in a shared place, only in a direct message.
 3. Where the brain cannot see who can read a channel, an admin sets its level. Until then, the configured team spaces count as shared and every other channel as public.
-4. Someone who may see more than the place is told that here the brain keeps to what everyone may see, and that they can ask in a direct message. It never says whether there is more: that alone would give something away.
-5. Inviting someone with a lower level lowers the room from then on. They cannot read what came before, because a room is readable only from the invitation.
+4. Someone who may see more than the place is told that here the brain keeps to what everyone may see, and that they can ask in a direct message. It never says whether there is more, also when asked straight out: that alone would give something away.
+5. Inviting someone with a lower level lowers the room from then on. They cannot read what came before, because a room is readable only from the invitation. The brain sets that in its own rooms and in every private room where it has the rights; Studio's rooms are created that way.
 
 ### Who is in the room
 

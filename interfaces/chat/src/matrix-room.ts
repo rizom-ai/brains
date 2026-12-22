@@ -1,12 +1,43 @@
+import { isBrainBotUserId } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 
-const stateSchema = z.array(
+/** A room's current state, as its homeserver sends it. */
+export const matrixStateSchema: z.ZodArray<
+  z.ZodObject<{
+    type: z.ZodString;
+    state_key: z.ZodString;
+    sender: z.ZodOptional<z.ZodString>;
+    content: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+  }>
+> = z.array(
   z.object({
     type: z.string(),
     state_key: z.string(),
+    sender: z.string().optional(),
     content: z.record(z.string(), z.unknown()),
   }),
 );
+
+export type MatrixState = z.output<typeof matrixStateSchema>;
+
+/**
+ * Whether a room is a chat between the bot and one person, by who is in it
+ * and not by how someone bookmarked it: there every message is for the bot,
+ * and in any other room only one that mentions it. The room a brain keeps for
+ * a peer holds two bots, and is not one.
+ */
+export function isChatOfTwo(room: {
+  /** Everyone who joined or is invited, the bot included. */
+  memberCount: number;
+  /** Those the bot knows by now, at least whoever wrote last. */
+  memberIDs: string[];
+  bot: string;
+}): boolean {
+  return (
+    room.memberCount === 2 &&
+    !room.memberIDs.some((id) => id !== room.bot && isBrainBotUserId(id))
+  );
+}
 
 /** Who can read a Matrix room the bot is in, as the room's state says. */
 export interface MatrixRoom {
@@ -26,7 +57,7 @@ export function readMatrixRoom(
   state: unknown,
   bot: string,
 ): MatrixRoom | undefined {
-  const events = stateSchema.safeParse(state);
+  const events = matrixStateSchema.safeParse(state);
   if (!events.success) return undefined;
   const content = (type: string): Record<string, unknown> | undefined =>
     events.data.find((event) => event.type === type && event.state_key === "")
@@ -67,7 +98,7 @@ const acceptedInviteSchema = z.object({
 });
 
 /** An invitation by email or phone nobody has accepted: to someone unknown. */
-function hasOpenThirdPartyInvite(state: z.output<typeof stateSchema>): boolean {
+function hasOpenThirdPartyInvite(state: MatrixState): boolean {
   const accepted = new Set(
     state.flatMap((event) => {
       const invite = acceptedInviteSchema.safeParse(event.content);

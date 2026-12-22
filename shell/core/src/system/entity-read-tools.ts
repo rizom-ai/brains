@@ -8,7 +8,7 @@ import {
 } from "@brains/entity-service";
 import type { SystemServices } from "./types";
 import { getInputSchema, listInputSchema, searchInputSchema } from "./schemas";
-import { sanitizeEntity } from "./tool-helpers";
+import { notFoundHere, sanitizeEntity } from "./tool-helpers";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import { assertGuestReader } from "./guest-read-context";
 import {
@@ -273,7 +273,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           },
         );
         if (!result.ok) {
-          return { success: false, error: result.error };
+          return { success: false, error: notFoundHere(result.error, context) };
         }
         const entity = sanitizeEntity(result.entity, services.entityRegistry);
         if (entity !== result.entity) {

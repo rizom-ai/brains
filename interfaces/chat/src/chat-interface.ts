@@ -82,6 +82,7 @@ import {
   type PlacedThread,
   type PlacePolicy,
 } from "./place-level";
+import { limitEveryRoomHistory } from "./matrix-history";
 import { ProgressPlaces } from "./progress-place";
 import {
   createDiscordThreadSubscriptionStore,
@@ -446,6 +447,18 @@ export function createChatInterface(
           },
         },
       };
+      /** The rooms the bot was in before this start, and before it did this. */
+      const limitMatrixHistory = async (): Promise<void> => {
+        const rooms = matrixCredentials.rooms?.();
+        const bot = config.adapters.matrix?.userId;
+        if (!rooms || !bot) return;
+        const failed = (error: unknown, roomId?: string): void =>
+          logger.debug("Could not limit a Matrix room's history", {
+            error,
+            roomId,
+          });
+        await limitEveryRoomHistory(rooms, bot, failed).catch(failed);
+      };
       const state: ChatState = {
         discord,
         connections,
@@ -520,6 +533,11 @@ export function createChatInterface(
                     acceptMatrixInvite: matrixInviteDecision({
                       allowDMs: config.adapters.matrix.allowDMs,
                       peerTrust: () => runtime.auth(),
+                      isTeammate: (userId) =>
+                        places.isTeammate(
+                          userId,
+                          config.adapters.matrix?.userId ?? "",
+                        ),
                     }),
                   }
                 : {}),
@@ -579,6 +597,7 @@ export function createChatInterface(
             }
             if (stopped()) return;
             state.chatAppRunning = true;
+            void limitMatrixHistory();
             if (config.adapters.discord) state.gatewayLoop.start();
             if (config.adapters.slack?.mode === "socket")
               state.slackSocketLoop.start();

@@ -1,3 +1,4 @@
+import { ChatAudienceSchema } from "@brains/ai-service";
 import {
   conversationMessageActorSchema,
   conversationMessageSourceSchema,
@@ -345,6 +346,7 @@ export type Turn = z.output<typeof turnSchema>;
 
 type TestSetupSchema = z.ZodObject<{
   permissionLevel: z.ZodDefault<typeof userPermissionLevelSchema>;
+  audience: z.ZodOptional<typeof ChatAudienceSchema>;
   isAnchor: z.ZodOptional<z.ZodBoolean>;
   interfaceType: z.ZodOptional<z.ZodString>;
   channelId: z.ZodOptional<z.ZodString>;
@@ -356,6 +358,8 @@ type TestSetupSchema = z.ZodObject<{
  */
 export const testSetupSchema: TestSetupSchema = z.object({
   permissionLevel: userPermissionLevelSchema.default("admin"),
+  /** Who else reads the conversation. Absent: only the caller does. */
+  audience: ChatAudienceSchema.optional(),
   isAnchor: z.boolean().optional(),
   interfaceType: z.string().optional(),
   channelId: z.string().optional(),

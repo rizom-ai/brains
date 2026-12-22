@@ -17,12 +17,25 @@ import { entityActionRefusal } from "./entity-action-policy";
 import type { SystemServices } from "./types";
 import { isRecord } from "@brains/utils/is-record";
 import { permissionToVisibilityScope } from "@brains/entity-service";
+import { PermissionService } from "@brains/templates";
 
 const PLUGIN_ID = "system";
 
 /** A guard's outcome: the value it let through, or the response refusing it. */
 export type Guarded<T> =
   { kind: "error"; result: ToolResponse } | { kind: "ok"; value: T };
+
+/**
+ * The answer to a lookup that found nothing. Someone who may see more than
+ * the shared place they ask from is offered to do it in private, in the same
+ * words whether or not there is anything to find there.
+ */
+export function notFoundHere(error: string, context: ToolContext): string {
+  const shown = context.userPermissionLevel ?? "public";
+  return PermissionService.hasPermission(shown, actingPermissionLevel(context))
+    ? error
+    : `${error}. Only what everyone in this conversation may see was looked at. Say so, and offer to do it privately instead.`;
+}
 
 /** A guard's refusal, as the tool response it returns. */
 export function guardRefusal(result: ToolResponse): {
