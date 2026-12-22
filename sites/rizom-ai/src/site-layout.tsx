@@ -22,7 +22,6 @@ export type RizomSite = "ai" | "work";
 export interface SiteBarLink {
   label: string;
   href: string;
-  room?: Room;
 }
 
 export interface SiteCta {
@@ -333,7 +332,6 @@ function Bar({
               key={link.href}
               href={link.href}
               className={`bar__link font-body text-[16px] transition-colors hover:text-theme${isCurrent(section, link.href) ? " text-theme" : " text-theme-light"}`}
-              data-room={link.room}
               aria-current={
                 isCurrent(section, link.href)
                   ? section === path
@@ -541,8 +539,6 @@ export interface ChromeOptions {
   figures: Record<string, StoryFigure | null>;
   /** The chrome's starting words, until the brain has its own. */
   words: ChromeWords;
-  /** The light a bar link wears, by its address. */
-  barRooms?: Record<string, Room>;
   /** The footer's columns around the site's own: the other site's, which link the two. */
   footer?: (own: SiteFooterColumn[]) => SiteFooterColumn[];
 }
@@ -562,10 +558,7 @@ function chromeOptions(
     ...(options.signupChapter && { signupChapter: options.signupChapter }),
     room: options.room,
     figures: options.figures,
-    barLinks: words.bar.map((link) => {
-      const room = options.barRooms?.[link.href];
-      return room ? { ...link, room } : link;
-    }),
+    barLinks: words.bar,
     cta: (path): SiteCta => {
       const room = roomOf(path);
       const cta =

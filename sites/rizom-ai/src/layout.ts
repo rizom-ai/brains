@@ -24,13 +24,12 @@ const isFoundationPage = (path: string): boolean =>
 
 /**
  * rizom.ai's chrome words, its brain's from its first start: one bar for the
- * whole site, the Foundation first and the code one link away; every page
+ * whole site, its logo the way home and the code one link away; every page
  * asks for founding support; the newsletter is its own monthly letter,
  * offered at the foot of every page and as the homepage's closing chapter.
  */
 const AI_WORDS: ChromeWords = {
   bar: [
-    { label: "Foundation", href: "/" },
     { label: "Hubs", href: "/hubs" },
     { label: "Ask", href: "/ask" },
     { label: "Method", href: "/method" },
@@ -74,7 +73,6 @@ export const AiLayout: SiteLayout = createSiteLayout({
   signupChapter: ["/"],
   room: (path) => (isFoundationPage(path) ? "foundation" : "brain"),
   words: AI_WORDS,
-  barRooms: { "/": "foundation" },
   // The Ask room brings its own drawing and has no figure.
   figures: {
     "/": { className: "commons-org", organism: foundationOrganism },

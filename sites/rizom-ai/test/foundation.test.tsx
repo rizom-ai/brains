@@ -402,17 +402,18 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
     }
   });
 
-  test("the bar links the Foundation from every page", () => {
+  test("the bar's logo leads home from every page, with no second link there", () => {
     for (const path of ["/", ...FOUNDATION_PAGES]) {
       const bar = page(path).slice(
         page(path).indexOf("<header"),
         page(path).indexOf("</header>"),
       );
-      expect(bar).toMatch(/<a href="\/"[^>]*>Foundation<\/a>/);
+      expect(bar.match(/<a href="\/"/g)).toHaveLength(1);
+      expect(bar).toMatch(/<a href="\/" class="wordmark/);
     }
   });
 
-  test("every page carries the same bar: the Foundation first, the code one link away", () => {
+  test("every page carries the same bar, the code one link away", () => {
     const barLinks = (path: string): string[] => {
       const html = page(path);
       const bar = html.slice(
@@ -425,8 +426,7 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
       );
     };
     for (const path of ["/", "/method", "/hubs", "/ask", ...FOUNDATION_PAGES]) {
-      expect(barLinks(path).slice(0, 6)).toEqual([
-        "Foundation /",
+      expect(barLinks(path).slice(0, 5)).toEqual([
         "Hubs /hubs",
         "Ask /ask",
         "Method /method",

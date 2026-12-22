@@ -1,6 +1,6 @@
 # @rizom/site-rizom-ai
 
-The site of `rizom.ai`: the Rizom Foundation's own site. The homepage is the Foundation's home, beside `/common-sense`, `/support`, `/activities`, its first lab at `/labs/digital-autonomy`, and `/writing`; the documentation is the docs brain's, at `docs.rizom.ai`. Every page carries one bar (by default Foundation, Hubs, Ask, Method, Activities and the code on GitHub) and asks for founding support, and the footer names the Foundation as publisher. `@rizom/site-rizom-work` builds `rizom.work`, the site of Rizom Work, on this package's `createRizomSite` and shared chrome.
+The site of `rizom.ai`: the Rizom Foundation's own site. The homepage is the Foundation's home, beside `/common-sense`, `/support`, `/activities`, its first lab at `/labs/digital-autonomy`, and `/writing`; the documentation is the docs brain's, at `docs.rizom.ai`. Every page carries one bar (by default Hubs, Ask, Method, Activities and the code on GitHub) and asks for founding support, and the footer names the Foundation as publisher. `@rizom/site-rizom-work` builds `rizom.work`, the site of Rizom Work, on this package's `createRizomSite` and shared chrome.
 
 ## Decisions
 

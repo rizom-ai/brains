@@ -31,7 +31,7 @@ function bar(html: string): string {
 }
 
 describe("the one bar", () => {
-  test("leads with the Foundation, links the code and offers one menu on phones", () => {
+  test("leads home from its logo, links the code and offers one menu on phones", () => {
     const html = bar(renderChrome("/"));
     expect(html).toContain('popover="auto"');
     expect(html).toContain('popoverTarget="site-menu"');
@@ -45,7 +45,6 @@ describe("the one bar", () => {
         (m) => `${m[2]} ${m[1]}`,
       ),
     ).toEqual([
-      "Foundation /",
       "Hubs /hubs",
       "Ask /ask",
       "Method /method",
@@ -76,12 +75,7 @@ describe("the one bar", () => {
     expect(bar(renderChrome("/labs/digital-autonomy"))).toMatch(
       /href="\/activities"[^>]*aria-current="location"/,
     );
-    expect(bar(renderChrome("/"))).toMatch(
-      /href="\/"[^>]*aria-current="page">Foundation/,
-    );
-    expect(bar(renderChrome("/method"))).not.toMatch(
-      /href="\/"[^>]*aria-current/,
-    );
+    expect(bar(renderChrome("/"))).not.toContain("aria-current");
     expect(bar(renderChrome("/method"))).toMatch(
       /href="\/method"[^>]*aria-current="page">Method/,
     );
