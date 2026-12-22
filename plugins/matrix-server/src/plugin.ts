@@ -4,6 +4,7 @@ import {
 } from "@brains/sdk/services";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import {
+  SYSTEM_CHANNELS,
   serviceRuntime,
   withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
@@ -67,6 +68,8 @@ import {
 import { signInAsPerson, type PersonSession } from "./person-sign-in";
 import { forwardingRoutes, wellKnownRoutes } from "./routes";
 import { inviteToSharedRooms } from "./shared-room-invites";
+import { nameAccount, withoutAddedSuffix } from "./display-names";
+import { personRequest } from "./person-request";
 
 /** How long to wait before asking a homeserver that is still starting again. */
 const BOT_RETRY_DELAY_MS = 15_000;
@@ -434,6 +437,57 @@ export function createMatrixServerPackage(
           { mode: "observe" },
         );
 
+        // The bot shows as the brain, by the name the brain has now.
+        const nameBot = async (): Promise<void> => {
+          try {
+            const bot = await botSession;
+            if (!bot) return;
+            await nameAccount({
+              request: bot.request.bind(bot),
+              userId: botUserId,
+              name: () => runtime.identity.get().name,
+            });
+          } catch (error) {
+            runtime.logger.warn("Could not name the Matrix bot", { error });
+          }
+        };
+        runtime.listen(SYSTEM_CHANNELS.identityChanged, nameBot, {
+          mode: "observe",
+        });
+        // Accounts made while the homeserver added hearts to every name lose
+        // them again, unless the person has chosen a name since.
+        const cleanName = async (
+          userId: string,
+          session: PersonSession,
+        ): Promise<void> => {
+          try {
+            const person = (await requireAuth().listUsers()).find(
+              (candidate) => candidate.userId === userId,
+            );
+            const localpart = session.userId.slice(1).split(":")[0];
+            await nameAccount({
+              request: personRequest({
+                homeserverUrl: config.homeserverUrl,
+                session,
+                fetch: deps.fetch ?? fetch,
+              }),
+              userId: session.userId,
+              name: (shown) =>
+                withoutAddedSuffix(
+                  shown,
+                  [person?.displayName, localpart].filter(
+                    (name): name is string => Boolean(name),
+                  ),
+                ),
+            });
+          } catch (error) {
+            runtime.logger.warn("Could not check a person's Matrix name", {
+              error,
+              userId,
+            });
+          }
+        };
+
         runtime.ready(async () => {
           const held = await requireSecrets();
           // Provisioning again on each start keeps the secret in step with
@@ -466,6 +520,7 @@ export function createMatrixServerPackage(
                   userId: botUserId,
                 });
               }
+              void nameBot();
             } catch (error) {
               // The homeserver may still be starting; the chat adapter retries
               // its own login, and this asks again until the bot exists.
@@ -634,7 +689,8 @@ export function createMatrixServerPackage(
               );
             },
             logger: runtime.logger,
-            onStarted: (userId, device): void => {
+            onStarted: (userId, device, session): void => {
+              void cleanName(userId, session);
               if (isPersonDevice(device)) {
                 watchVerificationRequests(device, (request) =>
                   approvals.received(userId, request),
