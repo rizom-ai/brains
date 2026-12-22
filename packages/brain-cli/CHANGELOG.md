@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1161
+
+### Patch Changes
+
+- [#1842](https://github.com/rizom-ai/brains/pull/1842) [`326dffc`](https://github.com/rizom-ai/brains/commit/326dffcd3bbf650eca63bf2b7bdf5dd3a743f882) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Read text files, images and PDFs that trusted people send in Matrix chats, encrypted ones included, and send generated images and PDFs as Matrix files, encrypted in encrypted rooms. Files are downloaded only from the bot's own homeserver.
+
+- [#1843](https://github.com/rizom-ai/brains/pull/1843) [`a166ff7`](https://github.com/rizom-ai/brains/commit/a166ff7ce2944883ae588ea9bfb6688737b37501) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a Discord or Slack channel or a Matrix room, the brain now keeps to what everyone there may see, whoever asks. Restricted content no longer appears in any shared place, only in a direct message.
+
+  What teams will notice: in a channel that is not one of the brain's configured spaces, the brain uses public content only, for admins too. It no longer brings back earlier uploads there, and approvals for anything above the channel's level move to a direct message. Memory kept as restricted, the default outside the team bundle, is recalled in direct messages only. Playbook guidance for admins appears in direct messages only. In a Matrix room the level follows from the members: one person the brain does not know, even if only invited, makes the room public.
+
+  What an admin can set: **Studio → Brain → Connections → Team channel IDs** (or `teamChannels` on the Discord or Slack adapter) lists the channels only the team can read, where shared content may be used. Left empty, the configured spaces count as the team's. Keep direct messages on so people can ask there for what a channel may not show.
+
 ## 0.2.0-alpha.1160
 
 ### Patch Changes
