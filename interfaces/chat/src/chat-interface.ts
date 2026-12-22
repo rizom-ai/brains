@@ -26,6 +26,7 @@ import {
   type ToolStatusUpdate,
 } from "@brains/sdk/internal/interface-runtime";
 import type { PluginPackageDefinition } from "@brains/sdk";
+import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
 import { defineInterface } from "@brains/sdk/interfaces";
 import {
   chatConfigSchema,
@@ -158,6 +159,8 @@ function matrixDelivery(
  */
 export interface ChatInterfaceDeps {
   fetch?: ChatFetch | undefined;
+  /** How a linked attachment's host is looked up before it is downloaded. */
+  resolveHostname?: ResolveHostname | undefined;
   /**
    * How a chat sender's linked account is resolved. Overridable so tests can
    * supply a linked principal directly; production reads the brain's auth
@@ -567,6 +570,7 @@ export function createChatInterface(
           logger,
           fetch: (input, init): Promise<Response> =>
             (deps.fetch ?? fetch)(input, init),
+          resolveHostname: deps.resolveHostname,
         }),
         uploadCoordinator,
         responseCoordinator: state.responseCoordinator,

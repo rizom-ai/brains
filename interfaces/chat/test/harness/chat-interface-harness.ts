@@ -936,7 +936,10 @@ export function createPlugin(
     harnessIdentityAccess,
     // A delegate rather than the handler itself, so stubFetch() can swap the
     // handler after the plugin exists.
-    { fetch: (input, init): Promise<Response> => state().fetch(input, init) },
+    {
+      fetch: (input, init): Promise<Response> => state().fetch(input, init),
+      resolveHostname: harnessResolveHostname,
+    },
   );
 }
 
@@ -945,8 +948,23 @@ export function createSlackPlugin(): ChatInterfaceInstance {
   return createChatPlugin(
     { adapters: { slack: baseSlackConfig }, gatewayRunMs: 50 },
     harnessIdentityAccess,
-    { fetch: (input, init): Promise<Response> => state().fetch(input, init) },
+    {
+      fetch: (input, init): Promise<Response> => state().fetch(input, init),
+      resolveHostname: harnessResolveHostname,
+    },
   );
+}
+
+/**
+ * Hosts as the harness's network has them: one under `internal.example` is
+ * on a private network, any other is public. Nothing is looked up for real.
+ */
+export async function harnessResolveHostname(
+  hostname: string,
+): Promise<string[]> {
+  return hostname.endsWith(".internal.example")
+    ? ["10.0.0.5"]
+    : ["93.184.216.34"];
 }
 
 export interface ChatInterfaceTestContext {

@@ -17,5 +17,5 @@ maturity:
     note: one workspace per brain
   - part: Matrix
     tag: Pilot
-checkedAt: 0.2.0-alpha.1135 # Matrix page review: the Matrix page is a section of Account, not a Brain page; your account, keys, device approval and linked accounts are unchanged.
+checkedAt: 0.2.0-alpha.1144 # Attachment download review: a Discord or Slack attachment that arrives as a link is downloaded only from a public address; Matrix attachments are not read; the surface is unchanged.
 ---

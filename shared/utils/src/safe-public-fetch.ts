@@ -6,6 +6,9 @@ export type ResolveHostname = (hostname: string) => Promise<string[]>;
 
 export class UnsafePublicResourceError extends Error {}
 
+/** The response was, or declared it would be, over `maxResponseBytes`. */
+export class PublicResponseTooLargeError extends UnsafePublicResourceError {}
+
 export interface SafePublicFetchOptions {
   fetchFn?: FetchLike | undefined;
   resolveHostname?: ResolveHostname | undefined;
@@ -176,7 +179,8 @@ async function readBoundedBody(
 ): Promise<ArrayBuffer> {
   const contentLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > maxResponseBytes) {
-    throw new UnsafePublicResourceError(
+    await response.body?.cancel();
+    throw new PublicResponseTooLargeError(
       `Discovery response exceeds ${String(maxResponseBytes)} bytes`,
     );
   }
@@ -187,7 +191,7 @@ async function readBoundedBody(
   for await (const chunk of response.body) {
     total += chunk.byteLength;
     if (total > maxResponseBytes) {
-      throw new UnsafePublicResourceError(
+      throw new PublicResponseTooLargeError(
         `Discovery response exceeds ${String(maxResponseBytes)} bytes`,
       );
     }
