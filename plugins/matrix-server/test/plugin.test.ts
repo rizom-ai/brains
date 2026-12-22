@@ -357,6 +357,75 @@ describe("the brain's device on each person's account", () => {
   });
 });
 
+describe("the team's room", () => {
+  it("is made once the devices run, and the person's device joins it", async () => {
+    const callback = "https://brain.example.com/callback";
+    const [bot, ada] = ["@_brain:brain.example.com", "@ada:brain.example.com"];
+    const members = new Map<string, string>();
+    const asked: string[] = [];
+    const { process: devices } = deviceProcess();
+    const { plugins } = await installed({
+      fetch: async (input, init) => {
+        const { pathname } = new URL(String(input));
+        const as = new Headers(init?.headers).get("authorization") ?? "";
+        const body = String(init?.body ?? "");
+        if (pathname.includes("/login/sso/redirect/")) {
+          return new Response(null, {
+            status: 302,
+            headers: { location: "https://brain.example.com/authorize" },
+          });
+        }
+        if (pathname === "/callback") return new Response("?loginToken=LT");
+        if (pathname.includes("/directory/room/")) {
+          return Response.json({ errcode: "M_NOT_FOUND" }, { status: 404 });
+        }
+        if (pathname.endsWith("/createRoom")) {
+          asked.push(`create as ${as}`);
+          return Response.json({ room_id: "!team:brain.example.com" });
+        }
+        if (pathname.endsWith("/state")) {
+          return Response.json([
+            { type: "m.room.create", state_key: "", sender: bot, content: {} },
+          ]);
+        }
+        if (pathname.endsWith("/invite")) {
+          members.set(
+            z.object({ user_id: z.string() }).parse(JSON.parse(body)).user_id,
+            "invite",
+          );
+          return Response.json({});
+        }
+        if (pathname.includes("/join/")) {
+          asked.push(`join as ${as}`);
+          return Response.json({ room_id: "!team:brain.example.com" });
+        }
+        const isBot = body.includes("m.login.password");
+        return Response.json({
+          user_id: isBot ? bot : ada,
+          access_token: isBot ? "bot" : "ADA",
+          device_id: "DEV",
+        });
+      },
+      auth: {
+        listUsers: async () => [
+          person("usr_ada", "active"),
+          person("usr_bob", "suspended"),
+        ],
+        listUserIdentities: async () => [],
+        authorizeForUser: async () => callback,
+      },
+      devices,
+    });
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    await until(() => asked.some((what) => what.startsWith("join")));
+    expect(asked).toContain("create as Bearer bot");
+    expect(asked).toContain("join as Bearer ADA");
+    expect([...members.keys()]).toEqual([ada]);
+  });
+});
+
 describe("the ready-made chat with the bot", () => {
   /** A brain with Ada's device running, and what was asked for her account. */
   async function withAda(): Promise<{

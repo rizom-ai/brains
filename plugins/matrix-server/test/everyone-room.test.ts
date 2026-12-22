@@ -1,0 +1,278 @@
+import { beforeEach, describe, expect, it } from "bun:test";
+import { z } from "@brains/utils/zod";
+import {
+  claimRoomMaking,
+  keepEveryoneRoom,
+  type RoomClaim,
+  type TeamMember,
+} from "../src/everyone-room";
+
+const BOT = "@_brain:brain";
+const ALIAS = "#everyone:brain";
+
+interface Member {
+  membership: string;
+  sender: string;
+}
+interface Room {
+  creator: string;
+  members: Map<string, Member>;
+  created: Record<string, unknown>;
+}
+
+/** The homeserver's rooms, as the brain's bot meets them. */
+class Homeserver {
+  readonly rooms = new Map<string, Room>();
+  readonly aliases = new Map<string, string>();
+  readonly requests: string[] = [];
+  refuseInvite: string | undefined;
+
+  addRoom(alias: string, creator: string, created = {}): Room {
+    const id = `!room${this.rooms.size + 1}:brain`;
+    const room: Room = {
+      creator,
+      created,
+      members: new Map([[creator, { membership: "join", sender: creator }]]),
+    };
+    this.rooms.set(id, room);
+    this.aliases.set(alias, id);
+    return room;
+  }
+
+  readonly asBot = async (
+    method: "GET" | "POST" | "PUT",
+    path: string,
+    body?: unknown,
+    allowed: readonly number[] = [],
+  ): Promise<unknown> => {
+    const refuse = (status: number): undefined => {
+      if (!allowed.includes(status)) throw new Error(`${path}: ${status}`);
+    };
+    const parts = path.split("/").slice(1).map(decodeURIComponent);
+    if (parts[0] === "directory") {
+      const id = this.aliases.get(parts[2] ?? "");
+      return id ? { room_id: id } : refuse(404);
+    }
+    this.requests.push(`${method} ${parts.at(-1)}`);
+    if (parts[0] === "createRoom") {
+      const { room_alias_name: name } = z
+        .looseObject({ room_alias_name: z.string() })
+        .parse(body);
+      // The homeserver lets two that ask at once both have the name.
+      const alias = `#${name}:brain`;
+      this.addRoom(alias, BOT, z.looseObject({}).parse(body));
+      return { room_id: this.aliases.get(alias) };
+    }
+    const room = this.rooms.get(parts[1] ?? "");
+    if (room?.members.get(BOT)?.membership !== "join") return refuse(403);
+    if (parts[2] === "state") {
+      return [
+        {
+          type: "m.room.create",
+          state_key: "",
+          sender: room.creator,
+          content: {},
+        },
+        ...[...room.members].map(([id, { membership, sender }]) => ({
+          type: "m.room.member",
+          state_key: id,
+          sender,
+          content: { membership },
+        })),
+      ];
+    }
+    const { user_id: who } = z.looseObject({ user_id: z.string() }).parse(body);
+    if (parts[2] === "invite" && this.refuseInvite === who) return refuse(500);
+    room.members.set(who, {
+      membership: parts[2] === "invite" ? "invite" : "leave",
+      sender: BOT,
+    });
+    return {};
+  };
+}
+
+let server: Homeserver;
+beforeEach(() => {
+  server = new Homeserver();
+});
+
+/** Someone of the team, whose brain device joins what it is invited to. */
+function member(name: string, more: Partial<TeamMember> = {}): TeamMember {
+  const id = `@${name}:brain`;
+  return {
+    active: true,
+    accounts: [id],
+    device: {
+      matrixUserId: id,
+      join: async (roomId): Promise<void> => {
+        server.rooms.get(roomId)?.members.set(id, {
+          membership: "join",
+          sender: id,
+        });
+      },
+    },
+    ...more,
+  };
+}
+
+let claim: RoomClaim | null;
+const claims = {
+  get: async (): Promise<RoomClaim | null> => claim,
+  swap: async (
+    expected: RoomClaim | null,
+    value: RoomClaim,
+  ): Promise<boolean> => {
+    if (claim?.id !== expected?.id) return false;
+    claim = value;
+    return true;
+  },
+};
+let now: number;
+beforeEach(() => {
+  claim = null;
+  now = 1_000_000;
+});
+
+const problems: unknown[] = [];
+const keep = (...people: TeamMember[]): Promise<string | undefined> =>
+  keepEveryoneRoom({
+    request: server.asBot,
+    botUserId: BOT,
+    serverName: "brain",
+    people,
+    mayMake: () => claimRoomMaking(claims, () => now),
+    failed: (error) => void problems.push(error),
+  });
+
+const membership = (id: string): string | undefined =>
+  server.rooms.get(server.aliases.get(ALIAS) ?? "")?.members.get(id)
+    ?.membership;
+
+describe("the team's room", () => {
+  beforeEach(() => void problems.splice(0));
+
+  it("is made once, encrypted, by invitation, and read from there on", async () => {
+    const roomId = await keep(member("ada"), member("bob"));
+    expect(await keep(member("ada"), member("bob"))).toBe(roomId);
+    expect(server.rooms.size).toBe(1);
+    expect(membership("@ada:brain")).toBe("join");
+    expect(membership("@bob:brain")).toBe("join");
+    const created = server.rooms.get(roomId ?? "")?.created;
+    expect(created).toMatchObject({
+      name: "Everyone",
+      preset: "private_chat",
+      // Only the brain says who is in it.
+      power_level_content_override: { invite: 100, kick: 100, ban: 100 },
+    });
+    expect(created?.["initial_state"]).toEqual([
+      {
+        type: "m.room.encryption",
+        state_key: "",
+        content: { algorithm: "m.megolm.v1.aes-sha2" },
+      },
+      {
+        type: "m.room.join_rules",
+        state_key: "",
+        content: { join_rule: "invite" },
+      },
+      {
+        type: "m.room.history_visibility",
+        state_key: "",
+        content: { history_visibility: "invited" },
+      },
+      {
+        type: "m.room.guest_access",
+        state_key: "",
+        content: { guest_access: "forbidden" },
+      },
+    ]);
+  });
+
+  it("is made by one brain when two start at once", async () => {
+    await Promise.all([keep(member("ada")), keep(member("ada"))]);
+    expect(server.rooms.size).toBe(1);
+    await keep(member("ada"));
+    expect(membership("@ada:brain")).toBe("join");
+    expect(problems).toEqual([]);
+  });
+
+  it("is made by the next brain when the first stopped halfway", async () => {
+    await claimRoomMaking(claims, () => now);
+    expect(await keep(member("ada"))).toBeUndefined();
+    now += 60_000;
+    expect(await keep(member("ada"))).toBeDefined();
+  });
+
+  it("asks nothing of the homeserver but its state when all is well", async () => {
+    await keep(member("ada"));
+    server.requests.splice(0);
+    await keep(member("ada"));
+    expect(server.requests).toEqual(["GET state"]);
+  });
+
+  it("takes in who joins the team, on every account of theirs", async () => {
+    await keep(member("ada"));
+    await keep(
+      member("ada"),
+      member("bob", { accounts: ["@bob:brain", "@bob:elsewhere"] }),
+    );
+    expect(membership("@bob:brain")).toBe("join");
+    expect(membership("@bob:elsewhere")).toBe("invite");
+  });
+
+  it("invites someone whose keys another app holds, who joins there", async () => {
+    await keep(member("ada", { device: undefined }));
+    expect(membership("@ada:brain")).toBe("invite");
+  });
+
+  it("lets go of who is suspended or removed, on every account", async () => {
+    const accounts = ["@bob:brain", "@bob:elsewhere"];
+    await keep(member("ada"), member("bob", { accounts }), member("eve"));
+    await keep(member("ada"), member("bob", { accounts, active: false }));
+    expect(membership("@bob:brain")).toBe("leave");
+    expect(membership("@bob:elsewhere")).toBe("leave");
+    expect(membership("@eve:brain")).toBe("leave");
+    expect(membership("@ada:brain")).toBe("join");
+    expect(membership(BOT)).toBe("join");
+
+    // Back in the team is back in the room.
+    await keep(member("ada"), member("bob", { accounts }));
+    expect(membership("@bob:brain")).toBe("join");
+  });
+
+  it("does not fetch back who left by themselves", async () => {
+    const roomId = await keep(member("ada"), member("bob"));
+    server.rooms.get(roomId ?? "")?.members.set("@bob:brain", {
+      membership: "leave",
+      sender: "@bob:brain",
+    });
+    await keep(member("ada"), member("bob"));
+    expect(membership("@bob:brain")).toBe("leave");
+  });
+
+  it("brings nobody into a room of the same name that is someone else's", async () => {
+    const theirs = server.addRoom(ALIAS, "@eve:brain");
+    expect(await keep(member("ada"))).toBeUndefined();
+    // Not even when they let the bot in.
+    theirs.members.set(BOT, { membership: "join", sender: BOT });
+    expect(await keep(member("ada"))).toBeUndefined();
+    expect(theirs.members.has("@ada:brain")).toBe(false);
+    expect(problems).toHaveLength(2);
+  });
+
+  it("goes on with the others when one person cannot be brought in", async () => {
+    server.refuseInvite = "@ada:brain";
+    await keep(member("ada"), member("bob"));
+    expect(membership("@bob:brain")).toBe("join");
+    expect(problems).toHaveLength(1);
+    server.refuseInvite = undefined;
+    await keep(member("ada"), member("bob"));
+    expect(membership("@ada:brain")).toBe("join");
+  });
+
+  it("keeps everyone when the list of people comes back empty", async () => {
+    await keep(member("ada"));
+    await keep();
+    expect(membership("@ada:brain")).toBe("join");
+  });
+});

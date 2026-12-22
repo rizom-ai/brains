@@ -34,6 +34,15 @@ What is not covered: a copy of a store taken after the last mark and put back wi
 
 **Upgrading the library.** The version is exact, here and in `packages/brain-cli`. A test fails when the library asks something new of the browser. Then run `bun run crash-sweep`, which ends the process at every write to disk and checks that every message is read once and every older room key came in; the tests run a short form of it.
 
+## The team's room
+
+`src/everyone-room.ts` keeps a room called _Everyone_, with every active person and the brain. It needs `BRAIN_ENCRYPTION_KEY`, as people's devices do.
+
+- **The room.** Encrypted, by invitation, and readable from the moment someone is invited. The brain makes it when there is none. It finds it by its address, `#everyone:<server>`, and uses it only when its own bot made it. During a deploy two brains run; the one that claims the making first makes it.
+- **Who is in it.** Every minute, and when a person's device first runs, the members are put in step with the People page. The brain's device joins for the person; linked accounts on other servers are invited. A suspended or removed person is taken out on every account, and comes back with their access.
+- **Only the brain brings people in.** A stranger would lower what the brain may say there, so members cannot invite, remove or ban.
+- **Leaving.** Someone who leaves, or turns the invitation down, is not brought back.
+
 ## Risks
 
 - **Federation is open by default.** Server ACLs restrict brain-created rooms only. Rooms that people create themselves federate with any server, as on any Matrix homeserver.

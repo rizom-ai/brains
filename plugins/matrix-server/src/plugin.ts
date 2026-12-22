@@ -16,9 +16,16 @@ import {
   matrixBotCredentialsContract,
   notificationsSendContract,
 } from "@brains/contracts";
+import { SerialQueue } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
 import { ensureBotAccount, type MatrixFetch } from "./bot-account";
 import { brainChatStateSchema, keepOpening, openBrainChat } from "./brain-chat";
+import {
+  claimRoomMaking,
+  keepEveryoneRoom,
+  roomClaimSchema,
+  type TeamMember,
+} from "./everyone-room";
 import { personRequest } from "./person-request";
 import {
   BotKeys,
@@ -128,6 +135,9 @@ const SEALING_PURPOSE = "matrix-server held keys";
 
 /** How often the brain looks whether each person's device runs. */
 const DEVICES_ROUND_MS = 2_000;
+
+/** How often the team's room is put in step with the brain's people. */
+const EVERYONE_ROOM_ROUND_MS = 60_000;
 
 export const matrixServerConfigSchema: z.ZodObject<{
   homeserverUrl: z.ZodURL;
@@ -794,8 +804,78 @@ export function createMatrixServerPackage(
             onStarted: (userId, session): void => {
               void cleanName(userId, session);
               openChat(userId, session);
+              void tendEveryoneRoom();
             },
           });
+          /** What a person has on Matrix: here, and on servers they linked. */
+          const teamMember = async (person: {
+            userId: string;
+            status: string;
+          }): Promise<TeamMember> => {
+            const [state, identities] = await Promise.all([
+              peopleState.get(person.userId),
+              auth.listUserIdentities(person.userId),
+            ]);
+            const linked = identities
+              .filter(({ type, revokedAt }) => type === "matrix" && !revokedAt)
+              .flatMap(({ label }) => label ?? []);
+            return {
+              active: person.status === "active",
+              accounts: [
+                ...new Set([...(state ? [state.matrixUserId] : []), ...linked]),
+              ],
+              ...(state?.keys === "held" && {
+                device: {
+                  matrixUserId: state.matrixUserId,
+                  join: async (roomId): Promise<void> => {
+                    await personRequest({
+                      homeserverUrl: config.homeserverUrl,
+                      session: state,
+                      fetch: fetchFn,
+                    })("POST", `/join/${encodeURIComponent(roomId)}`, {});
+                  },
+                },
+              }),
+            };
+          };
+          const roomClaims = runtime.classRuntimeState.scoped({
+            namespace: "matrix-server.everyone-room",
+            schema: roomClaimSchema,
+          });
+          const everyoneRounds = new SerialQueue();
+          const tendEveryoneRoom = (): Promise<void> =>
+            everyoneRounds.run(async () => {
+              const failed = (error: unknown): void =>
+                runtime.logger.warn("Could not keep the team's room in step", {
+                  error,
+                });
+              try {
+                const bot = await botSession;
+                if (!bot) return;
+                await keepEveryoneRoom({
+                  request: bot.request.bind(bot),
+                  botUserId,
+                  serverName: config.serverName,
+                  people: await Promise.all(
+                    (await auth.listUsers()).map(teamMember),
+                  ),
+                  mayMake: () =>
+                    claimRoomMaking(
+                      {
+                        get: () => roomClaims.get("claim"),
+                        swap: (expected, value) =>
+                          expected
+                            ? roomClaims.compareAndSet("claim", expected, value)
+                            : roomClaims.setIfNotExists("claim", value),
+                      },
+                      Date.now,
+                    ),
+                  failed,
+                });
+              } catch (error) {
+                failed(error);
+              }
+            });
           people = devices;
           runtime.operationalHealth("matrix-devices", () => devices.health());
           const round = async (): Promise<void> => {
@@ -809,6 +889,10 @@ export function createMatrixServerPackage(
           };
           void round();
           setInterval(() => void round(), DEVICES_ROUND_MS).unref();
+          setInterval(
+            () => void tendEveryoneRoom(),
+            EVERYONE_ROOM_ROUND_MS,
+          ).unref();
         });
 
         return {

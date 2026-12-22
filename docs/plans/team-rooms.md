@@ -82,6 +82,8 @@ The rule above, in every shared place the brain is in now.
 
 _Everyone_ exists from the start, holds each active person and the brain, and follows the People page. In Chat a person reads and writes in it, replies, shares files, mentions the brain and sees what is new, alongside people in Element.
 
+**The room is built** (`plugins/matrix-server/README.md`, _The team's room_): people in Element are in it. Reading and writing in Studio comes next.
+
 **The devices are built** (`plugins/matrix-server/README.md`, _People's devices_). They have a store on disk and run in a process of their own beside the brain, which a room in Studio sends, reads and follows through. Two routes were tried with twenty people's devices in one encrypted room, on two cores shared with the homeserver:
 
 | Twenty people, a message every 2 s     | matrix-js-sdk, as before                         | Its crypto library, our store | mautrix-go   |
@@ -99,9 +101,9 @@ What the trials taught holds from here on:
 - Every device stays the same across restarts and stays awake. No device reads for someone else: that would pass over who joined when, and the bot cannot read rooms it is not in.
 - The stores are not part of the brain's backup. An old store would use keys again that were already given out, so a copy that is put back is refused, and the person gets a new device from their recovery key and key backup.
 - Older room keys come in behind the running device, 50 at a time. Of 50,000 keys, the longest hold-up is 18 ms with 237 MB of memory; taken in at once, it was 7.6 s and 1.9 GB.
-- A crash of the library ends the process for everyone. The person whose data it was at work on is held back, longer each time, so the others keep running.
+- A crash of the library ends the process for everyone. The person whose data it was at work on is held back for a minute, and gets a new device the second time, so the others keep running.
 
-The built brain was then run against the same homeserver and Element Web, with twenty people in the real process: 4.5% of a core and 32 ms at a message every 2 s, 143 MB. An account made by the release before needed no approval and kept its old messages, and nothing was lost when the process or the whole brain was killed. Before a room is built on it, it holds for a day on smoke.
+The built brain was then run against the same homeserver and Element Web, with twenty people in the real process: 4.5% of a core and 32 ms at a message every 2 s, 143 MB. An account made by the release before needed no approval and kept its old messages, and nothing was lost when the process or the whole brain was killed.
 
 Tests first: a message written in Studio reaches Element as that person, and the other way around; a suspended person loses the room; someone whose keys another app holds is asked for their recovery key instead of seeing an empty room; a restart loses and repeats nothing.
 
