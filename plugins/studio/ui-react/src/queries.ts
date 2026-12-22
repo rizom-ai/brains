@@ -164,6 +164,13 @@ export function workspaceQueryOptions(
     // refresh explicitly through invalidateAfterWorkspaceAction.
     placeholderData: keepPreviousData,
     staleTime: 15_000,
+    // A workspace whose state changes by itself says how soon to ask again.
+    // The interval belongs to the query, so it runs wherever the workspace is
+    // drawn and keeps running when an answer brings nothing new. It rests
+    // while the tab is hidden; coming back asks at once.
+    refetchInterval: ({ state }) => state.data?.data.refreshAfterMs ?? false,
+    refetchOnWindowFocus: ({ state }) =>
+      state.data?.data.refreshAfterMs ? "always" : false,
   };
 }
 

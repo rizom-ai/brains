@@ -17,5 +17,5 @@ maturity:
     note: one workspace per brain
   - part: Matrix
     tag: Pilot
-checkedAt: 0.2.0-alpha.1144 # Attachment download review: a Discord or Slack attachment that arrives as a link is downloaded only from a public address; Matrix attachments are not read; the surface is unchanged.
+checkedAt: 0.2.0-alpha.1149 # Attachment download review: a Discord or Slack attachment that arrives as a link is downloaded only from a public address; Matrix attachments are not read; the surface is unchanged. Page refresh review: plugin pages that declare a refresh now keep refreshing, on the Account too; what this capability offers is unchanged.
 ---
