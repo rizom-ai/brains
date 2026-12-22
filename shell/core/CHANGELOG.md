@@ -1,5 +1,38 @@
 # @brains/core
 
+## 0.2.0-alpha.1162
+
+### Patch Changes
+
+- [#1844](https://github.com/rizom-ai/brains/pull/1844) [`0ab7739`](https://github.com/rizom-ai/brains/commit/0ab77395c6168312a1d9008cea940bd318ee0e76) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Corrections to how the brain behaves where others read along:
+
+  - An approval that expired because someone joined the conversation is answered with one message that names nothing. An approval someone may not give stays open for the person who may.
+  - Someone invited to a private Matrix room later can no longer be handed what was said there before: the brain sets the history of its rooms, and of private rooms where it has the rights, to begin at the invitation.
+  - Asked whether anything is hidden from a conversation, how much, or which, the brain always gives the same answer. Asked about something said before others could read along, it says that it does not use that here.
+  - When it cannot find what a person asks to read, change or delete in a shared place, it offers to do it in private, whether or not the entry exists.
+
+  On Matrix:
+
+  - The brain joins a room when a teammate with trusted access invites it, not only direct chats.
+  - In a room with more than two people it answers only when mentioned or replied to, also when that room began as a direct chat.
+  - The typing notice stops as soon as the answer is there.
+
+  In every chat, the brain can save an earlier answer as a note, not only the latest, and can change who may see an entry.
+
+- Updated dependencies [[`0ab7739`](https://github.com/rizom-ai/brains/commit/0ab77395c6168312a1d9008cea940bd318ee0e76)]:
+  - @brains/contracts@0.2.0-alpha.1162
+  - @brains/plugins@0.2.0-alpha.1162
+  - @brains/atproto-contracts@0.2.0-alpha.1162
+  - @brains/operation-context@0.2.0-alpha.1162
+  - @brains/site-composition@0.2.0-alpha.1162
+  - @brains/http-host@0.2.0-alpha.1162
+  - @brains/templates@0.2.0-alpha.1162
+  - @brains/image@0.2.0-alpha.1162
+  - @brains/recurring-checks@0.2.0-alpha.1162
+  - @brains/utils@0.2.0-alpha.1162
+  - @brains/runtime-state@0.2.0-alpha.1162
+  - @brains/scheduler@0.2.0-alpha.1162
+
 ## 0.2.0-alpha.1161
 
 ### Patch Changes
