@@ -9,7 +9,6 @@ import {
 } from "@brains/sdk/internal/entity-runtime";
 import { slugify } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
-import { headerlessDocument } from "@brains/utils/markdown-frontmatter";
 import type { noteMetadataSchema } from "./schemas/note";
 
 /** Input schema for note generation job */
@@ -74,9 +73,8 @@ export const noteGeneration: EntityGenerationDeclaration<
       success: true,
       id: slugify(finalTitle),
       // The generation is asked for a markdown body, never for frontmatter:
-      // whatever the body opens with is the note's text, framed as a
-      // document that states no field.
-      content: headerlessDocument(generated.body),
+      // whatever the body opens with is the note's text.
+      body: generated.body,
       metadata: { title: finalTitle },
       resultExtras: { title: finalTitle },
     });
