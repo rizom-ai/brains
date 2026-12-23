@@ -1,4 +1,8 @@
-import { SdkError, type AuthAdminUserSummary } from "@brains/contracts";
+import {
+  peopleChangedChannel,
+  SdkError,
+  type AuthAdminUserSummary,
+} from "@brains/contracts";
 import type { z } from "@brains/utils/zod";
 import type { statusResultSchema } from "./setup-forms";
 import type { OperatorCaller } from "@brains/sdk/services";
@@ -44,6 +48,13 @@ export function requireAuthBackend(
     throw new Error("Administration workspace requires auth-service");
   }
   return authService;
+}
+
+/** Tell what follows people, such as a group's room, to look again. */
+export async function announcePeople(
+  runtime: Pick<ServiceRuntime, "messaging">,
+): Promise<void> {
+  await runtime.messaging.broadcast(peopleChangedChannel, {});
 }
 
 /** Who an administration action acts as: only a signed-in actor may take one. */

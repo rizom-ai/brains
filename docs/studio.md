@@ -180,6 +180,7 @@ Build details, routes and automation follow under **Technical**.
 
 - **Everyone** holds the brain and every active Trusted and Admin person. It follows the People page.
 - **A room** is for a few people, about one thing. Select **New**, then **Open a room**, name it and choose who is in it, with or without the brain. Anyone in it can add people from the team, who read from the moment they come in, and anyone can leave.
+- **A group's room** follows a [people group](#brain): whoever is in the group and has a Trusted or Admin account is in the room. An admin opens it under **Administration**, **Groups**, with **Give it a room**. **Let the room go** leaves it to the people in it, as a room of their own.
 - **A direct message** is for two people. Select **New**, then **Message somebody**.
 - **Your ongoing chat with the brain** is the one you have in Element. Write in either place.
 

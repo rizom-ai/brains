@@ -10,6 +10,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import {
   a2aPeerTrustChangedChannel,
+  peopleChangedChannel,
   authIdentityLinkedChannel,
   type AuthIdentitySummary,
   BRAIN_BOT_LOCALPART,
@@ -41,10 +42,15 @@ import { ensureBotAccount, type MatrixFetch } from "./bot-account";
 import { brainChatStateSchema, keepOpening, openBrainChat } from "./brain-chat";
 import {
   claimRoomMaking,
-  keepEveryoneRoom,
+  EVERYONE_ROOM,
+  keepRoom,
   roomClaimSchema,
-  type TeamMember,
-} from "./everyone-room";
+} from "./kept-room";
+import {
+  groupRoomSchema,
+  keepGroupRooms,
+  type GroupMember,
+} from "./group-rooms";
 import { personRequest } from "./person-request";
 import {
   BotKeys,
@@ -164,7 +170,7 @@ const SEALING_PURPOSE = "matrix-server held keys";
 const DEVICES_ROUND_MS = 2_000;
 
 /** How often the team's room is put in step with the brain's people. */
-const EVERYONE_ROOM_ROUND_MS = 60_000;
+const KEPT_ROOMS_ROUND_MS = 60_000;
 
 export const matrixServerConfigSchema: z.ZodObject<{
   homeserverUrl: z.ZodURL;
@@ -542,6 +548,13 @@ export function createMatrixServerPackage(
               ...(deps.fetch ? { fetch: deps.fetch } : {}),
             }),
         );
+        let tendRooms: (() => Promise<void>) | undefined;
+        runtime.listen(
+          peopleChangedChannel,
+          // Not waited for: an admin's change is made either way.
+          async () => void tendRooms?.(),
+          { mode: "observe" },
+        );
         runtime.listen(
           a2aPeerTrustChangedChannel,
           async ({ payload }) => {
@@ -834,7 +847,7 @@ export function createMatrixServerPackage(
             onStarted: (userId, session): void => {
               void cleanName(userId, session);
               openChat(userId, session);
-              void tendEveryoneRoom();
+              void tendKeptRooms();
             },
           });
           /** What a person has on Matrix: here, and on servers they linked. */
@@ -850,9 +863,10 @@ export function createMatrixServerPackage(
             });
           const teamMember = async (person: {
             userId: string;
+            personId: string;
             status: string;
             role: string;
-          }): Promise<TeamMember> => {
+          }): Promise<GroupMember> => {
             const [state, identities] = await Promise.all([
               peopleState.get(person.userId),
               auth.listUserIdentities(person.userId),
@@ -861,6 +875,7 @@ export function createMatrixServerPackage(
               .filter(({ type, revokedAt }) => type === "matrix" && !revokedAt)
               .flatMap(({ label }) => label ?? []);
             return {
+              personId: person.personId,
               // A public account is an outsider's: what the team says is not theirs.
               active: person.status === "active" && person.role !== "public",
               accounts: [
@@ -884,7 +899,12 @@ export function createMatrixServerPackage(
             namespace: "matrix-server.everyone-room",
             schema: roomClaimSchema,
           });
+          const keptGroupRooms = runtime.classRuntimeState.scoped({
+            namespace: "matrix-server.group-rooms",
+            schema: groupRoomSchema,
+          });
           let everyone: EveryoneRoom | undefined;
+          let groupRooms: ReadonlySet<string> = new Set();
           let team: TeamPerson[] = [];
           const mediaAs = async (
             userId: string,
@@ -903,6 +923,7 @@ export function createMatrixServerPackage(
             }),
             people: (): TeamPerson[] => team,
             everyone: (): EveryoneRoom | undefined => everyone,
+            isGroupRoom: (roomId): boolean => groupRooms.has(roomId),
             actAs: async (userId): Promise<ActingAccount | undefined> => {
               const state = await peopleState.get(userId);
               return state?.keys === "held"
@@ -1011,13 +1032,27 @@ export function createMatrixServerPackage(
           runtime.answer(roomWaitContract, async ({ request }) => ({
             seen: await rooms.wait(request),
           }));
-          const everyoneRounds = new SerialQueue();
-          const tendEveryoneRoom = (): Promise<void> =>
-            everyoneRounds.run(async () => {
+          const mayMake = (alias: string): Promise<boolean> =>
+            claimRoomMaking(
+              {
+                get: () => roomClaims.get(alias),
+                swap: (expected, value) =>
+                  expected
+                    ? roomClaims.compareAndSet(alias, expected, value)
+                    : roomClaims.setIfNotExists(alias, value),
+              },
+              Date.now,
+            );
+          const keptRounds = new SerialQueue();
+          const tendKeptRooms = (): Promise<void> =>
+            keptRounds.run(async () => {
               const failed = (error: unknown): void =>
-                runtime.logger.warn("Could not keep the team's room in step", {
-                  error,
-                });
+                runtime.logger.warn(
+                  "Could not keep a room in step with the team",
+                  {
+                    error,
+                  },
+                );
               try {
                 const bot = await botSession;
                 if (!bot) return;
@@ -1035,28 +1070,29 @@ export function createMatrixServerPackage(
                       ]
                     : [];
                 });
-                everyone = await keepEveryoneRoom({
+                const shared = {
                   request: bot.request.bind(bot),
                   botUserId,
                   serverName: config.serverName,
                   people: members,
-                  mayMake: () =>
-                    claimRoomMaking(
-                      {
-                        get: () => roomClaims.get("claim"),
-                        swap: (expected, value) =>
-                          expected
-                            ? roomClaims.compareAndSet("claim", expected, value)
-                            : roomClaims.setIfNotExists("claim", value),
-                      },
-                      Date.now,
-                    ),
                   failed,
+                };
+                everyone = await keepRoom({
+                  ...shared,
+                  room: EVERYONE_ROOM,
+                  mayMake: () => mayMake(EVERYONE_ROOM.alias),
+                });
+                groupRooms = await keepGroupRooms({
+                  ...shared,
+                  groups: await auth.peopleGroups.list(),
+                  kept: keptGroupRooms,
+                  mayMake,
                 });
               } catch (error) {
                 failed(error);
               }
             });
+          tendRooms = tendKeptRooms;
           people = devices;
           runtime.operationalHealth("matrix-devices", () => devices.health());
           const round = async (): Promise<void> => {
@@ -1070,10 +1106,7 @@ export function createMatrixServerPackage(
           };
           void round();
           setInterval(() => void round(), DEVICES_ROUND_MS).unref();
-          setInterval(
-            () => void tendEveryoneRoom(),
-            EVERYONE_ROOM_ROUND_MS,
-          ).unref();
+          setInterval(() => void tendKeptRooms(), KEPT_ROOMS_ROUND_MS).unref();
         });
 
         return {

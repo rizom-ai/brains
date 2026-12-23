@@ -55,7 +55,7 @@ export function SquareFace({ name }: { name: string }): ReactElement {
 /** The other person, the brain, or the room itself. */
 export function RoomFace({ room }: { room: Room }): ReactElement {
   const { kind, id, name, people } = room;
-  if (kind === "team" || kind === "room") return <SquareFace name={name} />;
+  if (kind !== "person" && kind !== "brain") return <SquareFace name={name} />;
   const is = kind === "brain" ? ("brain" as const) : undefined;
   const other = people.find((person) => person.is === is);
   return <Face person={other ?? { id, name, is }} />;

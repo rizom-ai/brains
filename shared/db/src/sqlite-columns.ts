@@ -138,6 +138,7 @@ export type SqliteBooleanColumn<
   TTableName extends string,
   TName extends string,
   TNotNull extends boolean,
+  THasDefault extends boolean = false,
 > = SQLiteColumn<
   {
     name: TName;
@@ -147,7 +148,7 @@ export type SqliteBooleanColumn<
     data: boolean;
     driverParam: number;
     notNull: TNotNull;
-    hasDefault: false;
+    hasDefault: THasDefault;
     isPrimaryKey: false;
     isAutoincrement: false;
     hasRuntimeDefault: false;

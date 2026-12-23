@@ -1,0 +1,1 @@
+ALTER TABLE `auth_people_groups` ADD `has_room` integer DEFAULT 0 NOT NULL;

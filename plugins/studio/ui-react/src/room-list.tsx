@@ -7,7 +7,7 @@ import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 
 const GROUPS: { label: string; kinds: Room["kind"][] }[] = [
-  { label: "Rooms", kinds: ["team", "room"] },
+  { label: "Rooms", kinds: ["team", "group", "room"] },
   { label: "People", kinds: ["person"] },
   // Heads the chats by topic too, which follow the list.
   { label: "With the brain", kinds: ["brain"] },

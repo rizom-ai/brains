@@ -83,6 +83,12 @@ export function RoomPeople(props: {
           text="It follows the People page, so nobody is added or removed by hand."
         />
       )}
+      {room.kind === "group" && (
+        <Part
+          title="Who gets in"
+          text={`Whoever is in the group ${room.name} is in this room. An admin keeps the group under Administration.`}
+        />
+      )}
       {state === "failed" && (
         <p role="alert" className={chatClass("", chatLayout.error)}>
           This did not work. Try it again.

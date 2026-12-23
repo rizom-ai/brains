@@ -34,6 +34,7 @@ async function groupsOf(db: Reader, groupId?: string): Promise<PeopleGroup[]> {
     .select({
       id: authPeopleGroups.id,
       name: authPeopleGroups.name,
+      hasRoom: authPeopleGroups.hasRoom,
       personId: authPeopleGroupMembers.personId,
     })
     .from(authPeopleGroups)
@@ -48,8 +49,13 @@ async function groupsOf(db: Reader, groupId?: string): Promise<PeopleGroup[]> {
       authPeopleGroupMembers.personId,
     );
   const groups = new Map<string, PeopleGroup>();
-  for (const { id, name, personId } of rows) {
-    const group = groups.get(id) ?? { id, name, memberPersonIds: [] };
+  for (const { id, name, hasRoom, personId } of rows) {
+    const group = groups.get(id) ?? {
+      id,
+      name,
+      memberPersonIds: [],
+      hasRoom,
+    };
     if (personId) group.memberPersonIds.push(personId);
     groups.set(id, group);
   }
@@ -107,7 +113,12 @@ export class PeopleGroupStore {
           targetId: id,
           metadata: { name: operation.name },
         });
-        return { id, name: operation.name, memberPersonIds: [] };
+        return {
+          id,
+          name: operation.name,
+          memberPersonIds: [],
+          hasRoom: false,
+        };
       }
 
       const { groupId } = operation;
@@ -126,6 +137,25 @@ export class PeopleGroupStore {
           metadata: { name: group.name },
         });
         return group;
+      }
+
+      if (operation.action === "set-room") {
+        const { hasRoom } = operation;
+        if (group.hasRoom === hasRoom) return group;
+        await tx
+          .update(authPeopleGroups)
+          .set({ hasRoom })
+          .where(eq(authPeopleGroups.id, groupId));
+        await audit.append({
+          actorUserId,
+          action: hasRoom
+            ? "auth.people_group.room_given"
+            : "auth.people_group.room_released",
+          targetType: "people_group",
+          targetId: groupId,
+          metadata: { name: group.name },
+        });
+        return { ...group, hasRoom };
       }
 
       const { personId } = operation;

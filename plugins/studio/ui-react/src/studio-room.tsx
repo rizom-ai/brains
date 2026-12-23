@@ -497,6 +497,7 @@ function RoomComposer(props: {
     person: `Message ${firstName(name)}`,
     room: `Message ${name}`,
     team: `Message ${name}`,
+    group: `Message ${name}`,
   }[kind];
   const [text, setText] = useState(() => drafts.get(id) ?? "");
   const form = useRef<HTMLFormElement>(null);

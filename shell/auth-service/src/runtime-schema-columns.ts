@@ -44,7 +44,8 @@ export type AuthBooleanColumn<
   TTableName extends string,
   TName extends string,
   TNotNull extends boolean,
-> = SqliteBooleanColumn<TTableName, TName, TNotNull>;
+  THasDefault extends boolean = false,
+> = SqliteBooleanColumn<TTableName, TName, TNotNull, THasDefault>;
 
 export type AuthTable<
   TName extends string,

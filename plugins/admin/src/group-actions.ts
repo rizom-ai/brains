@@ -52,6 +52,26 @@ export const deletePeopleGroup: GroupAction<
   input: groupInputSchema,
   output: statusResultSchema,
 });
+export const openGroupRoom: GroupAction<"open-group-room", GroupInputSchema> =
+  defineAction({
+    name: "open-group-room",
+    description: `Give a group a room to talk in, in Studio's Chat and Element. Its members with a Trusted or Admin account are in it, and joining or leaving the group does the same in the room. Works on a brain with a Matrix homeserver. ${GROUP} The admin is asked to confirm.`,
+    permission: "admin",
+    confirmation: { kind: "prepared" },
+    input: groupInputSchema,
+    output: statusResultSchema,
+  });
+export const releaseGroupRoom: GroupAction<
+  "release-group-room",
+  GroupInputSchema
+> = defineAction({
+  name: "release-group-room",
+  description: `Let a group's room go: the people in it keep it as a room of their own, and it no longer follows the group. ${GROUP} The admin is asked to confirm.`,
+  permission: "admin",
+  confirmation: { kind: "prepared" },
+  input: groupInputSchema,
+  output: statusResultSchema,
+});
 export const addGroupMember: GroupAction<
   "add-group-member",
   GroupMemberSchema

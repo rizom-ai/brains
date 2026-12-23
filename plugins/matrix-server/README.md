@@ -36,13 +36,21 @@ What is not covered: a copy of a store taken after the last mark and put back wi
 
 ## The team's room
 
-`src/everyone-room.ts` keeps a room called _Everyone_, with the brain and every active Trusted and Admin person. It needs `BRAIN_ENCRYPTION_KEY`, as people's devices do.
+`src/kept-room.ts` keeps a room called _Everyone_, with the brain and every active Trusted and Admin person. It needs `BRAIN_ENCRYPTION_KEY`, as people's devices do.
 
 - **The room.** Encrypted, by invitation, and readable from the moment someone is invited. The brain makes it when there is none. It finds it by its address, `#everyone:<server>`, and uses it only when its own bot made it. During a deploy two brains run; the one that claims the making first makes it.
 - **Who is in it.** Every minute, and when a person's device first runs, the members are put in step with the People page. Someone with a Public account is not in it: they see only what is shared with them. The brain's device joins for the person; linked accounts on other servers are invited. Someone suspended, removed or made Public is taken out on every account, and comes back with their access.
 - **Only the brain brings people in.** A stranger would lower what the brain may say there, so members cannot invite, remove or ban.
 - **In Studio.** `src/team-rooms.ts` answers the rooms contract (`shared/contracts/src/rooms.ts`) through each person's own device. How far they read is their `m.fully_read` mark; the read receipt it sends is private. Files are encrypted and opened in the brain (`@brains/utils/matrix-media`), which keeps none; Studio shows PNG, JPEG, GIF and WebP in place and hands anything else over as a download, so nothing somebody sends runs on Studio's address.
 - **Leaving.** Someone who leaves, or turns the invitation down, is not brought back.
+
+## A group's room
+
+`src/group-rooms.ts` keeps a room for each people group that has one, the way the team's room is kept, at `#group-<group id>:<server>`.
+
+- **Who is in it.** The group's members with an active Trusted or Admin account. Someone with a Public account stays out, though the group's shared records reach them.
+- **How fast.** At once when an admin changes the group or somebody's access (`auth:people-changed`), and every minute, as with the team's room. Its name follows the group's.
+- **Letting it go.** When an admin lets the room go, or deletes the group, the people in it stay and may bring others in. Giving the group a room again takes the same one back.
 
 ## More rooms and direct messages
 
