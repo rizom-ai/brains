@@ -141,6 +141,9 @@ const LazyConnections = lazy(() => import("./studio-connections"));
 const LazyModels = lazy(() => import("./studio-models"));
 const LazyAppearance = lazy(() => import("./studio-appearance"));
 const LazyCapabilities = lazy(() => import("./studio-capabilities"));
+const LazyProjects = lazy(() =>
+  loadStudioWorkspace(() => import("./project-home")),
+);
 const LazyStudioChatWorkspace = lazy(() =>
   loadStudioWorkspace(
     async () => {
@@ -713,12 +716,14 @@ export function App(): ReactElement {
   const appearance =
     activeWorkspace?.rendererName === STUDIO_APPEARANCE_RENDERER;
   const shared = activeWorkspace?.rendererName === STUDIO_SHARED_RENDERER;
+  const projects = activeWorkspace?.rendererName === "StudioProjects";
   const publishedType =
     activeWorkspace?.rendererName === STUDIO_PUBLISHED_RENDERER
       ? activeWorkspace.entityTypes[0]
       : undefined;
   if (
     (activeAccount ||
+      projects ||
       shared ||
       publishedType ||
       connections ||
@@ -752,7 +757,13 @@ export function App(): ReactElement {
               </StudioStatus>
             }
           >
-            {publishedType ? (
+            {projects && navigationQuery.data ? (
+              <LazyProjects
+                navigation={navigationQuery.data}
+                search={routeSearch}
+                navigate={(href) => router.history.push(href)}
+              />
+            ) : publishedType ? (
               <LazyPublishedShelf
                 key={publishedType}
                 entityType={publishedType}

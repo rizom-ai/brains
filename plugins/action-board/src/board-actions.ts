@@ -505,7 +505,23 @@ export const projectAction: WorkspaceActionDefinition<
   output: moveResultSchema,
 });
 
+const takeInput: z.ZodObject<{ id: z.ZodString; project: z.ZodString }> =
+  z.object({ id: z.string().min(1), project: projectValue.min(1) });
+export const takeAction: WorkspaceActionDefinition<
+  "take",
+  typeof takeInput,
+  typeof moveResultSchema
+> = defineWorkspaceAction({
+  name: "take",
+  permission: "trusted",
+  label: "Take",
+  agent: false,
+  input: takeInput,
+  output: moveResultSchema,
+});
+
 export type BoardAction =
+  | typeof takeAction
   | typeof projectAction
   | StepAction
   | typeof dropAction

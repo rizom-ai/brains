@@ -10,5 +10,5 @@ bundles: [add-on]
 docs: [guides/team]
 maturity: Shipped
 note: the team setup it is part of is still a pilot
-checkedAt: 0.2.0-alpha.1178 # Board reads and writes the configured grouping, with explicit review for agent membership changes.
+checkedAt: 0.2.0-alpha.1181 # Open project cards can be taken from Home without replacing another assignee. Board reads and writes the configured grouping, with explicit review for agent membership changes.
 ---

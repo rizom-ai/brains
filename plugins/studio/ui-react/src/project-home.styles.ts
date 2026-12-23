@@ -1,0 +1,180 @@
+import * as stylex from "@stylexjs/stylex";
+
+const narrow = "@media (max-width: 900px)";
+const phone = "@media (max-width: 640px)";
+export const home: Record<
+  | "page"
+  | "heading"
+  | "headline"
+  | "eyebrow"
+  | "small"
+  | "intro"
+  | "section"
+  | "row"
+  | "columns"
+  | "rowTitle"
+  | "link"
+  | "stack"
+  | "line"
+  | "person"
+  | "avatar"
+  | "spread"
+  | "split"
+  | "task"
+  | "next"
+  | "step"
+  | "bar"
+  | "taskTitle"
+  | "divider"
+  | "sidebar"
+  | "empty"
+  | "form"
+  | "subheading"
+  | "wrap",
+  stylex.StyleXStyles
+> = stylex.create({
+  page: {
+    boxSizing: "border-box",
+    maxWidth: 1260,
+    marginInline: "auto",
+    paddingBlock: 38,
+    paddingInline: 44,
+    fontFamily: "var(--console-ui)",
+    color: "var(--console-text)",
+    fontSize: 15,
+    lineHeight: 1.45,
+    overflowWrap: "anywhere",
+    [narrow]: { paddingInline: 24 },
+    [phone]: { paddingInline: 17, paddingTop: 22, paddingBottom: 80 },
+  },
+  heading: {
+    fontFamily: "var(--console-display)",
+    fontWeight: 600,
+    letterSpacing: "-0.05em",
+    fontSize: 40,
+    lineHeight: 1.08,
+    margin: 0,
+    [phone]: { fontSize: 30 },
+  },
+  headline: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 6,
+  },
+  eyebrow: {
+    fontFamily: "var(--console-mono)",
+    fontSize: 12,
+    fontWeight: 600,
+    letterSpacing: "0.07em",
+    textTransform: "uppercase",
+    color: "var(--console-text-muted)",
+    margin: 0,
+  },
+  small: { fontSize: 13, color: "var(--console-text-muted)", margin: 0 },
+  intro: {
+    color: "var(--console-text-muted)",
+    marginTop: 8,
+    marginBottom: 16,
+    maxWidth: 720,
+  },
+  section: { marginTop: 36 },
+  row: {
+    display: "grid",
+    gridTemplateColumns:
+      "minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.25fr) minmax(0,1.65fr) minmax(0,1fr)",
+    alignItems: "center",
+    gap: 22,
+    borderBottomColor: "var(--console-rule)",
+    borderBottomStyle: "solid",
+    borderBottomWidth: 1,
+    paddingBlock: 22,
+    [narrow]: { gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 14 },
+    [phone]: { gridTemplateColumns: "minmax(0,1fr)", gap: 10 },
+  },
+  columns: { paddingBlock: 10, [narrow]: { display: "none" } },
+  rowTitle: {
+    fontSize: 19,
+    fontWeight: 600,
+    letterSpacing: "-0.025em",
+    lineHeight: 1.2,
+    marginBottom: 5,
+  },
+  link: {
+    color: { default: "inherit", ":hover": "var(--console-accent-text)" },
+    textDecoration: { default: "none", ":hover": "underline" },
+    textUnderlineOffset: 3,
+  },
+  stack: { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 7 },
+  line: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" },
+  person: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 7,
+    fontSize: 14,
+  },
+  avatar: {
+    display: "inline-grid",
+    placeItems: "center",
+    borderRadius: "50%",
+    backgroundColor: "var(--console-accent-soft)",
+    color: "var(--console-accent-text)",
+    width: 29,
+    height: 29,
+    fontWeight: 600,
+    flexShrink: 0,
+  },
+  spread: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 14,
+  },
+  split: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1.85fr) minmax(0, 1fr)",
+    gap: 48,
+    marginTop: 28,
+    [narrow]: { gap: 28 },
+    [phone]: { gridTemplateColumns: "minmax(0,1fr)" },
+  },
+  task: {
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: "var(--console-rule)",
+    paddingBlock: 15,
+  },
+  next: {
+    borderRadius: 12,
+    backgroundColor: "var(--console-card-soft)",
+    padding: 20,
+  },
+  step: {
+    fontWeight: 600,
+    fontSize: 21,
+    lineHeight: 1.2,
+    letterSpacing: "-0.02em",
+    marginTop: 5,
+  },
+  bar: {
+    display: "block",
+    width: "100%",
+    height: 9,
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  taskTitle: { fontSize: 16, fontWeight: 500 },
+  divider: {
+    borderTopColor: "var(--console-rule)",
+    borderTopStyle: "solid",
+    borderTopWidth: 1,
+    marginTop: 14,
+  },
+  sidebar: { display: "flex", flexDirection: "column", gap: 26 },
+  empty: { fontSize: 16, color: "var(--console-text-muted)", paddingBlock: 20 },
+  form: { maxWidth: 560, marginTop: 24 },
+  subheading: { margin: 0, fontWeight: 500, fontSize: 14 },
+  wrap: { minWidth: 0 },
+});

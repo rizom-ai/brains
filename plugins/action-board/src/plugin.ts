@@ -85,6 +85,7 @@ export const actionBoardPackage: ServicePackageDefinition<
       const deps = {
         visibility: config.cardVisibility,
         projectGrouping: config.projectGrouping,
+        projectPages: runtime.hasPlugin("web-chat"),
         members,
       };
       const handlers = createBoardHandlers(board, deps);

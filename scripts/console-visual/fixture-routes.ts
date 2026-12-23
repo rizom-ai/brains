@@ -22,6 +22,7 @@ import { studioAppRoutes } from "../../plugins/studio/src/installable";
 import type { createAdministrationFixture } from "../fixtures/studio-administration";
 import type { createDeliveryViewFixtures } from "../fixtures/studio-delivery-views";
 import type { createTrafficViewFixture } from "../fixtures/studio-traffic-view";
+import { projectFixture } from "../fixtures/studio-projects";
 import type { createBoardFixture } from "../fixtures/studio-board";
 import type { createMemoryFixture } from "../fixtures/studio-memory";
 import type { createSyncViewFixture } from "../fixtures/studio-sync-view";
@@ -58,6 +59,7 @@ export interface FixtureServerState {
    * shows a brain without it, so the page's arrival moved no other baseline.
    */
   remembering: boolean;
+  showProjects?: boolean;
   /** The last save of a System entity, to verify its exact payload. */
   lastSystemSave:
     { frontmatter?: Record<string, unknown>; body?: string } | undefined;
@@ -476,11 +478,47 @@ export function createFixtureRoutes(
     return json({
       types: typeList,
       mediaCounts: { documents: 0, images: 3 },
-      workspaces: studioWorkspaces({
-        overview,
-        administration,
-        remembering: state.remembering,
-      }),
+      ...(state.showProjects
+        ? {
+            projectGrouping: "projects",
+            groupings: [
+              {
+                key: "projects",
+                field: "projects",
+                label: "Projects",
+                types: [
+                  "action-item",
+                  "note",
+                  "decision",
+                  "insight",
+                  "opportunity",
+                ],
+              },
+            ],
+          }
+        : {}),
+      workspaces: [
+        ...studioWorkspaces({
+          overview,
+          administration,
+          remembering: state.remembering,
+        }),
+        ...(state.showProjects
+          ? [
+              {
+                id: "studio:projects",
+                pluginId: "studio",
+                label: "Projects",
+                priority: 14,
+                rendererName: "StudioProjects",
+                permission: "trusted",
+                section: "home",
+                entityTypes: [],
+                urlQuery: true,
+              },
+            ]
+          : []),
+      ],
     });
   };
 
@@ -812,6 +850,8 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
     studioAsset,
     studioImage,
     studioTypes,
+    (_request, url): Response | undefined =>
+      state.showProjects ? projectFixture(url) : undefined,
     refine,
     studioWorkspace,
     account,
