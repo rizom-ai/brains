@@ -185,6 +185,33 @@ describe("system_create conversation-message sources", () => {
     expect(named).toMatchObject({ success: false });
   });
 
+  it("saves no answer from when the conversation was a group's", async () => {
+    const tool = createEntityCreateTool(
+      servicesWithMessages([
+        message("board", "assistant", "What only the board may know.", {
+          userPermissionLevel: "trusted",
+          groupId: "grp_board",
+        }),
+      ]),
+    );
+    const save = {
+      entityType: "note",
+      title: "Saved answer",
+      source: { kind: "prior-response" },
+    };
+    const team: ToolContext = {
+      ...toolContext,
+      userPermissionLevel: "trusted",
+      actorPermissionLevel: "admin",
+    };
+    expect(await tool.handler(save, team)).toMatchObject({ success: false });
+    const asBoard = await tool.handler(save, {
+      ...team,
+      readerGroupId: "grp_board",
+    });
+    expect(expectConfirmation(asBoard).preview).toContain("only the board");
+  });
+
   it("saves an earlier answer named by its opening words", async () => {
     const services = servicesWithMessages([
       message("assistant-1", "assistant", "The ferry leaves\nat 19:15."),

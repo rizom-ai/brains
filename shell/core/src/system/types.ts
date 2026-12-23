@@ -11,6 +11,7 @@ import type { Logger } from "@brains/utils/logger";
 import type {
   IAttachmentsNamespace,
   IRuntimeUploadsNamespace,
+  ReceivedRecord,
   RuntimeAppInfo,
 } from "@brains/plugins";
 import type {
@@ -34,6 +35,9 @@ export interface SystemServices {
   runtimeUploads: IRuntimeUploadsNamespace;
   attachments: IAttachmentsNamespace;
   logger: Logger;
+
+  /** What is shared with a people group, as its members read it. */
+  groupRecords: (groupId: string) => Promise<ReceivedRecord[]>;
 
   /** AI query — direct service call */
   query: (

@@ -66,6 +66,14 @@ Others read this conversation. The caller's permission level says what they may 
 - Do not add the sentence to an answer that is complete.`;
 }
 
+/** What a group's own room adds, and what may not leave it unnoticed. */
+function groupInstructions(place: SharedPlace | undefined): string | undefined {
+  if (!place?.groupId) return undefined;
+  return `## A Group's Conversation
+Everyone here is in one people group. Lookups here also return what is shared with that group; use it like anything else.
+- What you save is not limited to this group: its visibility decides who reads it. Before saving something drawn from here, say who will be able to read it.`;
+}
+
 /**
  * What the model answers about things it cannot see: it guesses otherwise,
  * and a guessed "No" says as much as a true one.
@@ -122,7 +130,7 @@ export function buildInstructions(
 ## Current User
 ${permissionContext}
 ${anchorContext}
-${[today, placeContext, unseenContext].filter(Boolean).join("\n\n")}`;
+${[today, placeContext, groupInstructions(sharedPlace), unseenContext].filter(Boolean).join("\n\n")}`;
 
   let profileSection = "";
   if (profile) {

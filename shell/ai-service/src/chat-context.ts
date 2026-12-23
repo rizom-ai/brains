@@ -74,12 +74,15 @@ export type ChatAttachment = z.output<typeof ChatAttachmentSchema>;
 export const ChatAudienceSchema: z.ZodObject<{
   permissionLevel: z.ZodEnum<{ public: "public"; trusted: "trusted" }>;
   directMessages: z.ZodBoolean;
+  groupId: z.ZodOptional<z.ZodString>;
 }> = z.object({
   /** The lowest level among them; anyone the brain does not know is public.
    * Never admin: restricted content is not shown in a shared place. */
   permissionLevel: z.enum(["public", "trusted"]),
   /** Whether the place has direct messages to offer beside it. */
   directMessages: z.boolean(),
+  /** The people group they all are in, whose shared records they may read. */
+  groupId: z.string().min(1).optional(),
 });
 
 export type ChatAudience = z.output<typeof ChatAudienceSchema>;

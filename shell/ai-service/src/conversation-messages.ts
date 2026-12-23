@@ -126,10 +126,12 @@ const PERMISSION_RANK: Record<UserPermissionLevel, number> = {
 /**
  * Keep model history within the current caller's permission scope.
  * Legacy messages have no provenance, so only admins may receive them.
+ * What was said while a group read along stays with that group.
  */
 export function filterConversationHistoryForPermission(
   messages: Message[],
   currentLevel: UserPermissionLevel,
+  currentGroupId?: string,
 ): Message[] {
   if (currentLevel === "admin") return messages;
 
@@ -143,6 +145,8 @@ export function filterConversationHistoryForPermission(
     ) {
       return false;
     }
+    const groupId = metadata?.["groupId"];
+    if (groupId !== undefined && groupId !== currentGroupId) return false;
     return PERMISSION_RANK[storedLevel] <= PERMISSION_RANK[currentLevel];
   });
 }

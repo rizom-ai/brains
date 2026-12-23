@@ -769,6 +769,7 @@ export {
   ROOM_IMAGE_TYPES,
   ROOM_MESSAGE_MAX_LENGTH,
   roomFileContract,
+  roomGroupContract,
   roomFileSendContract,
   roomPageSchema,
   roomReadContract,

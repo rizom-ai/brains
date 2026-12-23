@@ -1,6 +1,7 @@
 import {
   matrixBotCredentialsContract,
   matrixEncryptContract,
+  roomGroupContract,
   spaceNoticeContract,
   type AgentResponse,
   type MatrixBotCredentials,
@@ -327,6 +328,13 @@ export function createChatInterface(
         spaces: (): readonly string[] => runtime.spaces,
         permissions: runtime.permissions,
         identityAccess,
+        groupOf: async (roomId, present): Promise<string | undefined> => {
+          const answer = await runtime.request(roomGroupContract, {
+            roomId,
+            present,
+          });
+          return answer.status === "answered" ? answer.data.groupId : undefined;
+        },
         logger,
       });
       const placeOf = (thread: PlacedThread): Promise<Place> =>

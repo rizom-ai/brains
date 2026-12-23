@@ -131,6 +131,10 @@ export interface EntityReadGrantAccess {
   forPerson(
     personId: string,
   ): Promise<(EntitySharingTarget & { grantId: string })[]>;
+  /** What is shared with a group itself, for a place where it reads together. */
+  forGroup(
+    groupId: string,
+  ): Promise<(EntitySharingTarget & { grantId: string })[]>;
   readers(
     actorUserId: string,
     target: EntitySharingTarget,

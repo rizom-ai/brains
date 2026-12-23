@@ -483,6 +483,7 @@ export class TurnProcessor {
     const historyMessages = filterConversationHistoryForPermission(
       storedHistoryMessages,
       userPermissionLevel,
+      turn.input.sharedPlace?.groupId,
     ).map((entry) => (turn.guest ? { ...entry, metadata: null } : entry));
 
     const uploadContinuity = resolveConversationUploadContinuity({

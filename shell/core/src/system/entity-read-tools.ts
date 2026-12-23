@@ -10,6 +10,11 @@ import type { SystemServices } from "./types";
 import { getInputSchema, listInputSchema, searchInputSchema } from "./schemas";
 import { notFoundHere, sanitizeEntity } from "./tool-helpers";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
+import {
+  groupHit,
+  groupRecordsHere,
+  searchGroupRecords,
+} from "./group-records";
 import { assertGuestReader } from "./guest-read-context";
 import {
   matchingPassages,
@@ -151,16 +156,26 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           return {
             success: true,
             data: {
-              results: await Promise.all(
-                entries.map((entity) =>
-                  searchHit(
-                    { entity },
-                    input.query,
-                    services,
-                    services.searchBudget.excerptChars,
+              results: [
+                ...(await Promise.all(
+                  entries.map((entity) =>
+                    searchHit(
+                      { entity },
+                      input.query,
+                      services,
+                      services.searchBudget.excerptChars,
+                    ),
                   ),
+                )),
+                ...(await groupRecordsHere(services, context, entityType)).map(
+                  (entity) =>
+                    groupHit(
+                      { entity },
+                      input.query,
+                      services.searchBudget.excerptChars,
+                    ),
                 ),
-              ),
+              ],
               notSearchable: {
                 entityType,
                 hint: `${entityType} is not in the search index, so the results are its entries, unranked.`,
@@ -172,10 +187,11 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         // Ranked by score before the limit applies, so filtering the top
         // candidates by minScore equals a thresholded search, and the
         // candidates below it cost no second query.
-        const candidates = await entityService.search({
+        const limit = searchLimit(input.limit, services.searchBudget);
+        const found = await entityService.search({
           query: input.query,
           options: {
-            limit: searchLimit(input.limit, services.searchBudget),
+            limit,
             ...(input.scope.kind === "type" && {
               types: [input.scope.entityType],
             }),
@@ -186,6 +202,15 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
             ...publishedOnlyFor(visibilityScope),
           },
         });
+        const ofGroup = await searchGroupRecords(
+          services,
+          context,
+          input.query,
+          input.scope.kind === "type" ? input.scope.entityType : undefined,
+        );
+        const candidates = [...found, ...ofGroup]
+          .sort((a, b) => b.score - a.score)
+          .slice(0, limit);
         const results = candidates.filter(
           (candidate) => candidate.score >= minScore,
         );
@@ -197,13 +222,19 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           success: true,
           data: {
             results: await Promise.all(
-              results.map((r) =>
-                searchHit(
-                  r,
-                  input.query,
-                  services,
-                  services.searchBudget.excerptChars,
-                ),
+              results.map(async (r) =>
+                "sharedWith" in r.entity
+                  ? groupHit(
+                      { entity: r.entity, score: r.score },
+                      input.query,
+                      services.searchBudget.excerptChars,
+                    )
+                  : searchHit(
+                      { ...r, entity: r.entity },
+                      input.query,
+                      services,
+                      services.searchBudget.excerptChars,
+                    ),
               ),
             ),
             ...(belowThreshold && { belowThreshold }),
@@ -246,7 +277,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
       "get",
       "Retrieve a specific entity by type and identifier (ID, slug, or title). When the user asks to read, show or verify an entity, call system_get in that turn instead of answering from earlier results in this conversation: stored content can change outside this conversation. If retrieval fails, report the entity as not found rather than describing related generation work as pending.",
       getInputSchema,
-      async (input, context) => {
+      async (input, context): Promise<ToolResult> => {
         assertGuestReader(context);
         if (!entityService.getEntityTypes().includes(input.entityType)) {
           return {
@@ -273,6 +304,26 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           },
         );
         if (!result.ok) {
+          const asked = input.id.toLowerCase();
+          const shared = (
+            await groupRecordsHere(services, context, input.entityType)
+          ).find(({ id, metadata: { title } }) =>
+            [id, title].some(
+              (name) =>
+                typeof name === "string" && name.toLowerCase() === asked,
+            ),
+          );
+          if (shared) {
+            const limit =
+              services.searchBudget.excerptChars * FILE_TEXT_EXCERPTS;
+            return {
+              success: true,
+              data: {
+                entity: { ...shared, content: shared.content.slice(0, limit) },
+                ...(shared.content.length > limit && { excerpted: true }),
+              },
+            };
+          }
           return { success: false, error: notFoundHere(result.error, context) };
         }
         const entity = sanitizeEntity(result.entity, services.entityRegistry);
@@ -364,7 +415,12 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
             ...(defaultSort ? { sortFields: defaultSort } : {}),
           },
         });
-        const items = entities.map(
+        // Their status is not among what a reader sees, so none is claimed.
+        const ofGroup =
+          input.status && input.status !== "any"
+            ? []
+            : await groupRecordsHere(services, context, input.entityType);
+        const items = [...entities, ...ofGroup].map(
           ({ content: _, contentHash: __, ...rest }) => rest,
         );
         return {

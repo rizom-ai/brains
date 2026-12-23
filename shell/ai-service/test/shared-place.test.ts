@@ -184,6 +184,32 @@ describe("a turn in a shared place", () => {
     expect(replayed).not.toContain("budget");
   });
 
+  it("reads with the group whose place it is, and remembers that it did", async () => {
+    const groups: unknown[] = [];
+    mcp.registerTool(
+      "system",
+      tool("system_look", {
+        handler: async (_input, context) => {
+          groups.push(context.readerGroupId);
+          return { success: true, data: {} };
+        },
+        visibility: "public",
+        sideEffects: "none",
+      }),
+    );
+    const groupRoom = { ...teamChannel, groupId: "grp_board" };
+    await service.chat("Plans?", "general", speaker("admin", groupRoom));
+    expect(lastOptions().sharedPlace?.groupId).toBe("grp_board");
+    expect(saved.map(({ metadata }) => metadata?.["groupId"])).toEqual([
+      "grp_board",
+      "grp_board",
+    ]);
+    saved = [];
+    await service.chat("Plans?", "general", speaker("admin", teamChannel));
+    expect(lastOptions().sharedPlace).not.toHaveProperty("groupId");
+    expect(saved[0]?.metadata).not.toHaveProperty("groupId");
+  });
+
   it("offers reads at the place's level and the asker's own actions", async () => {
     const handler: Tool["handler"] = async () => ({ success: true, data: {} });
     mcp.registerTool(

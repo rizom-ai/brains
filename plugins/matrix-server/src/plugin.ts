@@ -18,6 +18,7 @@ import {
   ROOM_FILE_MAX_BYTES,
   roomAddContract,
   roomFileContract,
+  roomGroupContract,
   roomFileSendContract,
   roomLeaveContract,
   roomOpenContract,
@@ -48,6 +49,7 @@ import {
 } from "./kept-room";
 import {
   groupRoomSchema,
+  allInGroup,
   keepGroupRooms,
   type GroupMember,
 } from "./group-rooms";
@@ -904,7 +906,7 @@ export function createMatrixServerPackage(
             schema: groupRoomSchema,
           });
           let everyone: EveryoneRoom | undefined;
-          let groupRooms: ReadonlySet<string> = new Set();
+          let groupRooms: ReadonlyMap<string, string> = new Map();
           let team: TeamPerson[] = [];
           const mediaAs = async (
             userId: string,
@@ -1012,6 +1014,20 @@ export function createMatrixServerPackage(
           runtime.answer(roomsListContract, ({ request }) =>
             rooms.list(request.userId),
           );
+          runtime.answer(roomGroupContract, async ({ request }) => {
+            const groupId = groupRooms.get(request.roomId);
+            if (!groupId) return {};
+            // Read anew: the room may be a moment behind the group.
+            const [groups, users] = await Promise.all([
+              auth.peopleGroups.list(),
+              auth.listUsers(),
+            ]);
+            const group = groups.find(({ id }) => id === groupId);
+            const members = await Promise.all(users.map(teamMember));
+            return group?.hasRoom && allInGroup(group, members, request.present)
+              ? { groupId }
+              : {};
+          });
           runtime.answer(roomOpenContract, async ({ request }) => ({
             roomId: await rooms.open(request),
           }));
