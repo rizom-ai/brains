@@ -223,13 +223,13 @@ export class PlaybookOperations {
       });
       const run = data.activeRun;
       const id = run?.playbookId ?? data.playbook?.id;
-      if (id && this.reviews.types.has(id)) {
+      const review = id && this.reviews.definitions.get(id);
+      if (review) {
         if (run?.status === "completed") {
           data.guidance =
             "If asked only whether the review is complete, say yes and name the review. Stop there. If also asked about the underlying work, check its live records separately. Give technical details only on explicit request.";
         } else if (run?.status === "active") {
-          data.guidance =
-            "The review is still open. If asked about progress, say what remains to be decided or clarified in plain language. Leave out internal checks and state names unless explicitly requested.";
+          data.guidance = `Suggested progress reply: “${review.progressExample}” If this fits, use it on its own in the person's language. Otherwise name only the concrete next action still needed and why. Do not recite the completion criteria or continue the review unless asked.`;
         } else if (!run && conversationId && !input.runId && !input.lifecycle) {
           data.guidance =
             "There is no record of this review in this conversation. If asked about progress, say just that. The definition and its starting point do not mean a review is underway.";
@@ -265,7 +265,7 @@ export class PlaybookOperations {
         : await this.store.findActiveByPlaybook(input.playbookId);
       const completed =
         conversationId &&
-        this.reviews.types.has(input.playbookId) &&
+        this.reviews.definitions.has(input.playbookId) &&
         prior?.status === "completed"
           ? prior
           : undefined;
@@ -775,7 +775,7 @@ export class PlaybookOperations {
       const last = latestRun(runs);
       if (
         last?.status !== "completed" ||
-        !this.reviews.types.has(last.playbookId)
+        !this.reviews.definitions.has(last.playbookId)
       )
         return undefined;
       // Only the kind of review, never the old answer or its evidence. This
@@ -824,6 +824,8 @@ export class PlaybookOperations {
       body: playbook.body,
       state,
       playbookTitle: playbook.entity.metadata.title,
+      reviewProgressExample: this.reviews.definitions.get(run.playbookId)
+        ?.progressExample,
     });
   }
 }

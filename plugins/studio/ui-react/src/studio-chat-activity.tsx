@@ -14,7 +14,27 @@ const statusLabels = {
   failed: "Failed",
 };
 
+// Streams include a generated label; saved turns only have the tool name.
+// Describe the activity, not an outcome (a progress check can find work still open).
+const activities = new Map([
+  ["playbook_manage", { name: "Progress check", running: "Checking progress" }],
+  ["unified-inbox_list", { name: "Inbox items", running: "Reading the Inbox" }],
+  [
+    "action-board_list",
+    { name: "Board cards", running: "Checking Board cards" },
+  ],
+  [
+    "opportunity-agenda_list",
+    { name: "Opportunities", running: "Checking opportunities" },
+  ],
+  ["system_get", { name: "Entry lookup", running: "Reading an entry" }],
+]);
+
 function activityName(event: ChatActivityEvent): string {
+  if (event.type === "data-status") {
+    const activity = activities.get(event.data.toolName);
+    if (activity) return activity.name;
+  }
   const { label } = event.data;
   if (typeof label === "string" && label.trim()) return label.trim();
   return event.type === "data-status"
@@ -53,6 +73,10 @@ export function ChatRunStatus({
     return (): void => window.clearInterval(timer);
   }, []);
   const last = events.at(-1);
+  const running =
+    last?.type === "data-status"
+      ? activities.get(last.data.toolName)?.running
+      : undefined;
   const progress =
     last?.type === "data-progress" && last.data.status === "processing"
       ? last.data.progress
@@ -70,7 +94,7 @@ export function ChatRunStatus({
       <span>
         {last?.data.status === "tool-running" ||
         last?.data.status === "processing"
-          ? `Working on ${activityName(last)}`
+          ? (running ?? `Working on ${activityName(last)}`)
           : writing
             ? "Writing reply…"
             : last

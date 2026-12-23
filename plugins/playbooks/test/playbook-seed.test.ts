@@ -114,7 +114,11 @@ describe("operational reviews", () => {
           },
           { conversationId: conversation },
         );
-      const finish = async (messageId: string): Promise<void> => {
+      const reply = async (
+        messageId: string,
+        tools: string[] = [],
+        content = "Resolve the dependency first.",
+      ): Promise<void> => {
         const timestamp = new Date(Date.now() + 1000).toISOString();
         await harness.sendMessage(
           "conversation:messageAdded",
@@ -122,10 +126,14 @@ describe("operational reviews", () => {
             conversationId,
             messageId,
             role: "assistant",
-            content: "Resolve the dependency first.",
+            content,
             timestamp,
             metadata: {
-              assistantTurn: { startedAt: timestamp, retrieved: [] },
+              assistantTurn: {
+                startedAt: timestamp,
+                retrieved: [],
+                toolCalls: tools.map((toolName) => ({ toolName, ok: true })),
+              },
             },
           },
           "conversation-service",
@@ -152,10 +160,19 @@ describe("operational reviews", () => {
         success: true,
         data: {
           activeRun: { status: "active" },
-          guidance: expect.stringContaining("still open"),
+          guidance: expect.stringContaining("concrete next action"),
         },
       });
-      await finish("first");
+      // Even an always-positive judge must not close a review on a status check.
+      await reply(
+        "progress",
+        ["playbook_manage"],
+        "Not yet. We still need to check what's blocked to choose a priority.",
+      );
+      expect(await status()).toMatchObject({
+        data: { activeRun: { status: "active", evidence: [] } },
+      });
+      await reply("first", ["playbook_manage", "system_get"]);
       const before = await store.list();
       const id = before[0]?.value.id;
       if (!id || before[0]?.value.status !== "completed")
@@ -217,7 +234,10 @@ describe("operational reviews", () => {
       expect(runs.find((row) => row.value.id !== id)?.value.status).toBe(
         "active",
       );
-      await finish("second");
+      expect((await context("admin"))[0]).toContain(
+        "Not yet. We still need to",
+      );
+      await reply("second");
       expect(await start(id)).toMatchObject({ success: false });
       expect(await store.list()).toHaveLength(2);
       expect(await start(undefined, conversationId, otherReview)).toMatchObject(

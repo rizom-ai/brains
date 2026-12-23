@@ -73,20 +73,25 @@ export const reviewComparisonSchema: z.ZodType<ReviewComparison> = z.object({
   ),
 });
 
+interface ReviewDefinition {
+  record: RecordRef["entityType"];
+  progressExample: string;
+}
+
 const MAX_RECORDS = 12;
 
 /** Only exact reads count. The comparison never stores record text, people, or advice. */
 export class ReviewComparisonReader {
   private readonly runtime: ServiceRuntime;
 
-  readonly types: ReadonlyMap<string, RecordRef["entityType"]>;
+  readonly definitions: ReadonlyMap<string, ReviewDefinition>;
 
   constructor(
     runtime: ServiceRuntime,
-    types: ReadonlyMap<string, RecordRef["entityType"]>,
+    definitions: ReadonlyMap<string, ReviewDefinition>,
   ) {
     this.runtime = runtime;
-    this.types = types;
+    this.definitions = definitions;
   }
 
   private async read(
@@ -133,7 +138,7 @@ export class ReviewComparisonReader {
     playbookId: string,
     reads: AssistantTurn["retrieved"],
   ): Promise<Observation[]> {
-    const type = this.types.get(playbookId);
+    const type = this.definitions.get(playbookId)?.record;
     if (!type) return [];
     const refs = reads
       .filter((ref) => ref.entityType === type && ref.revision)
@@ -168,7 +173,7 @@ export class ReviewComparisonReader {
   }
 
   async compare(previous: PlaybookRun): Promise<ReviewComparison | undefined> {
-    const type = this.types.get(previous.playbookId);
+    const type = this.definitions.get(previous.playbookId)?.record;
     const call = this.runtime.toolCall();
     if (
       !type ||

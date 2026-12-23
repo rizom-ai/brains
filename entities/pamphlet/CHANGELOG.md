@@ -1,5 +1,16 @@
 # @brains/pamphlet
 
+## 0.2.0-alpha.1181
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1181
+  - @rizom/brain-ui@0.2.0-alpha.1181
+  - @brains/media-page-composer@0.2.0-alpha.1181
+  - @brains/media-renderer@0.2.0-alpha.1181
+  - @brains/utils@0.2.0-alpha.1181
+
 ## 0.2.0-alpha.1180
 
 ### Patch Changes
