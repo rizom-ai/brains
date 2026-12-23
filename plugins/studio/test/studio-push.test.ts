@@ -1,4 +1,4 @@
-import { expect, it, spyOn } from "bun:test";
+import { expect, it, jest, spyOn } from "bun:test";
 import { generateVAPIDKeys } from "web-push";
 import {
   ENTITY_CHANNELS,
@@ -96,10 +96,12 @@ function setup(): PushHarness {
     getIssuer: () => origin,
     notificationDevice: async (request, id) =>
       request.headers.get("x-test-user") === id
-        ? { deviceId: `device-${id}` }
+        ? { deviceId: request.headers.get("x-test-device") ?? `device-${id}` }
         : undefined,
     resolveNotificationOwner: async (id, device) =>
-      device === `device-${id}` ? users.get(id) : undefined,
+      device === `device-${id}` || device === `second-device-${id}`
+        ? users.get(id)
+        : undefined,
     resolveSession: async (request) =>
       users.get(request.headers.get("x-test-user") ?? ""),
   });
@@ -250,6 +252,86 @@ it("isolates approvals, skips old Inbox items and keeps a sealed cursor across r
   await handle(trusted, { action: "disable" });
   await push.approval(trusted.userId);
   expect(sent).toHaveLength(2);
+});
+
+it("tests only this signed-in browser without consuming the Inbox window or sending twice", async () => {
+  const { admin, trusted, enable, push, handle, times, sent } = setup();
+  const other = subscription("other-browser");
+  const request = post({ action: "enable", subscription: other }, admin);
+  request.headers.set("x-test-device", `second-device-${admin.userId}`);
+  const test = {
+    action: "test",
+    endpoint: subscription(admin.userId).endpoint,
+  };
+  await enable(admin);
+  await enable(trusted);
+  expect((await push.handle(request, admin)).status).toBe(200);
+  expect(
+    (await handle(admin, { ...test, endpoint: other.endpoint })).status,
+  ).toBe(409);
+  expect((await handle(trusted, test)).status).toBe(409);
+  expect((await handle(admin, { ...test, message: "private" })).status).toBe(
+    400,
+  );
+  expect((await handle(admin, { action: "test" })).status).toBe(400);
+  jest.useFakeTimers();
+  try {
+    const first = handle(admin, test);
+    await jest.advanceTimersByTimeAsync(4999);
+    expect(sent).toEqual([]);
+    expect((await handle(admin, test)).status).toBe(429);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(await (await first).json()).toEqual({ accepted: true });
+    expect(sent).toEqual(["first:test"]);
+    times.push(Date.now());
+    await push.scan();
+    expect(sent).toEqual(["first:test", "first:inbox", "other-browser:inbox"]);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it("drops a pending test on opt-out and never retries or exposes a provider error", async () => {
+  const { trusted, users, enable, handle, sent, setResult } = setup();
+  const test = {
+    action: "test",
+    endpoint: subscription(trusted.userId).endpoint,
+  };
+  expect((await handle(trusted, test)).status).toBe(409);
+  await enable(trusted);
+  jest.useFakeTimers();
+  try {
+    const pending = handle(trusted, test);
+    await jest.advanceTimersByTimeAsync(1000);
+    await handle(trusted, { action: "disable" });
+    await jest.advanceTimersByTimeAsync(4000);
+    expect((await pending).status).toBe(409);
+    expect(sent).toEqual([]);
+    await enable(trusted);
+    setResult(new Error(test.endpoint));
+    const failed = handle(trusted, test);
+    await jest.advanceTimersByTimeAsync(5000);
+    const response = await failed;
+    expect(response.status).toBe(502);
+    expect(await response.text()).not.toContain(test.endpoint);
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(sent).toEqual(["second:test"]);
+    setResult("expired");
+    const expired = handle(trusted, test);
+    await jest.advanceTimersByTimeAsync(5000);
+    expect((await expired).status).toBe(409);
+    expect((await handle(trusted, test)).status).toBe(409);
+    expect(sent).toEqual(["second:test", "second:test"]);
+    await enable(trusted);
+    const revoked = handle(trusted, test);
+    await jest.advanceTimersByTimeAsync(1000);
+    users.delete(trusted.userId);
+    await jest.advanceTimersByTimeAsync(4000);
+    expect((await revoked).status).toBe(409);
+    expect(sent).toHaveLength(2);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it("groups Inbox bursts per browser across restarts without delaying approvals or replaying the burst", async () => {
