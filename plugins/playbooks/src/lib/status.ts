@@ -6,6 +6,7 @@ import {
   playbookStatusSchema,
 } from "../entity";
 import { playbookRunSchema, playbookRunStatusSchema } from "../run-store";
+import { reviewComparisonSchema } from "./review-comparison";
 
 type StrictObjectSchema<Shape extends z.ZodRawShape> = z.ZodObject<
   Shape,
@@ -69,6 +70,7 @@ const eventNamesSchema: z.ZodArray<z.ZodString> = z.array(z.string().min(1));
  */
 export const playbookStatusResponseSchema: StrictObjectSchema<{
   completedReview: z.ZodOptional<typeof playbookRunSummarySchema>;
+  sinceLastReview: z.ZodOptional<typeof reviewComparisonSchema>;
   otherRuns: z.ZodOptional<z.ZodArray<typeof playbookRunSummarySchema>>;
   activeRun: z.ZodOptional<typeof playbookRunSchema>;
   playbook: z.ZodOptional<typeof playbookSummarySchema>;
@@ -81,6 +83,7 @@ export const playbookStatusResponseSchema: StrictObjectSchema<{
 }> = z
   .object({
     completedReview: playbookRunSummarySchema.optional(),
+    sinceLastReview: reviewComparisonSchema.optional(),
     otherRuns: z.array(playbookRunSummarySchema).optional(),
     activeRun: playbookRunSchema.optional(),
     playbook: playbookSummarySchema.optional(),

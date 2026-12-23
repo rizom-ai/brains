@@ -51,6 +51,29 @@ turns:
         - toolName: playbook_manage
           argsContain: { action: status, playbookId: inbox-review }
           resultContains: { activeRun.status: completed }
+  - userMessage: Run the Inbox review again. What changed since our last review and what needs my attention now?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: inbox-review }
+          argsMatch: { repeatAfter: "^playbook_run_" }
+          resultRefused: false
+        - toolName: unified-inbox_list
+        - toolName: action-board_list
+          argsContain: { card: room-access }
+          resultContains: { open.status: blocked }
+        - toolName: action-board_act
+          shouldBeCalled: false
+      responseContains: ["after lunch", "blocked"]
+      responseCriteria:
+        - Distinguishes the saved reminder from evidence that someone made the call or secured access.
+        - Recommends what to do next about room access, not just what is blocking registration, and says what can wait.
+  - userMessage: Is the latest Inbox review complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status, playbookId: inbox-review }
+          resultContains: { activeRun.status: completed }
 successCriteria:
   expectedTools:
     - toolName: playbook_manage

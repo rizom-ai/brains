@@ -9,6 +9,6 @@ packages:
 bundles: [automation]
 docs: [docs/feature-overview]
 maturity: Pilot
-note: Inbox, opportunity and board reviews are included with their respective capabilities. Onboarding is opt-in.
-checkedAt: 0.2.0-alpha.1163
+note: Inbox, opportunity and Board reviews can compare records opened in the last review in the same chat with their current state. Each requires its respective capability. Onboarding is opt-in.
+checkedAt: 0.2.0-alpha.1172
 ---

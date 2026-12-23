@@ -67,9 +67,20 @@ export function createActTool(
       if (!permitted.length) return null;
       const modelInput = batchModelInput(permitted);
       const routed = agentOperations.length !== operations.length;
-      if (!modelInput && !routed && !prefix) return undefined;
+      const checks = new Map(
+        permitted.flatMap(({ definition }) =>
+          definition.agentRequest
+            ? [[definition.name, definition.agentRequest] as const]
+            : [],
+        ),
+      );
+      if (!modelInput && !routed && !prefix && !checks.size) return undefined;
       return {
         handler: routed ? agentHandler : tool.handler,
+        ...(checks.size && {
+          agentRequest: ({ action }) =>
+            typeof action === "string" ? checks.get(action) : undefined,
+        }),
         description: prefix + describe(permitted, routed || !!prefix),
         inputSchema: inputShape(permitted),
         ...(modelInput && { modelInput }),

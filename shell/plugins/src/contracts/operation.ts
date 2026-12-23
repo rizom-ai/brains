@@ -73,6 +73,7 @@ export type ActionOutcome =
 /** A route can submit a batch or redeem its proposal, never set `confirmed`. */
 export interface ActionOperation {
   readonly definition: OperationSignature & {
+    readonly agentRequest?: string;
     readonly confirmation?:
       { readonly kind: "static" | "prepared" } | undefined;
     readonly destructive?: true | undefined;
