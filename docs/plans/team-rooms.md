@@ -121,7 +121,7 @@ Tests first: an admin cannot open or continue another person's unshared session;
 
 A conversation opens beside the entry it is about. Selected messages become a note that links back. The brain tells someone what they missed.
 
-**Messages become a note** (`plugins/matrix-server/README.md`, _A note from a room_). Next is a conversation beside the entry it is about.
+**Messages become a note** (`plugins/matrix-server/README.md`, _A note from a room_). **The brain tells what someone missed** (_What someone missed_ there). Next is a conversation beside the entry it is about; mockup: [team-rooms-beside-mockup.html](./team-rooms-beside-mockup.html).
 
 ### 5. The doors
 

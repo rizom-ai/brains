@@ -146,6 +146,7 @@
 + studio|handler|POST|/studio/api/room-files|exact|true
 + studio|handler|POST|/studio/api/room-leave|exact|true
 + studio|handler|POST|/studio/api/room-messages|exact|true
++ studio|handler|POST|/studio/api/room-missed|exact|true
 + studio|handler|POST|/studio/api/room-people|exact|true
 + studio|handler|POST|/studio/api/room-seen|exact|true
 + studio|handler|POST|/studio/api/rooms|exact|true

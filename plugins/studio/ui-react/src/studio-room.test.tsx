@@ -46,6 +46,7 @@ let sent: {
   replyTo?: string;
 }[];
 let seen: string[];
+let missed: unknown[];
 let sentFiles: string[];
 let changes: string[];
 
@@ -91,6 +92,12 @@ const api = new StudioApi({
         body: { kind: "file", name: file.name, bytes: file.size },
       });
       return Response.json({ messageId: id });
+    }
+    if (url.pathname.endsWith("/room-missed")) {
+      missed.push(JSON.parse(String(init?.body)));
+      return refuse
+        ? Response.json({ error: "no" }, { status: 502 })
+        : Response.json({ points: ["Decided: noon."], count: 6, isAll: true });
     }
     if (init?.method === "POST") {
       const message = JSON.parse(String(init.body));
@@ -204,6 +211,7 @@ beforeEach(() => {
   refuse = false;
   sent = [];
   seen = [];
+  missed = [];
   sentFiles = [];
   changes = [];
   const container = document.createElement("div");
@@ -277,6 +285,41 @@ describe("a room in Studio", () => {
     expect(notes[0]?.body).toMatch(/Bob[^]*Morning[^]*Ada[^]*Noon it is$/);
     await act(async () => button("Cancel").click());
     expect(shown()).not.toContain("Make a note");
+  });
+
+  describe("with news since they were here", () => {
+    const NEWS: Room = { ...ROOM, unread: 6, readTo: "$0", firstNew: "$1" };
+
+    it("shows where it begins, and tells what they missed when asked", async () => {
+      await show(NEWS);
+      expect(document.querySelector(".studio-room-new")).not.toBeNull();
+      expect(shown()).toContain("6 new messages since you were here.");
+      expect(missed).toEqual([]);
+      refuse = true;
+      await act(async () => button("What did I miss?").click());
+      await settle();
+      expect(shown()).toContain("could not answer");
+      refuse = false;
+      await act(async () => button("Try again").click());
+      await settle();
+      expect(missed.at(-1)).toEqual({ roomId: ROOM.id, after: "$0" });
+      expect(shown()).toContain("Decided: noon.");
+      expect(shown()).toContain(
+        "Only you see this. Made from the 6 new messages.",
+      );
+    });
+
+    it.each([
+      ["a few messages", { ...NEWS, unread: 4 }],
+      [
+        "a room without the brain",
+        { ...NEWS, kind: "room" as const, people: ROOM.people.slice(1) },
+      ],
+      ["nothing new", { ...ROOM, unread: 0 }],
+    ])("does not offer it for %s", async (_what, room) => {
+      await show(room);
+      expect(shown()).not.toContain("What did I miss?");
+    });
   });
 
   it("offers no note to someone who cannot make one", async () => {

@@ -14,6 +14,7 @@ import {
   authIdentityLinkedChannel,
   type AuthIdentitySummary,
   BRAIN_BOT_LOCALPART,
+  roomMissedContract,
   roomReadContract,
   ROOM_FILE_MAX_BYTES,
   roomAddContract,
@@ -1041,6 +1042,9 @@ export function createMatrixServerPackage(
           });
           runtime.answer(roomReadContract, ({ request }) =>
             rooms.read(request),
+          );
+          runtime.answer(roomMissedContract, ({ request }) =>
+            rooms.missed(request),
           );
           runtime.answer(roomSendContract, async ({ request }) => ({
             messageId: await rooms.send(request),

@@ -205,6 +205,87 @@ describe("the team's room, for one person", () => {
     ).rejects.toThrow("not open to you");
   });
 
+  it("says how far they had read, and what is the first new message", async () => {
+    page = [spoke("$3", BOB), spoke("$2", BOT), spoke("$1", BOB)];
+    expect(await theRoom()).toMatchObject({ firstNew: "$1" });
+    marks.set("ada", "$1");
+    expect(await theRoom()).toMatchObject({ readTo: "$1", firstNew: "$2" });
+    // Read further back than the list looks.
+    marks.set("ada", "$long-ago");
+    const room = await theRoom();
+    expect(room?.readTo).toBe("$long-ago");
+    expect(room?.firstNew).toBeUndefined();
+  });
+
+  it("tells what was said since they last read, by name, over more pages", async () => {
+    const pages = [
+      { messages: [spoke("$5", BOB), spoke("$4", BOT)], before: "a" },
+      {
+        messages: [
+          spoke("$3", "@ada:else"),
+          spoke("$2", BOB),
+          spoke("$1", BOB),
+        ],
+        before: "b",
+      },
+    ];
+    deps.devices.read = async ({
+      before,
+    }): ReturnType<TeamRoomsDeps["devices"]["read"]> =>
+      pages[before ? 1 : 0] ?? { messages: [] };
+    const told = await rooms.missed({
+      userId: "ada",
+      roomId: ROOM,
+      after: "$1",
+    });
+    expect(told.said.map(({ from, text }) => [from, text])).toEqual([
+      ["Bob", "$2"],
+      ["Ada", "$3"],
+      ["Rover", "$4"],
+      ["Bob", "$5"],
+    ]);
+    expect(told).toMatchObject({ hasBrain: true, you: "Ada", isAll: true });
+  });
+
+  it("goes back only so far, and says so", async () => {
+    page = [spoke("$9", BOB)];
+    const told = await rooms.missed({
+      userId: "ada",
+      roomId: ROOM,
+      after: "$gone",
+    });
+    expect(told.isAll).toBe(false);
+    expect(asked).toHaveLength(5);
+  });
+
+  it("tells nothing of a room without the brain, nor of one they are not in", async () => {
+    const present = (id: string): AccountRoom["members"][number] => ({
+      id,
+      present: true,
+    });
+    listed = [
+      ...listed,
+      {
+        id: "!poster:brain",
+        joined: true,
+        name: "Poster",
+        members: [present(ADA), present(BOB)],
+      },
+    ];
+    page = [spoke("$1", BOB)];
+    for (const roomId of ["!poster:brain", "!other:brain"])
+      expect(await rooms.missed({ userId: "ada", roomId })).toEqual({
+        hasBrain: false,
+        you: "Ada",
+        said: [],
+        isAll: true,
+      });
+    expect(asked).toEqual([]);
+    await expect(
+      rooms.missed({ userId: "eve", roomId: ROOM }),
+    ).rejects.toThrow();
+  });
+
   it("shows the newest message, and opens the room only for a newer one", async () => {
     page = [spoke("$1", BOB)];
     expect((await theRoom())?.last).toMatchObject({

@@ -66,6 +66,17 @@ The link opens the room at that message, however far back, for someone who
 reads the room. It tells anyone else that the message is not there for them. A
 post made from the note leaves the link out.
 
+## What someone missed
+
+A room in Studio shows where the new messages begin, counted from how far the
+person read in any app. With five or more, it offers **What did I miss?**: the
+brain reads back to that point, at most 250 messages, and tells it in a few
+sentences, to that person alone. It is kept nowhere. If there was more than it
+could read, it says so.
+
+Only for a room the brain is in: `rooms:missed` hands over nothing from any
+other, so what is said there never reaches the model.
+
 ## What becomes memory
 
 What is said in the team's room feeds the shared space memory, as in a configured chat space, and what is said in a group's room feeds that group's. Every other room feeds none: visibility knows levels, not the few people who were there. A notice in a room lists what was picked up. Matrix has no buttons, so it is taken back in Studio.

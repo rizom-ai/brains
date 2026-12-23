@@ -53,6 +53,9 @@ export interface Room {
    * where the brain cannot tell.
    */
   unread?: number | undefined;
+  /** While something is new: how far they read, and the first new message. */
+  readTo?: string | undefined;
+  firstNew?: string | undefined;
 }
 export interface RoomMessageView {
   id: string;
@@ -106,6 +109,8 @@ export const roomSchema: z.ZodType<Room, Room> = z.object({
   people: z.array(roomPersonSchema),
   last: roomMessageSchema.optional(),
   unread: z.number().int().min(0).optional(),
+  readTo: z.string().optional(),
+  firstNew: z.string().optional(),
 });
 
 export interface RoomPageView {
@@ -194,6 +199,50 @@ export const roomGroupContract: BusContract<
   response: z.strictObject({
     groupId: z.string().min(1).optional(),
     kept: z.boolean(),
+  }),
+  delivery: "request",
+});
+
+export interface RoomMissedInput {
+  roomId: string;
+  /** How far they had read; without it, from where they may read. */
+  after?: string | undefined;
+}
+const missedShape = { roomId, after: messageId.optional() };
+export const roomMissedInputSchema: z.ZodType<
+  RoomMissedInput,
+  RoomMissedInput
+> = z.object(missedShape);
+export interface RoomMissedView {
+  /** Whether the brain is in the room; if not, it is told nothing. */
+  hasBrain: boolean;
+  /** The name of the person who asks, as others write it. */
+  you: string;
+  /** What was said since, oldest first, by name. */
+  said: { from: string; sentAt: number; text: string }[];
+  /** Whether that is everything since. */
+  isAll: boolean;
+}
+export type RoomMissedRequest = RoomMissedInput & { userId: string };
+/** What was said in a room since they last read it, for the brain to tell. */
+export const roomMissedContract: BusContract<
+  z.ZodType<RoomMissedRequest, RoomMissedRequest>,
+  z.ZodType<RoomMissedView, RoomMissedView>,
+  "request"
+> = defineBusContract({
+  channel: "rooms:missed",
+  request: z.object({ userId, ...missedShape }),
+  response: z.object({
+    hasBrain: z.boolean(),
+    you: z.string(),
+    said: z.array(
+      z.object({
+        from: z.string(),
+        sentAt: z.number(),
+        text: z.string(),
+      }),
+    ),
+    isAll: z.boolean(),
   }),
   delivery: "request",
 });
