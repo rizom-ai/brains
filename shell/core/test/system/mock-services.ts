@@ -570,6 +570,7 @@ export function createMockSystemServices(
     addMessage: unreached("addMessage"),
     countMessages: unreached("countMessages"),
     updateConversationMetadata: unreached("updateConversationMetadata"),
+    forgetMessages: unreached("forgetMessages"),
     deleteConversation: unreached("deleteConversation"),
     deleteExpiredGuestConversations: unreached(
       "deleteExpiredGuestConversations",

@@ -7,7 +7,7 @@ import { roomStyles } from "./studio-rooms.styles";
 
 /** One line to choose: once and for all, or on and off. */
 export function Choice(props: {
-  face: ReactNode;
+  face?: ReactNode;
   title: string;
   note?: string | undefined;
   /** Absent for what is chosen by clicking it. */
@@ -30,6 +30,7 @@ export function Choice(props: {
         "",
         roomStyles.choice,
         checked === true && roomStyles.chosen,
+        !props.face && roomStyles.faceless,
       )}
       onClick={props.onChoose}
     >

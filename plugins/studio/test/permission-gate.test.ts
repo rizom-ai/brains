@@ -153,6 +153,20 @@ function apiRouteRequests(): RouteRequest[] {
         request("/studio/api/room-leave", { cookie, method: "POST", body: {} }),
     },
     {
+      routePath: "/studio/api/room-doors",
+      request: (cookie) => request("/studio/api/room-doors", { cookie }),
+    },
+    {
+      routePath: "/studio/api/room-notes",
+      request: (cookie) => request("/studio/api/room-notes", { cookie }),
+    },
+    {
+      routePath: "/studio/api/room-doors",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-doors", { cookie, method: "POST", body: {} }),
+    },
+    {
       routePath: "/studio/api/room-seen",
       method: "POST",
       request: (cookie) =>
@@ -581,6 +595,8 @@ describe("Studio active-session gate inversion", () => {
       expect(trustedResponse.status).not.toBe(401);
       const adminOnly =
         routeCase.routePath === "/studio/api/sync-status" ||
+        routeCase.routePath === "/studio/api/room-doors" ||
+        routeCase.routePath === "/studio/api/room-notes" ||
         routeCase.routePath === "/studio/api/record-sharing";
       if (adminOnly) {
         expect(trustedResponse.status).toBe(403);

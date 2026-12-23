@@ -8,6 +8,9 @@ import {
   roomOpenInputSchema,
   ROOM_FILE_MAX_BYTES,
   ROOM_IMAGE_TYPES,
+  roomDoorChangeContract,
+  roomDoorChangeInputSchema,
+  roomDoorsContract,
   roomFileContract,
   roomFileSendContract,
   roomMissedContract,
@@ -26,6 +29,7 @@ import {
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { jsonResponse } from "./editor-response";
 import { tellMissed } from "./room-missed";
+import { roomNotes } from "./room-notes";
 import type { ApiRoute } from "./editor-route-guard";
 import type { StudioContext } from "./studio-context";
 
@@ -36,9 +40,11 @@ import type { StudioContext } from "./studio-context";
 export function roomsRoutes({
   api,
   getContext,
+  routePath,
 }: {
   api: ApiRoute;
   getContext: () => StudioContext;
+  routePath: string;
 }): WebRouteDefinition[] {
   const ask = (): StudioContext["messaging"] => getContext().messaging;
   return [
@@ -207,6 +213,48 @@ export function roomsRoutes({
         return parsed.success
           ? answer(
               await ask().request(roomLeaveContract, {
+                ...parsed.data,
+                userId,
+              }),
+            )
+          : invalid();
+      },
+    ),
+    api("GET", "room-doors", { level: "admin" }, async (request, access) => {
+      const parsed = roomDoorsContract.schema.safeParse({
+        userId: access.principal.userId,
+        roomId: new URL(request.url).searchParams.get("room"),
+      });
+      return parsed.success
+        ? answer(await ask().request(roomDoorsContract, parsed.data))
+        : invalid();
+    }),
+    api("GET", "room-notes", { level: "admin" }, async (request, access) => {
+      const query = new URL(request.url).searchParams;
+      const roomId = query.get("room");
+      const name = query.get("name");
+      return roomId && name
+        ? jsonResponse({
+            notes: await roomNotes(getContext(), access, {
+              roomId,
+              name,
+              routePath,
+            }),
+          })
+        : invalid();
+    }),
+    api(
+      "POST",
+      "room-doors",
+      { level: "admin", sameOrigin: "json" },
+      async (request, access) => {
+        const parsed = roomDoorChangeInputSchema.safeParse(
+          await request.json().catch(() => null),
+        );
+        const { userId } = access.principal;
+        return parsed.success
+          ? answer(
+              await ask().request(roomDoorChangeContract, {
                 ...parsed.data,
                 userId,
               }),

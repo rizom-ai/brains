@@ -780,6 +780,7 @@ export {
   ROOM_ENTRY_STATE,
   roomEntrySchema,
   type RoomEntry,
+  type RoomDoorPlate,
   roomReadersContract,
   type RoomReadersRequest,
   type RoomReadersView,
@@ -826,6 +827,7 @@ export {
   type RoomOpenRequest,
   type RoomsView,
 } from "./rooms";
+export * from "./room-doors";
 export {
   BRAIN_BOT_LOCALPART,
   matrixEncryptContract,

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import {
   ROOM_FILE_MAX_BYTES,
   roomAddContract,
+  roomDoorChangeContract,
+  roomDoorsContract,
   roomFileContract,
   roomFileSendContract,
   roomLeaveContract,
@@ -14,6 +16,7 @@ import {
 } from "@brains/contracts";
 import { createMockShell } from "@brains/plugins/test";
 import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import { studioRoomPath } from "../src/chat-workspace";
 import { createEditorRoutes } from "../src/editor-routes";
 import { studioContextOn } from "./studio-plugins";
 
@@ -38,6 +41,7 @@ interface CallOptions {
   body?: unknown;
   origin?: string;
   signedIn?: boolean;
+  isAdmin?: boolean;
 }
 
 async function call(
@@ -65,9 +69,9 @@ async function respond(
             userId: "ada",
             personId: "person",
             displayName: "Ada",
-            role: "trusted",
+            role: options.isAdmin ? "admin" : "trusted",
             status: "active",
-            permissionLevel: "trusted",
+            permissionLevel: options.isAdmin ? "admin" : "trusted",
             isAnchor: false,
           },
   });
@@ -135,6 +139,60 @@ describe("rooms in Studio", () => {
       const other = { body: open, origin: "https://evil.example" };
       expect((await call(path, other)).status).toBe(403);
     }
+  });
+
+  test("are connected to a channel by an admin only, in their own name", async () => {
+    carries(roomDoorsContract.name, { channels: [] });
+    carries(roomDoorChangeContract.name, { outcome: "partly" });
+    const change = { kind: "disconnect", keep: false };
+    const body = { roomId: ROOM, change, userId: "bob" };
+    const isAdmin = true;
+    expect(await call(`room-doors?${query}`, { isAdmin })).toEqual({
+      status: 200,
+      body: { channels: [] },
+    });
+    expect((await call("room-doors", { body, isAdmin })).body).toEqual({
+      outcome: "partly",
+    });
+    expect(asked).toEqual([
+      { userId: "ada", roomId: ROOM },
+      { userId: "ada", roomId: ROOM, change },
+    ]);
+    const bad = { body: { roomId: ROOM, change: { kind: "open" } }, isAdmin };
+    expect((await call("room-doors", bad)).status).toBe(400);
+    const origin = "https://evil.example";
+    expect((await call("room-doors", { body, isAdmin, origin })).status).toBe(
+      403,
+    );
+    for (const path of ["room-doors", "room-notes"])
+      expect((await call(`${path}?${query}&name=Ines`)).status).toBe(403);
+    expect((await call("room-doors", { body })).status).toBe(403);
+    expect(asked).toHaveLength(2);
+  });
+
+  test("lead to the notes made from what someone said in them", async () => {
+    const note = async (id: string, content: string): Promise<unknown> =>
+      shell.getEntityService().createEntity({
+        entity: {
+          id,
+          entityType: "note",
+          content,
+          metadata: { title: id },
+          visibility: "restricted",
+        },
+      });
+    const from = (room: string, name: string): string =>
+      `> **${name}**, today\n>\n> Yes\n\n[Everyone](${studioRoomPath(room, "$1")})`;
+    await note("hers", from(ROOM, "ines.m"));
+    await note("his", from(ROOM, "omar"));
+    const { body } = await call(`room-notes?${query}&name=ines.m`, {
+      isAdmin: true,
+    });
+    expect(body).toEqual({
+      notes: [
+        { id: "hers", title: "hers", href: "/studio/entities/note/hers" },
+      ],
+    });
   });
 
   test("are asked for as the person who is signed in", async () => {

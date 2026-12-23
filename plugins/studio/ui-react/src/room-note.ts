@@ -45,21 +45,24 @@ const quoted = (text: string): string =>
 export function roomNote(
   room: Room,
   messages: readonly RoomMessageView[],
-  personOf: (id: string) => RoomPerson,
+  senderOf: (message: RoomMessageView) => RoomPerson,
 ): RoomNote | undefined {
-  const said = messages.filter(isNotable).map(({ body, from, sentAt }) => ({
-    who: oneLine(personOf(from).name),
-    when: new Date(sentAt).toLocaleString(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }),
-    text:
-      body.kind === "file"
-        ? `File: ${oneLine(body.name)}`
-        : body.kind === "text"
-          ? plain(body.text).trim()
-          : "",
-  }));
+  const said = messages
+    .filter(isNotable)
+    .map((message) => ({ ...message, who: oneLine(senderOf(message).name) }))
+    .map(({ body, who, sentAt }) => ({
+      who,
+      when: new Date(sentAt).toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }),
+      text:
+        body.kind === "file"
+          ? `File: ${oneLine(body.name)}`
+          : body.kind === "text"
+            ? plain(body.text).trim()
+            : "",
+    }));
   const [first] = messages.filter(isNotable);
   const [opening] = said;
   if (!first || !opening) return undefined;

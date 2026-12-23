@@ -198,6 +198,7 @@ describe("interfaceRuntime", () => {
         listConversations: async () => [],
         searchConversations: async () => [],
         updateConversationMetadata: async () => false,
+        forgetMessages: async (): Promise<number> => 0,
         deleteConversation: async () => false,
         deleteExpiredGuestConversations: async () => 0,
         close: () => {},
@@ -1271,6 +1272,7 @@ describe("interfaceRuntime for a chat platform", () => {
         listConversations: async () => [],
         searchConversations: async () => [],
         updateConversationMetadata: async () => false,
+        forgetMessages: async (): Promise<number> => 0,
         deleteConversation: async () => false,
         deleteExpiredGuestConversations: async () => 0,
         close: () => {},
@@ -1629,6 +1631,7 @@ describe("interfaceRuntime for a web chat", () => {
           calls.push(`update:${request.conversationId}`);
           return true;
         },
+        forgetMessages: async (): Promise<number> => 0,
         deleteConversation: async (id) => {
           calls.push(`delete:${id}`);
           return true;

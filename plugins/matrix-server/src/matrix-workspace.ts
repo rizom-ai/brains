@@ -98,6 +98,20 @@ export const matrixDeclineDevice: ActionDefinition<
   output: z.object({ declined: z.boolean() }),
 });
 
+/** For people who write from a connected channel, such as one on Discord. */
+export const matrixAskRemoval: ActionDefinition<
+  "ask-removal",
+  z.ZodObject<Record<never, never>>,
+  z.ZodObject<{ asked: z.ZodBoolean }>
+> = defineAction({
+  name: "ask-removal",
+  description:
+    "Pass on that the caller wants what they wrote in a channel connected to this room, such as one on Discord, removed from the room and from the brain's memory. An admin sees the request in Studio under Who is here, and removes the messages there; nothing is removed yet. False when the caller wrote nothing from such a channel.",
+  permission: "public",
+  input: z.object({}),
+  output: z.object({ asked: z.boolean() }),
+});
+
 const linkAccount = defineWorkspaceAction({
   name: "link-account",
   label: "Link a Matrix account",

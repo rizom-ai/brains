@@ -136,6 +136,8 @@ A conversation opens beside the entry it is about. Selected messages become a no
 
 Discord, then Slack: the Rizom team already uses Discord, and no fleet brain has Slack. Both use the same way of connecting, relaying and removing. Mockup: [team-rooms-discord-mockup.html](./team-rooms-discord-mockup.html).
 
+**Discord is built** (`plugins/matrix-server/README.md`, _A channel of another chat app_); Slack follows. What was found on the way: reactions and Discord threads do not go over, and the connection also stops when someone from outside the team enters the room.
+
 **Connecting.** An admin who is in a room connects a channel to it, from _Who is here_. It is a channel the brain's bot is already in and that is marked as the team's (_Team channel IDs_ under Connections); the admin confirms that only the team can read it. A channel guests can read cannot be connected. The brain has to be in the room, a channel belongs to one room, and a direct message or a room about an entry takes none. The channel is told what is kept and how to have it removed.
 
 **Relaying.** New messages go both ways, with replies, files, edits and deletions; earlier ones stay where they are. What came from one side is never sent back to it. The brain answers once, in the room, and that answer goes to the channel. The head of the room and the line above the message box say that the channel reads along. If either side cannot be reached, its messages follow later, in order and once.
@@ -144,7 +146,7 @@ Discord, then Slack: the Rizom team already uses Discord, and no fleet brain has
 
 Tests first: a message goes over once in each direction and never comes back; a restart between receiving and sending loses and repeats nothing; an edit or deletion on Discord does the same in the room; a channel that is no longer marked as the team's stops at once, and the room's members are told; someone whose Discord account is not linked is shown by their Discord name, and has no rights here; removing one person's messages also takes them out of the brain's memory and search; disconnecting with _Delete_ leaves nothing that came from Discord, and with _Keep_ everything.
 
-**People who are only on Discord.** Each gets an account on the homeserver that the brain alone holds, named like _ines.m (Discord)_, with a password nobody keeps and a device like those of the team. Tried on Tuwunel 2.0.0 with Element Web: their messages are encrypted, appear under their own name, and arrive once when sent twice. These accounts are no people of the brain: they get no level, no sign-in and no place on the People page, and are in a room only through its channel. The brain must not count them as strangers when it decides what it may say there, since the admin has confirmed who reads the channel.
+**People who are only on Discord.** Each gets an account on the homeserver that the brain alone holds, named like _ines.m (Discord)_, with a password derived from the homeserver's own secret and kept nowhere, and a device like those of the team. Tried on Tuwunel 2.0.0 with Element Web: their messages are encrypted, appear under their own name, and arrive once when sent twice. These accounts are no people of the brain: they get no level, no sign-in and no place on the People page, and are in a room only through its channel. The brain must not count them as strangers when it decides what it may say there, since the admin has confirmed who reads the channel.
 
 ### 6. Between teams
 

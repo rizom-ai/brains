@@ -90,6 +90,7 @@ function createMemoryConversationService(): IConversationService {
       Array.from(conversations.values()),
     searchConversations: async (): Promise<StoredConversation[]> => [],
     updateConversationMetadata: async (): Promise<boolean> => true,
+    forgetMessages: async (): Promise<number> => 0,
     deleteConversation: async (conversationId): Promise<boolean> =>
       conversations.delete(conversationId),
     deleteExpiredGuestConversations: async (): Promise<number> => 0,

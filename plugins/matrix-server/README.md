@@ -110,6 +110,18 @@ Studio lists every room a person's account is in, whichever app it was made in.
 - **With or without the brain.** The brain is invited like anyone else. Where it is not a member it reads and remembers nothing.
 - **Leaving.** It takes out the account on this server. A linked account elsewhere stays until the person leaves with it.
 
+## A channel of another chat app
+
+`src/doors/` connects a Discord channel to a room, so people take part from there. An admin who is in the room does it under **Who is here**. It speaks to the chat interface over the `doors:*` contracts only (`shared/contracts/src/room-doors.ts`), which know no Discord.
+
+- **Which channel, which room.** A channel the brain's bot listens in and that is marked as the team's, connected to one room. The brain has to be in the room, and nobody from outside the team. A direct message or a room about an entry takes none.
+- **Who writes.** What a teammate writes on Discord comes in from their own Matrix account, if their Discord account is linked. Anyone else gets an account the brain alone holds, `@_door_discord_<id>:<server>`, shown as "ines.m (Discord)". It is no person of the brain: no level, no sign-in, no place on the People page. One more such account per channel stands for the channel and reads the room for it. Its password is derived from the homeserver's registration secret and kept nowhere.
+- **Both ways, once.** `door-relay.ts` reads the channel after the last message it took in and the room after the last event it passed on. What came from one side carries a mark (`ai.rizom.door`) and never goes back. A message gets a transaction id from the one it copies, and a post on Discord is noted before it is made and looked for after a crash. If a side cannot be reached, its messages follow later, in order.
+- **Changes.** Edits and deletions follow. Every five minutes the newest page of the channel is compared with the room, for what happened while the brain was away. Reactions and Discord threads do not go over.
+- **The brain.** It answers once, in the room, and the answer goes to the channel. The chat interface leaves a connected channel alone. The room keeps its level: the accounts of a door count as the team, since an admin confirmed who reads the channel.
+- **Stopping.** When the channel is no longer marked as the team's, someone from outside enters the room or the brain leaves it, nothing goes over from then on, and the room is told why.
+- **Removing.** An admin removes what one person wrote there, or everything on disconnecting. It is redacted in the room, blanked in the stored conversation and gone from its search (`rooms:forget`). Notes made from it stay; Studio lists them. Someone can ask the brain for it in the channel (`matrix-server_ask-removal`), which shows the admins that they did. The messages on Discord stay.
+
 ## Risks
 
 - **Federation is open by default.** Server ACLs restrict brain-created rooms only. Rooms that people create themselves federate with any server, as on any Matrix homeserver.

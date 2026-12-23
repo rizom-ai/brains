@@ -111,6 +111,8 @@ export interface StudioChatWorkspaceProps {
   libraryNavigation?: LibraryNavigation;
   apiPath?: string | undefined;
   canSearchEntries?: boolean;
+  /** Whether they may connect rooms to other chat apps. */
+  isAdmin?: boolean;
   draftStore?: StudioChatDraftStore | undefined;
   onNavigationStateChange?:
     ((state: StudioChatNavigationState) => void) | undefined;
@@ -687,6 +689,7 @@ export function StudioChatWorkspace(
                 openRoom ? (
                   <StudioRoom
                     room={openRoom}
+                    isAdmin={props.isAdmin}
                     messageId={props.roomMessageId}
                     entry={entryOf(openRoom)}
                     onMakeNote={

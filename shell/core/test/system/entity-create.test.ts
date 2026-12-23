@@ -874,6 +874,7 @@ describe("system_create tool", () => {
       getConversation: async () => null,
       listConversations: async () => [],
       updateConversationMetadata: async () => false,
+      forgetMessages: async (): Promise<number> => 0,
       deleteConversation: async () => false,
       deleteExpiredGuestConversations: async () => 0,
       searchConversations: async () => [],

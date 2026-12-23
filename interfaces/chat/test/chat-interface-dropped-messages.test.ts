@@ -1,12 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
 import type { QueueEntry } from "chat";
-import { QUEUED_MESSAGE_TTL_MS } from "../src/chat-sdk";
-import { createThreadSubscriptionStore } from "../src/subscription-state";
-import {
-  LEFT_OUT_NOTICE,
-  createWaitingMessageStores,
-} from "../src/waiting-messages";
+// First: it puts stand-ins in the place of the chat apps, which what follows
+// would load.
 import {
   MockChatSdk,
   baseSlackConfig,
@@ -20,6 +16,12 @@ import {
   type MockMessage,
   type MockThread,
 } from "./harness/chat-interface-harness";
+import { QUEUED_MESSAGE_TTL_MS } from "../src/chat-sdk";
+import { createThreadSubscriptionStore } from "../src/subscription-state";
+import {
+  LEFT_OUT_NOTICE,
+  createWaitingMessageStores,
+} from "../src/waiting-messages";
 
 const SLACK_THREAD = "slack:C123:17.01";
 const DISCORD_THREAD = "discord:guild-123:channel-123:thread-456";

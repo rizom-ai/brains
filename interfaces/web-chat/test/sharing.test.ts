@@ -166,6 +166,7 @@ describe("sharing a chat", () => {
         );
         return true;
       },
+      forgetMessages: async (): Promise<number> => 0,
       deleteConversation: async () => true,
       deleteExpiredGuestConversations: async () => 0,
       close: () => undefined,

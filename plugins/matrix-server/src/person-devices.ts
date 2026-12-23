@@ -70,6 +70,8 @@ export interface PersonDevicesDeps {
   homeserverUrl: string;
   /** The brain's people; only active ones have a device that runs. */
   listPeople(): Promise<{ userId: string; status: string }[]>;
+  /** Whether nobody at all is an answer, and not a failure to list them. */
+  mayBeEmpty?: boolean | undefined;
   store: PersonStateStore;
   process: Pick<
     DeviceProcess,
@@ -144,8 +146,10 @@ export class PersonDevices {
   /**
    * Look once at who should have a device and who has one, and see to the
    * difference. Resolves when that is done; the next round need not wait.
+   * `anew` asks who there is, also when that was asked a moment ago.
    */
-  async round(): Promise<void> {
+  async round({ anew = false }: { anew?: boolean } = {}): Promise<void> {
+    if (anew) this.peopleListedAt = Number.NEGATIVE_INFINITY;
     try {
       this.running = await this.deps.process.status();
       this.answeredAt = this.deps.now();
@@ -235,7 +239,7 @@ export class PersonDevices {
       throw error;
     }
     // A brain always has someone; an empty list is no reason to delete keys.
-    if (this.people.length === 0) return;
+    if (this.people.length === 0 && !this.deps.mayBeEmpty) return;
     const present = new Set(this.people.map(({ userId }) => userId));
     const gone = (await this.deps.store.userIds()).filter(
       (userId) => !present.has(userId),

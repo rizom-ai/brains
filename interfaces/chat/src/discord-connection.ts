@@ -167,6 +167,26 @@ export class DiscordConnection {
       this.sessions.has(adapter.applicationId),
     )?.adapter;
   }
+  /** Every bot that runs. */
+  get listening(): DiscordChatAdapterConfig[] {
+    return this.instances.flatMap(({ adapter }) =>
+      this.sessions.has(adapter.applicationId) ? [adapter] : [],
+    );
+  }
+  /**
+   * The bot that has this channel, or none. Throws while that bot is paused
+   * or has yet to start: whoever asks can then try again.
+   */
+  botOf(channelId: string): DiscordChatAdapterConfig | undefined {
+    if (!this.running || this.failed)
+      throw new Error("The Discord bots have not started");
+    const bot = this.instances.find(({ adapter }) =>
+      adapter.allowedChannels.includes(channelId),
+    )?.adapter;
+    if (bot && !this.sessions.has(bot.applicationId))
+      throw new Error("The Discord bot of this channel does not run");
+    return bot;
+  }
   adapter(id: string): DiscordChatAdapterConfig | undefined {
     return this.sessions.has(id)
       ? this.instances.find((item) => item.adapter.applicationId === id)

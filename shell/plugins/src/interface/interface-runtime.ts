@@ -78,6 +78,7 @@ export interface InterfaceRuntime {
     | "addMessage"
     | "updateMetadata"
     | "delete"
+    | "forgetMessages"
   >;
   /**
    * A sender's permission level on an interface and whether they stand for
@@ -310,6 +311,7 @@ export interface InterfaceRuntimeBinding {
     | "addMessage"
     | "updateMetadata"
     | "delete"
+    | "forgetMessages"
   >;
   readonly permissions: Pick<
     IPermissionsNamespace,
@@ -416,6 +418,7 @@ function bindInterfaceRuntime(
       addMessage: (request) => conversations.addMessage(request),
       updateMetadata: (request) => conversations.updateMetadata(request),
       delete: (conversationId) => conversations.delete(conversationId),
+      forgetMessages: (request) => conversations.forgetMessages(request),
     }),
     sharedUploads: sharedUploadsOf(binding.uploads),
     retireUploads: (namespace) => binding.uploads.retire(namespace),

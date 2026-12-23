@@ -239,6 +239,7 @@ function makeFixedConversationService(input: {
       (input.messagesByConversation[conversationId] ?? []).length,
     updateConversationMetadata:
       input.updateConversationMetadata ?? (async (): Promise<boolean> => true),
+    forgetMessages: async (): Promise<number> => 0,
     deleteConversation:
       input.deleteConversation ?? (async (): Promise<boolean> => true),
     deleteExpiredGuestConversations: async (): Promise<number> => 0,

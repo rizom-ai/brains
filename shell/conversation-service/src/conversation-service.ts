@@ -17,6 +17,7 @@ import type {
   StartConversationRequest,
   AddConversationMessageRequest,
   UpdateConversationMetadataRequest,
+  ForgetMessagesRequest,
 } from "./types";
 import {
   conversationGuestMessageAddedChannel,
@@ -60,6 +61,11 @@ import {
   expiredGuestConversation,
   conversationSqlNow,
 } from "./guest-retention";
+
+/** Stands where a message was that somebody wanted out. */
+const FORGOTTEN_MESSAGE = "[removed]";
+/** Message ids in one statement. */
+const FORGET_BATCH = 500;
 
 /**
  * Conversation Service - Core infrastructure for storing and retrieving conversations
@@ -656,6 +662,49 @@ export class ConversationService implements IConversationService {
       .where(inArray(conversations.id, expired))
       .returning({ id: conversations.id });
     return removed.length;
+  }
+
+  async forgetMessages({
+    interfaceType,
+    messageIds,
+  }: ForgetMessagesRequest): Promise<number> {
+    const [batch, rest] = [
+      messageIds.slice(0, FORGET_BATCH),
+      messageIds.slice(FORGET_BATCH),
+    ];
+    if (batch.length === 0) return 0;
+    const ids = JSON.stringify(batch);
+    const source = sql`json_extract(${messages.metadata}, '$.source.messageId')`;
+    const carried = sql`json_extract(${messages.metadata}, '$.source.metadata.supersededMessageIds')`;
+    const forgotten = await this.db
+      .update(messages)
+      .set({
+        content: FORGOTTEN_MESSAGE,
+        metadata: sql`json_remove(${messages.metadata}, '$.actor', '$.source')`,
+      })
+      .where(
+        and(
+          inArray(
+            messages.conversationId,
+            this.db
+              .select({ id: conversations.id })
+              .from(conversations)
+              .where(eq(conversations.interfaceType, interfaceType)),
+          ),
+          or(
+            sql`${source} IN (SELECT value FROM json_each(${ids}))`,
+            sql`EXISTS (
+              SELECT 1 FROM json_each(coalesce(${carried}, '[]'))
+              WHERE value IN (SELECT value FROM json_each(${ids}))
+            )`,
+          ),
+        ),
+      )
+      .returning({ id: messages.id });
+    return (
+      forgotten.length +
+      (await this.forgetMessages({ interfaceType, messageIds: rest }))
+    );
   }
 
   async deleteConversation(conversationId: string): Promise<boolean> {

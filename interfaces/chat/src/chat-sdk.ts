@@ -6,7 +6,7 @@ import {
 } from "@brains/utils/matrix-media";
 import { messageUploadLargestMaxBytes } from "@brains/sdk/internal/interface-runtime";
 import { Chat, type Adapter, type Message } from "chat";
-import { createDiscordAdapter } from "@chat-adapter/discord";
+import { DoorDiscordAdapter, type TellDoor } from "./door-discord-adapter";
 import { OwnerDiscordAdapter } from "./owner-discord-adapter";
 import { createSlackAdapter } from "@chat-adapter/slack";
 import { OwnerSlackAdapter, privateChatLogger } from "./owner-slack-adapter";
@@ -63,6 +63,8 @@ interface CreateChatSdkAppOptions {
   userName: string;
   discord: DiscordChatAdapterConfig | undefined;
   ownerDiscordWarning?: (message: string) => void;
+  /** Whether a Discord channel is a room's; none is without it. */
+  tellDoor?: TellDoor | undefined;
   ownerSlack?: OwnerSlack;
   privateWarning?: (message: string) => void;
   slack: SlackChatAdapterConfig | undefined;
@@ -98,15 +100,20 @@ export function createChatSdkApp(
   options: CreateChatSdkAppOptions,
 ): BuiltChatApp {
   const { discord, slack, matrix } = options;
+  const tellDoor =
+    options.tellDoor ?? ((): Promise<boolean> => Promise.resolve(false));
   const discordAdapter = discord
     ? options.ownerDiscordWarning
-      ? new OwnerDiscordAdapter(discord, options.ownerDiscordWarning)
-      : createDiscordAdapter({
-          botToken: discord.botToken,
-          publicKey: discord.publicKey,
-          applicationId: discord.applicationId,
-          mentionRoleIds: discord.mentionRoleIds,
-        })
+      ? new OwnerDiscordAdapter(discord, options.ownerDiscordWarning, tellDoor)
+      : new DoorDiscordAdapter(
+          {
+            botToken: discord.botToken,
+            publicKey: discord.publicKey,
+            applicationId: discord.applicationId,
+            mentionRoleIds: discord.mentionRoleIds,
+          },
+          tellDoor,
+        )
     : undefined;
   if (discordAdapter) options.gatewayLoop.setAdapter(discordAdapter);
   // Under exactOptionalPropertyTypes, the Chat SDK adapters' botUserId

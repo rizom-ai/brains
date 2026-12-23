@@ -211,6 +211,7 @@ async function setup(
       state.messages.get(id)?.length ?? 0,
     addMessage: async (): Promise<void> => {},
     updateConversationMetadata: async (): Promise<boolean> => false,
+    forgetMessages: async (): Promise<number> => 0,
     deleteConversation: async (id): Promise<boolean> => {
       state.messages.delete(id);
       return state.conversations.delete(id);

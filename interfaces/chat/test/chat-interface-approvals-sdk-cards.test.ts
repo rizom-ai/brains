@@ -911,6 +911,7 @@ describe("ChatInterface SDK card approvals", () => {
         ),
         countMessages: mock(() => Promise.resolve(1)),
         updateConversationMetadata: mock(() => Promise.resolve(false)),
+        forgetMessages: mock(() => Promise.resolve(0)),
         deleteConversation: mock(() => Promise.resolve(false)),
         deleteExpiredGuestConversations: mock(() => Promise.resolve(0)),
         close: mock(() => {}),

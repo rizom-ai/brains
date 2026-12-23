@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { RoomMessage, RoomUpdate } from "../src/devices/protocol";
 import { z } from "@brains/utils/zod";
-import type { Room, RoomPerson } from "@brains/contracts";
+import {
+  ROOM_DOOR_MARK,
+  type Room,
+  type RoomDoorPlate,
+  type RoomPerson,
+} from "@brains/contracts";
 import type { AccountRoom } from "../src/account-rooms";
 import { downloadMatrixMedia } from "@brains/utils/matrix-media";
 import {
@@ -23,6 +28,7 @@ let marks: Map<string, string>;
 let kept: Uint8Array<ArrayBuffer>;
 let watching: ((update: RoomUpdate | "end") => void)[];
 let listed: AccountRoom[];
+let door: RoomDoorPlate | undefined;
 let deps: TeamRoomsDeps;
 let rooms: TeamRooms;
 
@@ -31,8 +37,12 @@ beforeEach(() => {
   asked = [];
   marks = new Map();
   watching = [];
+  door = undefined;
   listed = [{ id: ROOM, joined: true, name: "Everyone", members: [] }];
   deps = {
+    isDoor: (id): boolean => id.startsWith("@_door_"),
+    doors: async (): Promise<ReadonlyMap<string, RoomDoorPlate>> =>
+      new Map(door ? [[ROOM, door]] : []),
     brain: (): RoomPerson => ({ id: BOT, name: "Rover" }),
     people: (): TeamPerson[] => [
       {
@@ -156,6 +166,49 @@ describe("the team's room, for one person", () => {
         unread: 0,
       },
     ]);
+  });
+
+  it("says which channel it is connected to, and who wrote from there", async () => {
+    door = { app: "Discord", channel: "team" };
+    const ines = "@_door_discord_77:brain";
+    listed = [
+      {
+        id: "!plans",
+        joined: true,
+        name: "Plans",
+        members: [ADA, BOT, ines].map((id) => ({ id, present: true })),
+      },
+      ...listed,
+    ];
+    const mark = { platform: "discord", name: "ines.m" };
+    const note = {
+      platform: "discord",
+      name: "#team on Discord",
+      isNote: true,
+    };
+    page = [
+      said("$3", { body: "It is me", [ROOM_DOOR_MARK]: mark }, { sender: BOB }),
+      said("$2", { body: "Hello", [ROOM_DOOR_MARK]: mark }, { sender: ines }),
+      said("$1", { body: "connected it", [ROOM_DOOR_MARK]: note }),
+    ];
+    const { rooms: all } = await rooms.list("ada");
+    expect(all[0]?.door).toEqual(door);
+    // Their accounts there are no people of the room.
+    expect(all[1]?.people.map(({ id }) => id)).toEqual([BOT, ADA]);
+    expect(all[1]?.door).toBeUndefined();
+    const { messages } = await rooms.read({ userId: "ada", roomId: ROOM });
+    expect(messages).toMatchObject([
+      { from: ADA, body: { kind: "note", text: "connected it" } },
+      { from: ines, name: "ines.m", via: "Discord" },
+      { from: BOB, via: "Discord" },
+    ]);
+    expect(messages[0]?.via).toBeUndefined();
+    expect(messages[2]?.name).toBeUndefined();
+    const { said: missed } = await rooms.missed({
+      userId: "ada",
+      roomId: ROOM,
+    });
+    expect(missed.map(({ from }) => from)).toContain("ines.m");
   });
 
   it("says when they left it, and when their keys are elsewhere", async () => {

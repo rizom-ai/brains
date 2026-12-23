@@ -24,6 +24,7 @@ import type {
   StartConversationRequest,
   AddConversationMessageRequest,
   UpdateConversationMetadataRequest,
+  ForgetMessagesRequest,
 } from "@brains/conversation-service";
 import type { RegisteredWebRoute } from "../types/web-routes";
 import type { ToolInfo } from "@brains/mcp-service";
@@ -96,6 +97,9 @@ export interface IInterfaceConversationsNamespace extends IConversationsNamespac
 
   /** Delete a conversation and its messages */
   delete: (conversationId: string) => Promise<boolean>;
+
+  /** Take out what messages of a chat said, and who said it */
+  forgetMessages: (request: ForgetMessagesRequest) => Promise<number>;
 }
 
 /**
@@ -259,6 +263,8 @@ export function createInterfacePluginContext(
         const conversationService = shell.getConversationService();
         return conversationService.deleteConversation(conversationId);
       },
+      forgetMessages: (request: ForgetMessagesRequest): Promise<number> =>
+        shell.getConversationService().forgetMessages(request),
     },
 
     // Tools namespace

@@ -2,6 +2,7 @@ import {
   matrixBotCredentialsContract,
   matrixEncryptContract,
   permissionToVisibilityScope,
+  roomForgetContract,
   roomGroupContract,
   studioEntryContextContract,
   spaceNoticeContract,
@@ -38,6 +39,7 @@ import { defineInterface } from "@brains/sdk/interfaces";
 import {
   chatConfigSchema,
   type ChatConfig,
+  type DiscordChatAdapterConfig,
   type MatrixChatAdapterConfig,
 } from "./config";
 import { PromptActionStore } from "./prompt-action-store";
@@ -71,6 +73,8 @@ import { ChatInputBuilder, type ChatFetch } from "./chat-input-builder";
 import { getChatConversationId } from "./chat-metadata";
 import { noticeFitsPlace, postSpaceNotice } from "./space-notice";
 import { ChannelNames } from "./channel-names";
+import { answerDoors, tellDoorOf } from "./discord-door-answers";
+import { DiscordDoor } from "./discord-door";
 import {
   MATRIX_USER_ID_PATTERN,
   MatrixDelivery,
@@ -337,13 +341,16 @@ export function createChatInterface(
             roomId,
             present,
           });
-          return answer.status === "answered" ? answer.data : { kept: false };
+          return answer.status === "answered"
+            ? answer.data
+            : { kept: false, doorAccounts: [] };
         },
         logger,
       });
       const placeOf = (thread: PlacedThread): Promise<Place> =>
         places.of(thread);
       const progressPlaces = new ProgressPlaces(placeOf);
+      const tellDoor = tellDoorOf(runtime);
       const discord = new DiscordConnection({
         runtime,
         config,
@@ -362,6 +369,7 @@ export function createChatInterface(
             userName: config.userName,
             discord: adapter,
             ownerDiscordWarning: (message): void => logger.warn(message),
+            tellDoor,
             slack: undefined,
             matrix: undefined,
             gatewayLoop: listener,
@@ -537,6 +545,7 @@ export function createChatInterface(
             createChatSdkApp({
               userName: config.userName,
               discord: config.adapters.discord,
+              tellDoor,
               slack: config.adapters.slack,
               matrix: config.adapters.matrix,
               matrixCredentials,
@@ -783,6 +792,63 @@ export function createChatInterface(
           request,
         );
       });
+      // A room connected to a Discord channel reads and writes it through the
+      // bot, which runs here.
+      if (config.adapters.discord || config.ownerDiscord) {
+        const bots = (): DiscordChatAdapterConfig[] =>
+          config.adapters.discord
+            ? [config.adapters.discord]
+            : discord.listening;
+        answerDoors(
+          runtime,
+          new DiscordDoor({
+            botOf: (channelId): DiscordChatAdapterConfig | undefined => {
+              const operators = config.adapters.discord;
+              if (!operators) return discord.botOf(channelId);
+              const { allowedChannels } = operators;
+              return allowedChannels.length === 0 ||
+                allowedChannels.includes(channelId)
+                ? operators
+                : undefined;
+            },
+            channelIds: (): string[] => [
+              ...new Set([
+                ...bots().flatMap(({ allowedChannels, teamChannels = [] }) => [
+                  ...allowedChannels,
+                  ...teamChannels,
+                ]),
+                ...runtime.spaces.flatMap(
+                  (space) => /^discord:(\d+)$/.exec(space)?.[1] ?? [],
+                ),
+              ]),
+            ],
+            isTeams: async ({ guildId, channelId }): Promise<boolean> => {
+              const id = `discord:${guildId}:${channelId}`;
+              const place = await placeOf({
+                id,
+                channelId: id,
+                isDM: false,
+                adapter: { name: "discord" },
+              });
+              return (
+                place.kind === "shared" &&
+                place.audience.permissionLevel !== "public"
+              );
+            },
+            fetch: (input, init): Promise<Response> =>
+              (deps.fetch ?? fetch)(input, init),
+            now: Date.now,
+            wait: (ms): Promise<void> => Bun.sleep(ms),
+          }),
+        );
+      }
+      if (config.adapters.matrix)
+        runtime.answer(roomForgetContract, async ({ request }) => ({
+          forgotten: await runtime.conversations.forgetMessages({
+            interfaceType: "matrix",
+            messageIds: request.messageIds,
+          }),
+        }));
       // Delivery's messages in encrypted rooms, from here and from the job
       // worker: only this process holds the bot's crypto.
       if (config.adapters.matrix) {

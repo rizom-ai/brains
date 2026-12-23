@@ -605,7 +605,11 @@ describe("ChatInterface keeps to the place's level", () => {
     conversations.addMessage = async (request): Promise<void> => {
       added.push(request.metadata);
     };
-    let room: unknown = { kept: true, groupId: "grp_board" };
+    let room: unknown = {
+      kept: true,
+      groupId: "grp_board",
+      doorAccounts: [],
+    };
     suite.harness.subscribe(roomGroupContract.name, async () => ({
       success: true,
       data: room,
@@ -630,7 +634,7 @@ describe("ChatInterface keeps to the place's level", () => {
     ]);
 
     // A few people's own room, which nobody asked the brain to remember.
-    room = { kept: false };
+    room = { kept: false, doorAccounts: [] };
     await say();
     expect(added).toHaveLength(1);
   });
@@ -640,7 +644,7 @@ describe("ChatInterface keeps to the place's level", () => {
     let groupId: string | undefined = "grp_other";
     suite.harness.subscribe(roomGroupContract.name, async () => ({
       success: true,
-      data: { kept: true, groupId },
+      data: { doorAccounts: [], kept: true, groupId },
     }));
     await suite.harness.installPlugin(matrixPlugin());
     const channel = MockChatSdk.instances[0]?.channel(ROOM);

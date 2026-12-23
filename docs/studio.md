@@ -182,7 +182,7 @@ Build details, routes and automation follow under **Technical**.
 - Actions the brain proposes, such as saving or changing an entry, wait for your approval in the conversation. Each request expires after 15 minutes. Ask again if you still want the action. If you disconnect after approving, check the conversation for the result before trying again.
 - **History** lists past conversations. A conversation can be renamed, archived or deleted.
 
-**Rooms and people** stand above your chats on a brain with a Matrix homeserver. The line under a conversation's name says who can read it and whether the brain is there; select it to see everyone.
+**Rooms and people** stand above your chats on a brain with a Matrix homeserver. The line under a conversation's name says who can read it and whether the brain is there; select it to see everyone. An admin can also [connect a Discord channel](./interface-setup.md#what-the-brain-shows-in-a-shared-place) there, so people take part in the room without leaving Discord.
 
 - **Everyone** holds the brain and every active Trusted and Admin person. It follows the People page.
 - **A room** is for a few people, about one thing. Select **New**, then **Open a room**, name it and choose who is in it, with or without the brain. Anyone in it can add people from the team, who read from the moment they come in, and anyone can leave.

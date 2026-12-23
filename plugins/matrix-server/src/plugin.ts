@@ -12,6 +12,7 @@ import {
   a2aPeerTrustChangedChannel,
   peopleChangedChannel,
   authIdentityLinkedChannel,
+  type ActorRef,
   type AuthIdentitySummary,
   BRAIN_BOT_LOCALPART,
   permissionToVisibilityScope,
@@ -26,6 +27,8 @@ import {
   roomFileSendContract,
   roomLeaveContract,
   roomOpenContract,
+  doorNewsContract,
+  type RoomDoorPlate,
   roomSeenContract,
   roomSendContract,
   roomsListContract,
@@ -88,6 +91,7 @@ import {
 import {
   matrixAccount,
   matrixApproveDevice,
+  matrixAskRemoval,
   matrixDeclineDevice,
   matrixHandlers,
   matrixUnlinkAccount,
@@ -113,6 +117,15 @@ import { signInAsPerson, type PersonSession } from "./person-sign-in";
 import { forwardingRoutes, wellKnownRoutes } from "./routes";
 import { inviteToSharedRooms } from "./shared-room-invites";
 import { nameAccount, withoutAddedSuffix } from "./display-names";
+import { DoorAccounts } from "./doors/door-accounts";
+import { DoorStore } from "./doors/door-store";
+import {
+  doorAccountsOf,
+  plateOf,
+  roomBehind,
+  type RoomDoors,
+} from "./doors/room-doors";
+import { startDoors } from "./doors/start-doors";
 
 /** How long to wait before asking a homeserver that is still starting again. */
 const BOT_RETRY_DELAY_MS = 15_000;
@@ -217,6 +230,7 @@ export interface MatrixServerState {
   routes: WebRouteDefinition[];
   /** What Studio's Matrix page and the agent's tools run; none in a job worker. */
   matrix?: MatrixHandlers | undefined;
+  askRemoval?: ((asker: ActorRef) => Promise<boolean>) | undefined;
 }
 
 export interface MatrixServerDeps {
@@ -555,6 +569,17 @@ export function createMatrixServerPackage(
             }),
         );
         let tendRooms: (() => Promise<void>) | undefined;
+        // Answered from the start: until its room is reached, a connected
+        // channel would otherwise be answered in the other app itself.
+        const doorStore = new DoorStore((options) =>
+          runtime.classRuntimeState.scoped(options),
+        );
+        let doors: RoomDoors | undefined;
+        runtime.answer(doorNewsContract, async ({ request }) => {
+          const roomId = roomBehind(await doorStore.doors(), request);
+          if (roomId) void doors?.poke(roomId, request.changed);
+          return { connected: roomId !== undefined };
+        });
         runtime.listen(
           peopleChangedChannel,
           // Not waited for: an admin's change is made either way.
@@ -811,6 +836,16 @@ export function createMatrixServerPackage(
             return;
           }
           const fetchFn = deps.fetch ?? fetch;
+          const logout = async (accessToken: string): Promise<void> => {
+            const response = await fetchFn(`${homeserverBase}/logout`, {
+              method: "POST",
+              headers: { authorization: `Bearer ${accessToken}` },
+            });
+            // 401: the session is gone already.
+            if (!response.ok && response.status !== 401) {
+              throw new Error(`Matrix logout failed: ${response.status}`);
+            }
+          };
           const devices = new PersonDevices({
             homeserverUrl: config.homeserverUrl,
             process: deviceProcess,
@@ -839,16 +874,7 @@ export function createMatrixServerPackage(
                 deviceName: "your brain",
                 fetch: fetchFn,
               }),
-            logout: async (accessToken): Promise<void> => {
-              const response = await fetchFn(`${homeserverBase}/logout`, {
-                method: "POST",
-                headers: { authorization: `Bearer ${accessToken}` },
-              });
-              // 401: the session is gone already.
-              if (!response.ok && response.status !== 401) {
-                throw new Error(`Matrix logout failed: ${response.status}`);
-              }
-            },
+            logout,
             logger: runtime.logger,
             onStarted: (userId, session): void => {
               void cleanName(userId, session);
@@ -922,6 +948,51 @@ export function createMatrixServerPackage(
             const { homeserverUrl: baseUrl } = config;
             return { baseUrl, accessToken: state.accessToken, fetch: fetchFn };
           };
+          const actAs = async (
+            userId: string,
+          ): Promise<ActingAccount | undefined> => {
+            const state = await peopleState.get(userId);
+            return state?.keys === "held"
+              ? {
+                  matrixUserId: state.matrixUserId,
+                  request: requestAs(state),
+                }
+              : undefined;
+          };
+          const roomsOf = async (userId: string): Promise<AccountRoom[]> => {
+            const state = await peopleState.get(userId);
+            return state?.keys === "held"
+              ? accountRooms(state.matrixUserId, requestAs(state, "unstable"))
+              : [];
+          };
+          const doorRows = runtime.classRuntimeState.scoped({
+            namespace: "matrix-server.door-accounts",
+            schema: personStateSchema,
+          });
+          const doorAccounts = new DoorAccounts({
+            homeserverUrl: config.homeserverUrl,
+            serverName: config.serverName,
+            registrationToken: held.registrationToken,
+            process: deviceProcess,
+            store: {
+              ...sealedFields(
+                doorRows,
+                sealer,
+                PERSON_SECRETS,
+                personStateSchema,
+              ),
+              delete: (account): Promise<boolean> => doorRows.delete(account),
+              userIds: async (): Promise<string[]> =>
+                (await doorRows.list()).map(({ key }) => key),
+            },
+            wanted: (): ReturnType<typeof doorAccountsOf> =>
+              doorAccountsOf(doorStore),
+            logout,
+            now: Date.now,
+            wait: (ms): Promise<void> => Bun.sleep(ms),
+            fetch: fetchFn,
+            logger: runtime.logger,
+          });
           const rooms = new TeamRooms({
             brain: (): RoomPerson => ({
               id: botUserId,
@@ -929,6 +1000,16 @@ export function createMatrixServerPackage(
             }),
             people: (): TeamPerson[] => team,
             everyone: (): EveryoneRoom | undefined => everyone,
+            isDoor: (id): boolean => doorAccounts.isOurs(id),
+            doors: async (): Promise<ReadonlyMap<string, RoomDoorPlate>> =>
+              new Map(
+                [...(await doorStore.doors())].flatMap(
+                  ([roomId, door]): [string, RoomDoorPlate][] => {
+                    const plate = plateOf(door);
+                    return plate ? [[roomId, plate]] : [];
+                  },
+                ),
+              ),
             isGroupRoom: (roomId): boolean => groupRooms.has(roomId),
             isReadable: async (about, level): Promise<boolean> => {
               const entry = await runtime.messaging.request(
@@ -940,21 +1021,8 @@ export function createMatrixServerPackage(
               );
               return entry.status === "answered" && entry.data !== null;
             },
-            actAs: async (userId): Promise<ActingAccount | undefined> => {
-              const state = await peopleState.get(userId);
-              return state?.keys === "held"
-                ? {
-                    matrixUserId: state.matrixUserId,
-                    request: requestAs(state),
-                  }
-                : undefined;
-            },
-            accountRooms: async (userId): Promise<AccountRoom[]> => {
-              const state = await peopleState.get(userId);
-              return state?.keys === "held"
-                ? accountRooms(state.matrixUserId, requestAs(state, "unstable"))
-                : [];
-            },
+            actAs,
+            accountRooms: roomsOf,
             failed: (error): void =>
               runtime.logger.warn("Could not bring someone into a room yet", {
                 error,
@@ -1030,7 +1098,16 @@ export function createMatrixServerPackage(
           );
           runtime.answer(roomGroupContract, async ({ request }) => {
             const groupId = groupRooms.get(request.roomId);
-            if (!groupId) return { kept: everyone?.roomId === request.roomId };
+            const present = request.present.filter(
+              (id) => !doorAccounts.isOurs(id),
+            );
+            const accounts = {
+              doorAccounts: request.present.filter((id) =>
+                doorAccounts.isOurs(id),
+              ),
+            };
+            if (!groupId)
+              return { ...accounts, kept: everyone?.roomId === request.roomId };
             // Read anew: the room may be a moment behind the group.
             const [groups, users] = await Promise.all([
               auth.peopleGroups.list(),
@@ -1038,9 +1115,9 @@ export function createMatrixServerPackage(
             ]);
             const group = groups.find(({ id }) => id === groupId);
             const members = await Promise.all(users.map(teamMember));
-            return group?.hasRoom && allInGroup(group, members, request.present)
-              ? { groupId, kept: true }
-              : { kept: false };
+            return group?.hasRoom && allInGroup(group, members, present)
+              ? { ...accounts, groupId, kept: true }
+              : { ...accounts, kept: false };
           });
           runtime.answer(roomOpenContract, async ({ request }) => ({
             roomId: await rooms.open(request),
@@ -1112,6 +1189,7 @@ export function createMatrixServerPackage(
                   botUserId,
                   serverName: config.serverName,
                   people: members,
+                  isDoor: (id: string): boolean => doorAccounts.isOurs(id),
                   failed,
                 };
                 everyone = await keepRoom({
@@ -1128,6 +1206,32 @@ export function createMatrixServerPackage(
               } catch (error) {
                 failed(error);
               }
+            });
+          const bot = await botSession;
+          if (bot)
+            doors = startDoors({
+              runtime,
+              store: doorStore,
+              accounts: doorAccounts,
+              devices: deviceProcess,
+              brain: {
+                matrixUserId: botUserId,
+                request: bot.request.bind(bot),
+              },
+              people: (): TeamPerson[] => team,
+              runs: (userId) => devices.runs(userId),
+              actAs,
+              accountRooms: roomsOf,
+              userOf: async (type, subject): Promise<string | undefined> => {
+                const access = await auth.resolveIdentityAccess({
+                  type,
+                  subject,
+                });
+                return access.state === "resolved"
+                  ? access.principal.userId
+                  : undefined;
+              },
+              mediaAs,
             });
           tendRooms = tendKeptRooms;
           people = devices;
@@ -1148,6 +1252,8 @@ export function createMatrixServerPackage(
 
         return {
           matrix,
+          askRemoval: async (asker): Promise<boolean> =>
+            (await doors?.askRemoval(asker)) ?? false,
           routes: [
             ...wellKnownRoutes({
               serverName: config.serverName,
@@ -1176,9 +1282,12 @@ export function createMatrixServerPackage(
     {
       // The person's own account, as Studio's Matrix page shows and changes it.
       operations: (context) => {
-        const { matrix } = context.state;
+        const { matrix, askRemoval } = context.state;
         if (!matrix) return [];
         return [
+          matrixAskRemoval.bind(context, async ({ caller }) => ({
+            asked: (caller && (await askRemoval?.(caller.ref))) ?? false,
+          })),
           matrixAccount.bind(context, ({ caller }) => matrix.account(caller)),
           matrixApproveDevice.bind(context, ({ caller, input }) =>
             matrix.approve(caller, input.id),

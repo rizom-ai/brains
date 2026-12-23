@@ -1,4 +1,8 @@
-import { isBrainBotUserId, type RoomEntry } from "@brains/contracts";
+import {
+  isBrainBotUserId,
+  isDoorAccount,
+  type RoomEntry,
+} from "@brains/contracts";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
   matchSpaceSelector,
@@ -44,6 +48,11 @@ export type Place = {
 export interface KeptRoom {
   groupId?: string | undefined;
   kept: boolean;
+  /**
+   * Accounts there that stand for a connected channel of another app, or for
+   * someone who writes from it. An admin said only the team reads that one.
+   */
+  doorAccounts: string[];
 }
 
 /** Who asks, at their own level wherever they ask. */
@@ -149,16 +158,24 @@ export class PlaceLevels {
       const about = room.about && { about: room.about };
       if (person && rest.length === 0)
         return { kind: "private", person, ...about };
-      const known = await Promise.all(
-        room.others.map((userId) => this.isTeammate(userId, bot)),
-      );
-      const isTeam = known.length > 0 && known.every(Boolean);
+      const strangers = (
+        await Promise.all(
+          room.others.map(async (userId) =>
+            (await this.isTeammate(userId, bot)) ? [] : [userId],
+          ),
+        )
+      ).flat();
+      const mayBeTeam =
+        room.others.length > 0 &&
+        strangers.every((userId) => isDoorAccountId(userId, bot));
+      const kept = mayBeTeam
+        ? await this.roomOf(roomId, room.others)
+        : undefined;
+      const isTeam =
+        mayBeTeam &&
+        strangers.every((userId) => kept?.doorAccounts.includes(userId));
       return {
-        ...shared(
-          policy,
-          isTeam,
-          isTeam ? await this.roomOf(roomId, room.others) : undefined,
-        ),
+        ...shared(policy, isTeam, isTeam ? kept : undefined),
         ...about,
       };
     } catch (error) {
@@ -222,6 +239,11 @@ function shared(
     },
     ...(room?.kept && { kept: true }),
   };
+}
+
+/** Whether it could be one: the brain that has the room says if it is. */
+function isDoorAccountId(userId: string, bot: string): boolean {
+  return isDoorAccount(userId) && serverOf(userId) === serverOf(bot);
 }
 
 function serverOf(userId: string): string {

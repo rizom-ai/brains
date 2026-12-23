@@ -263,6 +263,7 @@ function createDefaultMockConversationService(): IConversationService {
     searchConversations: async () => [],
     updateConversationMetadata: async () => false,
     deleteConversation: async () => false,
+    forgetMessages: async () => 0,
     deleteExpiredGuestConversations: async () => 0,
     close: (): void => {},
   };

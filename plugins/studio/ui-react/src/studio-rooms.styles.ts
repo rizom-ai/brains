@@ -49,7 +49,15 @@ export const roomStyles: Record<
   | "missedPoints"
   | "newLine"
   | "picking"
-  | "pickingText",
+  | "pickingText"
+  | "event"
+  | "via"
+  | "sees"
+  | "personAction"
+  | "partActions"
+  | "points"
+  | "tick"
+  | "faceless",
   stylex.StyleXStyles
 > = stylex.create({
   // People are round; rooms and the brain are square.
@@ -247,7 +255,8 @@ export const roomStyles: Record<
     fontSize: 15,
     color: "var(--console-text)",
     textAlign: "left",
-    cursor: "pointer",
+    cursor: { default: "pointer", ":disabled": "default" },
+    opacity: { default: null, ":disabled": 0.65 },
   },
   chosen: { backgroundColor: "var(--console-card-soft)" },
   form: { display: "grid", gap: 16 },
@@ -334,6 +343,56 @@ export const roomStyles: Record<
     color: "var(--console-text)",
   },
   pickingText: { flex: "1 1 220px", margin: 0 },
+  // What happened to the room, between what was said in it.
+  event: {
+    margin: "0 0 20px",
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    lineHeight: 1.5,
+    textAlign: "center",
+    color: "var(--console-text-muted)",
+  },
+  via: {
+    marginInlineStart: 8,
+    paddingInline: 6,
+    borderRadius: 5,
+    backgroundColor: "var(--console-card-soft)",
+    fontFamily: "var(--console-ui)",
+    fontSize: 12,
+    fontWeight: 500,
+    lineHeight: "20px",
+    color: "var(--console-text-muted)",
+  },
+  sees: {
+    margin: 0,
+    paddingBlock: "8px 0",
+    paddingInline: { default: 24, [PHONE]: 14 },
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    lineHeight: 1.5,
+    color: "var(--console-text-muted)",
+  },
+  personAction: { marginInlineStart: "auto" },
+  partActions: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 },
+  points: {
+    margin: 0,
+    paddingInlineStart: 18,
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    lineHeight: 1.6,
+    color: "var(--console-text-muted)",
+  },
+  tick: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 44,
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    color: "var(--console-text)",
+    cursor: "pointer",
+  },
+  faceless: { gridTemplateColumns: "minmax(0,1fr) auto" },
   field: {
     display: "grid",
     gap: 5,

@@ -45,6 +45,7 @@ for (const useThreads of [true, false]) {
       useThreads,
     }),
     (warning) => events.push(warning),
+    async () => false,
   );
   const chat = new Chat({
     userName: "test-bot",

@@ -142,6 +142,8 @@ beforeEach(() => {
     throw new Error("Not used here");
   };
   rooms = new TeamRooms({
+    isDoor: (): boolean => false,
+    doors: async (): Promise<Map<string, never>> => new Map<string, never>(),
     brain: (): RoomPerson => ({ id: BOT, name: "Rover" }),
     people: (): TeamPerson[] => people,
     everyone: (): EveryoneRoom => ({ roomId: TEAM, left: [] }),

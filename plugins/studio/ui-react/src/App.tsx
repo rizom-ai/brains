@@ -811,6 +811,7 @@ export function App(): ReactElement {
             libraryNavigation={libraryNavigation}
             apiPath={activeWorkspace.chatApiPath}
             canSearchEntries={principalRole() !== "public"}
+            isAdmin={principalRole() === "admin"}
             draftStore={chatDraftStore}
             onNavigationStateChange={setChatNavigation}
             studioBasePath={studioBasePath}
