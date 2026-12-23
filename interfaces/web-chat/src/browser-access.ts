@@ -4,6 +4,7 @@ import type { InterfaceRuntime } from "@brains/sdk/internal/interface-runtime";
 import { webChatInterfaceType } from "./config";
 import {
   canAccessBrowserConversation,
+  ownsConversation,
   type WebChatConversationAccess,
 } from "./conversation-access";
 
@@ -64,24 +65,33 @@ export class BrowserAccessResolver {
     return this.toConversationAccess(access.permissionLevel, access.principal);
   }
 
-  toConversationAccess(
+  async toConversationAccess(
     permissionLevel: UserPermissionLevel,
     principal: AuthPrincipal | undefined,
-  ): WebChatConversationAccess {
+  ): Promise<WebChatConversationAccess> {
+    if (!principal) return { permissionLevel };
+    const { personId, userId } = principal;
+    const groups = (await this.runtime.auth()?.peopleGroups.list()) ?? [];
     return {
       permissionLevel,
-      ...(principal ? { personId: principal.personId } : {}),
+      personId,
+      userId,
+      groupIds: groups.flatMap(({ id, memberPersonIds }) =>
+        memberPersonIds.includes(personId) ? [id] : [],
+      ),
     };
   }
 
   requireExistingWebChatConversation(
     conversationId: string,
     access: WebChatConversationAccess,
+    options: { owned?: boolean } = {},
   ): Promise<Response | undefined> {
     return this.requireExistingBrowserConversation(
       conversationId,
       webChatInterfaceType,
       access,
+      options,
     );
   }
 
@@ -101,9 +111,11 @@ export class BrowserAccessResolver {
     conversationId: string,
     interfaceType: string,
     access: WebChatConversationAccess,
+    options: { owned?: boolean } = {},
   ): Promise<Response | undefined> {
     const conversation = await this.runtime.conversations.get(conversationId);
-    return canAccessBrowserConversation(conversation, access, interfaceType)
+    return canAccessBrowserConversation(conversation, access, interfaceType) &&
+      (!options.owned || ownsConversation(conversation, access))
       ? undefined
       : new Response("Conversation not found", { status: 404 });
   }

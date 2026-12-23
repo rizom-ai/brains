@@ -45,7 +45,7 @@ function createDeps(
       permissionLevel: "trusted",
       hasChatAccess: true,
     }),
-    toConversationAccess: (permissionLevel) => ({ permissionLevel }),
+    toConversationAccess: async (permissionLevel) => ({ permissionLevel }),
     ensureConversation: async () => undefined,
     requireExistingConversation: async () => undefined,
     ...overrides,

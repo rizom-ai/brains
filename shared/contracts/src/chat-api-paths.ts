@@ -7,6 +7,7 @@ export interface ChatApiPaths {
   sessions: string;
   continuity: string;
   sessionArchive: string;
+  sessionSharing: string;
   messages: string;
   uploads: string;
   contextSessions: string;
@@ -26,6 +27,7 @@ export function createChatApiPaths(
     sessions: `${normalized}/sessions`,
     continuity: `${normalized}/continuity`,
     sessionArchive: `${normalized}/sessions/archive`,
+    sessionSharing: `${normalized}/sessions/sharing`,
     messages: `${normalized}/messages`,
     uploads: `${normalized}/uploads`,
     contextSessions: `${normalized}/context-sessions`,

@@ -1,6 +1,6 @@
 import type { AgentContextItem } from "@brains/contracts";
 import { framedFileText } from "./file-text";
-import type { Message } from "@brains/conversation-service";
+import { heldMessageIds, type Message } from "@brains/conversation-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import type { ModelMessage, UserContent } from "ai";
 import type { ChatAttachment } from "./agent-types";
@@ -15,6 +15,7 @@ import {
 import { isRecord } from "@brains/utils/is-record";
 import { z } from "@brains/utils/zod";
 import { isPdfAttachment } from "./attachment-kind";
+import type { TurnLevels } from "./shared-place";
 
 export function toModelMessages(messages: Message[]): ModelMessage[] {
   return messages.map((msg) =>
@@ -149,6 +150,22 @@ export function filterConversationHistoryForPermission(
     if (groupId !== undefined && groupId !== currentGroupId) return false;
     return PERMISSION_RANK[storedLevel] <= PERMISSION_RANK[currentLevel];
   });
+}
+
+/** What the model is given of the conversation so far, for one turn. */
+export function historyForTurn(
+  messages: Message[],
+  turn: TurnLevels,
+): Message[] {
+  const { userPermissionLevel, sharedPlace } = turn;
+  if (!sharedPlace?.sharedChat)
+    return filterConversationHistoryForPermission(
+      messages,
+      userPermissionLevel,
+      sharedPlace?.groupId,
+    );
+  const held = heldMessageIds(messages);
+  return messages.filter(({ id }) => !held.has(id));
 }
 
 export function buildModelMessages(

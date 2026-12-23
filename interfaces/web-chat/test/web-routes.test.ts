@@ -21,6 +21,8 @@ function routesBelow(apiPath: string): WebRouteDefinition[] {
       handleDeleteSessionRequest: ok,
       handleRenameSessionRequest: ok,
       handleArchiveSessionRequest: ok,
+      handleReadersRequest: ok,
+      handleShareRequest: ok,
       handleMessagesRequest: ok,
       handleContextSessionRequest: ok,
       handleArtifactAttachmentRequest: ok,
@@ -42,6 +44,7 @@ describe("Web Chat public API routes", () => {
     expect(registered).toContain(paths.actions);
     expect(registered).toContain(paths.sessions);
     expect(registered).toContain(paths.sessionArchive);
+    expect(registered).toContain(paths.sessionSharing);
     expect(registered).toContain(paths.messages);
     expect(registered).toContain(paths.uploads);
     expect(registered).toContain(paths.contextSessions);
@@ -95,6 +98,7 @@ describe("Web Chat public API routes", () => {
           "DELETE /api/chat/sessions",
           "PUT /api/chat/sessions",
           "PUT /api/chat/sessions/archive",
+          "PUT /api/chat/sessions/sharing",
           "POST /api/chat/context-sessions",
           "POST /api/chat/uploads",
           "POST /api/agent/chat",

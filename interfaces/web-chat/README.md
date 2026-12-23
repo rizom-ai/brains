@@ -131,6 +131,27 @@ access never becomes an operator session. Studio owns operator browser state,
 including session selection, uploads, approvals, rename, archive and confirmed
 permanent deletion. Both use the existing Web Chat API and conversation service.
 
+## Shared chats
+
+A chat is its owner's alone, admins included, until the owner shares it with
+the team, a people group or certain people (`sharedWith` in its metadata).
+A chat from before chats had owners stays the admins'.
+
+- **Reading:** they read it from the beginning and go on with it under their own
+  names. Access is checked on every request, so ending the sharing, or leaving
+  the group, closes the chat at once. Only the owner shares, renames, archives
+  or deletes it.
+- **What stays with the owner:** an answer that may hold what the team cannot
+  see, with its question. An admin's answer records whether everything it was
+  made from is the team's to read (`answerLevel`, `shell/ai-service/src/answer-level.ts`).
+  Only records read with `system_search`, `system_get` and `system_list` can
+  show that. Any other tool leaves the answer with the owner, and so does an
+  earlier answer it could repeat. An answer without that record counts at the
+  level it was given at. The owner sees which ones these are; the others are not
+  told, in the history, the title, the search or the model's own view.
+- **New answers** keep to what the team may see, whoever asks
+  ([Interface Setup](../../docs/interface-setup.md#what-the-brain-shows-in-a-shared-place)).
+
 ## Inbox conversations
 
 Studio owns the **Chat** interaction and universal Inbox **Discuss in chat**

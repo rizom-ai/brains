@@ -13,10 +13,15 @@ export const studioChatKeys: {
   messages: (
     conversationId: string,
   ) => readonly ["studio", "chat", "messages", string];
+  readers: (
+    conversationId: string,
+  ) => readonly ["studio", "chat", "readers", string];
 } = {
   sessions: ["studio", "chat", "sessions"] as const,
   messages: (conversationId: string) =>
     ["studio", "chat", "messages", conversationId] as const,
+  readers: (conversationId: string) =>
+    ["studio", "chat", "readers", conversationId] as const,
 };
 
 type ChatActionCard = Extract<ChatCard, { kind: "actions" }>;

@@ -1,5 +1,16 @@
 # @brains/note
 
+## 0.2.0-alpha.1174
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1174
+  - @brains/atproto-contracts@0.2.0-alpha.1174
+  - @brains/contracts@0.2.0-alpha.1174
+  - @brains/document@0.2.0-alpha.1174
+  - @brains/utils@0.2.0-alpha.1174
+
 ## 0.2.0-alpha.1173
 
 ### Patch Changes

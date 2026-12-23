@@ -57,7 +57,11 @@ export {
   type ChatEventAction,
 } from "./chat-actions";
 export {
+  CHAT_SHARING_METADATA_KEY,
   archiveChatSessionResponseSchema,
+  chatReadersSchema,
+  chatSharingSchema,
+  shareChatRequestSchema,
   branchChatSessionRequestSchema,
   chatContextHandoffRequestSchema,
   chatContextHandoffResponseSchema,
@@ -70,7 +74,10 @@ export {
   type ArchiveChatSessionResponse,
   type ChatContextHandoffRequest,
   type ChatContextHandoffResponse,
+  type ChatPerson,
+  type ChatReaders,
   type ChatSession,
+  type ChatSharing,
   type ChatSessionListQuery,
   type ChatSessionsResponse,
   type DeleteChatSessionResponse,

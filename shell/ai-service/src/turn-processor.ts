@@ -32,7 +32,10 @@ import { getErrorMessage } from "@brains/utils/error";
 import { isRecord } from "@brains/utils/is-record";
 import { type Logger } from "@brains/utils/logger";
 import type { IMCPService } from "@brains/mcp-service";
-import type { ConversationMessageActor } from "@brains/conversation-service";
+import type {
+  ConversationMessageActor,
+  Message,
+} from "@brains/conversation-service";
 import type { IBrainCharacterService } from "@brains/identity-service";
 import type {
   AgentConfig,
@@ -58,7 +61,7 @@ import {
   buildAgentContextInstructions,
   buildMessageWithAttachments,
   buildModelMessages,
-  filterConversationHistoryForPermission,
+  historyForTurn,
   resolveConversationUploadContinuity,
 } from "./conversation-messages";
 import {
@@ -87,6 +90,7 @@ import {
 import { toTokenUsage } from "./generation-options";
 import { aiProviderDeclinedMessage } from "./errors";
 import { fetchAgentContext } from "./agent-context-fetch";
+import { answerLevelOf } from "./answer-level";
 import { ConfirmedActionRunner } from "./confirmed-action-runner";
 import {
   TurnMessageRecorder,
@@ -133,6 +137,8 @@ interface PreparedTurn {
   contextItems: AgentContextItem[] | undefined;
   messages: ReturnType<typeof buildModelMessages>;
   agentContextInstructions: ReturnType<typeof buildAgentContextInstructions>;
+  /** The earlier messages the model is given. */
+  history: Message[];
 }
 
 type GenerateResult = Awaited<ReturnType<BrainAgent["generate"]>>;
@@ -479,10 +485,9 @@ export class TurnProcessor {
       await this.deps.conversationService.getMessages(conversationId, {
         limit: 50,
       });
-    const historyMessages = filterConversationHistoryForPermission(
+    const historyMessages = historyForTurn(
       storedHistoryMessages,
-      userPermissionLevel,
-      turn.input.sharedPlace?.groupId,
+      turn.input,
     ).map((entry) => (turn.guest ? { ...entry, metadata: null } : entry));
 
     const uploadContinuity = resolveConversationUploadContinuity({
@@ -532,6 +537,7 @@ export class TurnProcessor {
       contextItems,
       messages: buildModelMessages(historyMessages, modelMessage),
       agentContextInstructions: buildAgentContextInstructions(contextItems),
+      history: historyMessages,
     };
   }
 
@@ -828,6 +834,15 @@ export class TurnProcessor {
         userPermissionLevel,
         sharedPlace: turn.input.sharedPlace,
         cards: responseCards,
+        // Only an admin's private answer can hold more than the team may see.
+        ...(userPermissionLevel === "admin" && {
+          answerLevel: answerLevelOf({
+            steps: result.steps,
+            contextItems: prepared.contextItems,
+            history: prepared.history,
+            attachments: prepared.effectiveAttachments,
+          }),
+        }),
         ...turnFacts,
       });
 

@@ -339,18 +339,7 @@ export function StudioChrome(props: {
                 )}
                 title={bar.title}
               >
-                {bar.editTitle ? (
-                  <button
-                    className={navClass("", chrome.editTitle)}
-                    type="button"
-                    aria-label={`Edit title: ${bar.title}`}
-                    onClick={bar.editTitle}
-                  >
-                    {bar.title}
-                  </button>
-                ) : (
-                  bar.title
-                )}
+                {bar.title}
               </h1>
               <button
                 type="button"

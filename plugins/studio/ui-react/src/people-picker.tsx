@@ -12,6 +12,8 @@ export function Choice(props: {
   note?: string | undefined;
   /** Absent for what is chosen by clicking it. */
   checked?: boolean | undefined;
+  /** One of several that exclude each other. */
+  isRadio?: boolean | undefined;
   disabled?: boolean | undefined;
   onChoose: () => void;
 }): ReactElement {
@@ -20,7 +22,7 @@ export function Choice(props: {
     <button
       type="button"
       {...(checked !== undefined && {
-        role: "checkbox",
+        role: props.isRadio ? "radio" : "checkbox",
         "aria-checked": checked,
       })}
       disabled={props.disabled}

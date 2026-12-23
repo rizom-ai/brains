@@ -1,7 +1,8 @@
-import type {
-  ConversationMessageActor,
-  ConversationMessageMetadata,
-  ConversationMessageSource,
+import {
+  ANSWER_LEVEL_METADATA_KEY,
+  type ConversationMessageActor,
+  type ConversationMessageMetadata,
+  type ConversationMessageSource,
 } from "@brains/conversation-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import type { SharedPlace } from "./shared-place";
@@ -37,6 +38,8 @@ export interface AgentMessageMetadata extends ConversationMessageMetadata {
   agentContactCandidates?: AgentContactCandidate[];
   /** Host facts about a completed reply's turn. */
   assistantTurn?: AssistantTurn;
+  /** The lowest level that may read everything an answer was made from. */
+  answerLevel?: UserPermissionLevel;
   /** Legacy metadata key from older builds. Do not write new values. */
   entityMemoryNote?: string;
 }
@@ -70,6 +73,7 @@ export async function buildMessageMetadata(params: {
   entityMemoryRefs?: EntityMemoryRef[];
   agentContactCandidates?: AgentContactCandidate[];
   assistantTurn?: AssistantTurn | undefined;
+  answerLevel?: UserPermissionLevel | undefined;
   canonicalIdentityResolver?: ActorEnricher;
 }): Promise<AgentMessageMetadata> {
   const {
@@ -82,6 +86,7 @@ export async function buildMessageMetadata(params: {
     entityMemoryRefs = [],
     agentContactCandidates = [],
     assistantTurn,
+    answerLevel,
     canonicalIdentityResolver,
   } = params;
   const enrichedActor = actor
@@ -108,6 +113,7 @@ export async function buildMessageMetadata(params: {
     ...(entityMemoryRefs.length > 0 ? { entityMemoryRefs } : {}),
     ...(agentContactCandidates.length > 0 ? { agentContactCandidates } : {}),
     ...(assistantTurn ? { [ASSISTANT_TURN_METADATA_KEY]: assistantTurn } : {}),
+    ...(answerLevel ? { [ANSWER_LEVEL_METADATA_KEY]: answerLevel } : {}),
   };
 }
 

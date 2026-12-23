@@ -51,6 +51,7 @@ import {
   type BrowserAccessDeps,
 } from "./browser-access";
 import { ChatRequestHandler } from "./chat-request-handler";
+import { handleReadersRequest, handleShareRequest } from "./sharing-handlers";
 import { ChatStreamTransport } from "./chat-stream-transport";
 import {
   webChatConfigSchema,
@@ -368,7 +369,7 @@ class WebChatHost {
               conversation: async (id) =>
                 !(await this.access.requireExistingWebChatConversation(
                   id,
-                  this.access.toConversationAccess(
+                  await this.access.toConversationAccess(
                     principal.permissionLevel,
                     principal,
                   ),
@@ -405,6 +406,10 @@ class WebChatHost {
           this.handleRenameSessionRequest(request),
         handleArchiveSessionRequest: (request): Promise<Response> =>
           this.handleArchiveSessionRequest(request),
+        handleReadersRequest: (request): Promise<Response> =>
+          handleReadersRequest(request, this.sharingDeps),
+        handleShareRequest: (request): Promise<Response> =>
+          handleShareRequest(request, this.sharingDeps),
         handleMessagesRequest: (request): Promise<Response> =>
           observeChatRead(
             "history",
@@ -518,9 +523,11 @@ class WebChatHost {
     if (!parsed.success) {
       return new Response("Invalid chat action request", { status: 400 });
     }
+    // An action runs as the brain's owner sees it, so it is not the others'.
     const accessError = await this.access.requireExistingWebChatConversation(
       parsed.data.conversationId,
-      this.access.toConversationAccess(permissionLevel, principal),
+      await this.access.toConversationAccess(permissionLevel, principal),
+      { owned: true },
     );
     if (accessError) return accessError;
 
@@ -636,6 +643,19 @@ class WebChatHost {
 
   private async handleSessionsRequest(request: Request): Promise<Response> {
     return handleSessionsRouteRequest(request, {
+      isContextTeamReadable: (handoff) =>
+        this.chat.isContextReadable(handoff, "trusted", request.signal),
+      ownerNames: async (personIds): Promise<Map<string, string>> =>
+        new Map(
+          personIds.size === 0
+            ? []
+            : ((await this.runtime.auth()?.listUsers()) ?? []).flatMap(
+                (user) =>
+                  personIds.has(user.personId)
+                    ? [[user.personId, user.displayName] as const]
+                    : [],
+              ),
+        ),
       conversations: this.runtime.conversations,
       resolveAccess: (nextRequest) =>
         this.access.resolveConversationAccess(nextRequest),
@@ -676,6 +696,16 @@ class WebChatHost {
         this.access.resolveConversationAccess(nextRequest),
       interfaceType: webChatInterfaceType,
     });
+  }
+
+  private get sharingDeps(): Parameters<typeof handleShareRequest>[1] {
+    return {
+      conversations: this.runtime.conversations,
+      auth: () => this.runtime.auth(),
+      resolveAccess: (request) =>
+        this.access.resolveConversationAccess(request),
+      interfaceType: webChatInterfaceType,
+    };
   }
 
   private async handleArtifactAttachmentRequest(

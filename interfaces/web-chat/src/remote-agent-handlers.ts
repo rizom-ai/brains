@@ -39,7 +39,7 @@ export interface RemoteAgentHandlerDeps {
   toConversationAccess: (
     permissionLevel: UserPermissionLevel,
     principal: AuthPrincipal | undefined,
-  ) => WebChatConversationAccess;
+  ) => Promise<WebChatConversationAccess>;
   /** Create the remote-agent conversation when it does not exist yet. */
   ensureConversation: (
     conversationId: string,
@@ -117,7 +117,7 @@ export async function handleRemoteAgentChatRequest(
     parsed.data.conversationId,
     remoteAgentInterfaceType,
     remoteAgentChannelName,
-    deps.toConversationAccess(permissionLevel, principal),
+    await deps.toConversationAccess(permissionLevel, principal),
   );
   if (accessError) return accessError;
 
@@ -156,7 +156,7 @@ export async function handleRemoteAgentConfirmRequest(
   const accessError = await deps.requireExistingConversation(
     parsed.data.conversationId,
     remoteAgentInterfaceType,
-    deps.toConversationAccess(permissionLevel, principal),
+    await deps.toConversationAccess(permissionLevel, principal),
   );
   if (accessError) return accessError;
 
