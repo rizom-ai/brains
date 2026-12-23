@@ -111,8 +111,8 @@ export async function exerciseStudioPalette({
           );
         }),
     );
-    // Rotate with a query and a scope selected. Even the short strip above
-    // a landscape keyboard must fit a whole, tappable first match.
+    // Rotate with a query and scope selected. Search stays focused while
+    // the results get the full strip above a landscape keyboard.
     await page.cdp("Emulation.setDeviceMetricsOverride", {
       mobile: true,
       width: 568,
@@ -135,8 +135,33 @@ export async function exerciseStudioPalette({
             "Field notes" &&
           match &&
           match.height >= 44 &&
-          match.top >= 44 &&
+          document.activeElement === panel.querySelector("input") &&
+          match.top >= 0 &&
           match.bottom <= innerHeight,
+        );
+      }),
+    );
+    await clickText(page, filters, "Pages");
+    await waitForPage("two complete page matches beside the filters", () =>
+      evaluatePage(page, () => {
+        const panel = document.querySelector("[data-studio-palette]");
+        const input = panel?.querySelector("input");
+        const pages = panel?.querySelectorAll('[data-palette-item^="pages:"]');
+        return Boolean(
+          input &&
+          document.activeElement === input &&
+          input.value === "Field notes" &&
+          pages &&
+          pages.length >= 2 &&
+          [...pages].slice(0, 2).every((page) => {
+            const rect = page.getBoundingClientRect();
+            return (
+              rect.left >= input.getBoundingClientRect().right &&
+              rect.top >= 0 &&
+              rect.bottom <= innerHeight &&
+              rect.height >= 44
+            );
+          }),
         );
       }),
     );

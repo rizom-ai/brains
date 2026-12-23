@@ -244,18 +244,18 @@ export function StudioPalette(props: {
     }
   };
 
-  // A second toolbar can leave less than one result above the keyboard.
+  // Keep the controls mounted across rotation so the keyboard stays open.
   const scopes = phone && !related && (
     <div
       role="group"
       aria-label="Search in"
-      {...stylex.props(s.scopes, sideways && s.inlineScopes)}
+      {...stylex.props(s.scopes, sideways && s.shortScopes)}
     >
       {paletteScopes.map((name) => (
         <button
           key={name}
           type="button"
-          {...stylex.props(s.control, s.scope, sideways && s.inlineScope)}
+          {...stylex.props(s.control, s.scope)}
           aria-pressed={scope === name}
           onClick={() => {
             select(null);
@@ -289,167 +289,178 @@ export function StudioPalette(props: {
         <VisuallyHidden.Root>
           <DialogTitle>{title}</DialogTitle>
         </VisuallyHidden.Root>
-        <div
-          {...stylex.props(
-            s.field,
-            phone && s.touchField,
-            sideways && s.shortField,
-          )}
-        >
-          {phone && <StudioPhoneIcon name="search" size={20} />}
-          <input
-            ref={field}
-            enterKeyHint="search"
-            {...stylex.props(s.input, phone && s.touchInput)}
-            role="combobox"
-            aria-expanded="true"
-            aria-controls={listId}
-            aria-activedescendant={
-              items[activeIndex] ? `${listId}-${activeIndex}` : undefined
-            }
-            aria-label={title}
-            placeholder={
-              related
-                ? "Search saved entries…"
-                : phone
-                  ? "Search Studio…"
-                  : "Search or do…"
-            }
-            value={query}
-            autoFocus
-            onChange={(event) => resetSearch(event.currentTarget.value)}
-            onKeyDown={keydown}
-          />
-          {phone && query && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              {...stylex.props(s.control)}
-              onClick={() => {
-                resetSearch("");
-                field.current?.focus();
-              }}
+        <div {...stylex.props(sideways ? s.split : s.contents)}>
+          <div {...stylex.props(sideways ? s.controls : s.contents)}>
+            <div
+              {...stylex.props(
+                s.field,
+                phone && s.touchField,
+                sideways && s.shortField,
+              )}
             >
-              ×
-            </button>
-          )}
-          {sideways && scopes}
-          {phone && (
-            <button
-              type="button"
-              {...stylex.props(s.control, s.cancel)}
-              onClick={close}
-            >
-              Cancel
-            </button>
-          )}
-        </div>
-        {related && (
-          <p {...message}>
-            These matches weren’t cited in the answer.
-            {!sideways && " Try a shorter search to see different results."}
-          </p>
-        )}
-        {!sideways && scopes}
-        {(running ?? failure) && (
-          <p {...message} role="status">
-            {running ? "Running…" : failure}
-          </p>
-        )}
-        {searching && (
-          <p role="status" {...message}>
-            Searching…
-          </p>
-        )}
-        {remote === "failed" && (
-          <p role="status" {...message}>
-            {related
-              ? "Couldn’t search saved entries."
-              : "Couldn’t search pages and entries."}{" "}
-            <button
-              type="button"
-              {...stylex.props(s.control, s.cancel)}
-              onClick={() => {
-                select(null);
-                setRemote(null);
-                setAttempt((value) => value + 1);
-                field.current?.focus();
-              }}
-            >
-              Retry
-            </button>
-          </p>
-        )}
-        <div
-          {...stylex.props(s.list, sideways && s.shortList)}
-          id={listId}
-          role="listbox"
-          aria-busy={searching}
-        >
-          {items.length === 0 && remote !== null && remote !== "failed" ? (
-            <p role="option" aria-disabled="true" {...stylex.props(s.empty)}>
-              {related
-                ? query.trim().length < 2
-                  ? "Type at least two characters to search."
-                  : "No close matches. Try a name or a shorter phrase."
-                : query.trim()
-                  ? `Nothing matches “${query.trim()}”.`
-                  : scope === "Entries"
-                    ? "Type to find an entry."
-                    : "No results."}
-            </p>
-          ) : (
-            sections.map((section) => (
-              <div
-                key={section.id}
-                role="group"
-                aria-labelledby={`${listId}-${section.id}`}
-                {...stylex.props(s.section, sideways && s.shortSection)}
-              >
-                <div
-                  id={`${listId}-${section.id}`}
-                  role="presentation"
-                  {...stylex.props(s.label, sideways && s.shortLabel)}
+              {phone && <StudioPhoneIcon name="search" size={20} />}
+              <input
+                ref={field}
+                enterKeyHint="search"
+                {...stylex.props(s.input, phone && s.touchInput)}
+                role="combobox"
+                aria-expanded="true"
+                aria-controls={listId}
+                aria-activedescendant={
+                  items[activeIndex] ? `${listId}-${activeIndex}` : undefined
+                }
+                aria-label={title}
+                placeholder={
+                  related
+                    ? "Search saved entries…"
+                    : phone
+                      ? "Search Studio…"
+                      : "Search or do…"
+                }
+                value={query}
+                autoFocus
+                onChange={(event) => resetSearch(event.currentTarget.value)}
+                onKeyDown={keydown}
+              />
+              {phone && query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  {...stylex.props(s.control)}
+                  onClick={() => {
+                    resetSearch("");
+                    field.current?.focus();
+                  }}
                 >
-                  {section.label}
-                </div>
-                {section.items.map((item) => {
-                  const index = items.indexOf(item);
-                  return (
+                  ×
+                </button>
+              )}
+              {phone && (
+                <button
+                  type="button"
+                  {...stylex.props(s.control, s.cancel)}
+                  onClick={close}
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+            {related && (
+              <p {...message}>
+                These matches weren’t cited in the answer.
+                {!sideways && " Try a shorter search to see different results."}
+              </p>
+            )}
+            {scopes}
+          </div>
+          <div {...stylex.props(sideways ? s.matches : s.contents)}>
+            {(running ?? failure) && (
+              <p {...message} role="status">
+                {running ? "Running…" : failure}
+              </p>
+            )}
+            {searching && (
+              <p role="status" {...message}>
+                Searching…
+              </p>
+            )}
+            {remote === "failed" && (
+              <p role="status" {...message}>
+                {related
+                  ? "Couldn’t search saved entries."
+                  : "Couldn’t search pages and entries."}{" "}
+                <button
+                  type="button"
+                  {...stylex.props(s.control, s.cancel)}
+                  onClick={() => {
+                    select(null);
+                    setRemote(null);
+                    setAttempt((value) => value + 1);
+                    field.current?.focus();
+                  }}
+                >
+                  Retry
+                </button>
+              </p>
+            )}
+            <div
+              {...stylex.props(s.list, sideways && s.shortList)}
+              id={listId}
+              role="listbox"
+              aria-busy={searching}
+            >
+              {items.length === 0 && remote !== null && remote !== "failed" ? (
+                <p role="option" aria-disabled="true" {...message}>
+                  {related
+                    ? query.trim().length < 2
+                      ? "Type at least two characters to search."
+                      : "No close matches. Try a name or a shorter phrase."
+                    : query.trim()
+                      ? `Nothing matches “${query.trim()}”.`
+                      : scope === "Entries"
+                        ? "Type to find an entry."
+                        : "No results."}
+                </p>
+              ) : (
+                sections.map((section) => (
+                  <div
+                    key={section.id}
+                    role="group"
+                    aria-labelledby={`${listId}-${section.id}`}
+                    {...stylex.props(s.section, sideways && s.shortSection)}
+                  >
                     <div
-                      key={item.id}
-                      id={`${listId}-${index}`}
-                      role="option"
-                      aria-selected={index === activeIndex}
-                      data-palette-item={item.id}
+                      id={`${listId}-${section.id}`}
+                      role="presentation"
                       {...stylex.props(
-                        s.item,
-                        phone && s.touchItem,
-                        sideways && s.shortItem,
-                        index === activeIndex && s.active,
+                        s.label,
+                        sideways && s.shortLabel,
+                        sideways && section.label === scope && s.redundantLabel,
                       )}
-                      onPointerMove={(event) => {
-                        if (event.pointerType === "mouse") select(item.id);
-                      }}
-                      onClick={() => choose(item.command)}
                     >
-                      <span {...stylex.props(s.title, phone && s.touchTitle)}>
-                        {item.title}
-                      </span>
-                      {item.sub && (
-                        <span {...stylex.props(s.sub, phone && s.touchSub)}>
-                          {item.sub}
-                        </span>
-                      )}
-                      {item.kbd && (
-                        <kbd {...stylex.props(s.kbd)}>{item.kbd}</kbd>
-                      )}
+                      {section.label}
                     </div>
-                  );
-                })}
-              </div>
-            ))
-          )}
+                    {section.items.map((item) => {
+                      const index = items.indexOf(item);
+                      return (
+                        <div
+                          key={item.id}
+                          id={`${listId}-${index}`}
+                          role="option"
+                          aria-selected={index === activeIndex}
+                          data-palette-item={item.id}
+                          {...stylex.props(
+                            s.item,
+                            phone && s.touchItem,
+                            sideways && s.shortItem,
+                            index === activeIndex && s.active,
+                          )}
+                          onPointerMove={(event) => {
+                            if (event.pointerType === "mouse") select(item.id);
+                          }}
+                          onClick={() => choose(item.command)}
+                        >
+                          <span
+                            {...stylex.props(s.title, phone && s.touchTitle)}
+                          >
+                            {item.title}
+                          </span>
+                          {item.sub && (
+                            <span {...stylex.props(s.sub, phone && s.touchSub)}>
+                              {item.sub}
+                            </span>
+                          )}
+                          {item.kbd && (
+                            <kbd {...stylex.props(s.kbd)}>{item.kbd}</kbd>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
