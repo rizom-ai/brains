@@ -3,8 +3,8 @@ import type { BaseEntity, EntityAdapter } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 import { createTestEntity } from "@brains/entity-service/test";
 import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
-import { projectMetadataSchema } from "../src/schemas/project";
-import { projectMarkdown } from "../src/lib/project-markdown";
+import { caseStudyMetadataSchema } from "../src/schemas/case-study";
+import { caseStudyMarkdown } from "../src/lib/case-study-markdown";
 import { portfolioPlugin } from "./portfolio-plugin";
 
 /**
@@ -40,26 +40,26 @@ describe.each(bodies)(
     beforeAll(async () => {
       const harness = createPluginHarness();
       await harness.installPlugin(portfolioPlugin());
-      adapter = harness.getEntityRegistry().getAdapter("project");
+      adapter = harness.getEntityRegistry().getAdapter("case-study");
       plain = adapter.fromMarkdown(`${HEADER}Plain body.\n`);
     });
 
     function entity(content: string): BaseEntity {
-      return createTestEntity("project", {
+      return createTestEntity("case-study", {
         content,
         metadata: plain.metadata ?? {},
       });
     }
 
     it("is encoded as given, under the fields an ordinary body is", () => {
-      const metadata = projectMetadataSchema.parse(
-        projectMarkdown.decode({
+      const metadata = caseStudyMetadataSchema.parse(
+        caseStudyMarkdown.decode({
           content: "Plain body.",
           frontmatter: fields(`${HEADER}Plain body.\n`),
         }).metadata,
       );
-      const encoded = projectMarkdown.encode?.({ content: body, metadata });
-      const plainly = projectMarkdown.encode?.({
+      const encoded = caseStudyMarkdown.encode?.({ content: body, metadata });
+      const plainly = caseStudyMarkdown.encode?.({
         content: "Plain body.",
         metadata,
       });

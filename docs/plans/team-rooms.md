@@ -111,7 +111,9 @@ Tests first: a message written in Studio reaches Element as that person, and the
 
 ### 3. Every conversation in one place
 
-More rooms, with or without the brain, direct messages, and a room for a group. Messages, the chat from Element, appears in Studio. Sessions can be shared, and admins no longer see the ones that are not.
+More rooms, with or without the brain, direct messages, and a room for a group. Messages, the chat from Element, appears in Studio. Sessions can be shared, and admins no longer see the ones that are not. Mockup: [team-rooms-chat-mockup.html](./team-rooms-chat-mockup.html).
+
+**More rooms, direct messages and the chat from Element are built** (`plugins/matrix-server/README.md`, _More rooms and direct messages_). **A group's room is built** too (_A group's room_ there): it follows who is in the group. Next are what the brain knows in it, since its chat reads no records shared with a person or a group yet, and sharing a session.
 
 Tests first: an admin cannot open or continue another person's unshared session; sharing holds back an answer drawn from restricted content and says so; ending the sharing closes it for the others at once; a message sent to the brain in Element can be continued in Studio and the other way around; someone removed from a group is out of its room and of what the room decided; a decision from a group's room is not visible to a team member outside the group.
 

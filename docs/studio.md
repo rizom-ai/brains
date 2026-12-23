@@ -176,7 +176,19 @@ Build details, routes and automation follow under **Technical**.
 - Actions the brain proposes, such as saving or changing an entry, wait for your approval in the conversation. Each request expires after 15 minutes. Ask again if you still want the action. If you disconnect after approving, check the conversation for the result before trying again.
 - **History** lists past conversations. A conversation can be renamed, archived or deleted.
 
-**Rooms** stand above your conversations on a brain with a Matrix homeserver. _Everyone_ holds the brain and every active Trusted and Admin person. Write there as yourself; people who use Element or another Matrix app are in the same room, and new messages arrive by themselves. Type **@** and a name to mention someone; mention the brain, or reply to it, and it answers in the room with what everyone there may see. The list shows how many messages are new. What you read in Studio counts as read in your Matrix app too, and nobody is told. Attach files with **+** or paste them, up to 24 MB each. Images show in the room; select any other file to download it. A message that could not be sent stays with **Try again**.
+**Rooms and people** stand above your chats on a brain with a Matrix homeserver. The line under a conversation's name says who can read it and whether the brain is there; select it to see everyone.
+
+- **Everyone** holds the brain and every active Trusted and Admin person. It follows the People page.
+- **A room** is for a few people, about one thing. Select **New**, then **Open a room**, name it and choose who is in it, with or without the brain. Anyone in it can add people from the team, who read from the moment they come in, and anyone can leave.
+- **A group's room** follows a [people group](#brain): whoever is in the group and has a Trusted or Admin account is in the room. An admin opens it under **Administration**, **Groups**, with **Give it a room**. **Let the room go** leaves it to the people in it, as a room of their own.
+- **A direct message** is for two people. Select **New**, then **Message somebody**.
+- **Your ongoing chat with the brain** is the one you have in Element. Write in either place.
+
+You write as yourself, and people who use Element or another Matrix app are in the same conversations. New messages arrive by themselves, and the list shows how many there are. What you read in Studio counts as read in your Matrix app too, and nobody is told.
+
+In a room, type **@** and a name to mention someone. Mention the brain, or reply to it, and it answers with what everyone there may see. In a room without the brain and in a direct message, the brain remembers nothing and finds nothing in a search; whoever runs the server could still read them.
+
+Attach files with **+** or paste them, up to 24 MB each. Images show in the conversation; select any other file to download it. A message that could not be sent stays with **Try again**.
 
 Chat opens your own conversations. Admins monitor [Guest Ask](#guest-ask) separately in **Brain → Access & visitors → Visitor questions**.
 

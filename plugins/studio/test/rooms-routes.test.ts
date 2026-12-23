@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
   ROOM_FILE_MAX_BYTES,
+  roomAddContract,
   roomFileContract,
   roomFileSendContract,
+  roomLeaveContract,
+  roomOpenContract,
   roomReadContract,
   roomSeenContract,
   roomSendContract,
@@ -98,11 +101,44 @@ const query = `room=${encodeURIComponent(ROOM)}`;
 
 describe("rooms in Studio", () => {
   test("are none in a brain that carries none", async () => {
-    expect(await call("rooms")).toEqual({ status: 200, body: { rooms: [] } });
+    expect(await call("rooms")).toEqual({
+      status: 200,
+      body: { rooms: [], people: [] },
+    });
+  });
+
+  test("are opened, joined and left as the person who is signed in", async () => {
+    carries(roomOpenContract.name, { roomId: "!new" });
+    carries(roomAddContract.name, { added: true });
+    carries(roomLeaveContract.name, { left: true });
+    const open = {
+      kind: "room",
+      name: "Festival",
+      people: ["@bob:brain"],
+      brain: false,
+    };
+    expect((await call("rooms", { body: open })).body).toEqual({
+      roomId: "!new",
+    });
+    await call("room-people", {
+      body: { roomId: ROOM, people: ["@bob:brain"], userId: "bob" },
+    });
+    await call("room-leave", { body: { roomId: ROOM } });
+    expect(asked).toEqual([
+      { userId: "ada", open },
+      { userId: "ada", roomId: ROOM, people: ["@bob:brain"] },
+      { userId: "ada", roomId: ROOM },
+    ]);
+    const nobody = { body: { ...open, people: [] } };
+    expect((await call("rooms", nobody)).status).toBe(400);
+    for (const path of ["rooms", "room-people", "room-leave"]) {
+      const other = { body: open, origin: "https://evil.example" };
+      expect((await call(path, other)).status).toBe(403);
+    }
   });
 
   test("are asked for as the person who is signed in", async () => {
-    carries(roomsListContract.name, { rooms: [] });
+    carries(roomsListContract.name, { rooms: [], people: [] });
     carries(roomReadContract.name, { messages: [], before: "older" });
     carries(roomWaitContract.name, { seen: "2" });
     carries(roomSendContract.name, { messageId: "$1" });

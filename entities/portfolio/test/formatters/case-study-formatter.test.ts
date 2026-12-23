@@ -1,9 +1,9 @@
 import { describe, it, expect } from "bun:test";
 import { expectBodyRoundTrip } from "@brains/test-utils";
-import { ProjectBodyFormatter } from "../../src/formatters/project-formatter";
+import { CaseStudyBodyFormatter } from "../../src/formatters/case-study-formatter";
 
 describe("ProjectBodyFormatter", () => {
-  const formatter = new ProjectBodyFormatter();
+  const formatter = new CaseStudyBodyFormatter();
 
   it("should format project content to markdown", () => {
     const data = {

@@ -13,5 +13,5 @@ packages:
 bundles: [publishing]
 docs: [docs/content-management]
 maturity: Production
-checkedAt: 0.2.0-alpha.1145 # Series review: descriptions read the style guide in the form its type's reads hold it; this capability's surface is unchanged. Generated body review: a generated post, deck or pamphlet whose text opens with a `---` block keeps that block as its text; this capability's surface is unchanged.
+checkedAt: 0.2.0-alpha.1169 # Portfolio templates, generation and attachments now register under case-study. Series review: descriptions read the style guide in the form its type's reads hold it; this capability's surface is unchanged. Generated body review: a generated post, deck or pamphlet whose text opens with a `---` block keeps that block as its text; this capability's surface is unchanged.
 ---

@@ -4,6 +4,7 @@ import {
   ROOM_FILE_MAX_BYTES,
   type Room,
   type RoomMessageView,
+  type RoomOpenInput,
 } from "@brains/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
@@ -11,10 +12,13 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { StudioApi } from "./api";
 import { StudioApiProvider } from "./studio-api-context";
-import { RoomList, StudioRoom } from "./studio-room";
+import { NewConversation } from "./new-conversation";
+import { RoomList } from "./room-list";
+import { StudioRoom } from "./studio-room";
 
 const ROOM: Room = {
   id: "!team:brain",
+  kind: "team",
   name: "Everyone",
   access: "ready",
   people: [
@@ -42,6 +46,7 @@ let sent: {
 }[];
 let seen: string[];
 let sentFiles: string[];
+let changes: string[];
 
 const said = (id: string, from: string, text: string): RoomMessageView => ({
   id,
@@ -88,6 +93,13 @@ const api = new StudioApi({
     }
     if (init?.method === "POST") {
       const message = JSON.parse(String(init.body));
+      const change = /\/room-(people|leave)$/.exec(url.pathname)?.[1];
+      if (change) {
+        changes.push(`${change} ${JSON.stringify(message)}`);
+        return refuse
+          ? Response.json({ error: "no" }, { status: 503 })
+          : Response.json({});
+      }
       if (url.pathname.endsWith("/room-seen")) {
         seen.push(message.messageId);
         return Response.json({ marked: true });
@@ -118,7 +130,17 @@ async function show(room: Room = ROOM): Promise<void> {
   await act(async () =>
     root.render(
       <StudioApiProvider api={api}>
-        <StudioRoom room={room} phoneHidden={false} onBack={() => {}} />
+        <StudioRoom
+          room={room}
+          team={[
+            { id: "@bob:brain", name: "Bob" },
+            { id: "@cy:brain", name: "Cy" },
+          ]}
+          phoneHidden={false}
+          onBack={() => {}}
+          onChanged={async () => changes.push("changed")}
+          onLeft={() => changes.push("left")}
+        />
       </StudioApiProvider>,
     ),
   );
@@ -161,8 +183,12 @@ beforeEach(() => {
   windowInstance = new Window({ url: "http://brain.test/chat" });
   restoreGlobals = installDomGlobals(windowInstance, {
     Event: windowInstance.Event,
+    CustomEvent: windowInstance.CustomEvent,
+    NodeFilter: windowInstance.NodeFilter,
     KeyboardEvent: windowInstance.KeyboardEvent,
     HTMLFormElement: windowInstance.HTMLFormElement,
+    HTMLInputElement: windowInstance.HTMLInputElement,
+    getComputedStyle: windowInstance.getComputedStyle.bind(windowInstance),
     ResizeObserver: windowInstance.ResizeObserver,
     MutationObserver: windowInstance.MutationObserver,
   });
@@ -174,6 +200,7 @@ beforeEach(() => {
   sent = [];
   seen = [];
   sentFiles = [];
+  changes = [];
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -189,7 +216,7 @@ afterEach(async () => {
 describe("a room in Studio", () => {
   it("shows who said what, and new messages as they come", async () => {
     await show();
-    expect(shown()).toContain("Rover, you, Bob");
+    expect(shown()).toContain("Everyone on the team and the brain");
     expect(shown()).toContain("Morning");
     await act(async () => happens(said("$2", "@eve:else", "Hello there")));
     await settle();
@@ -280,7 +307,14 @@ describe("a room in Studio", () => {
     await act(async () =>
       root.render(
         <StudioApiProvider api={api}>
-          <StudioRoom room={ROOM} phoneHidden={true} onBack={() => {}} />
+          <StudioRoom
+            room={ROOM}
+            team={[]}
+            phoneHidden={true}
+            onBack={() => {}}
+            onChanged={async () => undefined}
+            onLeft={() => {}}
+          />
         </StudioApiProvider>,
       ),
     );
@@ -397,10 +431,176 @@ describe("a room in Studio", () => {
     expect(shown()).toBe("");
     await list([{ ...ROOM, unread: 2 }]);
     // The open room shows its messages, and no count.
-    expect(shown()).not.toContain("new message");
+    const count = (): string | null | undefined =>
+      document.querySelector(".studio-room-unread")?.getAttribute("aria-label");
+    expect(count()).toBeUndefined();
     const link = document.querySelector("button");
     expect(link?.getAttribute("aria-current")).toBe("true");
     await act(async () => link?.click());
     expect(opened).toEqual([ROOM.id]);
+    await list([{ ...ROOM, id: "!other", unread: 2 }]);
+    expect(count()).toBe("2 new messages");
+  });
+
+  const click = async (label: string): Promise<void> => {
+    await act(async () => button(label).click());
+    await settle();
+  };
+  const press = async (selector: string): Promise<void> => {
+    await act(async () =>
+      document.querySelector<HTMLElement>(selector)?.click(),
+    );
+    await settle();
+  };
+  const [rover, ada, bob] = ROOM.people;
+  if (!rover || !ada || !bob) throw new Error("The room has three people");
+
+  it("groups rooms, people, and chats with the brain", async () => {
+    await act(async () =>
+      root.render(
+        <RoomList
+          rooms={[
+            { ...ROOM, last: said("$1", "@bob:brain", "Morning") },
+            {
+              ...ROOM,
+              id: "!bob",
+              kind: "person",
+              name: "Bob",
+              people: [ada, bob],
+              last: said("$2", "@ada:brain", "Lunch?"),
+            },
+          ]}
+          activeRoomId={null}
+          onSelect={() => {}}
+        />,
+      ),
+    );
+    expect(shown()).toMatch(
+      /Rooms.*Everyone.*Bob: Morning.*People.*Bob.*You: Lunch\?.*With the brain/,
+    );
+  });
+
+  it("says who can read it, and when the brain is not there", async () => {
+    const people = [ada, bob];
+    await show({ ...ROOM, kind: "person", name: "Bob", people });
+    expect(shown()).toContain("Only the two of you");
+    expect(shown()).toContain("The brain is not here.");
+    await show({ ...ROOM, id: "!r", kind: "room", name: "Budget", people });
+    expect(shown()).toContain("You, Bob, without the brain");
+    await show({ ...ROOM, id: "!b", kind: "brain", people: [rover, ada] });
+    expect(shown()).toContain("Only you");
+    expect(shown()).not.toContain("without the brain");
+  });
+
+  it("lets its people bring others in, and leave", async () => {
+    const room: Room = { ...ROOM, kind: "room", name: "Budget" };
+    await show(room);
+    await press(".studio-room-who");
+    await click("Add people");
+    const options = [...document.querySelectorAll('[role="checkbox"]')];
+    // Bob is there already.
+    expect(options.map(({ textContent }) => textContent)).toEqual(["CCy"]);
+    await press('[role="checkbox"]');
+    refuse = true;
+    await click("Add to the room");
+    expect(shown()).toContain("This did not work");
+    refuse = false;
+    await click("Add to the room");
+    expect(changes.slice(1)).toEqual([
+      `people {"roomId":"!team:brain","people":["@cy:brain"]}`,
+      "changed",
+    ]);
+    changes = [];
+    await click("Leave room");
+    expect(changes).toEqual([]);
+    await click("Yes, leave this room");
+    expect(changes).toEqual([`leave {"roomId":"!team:brain"}`, "left"]);
+  });
+
+  it("tells someone from outside apart, whatever name they took", async () => {
+    const guest = { id: "@x:elsewhere", name: "Cy" };
+    await show({ ...ROOM, kind: "room", people: [...ROOM.people, guest] });
+    await press(".studio-room-who");
+    expect(shown()).toContain("CyNot on this team, @x:elsewhere");
+    expect(shown().match(/Not on this team/g)).toHaveLength(1);
+  });
+
+  it("of a group follows the group", async () => {
+    await show({ ...ROOM, kind: "group", name: "Board" });
+    expect(shown()).toContain("You, Bob and the brain");
+    await press(".studio-room-who");
+    expect(shown()).toContain("Whoever is in the group Board is in this room.");
+    expect(shown()).not.toContain("Leave room");
+  });
+
+  it("of the whole team is nobody's to change", async () => {
+    await show();
+    await press(".studio-room-who");
+    expect(shown()).toContain("It follows the People page");
+    expect(shown()).not.toContain("Add people");
+    expect(shown()).not.toContain("Leave room");
+  });
+
+  const start = async (
+    open: (input: RoomOpenInput) => Promise<void>,
+  ): Promise<string[]> => {
+    const happened: string[] = [];
+    await act(async () =>
+      root.render(
+        <NewConversation
+          people={[bob, { id: "@cy:brain", name: "Cy" }]}
+          brainName="Rover"
+          open={open}
+          onAskBrain={() => happened.push("ask")}
+          onClose={() => happened.push("closed")}
+        />,
+      ),
+    );
+    await settle();
+    return happened;
+  };
+  const choose = async (name: string): Promise<void> => {
+    const option = [...document.querySelectorAll("strong")].find(
+      ({ textContent }) => textContent === name,
+    );
+    if (!option) throw new Error(`No "${name}" in: ${shown()}`);
+    await act(async () => option.closest("button")?.click());
+    await settle();
+  };
+
+  it("starts with someone by choosing them, and says when that failed", async () => {
+    const opened: RoomOpenInput[] = [];
+    const happened = await start(async (input) => {
+      opened.push(input);
+      if (opened.length === 1) throw new Error("away");
+    });
+    await choose("Message somebody");
+    await choose("Cy");
+    expect(shown()).toContain("This did not work");
+    expect(happened).toEqual([]);
+    await choose("Cy");
+    expect(opened[1]).toEqual({ kind: "person", person: "@cy:brain" });
+    expect(happened).toEqual(["closed"]);
+  });
+
+  it("starts as a room with a name, some people, and the brain or not", async () => {
+    const opened: RoomOpenInput[] = [];
+    await start(async (input) => void opened.push(input));
+    await choose("Open a room");
+    expect(button("Open room").disabled).toBe(true);
+    const field = document.querySelector("input");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        windowInstance.HTMLInputElement.prototype,
+        "value",
+      )?.set?.call(field, "Poster");
+      field?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await choose("Bob");
+    await choose("Rover, the brain");
+    await click("Open room");
+    expect(opened).toEqual([
+      { kind: "room", name: "Poster", people: ["@bob:brain"], brain: false },
+    ]);
   });
 });

@@ -2,30 +2,55 @@ import {
   encryptMatrixMedia,
   type MatrixMediaSource,
 } from "@brains/utils/matrix-media";
+import { KeyedSerialQueue } from "@brains/utils/serial-queue";
 import { ROOM_FILE_MAX_BYTES } from "@brains/contracts";
 import type {
   Room,
+  RoomAddRequest,
   RoomFile,
   RoomFileRequest,
   RoomFileSendRequest,
-  RoomMessageView,
+  RoomKind,
+  RoomLeaveRequest,
+  RoomOpenRequest,
   RoomPageView,
   RoomPerson,
   RoomReadRequest,
   RoomSeenRequest,
   RoomSendRequest,
+  RoomsView,
   RoomWaitRequest,
 } from "@brains/contracts";
-import { z } from "@brains/utils/zod";
+import type { AccountRoom, AccountRoomMember } from "./account-rooms";
 import type { DeviceProcess } from "./devices/device-client";
 import type { RoomMessage } from "./devices/protocol";
+import { listAsDirect } from "./direct-chats";
+import { RoomFeed } from "./room-feed";
+import { RoomGlimpses } from "./room-glimpses";
+import {
+  bringInto,
+  joinRoom,
+  leaveRoom,
+  makeDirectChat,
+  makeNamedRoom,
+  type ActingAccount,
+  type Newcomer,
+} from "./room-making";
+import { fileOf, fileType, messagesOf } from "./room-messages";
 
-/** The team's room, as the brain last put it in step with its people. */
-export interface Team {
+/** Someone on the team who has a Matrix account. */
+export interface TeamPerson {
+  userId: string;
+  name: string;
+  /** All their Matrix ids. The first names them in what Studio is told. */
+  accounts: string[];
+}
+
+/** The room of everyone, as the brain last put it in step with its people. */
+export interface EveryoneRoom {
   roomId: string;
   /** The Matrix ids that left it, or declined, by themselves. */
   left: readonly string[];
-  people: { userId: string; name: string; accounts: string[] }[];
 }
 
 export interface RoomAccount {
@@ -35,10 +60,20 @@ export interface RoomAccount {
 
 export interface TeamRoomsDeps {
   brain(): RoomPerson;
+  /** Everyone active on the team, as the brain last knew them. */
+  people(): TeamPerson[];
   /** Nothing until the room was first seen to. */
-  team(): Team | undefined;
+  everyone(): EveryoneRoom | undefined;
+  /** Whether a room follows who is in a group. */
+  isGroupRoom(roomId: string): boolean;
   /** The person's account here, and whether the brain can read with it. */
   account(userId: string): Promise<RoomAccount | undefined>;
+  /** Act as them on the homeserver, where the brain holds their session. */
+  actAs(userId: string): Promise<ActingAccount | undefined>;
+  /** Every room their account is in or invited to. */
+  accountRooms(userId: string): Promise<AccountRoom[]>;
+  /** Told of what did not work out and is tried again later. */
+  failed(error: unknown): void;
   devices: Pick<DeviceProcess, "send" | "read" | "find" | "watch">;
   /** Files as the homeserver keeps them, fetched and given as the person. */
   media: {
@@ -62,7 +97,9 @@ export interface TeamRoomsDeps {
   retryMs?: number;
 }
 
-const ROOM_NAME = "Everyone";
+const EVERYONE = "Everyone";
+/** As many as the list counts as new. */
+const GLIMPSE_SIZE = 20;
 const PAGE_SIZE = 50;
 /** Well under the time after which a proxy gives up on a silent request. */
 const WAIT_MS = 25_000;
@@ -70,16 +107,27 @@ const LINGER_MS = 60_000;
 const RETRY_MS = 1_000;
 
 /**
- * The team's room for the people of this brain. Everything goes through the
- * asker's own device, so the homeserver decides what they may read, and what
- * they write is theirs.
+ * The rooms of this brain's people: the team's, those a few of them opened,
+ * and their chats with each other and with the brain. A room opened in
+ * another Matrix app is as much theirs as one opened here. Everything goes
+ * through the asker's own device, so the homeserver decides what they may
+ * read, and what they write is theirs.
  */
 export class TeamRooms {
   private readonly deps: TeamRoomsDeps;
   private readonly feeds = new Map<string, RoomFeed>();
+  private readonly glimpses: RoomGlimpses;
+  private readonly opening = new KeyedSerialQueue();
 
   constructor(deps: TeamRoomsDeps) {
     this.deps = deps;
+    this.glimpses = new RoomGlimpses({
+      read: async (matrixUserId, roomId): Promise<RoomMessage[]> =>
+        (await deps.devices.read({ matrixUserId, roomId, limit: GLIMPSE_SIZE }))
+          .messages,
+      readMark: (userId, roomId): Promise<string | undefined> =>
+        deps.readMark.get(userId, roomId),
+    });
   }
 
   /** How many people's rooms are followed now. */
@@ -87,35 +135,253 @@ export class TeamRooms {
     return this.feeds.size;
   }
 
-  async list(userId: string): Promise<Room[]> {
-    const team = this.deps.team();
-    const asker = team?.people.find((person) => person.userId === userId);
-    if (!team || !asker) return [];
+  async list(userId: string): Promise<RoomsView> {
+    const team = this.deps.people();
+    const asker = team.find((person) => person.userId === userId);
+    if (!asker) return { rooms: [], people: [] };
+    const people = team
+      .filter((person) => person !== asker)
+      .map((person) => viewOf(person));
     const account = await this.deps.account(userId);
+    const listed =
+      account?.access === "ready" ? await this.roomsOf(userId) : [];
+    const everyone = this.everyoneRoom(asker, account, listed);
+    if (!account || listed.length === 0) {
+      return { rooms: everyone ? [everyone] : [], people };
+    }
+    const glimpses = await this.glimpses.of(
+      { ...asker, matrixUserId: account.matrixUserId },
+      listed,
+      team,
+    );
+    const newest = new Map(
+      listed.map((room) => [room.id, room.newest?.sentAt]),
+    );
+    const others = listed
+      .filter(({ id }) => id !== everyone?.id)
+      .flatMap((room) => this.describe(room, asker) ?? [])
+      .sort((a, b) => (newest.get(b.id) ?? 0) - (newest.get(a.id) ?? 0));
+    return {
+      rooms: [...(everyone ? [everyone] : []), ...others].map((room) => ({
+        ...room,
+        ...glimpses.get(room.id),
+      })),
+      people,
+    };
+  }
+
+  async open({ userId, open }: RoomOpenRequest): Promise<string> {
+    const by = await this.actor(userId);
+    const { failed } = this.deps;
+    if (open.kind === "room") {
+      return makeNamedRoom({
+        by,
+        name: open.name,
+        people: await this.newcomers(userId, open.people),
+        ...(open.brain && { brain: this.deps.brain().id }),
+        failed,
+      });
+    }
+    const [person] = await this.newcomers(userId, [open.person]);
+    if (!person) throw new Error("A chat with someone needs someone else");
+    // Both may start at once, and would each make one.
+    const pair = [by.matrixUserId, open.person].sort().join(" ");
+    return this.opening.run(pair, async () => {
+      const existing = (await this.deps.accountRooms(userId)).find((room) => {
+        const chat = this.describe(room, this.personOf(userId));
+        return (
+          room.joined &&
+          chat?.kind === "person" &&
+          room.members.some(({ id }) => person.accounts.includes(id))
+        );
+      });
+      if (!existing) return makeDirectChat({ by, person, failed });
+      await bringInto({
+        by,
+        roomId: existing.id,
+        people: [person],
+        present: presentIn(existing),
+        failed,
+      });
+      return existing.id;
+    });
+  }
+
+  async add({ userId, roomId, people }: RoomAddRequest): Promise<void> {
+    const { by, room } = await this.ownRoom(userId, roomId);
+    await bringInto({
+      by,
+      roomId,
+      people: await this.newcomers(userId, people),
+      present: presentIn(room),
+      failed: this.deps.failed,
+    });
+  }
+
+  async leave({ userId, roomId }: RoomLeaveRequest): Promise<void> {
+    const { by } = await this.ownRoom(userId, roomId);
+    await leaveRoom(by, roomId);
+  }
+
+  /** A room its members decide about: no chat of two, and not the team's. */
+  private async ownRoom(
+    userId: string,
+    roomId: string,
+  ): Promise<{ by: ActingAccount; room: AccountRoom }> {
+    const by = await this.actor(userId);
+    const room = (await this.deps.accountRooms(userId)).find(
+      ({ id, joined }) => id === roomId && joined,
+    );
+    const isTeams = this.deps.everyone()?.roomId === roomId;
+    if (
+      !room ||
+      isTeams ||
+      this.describe(room, this.personOf(userId))?.kind !== "room"
+    ) {
+      throw new Error("Who is in this room is not theirs to change");
+    }
+    return { by, room };
+  }
+
+  private personOf(userId: string): TeamPerson {
+    const person = this.deps.people().find((one) => one.userId === userId);
+    if (!person) throw new Error(CLOSED);
+    return person;
+  }
+
+  private async actor(userId: string): Promise<ActingAccount> {
+    this.personOf(userId);
+    const account = await this.deps.actAs(userId);
+    if (!account) throw new Error(CLOSED);
+    return account;
+  }
+
+  /** Only people of the team: anyone else would be let in unseen. */
+  private newcomers(userId: string, ids: string[]): Promise<Newcomer[]> {
+    const chosen = [...new Set(ids)].map((id) => {
+      const person = this.deps.people().find((one) => one.accounts[0] === id);
+      if (!person) throw new Error("Not someone on the team");
+      return person;
+    });
+    return Promise.all(
+      chosen
+        .filter((person) => person.userId !== userId)
+        .map(async ({ userId: id, accounts }) => ({
+          accounts,
+          account: await this.deps.actAs(id),
+        })),
+    );
+  }
+
+  /** Their rooms, once in every room a colleague invited them to. */
+  private async roomsOf(userId: string): Promise<AccountRoom[]> {
+    const rooms = await this.deps.accountRooms(userId);
+    const joined = rooms.filter((room) => room.joined);
+    const invited = rooms.filter(
+      ({ invitedBy }) =>
+        invitedBy !== undefined &&
+        this.deps.people().some(({ accounts }) => accounts.includes(invitedBy)),
+    );
+    const account = invited.length > 0 && (await this.deps.actAs(userId));
+    if (!account) return joined;
+    await Promise.all(
+      invited.map(async (room) => {
+        await joinRoom(account, room.id);
+        const isChat =
+          this.describe(room, this.personOf(userId))?.kind === "person";
+        if (!isChat || !room.invitedBy) return;
+        const { matrixUserId, request } = account;
+        await listAsDirect(request, matrixUserId, room.invitedBy, room.id);
+      }),
+    ).catch(this.deps.failed);
+    return (await this.deps.accountRooms(userId)).filter((room) => room.joined);
+  }
+
+  /** The team's room, also while they are not in it. */
+  private everyoneRoom(
+    asker: TeamPerson,
+    account: RoomAccount | undefined,
+    listed: AccountRoom[],
+  ): Room | undefined {
+    const everyone = this.deps.everyone();
+    if (!everyone) return undefined;
+    const { roomId, left } = everyone;
+    const isIn = listed.some(({ id }) => id === roomId);
+    const hasLeft = account && left.includes(account.matrixUserId);
     const access = account?.access ?? "starting";
-    const left = account && team.left.includes(account.matrixUserId);
-    const unread =
-      account && access === "ready" && !left
-        ? await this.unread(userId, account.matrixUserId, team)
-        : undefined;
+    return {
+      id: roomId,
+      kind: "team",
+      name: EVERYONE,
+      access:
+        access === "keys-elsewhere"
+          ? access
+          : isIn
+            ? "ready"
+            : hasLeft
+              ? "left"
+              : "starting",
+      people: [
+        { ...this.deps.brain(), is: "brain" },
+        ...this.deps.people().map((person) => viewOf(person, asker)),
+      ],
+    };
+  }
+
+  /** Nothing for a room there is nothing to say about. */
+  private describe(room: AccountRoom, asker: TeamPerson): Room | undefined {
     const brain = this.deps.brain();
-    return [
-      {
-        id: team.roomId,
-        name: ROOM_NAME,
-        access: left && access !== "keys-elsewhere" ? "left" : access,
-        ...(unread !== undefined && { unread }),
-        people: [
-          { ...brain, is: "brain" },
-          ...team.people.flatMap((person): RoomPerson[] => {
-            const [id] = person.accounts;
-            if (id === undefined) return [];
-            const you = person.userId === userId && { is: "you" as const };
-            return [{ id, name: person.name, ...you }];
-          }),
-        ],
-      },
-    ];
+    const present = room.members.filter((member) => member.present);
+    const hasBrain = present.some(({ id }) => id === brain.id);
+    const others = this.peopleOf(present, asker).filter(({ is }) => !is);
+    // Who left a chat of two still says whose chat it was.
+    const ever = this.peopleOf(room.members, asker).filter(({ is }) => !is);
+    const kind: RoomKind | undefined = this.deps.isGroupRoom(room.id)
+      ? "group"
+      : room.name
+        ? "room"
+        : hasBrain
+          ? others.length === 0
+            ? "brain"
+            : "room"
+          : ever.length > 1
+            ? "room"
+            : ever.length === 1
+              ? "person"
+              : undefined;
+    if (!kind) return undefined;
+    const names = (others.length > 0 ? others : ever).map(({ name }) => name);
+    return {
+      id: room.id,
+      kind,
+      name: room.name ?? (kind === "brain" ? brain.name : names.join(", ")),
+      access: "ready",
+      people: [
+        ...(hasBrain ? [{ ...brain, is: "brain" as const }] : []),
+        viewOf(asker, asker),
+        ...others,
+      ],
+    };
+  }
+
+  /** Each person once, whichever of their accounts are in the room. */
+  private peopleOf(
+    members: AccountRoomMember[],
+    asker: TeamPerson,
+  ): RoomPerson[] {
+    const brain = this.deps.brain().id;
+    const found = members
+      .filter(({ id }) => id !== brain)
+      .map(({ id, name }): [string, RoomPerson] => {
+        const known = this.deps
+          .people()
+          .find(({ accounts }) => accounts.includes(id));
+        const view = known
+          ? viewOf(known, asker)
+          : { id, name: name ?? localpart(id) };
+        return [view.id, view];
+      });
+    return [...new Map(found).values()];
   }
 
   async read({
@@ -123,14 +389,14 @@ export class TeamRooms {
     roomId,
     before,
   }: RoomReadRequest): Promise<RoomPageView> {
-    const { matrixUserId, team } = await this.enter(userId, roomId);
+    const matrixUserId = await this.enter(userId);
     const page = await this.deps.devices.read({
       matrixUserId,
       roomId,
       limit: PAGE_SIZE,
       before,
     });
-    const messages = messagesOf(page.messages, team);
+    const messages = messagesOf(page.messages, this.deps.people());
     // A page of nothing but people coming and going shows nothing.
     return messages.length === 0 && page.before
       ? this.read({ userId, roomId, before: page.before })
@@ -139,12 +405,11 @@ export class TeamRooms {
 
   async send(input: RoomSendRequest): Promise<string> {
     const { userId, roomId, sendId, text, mentions = [], replyTo } = input;
-    const { matrixUserId, team } = await this.enter(userId, roomId);
-    const brain = this.deps.brain().id;
+    const matrixUserId = await this.enter(userId);
     const mentioned = mentions.flatMap(
       (id) =>
-        team.people.find(({ accounts }) => accounts.includes(id))?.accounts ??
-        (id === brain ? [id] : []),
+        this.deps.people().find(({ accounts }) => accounts.includes(id))
+          ?.accounts ?? id,
     );
     return this.deps.devices.send({
       matrixUserId,
@@ -165,7 +430,7 @@ export class TeamRooms {
 
   async sendFile(input: RoomFileSendRequest): Promise<string> {
     const { userId, roomId, sendId, name, mediaType, data } = input;
-    const { matrixUserId } = await this.enter(userId, roomId);
+    const matrixUserId = await this.enter(userId);
     const sealed = await encryptMatrixMedia(data);
     const url = await this.deps.media.upload(userId, sealed.data);
     return this.deps.devices.send({
@@ -190,7 +455,7 @@ export class TeamRooms {
     roomId,
     messageId,
   }: RoomFileRequest): Promise<RoomFile | undefined> {
-    const { matrixUserId } = await this.enter(userId, roomId);
+    const matrixUserId = await this.enter(userId);
     const message = await this.deps.devices.find({
       matrixUserId,
       roomId,
@@ -204,39 +469,12 @@ export class TeamRooms {
   }
 
   async seen({ userId, roomId, messageId }: RoomSeenRequest): Promise<void> {
-    await this.enter(userId, roomId);
+    await this.enter(userId);
     await this.deps.readMark.set(userId, roomId, messageId);
   }
 
-  /** What others said since they last looked or wrote, at most a page. */
-  private async unread(
-    userId: string,
-    matrixUserId: string,
-    team: Team,
-  ): Promise<number | undefined> {
-    const { devices, readMark } = this.deps;
-    const { roomId } = team;
-    try {
-      const [mark, page] = await Promise.all([
-        readMark.get(userId, roomId),
-        devices.read({ matrixUserId, roomId, limit: PAGE_SIZE }),
-      ]);
-      const own =
-        team.people.find((person) => person.userId === userId)?.accounts ?? [];
-      const read = page.messages.findIndex(
-        ({ eventId, sender }) => eventId === mark || own.includes(sender),
-      );
-      const since = read < 0 ? page.messages : page.messages.slice(0, read);
-      return messagesOf(since, team).length;
-    } catch {
-      // Opening the room says why it cannot be reached; the list is still
-      // worth showing without a count.
-      return undefined;
-    }
-  }
-
   async wait({ userId, roomId, seen }: RoomWaitRequest): Promise<string> {
-    const { matrixUserId } = await this.enter(userId, roomId);
+    const matrixUserId = await this.enter(userId);
     const key = JSON.stringify([matrixUserId, roomId]);
     const { devices, lingerMs = LINGER_MS, retryMs = RETRY_MS } = this.deps;
     const feed =
@@ -252,196 +490,32 @@ export class TeamRooms {
     return feed.wait(seen, this.deps.waitMs ?? WAIT_MS);
   }
 
-  /** The room as this person may use it; any other room is not theirs here. */
-  private async enter(
-    userId: string,
-    roomId: string,
-  ): Promise<{ matrixUserId: string; team: Team }> {
-    const team = this.deps.team();
-    const isMember = team?.people.some((person) => person.userId === userId);
-    const account =
-      team?.roomId === roomId && isMember
-        ? await this.deps.account(userId)
-        : undefined;
-    if (!team || !account) throw new Error("This room is not open to you");
-    return { matrixUserId: account.matrixUserId, team };
+  /** Their account; whether they are in the room, the homeserver knows. */
+  private async enter(userId: string): Promise<string> {
+    this.personOf(userId);
+    const account = await this.deps.account(userId);
+    if (!account) throw new Error(CLOSED);
+    return account.matrixUserId;
   }
 }
 
-/** Counts the news of one room for one person, while someone asks for it. */
-class RoomFeed {
-  private readonly id = crypto.randomUUID();
-  private readonly options: {
-    follow(signal: AbortSignal): AsyncIterable<unknown>;
-    lingerMs: number;
-    retryMs: number;
-    stopped(): void;
-  };
-  private readonly stopping = new AbortController();
-  private readonly waiting = new Set<() => void>();
-  private count = 0;
-  private linger: ReturnType<typeof setTimeout> | undefined;
+const CLOSED = "This room is not open to you";
 
-  constructor(options: RoomFeed["options"]) {
-    this.options = options;
-    void this.follow();
-  }
-
-  /** Another feed's `seen` counts as old: what came in between is unknown. */
-  async wait(seen: string | undefined, limitMs: number): Promise<string> {
-    clearTimeout(this.linger);
-    if (seen === this.seen) {
-      const news = Promise.withResolvers<void>();
-      const timer = setTimeout(news.resolve, limitMs);
-      this.waiting.add(news.resolve);
-      await news.promise;
-      clearTimeout(timer);
-      this.waiting.delete(news.resolve);
-    }
-    if (this.waiting.size === 0) {
-      clearTimeout(this.linger);
-      this.linger = setTimeout(() => {
-        this.options.stopped();
-        this.stopping.abort();
-      }, this.options.lingerMs);
-      this.linger.unref();
-    }
-    return this.seen;
-  }
-
-  private get seen(): string {
-    return `${this.id}:${this.count}`;
-  }
-
-  private async follow(): Promise<void> {
-    const { signal } = this.stopping;
-    try {
-      for await (const _ of this.options.follow(signal)) this.tell();
-    } catch {
-      // The devices are away; health says so if they stay away.
-    }
-    if (signal.aborted) return;
-    await Bun.sleep(this.options.retryMs);
-    // What came while nobody followed is news too.
-    this.tell();
-    return this.follow();
-  }
-
-  private tell(): void {
-    this.count += 1;
-    for (const wake of this.waiting) wake();
-  }
-}
-
-const contentSchema = z.object({
-  msgtype: z.string().optional(),
-  body: z.string().optional(),
-  filename: z.string().optional().catch(undefined),
-  url: z.string().optional().catch(undefined),
-  file: z.looseObject({ url: z.string() }).optional().catch(undefined),
-  info: z
-    .object({
-      mimetype: z.string().optional().catch(undefined),
-      size: z.number().min(0).optional().catch(undefined),
-    })
-    .optional()
-    .catch(undefined),
-  "m.new_content": z.object({ body: z.string() }).optional().catch(undefined),
-  "m.relates_to": z
-    .object({
-      rel_type: z.string().optional(),
-      event_id: z.string().optional(),
-      "m.in_reply_to": z.object({ event_id: z.string() }).optional(),
-    })
-    .optional()
-    .catch(undefined),
-});
-const FILE_TYPES = ["m.file", "m.image", "m.video", "m.audio"];
-
-function fileType(mediaType: string): string {
-  const [kind] = mediaType.split("/");
-  const type = `m.${kind}`;
-  return FILE_TYPES.includes(type) ? type : "m.file";
-}
-
-/** A name from someone else's app, cut short without half a character. */
-function fileName(name = ""): string {
-  return Buffer.from(name.trim().slice(0, 255)).toString() || "file";
-}
-
-/** The file a message carries: what to show of it, and where it is kept. */
-function fileOf({ type, content }: RoomMessage):
-  | {
-      view: Extract<RoomMessageView["body"], { kind: "file" }>;
-      source: MatrixMediaSource;
-    }
-  | undefined {
-  const { data } = contentSchema.safeParse(content);
-  if (type !== "m.room.message" || !FILE_TYPES.includes(data?.msgtype ?? "")) {
-    return undefined;
-  }
-  const { mimetype, size } = data?.info ?? {};
+function viewOf(person: TeamPerson, asker?: TeamPerson): RoomPerson {
+  const { userId, name, accounts } = person;
   return {
-    view: {
-      kind: "file",
-      // Beside a file name, the body is what the sender says about it.
-      name: fileName(data?.filename ?? data?.body),
-      ...(mimetype && { mediaType: mimetype.slice(0, 200) }),
-      ...(size !== undefined && { bytes: size }),
-    },
-    source: {
-      url: data?.file?.url ?? data?.url ?? "",
-      ...(data?.file && { file: data.file }),
-    },
+    id: accounts[0] ?? userId,
+    name,
+    ...(person.userId === asker?.userId && { is: "you" as const }),
   };
 }
 
-/** A page of the homeserver's, newest first, as people read it. */
-function messagesOf(page: RoomMessage[], team: Team): RoomMessageView[] {
-  const from = (sender: string): string =>
-    team.people.find(({ accounts }) => accounts.includes(sender))
-      ?.accounts[0] ?? sender;
-  const edits = new Map<string, string>();
-  const shown = page.flatMap((message): RoomMessageView[] => {
-    const { eventId: id, sender, sentAt, type } = message;
-    const view = (
-      body: RoomMessageView["body"],
-      replyTo?: string,
-    ): RoomMessageView[] => [
-      { id, from: from(sender), sentAt, body, ...(replyTo && { replyTo }) },
-    ];
-    if (type === "m.room.encrypted") return view({ kind: "unreadable" });
-    if (type !== "m.room.message") return [];
-    const { data } = contentSchema.safeParse(message.content);
-    const relation = data?.["m.relates_to"];
-    if (data && relation?.rel_type === "m.replace") {
-      const text = data["m.new_content"]?.body;
-      const target = relation.event_id;
-      // The page starts with the newest, and that edit counts.
-      if (text !== undefined && target && !edits.has(`${sender} ${target}`)) {
-        edits.set(`${sender} ${target}`, text);
-      }
-      return [];
-    }
-    if (data?.body === undefined) return view({ kind: "removed" });
-    const file = fileOf(message);
-    if (file) return view(file.view);
-    // Only its writer can edit a message.
-    const edit = edits.get(`${sender} ${id}`);
-    const answers =
-      relation?.rel_type === undefined
-        ? relation?.["m.in_reply_to"]?.event_id
-        : undefined;
-    const text = edit ?? data.body;
-    return view(
-      {
-        kind: "text",
-        // Older apps begin an answer with a copy of what it answers.
-        text: answers ? text.replace(/^(?:>.*\n)+\n?/, "") : text,
-        ...(edit !== undefined && { edited: true }),
-      },
-      answers,
-    );
-  });
-  return shown.reverse();
+function presentIn(room: AccountRoom): Set<string> {
+  return new Set(
+    room.members.filter(({ present }) => present).map(({ id }) => id),
+  );
+}
+
+function localpart(matrixUserId: string): string {
+  return matrixUserId.replace(/^@/, "").split(":")[0] ?? matrixUserId;
 }

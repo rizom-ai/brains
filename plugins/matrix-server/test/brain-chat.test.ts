@@ -194,6 +194,11 @@ describe("a person's ready-made chat with their brain", () => {
             state_key: "",
             content: { history_visibility: "invited" },
           },
+          {
+            type: "m.room.guest_access",
+            state_key: "",
+            content: { guest_access: "forbidden" },
+          },
         ],
       },
     ]);

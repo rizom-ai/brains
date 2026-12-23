@@ -12,6 +12,7 @@ import {
 } from "@brains/plugins/test";
 import {
   a2aPeerTrustChangedChannel,
+  peopleChangedChannel,
   matrixBotCredentialsContract,
   roomsListContract,
   type AuthPrincipal,
@@ -386,6 +387,7 @@ describe("the team's room", () => {
     const [bot, ada] = ["@_brain:brain.example.com", "@ada:brain.example.com"];
     const members = new Map<string, string>();
     const asked: string[] = [];
+    let adaStatus: "active" | "suspended" = "active";
     const { process: devices } = deviceProcess();
     const { plugins, shell } = await installed({
       fetch: async (input, init) => {
@@ -433,7 +435,7 @@ describe("the team's room", () => {
       },
       auth: {
         listUsers: async () => [
-          person("usr_ada", "active"),
+          person("usr_ada", adaStatus),
           person("usr_bob", "suspended"),
           // Someone outside the team, who sees only what is shared with them.
           { ...person("usr_cy", "active"), role: "public" },
@@ -481,6 +483,18 @@ describe("the team's room", () => {
       },
     });
     expect(await roomsOf("usr_cy")).toMatchObject({ data: { rooms: [] } });
+
+    // Someone who loses access is out at once, not a round later.
+    adaStatus = "suspended";
+    await shell.getMessageBus().send({
+      type: peopleChangedChannel.name,
+      payload: {},
+      sender: "admin",
+      broadcast: true,
+    });
+    await until(
+      async () => !JSON.stringify(await roomsOf("usr_ada")).includes("!team"),
+    );
   });
 });
 

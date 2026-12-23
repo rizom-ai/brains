@@ -93,8 +93,36 @@ describe("people groups and the records shared with them", () => {
     ).rejects.toThrow("active account");
     await groups.apply(admin.id, { action: "create", name: "Advisors" });
     expect(await groups.list()).toEqual([
-      { id: expect.any(String), name: "Advisors", memberPersonIds: [] },
-      { id: groupId, name: "Board", memberPersonIds: [anna.personId] },
+      {
+        id: expect.any(String),
+        name: "Advisors",
+        memberPersonIds: [],
+        hasRoom: false,
+      },
+      {
+        id: groupId,
+        name: "Board",
+        memberPersonIds: [anna.personId],
+        hasRoom: false,
+      },
+    ]);
+  });
+
+  test("an Admin gives a group a room and lets it go, recorded once", async () => {
+    const groupId = await board();
+    const room = { action: "set-room" as const, groupId, hasRoom: true };
+    await expect(groups.apply(anna.id, room)).rejects.toThrow("active Admin");
+    expect((await groups.apply(admin.id, room)).hasRoom).toBe(true);
+    await groups.apply(admin.id, room);
+    expect((await groups.list())[0]).toMatchObject({ hasRoom: true });
+    await groups.apply(admin.id, { ...room, hasRoom: false });
+    expect((await groups.list())[0]).toMatchObject({ hasRoom: false });
+    const recorded = (await new AuthAuditStore(database.db).list()).filter(
+      ({ action }) => action.startsWith("auth.people_group.room"),
+    );
+    expect(recorded.map(({ action }) => action).sort()).toEqual([
+      "auth.people_group.room_given",
+      "auth.people_group.room_released",
     ]);
   });
 
@@ -109,6 +137,7 @@ describe("people groups and the records shared with them", () => {
       id: groupId,
       name: "Board",
       memberPersonIds: [anna.personId],
+      hasRoom: false,
     });
     const remove = { ...add, action: "remove-member" as const };
     expect((await groups.apply(admin.id, remove)).memberPersonIds).toEqual([]);

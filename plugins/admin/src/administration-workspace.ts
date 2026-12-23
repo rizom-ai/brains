@@ -210,7 +210,7 @@ export interface AdminHandlers {
 }
 
 export function createAdminHandlers(
-  runtime: Pick<ServiceRuntime, "auth">,
+  runtime: Pick<ServiceRuntime, "auth" | "messaging">,
 ): AdminHandlers {
   return {
     people: createPeopleHandlers(runtime),

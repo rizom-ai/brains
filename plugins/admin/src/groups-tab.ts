@@ -9,12 +9,19 @@ import {
   type OperatorRegionBlock,
   type OperatorViewBlock,
 } from "@brains/sdk/services";
+import {
+  roomsListContract,
+  type PeopleGroup,
+  type PeopleGroupOperation,
+} from "@brains/contracts";
 import { capitalize } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import {
   addGroupMember,
   createPeopleGroup,
   deletePeopleGroup,
+  openGroupRoom,
+  releaseGroupRoom,
   removeGroupMember,
   type GroupInputSchema,
   type GroupMemberSchema,
@@ -23,6 +30,7 @@ import {
 import { peopleQuerySchema, type SelectedSchema } from "./people-actions";
 import {
   adminWorkspaceSource,
+  announcePeople,
   mutationContext,
   requireAuthBackend,
   type AdminWorkspaceSource,
@@ -41,11 +49,14 @@ type GroupSchema = Strict<{
   groupId: z.ZodString;
   name: z.ZodString;
   members: z.ZodArray<MemberSchema>;
+  hasRoom: z.ZodBoolean;
 }>;
 type GroupsDataSchema = Strict<{
   query: SelectedSchema;
   groups: z.ZodArray<GroupSchema>;
   people: z.ZodArray<Strict<{ userId: z.ZodString; displayName: z.ZodString }>>;
+  /** Whether this brain has rooms to give. */
+  offersRooms: z.ZodBoolean;
 }>;
 export type GroupsData = z.output<GroupsDataSchema>;
 
@@ -59,6 +70,7 @@ export const groupSchema: GroupSchema = z.strictObject({
   groupId: z.string(),
   name: z.string(),
   members: z.array(memberSchema),
+  hasRoom: z.boolean(),
 });
 const groupsDataSchema: GroupsDataSchema = z.strictObject({
   query: peopleQuerySchema,
@@ -66,13 +78,17 @@ const groupsDataSchema: GroupsDataSchema = z.strictObject({
   people: z.array(
     z.strictObject({ userId: z.string(), displayName: z.string() }),
   ),
+  offersRooms: z.boolean(),
 });
 
 type StatusResult = z.output<StatusResultSchema>;
 
 /** What the Groups tab and the agent's admin tools run, one place for both. */
 export interface GroupHandlers {
-  read(input: z.output<SelectedSchema>): Promise<GroupsData>;
+  read(
+    caller: OperatorCaller | null,
+    input: z.output<SelectedSchema>,
+  ): Promise<GroupsData>;
   create(
     caller: OperatorCaller | null,
     input: z.output<GroupNameSchema>,
@@ -83,6 +99,15 @@ export interface GroupHandlers {
   ): Promise<StatusResult>;
   prepareRemove(
     input: z.output<GroupInputSchema>,
+  ): Promise<PreparedConfirmation>;
+  setRoom(
+    caller: OperatorCaller | null,
+    input: z.output<GroupInputSchema>,
+    hasRoom: boolean,
+  ): Promise<StatusResult>;
+  prepareSetRoom(
+    input: z.output<GroupInputSchema>,
+    hasRoom: boolean,
   ): Promise<PreparedConfirmation>;
   addMember(
     caller: OperatorCaller | null,
@@ -101,7 +126,7 @@ export interface GroupHandlers {
 }
 
 export function createGroupHandlers(
-  runtime: Pick<ServiceRuntime, "auth">,
+  runtime: Pick<ServiceRuntime, "auth" | "messaging">,
 ): GroupHandlers {
   const auth = (): AuthBackend => requireAuthBackend(runtime);
   const read = async (): Promise<Pick<GroupsData, "groups" | "people">> => {
@@ -114,6 +139,7 @@ export function createGroupHandlers(
       groups: groups.map((group) => ({
         groupId: group.id,
         name: group.name,
+        hasRoom: group.hasRoom,
         members: group.memberPersonIds.flatMap((personId) => {
           const user = byPerson.get(personId);
           return user && user.status !== "invited"
@@ -155,12 +181,29 @@ export function createGroupHandlers(
       personId: user?.personId ?? "",
     };
   };
+  const apply = async (
+    actorUserId: string,
+    operation: PeopleGroupOperation,
+  ): Promise<PeopleGroup> => {
+    const group = await auth().peopleGroups.apply(actorUserId, operation);
+    await announcePeople(runtime);
+    return group;
+  };
   const actor = (caller: OperatorCaller | null): string =>
     mutationContext(caller).actorUserId;
   return {
-    read: async (query): Promise<GroupsData> => ({ query, ...(await read()) }),
+    read: async (caller, query): Promise<GroupsData> => ({
+      query,
+      ...(await read()),
+      offersRooms:
+        (
+          await runtime.messaging.request(roomsListContract, {
+            userId: actor(caller),
+          })
+        ).status === "answered",
+    }),
     create: async (caller, input): Promise<StatusResult> => {
-      const group = await auth().peopleGroups.apply(actor(caller), {
+      const group = await apply(actor(caller), {
         action: "create",
         name: input.name,
       });
@@ -169,7 +212,7 @@ export function createGroupHandlers(
       };
     },
     remove: async (caller, input): Promise<StatusResult> => {
-      const group = await auth().peopleGroups.apply(actor(caller), {
+      const group = await apply(actor(caller), {
         action: "delete",
         groupId: input.groupId,
       });
@@ -179,9 +222,30 @@ export function createGroupHandlers(
       summary: `Delete ${(await named(input)).group}? Its members stop reading everything shared with the group.`,
       revision: input.groupId,
     }),
+    setRoom: async (caller, { groupId }, hasRoom): Promise<StatusResult> => {
+      const { name } = await apply(actor(caller), {
+        action: "set-room",
+        groupId,
+        hasRoom,
+      });
+      return {
+        status: hasRoom
+          ? `${name} has a room. Its members find it in Chat.`
+          : `The room of ${name} belongs to the people in it now.`,
+      };
+    },
+    prepareSetRoom: async (input, hasRoom): Promise<PreparedConfirmation> => {
+      const { group } = await named(input);
+      return {
+        summary: hasRoom
+          ? `Open a room for ${group}? Its members with a Trusted or Admin account are in it, and it follows who joins or leaves the group.`
+          : `Let the room of ${group} go? The people in it keep it as a room of their own, and it no longer follows the group.`,
+        revision: `${input.groupId}:room:${hasRoom}`,
+      };
+    },
     addMember: async (caller, input): Promise<StatusResult> => {
       const { group, person, personId } = await named(input);
-      await auth().peopleGroups.apply(actor(caller), {
+      await apply(actor(caller), {
         action: "add-member",
         groupId: input.groupId,
         personId,
@@ -197,7 +261,7 @@ export function createGroupHandlers(
     },
     removeMember: async (caller, input): Promise<StatusResult> => {
       const { group, person, personId } = await named(input);
-      await auth().peopleGroups.apply(actor(caller), {
+      await apply(actor(caller), {
         action: "remove-member",
         groupId: input.groupId,
         personId,
@@ -220,6 +284,12 @@ const createGroup = workspaceActionOf(createPeopleGroup, {
 const deleteGroup = workspaceActionOf(deletePeopleGroup, {
   label: "Delete group",
 });
+const openRoom = workspaceActionOf(openGroupRoom, {
+  label: "Give it a room",
+});
+const releaseRoom = workspaceActionOf(releaseGroupRoom, {
+  label: "Let the room go",
+});
 const addMember = workspaceActionOf(addGroupMember, {
   label: "Add to group",
 });
@@ -230,6 +300,8 @@ const removeMember = workspaceActionOf(removeGroupMember, {
 type GroupAction =
   | typeof createGroup
   | typeof deleteGroup
+  | typeof openRoom
+  | typeof releaseRoom
   | typeof addMember
   | typeof removeMember;
 type GroupBlock = OperatorViewBlock<GroupAction>;
@@ -252,7 +324,14 @@ const groupsWorkspace = defineStudioWorkspace({
   permission: "admin",
   query: peopleQuerySchema,
   data: groupsDataSchema,
-  actions: [createGroup, deleteGroup, addMember, removeMember],
+  actions: [
+    createGroup,
+    deleteGroup,
+    openRoom,
+    releaseRoom,
+    addMember,
+    removeMember,
+  ],
   view: ({ data }) => {
     const selected = data.groups.find(
       (group) => group.groupId === data.query.selected,
@@ -322,6 +401,31 @@ const groupsWorkspace = defineStudioWorkspace({
               ]),
         ],
       });
+      if (data.offersRooms) {
+        const { groupId, name, hasRoom } = selected;
+        openBlocks.push({
+          type: "card",
+          id: "group-room",
+          label: "Room",
+          blocks: [
+            {
+              type: "notice",
+              tone: "neutral",
+              text: hasRoom
+                ? `${name} talks in a room of its own, in Chat. Members with a Trusted or Admin account are in it for as long as they are in the group.`
+                : `A room in Chat for ${name}, which follows who is in the group.`,
+            },
+            {
+              type: "actions",
+              items: [
+                hasRoom
+                  ? { action: releaseRoom, input: { groupId } }
+                  : { action: openRoom, input: { groupId } },
+              ],
+            },
+          ],
+        });
+      }
       openBlocks.push({
         type: "card",
         id: "group-removal",
@@ -415,6 +519,16 @@ export function createGroupsTabSource(
             ({ input, caller }) => handlers.remove(caller, input),
             ({ input }) => handlers.prepareRemove(input),
           ),
+          openRoom.bind(
+            bindingContext,
+            ({ input, caller }) => handlers.setRoom(caller, input, true),
+            ({ input }) => handlers.prepareSetRoom(input, true),
+          ),
+          releaseRoom.bind(
+            bindingContext,
+            ({ input, caller }) => handlers.setRoom(caller, input, false),
+            ({ input }) => handlers.prepareSetRoom(input, false),
+          ),
           addMember.bind(
             bindingContext,
             ({ input, caller }) => handlers.addMember(caller, input),
@@ -426,7 +540,8 @@ export function createGroupsTabSource(
             ({ input }) => handlers.prepareRemoveMember(input),
           ),
         ],
-        load: ({ query }) => handlers.read(query.get(peopleQuerySchema)),
+        load: ({ query, caller }) =>
+          handlers.read(caller, query.get(peopleQuerySchema)),
       }),
   });
   return adminWorkspaceSource(registration, groupsWorkspace.actions);

@@ -1,0 +1,1407 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Every conversation in Chat: mockup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Mono:wght@500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Frame, type and colors follow Studio on alpha.1169 with the Rizom
+         brand. The team, its people and everything said are made up. */
+      :root {
+        --display: "Bricolage Grotesque", system-ui, sans-serif;
+        --ui: "Source Sans 3", system-ui, sans-serif;
+        --mono: "IBM Plex Mono", ui-monospace, monospace;
+        --side: #ecebe2;
+        --rail: #f1f0e8;
+        --page: #fdfcf7;
+        --soft: #ecebe2;
+        --ink: #20231f;
+        --muted: #5d6156;
+        --rule: #dedfd4;
+        --rule-strong: #c4c6b7;
+        --accent: #b52f16;
+        --on-accent: #fffaf3;
+        --mark: #ef4627;
+        --acid: #daed73;
+        --on-acid: #20231f;
+        --olive: #526013;
+        --veil: rgba(20, 23, 17, 0.42);
+        --lift: 0 18px 50px rgba(20, 23, 17, 0.2);
+      }
+      :root[data-theme="dark"] {
+        --side: #171a15;
+        --rail: #20231f;
+        --page: #282c26;
+        --soft: #343930;
+        --ink: #f5f3eb;
+        --muted: #b4b9a9;
+        --rule: #3b4036;
+        --rule-strong: #5a6153;
+        --accent: #ff896d;
+        --on-accent: #20231f;
+        --mark: #ff896d;
+        --olive: #daed73;
+        --veil: rgba(0, 0, 0, 0.6);
+        --lift: 0 18px 50px rgba(0, 0, 0, 0.5);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        background: #141711;
+        color: #f5f3eb;
+        font: 400 15px/1.5 var(--ui);
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+        background: none;
+        border: 0;
+        padding: 0;
+        text-align: left;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      /* The bench the mockup lies on. */
+      .bench {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 18px;
+        padding: 12px 20px;
+      }
+      .bench :focus-visible {
+        outline-color: #daed73;
+      }
+      .steps,
+      .switches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .switches {
+        margin-left: auto;
+      }
+      .bench button {
+        padding: 6px 11px;
+        border-radius: 6px;
+        color: #b4b9a9;
+        font-weight: 500;
+      }
+      .bench button:hover {
+        color: #f5f3eb;
+      }
+      .bench button[aria-pressed="true"] {
+        background: #343930;
+        color: #f5f3eb;
+      }
+      .bench p {
+        flex-basis: 100%;
+        margin: 0;
+        color: #d5d8ca;
+      }
+
+      .stage {
+        min-height: 0;
+        display: grid;
+        place-items: center;
+        padding: 0 20px 20px;
+      }
+      .app {
+        position: relative;
+        overflow: hidden;
+        display: grid;
+        width: 100%;
+        height: 100%;
+        max-width: 1440px;
+        border-radius: 10px;
+        background: var(--page);
+        color: var(--ink);
+      }
+      .desk {
+        grid-template-columns: 208px 316px minmax(0, 1fr);
+      }
+      .desk.details {
+        grid-template-columns: 208px 316px minmax(0, 1fr) 292px;
+      }
+      .phone {
+        max-width: 390px;
+        max-height: 844px;
+        border-radius: 34px;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+      }
+
+      /* Studio's own navigation, unchanged. */
+      .nav {
+        background: var(--side);
+        border-right: 1px solid var(--rule);
+        padding: 20px 10px;
+        display: grid;
+        align-content: start;
+        gap: 3px;
+      }
+      .nav strong {
+        padding: 0 10px 18px;
+        font: 600 18px/1.2 var(--ui);
+      }
+      .nav span {
+        padding: 9px 12px;
+        border-radius: 8px;
+        color: var(--muted);
+      }
+      .nav .here {
+        background: var(--acid);
+        color: var(--on-acid);
+        font-weight: 600;
+      }
+      .phone .nav {
+        order: 2;
+        grid-template-columns: repeat(4, 1fr);
+        border: 0;
+        border-top: 1px solid var(--rule);
+        padding: 8px 8px 14px;
+        text-align: center;
+      }
+      .phone .nav strong {
+        display: none;
+      }
+      .phone .nav span {
+        padding: 7px 4px;
+        font-size: 13px;
+      }
+
+      /* The list. */
+      .rail {
+        min-height: 0;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        background: var(--rail);
+        border-right: 1px solid var(--rule);
+      }
+      .rail-head {
+        display: grid;
+        gap: 12px;
+        padding: 16px 16px 10px;
+      }
+      .rail-head > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .rail h2 {
+        margin: 0;
+        font: 600 17px/1.2 var(--display);
+      }
+      .new {
+        padding: 8px 14px;
+        border-radius: 8px;
+        background: var(--acid);
+        color: var(--on-acid);
+        font-weight: 600;
+      }
+      .search {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        background: var(--page);
+      }
+      .search::placeholder,
+      .field::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+      .list {
+        overflow-y: auto;
+        padding: 0 8px 20px;
+      }
+      .list h3 {
+        margin: 16px 10px 4px;
+        font: 600 13px/1.4 var(--ui);
+        color: var(--muted);
+      }
+      .row {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0 10px;
+        padding: 8px 10px;
+        border-radius: 9px;
+      }
+      .row:hover {
+        background: color-mix(in srgb, var(--soft) 70%, transparent);
+      }
+      .row[aria-current] {
+        background: var(--page);
+        box-shadow: inset 0 0 0 1px var(--rule-strong);
+      }
+      .row b {
+        font-weight: 500;
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .row small {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+      .row.fresh b {
+        font-weight: 700;
+      }
+      .count {
+        min-width: 21px;
+        padding: 0 6px;
+        border-radius: 11px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font: 600 12px/21px var(--ui);
+        text-align: center;
+      }
+      .more {
+        margin: 6px 10px;
+        padding: 4px 0;
+        color: var(--accent);
+        font-weight: 500;
+      }
+
+      /* Who somebody is: people are round, rooms square, the brain its mark. */
+      .face {
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        flex: none;
+        border-radius: 50%;
+        background: var(--tone, var(--soft));
+        color: #20231f;
+        font: 600 13px/1 var(--ui);
+      }
+      .face.room {
+        border-radius: 8px;
+        background: var(--soft);
+        color: var(--ink);
+      }
+      .face.brain {
+        border-radius: 8px;
+        background: var(--mark);
+      }
+      .face.brain.quiet {
+        background: var(--soft);
+      }
+      .face.brain.quiet::after {
+        border-color: var(--muted) transparent var(--muted) var(--muted) !important;
+      }
+      .face.brain::after {
+        content: "";
+        width: 14px;
+        height: 14px;
+        border: 3.5px solid #fffaf3;
+        border-right-color: transparent;
+        border-radius: 5px;
+      }
+      :root[data-theme="dark"] .face.brain::after {
+        border-color: #20231f transparent #20231f #20231f;
+      }
+      .face.mini {
+        width: 24px;
+        height: 24px;
+        font-size: 10px;
+        box-shadow: 0 0 0 2px var(--page);
+      }
+      .face.mini.brain::after {
+        width: 10px;
+        height: 10px;
+        border-width: 2.5px;
+        border-radius: 4px;
+      }
+
+      /* The conversation. */
+      .talk {
+        min-width: 0;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-height: 76px;
+        padding: 12px 26px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .head > div {
+        min-width: 0;
+        flex: 1;
+      }
+      .head h1 {
+        margin: 0;
+        font: 600 19px/1.25 var(--display);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /* The one line every conversation has in the same place. */
+      .who {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 100%;
+        margin-top: 4px;
+        color: var(--muted);
+      }
+      .who u {
+        text-decoration: none;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .who:hover u {
+        color: var(--accent);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .faces {
+        display: inline-flex;
+      }
+      .faces .face + .face {
+        margin-left: -5px;
+      }
+      .back {
+        font-size: 24px;
+        line-height: 1;
+        width: 44px;
+        height: 44px;
+        margin-left: -14px;
+        text-align: center;
+      }
+      .plain {
+        padding: 8px 14px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .plain:hover {
+        border-color: var(--ink);
+      }
+      .main {
+        padding: 9px 16px;
+        border-radius: 8px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 600;
+      }
+      .main:disabled {
+        background: var(--soft);
+        color: var(--muted);
+        cursor: default;
+      }
+      .log {
+        overflow-y: auto;
+        padding: 22px 26px 10px;
+      }
+      .log > * {
+        max-width: 760px;
+      }
+      .msg {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        gap: 0 12px;
+        margin-bottom: 20px;
+      }
+      .msg header {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        font-weight: 600;
+      }
+      .msg time {
+        color: var(--muted);
+        font: 500 12px/1 var(--mono);
+      }
+      .msg p {
+        margin: 1px 0 0;
+        max-width: 66ch;
+        white-space: pre-line;
+      }
+      .msg q {
+        display: block;
+        margin: 2px 0 4px;
+        color: var(--muted);
+        quotes: none;
+        font-size: 14px;
+      }
+      .msg q::before {
+        content: "↪ ";
+      }
+      .at {
+        color: var(--olive);
+        font-weight: 600;
+      }
+      .source {
+        display: inline-block;
+        margin-top: 6px;
+        color: var(--accent);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        font-size: 14px;
+      }
+      .note {
+        margin: 0 0 20px;
+        padding: 11px 14px;
+        border-radius: 9px;
+        background: var(--soft);
+        max-width: 760px;
+      }
+      .note strong {
+        display: block;
+      }
+      .held {
+        margin-top: 8px;
+        padding: 9px 13px;
+        border: 1px dashed var(--rule-strong);
+        border-radius: 9px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .compose {
+        margin: 6px 26px 20px;
+        max-width: 760px;
+        display: flex;
+        align-items: end;
+        gap: 6px;
+        padding: 6px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 12px;
+      }
+      .compose:focus-within {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+      }
+      .compose textarea {
+        flex: 1;
+        min-width: 0;
+        resize: none;
+        padding: 8px 10px;
+        border: 0;
+        outline: 0;
+        background: none;
+      }
+      .compose textarea::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+      .send {
+        width: 38px;
+        height: 38px;
+        border-radius: 9px;
+        background: var(--soft);
+        text-align: center;
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .phone .head {
+        padding: 8px 16px;
+      }
+      .phone .log {
+        padding: 18px 16px 6px;
+      }
+      .phone .compose {
+        margin: 4px 12px 12px;
+      }
+      .phone .head .plain {
+        padding: 7px 11px;
+      }
+
+      /* Who is here. */
+      .aside {
+        min-height: 0;
+        overflow-y: auto;
+        padding: 20px;
+        border-left: 1px solid var(--rule);
+        background: var(--page);
+      }
+      .aside header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .aside h2,
+      .sheet h2 {
+        margin: 0;
+        font: 600 19px/1.25 var(--display);
+      }
+      .aside h3 {
+        margin: 22px 0 6px;
+        font: 600 14px/1.4 var(--ui);
+      }
+      .aside p {
+        margin: 0 0 8px;
+        color: var(--muted);
+      }
+      .person {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 0;
+      }
+      .person small {
+        display: block;
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+      .x {
+        width: 36px;
+        height: 36px;
+        text-align: center;
+        font-size: 20px;
+      }
+      .phone .aside {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        border: 0;
+      }
+
+      /* Starting and sharing. */
+      .veil {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+        background: var(--veil);
+      }
+      .sheet {
+        width: min(500px, 100%);
+        max-height: 100%;
+        overflow-y: auto;
+        padding: 24px;
+        border-radius: 14px;
+        background: var(--page);
+        box-shadow: var(--lift);
+      }
+      .phone .veil {
+        place-items: end stretch;
+        padding: 0;
+      }
+      .phone .sheet {
+        width: 100%;
+        border-radius: 20px 20px 0 0;
+        padding: 22px 18px 28px;
+      }
+      .sheet > p {
+        margin: 6px 0 14px;
+        color: var(--muted);
+      }
+      .sheet label.text {
+        display: block;
+        margin: 14px 0 0;
+        font-weight: 600;
+      }
+      .field {
+        width: 100%;
+        margin-top: 5px;
+        padding: 10px 12px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        background: var(--page);
+        font-weight: 400;
+      }
+      .choice {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 10px;
+        border-radius: 10px;
+      }
+      .choice:hover {
+        background: var(--rail);
+      }
+      .choice b {
+        display: block;
+        font-weight: 600;
+      }
+      .choice small {
+        display: block;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .choice[aria-checked="true"] {
+        background: var(--soft);
+      }
+      .choice[aria-checked="true"]::after {
+        content: "✓";
+        font-weight: 700;
+      }
+      .choice[aria-checked]:not([aria-checked="true"])::after {
+        content: "";
+        width: 14px;
+      }
+      .warn {
+        margin: 14px 0 0;
+        padding: 12px 14px;
+        border: 1px solid var(--accent);
+        border-radius: 10px;
+      }
+      .warn b {
+        display: block;
+      }
+      .foot {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 20px;
+      }
+      @media (max-width: 1180px) {
+        .desk .nav {
+          display: none;
+        }
+        .desk {
+          grid-template-columns: 290px minmax(0, 1fr);
+        }
+        .desk.details {
+          grid-template-columns: 250px minmax(0, 1fr) 270px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bench">
+      <div class="steps" id="steps" role="group" aria-label="Situations"></div>
+      <div class="switches" role="group" aria-label="View">
+        <button id="desk">Desktop</button><button id="phone">Phone</button
+        ><button id="dark">Dark</button>
+      </div>
+      <p id="caption" aria-live="polite"></p>
+    </div>
+    <div class="stage"><div id="app" class="app desk"></div></div>
+    <script>
+      const PEOPLE = {
+        you: { name: "Amara Osei", short: "You", tone: "#daed73" },
+        mira: { name: "Mira Haddad", tone: "#f3c9a5" },
+        tomas: { name: "Tomás Vidal", tone: "#bcd8cf" },
+        ines: { name: "Inés Kaya", tone: "#d9c8e8" },
+        ravi: { name: "Ravi Menon", tone: "#f0dd8f" },
+        linh: { name: "Linh Tran", tone: "#c3d3ee" },
+      };
+      const TEAM = Object.keys(PEOPLE);
+      const HELD =
+        "The fee for the main act is €4,200, from the restricted note Artist contracts.";
+      const m = (from, at, text, more) => ({ from, at, text, ...more });
+      const START = () => ({
+        everyone: {
+          kind: "room",
+          name: "Everyone",
+          people: TEAM,
+          brain: true,
+          fixed:
+            "Everyone on the team is here. It follows the People page, so nobody is added or removed by hand.",
+          log: [
+            m("ravi", "9:12", "The new flyers are in. They look great."),
+            m(
+              "linh",
+              "9:20",
+              "Can we put two boxes in the lobby before the weekend?",
+            ),
+            m("you", "9:24", "I’ll take one on my way in."),
+          ],
+        },
+        festival: {
+          kind: "room",
+          name: "Harbor festival",
+          people: ["you", "mira", "tomas", "ines"],
+          brain: true,
+          unread: 3,
+          log: [
+            m(
+              "tomas",
+              "10:02",
+              "The city moved our slot. We have the quay from noon, not from ten.",
+            ),
+            m(
+              "mira",
+              "10:05",
+              "@Juniper what did we agree with the sound crew about building up?",
+            ),
+            m(
+              "brain",
+              "10:05",
+              "They need three hours before doors, and start no earlier than nine. With the quay from noon, doors can open at three.",
+              { source: "Sound crew agreement" },
+            ),
+            m("ines", "10:09", "Then the kids’ workshop has to move as well.", {
+              quote: "Juniper: They need three hours before doors…",
+            }),
+            m("you", "10:11", "I’ll call them. Can somebody redo the poster?"),
+          ],
+        },
+        editorial: {
+          kind: "room",
+          name: "Editorial",
+          people: ["you", "ines", "linh"],
+          brain: true,
+          group: "Editorial",
+          fixed:
+            "This room belongs to the group Editorial. Whoever joins or leaves the group joins or leaves the room.",
+          log: [
+            m("linh", "Yesterday", "The spring issue is at the printer."),
+            m(
+              "ines",
+              "Yesterday",
+              "Finally! I’ll plan the next one on Monday.",
+            ),
+          ],
+        },
+        budget: {
+          kind: "room",
+          name: "Budget talk",
+          people: ["you", "tomas"],
+          brain: false,
+          log: [
+            m(
+              "tomas",
+              "Mon",
+              "Before we show anyone: are we sure about the rent?",
+            ),
+            m(
+              "you",
+              "Mon",
+              "Not yet. I have the landlord on the phone tomorrow.",
+            ),
+          ],
+        },
+        mira: {
+          kind: "person",
+          name: "Mira Haddad",
+          who: "mira",
+          people: ["you", "mira"],
+          brain: false,
+          unread: 2,
+          log: [
+            m("you", "8:48", "Did you sleep at all after the opening?"),
+            m("mira", "8:51", "Four hours. Worth it."),
+            m(
+              "mira",
+              "8:52",
+              "Do you have ten minutes before the ten o’clock?",
+            ),
+          ],
+        },
+        ravi: {
+          kind: "person",
+          name: "Ravi Menon",
+          who: "ravi",
+          people: ["you", "ravi"],
+          brain: false,
+          log: [m("ravi", "Tue", "Keys are with the front desk.")],
+        },
+        juniper: {
+          kind: "brain",
+          name: "Juniper",
+          people: ["you"],
+          brain: true,
+          always: true,
+          log: [
+            m("you", "7:30", "What is on today?", { via: "Element" }),
+            m(
+              "brain",
+              "7:30",
+              "The festival call at ten, and the grant report is due at five. Inés is still waiting for your photos.",
+            ),
+            m("you", "7:32", "Remind me about the photos after lunch.", {
+              via: "Element",
+            }),
+            m("brain", "7:32", "I will, at one."),
+          ],
+        },
+        venue: {
+          kind: "brain",
+          name: "Which venue fits 200 people?",
+          people: ["you"],
+          brain: true,
+          day: "Today",
+          log: [
+            m("you", "11:02", "Which of our venues fits 200 people, seated?"),
+            m(
+              "brain",
+              "11:02",
+              "Two of them. The Rope Works seats 240, and has its own kitchen. The Old Customs House seats 200 exactly, without room for a stage.",
+              { source: "Venues we have used" },
+            ),
+            m("you", "11:04", "And what do we pay the main act?"),
+            m("brain", "11:04", HELD, { held: true }),
+            m(
+              "you",
+              "11:06",
+              "Then the Rope Works. Draft a request for May 9.",
+            ),
+            m(
+              "brain",
+              "11:06",
+              "Here is a first version. It asks for the hall from noon, the kitchen, and 24 tables.",
+              { source: "Request to the Rope Works" },
+            ),
+          ],
+        },
+        grant: {
+          kind: "brain",
+          name: "Grant letter, second draft",
+          people: ["you", "ines", "linh"],
+          brain: true,
+          audience: "Editorial",
+          day: "Today",
+          unread: 1,
+          log: [
+            m("you", "Yesterday", "Make the opening shorter, and less formal."),
+            m("brain", "Yesterday", "Done. It is down to two paragraphs.", {
+              source: "Grant letter",
+            }),
+            m(
+              "ines",
+              "8:15",
+              "Can you add the number of visitors from last year?",
+            ),
+            m("brain", "8:15", "Added: 3,120 visitors over two days.", {
+              source: "Festival report",
+            }),
+          ],
+        },
+        volunteers: {
+          kind: "brain",
+          name: "Volunteer schedule",
+          people: TEAM,
+          brain: true,
+          audience: "the team",
+          day: "Earlier",
+          log: [
+            m("brain", "Sun", "Saturday still needs two people at the gate."),
+          ],
+        },
+        suppliers: {
+          kind: "brain",
+          name: "Clean up the supplier list",
+          people: ["you"],
+          brain: true,
+          day: "Earlier",
+          log: [
+            m(
+              "brain",
+              "Fri",
+              "Eleven suppliers appear twice. Shall I merge them?",
+            ),
+          ],
+        },
+      });
+
+      const STEPS = [
+        [
+          "A room",
+          "The line under the name says who can read this. It is in the same place in every conversation, and opens the list of people.",
+          () => open("festival"),
+        ],
+        [
+          "A colleague",
+          "A direct message is between the two of you. The brain is not in it, and the page says so.",
+          () => open("mira"),
+        ],
+        [
+          "The brain",
+          "Your one ongoing chat with the brain, also when you wrote from Element. Chats on one topic stand below it.",
+          () => open("juniper"),
+        ],
+        [
+          "Start something",
+          "One button: message somebody, open a room, or ask the brain.",
+          () => {
+            open("festival");
+            state.sheet = "new";
+          },
+        ],
+        [
+          "Open a room",
+          "Anyone can open one. The brain is in it unless you leave it out.",
+          () => {
+            open("festival");
+            state.sheet = "room";
+          },
+        ],
+        [
+          "Who is here",
+          "What the brain may say follows from who is in the room. Someone new cannot read what came before.",
+          () => {
+            open("festival");
+            state.aside = true;
+          },
+        ],
+        [
+          "Share a chat",
+          "A chat with the brain is yours alone until you share it. Before you do, you see what the others will not get.",
+          () => {
+            open("venue");
+            state.sheet = "share";
+            state.pick = "team";
+          },
+        ],
+        [
+          "Once shared",
+          "The others read it and go on under their own names. The question about the fee and its answer are visible to you alone.",
+          () => {
+            open("venue");
+            share("team");
+          },
+        ],
+      ];
+
+      let talks = START();
+      const state = {
+        at: "festival",
+        step: 0,
+        phone: false,
+        list: false,
+        aside: false,
+        sheet: null,
+        pick: "me",
+        chosen: new Set(),
+        withBrain: true,
+        all: false,
+      };
+      const app = document.getElementById("app");
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      const initials = (name) =>
+        name
+          .split(" ")
+          .map((w) => w[0])
+          .join("")
+          .slice(0, 2);
+      const face = (id, mini = "") =>
+        id === "brain"
+          ? `<span class="face brain ${mini}" aria-hidden="true"></span>`
+          : `<span class="face ${mini}" style="--tone:${PEOPLE[id].tone}" aria-hidden="true">${mini ? PEOPLE[id].name[0] : initials(PEOPLE[id].name)}</span>`;
+      const square = (name) =>
+        `<span class="face room" aria-hidden="true">${esc(name[0])}</span>`;
+      const first = (id) => PEOPLE[id].name.split(" ")[0];
+
+      function whoLine(t) {
+        const others = t.people.filter((id) => id !== "you");
+        if (t.kind === "person") return "Only the two of you";
+        if (t.kind === "brain")
+          return others.length
+            ? t.audience === "the team"
+              ? "Shared with the team"
+              : `Shared with ${t.audience ?? others.map(first).join(", ")}`
+            : "Only you";
+        const names =
+          t.people.length === TEAM.length
+            ? `All ${TEAM.length} of the team`
+            : state.phone
+              ? `${t.people.length} people`
+              : `You, ${others.map(first).join(", ")}`;
+        return t.brain
+          ? `${names} and the brain`
+          : `${names}, without the brain`;
+      }
+
+      function open(id) {
+        state.at = id;
+        state.list = false;
+        state.aside = false;
+        state.sheet = null;
+        delete talks[id].unread;
+      }
+      function share(who) {
+        const t = talks[state.at];
+        const chosen = [...state.chosen];
+        t.people = {
+          me: ["you"],
+          team: TEAM,
+          group: ["you", "ines", "linh"],
+          some: ["you", ...chosen],
+        }[who];
+        t.audience = {
+          me: undefined,
+          team: "the team",
+          group: "Editorial",
+          some: chosen.map(first).join(", "),
+        }[who];
+        state.sheet = null;
+      }
+
+      function row(id) {
+        const t = talks[id];
+        const last = t.log.at(-1);
+        const from =
+          last && last.from !== "brain" && t.kind !== "person"
+            ? `${last.from === "you" ? "You" : first(last.from)}: `
+            : "";
+        const under =
+          t.kind === "brain"
+            ? t.always
+              ? "Your ongoing chat, also in Element"
+              : whoLine(t)
+            : last
+              ? from + last.text
+              : "Nothing said yet";
+        const icon =
+          t.kind === "person"
+            ? face(t.who)
+            : t.kind === "room"
+              ? square(t.name)
+              : t.always
+                ? face("brain")
+                : '<span class="face brain quiet" aria-hidden="true"></span>';
+        return `<button class="row ${t.unread ? "fresh" : ""}" data-open="${id}" ${id === state.at && !(state.phone && state.list) ? 'aria-current="true"' : ""}>
+          ${icon}<span style="min-width:0"><b>${esc(t.name)}</b><small>${esc(under)}</small></span>
+          ${t.unread ? `<span class="count" aria-label="${t.unread} new">${t.unread}</span>` : ""}</button>`;
+      }
+
+      function rail() {
+        const ids = Object.keys(talks);
+        const of = (f) =>
+          ids
+            .filter((id) => f(talks[id]))
+            .map(row)
+            .join("");
+        const earlier = ids.filter((id) => talks[id].day === "Earlier");
+        return `<aside class="rail" aria-label="Conversations">
+          <div class="rail-head"><div><h2>Conversations</h2><button class="new" data-sheet="new">+ New</button></div>
+          <input class="search" placeholder="Search conversations" aria-label="Search conversations"></div>
+          <div class="list">
+            <h3>Rooms</h3>${of((t) => t.kind === "room")}
+            <h3>People</h3>${of((t) => t.kind === "person")}
+            <h3>With the brain</h3>${of((t) => t.always)}${of((t) => t.day === "Today")}
+            ${state.all ? earlier.map(row).join("") : `<button class="more" data-all>${earlier.length} earlier chats</button>`}
+          </div></aside>`;
+      }
+
+      function message(msg, t) {
+        const isBrain = msg.from === "brain";
+        const name = isBrain
+          ? "Juniper"
+          : msg.from === "you"
+            ? "You"
+            : PEOPLE[msg.from].name;
+        const text = esc(msg.text).replace(
+          /@Juniper/g,
+          '<span class="at">@Juniper</span>',
+        );
+        const shared = t.kind === "brain" && t.people.length > 1;
+        return `<article class="msg">${face(msg.from)}<div>
+          <header>${esc(name)}<time>${esc(msg.at)}</time></header>
+          ${msg.quote ? `<q>${esc(msg.quote)}</q>` : ""}<p>${text}</p>
+          ${msg.source ? `<span class="source">${esc(msg.source)}</span>` : ""}
+          ${msg.held && shared ? `<div class="held">Only you see this question and its answer.</div>` : ""}
+          </div></article>`;
+      }
+
+      function notice(t) {
+        if (t.kind === "person")
+          return `<div class="note"><strong>The brain is not here</strong>Nothing you two write is remembered or found in a search. Whoever runs the server could still read it.</div>`;
+        if (!t.brain)
+          return `<div class="note"><strong>This room is without the brain</strong>Nothing said here is remembered or found in a search. Whoever runs the server could still read it.</div>`;
+        if (t.always)
+          return `<div class="note">This is the same chat you have with the brain in Element. Write in either one.</div>`;
+        return "";
+      }
+
+      function thread() {
+        const t = talks[state.at];
+        const id = state.at;
+        const faces = [
+          ...t.people.slice(0, state.phone ? 2 : 4).map((p) => face(p, "mini")),
+          t.brain ? face("brain", "mini") : "",
+        ].join("");
+        const canShare = t.kind === "brain" && !t.always;
+        const ask =
+          t.kind === "brain"
+            ? "Ask Juniper"
+            : `Message ${t.kind === "person" ? first(t.who) : t.name}`;
+        return `<section class="talk" aria-label="${esc(t.name)}">
+          <header class="head">${state.phone ? '<button class="back" data-back aria-label="Conversations">‹</button>' : ""}
+            <div><h1>${esc(t.name)}</h1><button class="who" data-aside><span class="faces">${faces}</span><u>${esc(whoLine(t))}</u></button></div>
+            ${canShare ? `<button class="plain" data-sheet="share">${t.people.length > 1 ? "Sharing" : "Share"}</button>` : ""}
+          </header>
+          <div class="log" tabindex="0" role="log" aria-label="Messages">${notice(t)}${t.log.map((x) => message(x, t)).join("")}</div>
+          <form class="compose" data-say="${id}"><button type="button" class="send" style="background:none" aria-label="Attach files">+</button>
+            <textarea rows="1" aria-label="${esc(ask)}" placeholder="${esc(ask)}${t.kind === "room" && t.brain && !state.phone ? ", or @Juniper to ask the brain" : ""}"></textarea>
+            <button class="send" aria-label="Send">↑</button></form></section>`;
+      }
+
+      function aside() {
+        const t = talks[state.at];
+        const said = {
+          room: t.brain
+            ? "The brain answers here with what all of you may see. Ask it alone for the rest."
+            : "The brain is not in this room, and remembers nothing from it.",
+          person: "Only the two of you read this.",
+          brain:
+            t.people.length > 1
+              ? "These people read this chat from the beginning and can go on with it."
+              : "Only you read this chat. Admins do not see it either.",
+        }[t.kind];
+        return `<aside class="aside" aria-label="Who is here">
+          <header><h2>Who is here</h2><button class="x" data-aside aria-label="Close">×</button></header>
+          <p>${said}</p>
+          ${t.people.map((id) => `<div class="person">${face(id)}<span>${esc(PEOPLE[id].name)}${id === "you" ? "<small>You</small>" : id === "tomas" ? "<small>Writes from Element</small>" : ""}</span></div>`).join("")}
+          ${t.brain ? `<div class="person">${face("brain")}<span>Juniper<small>The brain</small></span></div>` : ""}
+          ${
+            t.fixed
+              ? `<h3>Who gets in</h3><p>${esc(t.fixed)}</p>`
+              : t.kind === "room"
+                ? `<button class="plain" style="margin-top:12px">Add people</button><h3>Someone new</h3><p>They read from the moment they come in, and nothing from before.</p>`
+                : t.kind === "brain" && !t.always
+                  ? `<button class="plain" style="margin-top:12px" data-sheet="share">Change who can see it</button>`
+                  : ""
+          }
+          ${t.kind === "room" && !t.fixed ? `<h3>Leaving</h3><p>You can come back when somebody adds you again.</p><button class="plain">Leave room</button>` : ""}
+        </aside>`;
+      }
+
+      const option = (attr, icon, title, text, checked) =>
+        `<button class="choice" ${attr} ${checked === undefined ? "" : `role="${attr.includes("data-pick") ? "radio" : "checkbox"}" aria-checked="${checked}"`}>${icon}<span><b>${title}</b>${text ? `<small>${text}</small>` : ""}</span></button>`;
+      const pickPeople = () =>
+        TEAM.filter((id) => id !== "you")
+          .map((id) =>
+            option(
+              `data-person="${id}"`,
+              face(id),
+              esc(PEOPLE[id].name),
+              id === "tomas" ? "Writes from Element" : "",
+              state.chosen.has(id),
+            ),
+          )
+          .join("");
+
+      function sheet() {
+        const s = state.sheet;
+        const body = {
+          new: () => `<h2>Start something</h2><p>Who is it for?</p>
+            ${option('data-sheet="dm"', face("mira"), "Message somebody", "Just the two of you")}
+            ${option('data-sheet="room"', square("#"), "Open a room", "A few people, about one thing")}
+            ${option("data-ask", face("brain"), "Ask the brain", "Only you see it, until you share it")}`,
+          dm: () => `<h2>Message somebody</h2><p>Just the two of you, without the brain.</p>
+            ${TEAM.filter((id) => id !== "you")
+              .map((id) =>
+                option(`data-dm="${id}"`, face(id), esc(PEOPLE[id].name), ""),
+              )
+              .join("")}`,
+          room: () => `<h2>Open a room</h2>
+            <label class="text">Name<input class="field" id="room-name" value="Poster" /></label>
+            <label class="text">Who is in it</label>
+            ${pickPeople()}
+            ${option("data-brain", face("brain"), "Juniper, the brain", state.withBrain ? "Answers when asked, with what everyone here may see" : "Left out: nothing said here is remembered", state.withBrain)}
+            <div class="foot"><button class="plain" data-close>Cancel</button><button class="main" data-make ${state.chosen.size ? "" : "disabled"}>Open room</button></div>`,
+          share: () => {
+            const t = talks[state.at];
+            const held = t.log.filter((x) => x.held).length;
+            const isWider = state.pick !== "me";
+            const count = {
+              team: TEAM.length - 1,
+              group: 2,
+              some: state.chosen.size,
+            }[state.pick];
+            return `<h2>Who can see this chat?</h2><p>They read it from the beginning and can go on with it under their own names.</p>
+            <div role="radiogroup" aria-label="Who can see this chat">
+            ${option('data-pick="me"', face("you"), "Just me", "Admins do not see it either", state.pick === "me")}
+            ${option('data-pick="team"', square("H"), "The team", `Everyone at Harbor House, ${TEAM.length - 1} others`, state.pick === "team")}
+            ${option('data-pick="group"', square("E"), "Editorial", "Inés and Linh, and whoever joins this group", state.pick === "group")}
+            ${option('data-pick="some"', square("+"), "Certain people", "Choose who", state.pick === "some")}</div>
+            ${state.pick === "some" ? pickPeople() : ""}
+            ${isWider && held ? `<div class="warn"><b>One answer stays with you</b>${esc(HELD)}<br>They may not see that note. Your question and this answer are left out for them.</div>` : ""}
+            <div class="foot"><button class="plain" data-close>Cancel</button><button class="main" data-share ${isWider && !count ? "disabled" : ""}>${isWider ? `Share with ${count || ""} ${count === 1 ? "person" : "people"}` : "Keep it to myself"}</button></div>`;
+          },
+        }[s]();
+        return `<div class="veil"><div class="sheet" role="dialog" aria-modal="true" aria-label="${s === "share" ? "Who can see this chat" : "Start something"}">${body}</div></div>`;
+      }
+
+      const nav = `<nav class="nav" aria-label="Studio"><strong>Harbor House</strong><span>Home</span><span>Library</span><span class="here">Chat</span><span>Brain</span></nav>`;
+
+      function draw() {
+        app.className = `app ${state.phone ? "phone" : "desk"} ${state.aside && !state.phone ? "details" : ""}`;
+        app.innerHTML =
+          nav +
+          (state.phone ? (state.list ? rail() : thread()) : rail() + thread()) +
+          (state.aside ? aside() : "") +
+          (state.sheet ? sheet() : "");
+        const log = app.querySelector(".log");
+        if (log) log.scrollTop = log.scrollHeight;
+        document.getElementById("steps").innerHTML = STEPS.map(
+          ([name], i) =>
+            `<button data-step="${i}" aria-pressed="${i === state.step}">${name}</button>`,
+        ).join("");
+        document.getElementById("caption").textContent =
+          state.step === null
+            ? "Click around: everything in the list opens, and messages you write appear."
+            : STEPS[state.step][1];
+        document
+          .getElementById("phone")
+          .setAttribute("aria-pressed", state.phone);
+        document
+          .getElementById("desk")
+          .setAttribute("aria-pressed", !state.phone);
+      }
+
+      function go(i) {
+        talks = START();
+        state.chosen = new Set();
+        state.withBrain = true;
+        state.step = i;
+        STEPS[i][2]();
+        draw();
+      }
+
+      document.addEventListener("click", (event) => {
+        const hit = event.target.closest("button");
+        if (event.target.classList.contains("veil")) state.sheet = null;
+        else if (!hit) return;
+        else {
+          const d = hit.dataset;
+          if (d.step !== undefined) return go(Number(d.step));
+          if (hit.id === "dark") {
+            const isDark = document.documentElement.dataset.theme !== "dark";
+            document.documentElement.dataset.theme = isDark ? "dark" : "light";
+            hit.setAttribute("aria-pressed", isDark);
+            return;
+          }
+          if (hit.id === "phone" || hit.id === "desk")
+            state.phone = hit.id === "phone";
+          else if (hit.type === "submit" && hit.closest("form")) return;
+          else {
+            if (!app.contains(hit)) return;
+            state.step = null;
+            if (d.open) open(d.open);
+            else if ("back" in d) state.list = true;
+            else if ("aside" in d) state.aside = !state.aside;
+            else if ("all" in d) state.all = true;
+            else if ("close" in d) state.sheet = null;
+            else if (d.sheet) {
+              state.sheet = d.sheet;
+              state.chosen = new Set();
+              const t = talks[state.at];
+              state.pick =
+                t.people.length === 1
+                  ? "me"
+                  : t.audience === "the team"
+                    ? "team"
+                    : "group";
+            } else if (d.pick) state.pick = d.pick;
+            else if (d.person)
+              state.chosen.delete(d.person) || state.chosen.add(d.person);
+            else if ("brain" in d) state.withBrain = !state.withBrain;
+            else if ("share" in d) share(state.pick);
+            else if (d.dm) {
+              talks[d.dm] ??= {
+                kind: "person",
+                name: PEOPLE[d.dm].name,
+                who: d.dm,
+                people: ["you", d.dm],
+                brain: false,
+                log: [],
+              };
+              open(d.dm);
+            } else if ("ask" in d) {
+              talks = {
+                ...talks,
+                fresh: {
+                  kind: "brain",
+                  name: "New chat",
+                  people: ["you"],
+                  brain: true,
+                  day: "Today",
+                  log: [],
+                },
+              };
+              open("fresh");
+            } else if ("make" in d) {
+              const name =
+                document.getElementById("room-name").value.trim() || "New room";
+              talks = {
+                ...talks,
+                made: {
+                  kind: "room",
+                  name,
+                  people: ["you", ...state.chosen],
+                  brain: state.withBrain,
+                  log: [],
+                },
+              };
+              open("made");
+            } else return;
+          }
+        }
+        draw();
+      });
+      document.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const field = event.target.querySelector("textarea");
+        const text = field.value.trim();
+        if (!text) return;
+        const t = talks[event.target.dataset.say];
+        t.log.push(m("you", "Now", text));
+        if (t.kind === "brain" && t.name === "New chat")
+          t.name = text.slice(0, 48);
+        if (t.brain && (t.kind === "brain" || text.includes("@Juniper")))
+          t.log.push(m("brain", "Now", "Juniper’s answer would stand here."));
+        state.step = null;
+        draw();
+        app.querySelector("textarea")?.focus();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && (state.sheet || state.aside)) {
+          state.sheet ? (state.sheet = null) : (state.aside = false);
+          draw();
+        }
+        if (
+          event.key === "Enter" &&
+          !event.shiftKey &&
+          event.target.matches("textarea")
+        ) {
+          event.preventDefault();
+          event.target.form.requestSubmit();
+        }
+      });
+      go(0);
+    </script>
+  </body>
+</html>

@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
+import { keepGroupRooms, type GroupMember } from "../src/group-rooms";
 import {
   claimRoomMaking,
-  keepEveryoneRoom,
+  EVERYONE_ROOM,
+  keepRoom,
   type RoomClaim,
   type TeamMember,
-} from "../src/everyone-room";
+} from "../src/kept-room";
 
 const BOT = "@_brain:brain";
 const ALIAS = "#everyone:brain";
@@ -18,6 +20,7 @@ interface Room {
   creator: string;
   members: Map<string, Member>;
   created: Record<string, unknown>;
+  state: Map<string, unknown>;
 }
 
 /** The homeserver's rooms, as the brain's bot meets them. */
@@ -27,11 +30,25 @@ class Homeserver {
   readonly requests: string[] = [];
   refuseInvite: string | undefined;
 
-  addRoom(alias: string, creator: string, created = {}): Room {
+  addRoom(
+    alias: string,
+    creator: string,
+    created: { name?: string; power_level_content_override?: object } = {},
+  ): Room {
     const id = `!room${this.rooms.size + 1}:brain`;
     const room: Room = {
       creator,
       created,
+      state: new Map<string, unknown>([
+        ["m.room.name", { name: created.name }],
+        [
+          "m.room.power_levels",
+          {
+            users: { [creator]: 100 },
+            ...created.power_level_content_override,
+          },
+        ],
+      ]),
       members: new Map([[creator, { membership: "join", sender: creator }]]),
     };
     this.rooms.set(id, room);
@@ -60,13 +77,34 @@ class Homeserver {
         .parse(body);
       // The homeserver lets two that ask at once both have the name.
       const alias = `#${name}:brain`;
-      this.addRoom(alias, BOT, z.looseObject({}).parse(body));
+      this.addRoom(
+        alias,
+        BOT,
+        z
+          .looseObject({
+            name: z.string(),
+            power_level_content_override: z.looseObject({}),
+          })
+          .parse(body),
+      );
       return { room_id: this.aliases.get(alias) };
     }
     const room = this.rooms.get(parts[1] ?? "");
     if (room?.members.get(BOT)?.membership !== "join") return refuse(403);
+    const type = parts[3];
+    if (parts[2] === "state" && type) {
+      if (method === "GET") return room.state.get(type);
+      room.state.set(type, body);
+      return {};
+    }
     if (parts[2] === "state") {
       return [
+        ...[...room.state].map(([kind, content]) => ({
+          type: kind,
+          state_key: "",
+          sender: room.creator,
+          content,
+        })),
         {
           type: "m.room.create",
           state_key: "",
@@ -136,7 +174,8 @@ beforeEach(() => {
 const problems: unknown[] = [];
 let left: string[] | undefined;
 const keep = async (...people: TeamMember[]): Promise<string | undefined> => {
-  const kept = await keepEveryoneRoom({
+  const kept = await keepRoom({
+    room: EVERYONE_ROOM,
     request: server.asBot,
     botUserId: BOT,
     serverName: "brain",
@@ -279,5 +318,84 @@ describe("the team's room", () => {
     await keep(member("ada"));
     await keep();
     expect(membership("@ada:brain")).toBe("join");
+  });
+});
+
+describe("a group's room", () => {
+  beforeEach(() => void problems.splice(0));
+
+  let kept: Map<string, { roomId: string }>;
+  beforeEach(() => {
+    kept = new Map();
+  });
+  const ada: GroupMember = { ...member("ada"), personId: "p-ada" };
+  const bob: GroupMember = { ...member("bob"), personId: "p-bob" };
+  const board = { id: "grp_1", name: "Board", hasRoom: true };
+  const tend = (
+    group: Partial<typeof board> | undefined,
+    ...memberPersonIds: string[]
+  ): Promise<ReadonlySet<string>> =>
+    keepGroupRooms({
+      request: server.asBot,
+      botUserId: BOT,
+      serverName: "brain",
+      groups: group ? [{ ...board, ...group, memberPersonIds }] : [],
+      people: [ada, bob],
+      kept: {
+        list: async () => [...kept].map(([key, value]) => ({ key, value })),
+        set: async (key, value) => void kept.set(key, value),
+        delete: async (key) => void kept.delete(key),
+      },
+      mayMake: async () => true,
+      failed: (error) => void problems.push(error),
+    });
+  const room = (): Room => {
+    const found = server.rooms.get("!room1:brain");
+    if (!found) throw new Error("There is no room");
+    return found;
+  };
+  const inviting = (): unknown =>
+    z
+      .looseObject({ invite: z.number() })
+      .parse(room().state.get("m.room.power_levels")).invite;
+
+  it("is there once the group is given one, for its members alone", async () => {
+    expect([...(await tend({ hasRoom: false }, "p-ada"))]).toEqual([]);
+    expect(server.rooms.size).toBe(0);
+    expect([...(await tend({}, "p-ada"))]).toEqual(["!room1:brain"]);
+    expect(room().state.get("m.room.name")).toEqual({ name: "Board" });
+    expect([...room().members.keys()]).toEqual([BOT, "@ada:brain"]);
+    expect(inviting()).toBe(100);
+  });
+
+  it("follows who is in the group, and its name", async () => {
+    await tend({}, "p-ada");
+    await tend({ name: "Council" }, "p-bob");
+    expect(room().state.get("m.room.name")).toEqual({ name: "Council" });
+    expect(room().members.get("@ada:brain")?.membership).toBe("leave");
+    expect(room().members.get("@bob:brain")?.membership).toBe("join");
+    // Taken out by the brain, so the way back is through the group.
+    await tend({ name: "Council" }, "p-ada", "p-bob");
+    expect(room().members.get("@ada:brain")?.membership).toBe("join");
+    expect(server.rooms.size).toBe(1);
+  });
+
+  it("becomes its people's own when the group is gone or lets it go", async () => {
+    await tend({}, "p-ada", "p-bob");
+    expect([...(await tend(undefined))]).toEqual([]);
+    expect(room().members.get("@ada:brain")?.membership).toBe("join");
+    expect(inviting()).toBe(0);
+    server.requests.splice(0);
+    await tend(undefined);
+    expect(server.requests).toEqual([]);
+  });
+
+  it("is the same room when the group takes it back", async () => {
+    await tend({}, "p-ada");
+    await tend({ hasRoom: false }, "p-ada");
+    await tend({}, "p-ada");
+    expect(server.rooms.size).toBe(1);
+    expect(inviting()).toBe(100);
+    expect(problems).toEqual([]);
   });
 });

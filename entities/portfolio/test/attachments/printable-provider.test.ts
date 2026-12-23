@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
-import { createProjectPrintableProvider } from "../../src/attachments/printable-provider";
-import type { Project } from "../../src/schemas/project";
+import { createCaseStudyPrintableProvider } from "../../src/attachments/printable-provider";
+import type { CaseStudy } from "../../src/schemas/case-study";
 import {
   portfolioPlugin,
   type PortfolioEntityPlugin,
 } from "../portfolio-plugin";
 
-const sampleProject: Project = {
+const sampleCaseStudy: CaseStudy = {
   id: "project-1",
-  entityType: "project",
+  entityType: "case-study",
   visibility: "public",
   contentHash: "project-hash",
   created: "2024-01-01T00:00:00Z",
@@ -53,15 +53,17 @@ describe("Project printable attachment provider", () => {
     await harness.installPlugin(portfolioPlugin());
 
     const context = harness.getEntityContext("test");
-    expect(context.attachments.hasProvider("project", "printable")).toBe(true);
+    expect(context.attachments.hasProvider("case-study", "printable")).toBe(
+      true,
+    );
     expect(
-      context.views.hasRenderer("portfolio:project-printable", "pdf"),
+      context.views.hasRenderer("portfolio:case-study-printable", "pdf"),
     ).toBe(true);
   });
 
   it("resolves a project into a printable PDF attachment", async () => {
     const renderPdf = mock(async (url: string) => {
-      expect(url).toContain("/_media/printable/project/project-1/");
+      expect(url).toContain("/_media/printable/case-study/project-1/");
       const html = await (await fetch(url)).text();
       expect(html).toContain("Civic Signals");
       expect(html).toContain("City teams needed a shared view");
@@ -70,9 +72,9 @@ describe("Project printable attachment provider", () => {
     });
     const harness = createPluginHarness<PortfolioEntityPlugin>();
     await harness.installPlugin(portfolioPlugin());
-    await harness.getEntityService().createEntity({ entity: sampleProject });
+    await harness.getEntityService().createEntity({ entity: sampleCaseStudy });
 
-    const provider = createProjectPrintableProvider(
+    const provider = createCaseStudyPrintableProvider(
       {
         entityService: harness.getEntityService(),
         themeCSS: "",
@@ -84,7 +86,7 @@ describe("Project printable attachment provider", () => {
     );
 
     const attachment = await provider.resolve({
-      sourceEntityType: "project",
+      sourceEntityType: "case-study",
       sourceEntityId: "project-1",
       attachmentType: "printable",
     });

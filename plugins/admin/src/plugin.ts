@@ -19,6 +19,8 @@ import {
   addGroupMember,
   createPeopleGroup,
   deletePeopleGroup,
+  openGroupRoom,
+  releaseGroupRoom,
   removeGroupMember,
 } from "./group-actions";
 import { linkExternalPeer, peersRead } from "./peer-tab-provider";
@@ -131,6 +133,16 @@ const adminPackage: ServicePackageDefinition<typeof adminConfigSchema> =
             context,
             ({ caller, input }) => groups.remove(caller, input),
             ({ input }) => groups.prepareRemove(input),
+          ),
+          openGroupRoom.bind(
+            context,
+            ({ caller, input }) => groups.setRoom(caller, input, true),
+            ({ input }) => groups.prepareSetRoom(input, true),
+          ),
+          releaseGroupRoom.bind(
+            context,
+            ({ caller, input }) => groups.setRoom(caller, input, false),
+            ({ input }) => groups.prepareSetRoom(input, false),
           ),
           addGroupMember.bind(
             context,

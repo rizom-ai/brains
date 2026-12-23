@@ -22,7 +22,11 @@ import {
   mentionSuggestions,
 } from "./room-mentions";
 import { flushSync } from "react-dom";
+import { Face, Faces } from "./room-face";
+import { RoomPeople } from "./room-people";
+import { bodyText, firstName, whoReads } from "./room-words";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { roomStyles } from "./studio-rooms.styles";
 import { usePublishPhoneBar } from "./phone-bar";
 import { useStudioApi } from "./studio-api-context";
 import { StudioPhoneIcon } from "./studio-phone-icon";
@@ -31,16 +35,26 @@ import { useRoom, type RoomDraft } from "./use-room";
 /** Text not sent yet, by room, while Studio stays open. */
 const drafts = new Map<string, string>();
 
-/** One room, where a conversation would be. */
+/** One room or direct message, where a conversation would be. */
 export function StudioRoom(props: {
   room: Room;
+  /** The others on the team, who can be brought in. */
+  team: RoomPerson[];
   /** Hidden on a phone while the conversations are the screen. */
   phoneHidden: boolean;
   onBack: () => void;
   /** Everything in the room was seen. */
   onSeen?: () => void;
+  /** Who is in the room changed. */
+  onChanged: () => Promise<unknown>;
+  onLeft: () => void;
 }): ReactElement {
   const { room, phoneHidden, onBack } = props;
+  const api = useStudioApi();
+  const [peopleOf, setPeopleOf] = useState<string>();
+  const isPeopleOpen = peopleOf === room.id;
+  const togglePeople = (): void =>
+    setPeopleOf(isPeopleOpen ? undefined : room.id);
   // On a phone the top bar is the room's head, leading back to the list.
   const [owner] = useState(() => Symbol("room"));
   usePublishPhoneBar(
@@ -50,6 +64,7 @@ export function StudioRoom(props: {
       : {
           title: room.name,
           mode: "focused",
+          note: { text: whoReads(room, true), onOpen: togglePeople },
           back: { label: "Conversations", onBack },
         },
   );
@@ -60,7 +75,7 @@ export function StudioRoom(props: {
         chatLayout.thread,
         props.phoneHidden && chatLayout.threadHidden,
       )}
-      aria-label={`${room.name} room`}
+      aria-label={room.name}
     >
       <header
         className={chatClass(
@@ -80,26 +95,76 @@ export function StudioRoom(props: {
         </Button>
         <div className={chatClass("", chatLayout.headCopy)}>
           <h1 className={chatClass("", chatLayout.title)}>{room.name}</h1>
-          <small className={chatClass("", chatLayout.sessionNote)}>
-            {room.people
-              .map(({ name, is }) => (is === "you" ? "you" : name))
-              .join(", ")}
-          </small>
+          <button
+            type="button"
+            className={chatClass("studio-room-who", roomStyles.who)}
+            aria-expanded={isPeopleOpen}
+            onClick={togglePeople}
+          >
+            <Faces people={room.people} />
+            <span className={chatClass("", roomStyles.whoText)}>
+              {whoReads(room)}
+            </span>
+          </button>
         </div>
       </header>
-      {room.access === "ready" ? (
-        <RoomTalk
-          key={room.id}
-          room={room}
-          hidden={props.phoneHidden}
-          onSeen={props.onSeen}
-        />
-      ) : (
-        <p role="status" className={chatClass("", chatLayout.empty)}>
-          {CLOSED[room.access]}
-        </p>
-      )}
+      <div className={chatClass("", roomStyles.body)}>
+        <div className={chatClass("", roomStyles.talk)}>
+          {room.access === "ready" ? (
+            <RoomTalk
+              key={room.id}
+              room={room}
+              hidden={props.phoneHidden}
+              onSeen={props.onSeen}
+            />
+          ) : (
+            <p role="status" className={chatClass("", chatLayout.empty)}>
+              {CLOSED[room.access]}
+            </p>
+          )}
+        </div>
+        {isPeopleOpen && (
+          <RoomPeople
+            key={room.id}
+            room={room}
+            team={props.team}
+            onAdd={async (people) => {
+              await api.addToRoom({ roomId: room.id, people });
+              await props.onChanged();
+            }}
+            onLeave={async () => {
+              await api.leaveRoom(room.id);
+              props.onLeft();
+            }}
+            onClose={togglePeople}
+          />
+        )}
+      </div>
     </section>
+  );
+}
+
+/** What someone writing here should know of the brain. */
+function brainNotice({ kind, people }: Room): ReactElement | null {
+  if (kind === "brain") {
+    return (
+      <p className={chatClass("", roomStyles.notice)}>
+        This is the same chat you have with the brain in Element. Write in
+        either one.
+      </p>
+    );
+  }
+  if (people.some(({ is }) => is === "brain")) return null;
+  return (
+    <p className={chatClass("", roomStyles.notice)}>
+      <strong>
+        {kind === "person"
+          ? "The brain is not here."
+          : "This room is without the brain."}
+      </strong>{" "}
+      Nothing said here is remembered or found in a search. Whoever runs the
+      server could still read it.
+    </p>
   );
 }
 
@@ -128,16 +193,16 @@ function RoomTalk({
     resetKey: room.id,
     contentKey: `${last}:${messages?.length}:${outgoing.length}`,
   });
-  const nameOf = (id: string): string =>
-    room.people.find((person) => person.id === id)?.name ??
-    id.replace(/^@/, "").split(":")[0] ??
-    id;
+  const personOf = (id: string): RoomPerson =>
+    room.people.find((person) => person.id === id) ?? {
+      id,
+      name: id.replace(/^@/, "").split(":")[0] ?? id,
+    };
   const you = room.people.find(({ is }) => is === "you")?.id;
-  const brain = room.people.find(({ is }) => is === "brain")?.id;
   const quoteOf = (id: string): string => {
     const message = messages?.find((one) => one.id === id);
     return message
-      ? `${message.from === you ? "You" : nameOf(message.from)}: ${bodyText(message.body)}`
+      ? `${message.from === you ? "You" : personOf(message.from).name}: ${bodyText(message.body)}`
       : "An earlier message";
   };
 
@@ -165,6 +230,7 @@ function RoomTalk({
         className={chatClass("studio-room-messages", chatLayout.threadScroll)}
       >
         <div className={chatClass("", chatLayout.manuscript)}>
+          {!open.hasOlder && brainNotice(room)}
           {open.hasOlder && (
             <div className={chatClass("", chatLayout.turn)}>
               <Button
@@ -192,9 +258,7 @@ function RoomTalk({
             <RoomMessage
               key={message.id}
               message={message}
-              name={nameOf(message.from)}
-              own={message.from === you}
-              isBrain={message.from === brain}
+              from={personOf(message.from)}
               fileUrl={api.roomFileUrl(room.id, message.id)}
               answers={message.replyTo && quoteOf(message.replyTo)}
               onAnswer={() => setAnswering(message.id)}
@@ -203,24 +267,28 @@ function RoomTalk({
           {outgoing.map(({ sendId, text, state, replyTo }) => (
             <article
               key={sendId}
-              className={chatClass("", chatLayout.turn, chatLayout.userTurn)}
+              className={chatClass("", chatLayout.turn, roomStyles.message)}
             >
-              {replyTo && <Quote text={quoteOf(replyTo)} />}
-              <p className={chatClass("", chatLayout.paragraph)}>{text}</p>
-              {state === "failed" ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => open.retry(sendId)}
-                >
-                  Not sent. Try again
-                </Button>
-              ) : (
-                <small className={chatClass("", chatLayout.sessionNote)}>
-                  Sending…
-                </small>
-              )}
+              <Face person={personOf(you ?? "")} />
+              <div className={chatClass("", roomStyles.messageBody)}>
+                <span className={chatClass("", chatLayout.speaker)}>You</span>
+                {replyTo && <Quote text={quoteOf(replyTo)} />}
+                <p className={chatClass("", chatLayout.paragraph)}>{text}</p>
+                {state === "failed" ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => open.retry(sendId)}
+                  >
+                    Not sent. Try again
+                  </Button>
+                ) : (
+                  <small className={chatClass("", chatLayout.sessionNote)}>
+                    Sending…
+                  </small>
+                )}
+              </div>
             </article>
           ))}
         </div>
@@ -265,16 +333,15 @@ function RoomTalk({
 
 function RoomMessage(props: {
   message: RoomMessageView;
-  name: string;
-  own: boolean;
-  /** The brain writes its answer in parts, which is no edit to people. */
-  isBrain: boolean;
+  from: RoomPerson;
   /** Where its file is, if it has one. */
   fileUrl: string;
   /** What it answers, in short. */
   answers: string | undefined;
   onAnswer: () => void;
 }): ReactElement {
+  const { from } = props;
+  const isOwn = from.is === "you";
   const { body, sentAt } = props.message;
   const at = new Date(sentAt);
   const isToday = at.toDateString() === new Date().toDateString();
@@ -283,47 +350,55 @@ function RoomMessage(props: {
       className={chatClass(
         "studio-room-message",
         chatLayout.turn,
-        props.own && chatLayout.userTurn,
+        roomStyles.message,
       )}
     >
-      <header className={chatClass("", chatLayout.speaker)}>
-        {props.own ? "You" : props.name}
-        <time
-          dateTime={at.toISOString()}
-          className={chatClass("", chatLayout.timestamp)}
-        >
-          {at.toLocaleString(undefined, {
-            ...(!isToday && { dateStyle: "medium" }),
-            timeStyle: "short",
-          })}
-        </time>
-        {!props.own && body.kind !== "removed" && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label={`Reply to ${props.name}`}
-            onClick={props.onAnswer}
+      <Face person={from} />
+      <div className={chatClass("", roomStyles.messageBody)}>
+        <header className={chatClass("", chatLayout.speaker)}>
+          {isOwn ? "You" : from.name}
+          <time
+            dateTime={at.toISOString()}
+            className={chatClass("", chatLayout.timestamp)}
           >
-            Reply
-          </Button>
-        )}
-      </header>
-      {props.answers && <Quote text={props.answers} />}
-      {body.kind === "file" ? (
-        <RoomFileView file={body} url={props.fileUrl} />
-      ) : (
-        <p
-          className={chatClass(
-            "",
-            chatLayout.paragraph,
-            body.kind !== "text" && chatLayout.sessionNote,
+            {at.toLocaleString(undefined, {
+              ...(!isToday && { dateStyle: "medium" }),
+              timeStyle: "short",
+            })}
+          </time>
+          {!isOwn && body.kind !== "removed" && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              xstyle={roomStyles.reply}
+              aria-label={`Reply to ${from.name}`}
+              onClick={props.onAnswer}
+            >
+              Reply
+            </Button>
           )}
-        >
-          {bodyText(body)}
-          {body.kind === "text" && body.edited && !props.isBrain && " (edited)"}
-        </p>
-      )}
+        </header>
+        {props.answers && <Quote text={props.answers} />}
+        {body.kind === "file" ? (
+          <RoomFileView file={body} url={props.fileUrl} />
+        ) : (
+          <p
+            className={chatClass(
+              "",
+              chatLayout.paragraph,
+              body.kind !== "text" && chatLayout.sessionNote,
+            )}
+          >
+            {bodyText(body)}
+            {body.kind === "text" &&
+              body.edited &&
+              // The brain writes its answer in parts, which is no edit to people.
+              from.is !== "brain" &&
+              " (edited)"}
+          </p>
+        )}
+      </div>
     </article>
   );
 }
@@ -408,19 +483,6 @@ function usePageVisible(): boolean {
   return isVisible;
 }
 
-function bodyText(body: RoomMessageView["body"]): string {
-  switch (body.kind) {
-    case "text":
-      return body.text;
-    case "file":
-      return body.name;
-    case "removed":
-      return "This message was removed.";
-    case "unreadable":
-      return "This message cannot be read here yet.";
-  }
-}
-
 function RoomComposer(props: {
   room: Room;
   /** What the message answers, in short. */
@@ -429,7 +491,14 @@ function RoomComposer(props: {
   /** Without text, only the files are sent. */
   onSend: (text: RoomDraft["text"], files: File[]) => void;
 }): ReactElement {
-  const { id, name, people } = props.room;
+  const { id, name, kind, people } = props.room;
+  const prompt = {
+    brain: `Ask ${name}`,
+    person: `Message ${firstName(name)}`,
+    room: `Message ${name}`,
+    team: `Message ${name}`,
+    group: `Message ${name}`,
+  }[kind];
   const [text, setText] = useState(() => drafts.get(id) ?? "");
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -588,13 +657,13 @@ function RoomComposer(props: {
         </label>
         <textarea
           ref={field}
-          aria-label={`Message ${name}`}
+          aria-label={prompt}
           aria-autocomplete="list"
           {...(suggested.length > 0 && {
             "aria-controls": "room-people",
             "aria-activedescendant": `room-person-${chosen}`,
           })}
-          placeholder={`Message ${name}`}
+          placeholder={prompt}
           value={text}
           maxLength={ROOM_MESSAGE_MAX_LENGTH}
           rows={1}
@@ -626,54 +695,5 @@ function RoomComposer(props: {
         </Button>
       </form>
     </div>
-  );
-}
-
-/** The rooms, above the conversations. Nothing in a brain without rooms. */
-export function RoomList(props: {
-  rooms: Room[];
-  activeRoomId: string | null;
-  onSelect: (id: string) => void;
-}): ReactElement | null {
-  if (props.rooms.length === 0) return null;
-  return (
-    <section aria-label="Rooms">
-      <h3 className={chatClass("", chatLayout.dayLabel)}>Rooms</h3>
-      {props.rooms.map(({ id, name, people, unread = 0 }) => {
-        const active = id === props.activeRoomId;
-        return (
-          <div key={id} className={chatClass("", chatLayout.sessionRow)}>
-            <button
-              type="button"
-              className={chatClass(
-                "studio-room-link",
-                chatLayout.session,
-                active && chatLayout.activeSession,
-              )}
-              aria-current={active ? "true" : undefined}
-              onClick={() => props.onSelect(id)}
-            >
-              <strong className={chatClass("", chatLayout.sessionTitle)}>
-                {name}
-              </strong>
-              {unread > 0 && !active && (
-                <small
-                  className={chatClass(
-                    "studio-room-unread",
-                    chatLayout.sessionNote,
-                    chatLayout.reviewFlag,
-                  )}
-                >
-                  {unread === 1 ? "1 new message" : `${unread} new messages`}
-                </small>
-              )}
-              <small className={chatClass("", chatLayout.sessionNote)}>
-                {people.length === 1 ? "1 member" : `${people.length} members`}
-              </small>
-            </button>
-          </div>
-        );
-      })}
-    </section>
   );
 }

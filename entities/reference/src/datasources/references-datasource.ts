@@ -13,7 +13,7 @@ import type {
 /** What a reference of a kind other than a post is called on a site. */
 const KIND_LABELS: Readonly<Record<string, string>> = {
   deck: "Deck",
-  project: "Project",
+  "case-study": "Case study",
   series: "Series",
   link: "Link",
   note: "Note",

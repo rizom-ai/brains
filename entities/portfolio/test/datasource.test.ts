@@ -1,7 +1,7 @@
 import { createTestEntity } from "@brains/entity-service/test";
 import { describe, it, expect, beforeEach, spyOn } from "bun:test";
 import { createPluginHarness, type MockShell } from "@brains/plugins/test";
-import type { Project } from "../src/schemas/project";
+import type { CaseStudy } from "../src/schemas/case-study";
 import type { BaseDataSourceContext, DataSource } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import { portfolioPlugin } from "./portfolio-plugin";
@@ -13,13 +13,13 @@ describe("the portfolio data source", () => {
   let mockContext: BaseDataSourceContext;
 
   // Helper to create mock project entities
-  const createMockProject = (
+  const createMockCaseStudy = (
     id: string,
     title: string,
     slug: string,
     status: "draft" | "published",
     year: number,
-  ): Project => {
+  ): CaseStudy => {
     const content = `---
 title: ${title}
 slug: ${slug}
@@ -39,7 +39,7 @@ Solution for ${title}
 
 ## Outcome
 Outcome for ${title}`;
-    return createTestEntity<Project>("project", {
+    return createTestEntity<CaseStudy>("case-study", {
       id,
       content,
       metadata: {
@@ -65,13 +65,13 @@ Outcome for ${title}`;
 
   describe("fetchProjectList", () => {
     const listSchema = z.object({
-      projects: z.array(z.any()),
+      caseStudies: z.array(z.any()),
       pagination: z.any().nullable(),
     });
 
     it("accepts datasource output before site URL enrichment", async () => {
       shell.addEntities([
-        createMockProject(
+        createMockCaseStudy(
           "proj-1",
           "Published Project",
           "published-project",
@@ -82,20 +82,20 @@ Outcome for ${title}`;
 
       const templateSchema = harness
         .getTemplates()
-        .get("portfolio:project-list")?.schema;
+        .get("portfolio:case-study-list")?.schema;
       if (!templateSchema)
-        throw new Error("portfolio:project-list template not found");
+        throw new Error("portfolio:case-study-list template not found");
 
       const result = await datasource.fetch(
-        { entityType: "project", query: { page: 1, pageSize: 10 } },
+        { entityType: "case-study", query: { page: 1, pageSize: 10 } },
         templateSchema,
         mockContext,
       );
       const parsed = listSchema.parse(result);
 
-      expect(parsed.projects).toHaveLength(1);
-      expect(parsed.projects[0]?.url).toBeNull();
-      expect(parsed.projects[0]?.typeLabel).toBeNull();
+      expect(parsed.caseStudies).toHaveLength(1);
+      expect(parsed.caseStudies[0]?.url).toBeNull();
+      expect(parsed.caseStudies[0]?.typeLabel).toBeNull();
       expect(
         z.looseObject({ baseUrl: z.null() }).parse(result).baseUrl,
       ).toBeNull();
@@ -104,9 +104,21 @@ Outcome for ${title}`;
 
     it("should sort projects by year desc then title asc", async () => {
       shell.addEntities([
-        createMockProject("proj-1", "Zeta Project", "zeta", "published", 2023),
-        createMockProject("proj-2", "Beta Project", "beta", "published", 2024),
-        createMockProject(
+        createMockCaseStudy(
+          "proj-1",
+          "Zeta Project",
+          "zeta",
+          "published",
+          2023,
+        ),
+        createMockCaseStudy(
+          "proj-2",
+          "Beta Project",
+          "beta",
+          "published",
+          2024,
+        ),
+        createMockCaseStudy(
           "proj-3",
           "Alpha Project",
           "alpha",
@@ -116,12 +128,12 @@ Outcome for ${title}`;
       ]);
 
       const result = await datasource.fetch(
-        { entityType: "project" },
+        { entityType: "case-study" },
         listSchema,
         mockContext,
       );
 
-      expect(result.projects.map((p: { id: string }) => p.id)).toEqual([
+      expect(result.caseStudies.map((p: { id: string }) => p.id)).toEqual([
         "proj-3",
         "proj-2",
         "proj-1",
@@ -133,14 +145,14 @@ Outcome for ${title}`;
       // here is delegation: the datasource must not pass publishedOnly, or it
       // would double-filter previews.
       shell.addEntities([
-        createMockProject(
+        createMockCaseStudy(
           "proj-1",
           "Published Project",
           "published-project",
           "published",
           2024,
         ),
-        createMockProject(
+        createMockCaseStudy(
           "proj-2",
           "Draft Project",
           "draft-project",
@@ -151,14 +163,14 @@ Outcome for ${title}`;
       const listSpy = spyOn(shell.getEntityService(), "listEntities");
 
       const result = await datasource.fetch(
-        { entityType: "project" },
+        { entityType: "case-study" },
         listSchema,
         mockContext,
       );
 
       // Unscoped service returns drafts too: the datasource passed no filter.
-      expect(result.projects).toHaveLength(2);
-      const statuses = result.projects.map(
+      expect(result.caseStudies).toHaveLength(2);
+      const statuses = result.caseStudies.map(
         (p: { metadata: { status: string } }) => p.metadata.status,
       );
       expect(statuses).toContain("published");
@@ -170,30 +182,30 @@ Outcome for ${title}`;
 
   describe("fetchSingleProject", () => {
     const detailSchema = z.object({
-      project: z.any(),
-      prevProject: z.any().nullable(),
-      nextProject: z.any().nullable(),
+      caseStudy: z.any(),
+      prevCaseStudy: z.any().nullable(),
+      nextCaseStudy: z.any().nullable(),
     });
 
     it("should include draft projects in prev/next when context entityService returns all", async () => {
       // Sort order: year desc, title asc →
       // proj-3 (2024 Draft Project), proj-2 (2024 Published 2024), proj-1 (2023)
       shell.addEntities([
-        createMockProject(
+        createMockCaseStudy(
           "proj-1",
           "Published 2023",
           "published-2023",
           "published",
           2023,
         ),
-        createMockProject(
+        createMockCaseStudy(
           "proj-2",
           "Published 2024",
           "published-2024",
           "published",
           2024,
         ),
-        createMockProject(
+        createMockCaseStudy(
           "proj-3",
           "Draft Project",
           "draft-project",
@@ -203,29 +215,29 @@ Outcome for ${title}`;
       ]);
 
       const result = await datasource.fetch(
-        { entityType: "project", query: { id: "published-2023" } },
+        { entityType: "case-study", query: { id: "published-2023" } },
         detailSchema,
         mockContext,
       );
 
-      expect(result.project.id).toBe("proj-1");
+      expect(result.caseStudy.id).toBe("proj-1");
       // proj-1 is last in sort order, so prev is proj-2, next is null
-      expect(result.prevProject?.id).toBe("proj-2");
-      expect(result.nextProject).toBeNull();
+      expect(result.prevCaseStudy?.id).toBe("proj-2");
+      expect(result.nextCaseStudy).toBeNull();
     });
 
     it("should navigate between the visible projects only", async () => {
       // With only published projects seeded (as a scoped service would
       // return), navigation spans exactly those.
       shell.addEntities([
-        createMockProject(
+        createMockCaseStudy(
           "proj-2",
           "Middle Project",
           "middle-project",
           "published",
           2024,
         ),
-        createMockProject(
+        createMockCaseStudy(
           "proj-1",
           "Published 2023",
           "published-2023",
@@ -235,20 +247,20 @@ Outcome for ${title}`;
       ]);
 
       const result = await datasource.fetch(
-        { entityType: "project", query: { id: "middle-project" } },
+        { entityType: "case-study", query: { id: "middle-project" } },
         detailSchema,
         mockContext,
       );
 
-      expect(result.project.id).toBe("proj-2");
+      expect(result.caseStudy.id).toBe("proj-2");
       // Sorted by year desc: proj-2 (2024) first, proj-1 (2023) second
-      expect(result.prevProject).toBeNull();
-      expect(result.nextProject?.id).toBe("proj-1");
+      expect(result.prevCaseStudy).toBeNull();
+      expect(result.nextCaseStudy?.id).toBe("proj-1");
     });
 
     it("should render project detail data even when body headings are not structured", async () => {
       shell.addEntities([
-        createTestEntity<Project>("project", {
+        createTestEntity<CaseStudy>("case-study", {
           id: "city-pulse",
           content: `---
 title: CityPulse
@@ -281,14 +293,14 @@ A normalized public data API and dashboard.`,
       ]);
 
       const result = await datasource.fetch(
-        { entityType: "project", query: { id: "city-pulse" } },
+        { entityType: "case-study", query: { id: "city-pulse" } },
         detailSchema,
         mockContext,
       );
 
-      expect(result.project.id).toBe("city-pulse");
-      expect(result.project.structuredContent).toBeUndefined();
-      expect(result.project.frontmatter.ogImageId).toBe(
+      expect(result.caseStudy.id).toBe("city-pulse");
+      expect(result.caseStudy.structuredContent).toBeUndefined();
+      expect(result.caseStudy.frontmatter.ogImageId).toBe(
         "og-project-city-pulse",
       );
     });
@@ -310,17 +322,17 @@ A normalized public data API and dashboard.`,
     // not by the datasource. The datasource passes through entity data including
     // content field with coverImageId in frontmatter.
     const listSchema = z.object({
-      projects: z.array(z.any()),
+      caseStudies: z.array(z.any()),
       pagination: z.any().nullable(),
     });
 
     // Helper to create mock project with coverImageId
-    const createMockProjectWithCover = (
+    const createMockCaseStudyWithCover = (
       id: string,
       title: string,
       slug: string,
       coverImageId: string,
-    ): Project => {
+    ): CaseStudy => {
       const content = `---
 title: ${title}
 slug: ${slug}
@@ -341,7 +353,7 @@ Solution for ${title}
 
 ## Outcome
 Outcome for ${title}`;
-      return createTestEntity<Project>("project", {
+      return createTestEntity<CaseStudy>("case-study", {
         id,
         content,
         metadata: {
@@ -357,7 +369,7 @@ Outcome for ${title}`;
 
     it("should include coverImageId in frontmatter for site-builder enrichment", async () => {
       shell.addEntities([
-        createMockProjectWithCover(
+        createMockCaseStudyWithCover(
           "proj-1",
           "Project with Cover",
           "project-with-cover",
@@ -366,25 +378,25 @@ Outcome for ${title}`;
       ]);
 
       const result = await datasource.fetch(
-        { entityType: "project" },
+        { entityType: "case-study" },
         listSchema,
         mockContext,
       );
 
-      expect(result.projects).toHaveLength(1);
+      expect(result.caseStudies).toHaveLength(1);
       // Frontmatter should include coverImageId for site-builder to resolve
-      expect(result.projects[0].frontmatter.coverImageId).toBe(
+      expect(result.caseStudies[0].frontmatter.coverImageId).toBe(
         "project-cover-image",
       );
       // Entity content is preserved for site-builder enrichment
-      expect(result.projects[0].content).toContain(
+      expect(result.caseStudies[0].content).toContain(
         "coverImageId: project-cover-image",
       );
     });
 
     it("should not include coverImageId when not in frontmatter", async () => {
       shell.addEntities([
-        createMockProject(
+        createMockCaseStudy(
           "proj-1",
           "Project without Cover",
           "project-without-cover",
@@ -394,13 +406,13 @@ Outcome for ${title}`;
       ]);
 
       const result = await datasource.fetch(
-        { entityType: "project" },
+        { entityType: "case-study" },
         listSchema,
         mockContext,
       );
 
-      expect(result.projects).toHaveLength(1);
-      expect(result.projects[0].frontmatter.coverImageId).toBeNull();
+      expect(result.caseStudies).toHaveLength(1);
+      expect(result.caseStudies[0].frontmatter.coverImageId).toBeNull();
     });
   });
 });

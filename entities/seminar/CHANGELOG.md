@@ -1,5 +1,29 @@
 # @brains/seminar
 
+## 0.2.0-alpha.1171
+
+### Patch Changes
+
+- Updated dependencies [[`e2b12cb`](https://github.com/rizom-ai/brains/commit/e2b12cbb0d32d9537d9c5dd9c2dff821fc22f29f)]:
+  - @brains/site-atlas@0.2.0-alpha.1171
+  - @brains/sdk@0.2.0-alpha.1171
+  - @rizom/brain-ui@0.2.0-alpha.1171
+  - @brains/content-formatters@0.2.0-alpha.1171
+  - @brains/contracts@0.2.0-alpha.1171
+  - @brains/utils@0.2.0-alpha.1171
+
+## 0.2.0-alpha.1170
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1170
+  - @rizom/brain-ui@0.2.0-alpha.1170
+  - @brains/content-formatters@0.2.0-alpha.1170
+  - @brains/contracts@0.2.0-alpha.1170
+  - @brains/site-atlas@0.2.0-alpha.1170
+  - @brains/utils@0.2.0-alpha.1170
+
 ## 0.2.0-alpha.1169
 
 ### Patch Changes

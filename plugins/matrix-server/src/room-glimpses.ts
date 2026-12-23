@@ -1,0 +1,102 @@
+import type { RoomMessageView } from "@brains/contracts";
+import type { AccountRoom } from "./account-rooms";
+import type { RoomMessage } from "./devices/protocol";
+import { messagesOf } from "./room-messages";
+
+/** What the list says of a room without opening it. */
+export interface RoomGlimpse {
+  last?: RoomMessageView | undefined;
+  unread?: number | undefined;
+}
+
+export interface RoomGlimpsesDeps {
+  /** The newest messages of a room, newest first. */
+  read(matrixUserId: string, roomId: string): Promise<RoomMessage[]>;
+  /** How far they read a room, which all their Matrix apps share. */
+  readMark(userId: string, roomId: string): Promise<string | undefined>;
+}
+
+interface Kept {
+  /** The room's newest event when it was read. */
+  newest: string;
+  last?: RoomMessageView | undefined;
+  /** Newest first; whether it says something to read. */
+  events: { id: string; sender: string; isSaid: boolean }[];
+  /** They saw everything up to `newest`. */
+  isSeen: boolean;
+}
+
+/**
+ * The newest message of each room of a person, and how many they have not
+ * seen. A room is opened again only once something happened in it.
+ */
+export class RoomGlimpses {
+  private readonly deps: RoomGlimpsesDeps;
+  /** By account, then by room. */
+  private readonly kept = new Map<string, Map<string, Kept>>();
+
+  constructor(deps: RoomGlimpsesDeps) {
+    this.deps = deps;
+  }
+
+  async of(
+    person: { userId: string; matrixUserId: string; accounts: string[] },
+    listed: AccountRoom[],
+    people: readonly { accounts: string[] }[],
+  ): Promise<Map<string, RoomGlimpse>> {
+    const { userId, matrixUserId, accounts } = person;
+    const before = this.kept.get(matrixUserId);
+    // Rooms they are out of are not in the new list.
+    const now = new Map<string, Kept>();
+    const glimpses = await Promise.all(
+      listed.map(async ({ id, newest }): Promise<[string, RoomGlimpse]> => {
+        if (!newest) return [id, { unread: 0 }];
+        try {
+          const known = before?.get(id);
+          const kept =
+            known?.newest === newest.id
+              ? known
+              : await this.look(matrixUserId, id, newest.id, people);
+          // A message whose key is on its way is looked at again.
+          if (kept.last?.body.kind !== "unreadable") now.set(id, kept);
+          const { last } = kept;
+          if (kept.isSeen) return [id, { last, unread: 0 }];
+          const mark = await this.deps.readMark(userId, id);
+          const read = kept.events.findIndex(
+            (event) => event.id === mark || accounts.includes(event.sender),
+          );
+          kept.isSeen = read === 0;
+          const since = read < 0 ? kept.events : kept.events.slice(0, read);
+          return [id, { last, unread: since.filter((e) => e.isSaid).length }];
+        } catch {
+          // Opening the room says why it cannot be reached; it is still
+          // worth listing without a glimpse.
+          return [id, {}];
+        }
+      }),
+    );
+    this.kept.set(matrixUserId, now);
+    return new Map(glimpses);
+  }
+
+  private async look(
+    matrixUserId: string,
+    roomId: string,
+    newest: string,
+    people: readonly { accounts: string[] }[],
+  ): Promise<Kept> {
+    const page = await this.deps.read(matrixUserId, roomId);
+    const views = messagesOf(page, people);
+    const said = new Set(views.map(({ id }) => id));
+    return {
+      newest,
+      last: views.at(-1),
+      events: page.map(({ eventId: id, sender }) => ({
+        id,
+        sender,
+        isSaid: said.has(id),
+      })),
+      isSeen: false,
+    };
+  }
+}

@@ -2,12 +2,15 @@ import { createTestEntity } from "@brains/entity-service/test";
 import { describe, it, expect, beforeAll } from "bun:test";
 import type { BaseEntity, EntityAdapter } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
-import { projectBody, projectSections } from "../src/lib/project-markdown";
 import {
-  projectMetadataSchema,
-  type Project,
-  type ProjectMetadata,
-} from "../src/schemas/project";
+  caseStudyBody,
+  caseStudySections,
+} from "../src/lib/case-study-markdown";
+import {
+  caseStudyMetadataSchema,
+  type CaseStudy,
+  type CaseStudyMetadata,
+} from "../src/schemas/case-study";
 import { portfolioPlugin } from "./portfolio-plugin";
 
 const SECTIONS = `## Context
@@ -26,7 +29,7 @@ What we built.
 
 The results.`;
 
-const METADATA: ProjectMetadata = {
+const METADATA: CaseStudyMetadata = {
   title: "Test Project",
   slug: "test-project",
   status: "draft",
@@ -34,8 +37,8 @@ const METADATA: ProjectMetadata = {
   year: 2024,
 };
 
-function createMockProject(overrides: Partial<Project> = {}): Project {
-  return createTestEntity<Project>("project", {
+function createMockCaseStudy(overrides: Partial<CaseStudy> = {}): CaseStudy {
+  return createTestEntity<CaseStudy>("case-study", {
     content: SECTIONS,
     metadata: METADATA,
     ...overrides,
@@ -49,12 +52,12 @@ describe("the project adapter", () => {
   beforeAll(async () => {
     const harness = createPluginHarness();
     await harness.installPlugin(portfolioPlugin());
-    adapter = harness.getEntityRegistry().getAdapter("project");
+    adapter = harness.getEntityRegistry().getAdapter("case-study");
   });
 
   describe("schema", () => {
     it("should have correct entity type", () => {
-      expect(adapter.entityType).toBe("project");
+      expect(adapter.entityType).toBe("case-study");
       expect(adapter.purpose).toContain("case study");
     });
   });
@@ -113,7 +116,7 @@ Some context here.`;
 
   describe("toMarkdown", () => {
     it("writes a resolved slug after the other fields, as the adapter merged it", () => {
-      expect(adapter.toMarkdown(createMockProject())).toBe(
+      expect(adapter.toMarkdown(createMockCaseStudy())).toBe(
         `---\ntitle: Test Project\nstatus: draft\ndescription: A test project description\nyear: 2024\nslug: test-project\n---\n${SECTIONS}\n`,
       );
     });
@@ -121,7 +124,9 @@ Some context here.`;
     it("writes a stated slug where the file states it", () => {
       expect(
         adapter.toMarkdown(
-          createMockProject({ metadata: { ...METADATA, authoredSlug: true } }),
+          createMockCaseStudy({
+            metadata: { ...METADATA, authoredSlug: true },
+          }),
         ),
       ).toBe(
         `---\ntitle: Test Project\nslug: test-project\nstatus: draft\ndescription: A test project description\nyear: 2024\n---\n${SECTIONS}\n`,
@@ -142,9 +147,9 @@ ${SECTIONS}
 `;
       const parsed = adapter.fromMarkdown(original);
       const output = adapter.toMarkdown(
-        createMockProject({
+        createMockCaseStudy({
           content: parsed.content ?? "",
-          metadata: projectMetadataSchema.parse(parsed.metadata),
+          metadata: caseStudyMetadataSchema.parse(parsed.metadata),
         }),
       );
       expect(output).toBe(original);
@@ -154,7 +159,7 @@ ${SECTIONS}
 
 describe("a project's sections", () => {
   it("reads the four sections from the body", () => {
-    const structured = projectSections(SECTIONS);
+    const structured = caseStudySections(SECTIONS);
     expect(structured.context).toContain("Background info");
     expect(structured.problem).toContain("challenge we faced");
     expect(structured.solution).toContain("What we built");
@@ -163,12 +168,12 @@ describe("a project's sections", () => {
 
   it("refuses a body missing sections", () => {
     expect(() =>
-      projectSections("## Context\n\nJust context, no other sections."),
+      caseStudySections("## Context\n\nJust context, no other sections."),
     ).toThrow();
   });
 
   it("writes the four sections as the body", () => {
-    const markdown = projectBody({
+    const markdown = caseStudyBody({
       context: "The background",
       problem: "The challenge",
       solution: "The approach",

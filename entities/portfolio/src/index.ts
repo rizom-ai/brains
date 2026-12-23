@@ -3,27 +3,26 @@ import {
   type EntityPackageDefinition,
 } from "@brains/sdk/entities";
 import { portfolioConfigSchema } from "./config";
-import { projectDataSource } from "./datasources/project-datasource";
-import { project } from "./project";
+import { caseStudyDataSource } from "./datasources/case-study-datasource";
+import { caseStudy } from "./case-study";
 
 /**
- * The portfolio: one entity, a project or case study, rendered by the
- * project templates through the portfolio data source.
+ * The portfolio owns case studies. Sites choose the public label and route.
  */
 export const portfolioPackage: EntityPackageDefinition<
-  readonly [typeof project],
+  readonly [typeof caseStudy],
   readonly [],
   typeof portfolioConfigSchema
 > = defineEntityPackage({
   id: "portfolio",
   config: portfolioConfigSchema,
-  entities: [project],
-  dataSources: [projectDataSource(project)],
+  entities: [caseStudy],
+  dataSources: [caseStudyDataSource(caseStudy)],
 });
 
 export default portfolioPackage;
 
-export { project } from "./project";
+export { caseStudy } from "./case-study";
 
 // Config
 export {
@@ -34,33 +33,33 @@ export {
 
 // Schemas
 export type {
-  Project,
-  ProjectStatus,
-  ProjectFrontmatter,
-  ProjectMetadata,
-  ProjectContent,
-  ProjectWithData,
-  EnrichedProject,
-} from "./schemas/project";
+  CaseStudy,
+  CaseStudyStatus,
+  CaseStudyFrontmatter,
+  CaseStudyMetadata,
+  CaseStudyContent,
+  CaseStudyWithData,
+  EnrichedCaseStudy,
+} from "./schemas/case-study";
 export {
-  projectSchema,
-  projectStatusSchema,
-  projectFrontmatterSchema,
-  projectMetadataSchema,
-  projectContentSchema,
-  projectWithDataSchema,
-  enrichedProjectSchema,
-  templateProjectSchema,
-} from "./schemas/project";
+  caseStudySchema,
+  caseStudyStatusSchema,
+  caseStudyFrontmatterSchema,
+  caseStudyMetadataSchema,
+  caseStudyContentSchema,
+  caseStudyWithDataSchema,
+  enrichedCaseStudySchema,
+  templateCaseStudySchema,
+} from "./schemas/case-study";
 
 export {
-  buildProjectAtprotoRecord,
-  projectAtproto,
+  buildCaseStudyAtprotoRecord,
+  caseStudyAtproto,
 } from "./atproto-projection";
 
 // Templates
-export { ProjectListTemplate } from "./templates/project-list";
-export { ProjectDetailTemplate } from "./templates/project-detail";
-export { projectGenerationTemplate } from "./templates/generation-template";
+export { CaseStudyListTemplate } from "./templates/case-study-list";
+export { CaseStudyDetailTemplate } from "./templates/case-study-detail";
+export { caseStudyGenerationTemplate } from "./templates/generation-template";
 
-export { projectGeneration } from "./handlers/generation-handler";
+export { caseStudyGeneration } from "./handlers/generation-handler";

@@ -6,6 +6,7 @@ import { type OperatorCaller } from "@brains/sdk/services";
 import { capitalize } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
 import {
+  announcePeople,
   mutationContext,
   requireAuthBackend,
   type PreparedConfirmation,
@@ -154,7 +155,7 @@ export interface PeopleHandlers {
 }
 
 export function createPeopleHandlers(
-  runtime: Pick<ServiceRuntime, "auth">,
+  runtime: Pick<ServiceRuntime, "auth" | "messaging">,
 ): PeopleHandlers {
   const auth = (): AuthBackend => requireAuthBackend(runtime);
   const nameOf = async (userId: string): Promise<string> =>
@@ -256,6 +257,7 @@ export function createPeopleHandlers(
         input.role,
         mutationContext(caller),
       );
+      await announcePeople(runtime);
       return { status: `Role changed to ${capitalize(input.role)}.` };
     },
     prepareUpdateRole: async (input): Promise<PreparedConfirmation> => ({
@@ -268,6 +270,7 @@ export function createPeopleHandlers(
         input.status,
         mutationContext(caller),
       );
+      await announcePeople(runtime);
       return { status: `Person ${input.status}.` };
     },
     prepareUpdateStatus: async (input): Promise<PreparedConfirmation> => ({
@@ -276,6 +279,7 @@ export function createPeopleHandlers(
     }),
     remove: async (caller, input): Promise<StatusResult> => {
       await auth().deleteSuspendedUser(input.userId, mutationContext(caller));
+      await announcePeople(runtime);
       return { status: "Suspended person permanently deleted." };
     },
     prepareRemove: async (input): Promise<PreparedConfirmation> => ({

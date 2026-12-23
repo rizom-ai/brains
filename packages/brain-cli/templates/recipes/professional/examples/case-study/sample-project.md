@@ -12,7 +12,7 @@ updated: "2024-01-01T00:00:00.000Z"
 
 # Your First Case Study
 
-This is a sample portfolio project. It shows up on your site under Projects.
+This is a sample portfolio case study. Your site's navigation determines where it appears.
 
 ## What happened
 
@@ -24,4 +24,4 @@ Add the details that make this interesting. Numbers, screenshots, lessons learne
 
 ## Replace this
 
-Edit this file or delete it and create your own projects. Ask your brain to help, or add markdown files to `brain-data/project/` directly.
+Edit this file or delete it and create your own projects. Ask your brain to help, or add markdown files to `brain-data/case-study/` directly.

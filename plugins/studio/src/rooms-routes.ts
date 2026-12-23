@@ -1,5 +1,11 @@
 import { formatContentDispositionHeader } from "@brains/sdk/internal/interface-runtime";
 import {
+  roomAddContract,
+  roomAddInputSchema,
+  roomLeaveContract,
+  roomLeaveInputSchema,
+  roomOpenContract,
+  roomOpenInputSchema,
   ROOM_FILE_MAX_BYTES,
   ROOM_IMAGE_TYPES,
   roomFileContract,
@@ -36,7 +42,7 @@ export function roomsRoutes({
       const { userId } = access.principal;
       const result = await ask().request(roomsListContract, { userId });
       return result.status === "unavailable"
-        ? jsonResponse({ rooms: [] })
+        ? jsonResponse({ rooms: [], people: [] })
         : answer(result);
     }),
     api(
@@ -107,6 +113,60 @@ export function roomsRoutes({
         });
         return parsed.success
           ? answer(await ask().request(roomFileSendContract, parsed.data))
+          : invalid();
+      },
+    ),
+    api(
+      "POST",
+      "rooms",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access) => {
+        const parsed = roomOpenInputSchema.safeParse(
+          await request.json().catch(() => null),
+        );
+        const { userId } = access.principal;
+        return parsed.success
+          ? answer(
+              await ask().request(roomOpenContract, {
+                userId,
+                open: parsed.data,
+              }),
+            )
+          : invalid();
+      },
+    ),
+    api(
+      "POST",
+      "room-people",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access) => {
+        const parsed = roomAddInputSchema.safeParse(
+          await request.json().catch(() => null),
+        );
+        const { userId } = access.principal;
+        return parsed.success
+          ? answer(
+              await ask().request(roomAddContract, { ...parsed.data, userId }),
+            )
+          : invalid();
+      },
+    ),
+    api(
+      "POST",
+      "room-leave",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access) => {
+        const parsed = roomLeaveInputSchema.safeParse(
+          await request.json().catch(() => null),
+        );
+        const { userId } = access.principal;
+        return parsed.success
+          ? answer(
+              await ask().request(roomLeaveContract, {
+                ...parsed.data,
+                userId,
+              }),
+            )
           : invalid();
       },
     ),

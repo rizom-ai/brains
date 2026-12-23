@@ -365,6 +365,9 @@ export class ChatResponseCoordinator {
     );
     const confirmations = approvals?.confirmations;
     const isSlack = input.thread.adapter.name === "slack";
+    // Matrix shows a card as one more message, so there the answer says it.
+    const sourcesInAnswer =
+      input.thread.adapter.name === "matrix" && !input.confirmation;
     const hasArtifact = plan.directives.some(
       (directive) => directive.kind === "artifact",
     );
@@ -425,6 +428,7 @@ export class ChatResponseCoordinator {
         )
       : [
           this.formatAgentResponseText(plan, artifactDelivery.deniedCardIds),
+          sourcesInAnswer && namedSources(plan),
           notice,
         ]
           .filter(Boolean)
@@ -446,7 +450,9 @@ export class ChatResponseCoordinator {
     await this.sendSupplementalCards(
       input.thread,
       plan,
-      suppressConfirmationResult,
+      (card) =>
+        (suppressConfirmationResult && card.kind === "tool-approval") ||
+        (sourcesInAnswer && card.kind === "sources"),
     );
     if (isSlack && confirmations && confirmations.length > 1) {
       const approvalHelp = formatPendingConfirmationHelp(confirmations);
@@ -660,13 +666,11 @@ export class ChatResponseCoordinator {
   private async sendSupplementalCards(
     thread: ChatThread,
     plan: ResponsePlan,
-    suppressToolApproval = false,
+    isSkipped: (card: StructuredChatCard) => boolean,
   ): Promise<void> {
     for (const directive of plan.directives) {
       if (directive.kind !== "supplemental") continue;
-      if (suppressToolApproval && directive.card.kind === "tool-approval") {
-        continue;
-      }
+      if (isSkipped(directive.card)) continue;
       const built = this.cardBuilder.buildSupplementalCard(
         thread.id,
         directive.card,
@@ -684,4 +688,14 @@ export class ChatResponseCoordinator {
       this.deps.threadRegistry.trackMessage(thread.id, sent);
     }
   }
+}
+
+/** Where an answer comes from, in one line. */
+function namedSources(plan: ResponsePlan): string {
+  const names = plan.directives.flatMap((directive) =>
+    directive.kind === "supplemental" && directive.card.kind === "sources"
+      ? directive.card.sources.map(({ title, source }) => title ?? source)
+      : [],
+  );
+  return names.length > 0 ? `Sources: ${[...new Set(names)].join(", ")}` : "";
 }

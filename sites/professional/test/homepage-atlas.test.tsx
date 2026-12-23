@@ -48,8 +48,8 @@ const listed: Record<string, BaseEntity[]> = {
       publishedAt: "2026-04-27T09:00:00.000Z",
     }),
   ],
-  project: [
-    entity("project", "lefthoek", {
+  "case-study": [
+    entity("case-study", "lefthoek", {
       title: "Lefthoek",
       slug: "lefthoek",
       year: 2020,
@@ -78,7 +78,7 @@ const projection = {
     point("post", "hiding", 0.02, 0.01),
     point("post", "the-machine-finds-the-cracks", 0.03, 0.02),
     point("deck", "living", -0.02, 0.02),
-    point("project", "lefthoek", 4, 4),
+    point("case-study", "lefthoek", 4, 4),
     point("base", "scratch", 0.01, -0.01),
   ],
 };
@@ -127,9 +127,9 @@ describe("homepage atlas data", () => {
     const atlas = await loadHomepageAtlas(source());
     const ids = atlas?.items.map((item) => `${item.entityType}:${item.id}`);
     expect(ids?.sort()).toEqual([
+      "case-study:lefthoek",
       "deck:living",
       "post:hiding",
-      "project:lefthoek",
     ]);
     const essay = atlas?.items.find((item) => item.id === "hiding");
     expect(essay?.metadata.slug).toBe("hiding-in-plain-sight");
@@ -202,7 +202,7 @@ const atlas: HomepageAtlasData = {
     },
     {
       id: "lefthoek",
-      entityType: "project",
+      entityType: "case-study",
       content: "",
       metadata: { slug: "lefthoek" },
       title: "Lefthoek",
@@ -216,7 +216,7 @@ const atlas: HomepageAtlasData = {
     },
     {
       id: "offcourse",
-      entityType: "project",
+      entityType: "case-study",
       content: "",
       metadata: { slug: "offcourse" },
       title: "Offcourse",

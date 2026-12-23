@@ -8,6 +8,7 @@ import type {
   AuthSetupDeliveryInput,
 } from "./auth-admin";
 import { z } from "@brains/utils/zod";
+import { defineChannel, type Channel } from "./channel";
 import type { JsonObject } from "./json";
 
 export interface AuthPrincipal {
@@ -159,6 +160,8 @@ export interface PeopleGroup {
   name: string;
   /** Everyone in the group, whatever their account's status. */
   memberPersonIds: string[];
+  /** Whether it has a room that its members are in. */
+  hasRoom: boolean;
 }
 
 /** One Admin change to a group or to who is in it. */
@@ -175,6 +178,11 @@ export const peopleGroupOperationSchema: z.ZodDiscriminatedUnion<
       action: z.ZodLiteral<"remove-member">;
       groupId: z.ZodString;
       personId: z.ZodString;
+    }>,
+    Strict<{
+      action: z.ZodLiteral<"set-room">;
+      groupId: z.ZodString;
+      hasRoom: z.ZodBoolean;
     }>,
   ]
 > = z.discriminatedUnion("action", [
@@ -196,9 +204,24 @@ export const peopleGroupOperationSchema: z.ZodDiscriminatedUnion<
     groupId: z.string().min(1),
     personId: z.string().min(1),
   }),
+  z.strictObject({
+    action: z.literal("set-room"),
+    groupId: z.string().min(1),
+    hasRoom: z.boolean(),
+  }),
 ]);
 
 export type PeopleGroupOperation = z.output<typeof peopleGroupOperationSchema>;
+
+/**
+ * Who has access changed: a role, a status, an account removed, or a group.
+ * Heard by what keeps places in step with people, which reads them anew.
+ */
+export const peopleChangedChannel: Channel<
+  Record<string, never>,
+  unknown,
+  "auth:people-changed"
+> = defineChannel("auth:people-changed", z.strictObject({}));
 
 export interface PeopleGroupAccess {
   list(): Promise<PeopleGroup[]>;

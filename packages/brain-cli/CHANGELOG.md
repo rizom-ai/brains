@@ -1,5 +1,19 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1171
+
+### Patch Changes
+
+- [#1854](https://github.com/rizom-ai/brains/pull/1854) [`35b9b53`](https://github.com/rizom-ai/brains/commit/35b9b53620a1260e890cbb331c04f95696a46202) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Chat has direct messages, rooms you open with or without the brain, and your ongoing chat with the brain from Element. In Matrix the brain names its sources in its answer instead of in a message of their own.
+
+- [#1853](https://github.com/rizom-ai/brains/pull/1853) [`e2b12cb`](https://github.com/rizom-ai/brains/commit/e2b12cbb0d32d9537d9c5dd9c2dff821fc22f29f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Rename the portfolio entity to `case-study` and move existing portfolio rows and search indexes without rewriting their bodies. Before upgrading a content checkout, move `project/` to `case-study/` and update typed references. Sites can set the `case-study` display to `label: Project` and `pluralName: projects` to keep existing public paths. This does not rename the Board's `projects` grouping or the published AT Protocol collection.
+
+## 0.2.0-alpha.1170
+
+### Patch Changes
+
+- [#1852](https://github.com/rizom-ai/brains/pull/1852) [`3563d87`](https://github.com/rizom-ai/brains/commit/3563d8791f8b2abbe23203cbbf1171eed6fff785) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Matrix rooms the brain no longer posts a message for each tool it uses; people see it typing, and then its answer.
+
 ## 0.2.0-alpha.1169
 
 ### Patch Changes

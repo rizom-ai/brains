@@ -170,7 +170,7 @@ Entity packages live in `entities/`. Most packages define one entity type; a few
 | `entities/seminar`             | `seminar`                                       | One question put to approved peers, kept as their exchange       |
 | `entities/style-guide`         | `style-guide`                                   | Singleton style guide for content and images                     |
 | `entities/reference`           | `reference`                                     | Pointers to what other brains publish                            |
-| `entities/portfolio`           | `project`                                       | Case studies and portfolio entries                               |
+| `entities/portfolio`           | `case-study`                                    | Case studies and portfolio entries                               |
 | `entities/prompt`              | `prompt`                                        | Editable AI prompt entities                                      |
 | `entities/series`              | `series`                                        | Derived post grouping                                            |
 | `entities/social-media`        | `social-post`                                   | Social publishing content                                        |

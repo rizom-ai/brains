@@ -99,6 +99,32 @@ describe("ChatInterface in Matrix rooms", () => {
     ).toBe(false);
   });
 
+  it("names its sources in the answer, not in a message of their own", async () => {
+    suite.agentService.chat.mockResolvedValueOnce({
+      text: "At Marrow Quay.",
+      usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
+      cards: [
+        {
+          kind: "sources",
+          id: "sources",
+          sources: [
+            { id: "1", source: "note/festival", title: "Festival programme" },
+            { id: "2", source: "note/quay" },
+          ],
+        },
+      ],
+    });
+    await suite.harness.installPlugin(matrixPlugin());
+    const { thread } = matrixRoom([MIRA, JO]);
+
+    await sdk().handlers.mentions[0]?.(thread, from(MIRA, "Where?", true));
+
+    expect(thread.post).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(thread.post.mock.calls)).toContain(
+      "At Marrow Quay.\\n\\nSources: Festival programme, note/quay",
+    );
+  });
+
   it("answers only what is meant for it among more people", async () => {
     await suite.harness.installPlugin(matrixPlugin());
     const { thread } = matrixRoom([MIRA, JO]);

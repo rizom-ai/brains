@@ -64,6 +64,8 @@ export function SessionRail(props: {
   onSearch: (search: string) => void;
   onView: (view: SessionView) => void;
   onNew: () => void;
+  /** Whether `onNew` offers more to start than a chat with the brain. */
+  startsMore?: boolean | undefined;
   onSelect: (id: string) => void;
   /** What stands above the conversations: the rooms. */
   above?: ReactElement | null;
@@ -159,7 +161,7 @@ export function SessionRail(props: {
             aria-label="New conversation"
             onClick={props.onNew}
           >
-            + New chat
+            {props.startsMore ? "+ New" : "+ New chat"}
           </Button>
         </div>
         {/* Nothing to search until there is a conversation, or a search or
@@ -290,7 +292,9 @@ export function SessionRail(props: {
                 ? "No more conversations."
                 : props.view.archived
                   ? "No archived conversations."
-                  : "No conversations yet."}
+                  : props.startsMore
+                    ? "No chats about one topic yet."
+                    : "No conversations yet."}
           </p>
         ) : null}
         {groups.map((group) => (

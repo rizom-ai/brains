@@ -5,22 +5,25 @@ import {
   type EntityDefinition,
   type EntityOf,
 } from "@brains/sdk/entities";
-import { projectDocument, projectSections } from "../lib/project-markdown";
 import {
-  projectFrontmatterSchema,
-  projectWithDataSchema,
-  type ProjectContent,
-  type ProjectWithData,
-  type projectMetadataSchema,
-} from "../schemas/project";
-import { projectViewSchema } from "../templates/project-view";
+  caseStudyDocument,
+  caseStudySections,
+} from "../lib/case-study-markdown";
+import {
+  caseStudyFrontmatterSchema,
+  caseStudyWithDataSchema,
+  type CaseStudyContent,
+  type CaseStudyWithData,
+  type caseStudyMetadataSchema,
+} from "../schemas/case-study";
+import { caseStudyViewSchema } from "../templates/case-study-view";
 
 // Re-export for convenience
-export type { ProjectWithData };
+export type { CaseStudyWithData };
 
-type ProjectDefinition = EntityDefinition<
-  "project",
-  typeof projectMetadataSchema
+type CaseStudyDefinition = EntityDefinition<
+  "case-study",
+  typeof caseStudyMetadataSchema
 >;
 
 /**
@@ -29,18 +32,20 @@ type ProjectDefinition = EntityDefinition<
  * its metadata the fields the class indexed, its frontmatter, its body and
  * its structured sections.
  */
-function projectWithData(entity: EntityOf<ProjectDefinition>): ProjectWithData {
+function caseStudyWithData(
+  entity: EntityOf<CaseStudyDefinition>,
+): CaseStudyWithData {
   const { metadata } = entity;
-  let structuredContent: ProjectContent | undefined;
+  let structuredContent: CaseStudyContent | undefined;
   try {
-    structuredContent = projectSections(entity.content);
+    structuredContent = caseStudySections(entity.content);
   } catch {
     // A free-form body has no case study sections to read.
     structuredContent = undefined;
   }
-  return projectWithDataSchema.parse({
+  return caseStudyWithDataSchema.parse({
     ...entity,
-    content: projectDocument(entity),
+    content: caseStudyDocument(entity),
     metadata: {
       title: metadata.title,
       status: metadata.status,
@@ -52,7 +57,7 @@ function projectWithData(entity: EntityOf<ProjectDefinition>): ProjectWithData {
       description: metadata.description,
       ...(metadata.error !== undefined && { error: metadata.error }),
     },
-    frontmatter: projectFrontmatterSchema.parse(metadata),
+    frontmatter: caseStudyFrontmatterSchema.parse(metadata),
     body: entity.content,
     ...(structuredContent && { structuredContent }),
   });
@@ -62,30 +67,34 @@ function projectWithData(entity: EntityOf<ProjectDefinition>): ProjectWithData {
  * Fetches and transforms projects for rendering: a paged list, or one
  * project with its neighbors.
  */
-export function projectDataSource(
-  project: ProjectDefinition,
-): EntityDataSourceDefinition<ProjectDefinition, ProjectWithData, JsonObject> {
+export function caseStudyDataSource(
+  caseStudy: CaseStudyDefinition,
+): EntityDataSourceDefinition<
+  CaseStudyDefinition,
+  CaseStudyWithData,
+  JsonObject
+> {
   return defineDataSource({
     id: "entities",
     name: "Portfolio Project DataSource",
     description: "Fetches and transforms project entities for rendering",
-    entity: project,
+    entity: caseStudy,
     defaultSort: [
       { field: "year", direction: "desc" },
       { field: "title", direction: "asc" },
     ],
     defaultLimit: 10,
     enableNavigation: true,
-    transform: projectWithData,
+    transform: caseStudyWithData,
     list: (items, pagination, query) => ({
-      projects: items.map((item) => projectViewSchema.parse(item)),
+      caseStudies: items.map((item) => caseStudyViewSchema.parse(item)),
       pagination,
       baseUrl: query.baseUrl ?? null,
     }),
     detail: ({ item, navigation }) => ({
-      project: item,
-      prevProject: navigation?.prev ?? null,
-      nextProject: navigation?.next ?? null,
+      caseStudy: item,
+      prevCaseStudy: navigation?.prev ?? null,
+      nextCaseStudy: navigation?.next ?? null,
     }),
   });
 }

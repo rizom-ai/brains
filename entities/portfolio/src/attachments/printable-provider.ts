@@ -3,25 +3,25 @@ import {
   preferredSlug,
   type PrintableProviderFactory,
 } from "@brains/media-page-composer";
-import type { Project } from "../schemas/project";
-import { projectSchema } from "../schemas/project";
+import type { CaseStudy } from "../schemas/case-study";
+import { caseStudySchema } from "../schemas/case-study";
 import {
-  PROJECT_PRINTABLE_ATTACHMENT_TYPE,
-  PROJECT_PRINTABLE_TEMPLATE_NAME,
-  type ProjectPrintableTemplateInput,
+  CASE_STUDY_PRINTABLE_ATTACHMENT_TYPE,
+  CASE_STUDY_PRINTABLE_TEMPLATE_NAME,
+  type CaseStudyPrintableTemplateInput,
 } from "./printable-template";
 
-export const createProjectPrintableProvider: PrintableProviderFactory =
-  createPrintableProvider<Project, ProjectPrintableTemplateInput>({
-    sourceEntityType: "project",
-    entitySchema: projectSchema,
-    attachmentType: PROJECT_PRINTABLE_ATTACHMENT_TYPE,
-    templateName: PROJECT_PRINTABLE_TEMPLATE_NAME,
+export const createCaseStudyPrintableProvider: PrintableProviderFactory =
+  createPrintableProvider<CaseStudy, CaseStudyPrintableTemplateInput>({
+    sourceEntityType: "case-study",
+    entitySchema: caseStudySchema,
+    attachmentType: CASE_STUDY_PRINTABLE_ATTACHMENT_TYPE,
+    templateName: CASE_STUDY_PRINTABLE_TEMPLATE_NAME,
     themeMode: "light",
-    buildContent: async (project, helpers) => {
+    buildContent: async (caseStudy, helpers) => {
       // A project reads back as its body, its frontmatter its metadata.
-      const parsed = project.metadata;
-      const content = project.content;
+      const parsed = caseStudy.metadata;
+      const content = caseStudy.content;
       const coverImageUrl = await helpers.resolveImageDataUrl(
         parsed.coverImageId,
       );
@@ -38,6 +38,6 @@ export const createProjectPrintableProvider: PrintableProviderFactory =
       };
     },
     pageTitle: (content) => content.title,
-    slug: (project) =>
-      preferredSlug(project.metadata.slug, project.metadata.title),
+    slug: (caseStudy) =>
+      preferredSlug(caseStudy.metadata.slug, caseStudy.metadata.title),
   });
