@@ -1242,6 +1242,104 @@ describe("ConversationService", () => {
       });
     });
 
+    it("keeps independent metadata edits when a rename and archive overlap a sharing change", async () => {
+      const conversationId = "conv-parallel";
+      await service.startConversation({
+        sessionId: conversationId,
+        interfaceType: "web-chat",
+        channelId: "web-channel",
+        personId: "prsn_owner",
+        metadata: testMetadata,
+      });
+      await service.updateConversationMetadata({
+        conversationId,
+        metadata: { sharedWith: { kind: "team" } },
+      });
+      const edits = [
+        { sharedWith: null },
+        { title: "Renamed thread", titleTyped: true },
+        { archivedAt: "2026-12-20T12:00:00.000Z" },
+      ];
+      const results = await Promise.all(
+        edits.map((metadata) =>
+          service.updateConversationMetadata({ conversationId, metadata }),
+        ),
+      );
+      expect(results).toEqual([true, true, true]);
+      const saved = await service.getConversation(conversationId);
+      expect(coerceConversationMetadata(saved?.metadata)).toEqual({
+        ...testMetadata,
+        sharedWith: null,
+        title: "Renamed thread",
+        titleTyped: true,
+        archivedAt: "2026-12-20T12:00:00.000Z",
+      });
+    });
+
+    it("does not carry a pending metadata edit over a change of owner", async () => {
+      const conversationId = "conv-replaced";
+      await service.startConversation({
+        sessionId: conversationId,
+        interfaceType: "web-chat",
+        channelId: "web-channel",
+        personId: "prsn_owner",
+        metadata: testMetadata,
+      });
+      const original = await service.getConversation(conversationId);
+      await db
+        .update(conversations)
+        .set({ personId: "prsn_other" })
+        .where(eq(conversations.id, conversationId));
+      const lookup = spyOn(service, "getConversation").mockResolvedValueOnce(
+        original,
+      );
+      try {
+        expect(
+          await service.updateConversationMetadata({
+            conversationId,
+            metadata: { title: "Late rename" },
+          }),
+        ).toBe(false);
+      } finally {
+        lookup.mockRestore();
+      }
+      const saved = await service.getConversation(conversationId);
+      expect(coerceConversationMetadata(saved?.metadata)).toEqual({
+        ...testMetadata,
+      });
+    });
+
+    it("reports repeated conflicts without overwriting the newer metadata", async () => {
+      const conversationId = "conv-busy";
+      await service.startConversation({
+        sessionId: conversationId,
+        interfaceType: "web-chat",
+        channelId: "web-channel",
+        metadata: testMetadata,
+      });
+      const stale = await service.getConversation(conversationId);
+      await service.updateConversationMetadata({
+        conversationId,
+        metadata: { title: "Latest" },
+      });
+      const lookup = spyOn(service, "getConversation").mockResolvedValue(stale);
+      try {
+        expect(
+          await service.updateConversationMetadata({
+            conversationId,
+            metadata: { title: "Late rename" },
+          }),
+        ).toBe(false);
+        expect(lookup).toHaveBeenCalledTimes(3);
+      } finally {
+        lookup.mockRestore();
+      }
+      const saved = await service.getConversation(conversationId);
+      expect(coerceConversationMetadata(saved?.metadata)["title"]).toBe(
+        "Latest",
+      );
+    });
+
     it("should report false when updating metadata for a missing conversation", async () => {
       const updated = await service.updateConversationMetadata({
         conversationId: "missing-conversation",
