@@ -62,7 +62,7 @@ export interface GoalCheck {
 
 export interface RunEngineDeps {
   store: PlaybookRunStore;
-  reviews?: Pick<ReviewComparisonReader, "capture">;
+  reviews?: Pick<ReviewComparisonReader, "capture" | "definitions">;
   goalCheck: GoalCheck;
   getPlaybook: (
     playbookId: string,
@@ -323,6 +323,18 @@ export class RunEngine {
     }
     const state = getState(playbook.body, run.currentState);
     if (!state?.provenBy?.includes("reply")) return { recorded: false };
+
+    // A progress check can describe a plausible first move without delivering
+    // the review. Keep management-only follow-ups out of the reply judge.
+    if (
+      this.deps.reviews?.definitions.has(run.playbookId) &&
+      turn.toolCalls?.length &&
+      turn.toolCalls.every(
+        (call) => call.toolName === "playbook_manage" && !call.startedRunId,
+      )
+    ) {
+      return { recorded: false };
+    }
 
     const evidenceId = createPrefixedId("playbook_evidence");
     const review = await this.deps.reviews?.capture(

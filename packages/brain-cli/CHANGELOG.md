@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1181
+
+### Patch Changes
+
+- [#1215](https://github.com/rizom-ai/brains/pull/1215) [`b166768`](https://github.com/rizom-ai/brains/commit/b1667682b6949b64b39401886b57c5457b95bea1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without a content repo no longer needs `GIT_SYNC_TOKEN`. The generated `.env.schema` keeps it sensitive but drops `@required`, so a deploy's env validation passes without it, and `brain init` lists it in `.env.example` only when `--content-repo` is given. A remote that asks for a credential and gets none fails at its first pull or push with an error naming `GIT_SYNC_TOKEN`.
+
+- [#1830](https://github.com/rizom-ai/brains/pull/1830) [`7e71726`](https://github.com/rizom-ai/brains/commit/7e71726c693d9c07ea4100111850f55d8eb87424) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain with a site serves its built-in site. The starter for your own site is now `src/site.example.tsx`: rename it to `src/site.tsx` to use it.
+
+- [#1880](https://github.com/rizom-ai/brains/pull/1880) [`8138b5f`](https://github.com/rizom-ai/brains/commit/8138b5fe584a86e58547204be311a051a90213af) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Send a private test notification from Your account → Notifications. Studio waits five seconds so you can leave the app, then sends only to this device. The test doesn’t create an Inbox item or a Chat approval.
+
 ## 0.2.0-alpha.1180
 
 ### Patch Changes
