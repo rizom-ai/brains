@@ -10,6 +10,6 @@ The optional post, presentation and portfolio project are in `../examples/`, out
 
 - `post/my-first-post.md`
 - `deck/my-first-deck.md`
-- `project/sample-project.md`
+- `case-study/sample-project.md`
 
 After initial import, the database and git repo become the source of truth.

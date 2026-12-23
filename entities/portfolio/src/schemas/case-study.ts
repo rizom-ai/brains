@@ -4,19 +4,19 @@ import { baseEntityParserSchema } from "@brains/sdk/internal/entity-runtime";
 /**
  * Project status
  */
-export const projectStatusSchema: z.ZodEnum<{
+export const caseStudyStatusSchema: z.ZodEnum<{
   generating: "generating";
   draft: "draft";
   published: "published";
   failed: "failed";
 }> = z.enum(["generating", "draft", "published", "failed"]);
 
-export type ProjectStatus = z.output<typeof projectStatusSchema>;
+export type CaseStudyStatus = z.output<typeof caseStudyStatusSchema>;
 
-type ProjectFrontmatterSchema = z.ZodObject<{
+type CaseStudyFrontmatterSchema = z.ZodObject<{
   title: z.ZodString;
   slug: z.ZodOptional<z.ZodString>;
-  status: typeof projectStatusSchema;
+  status: typeof caseStudyStatusSchema;
   publishedAt: z.ZodOptional<z.ZodString>;
   description: z.ZodString;
   year: z.ZodNumber;
@@ -29,10 +29,10 @@ type ProjectFrontmatterSchema = z.ZodObject<{
  * Project frontmatter schema (stored in content as YAML frontmatter)
  * Contains all project data for human editing
  */
-export const projectFrontmatterSchema: ProjectFrontmatterSchema = z.object({
+export const caseStudyFrontmatterSchema: CaseStudyFrontmatterSchema = z.object({
   title: z.string(),
   slug: z.string().optional(), // Auto-generated from title if not provided
-  status: projectStatusSchema,
+  status: caseStudyStatusSchema,
   publishedAt: z.string().datetime().optional().meta({ studioColumn: "date" }),
   description: z.string().meta({ studioColumn: "excerpt" }), // 1-2 sentence summary for cards
   year: z.number(), // Year project began, used for ordering
@@ -41,12 +41,12 @@ export const projectFrontmatterSchema: ProjectFrontmatterSchema = z.object({
   url: z.string().url().optional(), // Link to live project
 });
 
-export type ProjectFrontmatter = z.output<typeof projectFrontmatterSchema>;
+export type CaseStudyFrontmatter = z.output<typeof caseStudyFrontmatterSchema>;
 
-type ProjectMetadataSchema = z.ZodObject<{
+type CaseStudyMetadataSchema = z.ZodObject<{
   title: z.ZodString;
   slug: z.ZodString;
-  status: typeof projectStatusSchema;
+  status: typeof caseStudyStatusSchema;
   publishedAt: z.ZodOptional<z.ZodString>;
   description: z.ZodString;
   year: z.ZodNumber;
@@ -65,33 +65,33 @@ type ProjectMetadataSchema = z.ZodObject<{
  * the file states it and a resolved one is written after the other fields,
  * as the project adapter wrote them.
  */
-export const projectMetadataSchema: ProjectMetadataSchema =
-  projectFrontmatterSchema.extend({
+export const caseStudyMetadataSchema: CaseStudyMetadataSchema =
+  caseStudyFrontmatterSchema.extend({
     slug: z.string(),
     error: z.string().optional().meta({ studioWidget: "hidden" }),
     authoredSlug: z.boolean().optional().meta({ studioWidget: "hidden" }),
   });
 
-export type ProjectMetadata = z.output<typeof projectMetadataSchema>;
+export type CaseStudyMetadata = z.output<typeof caseStudyMetadataSchema>;
 
 /**
  * Project entity schema (extends BaseEntity)
  * Content field contains markdown with frontmatter + structured body
  * Metadata field duplicates key fields from frontmatter for fast queries
  */
-export const projectSchema: ReturnType<
+export const caseStudySchema: ReturnType<
   typeof baseEntityParserSchema.extend<{
-    entityType: z.ZodLiteral<"project">;
-    metadata: ProjectMetadataSchema;
+    entityType: z.ZodLiteral<"case-study">;
+    metadata: CaseStudyMetadataSchema;
   }>
 > = baseEntityParserSchema.extend({
-  entityType: z.literal("project"),
-  metadata: projectMetadataSchema,
+  entityType: z.literal("case-study"),
+  metadata: caseStudyMetadataSchema,
 });
 
-export type Project = z.output<typeof projectSchema>;
+export type CaseStudy = z.output<typeof caseStudySchema>;
 
-type ProjectContentSchema = z.ZodObject<{
+type CaseStudyContentSchema = z.ZodObject<{
   context: z.ZodString;
   problem: z.ZodString;
   solution: z.ZodString;
@@ -102,47 +102,47 @@ type ProjectContentSchema = z.ZodObject<{
  * Structured content schema for project body
  * Parsed from markdown sections using StructuredContentFormatter
  */
-export const projectContentSchema: ProjectContentSchema = z.object({
+export const caseStudyContentSchema: CaseStudyContentSchema = z.object({
   context: z.string(),
   problem: z.string(),
   solution: z.string(),
   outcome: z.string(),
 });
 
-export type ProjectContent = z.output<typeof projectContentSchema>;
+export type CaseStudyContent = z.output<typeof caseStudyContentSchema>;
 
 /**
  * Project with parsed data (returned by datasource)
  * Extends Project with parsed frontmatter, body, and structured content
  * coverImageUrl is resolved from coverImageId and contains the actual image data URL
  */
-export const projectWithDataSchema: ReturnType<
-  typeof projectSchema.extend<{
-    frontmatter: ProjectFrontmatterSchema;
+export const caseStudyWithDataSchema: ReturnType<
+  typeof caseStudySchema.extend<{
+    frontmatter: CaseStudyFrontmatterSchema;
     body: z.ZodString;
-    structuredContent: z.ZodOptional<ProjectContentSchema>;
+    structuredContent: z.ZodOptional<CaseStudyContentSchema>;
     coverImageUrl: z.ZodOptional<z.ZodString>;
     coverImageAlt: z.ZodOptional<z.ZodString>;
     ogImageUrl: z.ZodOptional<z.ZodString>;
   }>
-> = projectSchema.extend({
-  frontmatter: projectFrontmatterSchema,
+> = caseStudySchema.extend({
+  frontmatter: caseStudyFrontmatterSchema,
   body: z.string(),
-  structuredContent: projectContentSchema.optional(),
+  structuredContent: caseStudyContentSchema.optional(),
   coverImageUrl: z.string().optional(), // Resolved data URL from coverImageId
   /** The cover image's own alt text, when it describes the image. */
   coverImageAlt: z.string().optional(),
   ogImageUrl: z.string().optional(), // Absolute URL for social preview metadata
 });
 
-export type ProjectWithData = z.output<typeof projectWithDataSchema>;
+export type CaseStudyWithData = z.output<typeof caseStudyWithDataSchema>;
 
 /**
  * Enriched project schema (used for validation)
  * url and typeLabel are optional to allow validation before enrichment
  */
-export const enrichedProjectSchema: ReturnType<
-  typeof projectWithDataSchema.extend<{
+export const enrichedCaseStudySchema: ReturnType<
+  typeof caseStudyWithDataSchema.extend<{
     url: z.ZodOptional<z.ZodString>;
     typeLabel: z.ZodOptional<z.ZodString>;
     coverImageUrl: z.ZodOptional<z.ZodString>;
@@ -151,7 +151,7 @@ export const enrichedProjectSchema: ReturnType<
     coverImageWidth: z.ZodOptional<z.ZodNumber>;
     coverImageHeight: z.ZodOptional<z.ZodNumber>;
   }>
-> = projectWithDataSchema.extend({
+> = caseStudyWithDataSchema.extend({
   url: z.string().optional(),
   typeLabel: z.string().optional(),
   coverImageUrl: z.string().optional(),
@@ -166,8 +166,8 @@ export const enrichedProjectSchema: ReturnType<
  * Template project schema (used for template validation)
  * url and typeLabel are required - always present after enrichment
  */
-export const templateProjectSchema: ReturnType<
-  typeof projectWithDataSchema.extend<{
+export const templateCaseStudySchema: ReturnType<
+  typeof caseStudyWithDataSchema.extend<{
     url: z.ZodString;
     typeLabel: z.ZodString;
     coverImageUrl: z.ZodOptional<z.ZodString>;
@@ -176,7 +176,7 @@ export const templateProjectSchema: ReturnType<
     coverImageWidth: z.ZodOptional<z.ZodNumber>;
     coverImageHeight: z.ZodOptional<z.ZodNumber>;
   }>
-> = projectWithDataSchema.extend({
+> = caseStudyWithDataSchema.extend({
   url: z.string(),
   typeLabel: z.string(),
   coverImageUrl: z.string().optional(),
@@ -191,4 +191,4 @@ export const templateProjectSchema: ReturnType<
  * Enriched project type (used by components)
  * url and typeLabel are required - always present after enrichment
  */
-export type EnrichedProject = z.output<typeof templateProjectSchema>;
+export type EnrichedCaseStudy = z.output<typeof templateCaseStudySchema>;

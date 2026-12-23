@@ -1,29 +1,30 @@
 import type { EntityMarkdownCodec } from "@brains/sdk/entities";
 import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
-import { ProjectBodyFormatter } from "../formatters/project-formatter";
+import { CaseStudyBodyFormatter } from "../formatters/case-study-formatter";
 import {
-  projectFrontmatterSchema,
-  type ProjectContent,
-  type ProjectMetadata,
-  type projectMetadataSchema,
-} from "../schemas/project";
+  caseStudyFrontmatterSchema,
+  type CaseStudyContent,
+  type CaseStudyMetadata,
+  type caseStudyMetadataSchema,
+} from "../schemas/case-study";
 import {
   slugStatingFrontmatter,
   slugStatingMetadata,
 } from "@brains/sdk/internal/entity-runtime";
 
-const bodyFormatter = new ProjectBodyFormatter();
+const bodyFormatter = new CaseStudyBodyFormatter();
 
 /** A project's structured sections, written as its body. */
-export function projectBody(content: ProjectContent): string {
+export function caseStudyBody(content: CaseStudyContent): string {
   return bodyFormatter.format(content);
 }
 
 /** The scaffold a new project's body starts from: its four sections. */
-export const projectBodyTemplate: string = bodyFormatter.generateBodyTemplate();
+export const caseStudyBodyTemplate: string =
+  bodyFormatter.generateBodyTemplate();
 
 /** A project's structured sections, read from its body. */
-export function projectSections(body: string): ProjectContent {
+export function caseStudySections(body: string): CaseStudyContent {
   return bodyFormatter.parse(body);
 }
 
@@ -33,8 +34,8 @@ export function projectSections(body: string): ProjectContent {
  * after them when it was resolved from the title, then the error a failed
  * generation recorded.
  */
-export function projectFrontmatter(
-  metadata: ProjectMetadata,
+export function caseStudyFrontmatter(
+  metadata: CaseStudyMetadata,
 ): Record<string, unknown> {
   return slugStatingFrontmatter(metadata, {
     status: metadata.status,
@@ -48,13 +49,13 @@ export function projectFrontmatter(
 }
 
 /** A project as its stored document: its frontmatter and its body. */
-export function projectDocument(project: {
+export function caseStudyDocument(caseStudy: {
   readonly content: string;
-  readonly metadata: ProjectMetadata;
+  readonly metadata: CaseStudyMetadata;
 }): string {
   return generateMarkdown(
-    projectFrontmatter(project.metadata),
-    project.content,
+    caseStudyFrontmatter(caseStudy.metadata),
+    caseStudy.content,
   );
 }
 
@@ -62,11 +63,11 @@ export function projectDocument(project: {
  * A project's frontmatter is its metadata, the slug resolved from the title
  * when the file states none; its body is its case study, as written.
  */
-export const projectMarkdown: EntityMarkdownCodec<
-  typeof projectMetadataSchema
+export const caseStudyMarkdown: EntityMarkdownCodec<
+  typeof caseStudyMetadataSchema
 > = {
   decode: ({ content, frontmatter }) => {
-    const parsed = projectFrontmatterSchema.parse(frontmatter);
+    const parsed = caseStudyFrontmatterSchema.parse(frontmatter);
     return { content, metadata: slugStatingMetadata(parsed, frontmatter) };
   },
   // The body is handed in without its document's header, which was decoded
@@ -74,6 +75,6 @@ export const projectMarkdown: EntityMarkdownCodec<
   // with, trimmed as the adapter wrote it.
   encode: ({ content, metadata }) => ({
     content: content.trim(),
-    frontmatter: projectFrontmatter(metadata),
+    frontmatter: caseStudyFrontmatter(metadata),
   }),
 };

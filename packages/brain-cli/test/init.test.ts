@@ -354,7 +354,7 @@ describe("brain init", () => {
       professional: [
         "post/my-first-post.md",
         "deck/my-first-deck.md",
-        "project/sample-project.md",
+        "case-study/sample-project.md",
       ],
       team: teamExampleFiles,
     };

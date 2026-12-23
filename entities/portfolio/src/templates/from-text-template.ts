@@ -5,7 +5,7 @@ import {
 } from "@brains/sdk/internal/presentation";
 
 /** What the brain derives for a project saved from the writer's own text. */
-export const projectFromTextSchema: z.ZodObject<{
+export const caseStudyFromTextSchema: z.ZodObject<{
   description: z.ZodString;
   year: z.ZodNullable<z.ZodNumber>;
 }> = z.object({
@@ -23,15 +23,15 @@ export const projectFromTextSchema: z.ZodObject<{
     ),
 });
 
-export type ProjectFromText = z.output<typeof projectFromTextSchema>;
+export type CaseStudyFromText = z.output<typeof caseStudyFromTextSchema>;
 
 /** Template for deriving a project's card description and start year from its own text. */
-export const projectFromTextTemplate: Template =
-  createTemplate<ProjectFromText>({
+export const caseStudyFromTextTemplate: Template =
+  createTemplate<CaseStudyFromText>({
     name: "portfolio:from-text",
     description:
       "Derive a portfolio project's card description and start year from the writer's own case study text",
-    schema: projectFromTextSchema,
+    schema: caseStudyFromTextSchema,
     dataSourceId: "shell:ai-content",
     requiredPermission: "public",
     basePrompt: `You are given a portfolio project the writer wrote themselves. Do not rewrite it.

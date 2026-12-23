@@ -37,9 +37,9 @@ async function imported(
   markdown: string,
 ): Promise<string | undefined> {
   await opened.service.createEntityFromMarkdown({
-    input: { entityType: "project", id, markdown },
+    input: { entityType: "case-study", id, markdown },
   });
-  return (await opened.stored("project", id))?.content;
+  return (await opened.stored("case-study", id))?.content;
 }
 
 async function generate(
@@ -48,7 +48,7 @@ async function generate(
 ): Promise<unknown> {
   const handler = opened.shell
     .getJobQueueService()
-    .getHandler("project:generation");
+    .getHandler("case-study:generation");
   if (!handler) throw new Error("No project generation");
   return handler.process(
     handler.validateAndParse(data),
@@ -129,14 +129,14 @@ describe("the declared projects on the entity store", () => {
       const opened = await store();
       await imported(opened, "project-1", markdown);
       const read = await opened.service.getEntity({
-        entityType: "project",
+        entityType: "case-study",
         id: "project-1",
       });
       if (!read) throw new Error("Missing project");
       await opened.service.updateEntity({
         entity: { ...read, content: read.content.replace(from, to) },
       });
-      expect((await opened.stored("project", "project-1"))?.content).toBe(
+      expect((await opened.stored("case-study", "project-1"))?.content).toBe(
         updated,
       );
     },
@@ -154,21 +154,23 @@ describe("the declared project generation on the entity store", () => {
       entityId: "harbour-sensors",
       title: "Harbour Sensors",
     });
-    expect((await opened.stored("project", "harbour-sensors"))?.content).toBe(
+    expect(
+      (await opened.stored("case-study", "harbour-sensors"))?.content,
+    ).toBe(
       `---\ntitle: Harbour Sensors\nslug: harbour-sensors\nstatus: draft\ndescription: Sensing the harbour.\nyear: 2022\n---\n${generatedBody}`,
     );
   });
 
   test("stores system_generate's stub and fills it", async () => {
     const opened = await store();
-    const adapter = opened.shell.getEntityRegistry().getAdapter("project");
+    const adapter = opened.shell.getEntityRegistry().getAdapter("case-study");
     const stub = adapter.buildStub?.({ id: "alloc", title: "Alloc" });
     if (!stub) throw new Error("The project builds no stub");
     await opened.service.createEntity({
-      entity: { id: "alloc", entityType: "project", ...stub },
+      entity: { id: "alloc", entityType: "case-study", ...stub },
     });
     const year = new Date().getUTCFullYear();
-    expect((await opened.stored("project", "alloc"))?.content).toBe(
+    expect((await opened.stored("case-study", "alloc"))?.content).toBe(
       `---\ntitle: Alloc\nslug: alloc\nstatus: generating\ndescription: ''\nyear: ${year}\n---\n\n`,
     );
     reply = caseStudy;
@@ -185,7 +187,7 @@ describe("the declared project generation on the entity store", () => {
       title: "Alloc",
       slug: "alloc",
     });
-    expect((await opened.stored("project", "alloc"))?.content).toBe(
+    expect((await opened.stored("case-study", "alloc"))?.content).toBe(
       `---\ntitle: Alloc\nslug: alloc\nstatus: draft\ndescription: Sensing the harbour.\nyear: 2021\n---\n${generatedBody}`,
     );
   });
@@ -197,7 +199,7 @@ describe("a project written from the writer's text on the entity store", () => {
     reply = { description: "A pasted project.", year: 2020 };
     const intercept = opened.shell
       .getEntityRegistry()
-      .getCreateInterceptor("project");
+      .getCreateInterceptor("case-study");
     if (!intercept) throw new Error("No project create interceptor");
     const caller = {
       interfaceType: "cli",
@@ -208,7 +210,7 @@ describe("a project written from the writer's text on the entity store", () => {
     expect(
       await intercept(
         {
-          entityType: "project",
+          entityType: "case-study",
           content: "# Pasted Project\n\nWe built it in 2020.",
           fields: {},
         },
@@ -217,7 +219,7 @@ describe("a project written from the writer's text on the entity store", () => {
     ).toEqual({
       kind: "continue",
       input: {
-        entityType: "project",
+        entityType: "case-study",
         contentForm: "document",
         content:
           "---\ntitle: Pasted Project\nstatus: draft\ndescription: A pasted project.\nyear: 2020\n---\nWe built it in 2020.\n",
@@ -226,12 +228,12 @@ describe("a project written from the writer's text on the entity store", () => {
     });
     expect(
       await intercept(
-        { entityType: "project", prompt: "a sensor network" },
+        { entityType: "case-study", prompt: "a sensor network" },
         caller,
       ),
     ).toEqual({
       kind: "continue",
-      input: { entityType: "project", prompt: "a sensor network" },
+      input: { entityType: "case-study", prompt: "a sensor network" },
     });
   });
 });

@@ -149,7 +149,7 @@ const CONTENT_ORDER = [
   "social-post",
   "deck",
   "pamphlet",
-  "project",
+  "case-study",
   "book",
   "guide",
   "doc",

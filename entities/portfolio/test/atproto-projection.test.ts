@@ -1,12 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
-import { buildProjectAtprotoRecord } from "../src/atproto-projection";
+import { buildCaseStudyAtprotoRecord } from "../src/atproto-projection";
 import { portfolioPlugin } from "./portfolio-plugin";
 
 // A project as a declared type reads it: its metadata and its body.
-const project: Parameters<typeof buildProjectAtprotoRecord>[0]["entity"] = {
+const caseStudy: Parameters<typeof buildCaseStudyAtprotoRecord>[0]["entity"] = {
   id: "project-1",
-  entityType: "project",
+  entityType: "case-study",
   content: "## Context\n\nA project body.",
   created: "2026-05-28T09:00:00.000Z",
   updated: "2026-05-28T11:00:00.000Z",
@@ -25,10 +25,10 @@ const project: Parameters<typeof buildProjectAtprotoRecord>[0]["entity"] = {
 };
 
 function recordInput(
-  overrides: Partial<Parameters<typeof buildProjectAtprotoRecord>[0]> = {},
-): Parameters<typeof buildProjectAtprotoRecord>[0] {
+  overrides: Partial<Parameters<typeof buildCaseStudyAtprotoRecord>[0]> = {},
+): Parameters<typeof buildCaseStudyAtprotoRecord>[0] {
   return {
-    entity: project,
+    entity: caseStudy,
     config: {},
     dryRun: false,
     storedDocument: async () => "",
@@ -47,7 +47,7 @@ function recordInput(
 
 describe("project ATProto projection", () => {
   it("maps projects to ai.rizom.brain.project records", async () => {
-    const record = await buildProjectAtprotoRecord(
+    const record = await buildCaseStudyAtprotoRecord(
       recordInput({ config: { brainDid: "did:web:brain.example.com" } }),
     );
 
@@ -62,7 +62,7 @@ describe("project ATProto projection", () => {
       url: "https://example.com/network-atlas",
       publishedAt: "2026-05-28T10:00:00.000Z",
       brainDid: "did:web:brain.example.com",
-      sourceEntityType: "project",
+      sourceEntityType: "case-study",
       sourceEntityId: "project-1",
       createdAt: "2026-05-28T09:00:00.000Z",
       updatedAt: "2026-05-28T11:00:00.000Z",
@@ -70,13 +70,13 @@ describe("project ATProto projection", () => {
   });
 
   it("names its page when the site gives the project one, and nothing otherwise", async () => {
-    const placed = await buildProjectAtprotoRecord(
+    const placed = await buildCaseStudyAtprotoRecord(
       recordInput({ pageUrl: "https://brain.example.com/projects/project-1" }),
     );
     expect(placed.canonicalUrl).toBe(
       "https://brain.example.com/projects/project-1",
     );
-    const unplaced = await buildProjectAtprotoRecord(recordInput());
+    const unplaced = await buildCaseStudyAtprotoRecord(recordInput());
     expect(unplaced.canonicalUrl).toBeUndefined();
   });
 
@@ -89,7 +89,7 @@ describe("project ATProto projection", () => {
     const projection = harness
       .getMockShell()
       .getAtprotoProjectionRegistry()
-      .get("project");
+      .get("case-study");
 
     expect(projection).toBeDefined();
     expect(projection?.collection).toBe("ai.rizom.brain.project");

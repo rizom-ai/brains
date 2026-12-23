@@ -187,6 +187,10 @@ export function entityTypeLabels(
   entityType: string,
   display?: EntityDisplayLabel,
 ): { label: string; pluralLabel: string } {
+  // A site may present its published portfolio as Projects. Studio names
+  // the content type, distinct from the grouping for ongoing work.
+  if (entityType === "case-study")
+    return { label: "Case study", pluralLabel: "Case studies" };
   if (entityType === "grouping-definitions")
     return { label: display?.label ?? "Groupings", pluralLabel: "Groupings" };
   const label = entityTypeLabel(entityType, display);

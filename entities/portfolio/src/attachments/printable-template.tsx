@@ -6,10 +6,11 @@ import {
   type Template,
 } from "@brains/sdk/internal/presentation";
 
-export const PROJECT_PRINTABLE_ATTACHMENT_TYPE = "printable";
-export const PROJECT_PRINTABLE_TEMPLATE_NAME = "portfolio:project-printable";
+export const CASE_STUDY_PRINTABLE_ATTACHMENT_TYPE = "printable";
+export const CASE_STUDY_PRINTABLE_TEMPLATE_NAME =
+  "portfolio:case-study-printable";
 
-export const projectPrintableTemplateSchema: z.ZodObject<{
+export const caseStudyPrintableTemplateSchema: z.ZodObject<{
   title: z.ZodString;
   description: z.ZodDefault<z.ZodNullable<z.ZodString>>;
   year: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
@@ -31,26 +32,26 @@ export const projectPrintableTemplateSchema: z.ZodObject<{
   brandLabel: z.string().nullable().default(null),
 });
 
-export type ProjectPrintableTemplateData = z.output<
-  typeof projectPrintableTemplateSchema
+export type CaseStudyPrintableTemplateData = z.output<
+  typeof caseStudyPrintableTemplateSchema
 >;
 
 /** What a provider builds; absent fields render as null. */
-export type ProjectPrintableTemplateInput = z.input<
-  typeof projectPrintableTemplateSchema
+export type CaseStudyPrintableTemplateInput = z.input<
+  typeof caseStudyPrintableTemplateSchema
 >;
 
-export const projectPrintableTemplate: Template =
-  createTemplate<ProjectPrintableTemplateData>({
-    name: "project-printable",
+export const caseStudyPrintableTemplate: Template =
+  createTemplate<CaseStudyPrintableTemplateData>({
+    name: "case-study-printable",
     description: "Printable PDF of a project",
-    schema: projectPrintableTemplateSchema,
+    schema: caseStudyPrintableTemplateSchema,
     requiredPermission: "public",
-    layout: { formats: { pdf: renderProjectPrintablePdf } },
+    layout: { formats: { pdf: renderCaseStudyPrintablePdf } },
   });
 
-function renderProjectPrintablePdf(
-  data: ProjectPrintableTemplateData,
+function renderCaseStudyPrintablePdf(
+  data: CaseStudyPrintableTemplateData,
 ): JSX.Element {
   return (
     <main className="printable-document printable-project">

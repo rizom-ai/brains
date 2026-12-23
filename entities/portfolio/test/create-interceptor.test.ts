@@ -61,13 +61,15 @@ describe("the project create routes", () => {
   ): Promise<CreateInterceptionResult> {
     const interceptor = harness
       .getEntityRegistry()
-      .getCreateInterceptor("project");
+      .getCreateInterceptor("case-study");
     if (!interceptor) throw new Error("Expected a project create interceptor");
     return interceptor(input, executionContext);
   }
 
   async function check(input: CreateInput): Promise<CreateCheckResult> {
-    const createCheck = harness.getEntityRegistry().getCreateCheck("project");
+    const createCheck = harness
+      .getEntityRegistry()
+      .getCreateCheck("case-study");
     if (!createCheck) throw new Error("Expected a project create check");
     return createCheck(input, executionContext);
   }
@@ -85,7 +87,10 @@ describe("the project create routes", () => {
     const content = result.input.content ?? "";
     // The direct create stores exactly this document through the adapter.
     expect(() =>
-      harness.getEntityRegistry().getAdapter("project").fromMarkdown(content),
+      harness
+        .getEntityRegistry()
+        .getAdapter("case-study")
+        .fromMarkdown(content),
     ).not.toThrow();
     const { frontmatter, content: savedBody } = parseMarkdown(content);
     return { title: result.input.title, frontmatter, body: savedBody };
@@ -100,7 +105,7 @@ describe("the project create routes", () => {
 
   it("keeps the case study as written and derives its card description and year", async () => {
     expect(
-      saved(await intercept({ entityType: "project", content: caseStudy })),
+      saved(await intercept({ entityType: "case-study", content: caseStudy })),
     ).toEqual({
       title: "River Atlas",
       frontmatter: {
@@ -122,14 +127,16 @@ describe("the project create routes", () => {
   it("asks for the year when the text does not say when the project began", async () => {
     derived = { description: "A river mapped by canoe.", year: null };
     const result = await intercept({
-      entityType: "project",
+      entityType: "case-study",
       content: "# River Atlas\n\nWe mapped the river by canoe.",
     });
     expect(refusal(result)).toContain("year");
   });
 
   it("fills in the title, year and description before the save is confirmed", async () => {
-    expect(await check({ entityType: "project", content: caseStudy })).toEqual({
+    expect(
+      await check({ entityType: "case-study", content: caseStudy }),
+    ).toEqual({
       kind: "ready",
       title: "River Atlas",
       fields: {
@@ -142,7 +149,7 @@ describe("the project create routes", () => {
   it("asks the user for the year before the save is confirmed", async () => {
     derived = { description: "A river mapped by canoe.", year: null };
     const result = await check({
-      entityType: "project",
+      entityType: "case-study",
       content: "# River Atlas\n\nWe mapped the river by canoe.",
     });
     expect(result).toMatchObject({
@@ -156,11 +163,14 @@ describe("the project create routes", () => {
   });
 
   it("saves what the check filled in without asking the model again", async () => {
-    const checked = await check({ entityType: "project", content: caseStudy });
+    const checked = await check({
+      entityType: "case-study",
+      content: caseStudy,
+    });
     if (checked.kind !== "ready") throw new Error("Expected a ready check");
     const result = saved(
       await intercept({
-        entityType: "project",
+        entityType: "case-study",
         content: caseStudy,
         ...(checked.title && { title: checked.title }),
         ...(checked.fields && { fields: checked.fields }),
@@ -173,7 +183,7 @@ describe("the project create routes", () => {
   it("leaves a complete project document to the confirmation as it is", async () => {
     expect(
       await check({
-        entityType: "project",
+        entityType: "case-study",
         contentForm: "document",
         content:
           "---\ntitle: Done\nstatus: draft\ndescription: Ready.\nyear: 2020\n---\n\nBody",
@@ -186,7 +196,7 @@ describe("the project create routes", () => {
     derived = { description: "A river mapped by canoe.", year: 2021 };
     const error = refusal(
       await intercept({
-        entityType: "project",
+        entityType: "case-study",
         content: "# River Atlas\n\nWe mapped the river by canoe.",
       }),
     );
@@ -196,7 +206,7 @@ describe("the project create routes", () => {
   it("uses the year and description the user states without asking the model", async () => {
     const result = saved(
       await intercept({
-        entityType: "project",
+        entityType: "case-study",
         content: caseStudy,
         fields: { year: "2018", description: "My own summary." },
       }),
@@ -212,7 +222,10 @@ describe("the project create routes", () => {
 
   it("asks for a title when the text has none", async () => {
     const error = refusal(
-      await intercept({ entityType: "project", content: "We mapped a river." }),
+      await intercept({
+        entityType: "case-study",
+        content: "We mapped a river.",
+      }),
     );
     expect(error).toContain("title");
   });
@@ -220,7 +233,7 @@ describe("the project create routes", () => {
   it("refuses fields a project does not have", async () => {
     const error = refusal(
       await intercept({
-        entityType: "project",
+        entityType: "case-study",
         content: caseStudy,
         fields: { client: "Town" },
       }),
@@ -230,7 +243,7 @@ describe("the project create routes", () => {
 
   it("leaves a complete project document to the direct create", async () => {
     const input: CreateInput = {
-      entityType: "project",
+      entityType: "case-study",
       contentForm: "document",
       content:
         "---\ntitle: Done\nstatus: draft\ndescription: Ready.\nyear: 2020\n---\n\nBody",

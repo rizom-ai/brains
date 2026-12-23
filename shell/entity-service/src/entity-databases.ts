@@ -10,6 +10,7 @@ import {
   dbUrlToPath,
   type EmbeddingDB,
 } from "./db/embedding-db";
+import { finishPortfolioIndexMove } from "./db/portfolio-index-move";
 import { acquireDatabaseLease, type HeldDatabaseLease } from "./database-lease";
 import type { EmbeddingIdentity } from "./embedding-types";
 import type { EntityDbConfig } from "./types";
@@ -180,10 +181,9 @@ export class EntityDatabases {
         to: embeddingIdentity,
       });
     }
-    await attachEmbeddingDatabase(
-      this.searchDbClient,
-      dbUrlToPath(embeddingDbConfig.url),
-    );
+    const indexPath = dbUrlToPath(embeddingDbConfig.url);
+    await finishPortfolioIndexMove(this.dbClient, indexPath);
+    await attachEmbeddingDatabase(this.searchDbClient, indexPath);
   }
 }
 

@@ -1,44 +1,44 @@
 import type { JSX } from "react";
 import { MarkdownContent, Card } from "@rizom/brain-ui";
 import { Head, CoverImage } from "@rizom/brain-ui/internal";
-import type { ProjectView } from "./project-view";
+import type { CaseStudyView } from "./case-study-view";
 
-export interface ProjectDetailProps {
-  project: ProjectView;
-  prevProject: ProjectView | null;
-  nextProject: ProjectView | null;
+export interface CaseStudyDetailProps {
+  caseStudy: CaseStudyView;
+  prevCaseStudy: CaseStudyView | null;
+  nextCaseStudy: CaseStudyView | null;
 }
 
 /**
  * Project navigation component for prev/next projects
  */
-const ProjectNavigation = ({
-  prevProject,
-  nextProject,
+const CaseStudyNavigation = ({
+  prevCaseStudy,
+  nextCaseStudy,
 }: {
-  prevProject: ProjectView | null;
-  nextProject: ProjectView | null;
+  prevCaseStudy: CaseStudyView | null;
+  nextCaseStudy: CaseStudyView | null;
 }): JSX.Element | null => {
-  if (!prevProject && !nextProject) return null;
+  if (!prevCaseStudy && !nextCaseStudy) return null;
 
   return (
     <nav className="pt-12 mt-12 border-t border-theme-muted">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {prevProject ? (
-          <Card href={prevProject.url} variant="compact">
+        {prevCaseStudy ? (
+          <Card href={prevCaseStudy.url} variant="compact">
             <span className="text-xs text-theme-muted uppercase tracking-wide">
               Previous
             </span>
             <span className="block mt-1 font-medium text-heading group-hover:text-brand transition-colors truncate">
-              {prevProject.metadata.title}
+              {prevCaseStudy.metadata.title}
             </span>
           </Card>
         ) : (
           <div />
         )}
-        {nextProject && (
+        {nextCaseStudy && (
           <Card
-            href={nextProject.url}
+            href={nextCaseStudy.url}
             variant="compact"
             className="md:text-right"
           >
@@ -46,7 +46,7 @@ const ProjectNavigation = ({
               Next
             </span>
             <span className="block mt-1 font-medium text-heading group-hover:text-brand transition-colors truncate">
-              {nextProject.metadata.title}
+              {nextCaseStudy.metadata.title}
             </span>
           </Card>
         )}
@@ -79,13 +79,13 @@ const CaseStudySection = ({
  * Project detail template - displays a portfolio case study
  * Shows structured content: Context, Problem, Solution, Outcome
  */
-export const ProjectDetailTemplate = ({
-  project,
-  prevProject,
-  nextProject,
-}: ProjectDetailProps): JSX.Element => {
-  const { frontmatter, structuredContent, metadata, coverImageUrl } = project;
-  const ogImage = project.ogImageUrl ?? coverImageUrl;
+export const CaseStudyDetailTemplate = ({
+  caseStudy,
+  prevCaseStudy,
+  nextCaseStudy,
+}: CaseStudyDetailProps): JSX.Element => {
+  const { frontmatter, structuredContent, metadata, coverImageUrl } = caseStudy;
+  const ogImage = caseStudy.ogImageUrl ?? coverImageUrl;
 
   return (
     <>
@@ -99,13 +99,13 @@ export const ProjectDetailTemplate = ({
         <div className="container mx-auto px-6 md:px-8 py-12 md:py-20">
           <div className="max-w-3xl mx-auto">
             {coverImageUrl &&
-              project.coverImageWidth &&
-              project.coverImageHeight && (
+              caseStudy.coverImageWidth &&
+              caseStudy.coverImageHeight && (
                 <CoverImage
                   src={coverImageUrl}
-                  alt={project.coverImageAlt ?? frontmatter.title}
-                  width={project.coverImageWidth}
-                  height={project.coverImageHeight}
+                  alt={caseStudy.coverImageAlt ?? frontmatter.title}
+                  width={caseStudy.coverImageWidth}
+                  height={caseStudy.coverImageHeight}
                   className="mb-8 shadow-lg"
                 />
               )}
@@ -139,8 +139,8 @@ export const ProjectDetailTemplate = ({
             </p>
 
             {/* A project in the writer's own words, not case-study sections */}
-            {!structuredContent && project.body.trim() && (
-              <MarkdownContent markdown={project.body} />
+            {!structuredContent && caseStudy.body.trim() && (
+              <MarkdownContent markdown={caseStudy.body} />
             )}
 
             {/* Case Study Sections */}
@@ -166,9 +166,9 @@ export const ProjectDetailTemplate = ({
             )}
 
             {/* Prev/Next Navigation */}
-            <ProjectNavigation
-              prevProject={prevProject}
-              nextProject={nextProject}
+            <CaseStudyNavigation
+              prevCaseStudy={prevCaseStudy}
+              nextCaseStudy={nextCaseStudy}
             />
           </div>
         </div>

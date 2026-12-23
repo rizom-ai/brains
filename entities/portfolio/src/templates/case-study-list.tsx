@@ -1,11 +1,11 @@
 import type { JSX } from "react";
-import type { ProjectView } from "./project-view";
+import type { CaseStudyView } from "./case-study-view";
 import type { PaginationInfo } from "@brains/sdk/internal/presentation";
 import { Card, CardTitle } from "@rizom/brain-ui";
 import { Head, Pagination } from "@rizom/brain-ui/internal";
 
-export interface ProjectListProps {
-  projects: ProjectView[];
+export interface CaseStudyListProps {
+  caseStudies: CaseStudyView[];
   pageTitle: string | null;
   pagination: PaginationInfo | null;
   baseUrl: string | null;
@@ -14,15 +14,19 @@ export interface ProjectListProps {
 /**
  * Project card component for grid display
  */
-const ProjectCard = ({ project }: { project: ProjectView }): JSX.Element => {
-  const { frontmatter, url, coverImageUrl } = project;
+const CaseStudyCard = ({
+  caseStudy,
+}: {
+  caseStudy: CaseStudyView;
+}): JSX.Element => {
+  const { frontmatter, url, coverImageUrl } = caseStudy;
 
   return (
     <Card href={url}>
       {coverImageUrl && (
         <img
           src={coverImageUrl}
-          alt={project.coverImageAlt ?? frontmatter.title}
+          alt={caseStudy.coverImageAlt ?? frontmatter.title}
           className="w-full h-56 object-cover rounded-md mb-4"
         />
       )}
@@ -35,15 +39,15 @@ const ProjectCard = ({ project }: { project: ProjectView }): JSX.Element => {
 /**
  * Project list template - displays portfolio case studies in a grid
  */
-export const ProjectListTemplate = ({
-  projects,
+export const CaseStudyListTemplate = ({
+  caseStudies,
   pageTitle,
   pagination,
   baseUrl,
-}: ProjectListProps): JSX.Element => {
-  const title = pageTitle ?? "Projects";
-  const totalCount = pagination?.totalItems ?? projects.length;
-  const description = `Browse all ${totalCount} ${totalCount === 1 ? "project" : "projects"}`;
+}: CaseStudyListProps): JSX.Element => {
+  const title = pageTitle ?? "Case Studies";
+  const totalCount = pagination?.totalItems ?? caseStudies.length;
+  const description = `Browse all ${totalCount} ${totalCount === 1 ? "case study" : "case studies"}`;
 
   return (
     <>
@@ -53,8 +57,8 @@ export const ProjectListTemplate = ({
           <h1 className="text-4xl font-bold text-heading mb-12">{title}</h1>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} />
+            {caseStudies.map((caseStudy) => (
+              <CaseStudyCard key={caseStudy.id} caseStudy={caseStudy} />
             ))}
           </div>
 
@@ -63,7 +67,7 @@ export const ProjectListTemplate = ({
               <Pagination
                 currentPage={pagination.currentPage}
                 totalPages={pagination.totalPages}
-                baseUrl={baseUrl ?? "/projects"}
+                baseUrl={baseUrl ?? "/case-studies"}
               />
             </div>
           )}

@@ -140,7 +140,7 @@ describe("deriveNavigationModel", () => {
         { ...type("reference"), publishRequires: [] },
         type("opportunity"),
         { ...type("topic"), collection: true },
-        type("project"),
+        type("case-study"),
       ],
       active: "topic",
     });
@@ -150,7 +150,7 @@ describe("deriveNavigationModel", () => {
       "opportunity",
       "reference",
     ]);
-    expect(shelves.content).toEqual([type("project")]);
+    expect(shelves.content).toEqual([type("case-study")]);
     expect(shelves.collections).toEqual([]);
     expect(shelves.more).toEqual([]);
   });

@@ -1,10 +1,10 @@
 /** @jsxImportSource react */
 import { describe, expect, it } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ProjectDetailTemplate } from "../src/templates/project-detail";
-import { projectRenderSchema } from "../src/templates/project-view";
+import { CaseStudyDetailTemplate } from "../src/templates/case-study-detail";
+import { caseStudyRenderSchema } from "../src/templates/case-study-view";
 
-function project(input: {
+function caseStudy(input: {
   body: string;
   structuredContent?: {
     context: string;
@@ -12,10 +12,10 @@ function project(input: {
     solution: string;
     outcome: string;
   };
-}): ReturnType<typeof projectRenderSchema.parse> {
-  return projectRenderSchema.parse({
+}): ReturnType<typeof caseStudyRenderSchema.parse> {
+  return caseStudyRenderSchema.parse({
     id: "river-atlas",
-    entityType: "project",
+    entityType: "case-study",
     content: "",
     created: "2026-01-01T00:00:00.000Z",
     updated: "2026-01-01T00:00:00.000Z",
@@ -45,12 +45,12 @@ function project(input: {
 describe("ProjectDetailTemplate", () => {
   it("shows a project written in the writer's own words as written", () => {
     const html = renderToStaticMarkup(
-      <ProjectDetailTemplate
-        project={project({
+      <CaseStudyDetailTemplate
+        caseStudy={caseStudy({
           body: "We mapped the river by canoe.\n\n## What we learned\n\nSlow is fast.",
         })}
-        prevProject={null}
-        nextProject={null}
+        prevCaseStudy={null}
+        nextCaseStudy={null}
       />,
     );
     expect(html).toContain("We mapped the river by canoe.");
@@ -60,8 +60,8 @@ describe("ProjectDetailTemplate", () => {
 
   it("shows a case study's sections and not its raw body", () => {
     const html = renderToStaticMarkup(
-      <ProjectDetailTemplate
-        project={project({
+      <CaseStudyDetailTemplate
+        caseStudy={caseStudy({
           body: "## Context\n\nRaw context",
           structuredContent: {
             context: "The town wanted a map.",
@@ -70,8 +70,8 @@ describe("ProjectDetailTemplate", () => {
             outcome: "A map.",
           },
         })}
-        prevProject={null}
-        nextProject={null}
+        prevCaseStudy={null}
+        nextCaseStudy={null}
       />,
     );
     expect(html).toContain("The town wanted a map.");

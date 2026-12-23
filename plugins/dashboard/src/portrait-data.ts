@@ -30,7 +30,7 @@ export async function publishedWorks(
   },
 ): Promise<PublishedWork[]> {
   const works = await Promise.all(
-    ["post", "deck", "project"].map(async (entityType) => {
+    ["post", "deck", "case-study"].map(async (entityType) => {
       const display = runtime.entityDisplay?.[entityType];
       if (
         !runtime.siteUrl ||

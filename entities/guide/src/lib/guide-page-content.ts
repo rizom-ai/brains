@@ -41,7 +41,7 @@ const entityTypeNotes: Record<string, string> = {
   deck: "slides",
   doc: "reference",
   "anchor-profile": "your profile",
-  project: "portfolio",
+  "case-study": "portfolio",
   "action-item": "on the board",
   image: "as uploaded",
 };

@@ -12,7 +12,8 @@ import { brainOfSource } from "./source-brain";
 export const REFERENCE_COLLECTIONS: Readonly<Record<string, string>> = {
   post: "ai.rizom.brain.post",
   deck: "ai.rizom.brain.deck",
-  project: "ai.rizom.brain.project",
+  // A public record's collection is permanent; its internal type is not its NSID.
+  "case-study": "ai.rizom.brain.project",
   series: "ai.rizom.brain.series",
   link: "ai.rizom.brain.link",
   note: "ai.rizom.brain.note",

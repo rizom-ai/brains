@@ -112,7 +112,7 @@ const link: ClassRow = {
 // 2026-10-31; a project stored before kept it in content alone.
 const project: ClassRow = {
   open: openPortfolio,
-  entityType: "project",
+  entityType: "case-study",
   id: "city-pulse",
   content:
     "---\ntitle: City Pulse\nslug: city-pulse\nstatus: published\npublishedAt: '2025-01-01T00:00:00.000Z'\ndescription: Sensing a city.\nyear: 2024\n---\n## Context\n\nHarbourside context\n\n## Problem\n\nP\n\n## Solution\n\nS\n\n## Outcome\n\nO\n",
