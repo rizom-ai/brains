@@ -215,7 +215,13 @@ export function deriveNavigationModel(
   const libraryWorkspaces = inSection("library");
   const publishWorkspaces = inSection("publish");
   const brain = inSection("brain");
-  const system = types.filter((info) => info.classification === "system");
+  // Chat has a dedicated project browser. Do not offer a second, generic
+  // creation form under Operations that asks people to choose a storage ID.
+  const system = types.filter(
+    (info) =>
+      info.classification === "system" &&
+      !(chatWorkspace && info.entityType === "project"),
+  );
   const mediaPages = STUDIO_MEDIA_PAGES.filter(
     (page) => input.media?.counts[page.key] !== undefined,
   );

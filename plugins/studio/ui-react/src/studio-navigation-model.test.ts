@@ -117,6 +117,21 @@ describe("deriveNavigationModel", () => {
     expect(alone.brainTypeGroups[0]?.workspaces?.[0]?.label).toBe("Appearance");
   });
 
+  it("places Projects in Chat rather than duplicating them under Operations", () => {
+    const types = [type("project", "system")];
+    const model = deriveNavigationModel({
+      types,
+      workspaces: [workspace("web-chat:chat", "chat")],
+      active: null,
+    });
+    expect(model.chatWorkspace?.id).toBe("web-chat:chat");
+    expect(model.brainTypeGroups.flatMap((group) => group.types)).toEqual([]);
+    expect(
+      deriveNavigationModel({ types, active: null }).brainTypeGroups.flatMap(
+        (group) => group.types,
+      ),
+    ).toEqual(types);
+  });
   it("classifies custom systems from metadata, not known names or presentation groups", () => {
     const model = deriveNavigationModel({
       types: [type("prompt"), type("custom-machine", "system"), type("topic")],
