@@ -346,7 +346,7 @@
         {
           "id": "confirm",
           "name": "confirm",
-          "description": "After chat returns needsConfirmation, show the user its summary and preview. Pass args.approvalId and args.conversationId with confirmed set to the user's decision.",
+          "description": "For needsConfirmation, show the user the summary and preview of each request, including additionalConfirmations. Call once per decision with that request's args.approvalId, args.conversationId and the user's confirmed boolean.",
           "tags": [],
           "examples": []
         },
