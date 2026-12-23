@@ -1,7 +1,12 @@
 import { lstat, readFile, readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { runProcess } from "@brains/utils/run-process";
-import { RecoveryError, trees } from "./backup-manifest";
+import {
+  RecoveryError,
+  optionalFiles,
+  requiredFiles,
+  trees,
+} from "./backup-manifest";
 import { deployedTrees } from "./deployed-layout";
 
 /** How a live backup freezes one instant of a running instance. */
@@ -25,7 +30,7 @@ export async function snapshotSubvolume(
   const mounts = mountsBelow(
     await readFile("/proc/self/mountinfo", "utf8").catch(() => ""),
     source,
-  ).filter(isBackedUp);
+  );
   if (mounts.length > 0) throw separate(mounts);
   const result = await runProcess([
     "btrfs",
@@ -39,8 +44,11 @@ export async function snapshotSubvolume(
   if (nested.length > 0) throw separate(nested);
 }
 
+// A bind mount can cover one file. The snapshot would contain the file
+// underneath the mount, which need not match the running instance.
 const backedUp: readonly string[] = [
-  "brain.yaml",
+  ...requiredFiles.filter((path) => !path.includes("/")),
+  ...optionalFiles,
   "data",
   ...trees,
   deployedTrees.state,
@@ -55,8 +63,10 @@ function separate(paths: string[]): RecoveryError {
   );
 }
 
-/** Paths below `root` that another filesystem or a bind mount covers. */
+/** Backup inputs below `root` that another filesystem or a bind mount covers. */
 export function mountsBelow(mountinfo: string, root: string): string[] {
+  if (!mountinfo.trim())
+    throw new RecoveryError(`Cannot read the mount table. ${needsSubvolume}`);
   return mountinfo
     .split("\n")
     .flatMap((line) => line.split(" ")[4] ?? [])
@@ -66,7 +76,8 @@ export function mountsBelow(mountinfo: string, root: string): string[] {
       ),
     )
     .filter((path) => path.startsWith(root + sep))
-    .map((path) => relative(root, path));
+    .map((path) => relative(root, path))
+    .filter(isBackedUp);
 }
 
 /** The inode btrfs gives the empty directory it leaves for a nested subvolume. */

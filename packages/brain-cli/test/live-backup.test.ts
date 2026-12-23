@@ -357,6 +357,31 @@ test.skipIf(!btrfs)(
   30000,
 );
 
+test("checks individual instance files as well as directories for separate mounts", () => {
+  const mounted = [
+    "brain.yaml",
+    "package.json",
+    "bun.lock",
+    ".gitignore",
+    ".env.schema",
+    "tsconfig.json",
+    "data/auth",
+    "brain-state/brain.db",
+    "brain-runtime/auth",
+    "brain-data/note.md",
+    "src/theme.css",
+    "seed-content",
+  ];
+  const info = [...mounted, "node_modules", "scratch/log.txt"]
+    .map((path) => `36 35 98:0 / /srv/brain/${path} rw - btrfs /dev/sdb rw`)
+    .join("\n");
+  expect(mountsBelow(info, "/srv/brain")).toEqual(mounted);
+});
+
+test("cannot verify a live snapshot without its mount table", () => {
+  expect(() => mountsBelow("", "/srv/brain")).toThrow("mount table");
+});
+
 test("finds mounts below the instance, with escaped paths", () => {
   const line = (path: string): string =>
     `36 35 98:0 / ${path} rw,noatime shared:1 - btrfs /dev/sdb rw`;
