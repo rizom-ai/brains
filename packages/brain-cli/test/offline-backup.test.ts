@@ -36,6 +36,7 @@ import { createClient } from "@libsql/client";
 import pkg from "../package.json" with { type: "json" };
 import { readManifest, recoveryKeys } from "../src/lib/backup-archive";
 import { runRecovery } from "../src/commands/backup";
+import { snapshotSubvolume } from "../src/lib/live-snapshot";
 import { parseArgs } from "../src/parse-args";
 import { runCommand } from "../src/run-command";
 import { PNG, leaseFrom } from "./helpers/binary-asset-fixture";
@@ -51,7 +52,11 @@ const env = {
   BRAIN_BACKUP_KEY: Buffer.alloc(32, 2).toString("base64url"),
   BRAIN_ENCRYPTION_KEY: "x".repeat(32),
 };
-const deps = { env, findHolders: async (): Promise<number[]> => [] };
+const deps = {
+  env,
+  snapshotTree: snapshotSubvolume,
+  findHolders: async (): Promise<number[]> => [],
+};
 let root: string;
 let source: string;
 let store: string;
