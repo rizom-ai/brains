@@ -35,8 +35,10 @@ export function readGroupingDefinitions(
 export function registerGroupingDefinitions(
   context: StudioContext,
   groupings: ServiceGroupings,
+  projectKey: string | null = null,
 ): GroupingDefinitionSource {
   const source = new GroupingDefinitionSource({
+    projectKey,
     getContributorTypes: (): string[] =>
       context.entityService
         .getEntityTypes()

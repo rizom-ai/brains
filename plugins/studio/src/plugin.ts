@@ -42,6 +42,7 @@ import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
 import { createStudioChatHandoffState } from "./chat-handoff-contract";
 import { registerGroupingDefinitions } from "./grouping-definitions";
+import { configuredProjectGrouping } from "./project-binding";
 import type { GroupingDefinitionSource } from "./grouping-definition-source";
 import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contract";
 import { groupingDefinitionsEntity } from "./entity/grouping-definitions-entity";
@@ -246,14 +247,19 @@ const studioService = defineServicePlugin({
     // Once every plugin has registered, as the class's
     // onRegistrationComplete ran: the definitions document is the only
     // source of groupings.
-    runtime.registered(() => {
+    runtime.registered(async () => {
       if (runtime.groupings().getGroupings().length > 0)
         throw new Error(
           "Studio groupings must be defined in the Groupings document, not registered by another owner.",
         );
+      // Use plugin presence, not the web process's HTTP routes: workers
+      // must project exactly the same fields as Studio.
       definitionSource = registerGroupingDefinitions(
         context,
         runtime.groupings(),
+        runtime.hasPlugin("web-chat")
+          ? await configuredProjectGrouping(context)
+          : null,
       );
     });
 

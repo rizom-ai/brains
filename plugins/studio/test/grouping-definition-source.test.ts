@@ -82,6 +82,62 @@ describe("grouping definitions contract", () => {
 });
 
 describe("definition source snapshots", () => {
+  test("a project default follows authored overrides and never opens a broken closed grouping", async () => {
+    let content = document({ areas });
+    const source = new GroupingDefinitionSource({
+      projectKey: "initiatives",
+      getContributorTypes: (): string[] => ["note", "post"],
+      read: async (): Promise<DefinitionRow> => ({
+        content,
+        contentHash: content,
+      }),
+      validate: (): void => {},
+      replace: (): void => {},
+    });
+    await source.ensureCurrent();
+    expect(source.getEffectiveSnapshot().groupings).toEqual({
+      areas,
+      initiatives: { label: "Projects", multiple: true },
+    });
+    const override = { ...areas, label: "Clients", values: ["Fleet"] };
+    content = document({ areas, initiatives: override });
+    await source.ensureCurrent({ afterWrite: true });
+    expect(source.getEffectiveSnapshot().groupings).toEqual({
+      areas,
+      initiatives: override,
+    });
+    content = document({ areas, initiatives: { ...override, values: [] } });
+    await source.ensureCurrent();
+    expect(source.getEffectiveSnapshot().groupings).toEqual({ areas });
+    expect(source.getSnapshot().issues.length).toBeGreaterThan(0);
+    content = document({ areas });
+    await source.ensureCurrent();
+    expect(source.getEffectiveSnapshot().groupings["initiatives"]).toEqual({
+      label: "Projects",
+      multiple: true,
+    });
+  });
+  test("an incompatible project key cannot break unrelated groupings", async () => {
+    const source = new GroupingDefinitionSource({
+      projectKey: "title",
+      getContributorTypes: (): string[] => ["note"],
+      read: async (): Promise<DefinitionRow> => ({
+        content: document({ areas }),
+        contentHash: "one",
+      }),
+      validate: (groups): void => {
+        if (groups.some((g) => g.key === "title"))
+          throw new Error("Reserved field");
+      },
+      replace: (groups): void => {
+        expect(groups.map((g) => g.key)).toEqual(["areas"]);
+      },
+    });
+    await source.ensureCurrent();
+    expect(source.getSnapshot().issues).toEqual([
+      { path: ["groupings", "title"], message: "Reserved field" },
+    ]);
+  });
   test("reuses a content revision, publishes removals and cannot be changed through a returned snapshot", async () => {
     let content: string | undefined = document({ areas });
     let reads = 0;

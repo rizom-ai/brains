@@ -94,6 +94,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       role: "admin" | "trusted" | "public",
       userId: string,
     ) => void,
+    chat = false,
   ): Promise<
     (
       method: string,
@@ -103,6 +104,10 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     ) => Promise<Response>
   > {
     const shell = createMockShell({ entityService: service });
+    if (chat)
+      spyOn(shell, "getPluginPackageName").mockImplementation((id) =>
+        id === "web-chat" ? "@brains/web-chat" : undefined,
+      );
     const registry = registries.get(service);
     if (!registry) throw new Error("Missing registry");
     spyOn(shell, "getEntityRegistry").mockReturnValue(registry);
@@ -202,16 +207,37 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       );
     };
   }
-  test("only an admin can initialize Projects once, without replacing existing Groupings", async () => {
+  test("Chat offers Projects immediately without writing admin settings or creating a brief", async () => {
     const directory = await createTestDirectory();
     cleanups.push(directory.cleanup);
-    const request = await editor(await open(directory.dir, false));
+    const service = await open(directory.dir, false);
+    const request = await editor(service, false, undefined, true);
     const settings = async (): Promise<unknown> =>
-      (await request("GET", "types", undefined, "admin")).json();
-    expect(await settings()).toMatchObject({ projectSetup: "projects" });
-    expect(await (await request("GET", "types")).json()).not.toHaveProperty(
-      "projectSetup",
-    );
+      (await request("GET", "types")).json();
+    expect(await settings()).toMatchObject({ projectGrouping: "projects" });
+    expect(
+      await service.getEntityRaw({
+        entityType: "grouping-definitions",
+        id: "grouping-definitions",
+        visibilityScope: "shared",
+      }),
+    ).toBeNull();
+    expect(await service.countEntities({ entityType: "project" })).toBe(0);
+    expect(
+      (
+        await request("POST", "entities", {
+          entityType: "project",
+          frontmatter: {
+            title: "Launch",
+            goal: "Open the harbour",
+            grouping: "projects",
+            value: "Harbour",
+            phase: "planned",
+            visibility: "shared",
+          },
+        })
+      ).status,
+    ).toBe(201);
     const setup = {
       entityType: "grouping-definitions",
       idPath: ["grouping-definitions"],
@@ -224,7 +250,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     expect((await request("POST", "entities", setup, "admin")).status).toBe(
       201,
     );
-    expect(await settings()).not.toHaveProperty("projectSetup");
+    expect(await settings()).toMatchObject({ projectGrouping: "projects" });
     expect(
       (
         await request(

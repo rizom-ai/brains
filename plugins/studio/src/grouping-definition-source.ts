@@ -31,6 +31,7 @@ export interface MemberGroup {
 }
 
 interface DefinitionSourceDependencies {
+  projectKey?: string | null;
   getContributorTypes(): readonly string[];
   /** Groups collection types bring with them; none when omitted. */
   getMemberGroups?(): readonly MemberGroup[];
@@ -125,9 +126,37 @@ export class GroupingDefinitionSource {
       row?.updated === this.previous?.updated
     )
       return;
-    const snapshot = row
+    const snapshot: GroupingDefinitionsSnapshot = row
       ? this.parseStored(row.content)
       : { groupings: {}, issues: [], excludedTypes: [] };
+    // A runtime default, not a write to the admin document. An authored
+    // definition (even one awaiting repair) always wins. Validate against
+    // real contributor fields before installing a custom Board key.
+    const key = this.dependencies.projectKey;
+    if (
+      key &&
+      !Object.hasOwn(snapshot.groupings, key) &&
+      !snapshot.issues.some(
+        (issue) => issue.path.length < 2 || issue.path[1] === key,
+      ) &&
+      !this.memberGroups().some((group) => group.entityType === key)
+    ) {
+      const candidate = {
+        ...snapshot.groupings,
+        [key]: { label: "Projects", multiple: true },
+      };
+      try {
+        this.dependencies.validate(
+          declarations(candidate, contributorTypes, this.memberGroups()),
+        );
+        snapshot.groupings = candidate;
+      } catch (error) {
+        snapshot.issues.push({
+          path: ["groupings", key],
+          message: getErrorMessage(error),
+        });
+      }
+    }
     // An observer may have missed intermediate removals. Recheck retained
     // fields too; only the saving process can use its immediate before/after
     // view to limit a normal edit to added pairs. These are existing document
