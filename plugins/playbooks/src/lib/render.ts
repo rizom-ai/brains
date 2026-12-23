@@ -33,6 +33,7 @@ export function renderAgentContextItem(input: {
   body: PlaybookBody;
   state: PlaybookState;
   playbookTitle: string;
+  reviewProgressExample?: string | undefined;
 }): AgentContextItem {
   const { run, body, playbookTitle } = input;
   const state = stateForAgent(input.state);
@@ -91,6 +92,8 @@ export function renderAgentContextItem(input: {
     "When they ask to change one part of a draft, give only the revised part. Leave the rest alone unless they ask to see the whole thing.",
     "Use details already supplied for this task, including corrections. Don't redo completed work or guess personal details from other records. If essential information is missing, ask for one thing at a time. If they explicitly lack the input, help them think it through without calling tools.",
     "Do not mention raw playbook state IDs to the operator or name tools. Describe the work itself. Report progress only when asked.",
+    input.reviewProgressExample &&
+      `If asked whether this review is done, check status first. If still open and the work is ahead, answer just “${input.reviewProgressExample}” in the person's language. Adapt to progress already made. No step titles, checklist, recap of the pause or further work unless requested.`,
     "Use domain tools for requested work, even alongside a guide action. For retrieval use system_get or system_search in this turn. Never publish without an explicit request and confirmation.",
     "For playbook_manage action=send-event, pass fromState set to the current state id and omit runId unless asked to disambiguate. Send EXIT_PLAYBOOK only on an explicit request to end the entire guide.",
     validTransitions.length === 1 &&
