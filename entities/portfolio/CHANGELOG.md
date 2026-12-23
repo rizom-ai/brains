@@ -1,5 +1,19 @@
 # @brains/portfolio
 
+## 0.2.0-alpha.1171
+
+### Patch Changes
+
+- [#1853](https://github.com/rizom-ai/brains/pull/1853) [`e2b12cb`](https://github.com/rizom-ai/brains/commit/e2b12cbb0d32d9537d9c5dd9c2dff821fc22f29f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Rename the portfolio entity to `case-study` and move existing portfolio rows and search indexes without rewriting their bodies. Before upgrading a content checkout, move `project/` to `case-study/` and update typed references. Sites can set the `case-study` display to `label: Project` and `pluralName: projects` to keep existing public paths. This does not rename the Board's `projects` grouping or the published AT Protocol collection.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1171
+  - @brains/media-page-composer@0.2.0-alpha.1171
+  - @rizom/brain-ui@0.2.0-alpha.1171
+  - @brains/atproto-contracts@0.2.0-alpha.1171
+  - @brains/content-formatters@0.2.0-alpha.1171
+  - @brains/contracts@0.2.0-alpha.1171
+  - @brains/utils@0.2.0-alpha.1171
+
 ## 0.2.0-alpha.1170
 
 ### Patch Changes
