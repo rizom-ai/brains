@@ -22,6 +22,7 @@ import { createToolExecuteWrapper, type ToolEventEmitter } from "./tool-events";
 import { definedFields } from "@brains/utils/strip-undefined";
 import { dropModelNulls, toStrictModelSchema } from "./strict-model-schema";
 import { publishedSourceUrl, type EntityLinks } from "./entity-citation";
+import { guestEntityTarget, guestPeerTarget } from "./guest-citations";
 import type { IAIService } from "./types";
 
 const GUEST_RETRIEVAL_UNAVAILABLE = {
@@ -61,6 +62,8 @@ export interface ToolContextInfo {
   userPermissionLevel?: UserPermissionLevel;
   /** The asker's own level in a shared place: see ToolContext. */
   actorPermissionLevel?: UserPermissionLevel | undefined;
+  /** The group a shared place belongs to: see ToolContext. */
+  readerGroupId?: string | undefined;
   isAnchor?: boolean | undefined;
   enableCreateUpload?: boolean | undefined;
   enableCreateTransform?: boolean | undefined;
@@ -338,24 +341,49 @@ function compactSearchHit(
 function modelReadOutput(
   name: string,
   output: unknown,
-  compact: boolean,
+  guest: boolean,
   links?: EntityLinks,
 ): unknown {
-  if (name !== "system_search" && name !== "system_get") return output;
   if (!isPlainRecord(output) || output["success"] !== true) return output;
   const data = output["data"];
   if (!isPlainRecord(data)) return output;
-  const withUrl = (hit: unknown): unknown => {
+  const withCitation = (hit: unknown): unknown => {
     if (!isPlainRecord(hit)) return hit;
+    if (guest) {
+      const ref =
+        name === "network_ask"
+          ? guestPeerTarget(hit)
+          : guestEntityTarget(hit["entity"], links);
+      // Only the runtime supplies citation fields, never forwarded tool data.
+      const {
+        url: _url,
+        sourceUrl: _page,
+        citationId: _id,
+        citationTitle: _title,
+        ...rest
+      } = hit;
+      return ref
+        ? {
+            ...rest,
+            citationId: ref.citationId,
+            citationTitle: ref.citationTitle,
+          }
+        : rest;
+    }
     const sourceUrl = links && publishedSourceUrl(hit["entity"], links);
-    const visible =
-      compact && name === "system_search" ? compactSearchHit(hit) : hit;
+    const visible = name === "system_search" ? compactSearchHit(hit) : hit;
     return sourceUrl ? { ...visible, sourceUrl } : visible;
   };
-  if (name === "system_get") return { ...output, data: withUrl(data) };
+  if (guest && name === "network_ask" && Array.isArray(data["sources"]))
+    return {
+      ...output,
+      data: { ...data, sources: data["sources"].map(withCitation) },
+    };
+  if (name === "system_get") return { ...output, data: withCitation(data) };
+  if (name !== "system_search") return output;
   const results = data["results"];
   return Array.isArray(results)
-    ? { ...output, data: { ...data, results: results.map(withUrl) } }
+    ? { ...output, data: { ...data, results: results.map(withCitation) } }
     : output;
 }
 
@@ -479,6 +507,9 @@ export function convertToSDKTools(
           ...(contextInfo.actorPermissionLevel && {
             actorPermissionLevel: contextInfo.actorPermissionLevel,
           }),
+          ...(contextInfo.readerGroupId && {
+            readerGroupId: contextInfo.readerGroupId,
+          }),
           ...(contextInfo.isAnchor !== undefined && {
             isAnchor: contextInfo.isAnchor,
           }),
@@ -542,7 +573,7 @@ export function convertToSDKTools(
       toModelOutput: ({ output }) =>
         toModelToolOutput(
           guest || options.localReads
-            ? modelReadOutput(t.name, output, !guest, options.entityLinks)
+            ? modelReadOutput(t.name, output, guest, options.entityLinks)
             : output,
         ),
     });

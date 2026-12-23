@@ -15,6 +15,7 @@ import type {
 } from "@brains/plugins";
 import {
   createAttachmentsNamespace,
+  readGrantedRecords,
   type RuntimeAppInfo,
 } from "@brains/plugins";
 import type { ShellServices } from "./types/shell-types";
@@ -66,6 +67,18 @@ export function registerShellSystemCapabilities(
       runtimeUploads: services.runtimeUploadRegistry,
       attachments: createAttachmentsNamespace(services.attachmentRegistry),
       logger: systemLogger,
+      groupRecords: async (groupId) => {
+        const auth = services.authRegistry.get();
+        return auth
+          ? readGrantedRecords(
+              {
+                entityService: services.entityService,
+                adapters: services.entityRegistry,
+              },
+              () => auth.entityReadGrants.forGroup(groupId),
+            )
+          : [];
+      },
       query,
       getIdentity: () => services.identityService.getCharacter(),
       getProfile: () => services.profileService.getProfile(),

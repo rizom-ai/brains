@@ -48,6 +48,9 @@ export interface ToolContext {
    *  leave to act goes by it, through actingPermissionLevel: never read or show
    *  content with it. */
   actorPermissionLevel?: UserPermissionLevel;
+  /** The people group everyone who reads the answer is in. The brain's own
+   *  read tools then also show what is shared with that group. */
+  readerGroupId?: string;
   /** Whether the authenticated caller is the brain's configured Anchor. */
   isAnchor?: boolean;
 }

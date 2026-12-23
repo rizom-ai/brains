@@ -338,6 +338,7 @@ export function createBrainAgentFactory(
             displayName: callOptions.displayName,
             userPermissionLevel: callOptions.userPermissionLevel,
             actorPermissionLevel: callOptions.sharedPlace?.actorPermissionLevel,
+            readerGroupId: callOptions.sharedPlace?.groupId,
             isAnchor: callOptions.isAnchor,
             enableCreateUpload: callOptions.enableCreateUpload,
             enableCreateTransform: callOptions.enableCreateTransform,

@@ -167,6 +167,30 @@ export const roomsListContract: BusContract<
   delivery: "request",
 });
 
+export interface RoomGroupRequest {
+  roomId: string;
+  /** Everyone in the room or invited to it, but the brain. */
+  present: string[];
+}
+type RoomGroupAnswer = z.ZodObject<
+  { groupId: z.ZodOptional<z.ZodString> },
+  z.core.$strict
+>;
+/** The people group a room belongs to, only while everyone in it is in it. */
+export const roomGroupContract: BusContract<
+  z.ZodType<RoomGroupRequest, RoomGroupRequest>,
+  RoomGroupAnswer,
+  "request"
+> = defineBusContract({
+  channel: "rooms:group",
+  request: z.object({
+    roomId: z.string().min(1),
+    present: z.array(z.string().min(1)),
+  }),
+  response: z.strictObject({ groupId: z.string().min(1).optional() }),
+  delivery: "request",
+});
+
 export const ROOM_NAME_MAX_LENGTH = 100;
 
 const personId = z.string().min(1).max(300);

@@ -50,6 +50,8 @@ What is not covered: a copy of a store taken after the last mark and put back wi
 
 - **Who is in it.** The group's members with an active Trusted or Admin account. Someone with a Public account stays out, though the group's shared records reach them.
 - **How fast.** At once when an admin changes the group or somebody's access (`auth:people-changed`), and every minute, as with the team's room. Its name follows the group's.
+- **What the brain knows there.** It also finds and reads what is shared with the group, as the members see it in Studio, while everyone in the room or invited to it is in the group (`rooms:group`). With only one other person there it is a private chat, which reads what that person's level allows.
+- **What it keeps to itself.** What was said and answered there is replayed only in that room while it is the group's. Decisions and action items are not picked up from it yet, since a pickup's records are the team's.
 - **Letting it go.** When an admin lets the room go, or deletes the group, the people in it stay and may bring others in. Giving the group a room again takes the same one back.
 
 ## More rooms and direct messages

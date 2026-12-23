@@ -22,6 +22,7 @@ export function createMockAuthBackend(
     resolveIdentityAccess: unstubbed("resolveIdentityAccess"),
     entityReadGrants: {
       forPerson: unstubbed("forPerson"),
+      forGroup: unstubbed("forGroup"),
       readers: unstubbed("readers"),
       audience: unstubbed("audience"),
       apply: unstubbed("apply"),

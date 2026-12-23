@@ -46,6 +46,16 @@ export function actorOf(
   return parsed.success ? parsed.data.actor : undefined;
 }
 
+/**
+ * Whether a message was said to one people group. What a pickup makes is the
+ * team's, so it never reads these, also after the room stops being theirs.
+ */
+export function saidToGroup(message: Message): boolean {
+  const parsed = conversationMessageMetadataSchema.safeParse(message.metadata);
+  // Metadata that cannot be read says nothing about who may know.
+  return !parsed.success || parsed.data.groupId !== undefined;
+}
+
 export function speakerKey(message: Message): string {
   const actor = actorOf(message);
   if (!actor) return `role:${message.role}`;

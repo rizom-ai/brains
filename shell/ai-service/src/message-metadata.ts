@@ -29,6 +29,8 @@ export interface AgentMessageMetadata extends ConversationMessageMetadata {
   userPermissionLevel?: UserPermissionLevel;
   /** The asker's own level, on a turn asked in a shared place. */
   actorPermissionLevel?: UserPermissionLevel;
+  /** The people group that read along, and may be the only one to. */
+  groupId?: string;
   attachments?: Record<string, unknown>[];
   cards?: StructuredChatCard[];
   entityMemoryRefs?: EntityMemoryRef[];
@@ -90,7 +92,10 @@ export async function buildMessageMetadata(params: {
     ...(source ? { source } : {}),
     ...(userPermissionLevel ? { userPermissionLevel } : {}),
     ...(sharedPlace
-      ? { actorPermissionLevel: sharedPlace.actorPermissionLevel }
+      ? {
+          actorPermissionLevel: sharedPlace.actorPermissionLevel,
+          ...(sharedPlace.groupId && { groupId: sharedPlace.groupId }),
+        }
       : {}),
     ...(attachments.length > 0
       ? {

@@ -67,9 +67,12 @@ export async function resolveConversationMessageContent(
     )
       return false;
     if (level === "admin") return true;
-    const storedLevel = parseConversationMessageMetadata(candidate.metadata)?.[
-      "userPermissionLevel"
-    ];
+    const stored = parseConversationMessageMetadata(candidate.metadata);
+    const groupId = stored?.["groupId"];
+    // Nor one from when it was a group's.
+    if (groupId !== undefined && groupId !== toolContext.readerGroupId)
+      return false;
+    const storedLevel = stored?.["userPermissionLevel"];
     return (
       (storedLevel === "public" ||
         storedLevel === "trusted" ||

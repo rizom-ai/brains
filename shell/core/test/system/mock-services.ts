@@ -686,6 +686,7 @@ export function createMockSystemServices(
     }),
     searchBudget: DEFAULT_SEARCH_BUDGET,
     analytics: createAnalyticsRegistry(entityRegistry),
+    groupRecords: async () => [],
     studioWorkspaces: new StudioWorkspaceRegistry(),
     permissionService: new PermissionService({}),
     pageUrlOf: () => undefined,
