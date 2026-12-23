@@ -60,6 +60,7 @@ export interface StudioNavigation {
   mediaCounts: StudioMediaCounts;
   groupings: StudioGrouping[];
   projectGrouping?: string;
+  projectSetup?: string;
   types: EntityTypeInfo[];
   workspaces: StudioWorkspaceInfo[];
 }

@@ -148,7 +148,7 @@ Build details, routes and automation follow under **Technical**.
 
 **Projects** sits above the conversation list. On a phone, open Conversations first. A project is a saved brief, not a Series, Topic, access group or published case study.
 
-- Choose **New project** and give the work a name, goal and grouping value. Use the exact value already on your cards or documents, or start with an empty project. An administrator must first define the Board’s configured grouping in **Groupings** (`projects` by default, also used without Board).
+- Choose **New project** and give the work a name, goal and grouping value. Use the exact value already on your cards or documents, or start with an empty project. If there are no Groupings yet, an administrator can select **Create Projects grouping**. If Groupings already exist, add the Board’s configured key in **Groupings** (`projects` by default, also used without Board).
 - **Open brief** lets you edit the goal, instructions, title and phase. The grouping and value stay fixed. Completing or archiving the brief leaves its resources alone. Membership never grants access. Task progress and decisions reflect the visible resources on the current page.
 - **New project chat** uses the saved brief, checked again on each turn. Add optional instructions and up to 12 resource links to a reviewable draft. No automatic send or approval. Pin chats, review bookmarks and see pending approvals or tracked jobs.
 - **Link an existing chat** adds a personal shortcut across devices. It does not share the conversation or change its assistant context. Unlinking removes only the shortcut. Earlier conversations started from a collection still open with their original context.

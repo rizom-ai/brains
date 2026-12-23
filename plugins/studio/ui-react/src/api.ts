@@ -210,6 +210,7 @@ export class StudioApi {
       workspaces?: StudioWorkspaceInfo[];
       groupings?: StudioGrouping[];
       projectGrouping?: string;
+      projectSetup?: string;
       mediaCounts: StudioMediaCounts;
     }>(this.path("types"));
     return {
@@ -218,6 +219,7 @@ export class StudioApi {
       workspaces: response.workspaces ?? [],
       // An older server has no groupings; that is no reason to fail navigation.
       groupings: response.groupings ?? [],
+      ...(response.projectSetup && { projectSetup: response.projectSetup }),
       ...(response.projectGrouping && {
         projectGrouping: response.projectGrouping,
       }),

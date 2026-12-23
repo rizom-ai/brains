@@ -76,6 +76,36 @@ export default function ChatProjects(props: Props): ReactElement {
     retry: false,
   });
   const key = navigation.data?.projectGrouping;
+  const setupKey = navigation.data?.projectSetup;
+  const [settingUp, setBusy] = useState(false);
+  const [setupError, failSetup] = useState(false);
+  const setup = async (): Promise<void> => {
+    if (
+      !setupKey ||
+      settingUp ||
+      !principal ||
+      studioPrincipalId() !== principal
+    )
+      return;
+    setBusy(true);
+    failSetup(false);
+    try {
+      await api.createEntity({
+        entityType: "grouping-definitions",
+        idPath: ["grouping-definitions"],
+        frontmatter: {
+          visibility: "shared",
+          groupings: { [setupKey]: { label: "Projects", multiple: true } },
+        },
+      });
+    } catch {
+      // A concurrent setup may already have won. Re-read settings rather than replacing them.
+      failSetup(true);
+    } finally {
+      setBusy(false);
+      void navigation.refetch();
+    }
+  };
   const group = navigation.data?.groupings.find((g) => g.key === key);
   const type = navigation.data?.types.find((t) => t.entityType === "project");
   const definitions = navigation.data?.types.find(
@@ -159,6 +189,25 @@ export default function ChatProjects(props: Props): ReactElement {
                         <Button onClick={() => create(true)}>
                           New project
                         </Button>
+                      )}
+                    </div>
+                  ) : setupKey ? (
+                    <div className={css("", styles.stack)}>
+                      <strong>Set up Projects</strong>
+                      <p>
+                        Add a shared grouping named Projects with the key{" "}
+                        <code>{setupKey}</code>. Cards and documents can belong
+                        to multiple projects. This won’t change who can read
+                        them.
+                      </p>
+                      <Button disabled={settingUp} onClick={() => void setup()}>
+                        {settingUp ? "Setting up…" : "Create Projects grouping"}
+                      </Button>
+                      {setupError && (
+                        <p role="alert">
+                          Could not confirm setup. Check Groupings before trying
+                          again.
+                        </p>
                       )}
                     </div>
                   ) : (
