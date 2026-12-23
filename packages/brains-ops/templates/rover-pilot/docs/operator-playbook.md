@@ -499,35 +499,6 @@ Notes:
 - `secrets:encrypt` takes `resendApiKey` only from the user's secrets file or the existing encrypted payload, never from `RESEND_API_KEY` in the operator environment: that key belongs to the operator's own Resend account.
 - The segment ID and sender are public config and belong in `users/<handle>.yaml`; the sender's domain must be verified in the same Resend account.
 
-## LinkedIn page posting checklist
-
-Use this when a user's brain posts to its organization's LinkedIn page.
-
-1. Create a LinkedIn app for that page, have a page admin verify it, and request the Community Management API.
-2. On the app's Auth tab, add `https://<brain-domain>/linkedin/publishing/oauth/callback` as a redirect URL.
-3. Put the app's client secret in `users/<handle>.secrets.yaml`, then run `bunx brains-ops secrets:encrypt . <handle>`:
-
-   ```yaml
-   linkedinPublishingClientSecret: <client-secret>
-   ```
-
-4. Add `linkedin-publishing` to the user's capabilities and configure it in `users/<handle>.yaml`:
-
-   ```yaml
-   plugins:
-     linkedin-publishing:
-       organizationId: "<page-number>"
-       oauth:
-         clientId: <client-id>
-         clientSecret: ${LINKEDIN_PUBLISHING_CLIENT_SECRET}
-         redirectUri: https://<brain-domain>/linkedin/publishing/oauth/callback
-     social-media:
-       platforms:
-         linkedin: {}
-   ```
-
-5. Deploy. The Anchor, signed in to LinkedIn as an admin of the page, then clicks **Connect LinkedIn** in Studio under Publish → LinkedIn, and again when the connection expires after 60 days.
-
 ## Each brain's encryption key
 
 Every brain has its own `brainEncryptionKey` in `users/<handle>.secrets.yaml.age`. It encrypts every secret the brain stores, such as its account settings and the Matrix keys it holds, and reaches the brain as `BRAIN_ENCRYPTION_KEY`. The Reconcile workflow runs `brains-ops secrets:ensure-keys`, which generates the key for any brain without one and commits the file.

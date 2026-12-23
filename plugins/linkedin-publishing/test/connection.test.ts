@@ -34,11 +34,9 @@ afterEach(async () => {
   for (const harness of harnesses.splice(0)) await harness.reset();
 });
 
-const oauth = {
-  clientId: "client-1",
-  clientSecret: "secret-1",
-  redirectUri: "https://brain.example/linkedin/publishing/oauth/callback",
-};
+/** The LinkedIn app an Admin enters in Studio, posting as the Anchor or a page. */
+const app = { clientId: "client-1", clientSecret: "secret-1" };
+const page = { ...app, organizationId: "12345" };
 
 type Session = Awaited<ReturnType<AuthBackend["resolveSession"]>>;
 
@@ -109,10 +107,14 @@ const granting =
   async () =>
     Response.json({ access_token: "member-token", expires_in: 3600, scope });
 
+const CONNECTION = "/api/connections/linkedin-publishing";
+
 interface Fixture {
   plugins: Plugin[];
   workspace: StudioWorkspaceRegistration | undefined;
   clock: { now: number };
+  /** Studio's Connections form for the LinkedIn app. */
+  changeApp(action: string, input?: unknown): Promise<Response>;
   get(path: string): Promise<Response>;
   token(): Promise<LinkedInPublishingToken | "unavailable">;
   view(): Promise<string>;
@@ -122,11 +124,13 @@ interface Fixture {
 }
 
 async function fixture(
-  config: Record<string, unknown>,
+  saved: Record<string, unknown> | null = app,
   scope = "openid,profile,w_member_social",
 ): Promise<Fixture> {
   const harness = createPluginHarness<Plugin>({
     logContext: "linkedin-publishing-test",
+    encryptionKey: "a".repeat(32),
+    domain: "brain.example",
   });
   harnesses.push(harness);
   const shell = harness.getMockShell();
@@ -147,7 +151,7 @@ async function fixture(
       fetch: granting(scope),
       now: () => clock.now,
     }),
-    config,
+    {},
     { name: packageJson.name, version: packageJson.version },
     { pluginId: "linkedin-publishing" },
   );
@@ -160,9 +164,39 @@ async function fixture(
     (registered) => registered.id === "linkedin-publishing:linkedin",
   );
   const signal = (): AbortSignal => new AbortController().signal;
+  let revision = 0;
+  const changeApp = async (
+    action: string,
+    input?: unknown,
+  ): Promise<Response> => {
+    const route = plugins
+      .flatMap((plugin) => plugin.getWebRoutes?.() ?? [])
+      .find(({ method, path }) => method === "POST" && path === CONNECTION);
+    if (!route) throw new Error("No connection form");
+    const changed = await route.handler(
+      new Request(`https://brain.example${CONNECTION}`, {
+        method: "POST",
+        headers: {
+          origin: "https://brain.example",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          action,
+          revision,
+          input,
+          instanceId: revision > 0 ? "primary" : undefined,
+        }),
+      }),
+      { remoteAddress: "127.0.0.1" },
+    );
+    if (changed.ok) revision += 1;
+    return changed;
+  };
+  if (saved) expect((await changeApp("save", saved)).status).toBe(200);
   return {
     plugins,
     workspace,
+    changeApp,
     clock,
     get: async (path): Promise<Response> => {
       const url = new URL(path, "https://brain.example");
@@ -213,21 +247,75 @@ async function connect(state: Fixture): Promise<Response> {
 }
 
 describe("the LinkedIn publishing connection", () => {
-  it("serves its consent routes with the instance's LinkedIn app, and nothing without one", async () => {
-    const routes = (state: Fixture): string[] =>
-      state.plugins
-        .flatMap((plugin) => plugin.getWebRoutes?.() ?? [])
-        .map((route) => route.path);
+  it("asks for the LinkedIn app until an Admin adds it in Studio", async () => {
+    const state = await fixture(null);
 
-    expect(routes(await fixture({ oauth }))).toEqual([
-      "/linkedin/publishing/oauth/start",
-      "/linkedin/publishing/oauth/callback",
-    ]);
-    expect(routes(await fixture({}))).toEqual([]);
+    expect(await state.view()).toContain("Add your LinkedIn app first");
+    const start = await state.get("/linkedin/publishing/oauth/start");
+    expect(start.headers.get("Location")).toContain("connection=failed");
+    expect(await state.token()).toEqual({ status: "not-connected" });
+    expect(await state.tool("linkedin-publishing_status", {})).toMatchObject({
+      success: true,
+      data: { status: "no-app" },
+    });
+  });
+
+  it("sends the app's ID and this brain's callback to LinkedIn, never its secret", async () => {
+    const state = await fixture();
+
+    const start = await state.get("/linkedin/publishing/oauth/start");
+    const consent = new URL(start.headers.get("Location") ?? "");
+
+    expect(consent.searchParams.get("client_id")).toBe("client-1");
+    expect(consent.searchParams.get("redirect_uri")).toBe(
+      "https://brain.example/linkedin/publishing/oauth/callback",
+    );
+    expect(consent.toString()).not.toContain("secret-1");
+  });
+
+  it("shows the saved app in Connections without its secret", async () => {
+    const state = await fixture(page);
+
+    const view = await (await state.get(CONNECTION)).text();
+
+    expect(view).toContain("LinkedIn page 12345");
+    expect(view).toContain("client-1");
+    expect(view).not.toContain("secret-1");
+  });
+
+  it("keeps the saved secret for the same app and asks for it with another", async () => {
+    const state = await fixture();
+
+    const edited = { clientId: "client-1", organizationId: "" };
+    expect((await state.changeApp("save", edited)).status).toBe(200);
+    expect(
+      (await state.changeApp("save", { ...edited, clientId: "client-2" }))
+        .status,
+    ).toBe(422);
+  });
+
+  it("stops publishing while the app is paused", async () => {
+    const state = await fixture();
+    await connect(state);
+
+    expect((await state.changeApp("pause")).status).toBe(200);
+    expect(await state.token()).toEqual({ status: "not-connected" });
+    expect((await state.changeApp("resume")).status).toBe(200);
+    expect(await state.token()).toMatchObject({ status: "connected" });
+  });
+
+  it("asks to connect again after a switch from the profile to a page", async () => {
+    const state = await fixture();
+    await connect(state);
+
+    expect((await state.changeApp("save", page)).status).toBe(200);
+
+    expect(await state.token()).toEqual({ status: "not-connected" });
+    expect(await state.view()).toContain("Connect LinkedIn");
   });
 
   it("asks LinkedIn for the publishing scopes", async () => {
-    const state = await fixture({ oauth });
+    const state = await fixture();
 
     const start = await state.get("/linkedin/publishing/oauth/start");
 
@@ -237,13 +325,13 @@ describe("the LinkedIn publishing connection", () => {
   });
 
   it("answers that LinkedIn is not connected until the Anchor connects", async () => {
-    const state = await fixture({ oauth });
+    const state = await fixture();
 
     expect(await state.token()).toEqual({ status: "not-connected" });
   });
 
   it("answers the Anchor's token once they connect, without a restart", async () => {
-    const state = await fixture({ oauth });
+    const state = await fixture();
 
     await connect(state);
 
@@ -254,7 +342,7 @@ describe("the LinkedIn publishing connection", () => {
   });
 
   it("answers expired once the token's expiry passes", async () => {
-    const state = await fixture({ oauth });
+    const state = await fixture();
     await connect(state);
 
     state.clock.now += 3600 * 1000;
@@ -263,7 +351,7 @@ describe("the LinkedIn publishing connection", () => {
   });
 
   it("answers not connected once the person who connected is no longer the Anchor", async () => {
-    const state = await fixture({ oauth });
+    const state = await fixture();
     await connect(state);
 
     state.handOverAnchor();
@@ -272,7 +360,7 @@ describe("the LinkedIn publishing connection", () => {
   });
 
   it("shows Connect in Studio's Publish section, then the expiry and Disconnect", async () => {
-    const state = await fixture({ oauth });
+    const state = await fixture();
 
     expect(state.workspace?.section).toBe("publish");
     expect(await state.view()).toContain(
@@ -287,7 +375,7 @@ describe("the LinkedIn publishing connection", () => {
   });
 
   it("forgets the token on Disconnect", async () => {
-    const state = await fixture({ oauth });
+    const state = await fixture();
     await connect(state);
 
     await state.act({ actionId: "disconnect", input: {} });
@@ -297,10 +385,8 @@ describe("the LinkedIn publishing connection", () => {
 });
 
 describe("publishing as an organization's page", () => {
-  const organization = { oauth, organizationId: "12345" };
-
   it("asks LinkedIn only for permission to post as the organization", async () => {
-    const state = await fixture(organization);
+    const state = await fixture(page);
 
     const start = await state.get("/linkedin/publishing/oauth/start");
 
@@ -310,7 +396,7 @@ describe("publishing as an organization's page", () => {
   });
 
   it("answers the token with the organization it posts as", async () => {
-    const state = await fixture(organization, "w_organization_social");
+    const state = await fixture(page, "w_organization_social");
 
     await connect(state);
 
@@ -322,7 +408,7 @@ describe("publishing as an organization's page", () => {
   });
 
   it("keeps no connection when LinkedIn grants only personal posting", async () => {
-    const state = await fixture(organization);
+    const state = await fixture(page);
 
     const returned = await connect(state);
 
@@ -331,7 +417,7 @@ describe("publishing as an organization's page", () => {
   });
 
   it("says in Studio that posts appear on the organization's page", async () => {
-    const state = await fixture(organization, "w_organization_social");
+    const state = await fixture(page, "w_organization_social");
 
     expect(await state.view()).toContain("an admin of the page");
     await connect(state);
@@ -342,17 +428,18 @@ describe("publishing as an organization's page", () => {
   });
 
   it("refuses an organization id that is not LinkedIn's number", async () => {
-    const refused = await fixture({ oauth, organizationId: "rizom" }).then(
-      () => "accepted",
-      () => "refused",
-    );
-    expect(refused).toBe("refused");
+    const state = await fixture(null);
+    const refused = await state.changeApp("save", {
+      ...app,
+      organizationId: "rizom",
+    });
+    expect(refused.status).toBe(400);
   });
 });
 
 describe("the agent's LinkedIn publishing tools", () => {
   it("read the Anchor's connection and disconnect only after asking", async () => {
-    const state = await fixture({ oauth });
+    const state = await fixture();
 
     expect(await state.tool("linkedin-publishing_status", {})).toMatchObject({
       success: true,

@@ -713,7 +713,11 @@ describe("canonical eval recipe ladder", () => {
         );
         expect(status).toMatchObject({
           success: true,
-          data: { status: "disconnected" },
+          // The publishing app is entered in Studio, so the recipe has none.
+          data: {
+            status:
+              connection === "linkedin-publishing" ? "no-app" : "disconnected",
+          },
         });
         expect(
           await connections.handler(

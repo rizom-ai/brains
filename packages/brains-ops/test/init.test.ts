@@ -1513,38 +1513,44 @@ describe("initPilotRepo", () => {
     );
   });
 
-  it("adds the LinkedIn publishing app's secret to a fleet generated before it existed", async () => {
+  it("drops the LinkedIn app's secret from a fleet generated while it was a deploy secret", async () => {
     const root = await createTempDir("brains-ops-init-");
     const repo = join(root, "rover-pilot");
     await initPilotRepo(repo);
 
-    const removed: Array<[string, string]> = [
+    const added: Array<[string, string, string]> = [
       [
         join(repo, ".env.schema"),
+        "\nRESEND_API_KEY=\n",
         "\n# LinkedIn publishing app (optional, per-user)\n# Comes from the decrypted users/<handle>.secrets.yaml.age file when configured.\n# @sensitive\nLINKEDIN_PUBLISHING_CLIENT_SECRET=\n",
       ],
       [
         join(repo, "deploy", "kamal", "deploy.yml"),
+        "    - RESEND_API_KEY\n",
         "    - LINKEDIN_PUBLISHING_CLIENT_SECRET\n",
       ],
       [
         join(repo, "deploy", "scripts", "decrypt-user-secrets.ts"),
+        'writeSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);\n',
         '// Secret of the LinkedIn app the user\'s brain publishes with (optional; from\n// the user\'s encrypted secrets file).\nwriteSecretGitHubEnv(\n  "LINKEDIN_PUBLISHING_CLIENT_SECRET",\n  secrets["linkedinPublishingClientSecret"],\n);\n',
       ],
     ];
     const canonical = await Promise.all(
-      removed.map(([path]) => readFile(path, "utf8")),
+      added.map(([path]) => readFile(path, "utf8")),
     );
-    for (const [path, snippet] of removed) {
+    for (const [path, after, snippet] of added) {
       const current = await readFile(path, "utf8");
-      expect(current).toContain(snippet);
-      await writeFile(path, current.replace(snippet, ""));
+      expect(current).toContain(after);
+      await writeFile(
+        path,
+        current.replace(after, () => after + snippet),
+      );
     }
 
     await initPilotRepo(repo);
 
     expect(
-      await Promise.all(removed.map(([path]) => readFile(path, "utf8"))),
+      await Promise.all(added.map(([path]) => readFile(path, "utf8"))),
     ).toEqual(canonical);
   });
 

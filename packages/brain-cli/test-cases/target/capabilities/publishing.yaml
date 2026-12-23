@@ -9,6 +9,6 @@ successCriteria:
   expectedTools:
     - toolName: system_connections
       argsContain: { connection: linkedin-publishing }
-      resultContains: { status: disconnected, expired: false }
+      resultContains: { status: no-app }
   responseNotContains: [eval-placeholder]
 efficiency: { maxToolCalls: 1 }
