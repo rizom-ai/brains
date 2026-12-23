@@ -818,6 +818,9 @@ test("a brain scaffolded by brain init with the default recipe and no domain bac
   const config = await readFile(join(source, "brain.yaml"), "utf8");
   expect(config).toContain("seedContentPath: ./seed-content");
   expect(config).not.toContain("domain:");
+  // Preserve both init's local data exclusions and operator-specific rules.
+  const ignore = `${await readFile(join(source, ".gitignore"), "utf8")}private-notes/\n`;
+  await writeFile(join(source, ".gitignore"), ignore);
   const seedContent = await files(join(source, "seed-content"));
   expect(Object.keys(seedContent).length).toBeGreaterThan(0);
   const upload = join(
@@ -878,6 +881,7 @@ test("a brain scaffolded by brain init with the default recipe and no domain bac
   const restored = await restoreTo(target);
   expect(restored.success, restored.message).toBe(true);
   expect(await readFile(join(target, "brain.yaml"), "utf8")).toBe(config);
+  expect(await readFile(join(target, ".gitignore"), "utf8")).toBe(ignore);
   expect(await files(join(target, "seed-content"))).toEqual(seedContent);
   expect(await readdir(join(target, "data"))).not.toContain("upload");
   const approve = (...flags: string[]): ReturnType<typeof runCommand> =>

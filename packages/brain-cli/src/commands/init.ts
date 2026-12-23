@@ -178,26 +178,26 @@ export function deployRefusal(
 function writeScaffoldFile(
   path: string,
   content: string,
-  executable = false,
-  overwrite = false,
+  options: { executable?: boolean; overwrite?: boolean; mode?: number } = {},
 ): void {
   mkdirSync(dirname(path), { recursive: true });
-  if (overwrite) {
-    writeFileSync(path, content);
-    if (executable) {
-      chmodSync(path, 0o755);
-    }
-    return;
-  }
   try {
-    writeFileSync(path, content, { flag: "wx" });
+    writeFileSync(path, content, {
+      flag: options.overwrite ? "w" : "wx",
+      mode: options.mode ?? 0o666,
+    });
   } catch (err) {
-    if (err instanceof Error && "code" in err && err.code === "EEXIST") {
+    if (
+      !options.overwrite &&
+      err instanceof Error &&
+      "code" in err &&
+      err.code === "EEXIST"
+    ) {
       return;
     }
     throw err;
   }
-  if (executable) {
+  if (options.executable) {
     chmodSync(path, 0o755);
   }
 }
@@ -478,7 +478,8 @@ function writeEnv(
     lines.push("GIT_SYNC_TOKEN=");
   }
   lines.push("");
-  writeScaffoldFile(join(dir, ".env"), lines.join("\n"));
+  // Restrict access at creation, before the first secret is written.
+  writeScaffoldFile(join(dir, ".env"), lines.join("\n"), { mode: 0o600 });
 }
 
 function writePreDeployHook(dir: string, regen = false): void {
@@ -495,8 +496,7 @@ function writeExtractBrainConfigScript(dir: string, regen = false): void {
   writeScaffoldFile(
     join(dir, "scripts", "extract-brain-config.rb"),
     renderExtractBrainConfigScript(),
-    true,
-    regen,
+    { executable: true, overwrite: regen },
   );
 }
 interface WorkflowSecrets {
@@ -773,6 +773,28 @@ function writeThemeCss(dir: string): void {
  */
 function writeReadme(dir: string, recipe: BrainRecipeName): void {
   const name = basename(dir);
+  const headless = recipe === "headless";
+  const firstRun = headless
+    ? `Run \`bun install\`. Then configure your MCP client to launch \`brain start\`
+over stdio with this directory as its working directory. The client starts and
+stops the Brain. There is no web interface.`
+    : `For Studio connections and saved settings, set \`BRAIN_ENCRYPTION_KEY\` in \`.env\`
+to a random secret of at least 32 characters. Keep it stable and back it up separately.
+Before deploying, set \`domain\` in \`brain.yaml\` to a domain you control.
+
+\`\`\`bash
+bun install
+bunx brain start
+\`\`\`
+
+Open the one-time \`/setup\` link in the terminal and register a passkey.
+If you configured setup email, look for the link in your inbox instead.
+
+In Studio, new notes start as **${recipe === "team" ? "Shared" : "Public"}** by default.
+Home remembers your last choice in this tab. Check the audience on the save button.`;
+  const authState = headless
+    ? ""
+    : "- `data/auth/` — local OAuth/passkey auth state (created on first run, gitignored)\n";
   const siteAuthoringLines = shouldScaffoldLocalSiteTheme(recipe)
     ? "- `src/site.tsx` — local schema-first site scaffold built on `@rizom/site`\n- `src/theme.css` — local theme scaffold\n"
     : "";
@@ -785,28 +807,22 @@ A brain instance powered by [\`@rizom/brain\`](https://github.com/rizom-ai/brain
 
 ## Quick start
 
-For Studio connections and saved settings, set \`BRAIN_ENCRYPTION_KEY\` in \`.env\`
-to a random secret of at least 32 characters. Keep it stable and back it up separately.
+If you skipped key setup, create \`.env\` only if it is missing. Run \`chmod 600 .env\`
+before adding your provider keys (\`OPENAI_API_KEY\` for the defaults).
 For Git sync, set \`GIT_SYNC_TOKEN\` to a token with read and write access to the content repository.
-Before deploying, set \`domain\` in \`brain.yaml\` to a domain you control.
 
-${examples}\`\`\`bash
-bun install
-bunx brain start
-\`\`\`
+${examples}${firstRun}
 
 ## What's here
 
 - \`brain.yaml\` — instance configuration (bundles, plugins, secrets, permissions)
 - \`package.json\` — pins \`@rizom/brain\` and declares React and React DOM for module resolution
 - \`tsconfig.json\` — JSX runtime hint (React)
-- \`.env\` — secrets (gitignored, copy from \`.env.example\`)
+- \`.env\` — secrets (keep out of Git; see \`.env.example\` for available settings)
 - \`brain-data/\` — content (created on first sync, gitignored by default)
-- \`data/auth/\` — local OAuth/passkey auth state (created on first run, gitignored)
-${siteAuthoringLines}
-On first start, open the one-shot \`/setup\` URL in the logs and register a passkey.
-Notes default to public. For admin-only notes, choose Restricted in Studio or set
-\`visibility: restricted\` in the YAML frontmatter before importing Markdown.
+${authState}${siteAuthoringLines}
+New Markdown notes imported without \`visibility\` default to **Public**.
+For admin-only notes, set \`visibility: restricted\` in the YAML frontmatter before import.
 Back up the stopped instance, including both \`data/\` and \`brain-data/\`.
 Keep auth state out of the content repository.
 

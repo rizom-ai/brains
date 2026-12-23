@@ -25,7 +25,7 @@ Write a note. Here’s an example you can try:
 
 > We chose the supplier with Saturday support because Saturday is our busiest day. Reconsider if the cheaper supplier starts answering calls on Saturdays.
 
-1. **Choose who can read it.** The default is **Public**. Choose **Shared** for everyone with trusted access, including trusted Brains. Admins can also choose **Restricted** for admins only. [Check who has access](../../../docs/content-management.md#visibility) before using real material.
+1. **Choose who can read it.** A fresh Home tab starts at **Shared** on Team Brains and **Public** elsewhere by default. Home remembers your last choice in that tab. **Shared** includes everyone with trusted access, including trusted Brains. Admins can also choose **Restricted** for admins only. [Check who has access](../../../docs/content-management.md#visibility) before using real material.
 2. Check the audience on the save button, then select it (for example, **Save shared note**). Open the saved note and check the text and audience.
 3. In **Chat**, ask “What would make us reconsider our supplier?” Check the answer against the note. Look for both conditions: a cheaper offer and someone answering calls on Saturdays. If the answer misses one, ask it to quote the note.
 
@@ -60,7 +60,7 @@ Open Studio at `/studio` on your running Brain and [save your first note](#save-
 
 ## <a name="model-keys"></a>Model keys
 
-The interactive setup requires a key. To configure it later instead, run `brain init my-brain --recipe personal --no-interactive` in place of the second command. In `my-brain`, copy `.env.example` to `.env` **only if `.env` does not exist**, then set `OPENAI_API_KEY` before starting the brain. Don't overwrite a file created by interactive setup.
+The interactive setup requires a key. To configure it later instead, run `brain init my-brain --recipe personal --no-interactive` in place of the second command. In `my-brain`, copy `.env.example` to `.env` **only if `.env` does not exist**. Run `chmod 600 .env` before adding `OPENAI_API_KEY` so only your account can read the file. Interactive setup creates `.env` with these permissions and never overwrites an existing file.
 
 `OPENAI_API_KEY` is the only key required for the default models. If you change providers, set the key for each provider you use (`ANTHROPIC_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY`). `brain start` names any missing keys. You don’t need a key if both `model` and `embeddingModel` use `local:` in [brain.yaml](./brain-yaml-reference.md).
 
