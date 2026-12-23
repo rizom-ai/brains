@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1181
+
+### Patch Changes
+
+- [#1880](https://github.com/rizom-ai/brains/pull/1880) [`8138b5f`](https://github.com/rizom-ai/brains/commit/8138b5fe584a86e58547204be311a051a90213af) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Send a private test notification from Your account → Notifications. Studio waits five seconds so you can leave the app, then sends only to this device. The test doesn’t create an Inbox item or a Chat approval.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1181
+  - @brains/app-ui-react@0.2.0-alpha.1181
+  - @brains/brand-rizom@0.2.0-alpha.1181
+  - @brains/console-theme@0.2.0-alpha.1181
+  - @brains/contracts@0.2.0-alpha.1181
+  - @brains/document@0.2.0-alpha.1181
+  - @brains/installable@0.2.0-alpha.1181
+  - @brains/operator-view-react@0.2.0-alpha.1181
+  - @brains/utils@0.2.0-alpha.1181
+
 ## 0.2.0-alpha.1180
 
 ### Patch Changes
