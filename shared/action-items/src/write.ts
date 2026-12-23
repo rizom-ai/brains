@@ -20,6 +20,7 @@ import {
   truncateText,
 } from "@brains/utils/string-utils";
 import { actionItemAdapter } from "./adapter";
+import { updateFrontmatterField } from "@brains/utils/markdown-frontmatter";
 import {
   actionItemSchema,
   type ActionItemEntity,
@@ -27,6 +28,21 @@ import {
   type ActionItemSourceRef,
   type ActionItemStatus,
 } from "./schema";
+
+interface Membership {
+  field: string;
+  values: string[];
+}
+
+/** Apply the validated grouping change inside the same write as the card. */
+function withMembership(markdown: string, membership?: Membership): string {
+  if (!membership) return markdown;
+  return updateFrontmatterField(
+    markdown,
+    membership.field,
+    membership.values.length ? membership.values : undefined,
+  );
+}
 
 export interface ActionItemMoveDeps {
   entityService: Pick<IEntityService, "getEntity" | "updateEntity">;
@@ -188,6 +204,7 @@ export async function updateActionItemPlan(
   request: {
     id: string;
     revision: string;
+    membership?: Membership | undefined;
     assignee?: ActionItemAssigneeMember | undefined;
     dueDate?: string | undefined;
   },
@@ -214,7 +231,10 @@ export async function updateActionItemPlan(
       ...(request.assignee ? { assignedTo: [request.assignee] } : {}),
       ...(request.dueDate ? { dueDate: request.dueDate } : {}),
     };
-    const content = actionItemAdapter.toMarkdown({ ...entity, metadata });
+    const content = withMembership(
+      actionItemAdapter.toMarkdown({ ...entity, metadata }),
+      request.membership,
+    );
     return {
       ...entity,
       metadata,
@@ -232,6 +252,7 @@ export interface TrackInboxItemDeps {
 }
 
 export interface TrackInboxItemRequest {
+  membership?: Membership | undefined;
   sourceRef: ActionItemSourceRef;
   title: string;
   text: string;
@@ -297,6 +318,7 @@ export type CreateActionItemOrigin =
     };
 
 export interface CreateActionItemRequest {
+  membership?: Membership | undefined;
   title: string;
   text: string;
   /** The member who should do it. */
@@ -401,6 +423,7 @@ export async function createActionItem(
       entityType: ACTION_ITEM_ENTITY_TYPE,
       visibility: deps.visibility,
       ...card,
+      content: withMembership(card.content, request.membership),
     },
     options: { eventContext: { actor: request.actor } },
   });

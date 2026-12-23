@@ -1,3 +1,4 @@
+import { mergeMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import {
   createBuiltInStudioWorkspaceRegistration,
@@ -54,11 +55,33 @@ function boardContextFor(context: ServicePluginContext): BoardContext {
     entityService: context.entityService,
     groupings: {
       ensureGroupingsCurrent: () => context.entities.ensureGroupingsCurrent(),
-      getGroupings: () => context.entities.getGroupings(),
-      queryGroupingCatalog: (request) =>
-        context.entityService.queryGroupingCatalog(request),
-      queryGroupingMembers: (request) =>
-        context.entityService.queryGroupingMembers(request),
+      getGroupings: () => [
+        {
+          key: "projects",
+          field: "projects",
+          label: "Projects",
+          types: ["action-item"],
+          multiple: true,
+        },
+      ],
+      queryGroupingCatalog: async () => ({
+        values: [{ value: "Harbor tender", count: 1 }],
+        total: 1,
+      }),
+      queryGroupingMembers: async ({
+        value,
+      }): ReturnType<BoardContext["groupings"]["queryGroupingMembers"]> => {
+        const member = await context.entityService.getEntity(
+          {
+            entityType: "action-item",
+            id: "partner-update",
+            visibilityScope: "shared",
+          },
+          actionItemSchema,
+        );
+        const entities = member && value === "Harbor tender" ? [member] : [];
+        return { entities, total: entities.length };
+      },
     },
     studio: {
       isAvailable: () => context.studio.isAvailable(),
@@ -104,10 +127,13 @@ export async function createBoardFixture(
         id: card.id,
         entityType: "action-item",
         visibility: "shared",
-        content: adapter.composeContent(
-          `Action item: ${card.text}`,
-          card.text,
-          metadata,
+        content: mergeMarkdownFrontmatter(
+          card.id === "partner-update" ? { projects: ["Harbor tender"] } : {},
+          adapter.composeContent(
+            `Action item: ${card.text}`,
+            card.text,
+            metadata,
+          ),
         ),
         metadata,
       },
@@ -115,6 +141,7 @@ export async function createBoardFixture(
   }
   await registerBoardWorkspace(boardContextFor(context), {
     now: () => new Date(now),
+    projectGrouping: "projects",
     visibility: "shared",
     // Render the assignment filter alongside New card, as on a team's Board.
     members: async () => [mira, sam],

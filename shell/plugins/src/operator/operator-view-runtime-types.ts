@@ -42,7 +42,7 @@ export type RuntimeOperatorLaunchIntent =
   | { readonly target: "publishing" }
   | { readonly target: "site" }
   | { readonly target: "traffic" }
-  | { readonly target: "board" }
+  | { readonly target: "board"; readonly project?: string | undefined }
   /** Opens Memory, on a channel's entries and one of them when named. */
   | {
       readonly target: "memory";

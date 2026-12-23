@@ -7,6 +7,7 @@ import {
 } from "@brains/sdk/services";
 import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import { z } from "@brains/utils/zod";
+import { truncateText } from "@brains/utils/string-utils";
 import {
   ACTION_ITEM_ENTITY_TYPE,
   actionItemCapturedAt,
@@ -31,6 +32,7 @@ import {
   finishAction,
   memberSchema,
   noteAction,
+  projectAction,
   openCardSchema,
   reopenAction,
   startAction,
@@ -42,6 +44,8 @@ import {
   type OpenCard,
 } from "./board-actions";
 
+import { cardProjects } from "./projects";
+
 /** The board's actions, in the order the workspace declares them. */
 type BoardActions = readonly [
   ...typeof STEP_ACTIONS,
@@ -49,6 +53,7 @@ type BoardActions = readonly [
   typeof noteAction,
   typeof trackAction,
   typeof createAction,
+  typeof projectAction,
 ];
 
 export const COLUMNS: readonly {
@@ -108,6 +113,8 @@ const rollupSchema: z.ZodObject<{
 });
 
 const projectsSchema: z.ZodObject<{
+  multiple: z.ZodOptional<z.ZodBoolean>;
+  values: z.ZodOptional<z.ZodArray<z.ZodString>>;
   options: z.ZodArray<
     z.ZodObject<{ value: z.ZodString; label: z.ZodString; count: z.ZodNumber }>
   >;
@@ -117,6 +124,8 @@ const projectsSchema: z.ZodObject<{
     z.object({ value: z.string(), label: z.string(), count: z.number() }),
   ),
   selected: rollupSchema.optional(),
+  multiple: z.boolean().optional(),
+  values: z.array(z.string()).optional(),
 });
 
 const dataSchema: z.ZodObject<{
@@ -243,8 +252,29 @@ function projectBlocks(projects: Projects): OperatorRegionBlock<BoardAction>[] {
   ];
 }
 
-/** The open card's panels: its text, facts, notes, and a note form. */
-function openCardBlocks(card: OpenCard): OperatorRegionBlock<BoardAction>[] {
+function projectField(values?: string[]):
+  | { label: string; control: "text" }
+  | {
+      label: string;
+      control: "select";
+      options: { label: string; value: string }[];
+    } {
+  // Above the form option bound use exact entry, still checked at write time.
+  return values &&
+    values.length <= 100 &&
+    values.every((value) => value.length <= 160 && value.trim() === value)
+    ? {
+        label: "Project",
+        control: "select" as const,
+        options: values.map((value) => ({ value, label: value })),
+      }
+    : { label: "Project", control: "text" as const };
+}
+
+function openCardBlocks(
+  card: OpenCard,
+  projects?: z.output<typeof projectsSchema>,
+): OperatorRegionBlock<BoardAction>[] {
   return [
     ...(card.text
       ? [{ type: "text" as const, id: "card-text", text: card.text }]
@@ -254,6 +284,14 @@ function openCardBlocks(card: OpenCard): OperatorRegionBlock<BoardAction>[] {
       id: "card-facts",
       items: [
         { label: "Status", value: statusLabel(card.status) },
+        ...(card.projects?.length
+          ? [
+              {
+                label: "Projects",
+                value: truncateText(card.projects.join(", "), 500),
+              },
+            ]
+          : []),
         ...(card.assignees.length > 0
           ? [{ label: "Assigned to", value: card.assignees.join(", ") }]
           : []),
@@ -296,6 +334,33 @@ function openCardBlocks(card: OpenCard): OperatorRegionBlock<BoardAction>[] {
           },
         ]
       : []),
+    ...(projects
+      ? [
+          ...(card.projects ?? []).slice(0, 10),
+          ...(projects.multiple === false && card.projects?.length ? [] : [""]),
+        ].map((previousProject, index) => ({
+          type: "action" as const,
+          id: `card-project-${index}`,
+          action: projectAction,
+          label: previousProject
+            ? truncateText(`Change ${previousProject}`, 160)
+            : "Add project",
+          input: { id: card.id, revision: card.revision, previousProject },
+          form: {
+            presentation: "disclosure" as const,
+            submitLabel: "Save project",
+            fields: {
+              project: {
+                ...projectField(projects.values),
+                label: previousProject
+                  ? "Replace with (leave blank to remove)"
+                  : "Project",
+              },
+            },
+          },
+          result: { ...noteResult, title: "Project" },
+        }))
+      : []),
     {
       type: "action",
       id: "card-note",
@@ -327,7 +392,14 @@ export const boardWorkspace: StudioWorkspaceDefinition<
   entityCatalog: boardSources,
   query: boardQuerySchema,
   data: dataSchema,
-  actions: [...STEP_ACTIONS, dropAction, noteAction, trackAction, createAction],
+  actions: [
+    ...STEP_ACTIONS,
+    dropAction,
+    noteAction,
+    trackAction,
+    createAction,
+    projectAction,
+  ],
   lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
   // The agent reads and works the Board through action-board_list and _act.
   agent: false,
@@ -349,8 +421,13 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     // The board's one primary action, in the head as every page has it.
     primaryAction: {
       action: createAction,
-      label: "New card",
+      label: data.projects?.selected
+        ? truncateText(`New card in ${data.projects.selected.name}`, 160)
+        : "New card",
       input: {
+        ...(!data.projects || data.projects.selected
+          ? { project: data.projects?.selected?.name ?? "" }
+          : {}),
         ...unassignable(data.members),
         expectedVisibility: data.cardVisibility,
         sourceNoteId: "",
@@ -363,6 +440,9 @@ export const boardWorkspace: StudioWorkspaceDefinition<
           title: { label: "Title", control: "text" as const },
           text: { label: "Details", control: "textarea" as const },
           ...assigneeField(data.members),
+          ...(data.projects && !data.projects.selected
+            ? { project: projectField(data.projects.values) }
+            : {}),
           dueDate: { label: "Due", control: "date" as const },
         },
       },
@@ -448,7 +528,7 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                 title: data.open.title,
                 // The card is a record of its own: Studio offers Share on it.
                 record: { entityType: "action-item", id: data.open.id },
-                blocks: openCardBlocks(data.open),
+                blocks: openCardBlocks(data.open, data.projects),
               },
             }
           : {}),
@@ -585,12 +665,22 @@ function cardItem(card: BoardCard): {
     id: card.id,
     title: card.title,
     metadata: [
+      ...(card.projects && card.projects.length > 9
+        ? [`+${card.projects.length - 9} more projects`]
+        : []),
       ...card.assignees,
       card.dueDate ? `due ${formatShortDate(card.dueDate)}` : "",
       card.age,
       card.place,
     ].filter((segment) => segment.length > 0),
-    ...(card.overdue ? { badges: [{ label: "Overdue", tone: "warn" }] } : {}),
+    ...(card.overdue || card.projects?.length
+      ? {
+          badges: [
+            ...(card.overdue ? [{ label: "Overdue", tone: "warn" }] : []),
+            ...(card.projects ?? []).slice(0, 9).map((label) => ({ label })),
+          ],
+        }
+      : {}),
     link: { detail: { itemId: card.id } },
     links: cardLinks(card.id, card.source),
     actionsLabel: "Move",
@@ -606,9 +696,14 @@ function isOverdue(entity: ActionItemEntity, now: Date): boolean {
   return !!due && !finished && due < now.toISOString().slice(0, 10);
 }
 
-export function toCard(entity: ActionItemEntity, now: Date): BoardCard {
+export function toCard(
+  entity: ActionItemEntity,
+  now: Date,
+  field?: string,
+): BoardCard {
   const source = actionItemSource(entity);
   return {
+    ...(field ? { projects: cardProjects(entity, field) } : {}),
     id: entity.id,
     title: actionItemTitle(entity),
     status: entity.metadata.status,
@@ -631,9 +726,10 @@ export function toCard(entity: ActionItemEntity, now: Date): BoardCard {
   };
 }
 
-export function toOpenCard(entity: ActionItemEntity): OpenCard {
+export function toOpenCard(entity: ActionItemEntity, field?: string): OpenCard {
   const { text, notes } = actionItemParts(entity.content);
   return {
+    ...(field ? { projects: cardProjects(entity, field) } : {}),
     id: entity.id,
     revision: entity.contentHash,
     title: actionItemTitle(entity),

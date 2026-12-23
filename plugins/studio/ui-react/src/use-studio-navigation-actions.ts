@@ -248,7 +248,10 @@ export function useStudioNavigationActions(
           return;
         case "board":
           history.push(
-            studioWorkspacePath(studioBasePath, "action-board:board"),
+            workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, "action-board:board"),
+              launch.project ? { project: launch.project } : {},
+            ),
           );
           return;
         case "memory":
