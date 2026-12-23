@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { RoomMessage, RoomUpdate } from "../src/devices/protocol";
 import { z } from "@brains/utils/zod";
-import type { RoomPerson } from "@brains/contracts";
+import type { Room, RoomPerson } from "@brains/contracts";
+import type { AccountRoom } from "../src/account-rooms";
 import { downloadMatrixMedia } from "@brains/utils/matrix-media";
 import {
   TeamRooms,
   type RoomAccount,
-  type Team,
+  type EveryoneRoom,
+  type TeamPerson,
   type TeamRoomsDeps,
 } from "../src/team-rooms";
 
@@ -20,6 +22,7 @@ let asked: unknown[];
 let marks: Map<string, string>;
 let kept: Uint8Array<ArrayBuffer>;
 let watching: ((update: RoomUpdate | "end") => void)[];
+let listed: AccountRoom[];
 let deps: TeamRoomsDeps;
 let rooms: TeamRooms;
 
@@ -28,16 +31,19 @@ beforeEach(() => {
   asked = [];
   marks = new Map();
   watching = [];
+  listed = [{ id: ROOM, joined: true, name: "Everyone", members: [] }];
   deps = {
     brain: (): RoomPerson => ({ id: BOT, name: "Rover" }),
-    team: (): Team => ({
-      roomId: ROOM,
-      left: [],
-      people: [
-        { userId: "ada", name: "Ada", accounts: [ADA, "@ada:else"] },
-        { userId: "bob", name: "Bob", accounts: [BOB] },
-      ],
-    }),
+    people: (): TeamPerson[] => [
+      { userId: "ada", name: "Ada", accounts: [ADA, "@ada:else"] },
+      { userId: "bob", name: "Bob", accounts: [BOB] },
+    ],
+    everyone: (): EveryoneRoom => ({ roomId: ROOM, left: [] }),
+    actAs: async (): Promise<undefined> => undefined,
+    accountRooms: async (): Promise<AccountRoom[]> => listed,
+    failed: (error): void => {
+      throw error;
+    },
     account: async (userId): Promise<RoomAccount> => ({
       matrixUserId: `@${userId}:brain`,
       access: "ready",
@@ -117,11 +123,22 @@ const said = (
   ...more,
 });
 
+/** The team's room as it is listed, after something happened in it. */
+async function theRoom(): Promise<Room | undefined> {
+  const [newest] = page;
+  listed = listed.map((room) => ({
+    ...room,
+    ...(newest && { newest: { id: newest.eventId, sentAt: 1 } }),
+  }));
+  return (await rooms.list("ada")).rooms[0];
+}
+
 describe("the team's room, for one person", () => {
   it("is listed with who is in it", async () => {
-    expect(await rooms.list("ada")).toEqual([
+    expect((await rooms.list("ada")).rooms).toEqual([
       {
         id: ROOM,
+        kind: "team",
         name: "Everyone",
         access: "ready",
         people: [
@@ -135,21 +152,18 @@ describe("the team's room, for one person", () => {
   });
 
   it("says when they left it, and when their keys are elsewhere", async () => {
-    deps.team = (): ReturnType<TeamRoomsDeps["team"]> => ({
-      roomId: ROOM,
-      left: [ADA],
-      people: [{ userId: "ada", name: "Ada", accounts: [ADA] }],
-    });
-    expect((await rooms.list("ada"))[0]?.access).toBe("left");
+    deps.everyone = (): EveryoneRoom => ({ roomId: ROOM, left: [ADA] });
+    listed = [];
+    expect((await theRoom())?.access).toBe("left");
     deps.account = async (): ReturnType<TeamRoomsDeps["account"]> => ({
       matrixUserId: ADA,
       access: "keys-elsewhere",
     });
-    expect((await rooms.list("ada"))[0]?.access).toBe("keys-elsewhere");
+    expect((await theRoom())?.access).toBe("keys-elsewhere");
   });
 
   it("is not there for someone the brain does not count among its people", async () => {
-    expect(await rooms.list("eve")).toEqual([]);
+    expect(await rooms.list("eve")).toEqual({ rooms: [], people: [] });
     const refusal = "This room is not open to you";
     await expect(rooms.read({ userId: "eve", roomId: ROOM })).rejects.toThrow(
       refusal,
@@ -160,10 +174,6 @@ describe("the team's room, for one person", () => {
     await expect(rooms.wait({ userId: "eve", roomId: ROOM })).rejects.toThrow(
       refusal,
     );
-    // Nor is any other room of theirs, such as their chat with someone.
-    await expect(
-      rooms.read({ userId: "ada", roomId: "!dm:brain" }),
-    ).rejects.toThrow(refusal);
     expect(asked).toEqual([]);
   });
 
@@ -179,7 +189,7 @@ describe("the team's room, for one person", () => {
     content: { msgtype: "m.text", body: eventId, ...content },
   });
   const unread = async (): Promise<number | undefined> =>
-    (await rooms.list("ada"))[0]?.unread;
+    (await theRoom())?.unread;
 
   it("counts what others said since they last looked or wrote", async () => {
     page = [spoke("$3", BOB), spoke("$2", BOT), spoke("$1", BOB)];
@@ -194,11 +204,35 @@ describe("the team's room, for one person", () => {
     ).rejects.toThrow("not open to you");
   });
 
+  it("shows the newest message, and opens the room only for a newer one", async () => {
+    page = [spoke("$1", BOB)];
+    expect((await theRoom())?.last).toMatchObject({
+      from: BOB,
+      body: { text: "$1" },
+    });
+    await theRoom();
+    expect(asked).toHaveLength(1);
+    page = [spoke("$2", ADA), ...page];
+    expect((await theRoom())?.last).toMatchObject({ body: { text: "$2" } });
+  });
+
+  it("looks again at a message whose key was still on its way", async () => {
+    page = [spoke("$1", BOB, {})].map((message) => ({
+      ...message,
+      type: "m.room.encrypted",
+      content: undefined,
+    }));
+    expect((await theRoom())?.last?.body.kind).toBe("unreadable");
+    page = [spoke("$1", BOB)];
+    expect((await theRoom())?.last?.body.kind).toBe("text");
+  });
+
   it("still lists the room when what is new cannot be told", async () => {
     deps.readMark.get = async (): Promise<string> => {
       throw new Error("away");
     };
-    const [room] = await rooms.list("ada");
+    page = [spoke("$1", BOB)];
+    const room = await theRoom();
     expect(room).toMatchObject({ access: "ready" });
     expect(room?.unread).toBeUndefined();
   });
@@ -209,14 +243,14 @@ describe("the team's room, for one person", () => {
       roomId: ROOM,
       sendId: "1",
       text: "@Ada @Rover look",
-      mentions: [ADA, BOT, "@stranger:else"],
+      mentions: [ADA, BOT, "@guest:else"],
       replyTo: "$1",
     });
     expect(asked).toMatchObject([
       {
         content: {
           body: "@Ada @Rover look",
-          "m.mentions": { user_ids: [ADA, "@ada:else", BOT] },
+          "m.mentions": { user_ids: [ADA, "@ada:else", BOT, "@guest:else"] },
           "m.relates_to": { "m.in_reply_to": { event_id: "$1" } },
         },
       },

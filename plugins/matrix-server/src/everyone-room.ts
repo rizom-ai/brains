@@ -1,5 +1,6 @@
 import { z } from "@brains/utils/zod";
 import type { BotSession } from "./bot-session";
+import { CLOSED_ROOM_STATE } from "./closed-room";
 
 /** Someone the brain knows, and how they can be brought into a room. */
 export interface TeamMember {
@@ -164,23 +165,12 @@ async function findRoom({
 }
 
 async function makeRoom({ request }: EveryoneRoomInput): Promise<string> {
-  const state = (type: string, content: Record<string, string>): unknown => ({
-    type,
-    state_key: "",
-    content,
-  });
   const made = await request("POST", "/createRoom", {
     room_alias_name: ALIAS_LOCALPART,
     name: "Everyone",
     preset: "private_chat",
     power_level_content_override: { invite: 100, kick: 100, ban: 100 },
-    // Explicit, so a homeserver default cannot open or widen the room.
-    initial_state: [
-      state("m.room.encryption", { algorithm: "m.megolm.v1.aes-sha2" }),
-      state("m.room.join_rules", { join_rule: "invite" }),
-      state("m.room.history_visibility", { history_visibility: "invited" }),
-      state("m.room.guest_access", { guest_access: "forbidden" }),
-    ],
+    initial_state: CLOSED_ROOM_STATE,
   });
   return roomIdSchema.parse(made).room_id;
 }

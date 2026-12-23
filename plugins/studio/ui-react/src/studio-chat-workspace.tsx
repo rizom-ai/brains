@@ -75,7 +75,9 @@ import { wikiLinkMarkdown } from "@brains/utils/wiki-link";
 import { ChatTasks, TaskCenter } from "./studio-chat-tasks";
 import { Takeaways } from "./studio-chat-takeaways";
 import { SessionRail } from "./studio-chat-rail";
-import { RoomList, StudioRoom } from "./studio-room";
+import { NewConversation } from "./new-conversation";
+import { RoomList } from "./room-list";
+import { StudioRoom } from "./studio-room";
 import {
   focusNextApproval,
   focusThreadComposer,
@@ -232,9 +234,19 @@ export function StudioChatWorkspace(
     queryFn: () => api.listRooms(),
     // Until a room is ready it is asked for sooner; people come and go.
     refetchInterval: ({ state }) =>
-      state.data?.some(({ access }) => access === "starting") ? 5_000 : 60_000,
+      state.data?.rooms.some(({ access }) => access === "starting")
+        ? 5_000
+        : 15_000,
   });
-  const rooms = roomsQuery.data ?? [];
+  const rooms = roomsQuery.data?.rooms ?? [];
+  const team = roomsQuery.data?.people ?? [];
+  const canStartMore = team.length > 0;
+  const [isStarting, setStarting] = useState(false);
+  const showRoom = (id: string): void => {
+    props.navigate(studioRoomPath(id));
+    chatSessions.setConversationsOpen(false);
+    closeDisclosures();
+  };
   const openRoom = rooms.find(({ id }) => id === props.roomId);
   const session = props.sessionId;
   const canvas = useMemo(
@@ -536,14 +548,13 @@ export function StudioChatWorkspace(
                   <RoomList
                     rooms={rooms}
                     activeRoomId={props.roomId ?? null}
-                    onSelect={(id) => {
-                      props.navigate(studioRoomPath(id));
-                      chatSessions.setConversationsOpen(false);
-                      closeDisclosures();
-                    }}
+                    onSelect={showRoom}
                   />
                 }
-                onNew={() => navigateToSession()}
+                startsMore={canStartMore}
+                onNew={() =>
+                  canStartMore ? setStarting(true) : navigateToSession()
+                }
                 onSelect={(session) => {
                   const match = chatSessions.sessions.find(
                     (item) => item.id === session,
@@ -563,10 +574,38 @@ export function StudioChatWorkspace(
                 }}
                 phoneHidden={!chatSessions.conversationsOpen}
               />
+              {isStarting && (
+                <NewConversation
+                  people={team}
+                  brainName={
+                    rooms
+                      .flatMap(({ people }) => people)
+                      .find(({ is }) => is === "brain")?.name ?? "The brain"
+                  }
+                  open={async (input) => {
+                    const id = await api.openRoom(input);
+                    // Listed first, or the page would say it is not theirs.
+                    await roomsQuery.refetch();
+                    showRoom(id);
+                  }}
+                  onAskBrain={() => {
+                    setStarting(false);
+                    navigateToSession();
+                  }}
+                  onClose={() => setStarting(false)}
+                />
+              )}
               {props.roomId ? (
                 openRoom ? (
                   <StudioRoom
                     room={openRoom}
+                    team={team}
+                    onChanged={() => roomsQuery.refetch()}
+                    onLeft={() => {
+                      navigateToSession();
+                      chatSessions.setConversationsOpen(true);
+                      void roomsQuery.refetch();
+                    }}
                     phoneHidden={chatSessions.conversationsOpen}
                     onBack={() => chatSessions.setConversationsOpen(true)}
                     onSeen={() => void roomsQuery.refetch()}

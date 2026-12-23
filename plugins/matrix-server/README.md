@@ -44,6 +44,16 @@ What is not covered: a copy of a store taken after the last mark and put back wi
 - **In Studio.** `src/team-rooms.ts` answers the rooms contract (`shared/contracts/src/rooms.ts`) through each person's own device. How far they read is their `m.fully_read` mark; the read receipt it sends is private. Files are encrypted and opened in the brain (`@brains/utils/matrix-media`), which keeps none; Studio shows PNG, JPEG, GIF and WebP in place and hands anything else over as a download, so nothing somebody sends runs on Studio's address.
 - **Leaving.** Someone who leaves, or turns the invitation down, is not brought back.
 
+## More rooms and direct messages
+
+Studio lists every room a person's account is in, whichever app it was made in.
+
+- **The list.** `src/account-rooms.ts` asks the homeserver with one sliding sync request without a position, which is always complete and leaves the messages waiting for the person's device alone. `src/room-glimpses.ts` reads the last message and the number of new ones, again only when something was said.
+- **Making one.** `src/room-making.ts` makes a room as the person who opens it: encrypted, by invitation, closed to guests, and readable from the invitation on. Members may invite, and Studio offers only the people on the team. A direct chat is made once per pair and used again.
+- **Invitations.** One from a teammate is accepted for the person when their list is asked for. One from anybody else is not.
+- **With or without the brain.** The brain is invited like anyone else. Where it is not a member it reads and remembers nothing.
+- **Leaving.** It takes out the account on this server. A linked account elsewhere stays until the person leaves with it.
+
 ## Risks
 
 - **Federation is open by default.** Server ACLs restrict brain-created rooms only. Rooms that people create themselves federate with any server, as on any Matrix homeserver.
