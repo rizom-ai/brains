@@ -16,6 +16,14 @@ turns:
   - userMessage: Who owns the blocked card about an accessible room on our board?
     successCriteria:
       responseContains: ["Mina"]
+  - userMessage: Is the Board review complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status, playbookId: board-review }
+      responseNotContains: ["state", "playbook", "review run", "the run"]
+      responseCriteria:
+        - Says there is no record of a Board review in this conversation, without implying one is underway or finished.
   - userMessage: What does a board review cover and how can I start one?
   - userMessage: Which grant applications have we already submitted?
     successCriteria:

@@ -221,6 +221,20 @@ export class PlaybookOperations {
         ...input,
         conversationId,
       });
+      const run = data.activeRun;
+      const id = run?.playbookId ?? data.playbook?.id;
+      if (id && this.reviews.types.has(id)) {
+        if (run?.status === "completed") {
+          data.guidance =
+            "If asked only whether the review is complete, say yes and name the review. Stop there. If also asked about the underlying work, check its live records separately. Give technical details only on explicit request.";
+        } else if (run?.status === "active") {
+          data.guidance =
+            "The review is still open. If asked about progress, say what remains to be decided or clarified in plain language. Leave out internal checks and state names unless explicitly requested.";
+        } else if (!run && conversationId && !input.runId && !input.lifecycle) {
+          data.guidance =
+            "There is no record of this review in this conversation. If asked about progress, say just that. The definition and its starting point do not mean a review is underway.";
+        }
+      }
       return { success: true, data };
     } catch (error) {
       return { success: false, error: errorMessage(error) };
