@@ -1,5 +1,49 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1172
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1172
+  - @brains/content-formatters@0.2.0-alpha.1172
+  - @brains/contracts@0.2.0-alpha.1172
+  - @brains/site-composition@0.2.0-alpha.1172
+  - @brains/utils@0.2.0-alpha.1172
+  - @brains/ai-service@0.2.0-alpha.1172
+  - @brains/content-service@0.2.0-alpha.1172
+  - @brains/conversation-service@0.2.0-alpha.1172
+  - @brains/entity-service@0.2.0-alpha.1172
+  - @brains/identity-service@0.2.0-alpha.1172
+  - @brains/job-queue@0.2.0-alpha.1172
+  - @brains/mcp-service@0.2.0-alpha.1172
+  - @brains/messaging-service@0.2.0-alpha.1172
+  - @brains/recurring-checks@0.2.0-alpha.1172
+  - @brains/runtime-state@0.2.0-alpha.1172
+  - @brains/templates@0.2.0-alpha.1172
+
+## 0.2.0-alpha.1171
+
+### Patch Changes
+
+- Updated dependencies [[`e2b12cb`](https://github.com/rizom-ai/brains/commit/e2b12cbb0d32d9537d9c5dd9c2dff821fc22f29f)]:
+  - @brains/entity-service@0.2.0-alpha.1171
+  - @brains/ai-service@0.2.0-alpha.1171
+  - @brains/content-service@0.2.0-alpha.1171
+  - @brains/identity-service@0.2.0-alpha.1171
+  - @brains/atproto-contracts@0.2.0-alpha.1171
+  - @brains/content-formatters@0.2.0-alpha.1171
+  - @brains/contracts@0.2.0-alpha.1171
+  - @brains/site-composition@0.2.0-alpha.1171
+  - @brains/utils@0.2.0-alpha.1171
+  - @brains/conversation-service@0.2.0-alpha.1171
+  - @brains/job-queue@0.2.0-alpha.1171
+  - @brains/mcp-service@0.2.0-alpha.1171
+  - @brains/messaging-service@0.2.0-alpha.1171
+  - @brains/recurring-checks@0.2.0-alpha.1171
+  - @brains/runtime-state@0.2.0-alpha.1171
+  - @brains/templates@0.2.0-alpha.1171
+
 ## 0.2.0-alpha.1170
 
 ### Patch Changes
