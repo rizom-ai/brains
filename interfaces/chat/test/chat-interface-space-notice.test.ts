@@ -6,6 +6,8 @@ import {
 } from "@brains/contracts";
 import {
   MockChatSdk,
+  baseMatrixConfig,
+  createChatPlugin,
   createPlugin,
   createThread,
   setupChatInterfaceTest,
@@ -89,6 +91,23 @@ describe("ChatInterface space notices", () => {
         "PUT",
       ],
     ]);
+  });
+
+  it("posts it as a message in Matrix, which shows no cards", async () => {
+    await suite.harness.installPlugin(
+      createChatPlugin({ adapters: { matrix: baseMatrixConfig } }),
+    );
+    const channelId = "matrix:!room";
+    await suite.harness.sendMessage(
+      spaceNoticeContract.name,
+      { ...request, interfaceType: "matrix", channelId },
+      "conversation-memory",
+    );
+    const channel = MockChatSdk.instances[0]?.channels.get(channelId);
+    expect(channel?.post).toHaveBeenCalledWith({
+      markdown:
+        "**Added to the board**\n- Send INC the proposal · Jo\n- Book the venue",
+    });
   });
 
   it("refuses a request that is not a space notice", async () => {

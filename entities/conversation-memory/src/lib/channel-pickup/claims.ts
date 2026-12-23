@@ -36,6 +36,8 @@ export interface ChannelOrigin {
 /** One claimed range of a space conversation, as each kind of pickup reads it. */
 export interface ChannelBatch {
   origin: ChannelOrigin;
+  /** What names this batch's records: see `batchKey`. */
+  key: string;
   /** Messages before the new ones, context only. */
   context: PositionedMessage[];
   /** The messages not processed yet. */
@@ -105,8 +107,11 @@ const UNKNOWN_SPEAKER = {
 async function activeClaims(
   deps: ClaimPickupDeps,
   conversationId: string,
+  key: string,
   from: number,
 ): Promise<RecordedClaim[]> {
+  const ofGroups = `${flatId(conversationId, "group")}-`;
+  const isGroup = key !== conversationId;
   const options = {
     filter: {
       metadata: { conversationId, status: "active" },
@@ -126,12 +131,15 @@ async function activeClaims(
     ),
   ]);
   const earlier = (kind: ClaimKind, id: string): boolean =>
-    (sourcePositionOf(id, `${flatId(conversationId, kind)}-`) ?? 0) < from;
+    (sourcePositionOf(id, `${flatId(key, kind)}-`) ?? 0) < from;
   return [
     ...decisions.map((entity) => ({ kind: "decision" as const, entity })),
     ...insights.map((entity) => ({ kind: "insight" as const, entity })),
   ]
-    .filter(({ kind, entity }) => earlier(kind, entity.id))
+    .filter(
+      ({ kind, entity }) =>
+        entity.id.startsWith(ofGroups) === isGroup && earlier(kind, entity.id),
+    )
     .map(({ kind, entity }) => ({
       id: entity.id,
       kind,
@@ -141,13 +149,13 @@ async function activeClaims(
 
 /** A found claim under the id its message gives it: one, two… per message and kind. */
 function named(
-  conversationId: string,
+  key: string,
   claims: FoundClaim[],
 ): { claim: FoundClaim; id: string }[] {
   return claims.map((claim, index) => ({
     claim,
     id: flatId(
-      conversationId,
+      key,
       claim.kind,
       String(claim.sourcePosition),
       String(
@@ -239,11 +247,11 @@ export async function pickUpClaims(
   const { claims } = await deps.extractor.extract({
     context: batch.context,
     fresh: batch.fresh,
-    recorded: await activeClaims(deps, origin.conversationId, from),
+    recorded: await activeClaims(deps, origin.conversationId, batch.key, from),
     insights: deps.insights,
   });
   const found = named(
-    origin.conversationId,
+    batch.key,
     // An insight is never written while insights are not picked up.
     claims.filter((claim) => claim.kind === "decision" || deps.insights),
   ).filter(({ id }) => !batch.rejected.has(id));

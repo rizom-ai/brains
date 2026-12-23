@@ -135,6 +135,15 @@ export interface EntityReadGrantAccess {
   forGroup(
     groupId: string,
   ): Promise<(EntitySharingTarget & { grantId: string })[]>;
+  /**
+   * A record a package made for a group, shared with that group and nobody
+   * else. The package has no account, so the audit names it.
+   */
+  shareWithGroup(
+    serviceId: string,
+    groupId: string,
+    target: EntitySharingTarget,
+  ): Promise<void>;
   readers(
     actorUserId: string,
     target: EntitySharingTarget,

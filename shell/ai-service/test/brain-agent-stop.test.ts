@@ -69,6 +69,41 @@ describe("BrainAgent stop conditions", () => {
     ).toBe(false);
   });
 
+  it.each([
+    { code: "invalid_input", stop: false },
+    { code: "permission_denied", stop: true },
+    { code: "handler_failed", stop: true },
+  ])(
+    "only lets a repeat correct a rejected reference: $code",
+    ({ code, stop }) => {
+      const tool = { toolName: "playbook_manage", toolCallId: "repeat" };
+      expect(
+        shouldStopToolLoop({
+          steps: [
+            {
+              toolCalls: [
+                {
+                  ...tool,
+                  input: {
+                    action: "start",
+                    playbookId: "board-review",
+                    repeatAfter: "mistyped",
+                  },
+                },
+              ],
+              toolResults: [
+                {
+                  ...tool,
+                  output: { success: false, code, error: "Rejected" },
+                },
+              ],
+            },
+          ],
+        }),
+      ).toBe(stop);
+    },
+  );
+
   it("stops the tool loop after playbook_manage starts a playbook", () => {
     const shouldStop = shouldStopToolLoop({
       steps: [

@@ -75,10 +75,6 @@ const memoryService = withJobHandlers<
           },
           policy: ownerAutomation,
           scope: `New items are ${memoryVisibility}. ${captureInsights ? "Includes insights." : "Insights are off."}`,
-          prerequisite:
-            ownerAutomation && !runtime.spaces.length
-              ? "Ask the operator to configure shared chat spaces first."
-              : undefined,
         });
         const context = memoryContextOf(runtime);
         for (const [name, template] of Object.entries({

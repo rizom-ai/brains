@@ -232,6 +232,7 @@ export function initializeIdentityAndAgentServices(
     // Guest turns are priced where the model's published rates are known;
     // otherwise their cost is unknown and charged the answer cap.
     guestPricing: openAiGuestPricing(aiService.getConfig().model),
+    judge: (input) => aiService.judge(input),
     model: aiService.getModel(),
     answerModel: aiService.getAnswerModel?.(),
     modelId: aiService.getConfig().model,

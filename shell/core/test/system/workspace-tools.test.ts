@@ -178,6 +178,14 @@ function dataOf(response: ToolResponse): Record<string, unknown> {
 }
 
 describe("workspace_read", () => {
+  it("does not advertise surfaces handled by dedicated plugin tools", () => {
+    const read = createWorkspaceAgentTools(new StudioWorkspaceRegistry()).find(
+      (t) => t.name === "workspace_read",
+    );
+    if (!read) throw new Error("Missing workspace_read tool");
+    expect(read.description).not.toMatch(/board|inbox|opportunities/i);
+  });
+
   it("lists the workspaces the agent may open, with their actions", async () => {
     const { read } = setup(fresh());
 

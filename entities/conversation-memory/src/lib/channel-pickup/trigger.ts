@@ -80,18 +80,17 @@ export interface ChannelTriggerDeps {
   enqueue: (conversationId: string) => Promise<void>;
 }
 
-/** The configured space a stored message belongs to, as the chat interface recorded it. */
-function spaceIdOf(metadata: unknown): string | undefined {
+/**
+ * Whether a stored message was said in a space, as the chat interface
+ * recorded it: a configured one, or a room the brain keeps.
+ */
+function inSpace(metadata: unknown, spaces: readonly string[]): boolean {
   const parsed = conversationMessageMetadataSchema.safeParse(metadata ?? {});
-  return parsed.success ? parsed.data.spaceId : undefined;
-}
-
-function inSpace(
-  spaceId: string | undefined,
-  spaces: readonly string[],
-): boolean {
+  if (!parsed.success) return false;
+  const { spaceId, keptRoom } = parsed.data;
+  if (spaceId === undefined) return false;
   return (
-    spaceId !== undefined &&
+    keptRoom === true ||
     spaces.some((selector) => matchSpaceSelector(selector, spaceId))
   );
 }
@@ -101,7 +100,7 @@ export async function wakeUpChannel(
   deps: ChannelTriggerDeps,
   message: ConversationMessageAddedPayload,
 ): Promise<void> {
-  if (!inSpace(spaceIdOf(message.metadata), deps.spaces)) return;
+  if (!inSpace(message.metadata, deps.spaces)) return;
   await deps.enqueue(message.conversationId);
 }
 
@@ -115,7 +114,6 @@ const CATCH_UP_LIMIT = 500;
 export async function catchUpChannels(
   deps: ChannelTriggerDeps,
 ): Promise<string[]> {
-  if (deps.spaces.length === 0) return [];
   const conversations = await deps.conversations.list({
     limit: CATCH_UP_LIMIT,
   });
@@ -129,9 +127,7 @@ export async function catchUpChannels(
       const [latest] = await deps.conversations.getMessages(conversation.id, {
         range: { start: count, end: count },
       });
-      return inSpace(spaceIdOf(latest?.metadata), deps.spaces)
-        ? [conversation.id]
-        : [];
+      return inSpace(latest?.metadata, deps.spaces) ? [conversation.id] : [];
     }),
   );
   const queued = behind.flat();

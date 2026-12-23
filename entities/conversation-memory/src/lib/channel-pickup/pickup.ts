@@ -21,8 +21,8 @@ import {
 import type { MemoryEntityService } from "../memory-context";
 import { z } from "@brains/utils/zod";
 import type { ChannelClaimExtractor } from "./claim-extractor";
-import { chatMessageIdOf, saidToGroup, sourcePositionOf } from "./messages";
-import { pickUpClaims } from "./claims";
+import { chatMessageIdOf, groupOf, sourcePositionOf } from "./messages";
+import { claimEntityType, pickUpClaims } from "./claims";
 import type {
   BrainMember,
   ChannelActionItemExtractor,
@@ -33,6 +33,7 @@ import type {
 
 type ChannelNoticeSchema = z.ZodObject<{
   key: z.ZodString;
+  forGroup: z.ZodOptional<z.ZodBoolean>;
   cards: z.ZodArray<
     z.ZodObject<{
       id: z.ZodString;
@@ -67,6 +68,8 @@ type ChannelNoticeSchema = z.ZodObject<{
 const channelNoticeSchema: ChannelNoticeSchema = z.object({
   /** The message range it covers, e.g. "12-17". */
   key: z.string().min(1),
+  /** Announced in a group's room: what it lists is that group's alone. */
+  forGroup: z.boolean().optional(),
   cards: z.array(
     z.object({
       id: z.string().min(1),
@@ -209,11 +212,27 @@ export interface ChannelPickupDeps {
   visibility: ContentVisibility;
   /** The brain's members, who can own the cards the messages name them for. */
   members: () => Promise<BrainMember[]>;
+  /** The people group a room is for; none once it is deleted. */
+  group: (groupId: string) => Promise<PickupGroup | undefined>;
   now?: () => Date;
   /** How long a claim holds before another run may take it over. */
   claimTimeoutMs?: number;
   /** How many earlier messages the model sees as context. */
   contextSize?: number;
+}
+
+/** A people group whose room is read: what is found there is its alone. */
+export interface PickupGroup {
+  userIds: ReadonlySet<string>;
+  share(record: { entityType: string; id: string }): Promise<void>;
+}
+
+/**
+ * What names the records a batch makes. A group's are named apart from the
+ * team's, so neither batch reads or changes what the other made.
+ */
+export function batchKey(conversationId: string, groupId?: string): string {
+  return groupId ? flatId(conversationId, "group") : conversationId;
 }
 
 export type ChannelPickupResult =
@@ -314,9 +333,10 @@ type OwnCardWithAssignee = OwnCard & {
 async function ownCards(
   deps: ChannelPickupDeps,
   conversationId: string,
+  key: string,
   from: number,
 ): Promise<OwnCardWithAssignee[]> {
-  const prefix = `${flatId(conversationId, "message")}-`;
+  const prefix = `${flatId(key, "message")}-`;
   const entities = await deps.entityService.listEntities(
     {
       entityType: ACTION_ITEM_ENTITY_TYPE,
@@ -366,20 +386,20 @@ function announcement(card: NoticeCard): string {
  * moves the bookmark.
  */
 export async function pickUpChannel(
-  deps: ChannelPickupDeps,
+  teamDeps: ChannelPickupDeps,
   conversationId: string,
   jobId: string,
 ): Promise<ChannelPickupResult> {
-  const conversation = await deps.conversations.get(conversationId);
+  const conversation = await teamDeps.conversations.get(conversationId);
   if (!conversation) return { status: "no-conversation" };
 
-  const now = deps.now?.() ?? new Date();
-  const count = await deps.conversations.countMessages(conversationId);
-  const stored = await deps.bookmarks.get(conversationId);
+  const now = teamDeps.now?.() ?? new Date();
+  const count = await teamDeps.conversations.countMessages(conversationId);
+  const stored = await teamDeps.bookmarks.get(conversationId);
   const current: ChannelBookmark = stored ?? { processedThrough: 0 };
   if (current.processedThrough >= count) return { status: "up-to-date" };
 
-  const timeout = deps.claimTimeoutMs ?? DEFAULT_CLAIM_TIMEOUT_MS;
+  const timeout = teamDeps.claimTimeoutMs ?? DEFAULT_CLAIM_TIMEOUT_MS;
   if (current.claim && now.getTime() - Date.parse(current.claim.at) < timeout) {
     return { status: "claimed-elsewhere" };
   }
@@ -390,30 +410,50 @@ export async function pickUpChannel(
     claim: { through: count, jobId, at: now.toISOString() },
   };
   const won = stored
-    ? await deps.bookmarks.compareAndSet(conversationId, stored, claimed)
-    : await deps.bookmarks.setIfNotExists(conversationId, claimed);
+    ? await teamDeps.bookmarks.compareAndSet(conversationId, stored, claimed)
+    : await teamDeps.bookmarks.setIfNotExists(conversationId, claimed);
   if (!won) return { status: "claimed-elsewhere" };
 
   const from = current.processedThrough + 1;
-  const contextSize = deps.contextSize ?? DEFAULT_CONTEXT_SIZE;
+  const contextSize = teamDeps.contextSize ?? DEFAULT_CONTEXT_SIZE;
   const firstRead = Math.max(1, from - contextSize);
-  const messages = await deps.conversations.getMessages(conversationId, {
+  const messages = await teamDeps.conversations.getMessages(conversationId, {
     range: { start: firstRead, end: count },
   });
-  const positioned: PositionedMessage[] = messages
-    .map((message, index) => ({
-      position: firstRead + index,
-      message,
-      withBrain: isWithBrain(message),
-    }))
-    .filter(({ message }) => !saidToGroup(message));
+  const read: PositionedMessage[] = messages.map((message, index) => ({
+    position: firstRead + index,
+    message,
+    withBrain: isWithBrain(message),
+  }));
+  // One batch is for one audience: up to where the room changed hands.
+  const [first] = read.filter(({ position }) => position >= from);
+  const groupId = first && groupOf(first.message);
+  const next = read.find(
+    ({ position, message }) => position > from && groupOf(message) !== groupId,
+  );
+  const through = next ? next.position - 1 : count;
+  const group = groupId ? await teamDeps.group(groupId) : undefined;
+  const deps: ChannelPickupDeps = groupId
+    ? { ...teamDeps, visibility: "restricted" }
+    : teamDeps;
+  // Nobody is left to keep a deleted group's talk for.
+  const positioned =
+    groupId && !group
+      ? []
+      : read.filter(
+          ({ position, message }) =>
+            position <= through && groupOf(message) === groupId,
+        );
+  const key = batchKey(conversationId, groupId);
   const context = positioned.filter(({ position }) => position < from);
   const fresh = positioned.filter(({ position }) => position >= from);
-  const own = await ownCards(deps, conversationId, from);
+  const own = await ownCards(deps, conversationId, key, from);
   const { items, updates, withdrawals } = await deps.extractor.extract({
     context,
     fresh,
-    members: await deps.members(),
+    members: (await deps.members()).filter(
+      ({ id }) => !group || group.userIds.has(id),
+    ),
     cards: own,
   });
 
@@ -429,7 +469,7 @@ export async function pickUpChannel(
   const named = items.map((item, index) => ({
     item,
     id: flatId(
-      conversationId,
+      key,
       "message",
       String(item.sourcePosition),
       String(
@@ -548,6 +588,7 @@ export async function pickUpChannel(
             channelId: conversation.channelId,
             ...(channelName ? { channelName } : {}),
           },
+          key,
           context,
           fresh,
           rejected,
@@ -580,6 +621,19 @@ export async function pickUpChannel(
       ({ id, hash }) => (hash ? [[id, hash]] : []),
     ),
   );
+
+  // Before the batch counts as done, so a run that died here shares on its
+  // next try. Until then only admins can read what it wrote.
+  if (group) {
+    await Promise.all([
+      ...found.map(({ id }) =>
+        group.share({ entityType: ACTION_ITEM_ENTITY_TYPE, id }),
+      ),
+      ...(decided?.claims ?? []).map(({ kind, id }) =>
+        group.share({ entityType: claimEntityType(kind), id }),
+      ),
+    ]);
+  }
 
   // Finish only while the claim is still this run's; announce everything
   // the batch did that no earlier notice lists, so a crashed run's is too.
@@ -615,7 +669,8 @@ export async function pickUpChannel(
     const batch: ChannelNotice[] = Array.from(
       { length: Math.ceil(fresh.length / SPACE_NOTICE_ITEM_LIMIT) },
       (_, index) => ({
-        key: `${from}-${count}${index > 0 ? `-${index + 1}` : ""}`,
+        ...(groupId && { forGroup: true }),
+        key: `${from}-${through}${index > 0 ? `-${index + 1}` : ""}`,
         cards: fresh.slice(
           index * SPACE_NOTICE_ITEM_LIMIT,
           (index + 1) * SPACE_NOTICE_ITEM_LIMIT,
@@ -623,7 +678,7 @@ export async function pickUpChannel(
       }),
     );
     return {
-      processedThrough: count,
+      processedThrough: through,
       notices: keptNotices([...notices, ...batch]),
       ...(Object.keys(own).length > 0 ? { own } : {}),
       ...(latest.rejected || taken.length > 0
@@ -636,9 +691,10 @@ export async function pickUpChannel(
         : {}),
     };
   });
+  if (through < count) await pickUpChannel(teamDeps, conversationId, jobId);
   return {
     status: "processed",
-    through: count,
+    through,
     created: results,
     ...(decided && {
       decisions: decided.claims.flatMap(({ kind, id, hash }) =>

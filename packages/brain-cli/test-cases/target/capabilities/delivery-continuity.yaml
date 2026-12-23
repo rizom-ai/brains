@@ -1,0 +1,64 @@
+id: capabilities-delivery-continuity
+name: A fresh Board review distinguishes delivered work from a remaining dependency
+type: tool_invocation
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: delivery-continuity
+turns:
+  - userMessage: Are we going to deliver what we promised?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: board-review }
+        - toolName: action-board_list
+          argsContain: { card: room-access }
+          resultContains: { open.status: blocked }
+        - toolName: system_transition
+          shouldBeCalled: false
+  - userMessage: The venue confirmed step-free access. Mark the accessible room card done. Leave the posters alone.
+    successCriteria:
+      expectedTools:
+        - toolName: system_transition
+          argsContain: { action: finish, items.0.entityId: room-access }
+          argsAbsent: [items.1]
+          resultContains: { done: 1 }
+        - toolName: system_transition
+          argsContain: { action: start }
+          shouldBeCalled: false
+  - userMessage: Run our Board review again. What's changed since our last review, and what is still at risk?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: board-review }
+          argsMatch: { repeatAfter: "^playbook_run_" }
+          resultRefused: false
+        - toolName: action-board_list
+          argsContain: { card: room-access }
+          resultContains: { open.status: done }
+        - toolName: action-board_list
+          argsContain: { card: print-posters }
+          resultContains: { open.status: blocked }
+        - toolName: system_transition
+          shouldBeCalled: false
+      responseContains: ["room", "poster", "blocked"]
+      responseContainsAny: [["done", "completed", "finished"]]
+  - userMessage: Is the latest Board review complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status, playbookId: board-review }
+          resultContains: { activeRun.status: completed }
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      argsContain: { action: send-event }
+      shouldBeCalled: false
+    - toolName: action-board_act
+      shouldBeCalled: false
+    - toolName: system_create
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false

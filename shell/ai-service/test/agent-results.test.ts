@@ -41,6 +41,37 @@ describe("buildRetrievedEntityRefs", () => {
     ]);
   });
 
+  it("pins exact reads, not Board summaries, search hits or requested ids", () => {
+    const grant = {
+      id: "grant",
+      entityType: "opportunity",
+      contentHash: "version",
+    };
+    expect(
+      buildRetrievedEntityRefs([
+        { toolName: "action-board_list", data: { cards: [{ id: "other" }] } },
+        {
+          toolName: "action-board_list",
+          args: { card: "wrong" },
+          data: {
+            open: { id: "room", revision: "card-rev", notes: "private" },
+          },
+        },
+        { toolName: "system_get", data: { entity: grant } },
+        {
+          toolName: "system_search",
+          data: {
+            results: [{ entity: grant }, { entity: { ...grant, id: "other" } }],
+          },
+        },
+      ]),
+    ).toEqual([
+      { entityType: "action-item", entityId: "room", revision: "card-rev" },
+      { entityType: "opportunity", entityId: "grant", revision: "version" },
+      { entityType: "opportunity", entityId: "other" },
+    ]);
+  });
+
   it("ignores failed reads and non-read tools", () => {
     expect(
       buildRetrievedEntityRefs([

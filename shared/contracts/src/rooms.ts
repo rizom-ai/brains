@@ -173,10 +173,14 @@ export interface RoomGroupRequest {
   present: string[];
 }
 type RoomGroupAnswer = z.ZodObject<
-  { groupId: z.ZodOptional<z.ZodString> },
+  { groupId: z.ZodOptional<z.ZodString>; kept: z.ZodBoolean },
   z.core.$strict
 >;
-/** The people group a room belongs to, only while everyone in it is in it. */
+/**
+ * The people group a room belongs to, only while everyone in it is in it; and
+ * whether it is a room the brain keeps, the team's or such a group's. Only
+ * what is said in those becomes memory.
+ */
 export const roomGroupContract: BusContract<
   z.ZodType<RoomGroupRequest, RoomGroupRequest>,
   RoomGroupAnswer,
@@ -187,7 +191,10 @@ export const roomGroupContract: BusContract<
     roomId: z.string().min(1),
     present: z.array(z.string().min(1)),
   }),
-  response: z.strictObject({ groupId: z.string().min(1).optional() }),
+  response: z.strictObject({
+    groupId: z.string().min(1).optional(),
+    kept: z.boolean(),
+  }),
   delivery: "request",
 });
 

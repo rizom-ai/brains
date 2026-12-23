@@ -49,6 +49,11 @@ export function spaceNoticeCard(request: SpaceNoticeContent): CardElement {
   };
 }
 
+/** The notice where nothing can be pressed: its title over its lines. */
+function spaceNoticeText({ title, lines }: SpaceNoticeContent): string {
+  return [`**${title}**`, ...lines.map((line) => `- ${line}`)].join("\n");
+}
+
 /**
  * Whether a notice about a space's conversation may be posted there. It is
  * made from what was said there lately, so once strangers can read the space
@@ -58,11 +63,18 @@ export function noticeFitsPlace(
   place: Place,
   recent: readonly { metadata?: unknown }[],
 ): boolean {
-  if (place.kind === "private" || place.audience.permissionLevel === "trusted")
-    return true;
+  if (place.kind === "private") return true;
+  const { permissionLevel, groupId } = place.audience;
   return !recent.some(({ metadata }) => {
-    const level = coerceConversationMetadata(metadata)["userPermissionLevel"];
-    return level === "trusted" || level === "admin";
+    const said = coerceConversationMetadata(metadata);
+    // What a group said is for that group alone.
+    if (said["groupId"] !== undefined && said["groupId"] !== groupId)
+      return true;
+    const level = said["userPermissionLevel"];
+    return (
+      permissionLevel !== "trusted" &&
+      (level === "trusted" || level === "admin")
+    );
   });
 }
 
@@ -72,9 +84,14 @@ export async function postSpaceNotice(
   request: SpaceNoticeRequest,
 ): Promise<SpaceNoticeResult> {
   if (!deps.app) throw new Error("The chat app is not built");
+  // Matrix shows neither cards nor buttons, so there it is a message.
   const sent = await deps.app
     .channel(request.channelId)
-    .post({ card: spaceNoticeCard(request) });
+    .post(
+      request.interfaceType === "matrix"
+        ? { markdown: spaceNoticeText(request) }
+        : { card: spaceNoticeCard(request) },
+    );
   const botToken = deps.discordBotToken;
   if (request.interfaceType === "discord" && botToken) {
     await Promise.all(
