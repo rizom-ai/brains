@@ -11,5 +11,5 @@ bundles: [site]
 docs: []
 maturity: Pilot
 note: pages fed by entities (lists and details) are built in the default language only, menu label included
-checkedAt: 0.2.0-alpha.1181 # Rechecked translated pages, layout copy and the sitemap after the connection changes. Entity pages remain in the default language.
+checkedAt: 0.2.0-alpha.1182 # Rechecked localized routes, layout copy and sitemaps with the revised MCP boundary. Entity pages remain in the default language.
 ---
