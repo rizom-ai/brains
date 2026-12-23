@@ -138,13 +138,13 @@ Read next: [Theming Guide](/docs/theming-guide).
 
 A site package is structural. It provides layouts, hand-written routes, schema-first sections, initial content, entity display metadata, and optional head scripts, static assets, languages, and data sources. Themes stay separate. Backend behavior belongs in a separate explicitly composed plugin.
 
-Generated standalone instances can include:
+New instances with a site start on the built-in one and include a starter for your own:
 
 ```text
-src/site.tsx
+src/site.example.tsx
 ```
 
-When local `src/site.tsx` exists, the runtime uses it by convention. If `brain.yaml` also selects `site.package`, that package is the structural base and the local file layers layouts, routes, sections, content, and display metadata over it. Local `src/theme.css` still layers as a theme override.
+Rename it to `src/site.tsx` to use it. When local `src/site.tsx` exists, the runtime uses it by convention. If `brain.yaml` also selects `site.package`, that package is the structural base and the local file layers layouts, routes, sections, content, and display metadata over it. Local `src/theme.css` still layers as a theme override.
 
 ### Start from a shipped site
 

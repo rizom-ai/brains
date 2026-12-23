@@ -153,7 +153,7 @@ The runner performs a separate TLS handshake with SNI for each name through SSH.
 mybrain/
   brain.yaml                          # Brain configuration
   seed-content/                       # First-boot markdown
-  src/site.tsx, src/theme.css         # Site recipes only: local site and theme
+  src/site.example.tsx, src/theme.css # Site recipes only: site starter and local theme
   config/deploy.yml                   # Kamal deployment config
   bun.lock                            # Committed lockfile the image installs from
   deploy/Dockerfile                   # Repo-local runtime image build

@@ -84,26 +84,26 @@ brain init mybrain --no-interactive
 
 **Generated files**
 
-| File                                  | Always                                | With `--deploy`                       |
-| ------------------------------------- | ------------------------------------- | ------------------------------------- |
-| `brain.yaml`                          | Yes                                   | Yes                                   |
-| `package.json`                        | Yes                                   | Yes                                   |
-| `README.md`                           | Yes                                   | Yes                                   |
-| `.env.example`                        | Yes                                   | Yes                                   |
-| `.env.schema`                         | Yes                                   | Yes                                   |
-| `.gitignore`                          | Yes                                   | Yes                                   |
-| `tsconfig.json`                       | Yes                                   | Yes                                   |
-| `seed-content/`                       | Yes                                   | Yes                                   |
-| `src/site.tsx`, `src/theme.css`       | Site recipes (`professional`, `team`) | Site recipes (`professional`, `team`) |
-| `.env`                                | Only when a key is provided           | Only when a key is provided           |
-| `config/deploy.yml`                   | —                                     | Yes                                   |
-| `.kamal/hooks/pre-deploy`             | —                                     | Yes                                   |
-| `scripts/extract-brain-config.rb`     | —                                     | Yes                                   |
-| `deploy/Dockerfile`                   | —                                     | Yes                                   |
-| `deploy/scripts/*.ts`                 | —                                     | Yes                                   |
-| `.github/workflows/publish-image.yml` | —                                     | Yes                                   |
-| `.github/workflows/deploy.yml`        | —                                     | Yes                                   |
-| `.github/workflows/provision.yml`     | —                                     | Yes                                   |
+| File                                    | Always                                | With `--deploy`                       |
+| --------------------------------------- | ------------------------------------- | ------------------------------------- |
+| `brain.yaml`                            | Yes                                   | Yes                                   |
+| `package.json`                          | Yes                                   | Yes                                   |
+| `README.md`                             | Yes                                   | Yes                                   |
+| `.env.example`                          | Yes                                   | Yes                                   |
+| `.env.schema`                           | Yes                                   | Yes                                   |
+| `.gitignore`                            | Yes                                   | Yes                                   |
+| `tsconfig.json`                         | Yes                                   | Yes                                   |
+| `seed-content/`                         | Yes                                   | Yes                                   |
+| `src/site.example.tsx`, `src/theme.css` | Site recipes (`professional`, `team`) | Site recipes (`professional`, `team`) |
+| `.env`                                  | Only when a key is provided           | Only when a key is provided           |
+| `config/deploy.yml`                     | —                                     | Yes                                   |
+| `.kamal/hooks/pre-deploy`               | —                                     | Yes                                   |
+| `scripts/extract-brain-config.rb`       | —                                     | Yes                                   |
+| `deploy/Dockerfile`                     | —                                     | Yes                                   |
+| `deploy/scripts/*.ts`                   | —                                     | Yes                                   |
+| `.github/workflows/publish-image.yml`   | —                                     | Yes                                   |
+| `.github/workflows/deploy.yml`          | —                                     | Yes                                   |
+| `.github/workflows/provision.yml`       | —                                     | Yes                                   |
 
 The `deploy/scripts/` helpers are the ones the deploy and provision workflows run: `create-predeploy-backup.ts` with its parts `predeploy-backup-capture.ts`, `predeploy-backup-remote-steps.ts` and `predeploy-backup-report.ts`, `install-health-watchdog.ts`, `origin-firewall.ts`, `prepare-brain-volume.ts` (run by hand), `provision-server.ts`, `pull-local-models.ts`, `reload-homeserver.ts`, `restore-homeserver.ts` (run by hand), `update-dns.ts`, `verify-host.ts`, `write-ssh-key.ts`, the shared Hetzner and Cloudflare clients `hetzner-api.ts` and `cloudflare-api.ts`, and the shared `helpers.ts`.
 

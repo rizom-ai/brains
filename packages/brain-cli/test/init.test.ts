@@ -543,11 +543,14 @@ describe("brain init", () => {
       }
     });
 
-    it("should create src/site.tsx and src/theme.css for professional", () => {
+    it("should create an inactive starter site and src/theme.css for professional", () => {
       scaffold(testDir, { recipe: "professional" });
 
+      // src/site.tsx is always used when present, so the starter must not
+      // take that name: a new brain serves the recipe's built-in site.
+      expect(existsSync(join(testDir, "src", "site.tsx"))).toBe(false);
       const siteSource = readFileSync(
-        join(testDir, "src", "site.tsx"),
+        join(testDir, "src", "site.example.tsx"),
         "utf-8",
       );
       expect(siteSource).toContain('from "@rizom/site"');
@@ -564,6 +567,17 @@ describe("brain init", () => {
       expect(themeSource).toContain("Palette tokens");
       expect(themeSource).toContain("Semantic tokens");
       expect(themeSource).toContain("@theme inline");
+    });
+
+    it("adds no starter site next to a site the owner already has", () => {
+      mkdirSync(join(testDir, "src"), { recursive: true });
+      writeFileSync(join(testDir, "src", "site.tsx"), "export default {};\n");
+      scaffold(testDir, { recipe: "professional" });
+
+      expect(existsSync(join(testDir, "src", "site.example.tsx"))).toBe(false);
+      expect(readFileSync(join(testDir, "src", "site.tsx"), "utf-8")).toBe(
+        "export default {};\n",
+      );
     });
 
     it("should NOT create .env when no apiKey provided", () => {
@@ -1302,7 +1316,7 @@ volumes:
         "bun.lock",
         "brain.yaml",
         "tsconfig.json",
-        "src/site.tsx",
+        "src/site.example.tsx",
         "src/theme.css",
         ".env.schema",
         ".env.example",
