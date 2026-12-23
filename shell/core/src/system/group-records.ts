@@ -5,7 +5,14 @@ import {
   type BaseEntity,
 } from "@brains/entity-service";
 import { receivedText, type ReceivedRecord } from "@brains/plugins";
+import { matchingSections } from "./search-excerpt";
 import type { SystemServices } from "./types";
+
+/** A record as its readers see it. It says who reads it here in place of its
+ * own visibility: "restricted" made the model withhold it from its readers. */
+export interface GroupRecord extends Omit<BaseEntity, "visibility"> {
+  sharedWith: string;
+}
 
 type Services = Pick<SystemServices, "entityService" | "groupRecords">;
 
@@ -18,7 +25,7 @@ export async function groupRecordsHere(
   { entityService, groupRecords }: Services,
   context: ToolContext,
   entityType?: string,
-): Promise<BaseEntity[]> {
+): Promise<GroupRecord[]> {
   const { readerGroupId } = context;
   if (!readerGroupId) return [];
   const scope = permissionToVisibilityScope(context.userPermissionLevel);
@@ -33,13 +40,13 @@ export async function groupRecordsHere(
 async function asRead(
   entityService: Services["entityService"],
   record: ReceivedRecord,
-): Promise<BaseEntity> {
+): Promise<GroupRecord> {
   const { grantId, entity, view } = record;
-  const { entityType, visibility, contentHash, created, updated } = entity;
+  const { entityType, contentHash, created, updated } = entity;
   return {
     id: grantId,
     entityType,
-    visibility,
+    sharedWith: "the group in this conversation",
     contentHash,
     created,
     updated,
@@ -54,7 +61,7 @@ export async function searchGroupRecords(
   context: ToolContext,
   query: string,
   entityType?: string,
-): Promise<{ entity: BaseEntity; score: number }[]> {
+): Promise<{ entity: GroupRecord; score: number }[]> {
   const records = await groupRecordsHere(services, context, entityType);
   if (records.length === 0) return [];
   const stillShared = async (): Promise<boolean> => {
@@ -79,4 +86,22 @@ export async function searchGroupRecords(
     entity,
     score: scores[index] ?? 0,
   }));
+}
+
+/** A group record as a search hit: whole when short, else what matches. */
+export function groupHit(
+  { entity, score }: { entity: GroupRecord; score?: number },
+  query: string,
+  excerptChars: number,
+): Record<string, unknown> {
+  const scored = score === undefined ? {} : { score };
+  const { content, ...withoutContent } = entity;
+  return content.length <= excerptChars
+    ? { ...scored, entity }
+    : {
+        ...scored,
+        entity: withoutContent,
+        excerpt: matchingSections(content, query, excerptChars),
+        excerpted: true,
+      };
 }

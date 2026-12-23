@@ -10,7 +10,11 @@ import type { SystemServices } from "./types";
 import { getInputSchema, listInputSchema, searchInputSchema } from "./schemas";
 import { notFoundHere, sanitizeEntity } from "./tool-helpers";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
-import { groupRecordsHere, searchGroupRecords } from "./group-records";
+import {
+  groupHit,
+  groupRecordsHere,
+  searchGroupRecords,
+} from "./group-records";
 import { assertGuestReader } from "./guest-read-context";
 import {
   matchingPassages,
@@ -152,19 +156,26 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           return {
             success: true,
             data: {
-              results: await Promise.all(
-                [
-                  ...entries,
-                  ...(await groupRecordsHere(services, context, entityType)),
-                ].map((entity) =>
-                  searchHit(
-                    { entity },
-                    input.query,
-                    services,
-                    services.searchBudget.excerptChars,
+              results: [
+                ...(await Promise.all(
+                  entries.map((entity) =>
+                    searchHit(
+                      { entity },
+                      input.query,
+                      services,
+                      services.searchBudget.excerptChars,
+                    ),
                   ),
+                )),
+                ...(await groupRecordsHere(services, context, entityType)).map(
+                  (entity) =>
+                    groupHit(
+                      { entity },
+                      input.query,
+                      services.searchBudget.excerptChars,
+                    ),
                 ),
-              ),
+              ],
               notSearchable: {
                 entityType,
                 hint: `${entityType} is not in the search index, so the results are its entries, unranked.`,
@@ -211,13 +222,19 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           success: true,
           data: {
             results: await Promise.all(
-              results.map((r) =>
-                searchHit(
-                  r,
-                  input.query,
-                  services,
-                  services.searchBudget.excerptChars,
-                ),
+              results.map(async (r) =>
+                "sharedWith" in r.entity
+                  ? groupHit(
+                      { entity: r.entity, score: r.score },
+                      input.query,
+                      services.searchBudget.excerptChars,
+                    )
+                  : searchHit(
+                      { ...r, entity: r.entity },
+                      input.query,
+                      services,
+                      services.searchBudget.excerptChars,
+                    ),
               ),
             ),
             ...(belowThreshold && { belowThreshold }),
@@ -260,7 +277,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
       "get",
       "Retrieve a specific entity by type and identifier (ID, slug, or title). When the user asks to read, show or verify an entity, call system_get in that turn instead of answering from earlier results in this conversation: stored content can change outside this conversation. If retrieval fails, report the entity as not found rather than describing related generation work as pending.",
       getInputSchema,
-      async (input, context) => {
+      async (input, context): Promise<ToolResult> => {
         assertGuestReader(context);
         if (!entityService.getEntityTypes().includes(input.entityType)) {
           return {

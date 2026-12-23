@@ -88,7 +88,20 @@ describe("what is shared with a group", () => {
       const answer = await run(tool, input, room("board"));
       expect(answer).not.toContain("secret-budget-2027");
       expect(answer).not.toContain("remark");
+      // Said to be restricted, the model withheld it from its own readers.
+      expect(answer).not.toContain("restricted");
+      expect(answer).toContain("the group in this conversation");
     }
+  });
+
+  it("shows a long one, or a file's text, by the part that matches", async () => {
+    const long = `# Other\n\n${"filler ".repeat(4000)}\n\n# Budget\n\nIt is 40.`;
+    const { run } = setup([
+      { ...budget, view: { title: "Budget 2027", body: long } },
+    ]);
+    const answer = await run("system_search", search, room("board"));
+    expect(answer).toContain("It is 40.");
+    expect(answer.length).toBeLessThan(long.length);
   });
 
   it("is nowhere else, for any question", async () => {
