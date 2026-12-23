@@ -34,6 +34,16 @@ export const types = [
     count: 7,
     capabilities: editCapabilities,
   },
+  {
+    entityType: "project",
+    classification: "system",
+    label: "Projects",
+    singularLabel: "Project",
+    isSingleton: false,
+    hasBody: true,
+    count: 0,
+    capabilities: editCapabilities,
+  },
   // A collection: each series counts the field notes it holds.
   {
     entityType: "series",

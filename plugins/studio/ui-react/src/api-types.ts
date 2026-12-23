@@ -59,6 +59,7 @@ export interface StudioWorkspaceInfo extends Omit<
 export interface StudioNavigation {
   mediaCounts: StudioMediaCounts;
   groupings: StudioGrouping[];
+  projectGrouping?: string;
   types: EntityTypeInfo[];
   workspaces: StudioWorkspaceInfo[];
 }

@@ -1,7 +1,16 @@
 import * as stylex from "@stylexjs/stylex";
 
 export const collectionMemberStyles: Record<
-  "section" | "head" | "count" | "summary" | "stack" | "row" | "choice",
+  | "section"
+  | "head"
+  | "count"
+  | "summary"
+  | "stack"
+  | "row"
+  | "choice"
+  | "link"
+  | "title"
+  | "instructions",
   stylex.StyleXStyles
 > = stylex.create({
   // Below the document, apart from it, like the rest of a collection's page.
@@ -14,6 +23,16 @@ export const collectionMemberStyles: Record<
     borderTopStyle: "solid",
     borderTopColor: "var(--console-rule)",
   },
+  link: {
+    color: "var(--console-accent-text)",
+    display: "inline-flex",
+    alignItems: "center",
+    minHeight: 44,
+    textUnderlineOffset: 3,
+    textDecorationLine: { default: "none", ":hover": "underline" },
+  },
+  title: { fontSize: 20, lineHeight: 1.2, letterSpacing: "-0.025em" },
+  instructions: { whiteSpace: "pre-wrap" },
   summary: {
     cursor: "pointer",
     fontFamily: "var(--console-ui)",

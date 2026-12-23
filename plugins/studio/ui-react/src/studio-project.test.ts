@@ -16,7 +16,7 @@ function thread(id: string, target: string, project = true): ChatSession {
     },
   };
 }
-it("groups by typed collection identity and current membership, never by title", () => {
+it("groups only project handoffs and explicitly linked conversations, never by title or membership", () => {
   const threads = [
     thread("a", "series:a"),
     thread("b", "series:a"),
@@ -28,13 +28,13 @@ it("groups by typed collection identity and current membership, never by title",
     { ...thread("request", "series:a"), pendingApprovals: 1 },
   ];
   expect(
-    projectThreads(threads, "series:a", new Set(["note:one", "topic:b"]), [
-      "member",
-    ]).map((t) => t.id),
-  ).toEqual(["member", "request", "a", "b", "regular"]);
+    projectThreads(threads, "series:a", new Set(["member"]), ["member"]).map(
+      (t) => t.id,
+    ),
+  ).toEqual(["member", "request", "a", "b"]);
   expect(
     projectThreads(threads, "series:a", new Set(), []).map((t) => t.id),
-  ).toEqual(["request", "a", "b", "regular"]);
+  ).toEqual(["request", "a", "b"]);
 });
 it("links every independent project conversation back to the exact collection", () => {
   const a = thread("one", "series:a:b");

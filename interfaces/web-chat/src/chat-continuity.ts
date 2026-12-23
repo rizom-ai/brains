@@ -19,7 +19,13 @@ import { observeChatRead, type ReportChatRead } from "./chat-read-checks";
 import { sha256Hex } from "@brains/utils/hash";
 
 const stateSchema = chatContinuitySchema
-  .pick({ since: true, pins: true, read: true, bookmarks: true })
+  .pick({
+    since: true,
+    pins: true,
+    read: true,
+    bookmarks: true,
+    projectLinks: true,
+  })
   .extend({
     drafts: z
       .array(
@@ -128,12 +134,22 @@ export async function syncChatState(
   if (!parsed.success)
     return new Response("Invalid sync request", { status: 400 });
   const input = parsed.data;
+  const link = input.projectLink;
+  // Personal organization only: never alter the conversation's handoff or share it.
+  if (
+    link?.linked &&
+    (input.expectedUserId !== userId ||
+      !(await access.conversation(link.conversationId)) ||
+      !(await access.entry({ entityType: "project", id: link.projectId })))
+  )
+    return new Response("Link unavailable", { status: 403 });
   const run = (): Promise<Response> =>
     syncPersonalState(input, runtime, userId);
   return input.session !== undefined &&
     !input.draft &&
     !input.pin &&
     !input.bookmark &&
+    !input.projectLink &&
     !input.read
     ? observeChatRead("draft", run, access.reportRead)
     : run();
@@ -172,6 +188,19 @@ async function syncPersonalState(
       draft.revision !== (previous?.revision ?? cleared?.revision ?? "") &&
       draft.text !== (previous?.text ?? ""),
     );
+    if (input.projectLink) {
+      const { projectId, conversationId, linked } = input.projectLink;
+      const rest = (state.projectLinks ?? []).filter(
+        ([project, conversation]) =>
+          project !== projectId || conversation !== conversationId,
+      );
+      if (linked) {
+        if (rest.length >= 500)
+          return new Response("Project link limit reached", { status: 409 });
+        rest.unshift([projectId, conversationId]);
+      }
+      state.projectLinks = rest;
+    }
     if (bookmark) {
       const { conversationId, messageId, saved } = bookmark;
       const rest = (state.bookmarks ?? []).filter(
@@ -221,7 +250,11 @@ async function syncPersonalState(
     if (
       !current
         ? !(await store.setIfNotExists(userId, state))
-        : (pin || bookmark || read || (draft && !conflict)) &&
+        : (pin ||
+            bookmark ||
+            input.projectLink ||
+            read ||
+            (draft && !conflict)) &&
           !(await store.compareAndSet(userId, current, state))
     )
       continue;
@@ -235,6 +268,7 @@ async function syncPersonalState(
         since: state.since,
         pins: state.pins,
         bookmarks: state.bookmarks ?? [],
+        ...(state.projectLinks && { projectLinks: state.projectLinks }),
         read: state.read,
         draft: { text: saved?.text ?? "", revision },
         conflict,
