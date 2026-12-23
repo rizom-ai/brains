@@ -14,7 +14,10 @@ import {
   authIdentityLinkedChannel,
   type AuthIdentitySummary,
   BRAIN_BOT_LOCALPART,
+  permissionToVisibilityScope,
   roomMissedContract,
+  roomReadersContract,
+  studioEntryContextContract,
   roomReadContract,
   ROOM_FILE_MAX_BYTES,
   roomAddContract,
@@ -927,6 +930,16 @@ export function createMatrixServerPackage(
             people: (): TeamPerson[] => team,
             everyone: (): EveryoneRoom | undefined => everyone,
             isGroupRoom: (roomId): boolean => groupRooms.has(roomId),
+            isReadable: async (about, level): Promise<boolean> => {
+              const entry = await runtime.messaging.request(
+                studioEntryContextContract,
+                {
+                  ...about,
+                  visibilityScope: permissionToVisibilityScope(level),
+                },
+              );
+              return entry.status === "answered" && entry.data !== null;
+            },
             actAs: async (userId): Promise<ActingAccount | undefined> => {
               const state = await peopleState.get(userId);
               return state?.keys === "held"
@@ -1032,6 +1045,9 @@ export function createMatrixServerPackage(
           runtime.answer(roomOpenContract, async ({ request }) => ({
             roomId: await rooms.open(request),
           }));
+          runtime.answer(roomReadersContract, ({ request }) =>
+            rooms.readers(request),
+          );
           runtime.answer(roomAddContract, async ({ request }) => {
             await rooms.add(request);
             return { added: true as const };
@@ -1086,6 +1102,7 @@ export function createMatrixServerPackage(
                           userId: user.userId,
                           name: user.displayName,
                           accounts,
+                          level: user.role === "admin" ? "admin" : "trusted",
                         },
                       ]
                     : [];

@@ -6,12 +6,24 @@ import { roomPreview } from "./room-words";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 
-const GROUPS: { label: string; kinds: Room["kind"][] }[] = [
-  { label: "Rooms", kinds: ["team", "group", "room"] },
-  { label: "People", kinds: ["person"] },
+const GROUPS: { label: string; has: (room: Room) => boolean }[] = [
+  {
+    label: "Rooms",
+    has: ({ kind, about }) =>
+      !about && ["team", "group", "room"].includes(kind),
+  },
+  { label: "About an entry", has: ({ about }) => about !== undefined },
+  {
+    label: "People",
+    has: ({ kind, about }) => !about && kind === "person",
+  },
   // Heads the chats by topic too, which follow the list.
-  { label: "With the brain", kinds: ["brain"] },
+  {
+    label: "With the brain",
+    has: ({ kind, about }) => !about && kind === "brain",
+  },
 ];
+const ALWAYS = "With the brain";
 
 /** Rooms and people, above the chats. Nothing in a brain without rooms. */
 export function RoomList(props: {
@@ -22,9 +34,9 @@ export function RoomList(props: {
   if (props.rooms.length === 0) return null;
   return (
     <>
-      {GROUPS.map(({ label, kinds }) => {
-        const rooms = props.rooms.filter(({ kind }) => kinds.includes(kind));
-        if (rooms.length === 0 && !kinds.includes("brain")) return null;
+      {GROUPS.map(({ label, has }) => {
+        const rooms = props.rooms.filter(has);
+        if (rooms.length === 0 && label !== ALWAYS) return null;
         return (
           <section key={label} aria-label={label}>
             <h3 className={chatClass("", chatLayout.dayLabel)}>{label}</h3>

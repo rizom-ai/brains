@@ -336,8 +336,8 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
  */
 // Ask loads with its first opening, so editing never waits on Chat.
 const LazyAskPanel = lazy(async () => {
-  const module = await import("./studio-ask-panel");
-  return { default: module.StudioAskPanel };
+  const module = await import("./studio-ask-beside");
+  return { default: module.StudioAskBeside };
 });
 
 function askPanelFor(
@@ -346,7 +346,7 @@ function askPanelFor(
 ): ReactElement | null {
   const { ask, editor, dispatchEditor } = props;
   const { mode, body } = editor;
-  if (!ask?.open || mode.kind !== "edit" || !model.canAssist) return null;
+  if (!ask?.open || mode.kind !== "edit" || !model.canAsk) return null;
   const descriptors = model.entitySchema.fields;
   const apply = (
     proposal: Proposal,
@@ -376,7 +376,10 @@ function askPanelFor(
   return (
     <Suspense fallback={null}>
       <LazyAskPanel
-        key={`${model.selectedEntityType}:${mode.entity.id}`}
+        key={`${model.selectedEntityType}:${mode.entity.id}:${ask.roomId ?? ""}`}
+        roomId={ask.roomId}
+        onOpenInChat={ask.openInChat}
+        onMakeNote={ask.makeNote}
         chatApiPath={ask.chatApiPath}
         draftStore={ask.draftStore}
         entityType={model.selectedEntityType}
@@ -387,7 +390,7 @@ function askPanelFor(
         unsaved={props.hasUnsavedChanges}
         selection={ask.selection}
         onClearSelection={() => ask.setSelection(null)}
-        fields={askFields(descriptors)}
+        fields={model.canAssist ? askFields(descriptors) : []}
         agents={props.agentTargets}
         onApply={apply}
         onClose={() => ask.setOpen(false)}

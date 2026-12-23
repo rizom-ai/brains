@@ -15,18 +15,91 @@ export const askStyles: Record<
   | "about"
   | "clear"
   | "close"
+  | "closeBeside"
   | "closed"
   | "who"
   | "whoSelect"
   | "thread"
   | "notice"
   | "starters"
-  | "starter",
+  | "starter"
+  | "toggleAlways"
+  | "away"
+  | "action"
+  | "sees"
+  | "tabs"
+  | "tab"
+  | "tabHere"
+  | "begin"
+  | "beginFoot"
+  | "sub",
   stylex.StyleXStyles
 > = stylex.create({
   // On a phone the head has no room; Ask moves to the bar below the writing.
   toggleHead: {
     display: { default: null, "@media (max-width: 640px)": "none" },
+  },
+  // Who only reads the entry has no bar below the writing.
+  toggleAlways: {
+    minHeight: { default: null, "@media (max-width: 640px)": 44 },
+  },
+  away: { display: "none" },
+  action: { marginInlineStart: "auto", flexShrink: 0 },
+  sees: {
+    margin: 0,
+    paddingInline: 16,
+    paddingBlockStart: 8,
+    fontSize: 13,
+    color: "var(--console-text-muted)",
+  },
+  tabs: {
+    display: "flex",
+    gap: 6,
+    paddingBlock: 8,
+    paddingInline: 16,
+    overflowX: "auto",
+    flexShrink: 0,
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: "var(--console-rule)",
+  },
+  tab: {
+    flexShrink: 0,
+    minHeight: { default: 34, "@media (max-width: 900px)": 44 },
+    paddingInline: 12,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: "var(--console-rule-strong)",
+    borderRadius: 8,
+    backgroundColor: "transparent",
+    color: "var(--console-text)",
+    fontFamily: UI,
+    fontSize: 14,
+    fontWeight: 600,
+    cursor: "pointer",
+  },
+  tabHere: {
+    borderColor: "var(--console-accent)",
+    backgroundColor: "var(--console-accent-soft)",
+    color: "var(--console-accent-text)",
+  },
+  begin: {
+    flexGrow: 1,
+    minHeight: 0,
+    overflowY: "auto",
+    display: "flex",
+    flexDirection: "column",
+    gap: 12,
+    padding: 16,
+    fontSize: 14,
+    lineHeight: 1.5,
+  },
+  beginFoot: { padding: 16 },
+  sub: {
+    display: "block",
+    fontSize: 13,
+    fontWeight: 400,
+    color: "var(--console-text-muted)",
   },
   toggleBar: {
     display: { default: "none", "@media (max-width: 640px)": "inline-flex" },
@@ -103,6 +176,8 @@ export const askStyles: Record<
     lineHeight: 1,
   },
   close: { marginInlineStart: "auto" },
+  // The button beside it is at the end already.
+  closeBeside: { marginInlineStart: 0 },
   who: {
     display: "flex",
     alignItems: "center",

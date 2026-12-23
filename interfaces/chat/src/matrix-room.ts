@@ -1,4 +1,9 @@
-import { isBrainBotUserId } from "@brains/contracts";
+import {
+  isBrainBotUserId,
+  ROOM_ENTRY_STATE,
+  roomEntrySchema,
+  type RoomEntry,
+} from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 
 /** A room's current state, as its homeserver sends it. */
@@ -46,6 +51,8 @@ export interface MatrixRoom {
   joinRule: string | undefined;
   /** History only members and people invited may read. */
   closedHistory: boolean;
+  /** The entry it was opened about. */
+  about?: RoomEntry | undefined;
 }
 
 /**
@@ -81,8 +88,10 @@ export function readMatrixRoom(
   )
     return undefined;
   if (hasOpenThirdPartyInvite(events.data)) return undefined;
+  const about = roomEntrySchema.safeParse(content(ROOM_ENTRY_STATE)).data;
   const joinRule = content("m.room.join_rules")?.["join_rule"];
   return {
+    ...(about && { about }),
     others: present
       .map((event) => event.state_key)
       .filter((userId) => userId !== bot),

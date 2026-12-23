@@ -1,11 +1,14 @@
 import {
   matrixBotCredentialsContract,
   matrixEncryptContract,
+  permissionToVisibilityScope,
   roomGroupContract,
+  studioEntryContextContract,
   spaceNoticeContract,
   type AgentResponse,
   type MatrixBotCredentials,
   type MatrixEncryptAnswer,
+  type StudioEntryContext,
 } from "@brains/contracts";
 import {
   interfaceRuntime,
@@ -647,6 +650,13 @@ export function createChatInterface(
       const turnDeps: ConstructorParameters<typeof ChatTurnController>[0] = {
         identityAccess,
         placeOf,
+        readEntry: async (about, level): Promise<StudioEntryContext> => {
+          const entry = await runtime.request(studioEntryContextContract, {
+            ...about,
+            visibilityScope: permissionToVisibilityScope(level),
+          });
+          return entry.status === "answered" ? entry.data : null;
+        },
         config: effective,
         host: {
           context: runtime,

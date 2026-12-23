@@ -1,0 +1,237 @@
+/** @jsxImportSource react */
+import { AppFetchProvider, type AppFetch } from "@brains/app-ui-react";
+import type { Room, RoomsView } from "@brains/contracts";
+import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { Window } from "happy-dom";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { StudioApi } from "./api";
+import type { AskSelection } from "./ask-panel-model";
+import { createStudioQueryClient } from "./query-client";
+import { StudioApiProvider } from "./studio-api-context";
+import { StudioAskBeside } from "./studio-ask-beside";
+import { StudioChatDraftStore } from "./studio-chat-drafts";
+
+const ADA = { id: "@ada:brain", name: "Ada", is: "you" as const };
+const BOB = { id: "@bob:brain", name: "Bob Reed" };
+const CY = { id: "@cy:brain", name: "Cy" };
+const BRAIN = { id: "@_brain:brain", name: "Rover", is: "brain" as const };
+const ABOUT = { entityType: "note", entityId: "lantern" };
+const TALK: Room = {
+  id: "!talk",
+  kind: "room",
+  name: "Lantern night",
+  access: "ready",
+  about: ABOUT,
+  people: [BRAIN, ADA, BOB],
+};
+
+let restoreGlobals: RestoreGlobals;
+let windowInstance: Window;
+let root: Root;
+let view: RoomsView;
+let posted: { path: string; body: unknown }[];
+let sharing: unknown;
+let brainReads: boolean;
+let inChat: string[];
+let dropped: number;
+
+const fetch: AppFetch = async (input, init) => {
+  const { pathname } = new URL(String(input), "http://brain.test");
+  if (init?.method === "POST" && !pathname.endsWith("/room-seen"))
+    posted.push({ path: pathname, body: JSON.parse(String(init.body)) });
+  if (pathname === "/api/chat/context-sessions")
+    return Response.json({ conversationId: "own" });
+  if (pathname.startsWith("/api/chat/messages"))
+    return Response.json({ messages: [] });
+  if (pathname.startsWith("/api/chat/sessions")) return Response.json(sharing);
+  if (pathname.endsWith("/room-readers"))
+    return Response.json({ people: [BOB], brainReads });
+  if (pathname.endsWith("/room-messages") && init?.method === "POST")
+    return Response.json({ messageId: "$1" });
+  if (pathname.endsWith("/room-messages"))
+    return Response.json({ messages: [] });
+  if (pathname.endsWith("/room-news"))
+    return new Promise((_resolve, reject) =>
+      init?.signal?.addEventListener("abort", () => reject(new Error("off"))),
+    );
+  if (pathname.endsWith("/rooms") && init?.method === "POST") {
+    view = { ...view, rooms: [...view.rooms, TALK] };
+    return Response.json({ roomId: TALK.id });
+  }
+  if (pathname.endsWith("/rooms")) return Response.json(view);
+  return Response.json({});
+};
+
+beforeEach(() => {
+  windowInstance = new Window({ url: "http://brain.test/studio" });
+  restoreGlobals = installDomGlobals(windowInstance, {
+    ResizeObserver: windowInstance.ResizeObserver,
+    Event: windowInstance.Event,
+  });
+  const container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  view = { rooms: [], people: [BOB, CY] };
+  posted = [];
+  sharing = { sharing: null, readers: [{ id: "ada", name: "Ada", you: true }] };
+  brainReads = true;
+  inChat = [];
+  dropped = 0;
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  restoreGlobals();
+  await windowInstance.happyDOM.close();
+});
+
+const settle = async (): Promise<void> => {
+  for (const _ of [1, 2, 3]) await act(async () => Bun.sleep(5));
+};
+async function show(
+  more: { roomId?: string; selection?: AskSelection } = {},
+): Promise<void> {
+  await act(async () =>
+    root.render(
+      <AppFetchProvider fetch={fetch}>
+        <QueryClientProvider client={createStudioQueryClient()}>
+          <StudioApiProvider
+            api={new StudioApi({ basePath: "/studio", fetch })}
+          >
+            <StudioAskBeside
+              chatApiPath="/api/chat"
+              draftStore={new StudioChatDraftStore()}
+              entityType={ABOUT.entityType}
+              entityId={ABOUT.entityId}
+              title="Lantern night"
+              typeLabel="note"
+              savedBody="The lanterns go out at eleven."
+              unsaved={false}
+              selection={more.selection ?? null}
+              onClearSelection={() => void (dropped += 1)}
+              fields={[]}
+              agents={[]}
+              onApply={() => null}
+              onClose={() => undefined}
+              onOpenInChat={(id) => void inChat.push(id)}
+              roomId={more.roomId}
+            />
+          </StudioApiProvider>
+        </QueryClientProvider>
+      </AppFetchProvider>,
+    ),
+  );
+  await settle();
+}
+const text = (): string => document.body.textContent;
+function find(name: string): HTMLButtonElement {
+  const found = [...document.querySelectorAll("button")].find(
+    (one) =>
+      one.getAttribute("aria-label") === name || one.textContent.includes(name),
+  );
+  if (!found) throw new Error(`No button ${name} in: ${text()}`);
+  return found;
+}
+const press = async (name: string): Promise<void> => {
+  await act(async () => find(name).click());
+  await settle();
+};
+const began = (): boolean =>
+  posted.some(({ path }) => path.endsWith("/context-sessions"));
+
+describe("the conversations beside an entry", () => {
+  it("begin with one's own, with no tabs", async () => {
+    await show();
+    expect(began()).toBe(true);
+    expect(text()).toContain("Only you see this.");
+    expect(document.querySelectorAll("[aria-pressed]")).toHaveLength(0);
+    expect(find("Bring in people")).toBeTruthy();
+  });
+
+  it("start a new one with people who can read the entry", async () => {
+    await show();
+    await press("Bring in people");
+    expect(text()).toContain("Bob Reed");
+    expect(text()).not.toContain("Cy");
+    expect(find("Start talking").disabled).toBe(true);
+    await press("Bob Reed");
+    await press("Start talking");
+    expect(posted.at(-1)).toEqual({
+      path: "/studio/api/rooms",
+      body: {
+        kind: "room",
+        name: "Lantern night",
+        people: [BOB.id],
+        brain: true,
+        about: ABOUT,
+      },
+    });
+    expect(text()).toContain("Bob sees this too.");
+    await press("Open in Chat");
+    expect(inChat).toEqual([TALK.id]);
+  });
+
+  it("say when the brain cannot read the entry there", async () => {
+    brainReads = false;
+    await show();
+    await press("Bring in people");
+    expect(text()).toContain("though it cannot read this note there");
+  });
+
+  it("show only the rooms about this entry", async () => {
+    view.rooms = [
+      TALK,
+      {
+        ...TALK,
+        id: "!else",
+        about: { ...ABOUT, entityId: "x" },
+        people: [CY],
+      },
+    ];
+    await show();
+    expect(find("Only you").getAttribute("aria-pressed")).toBe("true");
+    expect(text()).not.toContain("Cy");
+    await press("Bob");
+    expect(text()).toContain("Bob sees this too.");
+  });
+
+  it("open on the room a link led from, and begin no chat of one's own", async () => {
+    view.rooms = [TALK];
+    await show({ roomId: TALK.id });
+    expect(text()).toContain("Bob sees this too.");
+    expect(began()).toBe(false);
+    await press("Only you");
+    expect(began()).toBe(true);
+  });
+
+  it("say so when that room is not theirs", async () => {
+    await show({ roomId: "!gone" });
+    expect(text()).toContain("This conversation is not open to you.");
+    await press("Ask the brain instead");
+    expect(began()).toBe(true);
+  });
+
+  it("quote the selected passage", async () => {
+    view.rooms = [TALK];
+    await show({
+      roomId: TALK.id,
+      selection: { from: 0, to: 12, text: "The lanterns" },
+    });
+    const field = document.querySelector("textarea");
+    if (!field) throw new Error("Nowhere to write");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        windowInstance.HTMLTextAreaElement.prototype,
+        "value",
+      )?.set?.call(field, "Is eleven right?");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press("Send message");
+    expect(posted.at(-1)?.body).toMatchObject({
+      text: "> The lanterns\n\nIs eleven right?",
+    });
+    expect(dropped).toBe(1);
+  });
+});

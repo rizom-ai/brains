@@ -42,6 +42,9 @@ export const roomStyles: Record<
   | "reply"
   | "marked"
   | "missed"
+  | "entry"
+  | "entryLink"
+  | "passage"
   | "missedText"
   | "missedPoints"
   | "newLine"
@@ -255,6 +258,33 @@ export const roomStyles: Record<
     borderRadius: 10,
     backgroundColor: "var(--console-card-soft)",
     boxShadow: "0 0 0 8px var(--console-card-soft)",
+  },
+  entry: {
+    paddingInline: { default: 14, [PHONE]: 4 },
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: "var(--console-rule)",
+  },
+  entryLink: {
+    minHeight: { default: null, [PHONE]: 44 },
+    color: "var(--console-accent-text)",
+  },
+  passage: {
+    marginBlock: "4px 6px",
+    marginInline: 0,
+    paddingBlock: 4,
+    paddingInline: 10,
+    maxHeight: 160,
+    overflowY: "auto",
+    borderInlineStartWidth: 3,
+    borderInlineStartStyle: "solid",
+    borderInlineStartColor: "var(--console-accent)",
+    backgroundColor: "var(--console-card-soft)",
+    fontSize: 14,
+    lineHeight: 1.5,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+    color: "var(--console-text)",
   },
   missed: {
     display: "flex",

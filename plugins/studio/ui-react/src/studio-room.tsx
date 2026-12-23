@@ -8,6 +8,7 @@ import {
   type RoomPerson,
 } from "@brains/contracts";
 import { Button, useFollowTail } from "@brains/app-ui-react";
+import { useQuery } from "@tanstack/react-query";
 import {
   useEffect,
   useRef,
@@ -15,6 +16,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
 } from "react";
 import {
   completeMention,
@@ -26,7 +28,14 @@ import { Face, Faces } from "./room-face";
 import { isNotable, roomNote, type RoomNote } from "./room-note";
 import { newsOf, RoomMissed } from "./room-missed";
 import { RoomPeople } from "./room-people";
-import { bodyText, firstName, whoReads } from "./room-words";
+import {
+  bodyText,
+  firstName,
+  othersIn,
+  splitQuote,
+  whoReads,
+  withQuote,
+} from "./room-words";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 import { usePublishPhoneBar } from "./phone-bar";
@@ -44,6 +53,8 @@ export function StudioRoom(props: {
   team: RoomPerson[];
   /** Hidden on a phone while the conversations are the screen. */
   phoneHidden: boolean;
+  /** Leads to the entry the room is about, where they can read it. */
+  entry?: { typeLabel: string; onOpen: () => void } | undefined;
   onBack: () => void;
   /** The message to show first, instead of the newest. */
   messageId?: string | undefined;
@@ -59,6 +70,13 @@ export function StudioRoom(props: {
   const api = useStudioApi();
   const [peopleOf, setPeopleOf] = useState<string>();
   const isPeopleOpen = peopleOf === room.id;
+  const { about } = room;
+  const readers = useQuery({
+    queryKey: ["studio", "room-readers", about?.entityType, about?.entityId],
+    queryFn: () =>
+      about ? api.roomReaders(about) : { people: [], brainReads: true },
+    enabled: isPeopleOpen && about !== undefined,
+  });
   const togglePeople = (): void =>
     setPeopleOf(isPeopleOpen ? undefined : room.id);
   // On a phone the top bar is the room's head, leading back to the list.
@@ -114,6 +132,19 @@ export function StudioRoom(props: {
           </button>
         </div>
       </header>
+      {props.entry && (
+        <div className={chatClass("studio-room-entry", roomStyles.entry)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            xstyle={roomStyles.entryLink}
+            onClick={props.entry.onOpen}
+          >
+            Open the {props.entry.typeLabel} →
+          </Button>
+        </div>
+      )}
       <div className={chatClass("", roomStyles.body)}>
         <div className={chatClass("", roomStyles.talk)}>
           {room.access === "ready" ? (
@@ -136,6 +167,7 @@ export function StudioRoom(props: {
             key={room.id}
             room={room}
             team={props.team}
+            allowed={about ? (readers.data?.people ?? []) : props.team}
             onAdd={async (people) => {
               await api.addToRoom({ roomId: room.id, people });
               await props.onChanged();
@@ -183,14 +215,23 @@ const CLOSED: Record<Exclude<Room["access"], "ready">, string> = {
     "Another Matrix app holds the keys to your messages, so you can read this room there and not here.",
 };
 
-function RoomTalk({
+/** What is said in a room, and where to answer. */
+export function RoomTalk({
   room,
   messageId,
   hidden,
   onMakeNote,
   onSeen,
+  passage,
+  onDropPassage,
+  note: noteAbove,
 }: {
   room: Room;
+  /** Words from the entry the next message is about. */
+  passage?: string | undefined;
+  onDropPassage?: (() => void) | undefined;
+  /** Just above where one writes. */
+  note?: ReactNode;
   messageId: string | undefined;
   hidden: boolean;
   onMakeNote: ((note: RoomNote) => void) | undefined;
@@ -320,7 +361,7 @@ function RoomTalk({
               <div className={chatClass("", roomStyles.messageBody)}>
                 <span className={chatClass("", chatLayout.speaker)}>You</span>
                 {replyTo && <Quote text={quoteOf(replyTo)} />}
-                <p className={chatClass("", chatLayout.paragraph)}>{text}</p>
+                <Words text={text} />
                 {state === "failed" ? (
                   <Button
                     type="button"
@@ -393,15 +434,19 @@ function RoomTalk({
           </Button>
         </div>
       )}
+      {noteAbove}
       <RoomComposer
         room={room}
+        passage={passage}
+        onDropPassage={onDropPassage}
         answering={answering && quoteOf(answering)}
         onStopAnswering={() => setAnswering(undefined)}
-        onSend={(text, files) => {
+        onSend={(written, files) => {
           files.forEach((file) => open.send({ text: file.name, file }));
-          if (!text) return;
+          if (!written) return;
+          const text = passage ? withQuote(passage, written) : written;
           const answered = messages?.find(({ id }) => id === answering)?.from;
-          const mentions = new Set(mentionedIn(text, room.people));
+          const mentions = new Set(mentionedIn(written, room.people));
           // Whoever is answered hears of it, the brain included.
           if (answered && answered !== you) mentions.add(answered);
           open.send({
@@ -410,6 +455,7 @@ function RoomTalk({
             ...(answering && { replyTo: answering }),
           });
           setAnswering(undefined);
+          if (passage) onDropPassage?.();
         }}
       />
     </>
@@ -504,24 +550,47 @@ function RoomMessage(props: {
           {props.answers && <Quote text={props.answers} />}
           {body.kind === "file" ? (
             <RoomFileView file={body} url={props.fileUrl} />
+          ) : body.kind === "text" ? (
+            <Words
+              text={body.text}
+              // The brain writes its answer in parts, which is no edit to people.
+              isEdited={body.edited === true && from.is !== "brain"}
+            />
           ) : (
             <p
               className={chatClass(
                 "",
                 chatLayout.paragraph,
-                body.kind !== "text" && chatLayout.sessionNote,
+                chatLayout.sessionNote,
               )}
             >
               {bodyText(body)}
-              {body.kind === "text" &&
-                body.edited &&
-                // The brain writes its answer in parts, which is no edit to people.
-                from.is !== "brain" &&
-                " (edited)"}
             </p>
           )}
         </div>
       </article>
+    </>
+  );
+}
+
+/** What someone wrote, under the passage they wrote it about. */
+function Words(props: { text: string; isEdited?: boolean }): ReactElement {
+  const { quote, rest } = splitQuote(props.text);
+  return (
+    <>
+      {quote && (
+        <blockquote
+          className={chatClass("studio-room-passage", roomStyles.passage)}
+        >
+          {quote}
+        </blockquote>
+      )}
+      {(rest || props.isEdited) && (
+        <p className={chatClass("", chatLayout.paragraph)}>
+          {rest}
+          {props.isEdited && " (edited)"}
+        </p>
+      )}
     </>
   );
 }
@@ -611,6 +680,9 @@ function RoomComposer(props: {
   /** What the message answers, in short. */
   answering: string | undefined;
   onStopAnswering: () => void;
+  /** What of the entry it is about. */
+  passage: string | undefined;
+  onDropPassage: (() => void) | undefined;
   /** Without text, only the files are sent. */
   onSend: (text: RoomDraft["text"], files: File[]) => void;
 }): ReactElement {
@@ -618,7 +690,7 @@ function RoomComposer(props: {
   const prompt = {
     brain: `Ask ${name}`,
     person: `Message ${firstName(name)}`,
-    room: `Message ${name}`,
+    room: `Message ${props.room.about ? othersIn(props.room) : name}`,
     team: `Message ${name}`,
     group: `Message ${name}`,
   }[kind];
@@ -731,6 +803,19 @@ function RoomComposer(props: {
           </Button>
         </div>
       )}
+      {props.passage && (
+        <div className={chatClass("", chatLayout.actions)}>
+          <Quote text={props.passage} />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={props.onDropPassage}
+          >
+            Don’t quote
+          </Button>
+        </div>
+      )}
       {files.length > 0 && (
         <div className={chatClass("", chatLayout.actions)}>
           {files.map((file, index) => (
@@ -788,7 +873,10 @@ function RoomComposer(props: {
           })}
           placeholder={prompt}
           value={text}
-          maxLength={ROOM_MESSAGE_MAX_LENGTH}
+          maxLength={
+            ROOM_MESSAGE_MAX_LENGTH -
+            (props.passage ? withQuote(props.passage, "").length : 0)
+          }
           rows={1}
           className={chatClass("", chatLayout.input)}
           onChange={({ target }) => {

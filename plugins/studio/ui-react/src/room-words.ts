@@ -36,11 +36,51 @@ export function bodyText(body: RoomMessageView["body"]): string {
   }
 }
 
+/** A message's words, apart from the passage it begins with. */
+export function splitQuote(text: string): { quote?: string; rest: string } {
+  const lines = text.split("\n");
+  const end = lines.findIndex((line) => !/^>( |$)/.test(line));
+  const quoted = lines.slice(0, end < 0 ? lines.length : end);
+  if (quoted.length === 0) return { rest: text };
+  return {
+    quote: quoted.map((line) => line.replace(/^> ?/, "")).join("\n"),
+    rest: lines.slice(quoted.length).join("\n").trim(),
+  };
+}
+
+const PASSAGE_LENGTH = 4_000;
+
+/** Words about a passage, which begins them as Matrix apps quote. */
+export function withQuote(passage: string, text: string): string {
+  const trimmed = passage.trim();
+  const shown =
+    trimmed.length > PASSAGE_LENGTH
+      ? `${trimmed.slice(0, PASSAGE_LENGTH)}…`
+      : trimmed;
+  const quote = shown
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
+  return `${quote}\n\n${text}`;
+}
+
+/** The others in a room, as few words as tell it apart. */
+export function othersIn({ people }: Room): string {
+  const names = people
+    .filter(({ is }) => !is)
+    .map(({ name }) => firstName(name));
+  if (names.length === 0) return "Nobody else";
+  return names.length > 3
+    ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`
+    : names.join(", ");
+}
+
 /** The line under a room's name in the list. */
 export function roomPreview({ kind, people, last }: Room): string {
   if (kind === "brain") return "Your ongoing chat, also in Element";
   if (!last) return "Nothing said yet";
-  const text = bodyText(last.body);
+  const said = splitQuote(bodyText(last.body));
+  const text = said.rest === "" ? (said.quote ?? "") : said.rest;
   const from = people.find(({ id }) => id === last.from);
   if (from?.is === "you") return `You: ${text}`;
   return kind === "person" || !from ? text : `${firstName(from.name)}: ${text}`;

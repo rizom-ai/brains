@@ -35,11 +35,17 @@ beforeEach(() => {
   deps = {
     brain: (): RoomPerson => ({ id: BOT, name: "Rover" }),
     people: (): TeamPerson[] => [
-      { userId: "ada", name: "Ada", accounts: [ADA, "@ada:else"] },
-      { userId: "bob", name: "Bob", accounts: [BOB] },
+      {
+        userId: "ada",
+        name: "Ada",
+        accounts: [ADA, "@ada:else"],
+        level: "admin",
+      },
+      { userId: "bob", name: "Bob", accounts: [BOB], level: "trusted" },
     ],
     everyone: (): EveryoneRoom => ({ roomId: ROOM, left: [] }),
     isGroupRoom: (): boolean => false,
+    isReadable: async (): Promise<boolean> => true,
     actAs: async (): Promise<undefined> => undefined,
     accountRooms: async (): Promise<AccountRoom[]> => listed,
     failed: (error): void => {

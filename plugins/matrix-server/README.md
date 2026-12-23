@@ -66,6 +66,25 @@ The link opens the room at that message, however far back, for someone who
 reads the room. It tells anyone else that the message is not there for them. A
 post made from the note leaves the link out.
 
+## A room about an entry
+
+**Bring in people**, in Ask beside an entry, opens a room about that entry. The
+room's own state says which (`ai.rizom.entry`, a type and an id), so every
+person's Studio finds it: beside the entry, and in Chat under _About an entry_.
+In another Matrix app it is a room like any other, named after the entry.
+
+- **Who can be in it:** the plugin asks Studio who can read the entry, when the
+  room is opened and again when someone is added. Anyone else is refused. The
+  room stays with its people when the entry is later closed to some of them;
+  the link then leads nowhere for those.
+- **What the brain knows:** each time it answers, it reads the entry as everyone
+  in the room may see it. An entry only admins can read stays unknown to it
+  there, also when only admins are in the room, and it says so.
+- **Passages:** a selected passage begins the message as a quote (`> …`), up to
+  4,000 characters.
+
+What someone asked the brain alone about the entry stays theirs.
+
 ## What someone missed
 
 A room in Studio shows where the new messages begin, counted from how far the

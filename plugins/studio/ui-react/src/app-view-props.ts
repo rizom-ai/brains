@@ -1,5 +1,6 @@
 import type { DraftRecovery } from "./use-draft-recovery";
 import type { AskSelection } from "./ask-panel-model";
+import type { RoomNote } from "./room-note";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
 import type {
   RuntimeStudioWorkspaceData,
@@ -135,4 +136,9 @@ export interface StudioAskState {
   /** The passage selected in the body, which Ask is then about. */
   selection: AskSelection | null;
   setSelection: (selection: AskSelection | null) => void;
+  /** The room about the entry that a link led here from. */
+  roomId?: string | undefined;
+  openInChat: (roomId: string) => void;
+  /** Opens a new note with this in it; absent for who cannot make one. */
+  makeNote?: ((note: RoomNote) => void) | undefined;
 }

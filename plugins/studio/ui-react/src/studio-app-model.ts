@@ -67,6 +67,8 @@ export interface EditorCapabilities {
   canDelete: boolean;
   canPublish: boolean;
   canAssist: boolean;
+  /** Whether they can talk about it, which reading it is enough for. */
+  canAsk: boolean;
   namedCreate: boolean;
   fieldIssues: ValidationIssue[] | undefined;
   destinationBlocked: boolean;
@@ -104,6 +106,7 @@ export function deriveEditorCapabilities(
     canDelete: capabilities?.canDelete === true,
     canPublish: capabilities?.canPublish === true,
     canAssist: canEdit && capabilities?.canAssist === true,
+    canAsk: mode.kind === "edit" && capabilities?.canRead === true,
     namedCreate,
     fieldIssues:
       saveState.kind === "error" ? saveState.issues : destinationIssues,

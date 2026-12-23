@@ -18,6 +18,7 @@ import {
   pendingApprovalCount,
   resolvedApprovalRequests,
 } from "./chat-workspace-model";
+import type { Room } from "@brains/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
@@ -25,11 +26,13 @@ import {
   useSyncExternalStore,
   useRef,
   useState,
+  type ComponentProps,
   type FormEvent,
   type ReactElement,
 } from "react";
 import {
   STUDIO_CHAT_WORKSPACE_ID,
+  studioEntryRoomPath,
   studioRoomPath,
 } from "../../src/chat-workspace";
 import type { EntityDetail, EntityTypeInfo, StudioWorkspaceInfo } from "./api";
@@ -263,6 +266,23 @@ export function StudioChatWorkspace(
     (type) => type.entityType === "note" && type.capabilities.canCreate,
   );
   const openRoom = rooms.find(({ id }) => id === props.roomId);
+  const entryOf = ({
+    id,
+    about,
+  }: Room): ComponentProps<typeof StudioRoom>["entry"] => {
+    const type = props.types.find(
+      ({ entityType, capabilities }) =>
+        entityType === about?.entityType && capabilities.canRead,
+    );
+    return (
+      about &&
+      type && {
+        typeLabel: type.singularLabel.toLowerCase(),
+        onOpen: (): void =>
+          props.navigate(studioEntryRoomPath(props.studioBasePath, about, id)),
+      }
+    );
+  };
   const session = props.sessionId;
   const canvas = useMemo(
     () =>
@@ -668,6 +688,7 @@ export function StudioChatWorkspace(
                   <StudioRoom
                     room={openRoom}
                     messageId={props.roomMessageId}
+                    entry={entryOf(openRoom)}
                     onMakeNote={
                       canMakeNotes
                         ? (note): void =>

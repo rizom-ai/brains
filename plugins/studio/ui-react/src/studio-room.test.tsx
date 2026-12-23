@@ -8,10 +8,12 @@ import {
 } from "@brains/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
-import { act } from "react";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { act, type ReactElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { StudioApi } from "./api";
 import { StudioApiProvider } from "./studio-api-context";
+import { createStudioQueryClient } from "./query-client";
 import { NewConversation } from "./new-conversation";
 import { RoomList } from "./room-list";
 import type { RoomNote } from "./room-note";
@@ -37,6 +39,7 @@ let messages: RoomMessageView[];
 let older: RoomMessageView[];
 let version: number;
 let wake: () => void;
+let queries: QueryClient;
 let refuse: boolean;
 let sent: {
   roomId: string;
@@ -62,6 +65,14 @@ function happens(message: RoomMessageView): void {
   messages.push(message);
   version += 1;
   wake();
+}
+
+function Providers({ children }: { children: ReactNode }): ReactElement {
+  return (
+    <QueryClientProvider client={queries}>
+      <StudioApiProvider api={api}>{children}</StudioApiProvider>
+    </QueryClientProvider>
+  );
 }
 
 const api = new StudioApi({
@@ -93,6 +104,11 @@ const api = new StudioApi({
       });
       return Response.json({ messageId: id });
     }
+    if (url.pathname.endsWith("/room-readers"))
+      return Response.json({
+        people: [{ id: "@dot:brain", name: "Dot" }],
+        brainReads: true,
+      });
     if (url.pathname.endsWith("/room-missed")) {
       missed.push(JSON.parse(String(init?.body)));
       return refuse
@@ -140,7 +156,7 @@ async function show(
 ): Promise<void> {
   await act(async () =>
     root.render(
-      <StudioApiProvider api={api}>
+      <Providers>
         <StudioRoom
           room={room}
           team={[
@@ -153,7 +169,7 @@ async function show(
           onChanged={async () => changes.push("changed")}
           onLeft={() => changes.push("left")}
         />
-      </StudioApiProvider>,
+      </Providers>,
     ),
   );
   await settle();
@@ -207,6 +223,7 @@ beforeEach(() => {
   messages = [said("$1", "@bob:brain", "Morning")];
   older = [];
   version = 1;
+  queries = createStudioQueryClient();
   wake = (): void => {};
   refuse = false;
   sent = [];
@@ -322,6 +339,31 @@ describe("a room in Studio", () => {
     });
   });
 
+  it("about an entry, lets in only who can read that", async () => {
+    await show({
+      ...ROOM,
+      kind: "room",
+      about: { entityType: "note", entityId: "lantern" },
+    });
+    const who = document.querySelector<HTMLButtonElement>(".studio-room-who");
+    await act(async () => who?.click());
+    await settle();
+    await act(async () => button("Add people").click());
+    expect(shown()).toContain("Dot");
+    expect(shown()).not.toContain("Cy");
+    expect(shown()).toContain("Only people who can read the entry");
+  });
+
+  it("shows a passage as a quote", async () => {
+    messages = [said("$1", "@bob:brain", "> The lanterns\n\nIs it right?")];
+    await show();
+    expect(document.querySelector("blockquote")?.textContent).toBe(
+      "The lanterns",
+    );
+    expect(shown()).toContain("Is it right?");
+    expect(shown()).not.toContain("> The");
+  });
+
   it("offers no note to someone who cannot make one", async () => {
     await show();
     expect(
@@ -404,7 +446,7 @@ describe("a room in Studio", () => {
     expect(seen).toEqual(["$1"]);
     await act(async () =>
       root.render(
-        <StudioApiProvider api={api}>
+        <Providers>
           <StudioRoom
             room={ROOM}
             team={[]}
@@ -413,7 +455,7 @@ describe("a room in Studio", () => {
             onChanged={async () => undefined}
             onLeft={() => {}}
           />
-        </StudioApiProvider>,
+        </Providers>,
       ),
     );
     await act(async () => happens(said("$2", "@bob:brain", "Later")));

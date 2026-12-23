@@ -25,6 +25,7 @@ import {
   useState,
   type FormEvent,
   type ReactElement,
+  type ReactNode,
 } from "react";
 import type { AgentTarget } from "./api";
 import {
@@ -46,6 +47,7 @@ import { ChatTurn, type ChatTurnProposals } from "./studio-chat-thread";
 import { useStudioApi } from "./studio-api-context";
 import { errorMessage } from "./ui-utils";
 import { useChatDraft } from "./use-chat-draft";
+import { useChatReaders } from "./use-chat-readers";
 import { useChatStream } from "./use-chat-stream";
 import { useChatThread } from "./use-chat-thread";
 
@@ -95,6 +97,12 @@ export interface StudioAskPanelProps {
     selection: AskSelection | null,
   ) => string | null;
   onClose: () => void;
+  /** Kept, but not shown: a conversation with others is in its place. */
+  hidden?: boolean | undefined;
+  /** Beside the close button. */
+  action?: ReactNode;
+  /** The conversations about this entry to switch between. */
+  tabs?: ReactNode;
 }
 
 /**
@@ -160,6 +168,9 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     };
     // The title seeds a new conversation only; renaming must not reopen it.
   }, [chatClient, props.entityType, props.entityId, attempt]);
+
+  // A chat can be shared from Chat, so this is asked and not assumed.
+  const { readers } = useChatReaders({ chatClient, sessionId });
 
   const {
     draftStore,
@@ -435,7 +446,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
   return (
     <aside
       ref={panelRef}
-      {...stylex.props(s.panel)}
+      {...stylex.props(s.panel, props.hidden && s.away)}
       aria-label="Ask"
       data-studio-ask-panel=""
     >
@@ -454,11 +465,12 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
             </button>
           )}
         </span>
+        {props.action}
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          xstyle={s.close}
+          xstyle={props.action ? s.closeBeside : s.close}
           aria-label="Close Ask"
           aria-keyshortcuts="Control+j Meta+j"
           onClick={props.onClose}
@@ -466,6 +478,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           ×
         </Button>
       </header>
+      {props.tabs}
       {props.agents.length > 0 && (
         <div {...stylex.props(s.who)}>
           <label htmlFor="studio-ask-who">Asking</label>
@@ -549,6 +562,13 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
             </button>
           ))}
         </div>
+      )}
+      {readers && (
+        <p {...stylex.props(s.sees)}>
+          {readers.sharing
+            ? "This chat is shared: others see it too."
+            : "Only you see this."}
+        </p>
       )}
       <Composer
         draft={draft}

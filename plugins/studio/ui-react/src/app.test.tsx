@@ -890,6 +890,7 @@ function renderCapabilityView(
       setOpen: () => {},
       selection: null,
       setSelection: () => {},
+      openInChat: () => {},
     },
     deleting: false,
     hasUnsavedChanges: page.dirty ?? false,
@@ -1731,7 +1732,8 @@ describe("capability-aware Studio controls", () => {
     );
     expect(edit).not.toContain("studio-editor-phone-save");
     expect(edit).not.toContain(">Delete<");
-    expect(edit).not.toContain("data-studio-ask-toggle");
+    // Reading it is enough to talk about it.
+    expect(edit).toContain('data-studio-ask-toggle="head"');
     expect(edit).not.toContain("Add to queue");
   });
 

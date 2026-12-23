@@ -10,14 +10,19 @@ import { askStyles } from "./studio-ask-panel.styles";
  */
 export function StudioAskToggle(props: {
   ask: StudioAskState;
-  placement: "head" | "bar";
+  /** `only` for who reads the entry, and has no bar to find it in. */
+  placement: "head" | "bar" | "only";
 }): ReactElement {
   return (
     <Button
       type="button"
       variant="ghost"
       xstyle={
-        props.placement === "head" ? askStyles.toggleHead : askStyles.toggleBar
+        {
+          head: askStyles.toggleHead,
+          bar: askStyles.toggleBar,
+          only: askStyles.toggleAlways,
+        }[props.placement]
       }
       data-studio-ask-toggle={props.placement}
       aria-pressed={props.ask.open}

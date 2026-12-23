@@ -168,7 +168,7 @@ export function StudioEditorSaveBar(
           Details
         </Button>
       )}
-      {props.ask && mode.kind === "edit" && props.model.canAssist && (
+      {props.ask && props.model.canAsk && (
         <StudioAskToggle ask={props.ask} placement="bar" />
       )}
     </footer>
