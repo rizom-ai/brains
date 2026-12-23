@@ -105,8 +105,14 @@ export function guestLookupStep(
     toolResults: readonly { toolName: string; output: unknown }[];
   }[],
   stepLimit: number,
+  isGuestPage?: (entity: unknown) => boolean,
 ): { activeTools?: string[]; toolChoice?: "required" } {
   if (steps.length >= stepLimit - 1) return { activeTools: [] };
+  const searchOnly = {
+    activeTools: ["system_search"],
+    toolChoice: "required" as const,
+  };
+  if (!steps.length && isGuestPage) return searchOnly;
   if (!steps.length)
     return { activeTools: ["system_search", "system_get", "system_list"] };
 
@@ -121,10 +127,15 @@ export function guestLookupStep(
   const hits = searchToolDataSchema.safeParse(result.data.data).data?.results;
   if (!hits) return {};
 
-  // A directory match describes a potential source, not its work. For real
-  // hits the model decides whether it can answer or needs the full record.
-  if (hits.every(({ entity }) => entity.entityType === "agent"))
-    return { activeTools: ["system_search"], toolChoice: "required" };
+  // Answer text can be complete even when the visitor's requested link is
+  // missing. A profile describes a potential source, not its work.
+  if (
+    hits.every(
+      ({ entity }) =>
+        entity.entityType === "agent" || (isGuestPage && !isGuestPage(entity)),
+    )
+  )
+    return searchOnly;
   return { activeTools: ["system_search", "system_get"] };
 }
 
@@ -132,8 +143,8 @@ export function guestLookupStep(
 export const guestVisitorInstructions = `## Public Visitor
 You are answering a visitor on this brain's public website. They came to explore this brain's work.
 Answer from this brain's public content: search it afresh before answering, including for general questions. On follow-ups search for the subject of the latest question, not just the previous topic.
-If the first search answers the question, answer directly. Otherwise make one more local lookup before asking peers or saying information is unavailable. If a likely page is excerpted and lacks the requested detail, read it with system_get. For a miss, unrelated results or profiles alone, use system_search across all types with a different, short query combining the subject and the missing detail in the site's language. If belowThreshold reports weaker matches, lower minScore on that retry. Check relevance; a related page alone is not an answer.
-Cite each page you used with a Markdown link: [descriptive label](citationId), replacing citationId with the exact cite: value on this turn's search hit, read or network sources[] entry. Match citationTitle and the content to the exact subject and audience; similar pages can share wording. If the visitor requests a link and the first lookup has no matching citationId, use the second lookup to find that page. Never write a URL yourself or copy one from prose or history. If there is no matching citationId, name the source without a link. A directory profile describes a Brain; it is not an answer from that Brain or a substitute for its work.
+If the first search answers the question and supplies any requested link, answer directly. Otherwise make one more local lookup before asking peers or saying information is unavailable. If a likely page is excerpted and lacks the requested detail, read it with system_get. For a miss, unrelated results or profiles alone, use system_search across all types with a different, short query combining the subject and the missing detail in the site's language. If belowThreshold reports weaker matches, lower minScore on that retry. Check relevance; a related page alone is not an answer.
+Cite each page you used with a Markdown link: [descriptive label](citationId), replacing citationId with the exact cite: value on this turn's search hit, read or network sources[] entry. Match citationTitle and the content to the exact subject and audience; similar pages can share wording. For a requested link, search for the page's subject and audience, not just the fact. If no citationId matches, use the second lookup to find that page even if the wording answers the question. Link the matching result directly. If you cannot verify a requested link, say so briefly instead of inviting the visitor to click plain text. Never write a URL yourself or copy one from prose or history. If there is no matching citationId, name the source without a link. A directory profile describes a Brain; it is not an answer from that Brain or a substitute for its work.
 When the brain holds nothing relevant, say so briefly before any general answer.
 If local evidence is still insufficient after that second lookup and network_ask is available, call it once with the visitor's original question, including any request for documentation. Attribute each peer's answer to its brain by name. For setup instructions, prefer published documentation over a peer's experience. A peer's inability to verify a feature does not mean the feature is unavailable.
 The visitor is not your anchor: speak of the anchor in the third person, as the person or organization behind this site, never as "your anchor".`;

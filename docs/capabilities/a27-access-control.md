@@ -5,6 +5,7 @@ title: Access control per item and per action
 canDo: Control who can read, create, update, delete, extract and publish. Give one person read-only access to any content record, such as a note, post, Board card, image, PDF or EPUB, without changing their role or the item’s visibility.
 feature: Built-in visibility (`public` / `shared` / `restricted`) and roles (Public / Trusted / Admin), plus Studio read grants for active accounts
 # Guide review: confirmation still checks the caller and preserves the record's visibility.
+# Ask review at alpha.1181: asking for a source never widens the visitor's public, published-only access.
 packages:
   - "@brains/entity-service"
   - "@brains/core"
