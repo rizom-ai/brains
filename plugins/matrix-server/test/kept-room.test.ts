@@ -179,6 +179,7 @@ const problems: unknown[] = [];
 let left: string[] | undefined;
 const keep = async (...people: TeamMember[]): Promise<string | undefined> => {
   const kept = await keepRoom({
+    isDoor: (id) => id.startsWith("@_door_"),
     room: EVERYONE_ROOM,
     request: server.asBot,
     botUserId: BOT,
@@ -285,6 +286,16 @@ describe("the team's room", () => {
     // Back in the team is back in the room.
     await keep(member("ada"), member("bob", { accounts }));
     expect(membership("@bob:brain")).toBe("join");
+  });
+
+  it("leaves the accounts of a connected channel in it", async () => {
+    const roomId = await keep(member("ada"));
+    const members = server.rooms.get(roomId ?? "")?.members;
+    for (const id of ["@_door_discord_77:brain", "@guest:brain"])
+      members?.set(id, { membership: "join", sender: BOT });
+    await keep(member("ada"));
+    expect(membership("@_door_discord_77:brain")).toBe("join");
+    expect(membership("@guest:brain")).toBe("leave");
   });
 
   it("does not fetch back who left by themselves", async () => {

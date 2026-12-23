@@ -540,6 +540,7 @@ describe("ChatInterface message routing", () => {
         getMessages: mock(() => Promise.resolve([])),
         countMessages: mock(() => Promise.resolve(0)),
         updateConversationMetadata: mock(() => Promise.resolve(true)),
+        forgetMessages: mock(() => Promise.resolve(0)),
         deleteConversation: mock(() => Promise.resolve(true)),
         deleteExpiredGuestConversations: mock(() => Promise.resolve(0)),
         close: mock(() => undefined),

@@ -1,4 +1,8 @@
-import type { AuthPrincipal } from "@brains/contracts";
+import {
+  isDoorAccount,
+  type AuthPrincipal,
+  type DoorSpeaker,
+} from "@brains/contracts";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import type { PermissionLookupContext } from "@brains/sdk/internal/interface-runtime";
 import type { ChatPlatform } from "./types";
@@ -85,4 +89,40 @@ export async function resolveChatIdentity(
     ),
     isAnchor: permissions.isAnchor(platform, userId),
   };
+}
+
+/**
+ * Resolve who is speaking, also through a channel connected to a room. Such
+ * a person keeps in the room what they may do in their channel: connecting it
+ * gives nobody more rights, or fewer. An account that speaks for nobody has
+ * none, whatever the rules say of Matrix users.
+ */
+export async function resolveSpeaker(
+  deps: {
+    permissions: ChatPermissionLookup;
+    identityAccess: ChatIdentityAccess | undefined;
+    doorSpeaker: (account: string) => Promise<DoorSpeaker | undefined>;
+  },
+  platform: ChatPlatform,
+  userId: string,
+  context: PermissionLookupContext,
+): Promise<ChatIdentityResolution> {
+  const { permissions, identityAccess } = deps;
+  if (platform !== "matrix" || !isDoorAccount(userId))
+    return resolveChatIdentity(
+      permissions,
+      platform,
+      userId,
+      context,
+      identityAccess,
+    );
+  const speaker = await deps.doorSpeaker(userId);
+  if (!speaker) return { permissionLevel: "public", isAnchor: false };
+  return resolveChatIdentity(
+    permissions,
+    speaker.platform,
+    speaker.person,
+    { channelId: speaker.channelId, isBot: false },
+    identityAccess,
+  );
 }

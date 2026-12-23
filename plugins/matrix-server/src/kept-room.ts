@@ -30,6 +30,8 @@ export interface KeepRoomInput {
   botUserId: string;
   serverName: string;
   people: TeamMember[];
+  /** Whether an account stands for a connected channel, or someone in it. */
+  isDoor?: ((matrixUserId: string) => boolean) | undefined;
   /** Whether this brain is the one to make the room, now that there is none. */
   mayMake(): Promise<boolean>;
   /** Told of what did not work out; the next call tries it again. */
@@ -120,7 +122,9 @@ export async function keepRoom(
     ...active.flatMap(({ accounts }) => accounts),
   ]);
   const surplus = [...members]
-    .filter(([id, { present }]) => present && !wanted.has(id))
+    .filter(
+      ([id, { present }]) => present && !wanted.has(id) && !input.isDoor?.(id),
+    )
     .map(([id]) => id);
   const attempt = (work: Promise<unknown>): Promise<unknown> =>
     work.catch(input.failed);

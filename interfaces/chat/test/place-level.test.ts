@@ -100,7 +100,12 @@ function levels(setup: Setup = {}): PlaceLevels {
           : { state: "unbound" };
       },
     }),
-    roomOf: setup.group ?? (async (): Promise<KeptRoom> => ({ kept: false })),
+    roomOf:
+      setup.group ??
+      (async (): Promise<KeptRoom> => ({
+        kept: false,
+        doorAccounts: [],
+      })),
     logger: { debug: (): void => {} },
   });
 }
@@ -155,7 +160,7 @@ describe("the level of a Matrix room", () => {
     const asked: unknown[] = [];
     const group = async (...args: unknown[]): Promise<KeptRoom> => {
       asked.push(args);
-      return { groupId: "grp_board", kept: true };
+      return { groupId: "grp_board", kept: true, doorAccounts: [] };
     };
     const state = room({ [MIRA]: "join", [JO]: "invite" });
     const board = await inRoom(state, { group });
@@ -177,6 +182,28 @@ describe("the level of a Matrix room", () => {
     expect(stillFits(TEAM, board)).toBe(false);
     expect(stillFits(board, board)).toBe(true);
     expect(stillFits(board, TEAM)).toBe(true);
+  });
+
+  it("stays the team's with a door the brain vouches for", async () => {
+    const door = "@_door_discord_c7:brain.example.com";
+    const state = room({ [MIRA]: "join", [door]: "join" });
+    const vouches =
+      (doorAccounts: string[]) => async (): Promise<KeptRoom> => ({
+        kept: true,
+        doorAccounts,
+      });
+    expect(await inRoom(state, { group: vouches([door]) })).toEqual({
+      ...TEAM,
+      kept: true,
+    });
+    // An account that only has such a name, and one of another server.
+    expect(await inRoom(state, { group: vouches([]) })).toEqual(PUBLIC);
+    const elsewhere = "@_door_discord_c7:elsewhere.example";
+    expect(
+      await inRoom(room({ [MIRA]: "join", [elsewhere]: "join" }), {
+        group: vouches([elsewhere]),
+      }),
+    ).toEqual(PUBLIC);
   });
 
   it("drops to public for one unknown member, joined or only invited", async () => {

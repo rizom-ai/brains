@@ -7,6 +7,7 @@ import { ROOM_FILE_MAX_BYTES } from "@brains/contracts";
 import type {
   Room,
   RoomAddRequest,
+  RoomDoorPlate,
   RoomEntry,
   RoomReadersRequest,
   RoomReadersView,
@@ -71,6 +72,10 @@ export interface TeamRoomsDeps {
   people(): TeamPerson[];
   /** Nothing until the room was first seen to. */
   everyone(): EveryoneRoom | undefined;
+  /** Whether an account stands for a connected channel, or someone in it. */
+  isDoor(matrixUserId: string): boolean;
+  /** The channel of another app each room is connected to. */
+  doors(): Promise<ReadonlyMap<string, RoomDoorPlate>>;
   /** Whether a room follows who is in a group. */
   isGroupRoom(roomId: string): boolean;
   /** The person's account here, and whether the brain can read with it. */
@@ -160,11 +165,14 @@ export class TeamRooms {
     if (!account || listed.length === 0) {
       return { rooms: everyone ? [everyone] : [], people };
     }
-    const glimpses = await this.glimpses.of(
-      { ...asker, matrixUserId: account.matrixUserId },
-      listed,
-      team,
-    );
+    const [glimpses, doors] = await Promise.all([
+      this.glimpses.of(
+        { ...asker, matrixUserId: account.matrixUserId },
+        listed,
+        team,
+      ),
+      this.deps.doors(),
+    ]);
     const newest = new Map(
       listed.map((room) => [room.id, room.newest?.sentAt]),
     );
@@ -173,10 +181,10 @@ export class TeamRooms {
       .flatMap((room) => this.describe(room, asker) ?? [])
       .sort((a, b) => (newest.get(b.id) ?? 0) - (newest.get(a.id) ?? 0));
     return {
-      rooms: [...(everyone ? [everyone] : []), ...others].map((room) => ({
-        ...room,
-        ...glimpses.get(room.id),
-      })),
+      rooms: [...(everyone ? [everyone] : []), ...others].map((room) => {
+        const door = doors.get(room.id);
+        return { ...room, ...(door && { door }), ...glimpses.get(room.id) };
+      }),
       people,
     };
   }
@@ -429,7 +437,7 @@ export class TeamRooms {
   ): RoomPerson[] {
     const brain = this.deps.brain().id;
     const found = members
-      .filter(({ id }) => id !== brain)
+      .filter(({ id }) => id !== brain && !this.deps.isDoor(id))
       .map(({ id, name }): [string, RoomPerson] => {
         const known = this.deps
           .people()
@@ -484,7 +492,7 @@ export class TeamRooms {
       hasBrain,
       you: asker.name,
       said: messagesOf(events, this.deps.people()).flatMap(
-        ({ from, sentAt, body }) => {
+        ({ from, name, sentAt, body }) => {
           const text =
             body.kind === "text"
               ? body.text
@@ -496,7 +504,7 @@ export class TeamRooms {
             ? []
             : [
                 {
-                  from: who?.name ?? localpart(from),
+                  from: name ?? who?.name ?? localpart(from),
                   sentAt,
                   text,
                 },

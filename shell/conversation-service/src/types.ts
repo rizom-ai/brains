@@ -227,6 +227,13 @@ export interface AddConversationMessageRequest {
   metadata?: Record<string, unknown>;
 }
 
+export interface ForgetMessagesRequest {
+  /** The kind of chat they were said in. */
+  interfaceType: string;
+  /** The chat app's own ids of the messages. */
+  messageIds: readonly string[];
+}
+
 export interface UpdateConversationMetadataRequest {
   conversationId: string;
   metadata: Record<string, unknown>;
@@ -276,6 +283,12 @@ export interface IConversationService {
     request: UpdateConversationMetadataRequest,
   ): Promise<boolean>;
   deleteConversation(conversationId: string): Promise<boolean>;
+  /**
+   * Take out what these messages said and who said it, also where a later
+   * turn carried them along. Each keeps its place, by which others count.
+   * Returns how many were taken out.
+   */
+  forgetMessages(request: ForgetMessagesRequest): Promise<number>;
   /** Trusted host maintenance; never an anonymous conversation action. */
   deleteExpiredGuestConversations(limit?: number): Promise<number>;
 

@@ -18,7 +18,10 @@ const said = (id: string, from: string, text: string): RoomMessageView => ({
   sentAt: 1_760_000_000_000,
   body: { kind: "text", text },
 });
-const personOf = (id: string): RoomPerson => ({ id, name: `${id} Vale` });
+const senderOf = ({ from: id }: RoomMessageView): RoomPerson => ({
+  id,
+  name: `${id} Vale`,
+});
 
 describe("a note from a room", () => {
   it("says who said what, and links to where it begins", () => {
@@ -32,7 +35,7 @@ describe("a note from a room", () => {
           body: { kind: "file", name: "poster.pdf" },
         },
       ],
-      personOf,
+      senderOf,
     );
     if (!note) throw new Error("No note");
     expect(note.title).toBe("The poster goes out Monday");
@@ -61,7 +64,7 @@ describe("a note from a room", () => {
     ["brain", "restricted"],
   ] as const)("from a %s chat starts as %s", (kind, visibility) => {
     expect(
-      roomNote(room(kind, "Bob"), [said("$1", "Bob", "Hi")], personOf)
+      roomNote(room(kind, "Bob"), [said("$1", "Bob", "Hi")], senderOf)
         ?.visibility,
     ).toBe(visibility);
   });
@@ -76,7 +79,7 @@ describe("a note from a room", () => {
           `\u202eFamily 👨‍👩‍👧 ${"word ".repeat(60)}\r\nnext\u0007`,
         ),
       ],
-      personOf,
+      senderOf,
     );
     if (!note) throw new Error("No note");
     createStudioCreatePrefillState(note);
@@ -91,7 +94,7 @@ describe("a note from a room", () => {
       roomNote(
         room("team", "Everyone"),
         [{ ...said("$1", "Bob", ""), body: { kind: "unreadable" } }],
-        personOf,
+        senderOf,
       ),
     ).toBeUndefined();
   });

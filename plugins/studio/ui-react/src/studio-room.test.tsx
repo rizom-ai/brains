@@ -399,6 +399,39 @@ describe("a room in Studio", () => {
     expect(shown()).not.toContain("Earlier messages");
   });
 
+  it("lets go of what was removed, also from before the newest page", async () => {
+    older = [said("$0", "@bob:brain", "Long ago")];
+    await show();
+    await act(async () => button("Earlier messages").click());
+    await settle();
+    messages = [];
+    messages.push(
+      said("$1a", "@bob:brain", "Before it"),
+      said("$2", "@bob:brain", "Still here"),
+    );
+    await act(async () => happens(said("$3", "@bob:brain", "And this")));
+    await settle();
+    messages = messages.filter(({ id }) => id !== "$2");
+    await act(async () => happens(said("$4", "@bob:brain", "Newer")));
+    await settle();
+    expect(shown()).toContain("Before it");
+    expect(shown()).toContain("And this");
+    expect(shown()).not.toContain("Still here");
+    await act(async () => button("Earlier messages").click());
+    await settle();
+    expect(shown()).toContain("Long ago");
+    older = [];
+    await act(async () =>
+      happens({
+        ...said("$5", "@ada:brain", ""),
+        body: { kind: "note", text: "removed the Discord messages of ines.m" },
+      }),
+    );
+    await settle();
+    expect(shown()).toContain("Newer");
+    expect(shown()).not.toContain("Long ago");
+  });
+
   it("suggests names after an @, and tells who is meant", async () => {
     await show();
     const field = await type("Ask @ro");

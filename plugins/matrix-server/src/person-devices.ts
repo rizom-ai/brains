@@ -70,12 +70,20 @@ export interface PersonDevicesDeps {
   homeserverUrl: string;
   /** The brain's people; only active ones have a device that runs. */
   listPeople(): Promise<{ userId: string; status: string }[]>;
+  /** Whether nobody at all is an answer, and not a failure to list them. */
+  mayBeEmpty?: boolean | undefined;
   store: PersonStateStore;
   process: Pick<
     DeviceProcess,
     "status" | "open" | "close" | "remove" | "approve"
   >;
   signIn(userId: string): Promise<PersonSession>;
+  /**
+   * The recovery key of an account that nobody but the brain holds. It has to
+   * be the same every time: such an account is let go and taken up again, and
+   * then nobody is there to give the brain its keys. Otherwise a new one.
+   */
+  recoveryKeyOf?: ((userId: string) => Uint8Array) | undefined;
   /** End a device's session; the homeserver removes the device with it. */
   logout(accessToken: string): Promise<void>;
   now(): number;
@@ -144,8 +152,10 @@ export class PersonDevices {
   /**
    * Look once at who should have a device and who has one, and see to the
    * difference. Resolves when that is done; the next round need not wait.
+   * `anew` asks who there is, also when that was asked a moment ago.
    */
-  async round(): Promise<void> {
+  async round({ anew = false }: { anew?: boolean } = {}): Promise<void> {
+    if (anew) this.peopleListedAt = Number.NEGATIVE_INFINITY;
     try {
       this.running = await this.deps.process.status();
       this.answeredAt = this.deps.now();
@@ -235,7 +245,7 @@ export class PersonDevices {
       throw error;
     }
     // A brain always has someone; an empty list is no reason to delete keys.
-    if (this.people.length === 0) return;
+    if (this.people.length === 0 && !this.deps.mayBeEmpty) return;
     const present = new Set(this.people.map(({ userId }) => userId));
     const gone = (await this.deps.store.userIds()).filter(
       (userId) => !present.has(userId),
@@ -369,7 +379,12 @@ export class PersonDevices {
       matrixUserId: session.userId,
       deviceId: session.deviceId,
       accessToken: session.accessToken,
-      recoveryKey: previous?.recoveryKey ?? newRecoveryKey(),
+      recoveryKey:
+        previous?.recoveryKey ??
+        writtenOut(
+          this.deps.recoveryKeyOf?.(userId) ??
+            crypto.getRandomValues(new Uint8Array(32)),
+        ),
       storeKey: Buffer.from(
         crypto.getRandomValues(new Uint8Array(32)),
       ).toString("base64"),
@@ -443,8 +458,9 @@ function hasStore<T extends { storeKey?: string | undefined }>(
   return state.storeKey !== undefined;
 }
 
-function newRecoveryKey(): string {
-  const key = encodeRecoveryKey(crypto.getRandomValues(new Uint8Array(32)));
+/** A recovery key as people write it down, and as every device takes it. */
+function writtenOut(bytes: Uint8Array): string {
+  const key = encodeRecoveryKey(new Uint8Array(bytes));
   if (!key) throw new Error("No recovery key was made");
   return key;
 }

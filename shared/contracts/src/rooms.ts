@@ -51,6 +51,13 @@ export const roomEntrySchema: z.ZodType<RoomEntry, RoomEntry> = z.object({
 /** What a room's own state says it is about, as a `RoomEntry`. */
 export const ROOM_ENTRY_STATE = "ai.rizom.entry";
 
+/** The channel of another chat app a room is connected to. */
+export interface RoomDoorPlate {
+  /** What the app is called. */
+  app: string;
+  channel: string;
+}
+
 export interface Room {
   id: string;
   kind: RoomKind;
@@ -59,6 +66,8 @@ export interface Room {
   access: RoomAccess;
   /** The entry it is about, which not everyone here may still read. */
   about?: RoomEntry | undefined;
+  /** Whoever reads this channel reads along, and can write here. */
+  door?: RoomDoorPlate | undefined;
   /** Everyone who can read it; without the brain where it is left out. */
   people: RoomPerson[];
   /** The newest thing said, where the brain can tell. */
@@ -76,6 +85,10 @@ export interface RoomMessageView {
   id: string;
   /** A person's id; someone not among the room's people has left it. */
   from: string;
+  /** Its sender's name, where they are no person of the room. */
+  name?: string | undefined;
+  /** The app it came from, if it was not written in the room. */
+  via?: string | undefined;
   sentAt: number;
   /** The message it answers. */
   replyTo?: string | undefined;
@@ -89,6 +102,8 @@ export interface RoomMessageView {
         bytes?: number | undefined;
       }
     | { kind: "removed" }
+    /** What happened to the room, rather than what somebody said. */
+    | { kind: "note"; text: string }
     /** Its key has not come in; it may be readable later. */
     | { kind: "unreadable" };
 }
@@ -96,6 +111,8 @@ const roomMessageSchema: z.ZodType<RoomMessageView, RoomMessageView> = z.object(
   {
     id: z.string().min(1),
     from: z.string().min(1),
+    name: z.string().optional(),
+    via: z.string().optional(),
     sentAt: z.number(),
     replyTo: z.string().optional(),
     body: z.discriminatedUnion("kind", [
@@ -111,6 +128,7 @@ const roomMessageSchema: z.ZodType<RoomMessageView, RoomMessageView> = z.object(
         bytes: z.number().min(0).optional(),
       }),
       z.object({ kind: z.literal("removed") }),
+      z.object({ kind: z.literal("note"), text: z.string() }),
       z.object({ kind: z.literal("unreadable") }),
     ]),
   },
@@ -122,6 +140,7 @@ export const roomSchema: z.ZodType<Room, Room> = z.object({
   name: z.string().min(1),
   access: z.enum(["ready", "starting", "left", "keys-elsewhere"]),
   about: roomEntrySchema.optional(),
+  door: z.object({ app: z.string(), channel: z.string() }).optional(),
   people: z.array(roomPersonSchema),
   last: roomMessageSchema.optional(),
   unread: z.number().int().min(0).optional(),
@@ -194,13 +213,19 @@ export interface RoomGroupRequest {
   present: string[];
 }
 type RoomGroupAnswer = z.ZodObject<
-  { groupId: z.ZodOptional<z.ZodString>; kept: z.ZodBoolean },
+  {
+    groupId: z.ZodOptional<z.ZodString>;
+    kept: z.ZodBoolean;
+    doorAccounts: z.ZodArray<z.ZodString>;
+  },
   z.core.$strict
 >;
 /**
  * The people group a room belongs to, only while everyone in it is in it; and
  * whether it is a room the brain keeps, the team's or such a group's. Only
- * what is said in those becomes memory.
+ * what is said in those becomes memory. `doorAccounts` are those of the
+ * present that stand for a connected channel, which only the team reads, and
+ * for people who write from it.
  */
 export const roomGroupContract: BusContract<
   z.ZodType<RoomGroupRequest, RoomGroupRequest>,
@@ -215,6 +240,7 @@ export const roomGroupContract: BusContract<
   response: z.strictObject({
     groupId: z.string().min(1).optional(),
     kept: z.boolean(),
+    doorAccounts: z.array(z.string()),
   }),
   delivery: "request",
 });

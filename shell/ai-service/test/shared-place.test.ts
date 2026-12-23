@@ -112,6 +112,7 @@ describe("a turn in a shared place", () => {
       listConversations: async () => [],
       searchConversations: async () => [],
       updateConversationMetadata: async () => false,
+      forgetMessages: async (): Promise<number> => 0,
       deleteConversation: async () => false,
       deleteExpiredGuestConversations: async () => 0,
       close: () => undefined,

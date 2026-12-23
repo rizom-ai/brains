@@ -1,9 +1,15 @@
 /** @jsxImportSource react */
-import type { Room, RoomPerson } from "@brains/contracts";
+import {
+  DOOR_PLATFORM_NAMES,
+  type Room,
+  type RoomPerson,
+} from "@brains/contracts";
 import { Button } from "@brains/app-ui-react";
 import { useState, type ReactElement } from "react";
 import { PeoplePicker } from "./people-picker";
+import { RoomDoor, useRoomDoors } from "./room-door";
 import { Face } from "./room-face";
+import { Part } from "./room-part";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 
@@ -14,6 +20,9 @@ export function RoomPeople(props: {
   team: RoomPerson[];
   /** Those of them who can come in: all, but in a room about an entry. */
   allowed: RoomPerson[];
+  isAdmin: boolean;
+  /** Who reads the room changed. */
+  onChanged: () => Promise<unknown>;
   onAdd: (people: string[]) => Promise<void>;
   onLeave: () => Promise<void>;
   onClose: () => void;
@@ -23,15 +32,21 @@ export function RoomPeople(props: {
   const [confirming, setConfirming] = useState(false);
   const [state, setState] = useState<"idle" | "working" | "failed">("idle");
   const isWorking = state === "working";
+  const doors = useRoomDoors(room, props.isAdmin);
   const missing = allowed.filter(
     ({ id }) => !room.people.some((person) => person.id === id),
   );
   // People from outside choose their own name, which may be a colleague's.
   const noteOf = ({ id, is }: RoomPerson): string | undefined => {
-    if (is) return is === "you" ? "You" : "The brain";
-    return team.some((person) => person.id === id)
-      ? undefined
-      : `Not on this team, ${id}`;
+    const writes =
+      doors?.door?.state === "open" &&
+      doors.door.people.some(({ linkedTo }) => linkedTo === id) &&
+      `also writes from ${DOOR_PLATFORM_NAMES[doors.door.platform]}`;
+    if (is === "brain") return "The brain";
+    if (is) return writes ? `You, ${writes}` : "You";
+    if (!team.some((person) => person.id === id))
+      return `Not on this team, ${id}`;
+    return writes ? `On the team, ${writes}` : undefined;
   };
   const attempt = async (work: () => Promise<void>): Promise<void> => {
     setState("working");
@@ -91,6 +106,7 @@ export function RoomPeople(props: {
           text={`Whoever is in the group ${room.name} is in this room. An admin keeps the group under Administration.`}
         />
       )}
+      <RoomDoor room={room} doors={doors} onChanged={props.onChanged} />
       {state === "failed" && (
         <p role="alert" className={chatClass("", chatLayout.error)}>
           This did not work. Try it again.
@@ -140,15 +156,6 @@ export function RoomPeople(props: {
         </>
       )}
     </aside>
-  );
-}
-
-function Part({ title, text }: { title: string; text: string }): ReactElement {
-  return (
-    <>
-      <h3 className={chatClass("", roomStyles.asideHeading)}>{title}</h3>
-      <p className={chatClass("", roomStyles.asideText)}>{text}</p>
-    </>
   );
 }
 

@@ -14,6 +14,7 @@ export type {
   StartConversationRequest,
   AddConversationMessageRequest,
   UpdateConversationMetadataRequest,
+  ForgetMessagesRequest,
   ListConversationsOptions,
   ConversationReader,
   ConversationMessageActor,

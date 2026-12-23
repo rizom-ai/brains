@@ -23,6 +23,11 @@ import {
   type EntryLinkResolution,
   type FormTrialRequest,
   type FormTrialResponse,
+  roomDoorChangeContract,
+  roomDoorsContract,
+  type RoomDoorChangeInput,
+  type RoomDoorOutcome,
+  type RoomDoorsView,
   roomFileSendContract,
   roomPageSchema,
   roomSendContract,
@@ -51,6 +56,10 @@ import {
 } from "../../src/collection-query";
 import type { StudioMediaCounts } from "../../src/editor-contracts";
 import type { SourceNote } from "../../src/note-draft-contract";
+import {
+  roomNoteLinksSchema,
+  type RoomNoteLink,
+} from "../../src/room-notes-contract";
 import {
   roomMissedAnswerSchema,
   type RoomMissedAnswer,
@@ -769,6 +778,28 @@ export class StudioApi {
 
   async leaveRoom(roomId: string): Promise<void> {
     await this.sendJson<unknown>(this.path("room-leave"), { roomId });
+  }
+
+  /** What the room is or can be connected to. */
+  async roomDoors(roomId: string): Promise<RoomDoorsView> {
+    const query = new URLSearchParams({ room: roomId });
+    return roomDoorsContract.response.parse(
+      await this.requestJson<unknown>(this.path(`room-doors?${query}`)),
+    );
+  }
+
+  async changeRoomDoor(input: RoomDoorChangeInput): Promise<RoomDoorOutcome> {
+    return roomDoorChangeContract.response.parse(
+      await this.sendJson<unknown>(this.path("room-doors"), input),
+    ).outcome;
+  }
+
+  /** The notes made from what someone said in a room. */
+  async roomNotesOf(roomId: string, name: string): Promise<RoomNoteLink[]> {
+    const query = new URLSearchParams({ room: roomId, name });
+    return roomNoteLinksSchema.parse(
+      await this.requestJson<unknown>(this.path(`room-notes?${query}`)),
+    ).notes;
   }
 
   async readRoom(

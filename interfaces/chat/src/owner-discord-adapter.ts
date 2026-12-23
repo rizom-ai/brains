@@ -1,16 +1,18 @@
-import { DiscordAdapter } from "@chat-adapter/discord";
+import type { DiscordAdapter } from "@chat-adapter/discord";
 import type { Logger } from "chat";
+import { DoorDiscordAdapter, type TellDoor } from "./door-discord-adapter";
 import type { DiscordChatAdapterConfig } from "./config";
 
 /** The upstream gateway logs part of each message and creates a thread on
  * mentions *before* invoking Chat's handlers. Enforce the delegated scope here
  * as well as in the controller, before either can happen. */
-export class OwnerDiscordAdapter extends DiscordAdapter {
+export class OwnerDiscordAdapter extends DoorDiscordAdapter {
   private readonly policy: DiscordChatAdapterConfig;
 
   constructor(
     policy: DiscordChatAdapterConfig,
     warn: (message: string) => void,
+    tellDoor: TellDoor,
   ) {
     const logger: Logger = {
       child: () => logger,
@@ -20,12 +22,15 @@ export class OwnerDiscordAdapter extends DiscordAdapter {
       error: () =>
         warn("Discord adapter error. Check the bot, intent and permissions."),
     };
-    super({
-      botToken: policy.botToken,
-      applicationId: policy.applicationId,
-      publicKey: policy.publicKey,
-      logger,
-    });
+    super(
+      {
+        botToken: policy.botToken,
+        applicationId: policy.applicationId,
+        publicKey: policy.publicKey,
+        logger,
+      },
+      tellDoor,
+    );
     this.policy = policy;
   }
 

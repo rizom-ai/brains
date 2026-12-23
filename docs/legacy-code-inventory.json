@@ -674,6 +674,12 @@
       "reason": "pdfjs-dist/legacy is an upstream package export path and cannot be renamed locally."
     },
     {
+      "id": "discord-adapter-legacy-gateway-handlers",
+      "paths": ["interfaces/chat/src/door-discord-adapter.ts"],
+      "class": "third-party-naming",
+      "reason": "setupLegacyGatewayHandlers is what @chat-adapter/discord calls the method that listens to its gateway client; the adapter for connected channels overrides it."
+    },
+    {
       "id": "dependency-cruiser-deprecated-rule",
       "paths": [".dependency-cruiser.js"],
       "class": "third-party-naming",

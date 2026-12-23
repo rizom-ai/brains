@@ -1,9 +1,14 @@
-import type { Room, RoomMessageView, RoomPerson } from "@brains/contracts";
+import type {
+  Room,
+  RoomDoorPlate,
+  RoomMessageView,
+  RoomPerson,
+} from "@brains/contracts";
 
 export const firstName = (name: string): string => name.split(" ")[0] ?? name;
 
 /** Who can read this, in one line; shorter on a phone. */
-export function whoReads({ kind, people }: Room, phone = false): string {
+export function whoReads({ kind, people, door }: Room, phone = false): string {
   const others = people.filter(({ is }) => !is);
   const brain = people.some(({ is }) => is === "brain");
   if (kind === "brain") return "Only you";
@@ -19,13 +24,19 @@ export function whoReads({ kind, people }: Room, phone = false): string {
       : phone || count > 5
         ? `${count} ${count === 1 ? "person" : "people"}`
         : ["You", ...others.map(({ name }) => firstName(name))].join(", ");
+  if (brain && door) return `${who}, the brain and ${channelName(door)}`;
   return brain ? `${who} and the brain` : `${who}, without the brain`;
 }
+
+/** The connected channel, as people speak of it. */
+export const channelName = ({ app, channel }: RoomDoorPlate): string =>
+  `#${channel} on ${app}`;
 
 /** What a message says, in one line. */
 export function bodyText(body: RoomMessageView["body"]): string {
   switch (body.kind) {
     case "text":
+    case "note":
       return body.text;
     case "file":
       return body.name;
@@ -82,8 +93,12 @@ export function roomPreview({ kind, people, last }: Room): string {
   const said = splitQuote(bodyText(last.body));
   const text = said.rest === "" ? (said.quote ?? "") : said.rest;
   const from = people.find(({ id }) => id === last.from);
+  if (last.body.kind === "note") {
+    return `${from?.is === "you" ? "You" : firstName(from?.name ?? "Someone")} ${text}`;
+  }
   if (from?.is === "you") return `You: ${text}`;
-  return kind === "person" || !from ? text : `${firstName(from.name)}: ${text}`;
+  const name = from ? firstName(from.name) : last.name;
+  return kind === "person" || !name ? text : `${name}: ${text}`;
 }
 
 /** One of the six colors, the same one for a person everywhere. */
