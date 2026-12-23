@@ -138,6 +138,7 @@ export function noticeRequest(
   ];
   return {
     ...noticeContent(notice),
+    ...(notice.groupId && { groupId: notice.groupId }),
     channelId: conversation.channelId,
     interfaceType: conversation.interfaceType,
     reactions: sources.map((messageId) => ({ messageId, emoji: PIN })),
@@ -169,6 +170,11 @@ export async function postNotice(
   key: string,
 ): Promise<boolean> {
   const now = deps.now?.() ?? new Date();
+  const postingAt = now.toISOString();
+  const ownsPost = (notice: ChannelNotice): boolean =>
+    notice.key === key &&
+    !notice.postedMessageId &&
+    notice.postingAt === postingAt;
   const claimed = await updateBookmark(deps.bookmarks, conversation.id, (b) =>
     withNotice(b, key, (notice) => {
       if (notice.postedMessageId) return undefined;
@@ -178,13 +184,13 @@ export async function postNotice(
       ) {
         return undefined;
       }
-      return { ...notice, postingAt: now.toISOString() };
+      return { ...notice, postingAt };
     }),
   );
   if (!claimed) return false;
 
   const latest = await deps.bookmarks.get(conversation.id);
-  const pending = latest?.notices?.find((candidate) => candidate.key === key);
+  const pending = latest?.notices?.find(ownsPost);
   if (!pending) return false;
   // A card deleted since the batch is not announced; a withdrawn one is gone
   // by design and still is. A notice with nothing left is dropped.
@@ -201,12 +207,10 @@ export async function postNotice(
   };
   if (notice.cards.length === 0) {
     await updateBookmark(deps.bookmarks, conversation.id, (b) =>
-      b
+      b?.notices?.some(ownsPost)
         ? {
             ...b,
-            notices: (b.notices ?? []).filter(
-              (candidate) => candidate.key !== key,
-            ),
+            notices: b.notices.filter((candidate) => candidate.key !== key),
           }
         : undefined,
     );
@@ -215,21 +219,26 @@ export async function postNotice(
   // A failed post is not lost: the notice stays pending (its claim is
   // released below) and the next drain, on the next batch or start, retries.
   // Until one succeeds it is marked failed, which the Inbox shows.
-  const messageId = await deps
-    .post(noticeRequest(conversation, notice))
-    .catch(() => undefined);
-  await updateBookmark(deps.bookmarks, conversation.id, (b) =>
-    withNotice(
-      b,
-      key,
-      ({ postingAt: _postingAt, failedAt: _failedAt, ...rest }) =>
-        messageId
-          ? { ...rest, cards: notice.cards, postedMessageId: messageId }
-          : { ...rest, failedAt: now.toISOString() },
-    ),
+  const current = await deps.bookmarks.get(conversation.id);
+  if (!current?.notices?.some(ownsPost)) return false;
+  // A group marker without an audience is not permission to post to the team.
+  const messageId =
+    notice.forGroup && !notice.groupId
+      ? undefined
+      : await deps
+          .post(noticeRequest(conversation, notice))
+          .catch(() => undefined);
+  const recorded = await updateBookmark(deps.bookmarks, conversation.id, (b) =>
+    withNotice(b, key, (latest) => {
+      if (!ownsPost(latest)) return undefined;
+      const { postingAt: _postingAt, failedAt: _failedAt, ...rest } = latest;
+      return messageId
+        ? { ...rest, cards: notice.cards, postedMessageId: messageId }
+        : { ...rest, failedAt: postingAt };
+    }),
   );
-  if (!messageId) deps.onPostFailed?.();
-  return messageId !== undefined;
+  if (recorded && !messageId) deps.onPostFailed?.();
+  return recorded && messageId !== undefined;
 }
 
 /** Post a space conversation's pending notices, oldest first. */

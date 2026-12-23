@@ -36,6 +36,8 @@ export interface ChannelOrigin {
 /** One claimed range of a space conversation, as each kind of pickup reads it. */
 export interface ChannelBatch {
   origin: ChannelOrigin;
+  /** Recheck after extraction, which can outlast the pickup claim. */
+  stillClaimed(): Promise<boolean>;
   /** What names this batch's records: see `batchKey`. */
   key: string;
   /** Messages before the new ones, context only. */
@@ -241,7 +243,7 @@ async function writeClaim(
 export async function pickUpClaims(
   deps: ClaimPickupDeps,
   batch: ChannelBatch,
-): Promise<ClaimPickupResult> {
+): Promise<ClaimPickupResult | null> {
   const { origin } = batch;
   const from = Math.min(...batch.fresh.map(({ position }) => position));
   const { claims } = await deps.extractor.extract({
@@ -250,6 +252,7 @@ export async function pickUpClaims(
     recorded: await activeClaims(deps, origin.conversationId, batch.key, from),
     insights: deps.insights,
   });
+  if (!(await batch.stillClaimed())) return null;
   const found = named(
     batch.key,
     // An insight is never written while insights are not picked up.

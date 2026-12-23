@@ -435,6 +435,58 @@ describe("picking up a channel's action items", () => {
     expect(await bookmark(deps)).toEqual(held);
   });
 
+  it("does not write a late extraction after a retry took over the same job", async () => {
+    const { deps, context } = brain();
+    const replacement = {
+      processedThrough: 0,
+      claim: { through: 5, jobId: "job-1", at: "2026-10-23T10:15:00.000Z" },
+    };
+    deps.extractor.extract = async (): Promise<ChannelExtractionResult> => {
+      await deps.bookmarks.set(CONVERSATION, replacement);
+      return {
+        items: [item(2, jo, "Send the proposal")],
+        updates: [],
+        withdrawals: [],
+      };
+    };
+    expect(await pickUpChannel(deps, CONVERSATION, "job-1")).toEqual({
+      status: "claimed-elsewhere",
+    });
+    expect(await cards(context)).toEqual([]);
+    expect(await bookmark(deps)).toEqual(replacement);
+  });
+
+  it("does not claim completion after losing the bookmark at commit", async () => {
+    const { deps } = brain();
+    const replacement = {
+      processedThrough: 0,
+      claim: { through: 5, jobId: "job-2", at: NOW.toISOString() },
+    };
+    const { bookmarks } = deps;
+    deps.bookmarks = {
+      ...bookmarks,
+      compareAndSet: async (): Promise<boolean> => {
+        await bookmarks.set(CONVERSATION, replacement);
+        return false;
+      },
+    };
+    expect(await pickUpChannel(deps, CONVERSATION, "job-1")).toEqual({
+      status: "claimed-elsewhere",
+    });
+    expect(await bookmark(deps)).toEqual(replacement);
+  });
+
+  it("reports a failed bookmark write when all retries are exhausted", async () => {
+    const { deps } = brain();
+    const compareAndSet = mock(async () => false);
+    deps.bookmarks = { ...deps.bookmarks, compareAndSet };
+    await expect(pickUpChannel(deps, CONVERSATION, "job-1")).rejects.toThrow(
+      "Could not advance channel pickup bookmark",
+    );
+    expect(compareAndSet).toHaveBeenCalledTimes(3);
+    expect((await bookmark(deps))?.processedThrough).toBe(0);
+  });
+
   it("takes over a claim whose run stopped", async () => {
     const { deps, extract } = brain();
     await deps.bookmarks.set(CONVERSATION, {

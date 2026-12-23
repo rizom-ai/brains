@@ -598,6 +598,44 @@ describe("ChatInterface keeps to the place's level", () => {
     expect(added).toHaveLength(1);
   });
 
+  it("posts a delayed group notice only to its original group, even with no recent messages", async () => {
+    link({ [MIRA]: "admin", [JO]: "trusted" });
+    let groupId: string | undefined = "grp_other";
+    suite.harness.subscribe(roomGroupContract.name, async () => ({
+      success: true,
+      data: { kept: true, groupId },
+    }));
+    await suite.harness.installPlugin(matrixPlugin());
+    const channel = MockChatSdk.instances[0]?.channel(ROOM);
+    if (!channel) throw new Error("No channel");
+    channel.adapter = matrixRoom([MIRA, JO]).thread.adapter;
+    const send = async (): Promise<void> => {
+      await suite.harness.sendMessage(
+        spaceNoticeContract.name,
+        {
+          channelId: ROOM,
+          interfaceType: "matrix",
+          groupId: "grp_board",
+          title: "Kept for this group",
+          lines: ["Board finding"],
+          actions: [],
+          reactions: [],
+        },
+        "conversation-memory",
+      );
+    };
+    await send();
+    groupId = undefined;
+    await send();
+    channel.adapter = matrixRoom([JO]).thread.adapter;
+    await send();
+    expect(channel.post).not.toHaveBeenCalled();
+    groupId = "grp_board";
+    channel.adapter = matrixRoom([MIRA, JO]).thread.adapter;
+    await send();
+    expect(channel.post).toHaveBeenCalledTimes(1);
+  });
+
   it("posts no notice drawn from the team's messages once strangers can read the space", async () => {
     suite.harness.setPermissionService(new PermissionService({ rules: [] }));
     const shell = suite.harness.getMockShell();
