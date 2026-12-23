@@ -250,7 +250,7 @@ describe("the LinkedIn publishing connection", () => {
   it("asks for the LinkedIn app until an Admin adds it in Studio", async () => {
     const state = await fixture(null);
 
-    expect(await state.view()).toContain("Add your LinkedIn app first");
+    expect(await state.view()).toContain("Add the LinkedIn app");
     const start = await state.get("/linkedin/publishing/oauth/start");
     expect(start.headers.get("Location")).toContain("connection=failed");
     expect(await state.token()).toEqual({ status: "not-connected" });

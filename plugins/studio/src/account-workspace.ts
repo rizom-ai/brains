@@ -89,8 +89,15 @@ const permissionRank: Record<UserPermissionLevel, number> = {
   admin: 2,
 };
 
-export function studioConnections(context: StudioContext): ConnectionType[] {
-  return context.ownerSurfaces().filter((item) => item.kind === "connection");
+/** The connections installed; only the Anchor is offered a form's next step. */
+export function studioConnections(
+  context: Pick<StudioContext, "ownerSurfaces">,
+  isAnchor = false,
+): ConnectionType[] {
+  return context
+    .ownerSurfaces()
+    .filter((item) => item.kind === "connection")
+    .map((item) => (isAnchor ? item : { ...item, next: undefined }));
 }
 
 export function studioCapabilities(context: StudioContext): CapabilityType[] {

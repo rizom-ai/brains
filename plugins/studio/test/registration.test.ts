@@ -78,8 +78,17 @@ describe("the Studio package's registered surface", () => {
       ["project", "entity", "@brains/studio", []],
       ["studio", "service", "@brains/studio", []],
     ]);
-    // The agent's workspace tools are the shell's, Studio or not.
-    expect(capabilities.flatMap(({ tools }) => tools)).toEqual([]);
+    // The agent's workspace tools are the shell's, Studio or not. Studio adds
+    // the link to a connection's form, for Admins only.
+    expect(
+      capabilities.flatMap(({ tools }) =>
+        tools.map(({ name, visibility, sideEffects }) => [
+          name,
+          visibility,
+          sideEffects,
+        ]),
+      ),
+    ).toEqual([["studio_connection-setup", "admin", "none"]]);
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
     const routes = plugins.flatMap((plugin) => plugin.getWebRoutes?.() ?? []);
     expect(
