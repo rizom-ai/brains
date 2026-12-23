@@ -1,5 +1,13 @@
 # @brains/ops
 
+## 0.2.0-alpha.1177
+
+### Patch Changes
+
+- [#1874](https://github.com/rizom-ai/brains/pull/1874) [`8851193`](https://github.com/rizom-ai/brains/commit/885119395dcd4e0de2b86fb7ea36b8e7bc15e05a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain backup --live --runtime /app` backs up a deployed brain while it runs, when the directories its deploy configuration mounts share one btrfs subvolume. A separate container from the brain's own image runs it without network access or extra privileges, and the recovery point restores like any other. Unknown storage refuses by name, and a brain with Matrix is not supported yet. The deploy image now includes `btrfs-progs`. Deploys do not create such a volume yet.
+
+- [#1869](https://github.com/rizom-ai/brains/pull/1869) [`a753986`](https://github.com/rizom-ai/brains/commit/a75398617f4c94c3a833c07b03172510aaeac642) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The LinkedIn app a brain publishes with is entered in Studio, under **Brain → Connections → LinkedIn posting**: its client ID, its secret and, to post on a page, the page's number. They are kept encrypted on the brain and apply without a restart. `linkedin-publishing` no longer takes `oauth` or `organizationId` in `brain.yaml`, and `LINKEDIN_PUBLISHING_CLIENT_ID`, `LINKEDIN_PUBLISHING_CLIENT_SECRET` and a fleet user's `linkedinPublishingClientSecret` are gone: a brain that set them removes them and enters the app in Studio.
+
 ## 0.2.0-alpha.1176
 
 No changes in this release.

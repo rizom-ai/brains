@@ -1,5 +1,16 @@
 # @brains/linkedin-publishing
 
+## 0.2.0-alpha.1177
+
+### Patch Changes
+
+- [#1869](https://github.com/rizom-ai/brains/pull/1869) [`a753986`](https://github.com/rizom-ai/brains/commit/a75398617f4c94c3a833c07b03172510aaeac642) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The LinkedIn app a brain publishes with is entered in Studio, under **Brain → Connections → LinkedIn posting**: its client ID, its secret and, to post on a page, the page's number. They are kept encrypted on the brain and apply without a restart. `linkedin-publishing` no longer takes `oauth` or `organizationId` in `brain.yaml`, and `LINKEDIN_PUBLISHING_CLIENT_ID`, `LINKEDIN_PUBLISHING_CLIENT_SECRET` and a fleet user's `linkedinPublishingClientSecret` are gone: a brain that set them removes them and enters the app in Studio.
+- Updated dependencies [[`a753986`](https://github.com/rizom-ai/brains/commit/a75398617f4c94c3a833c07b03172510aaeac642)]:
+  - @brains/linkedin-oauth@0.2.0-alpha.1177
+  - @brains/sdk@0.2.0-alpha.1177
+  - @brains/contracts@0.2.0-alpha.1177
+  - @brains/utils@0.2.0-alpha.1177
+
 ## 0.2.0-alpha.1176
 
 ### Patch Changes

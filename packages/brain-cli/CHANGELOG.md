@@ -1,5 +1,33 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1177
+
+### Minor Changes
+
+- [#1872](https://github.com/rizom-ai/brains/pull/1872) [`26ef47a`](https://github.com/rizom-ai/brains/commit/26ef47ae34b67c73af28ed34a49801a21881054c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain backup --live` backs up a running brain without stopping or pausing it. The instance directory must be its own btrfs subvolume: the command takes one atomic snapshot, repairs that private copy as after a power loss, writes the same encrypted recovery point as `--stopped`, and deletes the copy. It refuses when part of the instance is a separate mount or subvolume, when an `assets:*` maintenance command is running, or when Git history stays damaged after three snapshots.
+
+### Patch Changes
+
+- [#1873](https://github.com/rizom-ai/brains/pull/1873) [`e698934`](https://github.com/rizom-ai/brains/commit/e698934e0ca0f1440e7a3ad644e6547a68e3b389) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep sharing, title and archive changes when they are saved at the same time. Report a sharing change that could not be saved, and keep other chat search results available if one shared history cannot be read.
+
+- [#1875](https://github.com/rizom-ai/brains/pull/1875) [`0179618`](https://github.com/rizom-ai/brains/commit/01796188ed33509de671460386b1e550a43fa290) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Enable Projects by default wherever Studio Chat is installed, including existing brains. Start a brief without an administrator setup step. Use the Board's configured key, preserve authored grouping rules and never create projects or rewrite settings automatically.
+
+- [#1874](https://github.com/rizom-ai/brains/pull/1874) [`8851193`](https://github.com/rizom-ai/brains/commit/885119395dcd4e0de2b86fb7ea36b8e7bc15e05a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain backup --live --runtime /app` backs up a deployed brain while it runs, when the directories its deploy configuration mounts share one btrfs subvolume. A separate container from the brain's own image runs it without network access or extra privileges, and the recovery point restores like any other. Unknown storage refuses by name, and a brain with Matrix is not supported yet. The deploy image now includes `btrfs-progs`. Deploys do not create such a volume yet.
+
+- [#1871](https://github.com/rizom-ai/brains/pull/1871) [`1a25e14`](https://github.com/rizom-ai/brains/commit/1a25e14dbe44e2d3eec6b79acd7d2fbbb1cdb363) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask, beside an entry, can bring in people: a conversation with others about that entry, which Chat shows too under "About an entry". Only people who can read the entry can be chosen or added later. A selected passage is quoted, and the brain knows the entry as far as everyone in the room may read it. Everyone who can read an entry now has Ask, not only those who can change it.
+
+- [#1867](https://github.com/rizom-ai/brains/pull/1867) [`52ae79a`](https://github.com/rizom-ai/brains/commit/52ae79a46b50406f53222d50c9b2f21d3cdeb0f2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init` creates new `.env` files with owner-only permissions. Existing files are unchanged; run `chmod 600 .env` in an existing instance to restrict access. The headless quickstart now explains how to launch the Brain from an MCP client instead of directing users to browser setup. Setup instructions distinguish Team's Shared default in Studio from the Public default for new Markdown imports.
+
+- [#1869](https://github.com/rizom-ai/brains/pull/1869) [`a753986`](https://github.com/rizom-ai/brains/commit/a75398617f4c94c3a833c07b03172510aaeac642) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The LinkedIn app a brain publishes with is entered in Studio, under **Brain → Connections → LinkedIn posting**: its client ID, its secret and, to post on a page, the page's number. They are kept encrypted on the brain and apply without a restart. `linkedin-publishing` no longer takes `oauth` or `organizationId` in `brain.yaml`, and `LINKEDIN_PUBLISHING_CLIENT_ID`, `LINKEDIN_PUBLISHING_CLIENT_SECRET` and a fleet user's `linkedinPublishingClientSecret` are gone: a brain that set them removes them and enters the app in Studio.
+
+- [#1871](https://github.com/rizom-ai/brains/pull/1871) [`c9aec84`](https://github.com/rizom-ai/brains/commit/c9aec842b4ae4ca19db20911b2d0d7ac84edca3e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A choice that Studio shows read-only, such as a connected agent's kind, reads as a word again.
+
+- [#1866](https://github.com/rizom-ai/brains/pull/1866) [`70e24f8`](https://github.com/rizom-ai/brains/commit/70e24f86034325801e85ae9033e7b0d872296a7f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Offline backups now preserve the instance's root `.gitignore` when present. Restoring a snapshot keeps both the default exclusions for secrets and local data and any rules the operator added. Check the ignore rules before adding a restored directory to Git, especially when restoring an older snapshot.
+
+- [#1870](https://github.com/rizom-ai/brains/pull/1870) [`9dc7c96`](https://github.com/rizom-ai/brains/commit/9dc7c96f700b5a43373c1b6c26f8c82f8918f0e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask whether an Inbox, Board or opportunity review is complete and get a short answer in plain language. When you also ask about the work itself, the brain checks the records separately.
+
+- [#1868](https://github.com/rizom-ai/brains/pull/1868) [`82b0992`](https://github.com/rizom-ai/brains/commit/82b0992710ff0da6ae8bb1d897e7a6c7726945a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep room names and queued notices with their original audiences. Hold a group notice until its group can be verified at delivery. Report all processed batches, and prevent late pickup and notice retries from overwriting newer results.
+
 ## 0.2.0-alpha.1176
 
 ### Patch Changes

@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1177
+
+### Patch Changes
+
+- [#1875](https://github.com/rizom-ai/brains/pull/1875) [`0179618`](https://github.com/rizom-ai/brains/commit/01796188ed33509de671460386b1e550a43fa290) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Enable Projects by default wherever Studio Chat is installed, including existing brains. Start a brief without an administrator setup step. Use the Board's configured key, preserve authored grouping rules and never create projects or rewrite settings automatically.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1177
+  - @brains/app-ui-react@0.2.0-alpha.1177
+  - @brains/brand-rizom@0.2.0-alpha.1177
+  - @brains/console-theme@0.2.0-alpha.1177
+  - @brains/contracts@0.2.0-alpha.1177
+  - @brains/document@0.2.0-alpha.1177
+  - @brains/installable@0.2.0-alpha.1177
+  - @brains/operator-view-react@0.2.0-alpha.1177
+  - @brains/utils@0.2.0-alpha.1177
+
 ## 0.2.0-alpha.1176
 
 ### Patch Changes

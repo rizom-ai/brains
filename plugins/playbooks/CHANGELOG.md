@@ -1,5 +1,18 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1177
+
+### Patch Changes
+
+- [#1870](https://github.com/rizom-ai/brains/pull/1870) [`9dc7c96`](https://github.com/rizom-ai/brains/commit/9dc7c96f700b5a43373c1b6c26f8c82f8918f0e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask whether an Inbox, Board or opportunity review is complete and get a short answer in plain language. When you also ask about the work itself, the brain checks the records separately.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1177
+  - @brains/action-items@0.2.0-alpha.1177
+  - @brains/content-formatters@0.2.0-alpha.1177
+  - @brains/contracts@0.2.0-alpha.1177
+  - @brains/opportunity-pipeline@0.2.0-alpha.1177
+  - @brains/utils@0.2.0-alpha.1177
+
 ## 0.2.0-alpha.1176
 
 ### Patch Changes
