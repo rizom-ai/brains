@@ -1,4 +1,4 @@
-import { basename } from "node:path";
+import { basename, dirname } from "node:path";
 import { z } from "@brains/utils/zod";
 import type { Git, GitResult } from "./version-commit";
 
@@ -340,9 +340,89 @@ async function unexpectedPaths(
       .map(({ path }) => path),
   );
 
+  if (
+    changed.some(({ status, path }) => status === "M" && path === "bun.lock")
+  ) {
+    const [before, after] = await Promise.all(
+      [candidate, release].map((commit) =>
+        succeed(git, ["show", `${commit}:bun.lock`]),
+      ),
+    );
+    if (
+      before &&
+      after &&
+      lockMatchesVersions(
+        before,
+        after,
+        pairs.filter(({ path }) => versionOnly.has(path)),
+      )
+    )
+      versionOnly.add("bun.lock");
+  }
   return changed.filter(
     ({ status, path }) => !versionOnly.has(path) && !exitWrites(status, path),
   );
+}
+
+const lockSchema = z.looseObject({
+  workspaces: z.record(z.string(), manifestSchema),
+});
+
+/** Replay only exact, manifest-backed version changes on the old lockfile.
+ * Resolutions, integrity hashes and all other build inputs must still match. */
+function lockMatchesVersions(
+  beforeText: string,
+  afterText: string,
+  pairs: {
+    path: string;
+    before: Manifest | undefined;
+    after: Manifest | undefined;
+  }[],
+): boolean {
+  let expected: z.output<typeof lockSchema>;
+  let actual: z.output<typeof lockSchema>;
+  try {
+    expected = lockSchema.parse(Bun.JSONC.parse(beforeText));
+    actual = lockSchema.parse(Bun.JSONC.parse(afterText));
+  } catch {
+    return false;
+  }
+  let updated = false;
+  const bumps = new Map<string, { from: string; to: string }>();
+  for (const { before, after } of pairs) {
+    if (
+      before?.name &&
+      before.name === after?.name &&
+      before.version &&
+      after.version &&
+      before.version !== after.version
+    )
+      bumps.set(before.name, { from: before.version, to: after.version });
+  }
+  for (const { path, before, after } of pairs) {
+    const entry = expected.workspaces[dirname(path)];
+    if (!entry || !before?.name || entry.name !== before.name || !after)
+      continue;
+    const bump = bumps.get(before.name);
+    if (bump && entry.version === bump.from) {
+      entry.version = bump.to;
+      updated = true;
+    }
+    for (const field of dependencyFields) {
+      const pins = entry[field];
+      if (!pins) continue;
+      for (const [name, pin] of Object.entries(pins)) {
+        const target = bumps.get(name);
+        if (
+          pin === target?.from &&
+          before[field]?.[name] === pin &&
+          after[field]?.[name] === target.to
+        )
+          pins[name] = target.to;
+      }
+    }
+  }
+  return updated && Bun.deepEquals(expected, actual, true);
 }
 
 /** What the version step of a prerelease exit, or the nomination, writes. */

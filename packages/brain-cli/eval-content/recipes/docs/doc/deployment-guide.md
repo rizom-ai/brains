@@ -153,7 +153,7 @@ The runner performs a separate TLS handshake with SNI for each name through SSH.
 mybrain/
   brain.yaml                          # Brain configuration
   seed-content/                       # First-boot markdown
-  src/site.tsx, src/theme.css         # Site recipes only: local site and theme
+  src/site.example.tsx, src/theme.css # Site recipes only: site starter and local theme
   config/deploy.yml                   # Kamal deployment config
   bun.lock                            # Committed lockfile the image installs from
   deploy/Dockerfile                   # Repo-local runtime image build
@@ -324,7 +324,7 @@ Recommended local values:
 
 GitHub stores the pushed runtime/deploy values as normal secrets in the default GitHub Secrets mode, including `KAMAL_SSH_PRIVATE_KEY`, `CERTIFICATE_PEM`, and `PRIVATE_KEY_PEM`. In Bitwarden mode, GitHub should keep only `BWS_ACCESS_TOKEN`; Bitwarden stores the app/runtime/deploy secret values.
 
-The generated `.env.schema` marks `GIT_SYNC_TOKEN` as required, so the deploy's Varlock validation needs it set. Mail is optional: with no `MAIL_*` value set, the brain logs the first setup link and you send invitations yourself. Once `MAIL_API_KEY` is set, the schema requires `MAIL_TO` and `MAIL_FROM` too, so a deploy with only part of the mail settings stops at validation. Other integrations are optional; see the [brain.yaml Reference](/docs/brain-yaml-reference#integrations).
+A brain without a content repository needs no `GIT_SYNC_TOKEN`. If the remote requires authentication, set the token before syncing. Mail is optional: with no `MAIL_*` value set, the brain logs the first setup link and you send invitations yourself. Once `MAIL_API_KEY` is set, the schema requires `MAIL_TO` and `MAIL_FROM` too, so a deploy with only part of the mail settings stops at validation. Other integrations are optional; see the [brain.yaml Reference](/docs/brain-yaml-reference#integrations).
 
 `BRAIN_ENCRYPTION_KEY` encrypts the secrets the brain stores: connections added in Studio, per-account plugin settings, model settings saved from Studio, and the Matrix keys it holds. The scaffolded `brain.yaml` of the personal, professional and team recipes enables the Studio settings that need it, so set it before the first deploy: for those recipes the generated `.env.schema` marks it required, `brain secrets:push --dry-run` lists it under "Required before first deploy", and the deploy's Varlock validation stops without it. Without the key the brain still starts, but none of those Studio settings can be saved. A `headless` brain enables none of them and does not need it. It must be at least 32 characters; generate one with:
 
