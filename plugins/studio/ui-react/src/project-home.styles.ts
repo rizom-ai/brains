@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 
-const narrow = "@media (max-width: 960px)";
+const narrow = "@media (max-width: 900px)";
 const phone = "@media (max-width: 640px)";
 export const home: Record<
   | "page"
