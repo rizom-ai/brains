@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1179
+
+### Patch Changes
+
+- [#1877](https://github.com/rizom-ai/brains/pull/1877) [`9b1f404`](https://github.com/rizom-ai/brains/commit/9b1f404695377ffe82a34e6e8c16e69c8e462143) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A live backup now checks for separate mounts covering individual instance files such as `brain.yaml` and `.gitignore`. If the mount table is unavailable, it stops rather than capturing an unverified snapshot.
+
+- [#1878](https://github.com/rizom-ai/brains/pull/1878) [`0c49cf0`](https://github.com/rizom-ai/brains/commit/0c49cf083ebf00683590fccce93d2edbb3a47f85) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Show the latest 100 messages each shared-chat reader can see, without counting owner-only turns against that limit. Branching uses the same visible history.
+
 ## 0.2.0-alpha.1178
 
 ### Patch Changes
