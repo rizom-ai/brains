@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1172
+
+### Patch Changes
+
+- [#1855](https://github.com/rizom-ai/brains/pull/1855) [`0400b99`](https://github.com/rizom-ai/brains/commit/0400b9983699a1777c21abf239800969a6d2937b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A people group can have a room in Studio's Chat, which follows who is in the group. An admin gives it one, or lets it go, under Groups.
+
 ## 0.2.0-alpha.1171
 
 ### Patch Changes
