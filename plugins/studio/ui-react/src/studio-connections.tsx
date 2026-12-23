@@ -3,11 +3,12 @@ import { Button } from "@brains/app-ui-react";
 import {
   connectionPath,
   connectionViewSchema,
+  readConnectionSetup,
   type ConnectionType,
   type ConnectionView,
   type ConnectionInstance,
 } from "@brains/contracts/owner-connection";
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useStudioApi } from "./studio-api-context";
 import {
   accountClass as css,
@@ -42,11 +43,15 @@ interface Selection {
   type: ConnectionType;
   view: ConnectionView;
   instance?: ConnectionInstance;
+  prefill?: Record<string, string>;
 }
 export default function StudioConnections({
   types,
+  search = "",
 }: {
   types: readonly ConnectionType[];
+  /** The page's query, which may ask for one connection's form. */
+  search?: string;
 }): ReactElement {
   const api = useStudioApi();
   const [views, setViews] = useState<Record<string, ConnectionView | null>>({});
@@ -76,6 +81,22 @@ export default function StudioConnections({
     }
     return (): void => controller.abort();
   }, [api, types, refresh]);
+  // A link opens its form once; going back shows the list as usual.
+  const linked = useRef<string>(undefined);
+  useEffect(() => {
+    const setup = readConnectionSetup(search, types);
+    const view = setup && views[setup.type.id];
+    if (!setup || !view || linked.current === search) return;
+    linked.current = search;
+    if (restriction(view)) return;
+    const { type, values } = setup;
+    const [instance] = view.instances;
+    // A link never proposes changes to a connection that is already there.
+    if (view.instances.length < type.limit)
+      setSelection({ type, view, prefill: values });
+    else if (type.limit === 1 && instance)
+      setSelection({ type, view, instance });
+  }, [search, types, views]);
   const accounts = types.flatMap((type) =>
     (views[type.id]?.instances ?? []).map((instance) => ({ type, instance })),
   );
@@ -114,6 +135,7 @@ export default function StudioConnections({
           type={selection.type}
           instance={selection.instance}
           view={selection.view}
+          prefill={selection.prefill}
           onBack={() => setSelection(undefined)}
           onSaved={(view, message) => {
             // Related accounts can share a single settings revision.

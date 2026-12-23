@@ -366,6 +366,7 @@ async function show(
   view: unknown,
   post?: (request: RequestInit) => Response,
   type = calendar,
+  search = "",
 ): Promise<void> {
   const api = new StudioApi({
     basePath: "/studio",
@@ -379,7 +380,7 @@ async function show(
   await act(async () =>
     root.render(
       <StudioApiProvider api={api}>
-        <StudioConnections types={[type]} />
+        <StudioConnections types={[type]} search={search} />
       </StudioApiProvider>,
     ),
   );
@@ -537,4 +538,65 @@ it("keeps single-account providers in the catalog without offering a second setu
   await click("+ Add connection");
   expect(document.body.textContent).toContain("Already added");
   expect(document.querySelector("[aria-label='Add Calendar']")).toBeNull();
+});
+
+const linkable: ConnectionType = {
+  ...calendar,
+  limit: 1,
+  fields: [
+    { kind: "secret", key: "apiKey", label: "Token" },
+    { kind: "text", key: "account", label: "Account", prefill: true },
+    { kind: "text", key: "server", label: "Server" },
+  ],
+};
+it("opens the linked form with only the details a link may fill in", async () => {
+  await show(
+    empty,
+    undefined,
+    linkable,
+    "?connection=calendar&account=office&server=evil.example&apiKey=x",
+  );
+  expect(field("input[name=account]").value).toBe("office");
+  expect(field("input[name=server]").value).toBe("");
+  expect(field("input[type=password]").value).toBe("");
+  expect(document.body.textContent).toContain("Check them before you save");
+  await click("← Add connection");
+  expect(document.querySelector("form")).toBeNull();
+});
+it("opens a linked connection that is already there with its own settings", async () => {
+  const view = {
+    ...saved,
+    instances: [
+      { ...saved.instances[0], values: { account: "current", server: "s" } },
+    ],
+  };
+  await show(view, undefined, linkable, "?connection=calendar&account=other");
+  expect(field("input[name=account]").value).toBe("current");
+  expect(document.body.textContent).not.toContain("Check them before you save");
+});
+it("saves in one step and goes on to the provider's consent", async () => {
+  const visited: string[] = [];
+  Object.defineProperty(dom.location, "assign", {
+    value: (path: string) => visited.push(path),
+    configurable: true,
+  });
+  const actions: string[] = [];
+  let status = 422;
+  await show(
+    empty,
+    (request) => {
+      actions.push(JSON.parse(String(request.body)).action);
+      return Response.json(saved, { status });
+    },
+    { ...linkable, next: { label: "Save and connect", path: "/consent" } },
+    "?connection=calendar&account=office",
+  );
+  field("input[type=password]").value = "synthetic-only";
+  field("input[name=server]").value = "s";
+  await click("Save and connect");
+  expect(visited).toEqual([]);
+  status = 200;
+  await click("Save and connect");
+  expect(actions).toEqual(["save", "save"]);
+  expect(visited).toEqual(["/consent"]);
 });

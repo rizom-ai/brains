@@ -29,6 +29,8 @@ The plugin takes no configuration. An Admin enters the LinkedIn app in Studio un
 | The Anchor's profile   | Share on LinkedIn, Sign In with OpenID Connect   | `openid profile w_member_social` | The Anchor                          |
 | An organization's page | Community Management API, which LinkedIn reviews | `w_organization_social`          | The Anchor, as an admin of the page |
 
+For the Anchor, **Save and connect LinkedIn** saves the app and goes straight to LinkedIn's consent. Another Admin can save the app; the Anchor then connects from the LinkedIn workspace.
+
 The app is kept encrypted on the brain, which needs `BRAIN_ENCRYPTION_KEY`, and read at each use, so a change applies without a restart. A token counts only for the app and page it was issued for: after either changes, the Anchor connects again. Pausing the app stops LinkedIn posts.
 
 LinkedIn invalidates an app's earlier tokens when it is asked for different scopes, so the profile import needs an app of its own. LinkedIn tokens last 60 days; reconnecting before they expire skips LinkedIn's consent screen.

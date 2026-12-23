@@ -142,7 +142,9 @@ function mailSurface(config: EmailConfig): ConnectionType {
     guidance:
       "One sender for this Brain. Testing sends no mail. Disconnect before changing providers. Pausing stops new email invitations and notifications.",
     limit: 1,
-    fields: [{ kind: "email", key: "from", label: "Sender address" }],
+    fields: [
+      { kind: "email", key: "from", label: "Sender address", prefill: true },
+    ],
     variants,
   };
 }

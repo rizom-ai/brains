@@ -1,5 +1,11 @@
 # @rizom/site
 
+## 0.2.0-alpha.265
+
+### Patch Changes
+
+- [#1886](https://github.com/rizom-ai/brains/pull/1886) [`5297ef1`](https://github.com/rizom-ai/brains/commit/5297ef1e232e88c940cc038f94185c7dc0719ed5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Rebuild the Site SDK with the current shared dependencies so the Brain and Site 0.2 release candidates can be verified against the same source.
+
 ## 0.2.0-alpha.264
 
 ### Patch Changes

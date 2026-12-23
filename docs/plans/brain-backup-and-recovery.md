@@ -2,13 +2,13 @@
 
 ## Status
 
-**Slice 1 has shipped; slice 2 captures from filesystem snapshots.** `brain backup --stopped` and `brain restore` back up and restore a stopped local brain without a remote (`245d428c78`). A restore stays offline until an operator approves it, invalidates copied sessions and tokens, holds restored deliveries individually and requires a current review of pending exports (`f6f4f56769`, `ca09f6b504`, `e0a6a45cdc`, `81917fc535`). Content backups without a Git repository verify too (#1588). `brain backup --live` captures a running standard instance on btrfs (§3); with `--runtime` it captures a deployed brain from the volume its directories share. No fleet server has that volume yet. Off-server protection and the fleet release gate remain open. Until encrypted off-server backups exist, offboarding keeps an interim final backup: a Hetzner snapshot image of the stopped server, deleted 30 days later (see the offboarding flow in §4).
+**Slice 1 has shipped; slice 2 captures from filesystem snapshots.** `brain backup --stopped` and `brain restore` back up and restore a stopped local brain without a remote (`245d428c78`). A restore stays offline until an operator approves it, invalidates copied sessions and tokens, holds restored deliveries individually and requires a current review of pending exports (`f6f4f56769`, `ca09f6b504`, `e0a6a45cdc`, `81917fc535`). Content backups without a Git repository verify too (#1588). `brain backup --live` captures a running standard instance on btrfs (§3); with `--runtime` it captures a deployed brain from the volume its directories share. A trial on a temporary fleet-type server passed (§3), but no fleet server has that volume yet. Off-server protection and the fleet release gate remain open. Until encrypted off-server backups exist, offboarding keeps an interim final backup: a Hetzner snapshot image of the stopped server, deleted 30 days later (see the offboarding flow in §4).
 
 If the server and its disks disappear, an operator can restore the same brain on a clean server without a Git remote or help from the old machine. The operator selects **one recovery point**, not a timestamp for each database.
 
 Keep the existing SQLite/libSQL files. Treat `runtime-state.db` as durable, private state. Git remains optional content sync. No database consolidation, engine change or fleet repository migration is required.
 
-**Routine backups must not interrupt service.** Users keep reading and writing. A backup that cannot establish a consistent point yields and retries; it never restarts the brain, switches it to read-only or silently falls back to a stopped backup. A read-only filesystem snapshot meets this on a development brain at 12 writes per second (§3); fleet hosts do not yet have a snapshot-capable filesystem.
+**Routine backups must not interrupt service.** Users keep reading and writing. A backup that cannot establish a consistent point yields and retries; it never restarts the brain, switches it to read-only or silently falls back to a stopped backup. A read-only filesystem snapshot meets this on a development brain at 12 writes per second (§3); so did a temporary fleet-type server at one write per second. Fleet hosts do not yet have a snapshot-capable filesystem.
 
 **Proposed defaults, not guarantees:** encrypted off-server storage on Cloudflare R2, at most one day of lost edits in the first release (nightly and predeploy captures), one hour once uninterrupted 30-minute captures are proven, and a replacement serving verified reads and writes within two hours of declaring recovery. Measure both on a representative brain before promising either. Semantic search may finish rebuilding later.
 
@@ -93,7 +93,24 @@ Sustained writes also exposed four brain defects, independent of snapshots. Expo
 
 ### Live command under load → every point ordered
 
-`brain backup --live` ran back to back on btrfs while one process wrote each note to the entity database, the job queue and a Markdown file about 40 times per second, and Git committed continuously. In 12 restored points the stores never contradicted that order, every write acknowledged before capture was present and Git history verified. In a separate probe of 241 snapshots under continuous commits, 4 caught the branch pointing at a commit whose object had not reached the disk; step 4 retakes those. These writers are synthetic; the fleet proof below remains.
+`brain backup --live` ran back to back on btrfs while one process wrote each note to the entity database, the job queue and a Markdown file about 40 times per second, and Git committed continuously. In 12 restored points the stores never contradicted that order, every write acknowledged before capture was present and Git history verified. In a separate probe of 241 snapshots under continuous commits, 4 caught the branch pointing at a commit whose object had not reached the disk; step 4 retakes those. These writers are synthetic; the next trial used a running brain.
+
+### Trial on a Hetzner server → backups while the brain answers
+
+On a temporary `cx23` (2 cores, 4 GB, Ubuntu 22.04) with a 10 GB disk, `prepare-brain-volume.ts` set up the volume and `0.2.0-alpha.1180` ran on a deploy's mounts, in an image built on the server from the deploy Dockerfile. Generated notes were written through its tools and committed to a local Git remote.
+
+| Load                   | Backups               | Median write | Slowest write |
+| ---------------------- | --------------------- | ------------ | ------------- |
+| 1 write per second     | none                  | 215 ms       | 501 ms        |
+| 1 write per second     | one every 10 seconds  | 263 ms       | 918 ms        |
+| 5 per second, overload | none                  | 4.2 s        | 6.4 s         |
+| 5 per second, overload | back to back, 9 taken | 11.8 s       | 35.4 s        |
+
+Every row is one run of 30 to 40 seconds. All 15 backups succeeded; the four at one write per second took about 5 seconds each. The 13 taken during those two loads were restored without access to the original volume: every acknowledged write was present, and the databases and Git history verified. The predeploy backup worked on the volume, and the brain came back with its notes after a reboot.
+
+- **Overload has no safeguard.** Avoid scheduling a backup while a brain is already overloaded: it makes slow writes slower.
+- **Memory ran out without a backup.** At 25 writes per second, with content sync failing to start, the server had no memory left and needed a hard reset. The volume came back intact. The cause was not investigated.
+- **Not covered:** a real brain's content and history (at most 408 notes here), semantic search, web publishing, Matrix, low disk space and a crash during capture.
 
 ### Change-tracking prototype → why snapshots replaced it
 
@@ -101,7 +118,7 @@ An earlier prototype captured online by pinning SQLite read transactions and sta
 
 One finding carries over. Every point copied two source process leases, and even after expiry the default `brain assets verify` refused the restored database. Removing just those expired brain leases on a private copy, after isolating the source, let verification pass without changing pending exports. Step 5 does this for captures and §5 for restores; do not weaken live holder checks or clear job attempts.
 
-**Proof before scheduling:** repeat the trial on a fleet host with a representative brain and Git history. Add checkpoint pressure (a large WAL lengthens recovery), overlapping processes, low disk space and a crash during capture. Compare request errors and tail latency with a no-backup control against an agreed latency budget. Restore each test point and check cross-store ordering and writes acknowledged by the capture time. Mark Matrix unsupported until the homeserver's own backup is coordinated with the brain's point.
+**Proof before scheduling:** repeat the trial with a representative brain and Git history. Add checkpoint pressure (a large WAL lengthens recovery), overlapping processes, low disk space and a crash during capture. Compare request errors and tail latency with a no-backup control against an agreed latency budget. Restore each test point and check cross-store ordering and writes acknowledged by the capture time. Mark Matrix unsupported until the homeserver's own backup is coordinated with the brain's point.
 
 ### Fleet hosts → one btrfs subvolume per brain
 

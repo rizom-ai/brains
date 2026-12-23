@@ -12,7 +12,10 @@ import {
   inboxSource,
 } from "../../src/create-prefill-contract";
 import type { StudioCollectionQuery } from "../../src/collection-query";
-import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
+import {
+  STUDIO_ACCOUNT_WORKSPACE_ID,
+  STUDIO_CONNECTIONS_ID,
+} from "../../src/account-workspace";
 import {
   STUDIO_CHAT_WORKSPACE_ID,
   STUDIO_CHAT_WORKSPACE_RENDERER,
@@ -190,6 +193,14 @@ export function useStudioNavigationActions(
           );
           return;
         }
+        case "connection":
+          history.push(
+            workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, STUDIO_CONNECTIONS_ID),
+              { connection: launch.id },
+            ),
+          );
+          return;
         case "invitations":
           history.push(
             workspaceUrlHref(
