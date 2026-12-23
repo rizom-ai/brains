@@ -50,6 +50,8 @@ const reviews = [
     id: "inbox-review",
     record: "action-item",
     markdown: inboxReview,
+    progressExample:
+      "Not yet. We still need to check what's urgent and what can wait.",
     intent: "prioritize what deserves attention now and what can wait",
   },
   {
@@ -57,6 +59,8 @@ const reviews = [
     id: "opportunity-review",
     record: "opportunity",
     markdown: opportunityReview,
+    progressExample:
+      "Not yet. We still need to weigh how well each opportunity fits against the time it would take to apply.",
     intent:
       "choose which opportunities, grants or applications are worth pursuing",
   },
@@ -65,6 +69,8 @@ const reviews = [
     id: "board-review",
     record: "action-item",
     markdown: boardReview,
+    progressExample:
+      "Not yet. We still need to check what's blocked and decide what to tackle first.",
     intent:
       "assess whether the team will deliver on commitments and what is at risk",
   },
@@ -208,7 +214,7 @@ export function createPlaybooksPackage(
               store: new PlaybookRunStore(runtime.classRuntimeState),
               reviews: new ReviewComparisonReader(
                 runtime,
-                new Map(reviews.map(({ id, record }) => [id, record])),
+                new Map(reviews.map((review) => [review.id, review])),
               ),
               goalCheck: deps.goalCheck ?? createJudgeGoalCheck(runtime),
               logger: runtime.logger,
