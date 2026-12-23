@@ -23,6 +23,7 @@ import {
 } from "./room-mentions";
 import { flushSync } from "react-dom";
 import { Face, Faces } from "./room-face";
+import { isNotable, roomNote, type RoomNote } from "./room-note";
 import { RoomPeople } from "./room-people";
 import { bodyText, firstName, whoReads } from "./room-words";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
@@ -43,6 +44,10 @@ export function StudioRoom(props: {
   /** Hidden on a phone while the conversations are the screen. */
   phoneHidden: boolean;
   onBack: () => void;
+  /** The message to show first, instead of the newest. */
+  messageId?: string | undefined;
+  /** Opens a new note with this in it; absent for who cannot make one. */
+  onMakeNote?: ((note: RoomNote) => void) | undefined;
   /** Everything in the room was seen. */
   onSeen?: () => void;
   /** Who is in the room changed. */
@@ -112,9 +117,11 @@ export function StudioRoom(props: {
         <div className={chatClass("", roomStyles.talk)}>
           {room.access === "ready" ? (
             <RoomTalk
-              key={room.id}
+              key={`${room.id} ${props.messageId}`}
               room={room}
+              messageId={props.messageId}
               hidden={props.phoneHidden}
+              onMakeNote={props.onMakeNote}
               onSeen={props.onSeen}
             />
           ) : (
@@ -177,16 +184,22 @@ const CLOSED: Record<Exclude<Room["access"], "ready">, string> = {
 
 function RoomTalk({
   room,
+  messageId,
   hidden,
+  onMakeNote,
   onSeen,
 }: {
   room: Room;
+  messageId: string | undefined;
   hidden: boolean;
+  onMakeNote: ((note: RoomNote) => void) | undefined;
   onSeen: (() => void) | undefined;
 }): ReactElement {
   const api = useStudioApi();
   const open = useRoom(api, room.id);
   const [answering, setAnswering] = useState<string>();
+  /** The messages picked for a note, while someone is picking. */
+  const [picked, setPicked] = useState<ReadonlySet<string>>();
   const { messages, outgoing } = open;
   const last = messages?.at(-1)?.id;
   const { ref, onScroll, awayFromLatest, jumpToLatest } = useFollowTail({
@@ -205,6 +218,28 @@ function RoomTalk({
       ? `${message.from === you ? "You" : personOf(message.from).name}: ${bodyText(message.body)}`
       : "An earlier message";
   };
+
+  // A link to a message leads there, however far back it is.
+  const sought = useRef(messageId);
+  const isSoughtHere = messages?.some(({ id }) => id === messageId) ?? false;
+  const { hasOlder, readingOlder, readOlder, away } = open;
+  useEffect(() => {
+    if (sought.current === undefined || !messages) return;
+    if (isSoughtHere) {
+      sought.current = undefined;
+      ref.current
+        ?.querySelector("[data-sought]")
+        ?.scrollIntoView({ block: "center" });
+    } else if (hasOlder && !readingOlder && !away) readOlder();
+  }, [messages, isSoughtHere, hasOlder, readingOlder, readOlder, away, ref]);
+
+  const note =
+    picked &&
+    roomNote(
+      room,
+      messages?.filter(({ id }) => picked.has(id)) ?? [],
+      personOf,
+    );
 
   // Seen is what stood on a page someone could look at.
   const isVisible = usePageVisible();
@@ -261,6 +296,13 @@ function RoomTalk({
               from={personOf(message.from)}
               fileUrl={api.roomFileUrl(room.id, message.id)}
               answers={message.replyTo && quoteOf(message.replyTo)}
+              isSought={message.id === messageId}
+              isPicked={picked?.has(message.id)}
+              onPick={
+                onMakeNote && isNotable(message)
+                  ? (): void => setPicked(toggled(picked, message.id))
+                  : undefined
+              }
               onAnswer={() => setAnswering(message.id)}
             />
           ))}
@@ -308,6 +350,44 @@ function RoomTalk({
           The room cannot be reached. Trying again…
         </p>
       )}
+      {messageId && messages && !isSoughtHere && !hasOlder && (
+        <p role="status" className={chatClass("", chatLayout.sessionNote)}>
+          The message this link leads to is not here for you.
+        </p>
+      )}
+      {picked && onMakeNote && (
+        <div
+          role="group"
+          aria-label="Make a note"
+          className={chatClass("", roomStyles.picking)}
+        >
+          <p className={chatClass("", roomStyles.pickingText)}>
+            <strong>
+              {picked.size} {picked.size === 1 ? "message" : "messages"}
+            </strong>{" "}
+            {room.kind === "team"
+              ? "The team can read the note once you save it."
+              : "Check who can read the note before you save it."}
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setPicked(undefined)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={!note}
+            onClick={() => note && onMakeNote(note)}
+          >
+            Make a note
+          </Button>
+        </div>
+      )}
       <RoomComposer
         room={room}
         answering={answering && quoteOf(answering)}
@@ -331,6 +411,15 @@ function RoomTalk({
   );
 }
 
+function toggled(
+  picked: ReadonlySet<string> | undefined,
+  id: string,
+): ReadonlySet<string> | undefined {
+  const next = new Set(picked);
+  if (!next.delete(id)) next.add(id);
+  return next.size > 0 ? next : undefined;
+}
+
 function RoomMessage(props: {
   message: RoomMessageView;
   from: RoomPerson;
@@ -338,6 +427,12 @@ function RoomMessage(props: {
   fileUrl: string;
   /** What it answers, in short. */
   answers: string | undefined;
+  /** Whether a link led here. */
+  isSought: boolean;
+  /** Undefined while nobody is picking messages. */
+  isPicked: boolean | undefined;
+  /** Puts it in a note, or takes it out. */
+  onPick: (() => void) | undefined;
   onAnswer: () => void;
 }): ReactElement {
   const { from } = props;
@@ -351,7 +446,9 @@ function RoomMessage(props: {
         "studio-room-message",
         chatLayout.turn,
         roomStyles.message,
+        (props.isSought || props.isPicked) && roomStyles.marked,
       )}
+      data-sought={props.isSought || undefined}
     >
       <Face person={from} />
       <div className={chatClass("", roomStyles.messageBody)}>
@@ -376,6 +473,19 @@ function RoomMessage(props: {
               onClick={props.onAnswer}
             >
               Reply
+            </Button>
+          )}
+          {props.onPick && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              xstyle={roomStyles.reply}
+              aria-pressed={props.isPicked === true}
+              aria-label={`Note what ${isOwn ? "you" : from.name} said`}
+              onClick={props.onPick}
+            >
+              {props.isPicked ? "✓ Noted" : "Note"}
             </Button>
           )}
         </header>

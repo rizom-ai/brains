@@ -30,12 +30,13 @@ export function draftAudiences(
   );
 }
 
-const INBOX_LINK =
-  /(?:^|(?:\r?\n){1,2})## Source\r?\n\r?\n\[Open the Inbox item\]\(entity:\/\/[^\r\n]+\)[ \t]*(?=\r?\n|$)/g;
+/** Where Studio says a note comes from: an Inbox item, or a conversation. */
+const SOURCE_LINK =
+  /(?:^|(?:\r?\n){1,2})## Source\r?\n\r?\n\[[^\]\r\n]+\]\((?:entity:\/\/|\/chat\?)[^\r\n]+\)[ \t]*(?=\r?\n|$)/g;
 
 /**
  * A note's writing, as a post or a Board card starts from it: the body the
- * brain reads, without Studio's Inbox link or an opening H1 that repeats the
+ * brain reads, without Studio's source link or an opening H1 that repeats the
  * title. A document's header is cut exactly where the brain cuts it. A
  * header that is unreadable, or an opening rule nothing closes, may hold
  * private fields the author meant as metadata: refused, never copied. A
@@ -67,9 +68,9 @@ export function noteWritingBody(
   return writingOf(read, title);
 }
 
-/** A body without Studio's Inbox link or an opening H1 that repeats the title. */
+/** A body without Studio's source link or an opening H1 that repeats the title. */
 function writingOf(read: string, title: string): string {
-  const body = read.replace(INBOX_LINK, "").trim();
+  const body = read.replace(SOURCE_LINK, "").trim();
   const heading = /^#[ \t]+([^\r\n]+)/.exec(body);
   return heading?.[1]?.trim() === title.trim()
     ? body.slice(heading[0].length).trim()

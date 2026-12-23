@@ -60,6 +60,8 @@ import { useChatDelete } from "./use-chat-delete";
 import { useChatHandoff } from "./use-chat-handoff";
 import { useChatQuestion } from "./use-chat-question";
 import { useChatReaders } from "./use-chat-readers";
+import { studioCreatePath } from "../../src/studio-paths";
+import { createStudioCreatePrefillState } from "../../src/create-prefill-contract";
 import { useChatThread } from "./use-chat-thread";
 import { useChatViewport } from "./use-chat-viewport";
 import { useChatNavigationState } from "./use-chat-navigation-state";
@@ -110,13 +112,18 @@ export interface StudioChatWorkspaceProps {
   sessionId: string | null;
   /** The room that is open, in the place of a conversation. */
   roomId?: string | null;
+  /** The message in it to show first. */
+  roomMessageId?: string | undefined;
   types: EntityTypeInfo[];
   workspaces: StudioWorkspaceInfo[];
   handoff: StudioChatHandoff | null;
   /** A question carried in from another page, to put in the composer. */
   question?: string | null;
   onQuestionHandled?: () => void;
-  navigate: (href: string, options?: { preserveWork?: boolean }) => void;
+  navigate: (
+    href: string,
+    options?: { preserveWork?: boolean; state?: Record<string, unknown> },
+  ) => void;
   selectEntityType: (entityType: string) => void;
   selectWorkspace: (workspaceId: string) => void;
 }
@@ -248,6 +255,9 @@ export function StudioChatWorkspace(
     chatSessions.setConversationsOpen(false);
     closeDisclosures();
   };
+  const canMakeNotes = props.types.some(
+    (type) => type.entityType === "note" && type.capabilities.canCreate,
+  );
   const openRoom = rooms.find(({ id }) => id === props.roomId);
   const session = props.sessionId;
   const canvas = useMemo(
@@ -603,6 +613,16 @@ export function StudioChatWorkspace(
                 openRoom ? (
                   <StudioRoom
                     room={openRoom}
+                    messageId={props.roomMessageId}
+                    onMakeNote={
+                      canMakeNotes
+                        ? (note): void =>
+                            props.navigate(
+                              studioCreatePath(props.studioBasePath, "note"),
+                              { state: createStudioCreatePrefillState(note) },
+                            )
+                        : undefined
+                    }
                     team={team}
                     onChanged={() => roomsQuery.refetch()}
                     onLeft={() => {

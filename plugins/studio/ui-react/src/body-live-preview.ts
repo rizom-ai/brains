@@ -35,6 +35,8 @@ export interface LiveMark {
   alt?: string;
   /** What a link to an entry names, to follow it. */
   target?: string;
+  /** Where any other link leads, as written. */
+  href?: string;
 }
 
 const ENTITY_IMAGE = "entity://image/";
@@ -144,11 +146,14 @@ export function liveMarks(
           return undefined;
         case "Link": {
           const labelEnd = node.getChildren("LinkMark")[1];
+          const url = node.getChild("URL");
+          const href = url && state.doc.sliceString(url.from, url.to);
           if (labelEnd)
             marks.push({
               from: node.firstChild?.to ?? node.from,
               to: labelEnd.from,
               kind: "link",
+              ...(href && { href }),
             });
           return undefined;
         }
@@ -326,6 +331,36 @@ const link = Decoration.mark({ class: "cm-live-link" });
 const quote = Decoration.line({ class: "cm-live-quote" });
 const code = Decoration.line({ class: "cm-live-code" });
 
+/** The entry an `entity://` address names, as a link to an entry names it. */
+function entityTarget(href: string): string | undefined {
+  const parts = /^entity:\/\/([^/]+)\/(.+)$/.exec(href)?.slice(1);
+  try {
+    return parts?.map(decodeURIComponent).join("/");
+  } catch {
+    // Not an address anyone made: it leads nowhere.
+    return undefined;
+  }
+}
+
+/** The web page a link leads to, or a page of this brain; nothing else. */
+export function linkedPage(href: string, base: string): string | undefined {
+  if (!/^(?:https?:\/\/|\/(?!\/))/i.test(href)) return undefined;
+  return URL.canParse(href, base) ? new URL(href, base).href : undefined;
+}
+
+function followable({ target, href = "" }: LiveMark): Decoration | undefined {
+  const entry = target ?? entityTarget(href);
+  const page = linkedPage(href, window.location.href);
+  if (!entry && !page) return undefined;
+  return Decoration.mark({
+    class: "cm-live-link",
+    attributes: {
+      ...(entry ? { "data-wiki-target": entry } : { "data-page": page ?? "" }),
+      title: "⌘-click to open",
+    },
+  });
+}
+
 function decorate(
   view: EditorView,
   load: LoadImage | undefined,
@@ -344,15 +379,8 @@ function decorate(
           case "link":
             if (mark.to <= mark.from) return [];
             return [
-              mark.target
-                ? Decoration.mark({
-                    class: "cm-live-link",
-                    attributes: {
-                      "data-wiki-target": mark.target,
-                      title: "⌘-click to open",
-                    },
-                  }).range(mark.from, mark.to)
-                : link.range(mark.from, mark.to),
+              followable(mark)?.range(mark.from, mark.to) ??
+                link.range(mark.from, mark.to),
             ];
           case "quote":
             return [quote.range(mark.from)];
@@ -507,12 +535,17 @@ export function livePreview(
 const followLinks = EditorView.domEventHandlers({
   mousedown: (event, view): boolean => {
     if (!(event.metaKey || event.ctrlKey) || event.button !== 0) return false;
-    const target =
-      event.target instanceof Element
-        ? event.target
-            .closest("[data-wiki-target]")
-            ?.getAttribute("data-wiki-target")
-        : null;
+    if (!(event.target instanceof Element)) return false;
+    const page = event.target.closest("[data-page]")?.getAttribute("data-page");
+    if (page) {
+      event.preventDefault();
+      // In a tab of its own: what is being written here stays open.
+      window.open(page, "_blank", "noopener,noreferrer");
+      return true;
+    }
+    const target = event.target
+      .closest("[data-wiki-target]")
+      ?.getAttribute("data-wiki-target");
     if (!target) return false;
     event.preventDefault();
     view.dom.dispatchEvent(

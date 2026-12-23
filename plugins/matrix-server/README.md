@@ -54,6 +54,18 @@ What is not covered: a copy of a store taken after the last mark and put back wi
 - **What it keeps to itself.** What was said and answered there is replayed only in that room while it is the group's. Decisions, insights and action items picked up there are restricted records shared with the group, named `...-group-...` and never read by the team's pickup.
 - **Letting it go.** When an admin lets the room go, or deletes the group, the people in it stay and may bring others in. Giving the group a room again takes the same one back.
 
+## A note from a room
+
+**Note** on a message in Studio picks it; **Make a note** opens a new note with
+what was picked: who said it and when, quoted, and a link back to the first
+message. Nothing is saved until the person saves it. A note from the team's
+room starts as _shared_, any other as _restricted_, or as private as that
+person can make one. It is offered to whoever may create notes.
+
+The link opens the room at that message, however far back, for someone who
+reads the room. It tells anyone else that the message is not there for them. A
+post made from the note leaves the link out.
+
 ## What becomes memory
 
 What is said in the team's room feeds the shared space memory, as in a configured chat space, and what is said in a group's room feeds that group's. Every other room feeds none: visibility knows levels, not the few people who were there. A notice in a room lists what was picked up. Matrix has no buttons, so it is taken back in Studio.

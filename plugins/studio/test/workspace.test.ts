@@ -215,11 +215,11 @@ describe("optional Studio workspaces", () => {
         href: "/studio/entities/note?mode=create",
         state: {
           studioCreatePrefill: {
-            version: 2,
+            version: 3,
             entityType: "note",
             title: "Review the proposal",
             body: "A collaboration proposal needs an operator decision.",
-            backlink: "entity://note/new",
+            source: { label: "Open the Inbox item", href: "entity://note/new" },
           },
         },
       },
