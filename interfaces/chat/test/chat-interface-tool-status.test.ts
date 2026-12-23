@@ -3,6 +3,7 @@ import { PermissionService } from "@brains/plugins/test";
 import {
   createChatPlugin,
   MockChatSdk,
+  baseMatrixConfig,
   baseSlackConfig,
   createMessage,
   createPlugin,
@@ -259,6 +260,47 @@ describe("ChatInterface tool status and progress", () => {
     expect(thread.post).toHaveBeenLastCalledWith({
       markdown: "The upload is unavailable.",
     });
+  });
+
+  it("posts no tool status in a Matrix room, only the answer", async () => {
+    const plugin = createChatPlugin({ adapters: { matrix: baseMatrixConfig } });
+    const toolInterface = withToolActivity(plugin);
+    const threadId = "matrix:!room:brain.test";
+    suite.agentService.chat.mockImplementationOnce(
+      async (_message, conversationId) => {
+        const activity = {
+          toolName: "system_search",
+          conversationId,
+          interfaceType: "matrix",
+          channelId: threadId,
+        };
+        await toolInterface.handleToolActivityEvent({
+          type: "tool:invoking",
+          ...activity,
+        });
+        await toolInterface.handleToolActivityEvent({
+          type: "tool:completed",
+          ...activity,
+        });
+        return {
+          text: "At Marrow Quay.",
+          usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
+        };
+      },
+    );
+    await suite.harness.installPlugin(plugin);
+    const chat = MockChatSdk.instances[0];
+    const thread = createThread({
+      id: threadId,
+      channelId: threadId,
+      adapter: { name: "matrix" },
+    });
+
+    await chat?.handlers.mentions[0]?.(thread, createMessage());
+
+    expect(thread.post).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(thread.post.mock.calls)).toContain("At Marrow Quay.");
+    expect(thread.startTyping).toHaveBeenCalled();
   });
 
   it("ignores non-Discord progress events even when a Discord thread is tracked", async () => {
