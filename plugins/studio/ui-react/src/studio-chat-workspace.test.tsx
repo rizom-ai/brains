@@ -166,6 +166,162 @@ async function mountChat(
   await settle();
 }
 
+describe("sharing a chat", () => {
+  const ada = { id: "ada", name: "Ada Vale", you: true };
+  const bob = { id: "bob", name: "Bob Reed", you: false };
+  const cy = { id: "cy", name: "Cy Lund", you: false };
+  const mine = {
+    sharing: null,
+    readers: [ada],
+    owned: {
+      held: 1,
+      people: [bob, cy],
+      groups: [{ id: "grp_board", name: "Board", people: [ada, bob] }],
+    },
+  };
+  let readers: unknown;
+  let messages: unknown[];
+  let shared: unknown[];
+  let owner: string | undefined;
+  let gone: boolean;
+
+  beforeEach(() => {
+    readers = mine;
+    messages = [];
+    shared = [];
+    owner = undefined;
+    gone = false;
+    const listed = chatFetch;
+    chatFetch = async (input, init): Promise<Response> => {
+      const url = String(input);
+      if (url.startsWith("/api/chat/sessions/sharing")) {
+        if (gone)
+          return new Response("Conversation not found", { status: 404 });
+        if (init?.method === "PUT") {
+          const { sharing } = JSON.parse(String(init.body));
+          shared.push(sharing);
+          readers = { ...mine, sharing, readers: [ada, bob] };
+        }
+        return Response.json(readers);
+      }
+      if (url.startsWith("/api/chat/messages"))
+        return gone
+          ? new Response("Conversation not found", { status: 404 })
+          : Response.json({ messages });
+      if (url === "/api/chat/sessions" && owner)
+        return Response.json({
+          sessions: [
+            {
+              id: "conversation-1",
+              title: "Launch narrative",
+              lastActiveAt: "2026-09-02T09:48:00.000Z",
+              shared: { owner },
+            },
+          ],
+        });
+      return listed(input, init);
+    };
+  });
+
+  const button = (name: string): HTMLButtonElement | undefined =>
+    [...document.querySelectorAll("button")].find((item) =>
+      item.textContent.startsWith(name),
+    );
+  const option = (name: string): HTMLElement | undefined =>
+    [
+      ...document.querySelectorAll<HTMLElement>("[role=radio],[role=checkbox]"),
+    ].find((item) => item.querySelector("strong")?.textContent === name);
+
+  it("is only yours until you choose who reads it, and says what they do not", async () => {
+    await mountChat(new StudioChatDraftStore());
+    expect(document.querySelector(".studio-chat-who")?.textContent).toContain(
+      "Only you",
+    );
+    click(button("Share"), "Share");
+    await settle();
+    expect(option("Just me")?.getAttribute("aria-checked")).toBe("true");
+    expect(document.body.textContent).not.toContain("stays with you");
+
+    click(option("Certain people"), "Certain people");
+    await settle();
+    expect(button("Share with 0 people")?.disabled).toBe(true);
+    expect(document.body.textContent).toContain("One answer stays with you");
+    click(option("Bob Reed"), "Bob");
+    await settle();
+    click(button("Share with 1 person"), "Share with one");
+    await settle();
+    expect(shared).toEqual([{ kind: "people", personIds: ["bob"] }]);
+    expect(document.querySelector(".studio-chat-who")?.textContent).toContain(
+      "Shared with Bob",
+    );
+
+    click(button("Sharing"), "Sharing");
+    await settle();
+    click(option("Just me"), "Just me");
+    await settle();
+    click(button("Keep it to myself"), "Keep it");
+    await settle();
+    expect(shared.at(-1)).toBeNull();
+  });
+
+  it("can be shared with a group, whoever is in it", async () => {
+    await mountChat(new StudioChatDraftStore());
+    click(button("Share"), "Share");
+    await settle();
+    expect(option("Board")?.textContent).toContain(
+      "Bob, and whoever joins this group",
+    );
+    click(option("Board"), "Board");
+    await settle();
+    click(button("Share with 1 person"), "Share");
+    await settle();
+    expect(shared).toEqual([{ kind: "group", groupId: "grp_board" }]);
+  });
+
+  it("names who wrote what, and marks what only the owner sees", async () => {
+    messages = [
+      { id: "q1", role: "user", content: "The fee?", onlyYou: true },
+      { id: "a1", role: "assistant", content: "It is 900.", onlyYou: true },
+      { id: "q2", role: "user", content: "And who opens?", author: "Bob Reed" },
+    ];
+    await mountChat(new StudioChatDraftStore());
+    const turns = [...document.querySelectorAll("[data-chat-turn]")].map(
+      (turn) => turn.textContent,
+    );
+    expect(turns[0]).toStartWith("You");
+    expect(turns[1]).toContain("Only you see this question and its answer.");
+    expect(turns[2]).toStartWith("Bob Reed");
+    expect(document.body.textContent.split("Only you see this")).toHaveLength(
+      2,
+    );
+  });
+
+  it("leaves what is the owner's to them, and is gone once it is not shared", async () => {
+    owner = "Bob Reed";
+    readers = { sharing: { kind: "team" }, readers: [bob, ada] };
+    messages = [
+      { id: "q", role: "user", content: "A plan", author: "Bob Reed" },
+    ];
+    await mountChat(new StudioChatDraftStore());
+    expect(document.body.textContent).toContain("Shared by Bob Reed");
+    expect(
+      [...document.querySelectorAll("button")].map((item) => item.textContent),
+    ).not.toContain("Sharing");
+    await openDetails();
+    expect(document.querySelector('[aria-label="Delete conversation"]')).toBe(
+      null,
+    );
+    expect(button("Archive")).toBeUndefined();
+
+    gone = true;
+    await act(async () => queryClient.refetchQueries());
+    await settle();
+    expect(document.querySelector("[data-chat-turn]")).toBeNull();
+    expect(document.body.textContent).toContain("no longer shared with you");
+    expect(button("Retry conversation")).toBeUndefined();
+  });
+});
+
 describe("checking an uncited answer", () => {
   for (const scenario of [
     "uncited",

@@ -29,6 +29,7 @@ export const TextChatAttachmentSchema: z.ZodObject<{
   content: z.ZodString;
   sizeBytes: z.ZodOptional<z.ZodNumber>;
   source: z.ZodOptional<typeof ChatAttachmentSourceSchema>;
+  adminsOnly: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
   kind: z.literal("text"),
   filename: z.string().min(1),
@@ -36,6 +37,8 @@ export const TextChatAttachmentSchema: z.ZodObject<{
   content: z.string(),
   sizeBytes: z.number().nonnegative().optional(),
   source: ChatAttachmentSourceSchema.optional(),
+  /** The brain attached it, and only admins may read it. */
+  adminsOnly: z.boolean().optional(),
 });
 
 const fileAttachmentDataSchema: z.ZodCustom<Uint8Array, Uint8Array> =
@@ -75,6 +78,7 @@ export const ChatAudienceSchema: z.ZodObject<{
   permissionLevel: z.ZodEnum<{ public: "public"; trusted: "trusted" }>;
   directMessages: z.ZodBoolean;
   groupId: z.ZodOptional<z.ZodString>;
+  sharedChat: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
   /** The lowest level among them; anyone the brain does not know is public.
    * Never admin: restricted content is not shown in a shared place. */
@@ -83,6 +87,11 @@ export const ChatAudienceSchema: z.ZodObject<{
   directMessages: z.boolean(),
   /** The people group they all are in, whose shared records they may read. */
   groupId: z.string().min(1).optional(),
+  /**
+   * Its owner let them read this chat from the beginning, so earlier answers
+   * count by what they were made from rather than by who asked.
+   */
+  sharedChat: z.boolean().optional(),
 });
 
 export type ChatAudience = z.output<typeof ChatAudienceSchema>;

@@ -13,6 +13,8 @@ const defaultRoutes = [
   "DELETE /api/chat/sessions public=true preview=false role=",
   "PUT /api/chat/sessions public=true preview=false role=",
   "PUT /api/chat/sessions/archive public=true preview=false role=",
+  "GET /api/chat/sessions/sharing public=true preview=false role=",
+  "PUT /api/chat/sessions/sharing public=true preview=false role=",
   "GET /api/chat/messages public=true preview=false role=",
   "POST /api/chat/context-sessions public=true preview=false role=",
   "GET /api/chat/attachments/document public=true preview=false role=",
@@ -122,7 +124,7 @@ describe("the web chat interface's registered surface", () => {
           (route) =>
             `${route.method ?? "GET"} ${route.path} public=${String(route.public ?? false)} preview=${String(route.preview ?? false)} role=${route.role ?? ""}`,
         ),
-    ).toEqual([...defaultRoutes.slice(0, 19), ...defaultRoutes.slice(30)]);
+    ).toEqual([...defaultRoutes.slice(0, 21), ...defaultRoutes.slice(32)]);
     await local.reset();
   });
 

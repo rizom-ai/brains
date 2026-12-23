@@ -1,7 +1,17 @@
-import type { InterfaceRuntime } from "@brains/sdk/internal/interface-runtime";
+import {
+  coerceConversationMetadata,
+  heldMessageIds,
+  type InterfaceRuntime,
+} from "@brains/sdk/internal/interface-runtime";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
-
-import { guestInterfaceType } from "@brains/contracts/chat";
+import {
+  CHAT_SHARING_METADATA_KEY,
+  chatContextHandoffRequestSchema,
+  chatSharingSchema,
+  guestInterfaceType,
+  type ChatContextHandoffRequest,
+  type ChatSharing,
+} from "@brains/contracts/chat";
 
 type ConversationService = InterfaceRuntime["conversations"];
 export type WebChatConversation = NonNullable<
@@ -11,8 +21,66 @@ export type WebChatConversation = NonNullable<
 export interface WebChatConversationAccess {
   permissionLevel: UserPermissionLevel;
   personId?: string;
+  userId?: string;
+  /** The people groups they are in now. */
+  groupIds?: readonly string[];
 }
 
+/** Who else a chat's owner lets read and continue it. */
+export function sharingOf(
+  conversation: Pick<WebChatConversation, "metadata">,
+): ChatSharing | null {
+  const parsed = chatSharingSchema.safeParse(
+    coerceConversationMetadata(conversation.metadata)[
+      CHAT_SHARING_METADATA_KEY
+    ],
+  );
+  return parsed.success ? parsed.data : null;
+}
+
+/** The entry or Inbox item a chat began from. */
+export function contextHandoffOf(
+  conversation: Pick<WebChatConversation, "metadata"> | null,
+): ChatContextHandoffRequest | undefined {
+  const parsed = chatContextHandoffRequestSchema.safeParse(
+    coerceConversationMetadata(conversation?.metadata)["contextHandoff"],
+  );
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** A chat from before chats had owners is the admins'. */
+export function ownsConversation(
+  conversation: Pick<WebChatConversation, "personId">,
+  access: WebChatConversationAccess,
+): boolean {
+  return conversation.personId
+    ? conversation.personId === access.personId
+    : access.permissionLevel === "admin";
+}
+
+function isSharedWith(
+  sharing: ChatSharing | null,
+  access: WebChatConversationAccess,
+): boolean {
+  switch (sharing?.kind) {
+    case "team":
+      return true;
+    case "group":
+      return access.groupIds?.includes(sharing.groupId) ?? false;
+    case "people":
+      return (
+        access.personId !== undefined &&
+        sharing.personIds.includes(access.personId)
+      );
+    case undefined:
+      return false;
+  }
+}
+
+/**
+ * Whether they may read a chat and go on with it: their own, or one its owner
+ * shared with them. An admin sees no more of other people's chats than anyone.
+ */
 export function canAccessBrowserConversation(
   conversation: WebChatConversation | null,
   access: WebChatConversationAccess,
@@ -20,14 +88,23 @@ export function canAccessBrowserConversation(
 ): conversation is WebChatConversation {
   if (
     conversation?.interfaceType === guestInterfaceType ||
-    conversation?.interfaceType !== interfaceType
-  ) {
+    conversation?.interfaceType !== interfaceType ||
+    access.permissionLevel === "public"
+  )
     return false;
-  }
-  if (access.permissionLevel === "admin") return true;
   return (
-    access.permissionLevel === "trusted" &&
-    access.personId !== undefined &&
-    conversation.personId === access.personId
+    ownsConversation(conversation, access) ||
+    isSharedWith(sharingOf(conversation), access)
   );
+}
+
+/** Enough for the whole of any chat. */
+export const ALL_MESSAGES = 100_000;
+
+/** What someone other than the owner reads of a chat, from the beginning. */
+export function withoutHeldMessages<
+  T extends { id: string; role: string; metadata?: unknown },
+>(messages: readonly T[]): T[] {
+  const held = heldMessageIds(messages);
+  return messages.filter(({ id }) => !held.has(id));
 }

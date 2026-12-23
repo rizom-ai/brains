@@ -19,6 +19,7 @@ import type { Logger } from "@brains/utils/logger";
 import type { ConversationDB } from "../src/database";
 import type {
   ConversationMetadata,
+  ConversationReader,
   StartConversationRequest,
 } from "../src/types";
 import { createTestConversationDatabase } from "./helpers/test-conversation-db";
@@ -995,6 +996,51 @@ describe("ConversationService", () => {
   });
 
   describe("listConversations", () => {
+    it("lists for a reader what is theirs and what was shared with them", async () => {
+      const chats: [string, string | undefined, unknown][] = [
+        ["mine", "prsn_ada", undefined],
+        ["private", "prsn_bob", undefined],
+        ["team", "prsn_bob", { kind: "team" }],
+        ["group", "prsn_bob", { kind: "group", groupId: "grp_board" }],
+        ["people", "prsn_bob", { kind: "people", personIds: ["prsn_ada"] }],
+        ["others", "prsn_bob", { kind: "people", personIds: ["prsn_cy"] }],
+        ["ended", "prsn_bob", null],
+        ["nobodys", undefined, undefined],
+      ];
+      for (const [id, personId, sharedWith] of chats) {
+        await service.startConversation({
+          sessionId: id,
+          interfaceType: "web-chat",
+          channelId: id,
+          ...(personId && { personId }),
+          metadata: testMetadata,
+        });
+        if (sharedWith !== undefined)
+          await service.updateConversationMetadata({
+            conversationId: id,
+            metadata: { sharedWith },
+          });
+      }
+      const listed = async (reader: ConversationReader): Promise<string[]> =>
+        (await service.listConversations({ reader }))
+          .map(({ id }) => id)
+          .sort();
+      expect(
+        await listed({ personId: "prsn_ada", groupIds: [], unowned: false }),
+      ).toEqual(["mine", "people", "team"]);
+      expect(
+        await listed({
+          personId: "prsn_ada",
+          groupIds: ["grp_other", "grp_board"],
+          unowned: true,
+        }),
+      ).toEqual(["group", "mine", "nobodys", "people", "team"]);
+      expect(await listed({ groupIds: [], unowned: true })).toEqual([
+        "nobodys",
+        "team",
+      ]);
+    });
+
     it("filters archive state and literal search before paging without crossing person or interface boundaries", async () => {
       for (const [id, personId, interfaceType, archived] of [
         ["a", "owner", "web-chat", false],

@@ -244,6 +244,17 @@ export interface ListConversationsOptions {
   sessionId?: string;
   channelId?: string;
   personId?: string;
+  /** Only what this person has or was given to read. */
+  reader?: ConversationReader;
+}
+
+/** A person as the conversations they may read see them. */
+export interface ConversationReader {
+  personId?: string | undefined;
+  /** The people groups they are in. */
+  groupIds: readonly string[];
+  /** Whether conversations nobody owns are theirs to read. */
+  unowned: boolean;
 }
 
 export interface IConversationService {

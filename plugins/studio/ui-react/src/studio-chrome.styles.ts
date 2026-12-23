@@ -268,10 +268,15 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       flex: 1,
       textAlign: "start",
     },
+    // Reaches up over the title, so the two are one target for a finger.
     titleNote: {
       display: "block",
-      maxWidth: "100%",
+      width: "100%",
+      height: 46,
+      marginTop: -24,
       padding: 0,
+      paddingTop: 24,
+      textAlign: "start",
       borderWidth: 0,
       backgroundColor: "transparent",
       overflow: "hidden",

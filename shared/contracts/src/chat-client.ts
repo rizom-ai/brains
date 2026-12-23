@@ -51,6 +51,8 @@ import {
 } from "./chat-protocol-events";
 import {
   archiveChatSessionResponseSchema,
+  chatReadersSchema,
+  shareChatRequestSchema,
   branchChatSessionRequestSchema,
   chatContextHandoffRequestSchema,
   chatContextHandoffResponseSchema,
@@ -62,7 +64,9 @@ import {
   type ArchiveChatSessionResponse,
   type ChatContextHandoffRequest,
   type ChatContextHandoffResponse,
+  type ChatReaders,
   type ChatSession,
+  type ChatSharing,
   type ChatSessionListQuery,
   type DeleteChatSessionResponse,
   type RenameChatSessionResponse,
@@ -109,6 +113,12 @@ export interface ChatClient {
     messageId: string,
   ): Promise<ChatContextHandoffResponse>;
   archiveSession(conversationId: string): Promise<ArchiveChatSessionResponse>;
+  getReaders(conversationId: string): Promise<ChatReaders>;
+  /** Null keeps the chat to its owner again. */
+  shareSession(
+    conversationId: string,
+    sharing: ChatSharing | null,
+  ): Promise<ChatReaders>;
   deleteSession(conversationId: string): Promise<DeleteChatSessionResponse>;
   getJobStatus(jobId: string): Promise<ChatJobStatus>;
   openContextSession(
@@ -424,6 +434,28 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
         withId(paths.sessionArchive, conversationId),
         archiveChatSessionResponseSchema,
         { method: "PUT" },
+      );
+    },
+    getReaders(conversationId: string): Promise<ChatReaders> {
+      return requestJson(
+        "load who reads this chat",
+        withId(paths.sessionSharing, conversationId),
+        chatReadersSchema,
+      );
+    },
+    shareSession(
+      conversationId: string,
+      sharing: ChatSharing | null,
+    ): Promise<ChatReaders> {
+      return requestJson(
+        "share session",
+        withId(paths.sessionSharing, conversationId),
+        chatReadersSchema,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(shareChatRequestSchema.parse({ sharing })),
+        },
       );
     },
     async deleteSession(

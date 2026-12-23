@@ -184,6 +184,45 @@ describe("a turn in a shared place", () => {
     expect(replayed).not.toContain("budget");
   });
 
+  it("replays a chat its owner shared, without what stays with them", async () => {
+    const answered = (
+      id: string,
+      content: string,
+      answerLevel: string,
+    ): Message => ({
+      ...storedMessage(id, "assistant", content, "admin"),
+      metadata: JSON.stringify({ userPermissionLevel: "admin", answerLevel }),
+    });
+    history = [
+      storedMessage("1", "user", "How do we write?", "admin"),
+      answered("2", "In short sentences.", "trusted"),
+      storedMessage("3", "user", "What does it cost?", "admin"),
+      answered("4", "The printer asked 900.", "admin"),
+    ];
+    await service.chat(
+      "And now?",
+      "general",
+      speaker("trusted", { ...teamChannel, sharedChat: true }),
+    );
+    const replayed = JSON.stringify(calls.at(-1)?.messages);
+    expect(replayed).toContain("short sentences");
+    expect(replayed).toContain("How do we write?");
+    expect(replayed).not.toContain("cost");
+    expect(replayed).not.toContain("900");
+
+    // A room they were let into later is no chat its owner shared.
+    await service.chat("And now?", "general", speaker("trusted", teamChannel));
+    expect(JSON.stringify(calls.at(-1)?.messages)).not.toContain("short");
+  });
+
+  it("notes on a private answer whether the team could read what it came from", async () => {
+    await service.chat("Plans?", "general", speaker("admin", undefined));
+    expect(saved[1]?.metadata?.["answerLevel"]).toBe("trusted");
+    saved = [];
+    await service.chat("Plans?", "general", speaker("trusted", undefined));
+    expect(saved[1]?.metadata).not.toHaveProperty("answerLevel");
+  });
+
   it("reads with the group whose place it is, and remembers that it did", async () => {
     const groups: unknown[] = [];
     mcp.registerTool(

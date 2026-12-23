@@ -25,7 +25,7 @@ import { buildAsyncGenerationFallback } from "./attachment-intake";
 import {
   buildAgentContextInstructions,
   buildModelMessages,
-  filterConversationHistoryForPermission,
+  historyForTurn,
 } from "./conversation-messages";
 import { extractToolResults } from "./agent-results";
 import {
@@ -307,11 +307,7 @@ For a successful save, use the saved item as the starting point. Never ask the u
       await this.deps.conversationService.getMessages(params.conversationId, {
         limit: 50,
       });
-    const historyMessages = filterConversationHistoryForPermission(
-      storedHistoryMessages,
-      params.userPermissionLevel,
-      params.sharedPlace?.groupId,
-    );
+    const historyMessages = historyForTurn(storedHistoryMessages, params);
     const messages = buildModelMessages(historyMessages, followUpPrompt);
     const agentContextInstructions = buildAgentContextInstructions(handoff);
     const result = await this.deps.getAgent(params.interfaceType).generate({

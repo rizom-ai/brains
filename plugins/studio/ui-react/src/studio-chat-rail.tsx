@@ -367,7 +367,7 @@ export function SessionRail(props: {
                         {status}
                       </small>
                     )}
-                    {(!status || note.kind === "entry") && (
+                    {(!status || note.kind !== "time") && (
                       <small
                         className={chatClass(
                           "studio-chat-session-note",
@@ -383,6 +383,8 @@ export function SessionRail(props: {
                             />
                             {note.text}
                           </>
+                        ) : note.kind === "shared" ? (
+                          note.text
                         ) : (
                           <time
                             dateTime={session.lastActiveAt}

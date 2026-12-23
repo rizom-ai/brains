@@ -157,7 +157,9 @@ export function ChatTurn(props: {
               ))}
             </svg>
           )}
-        {props.message.role === "user" ? "You" : (props.speaker ?? "Brain")}
+        {props.message.role === "user"
+          ? (props.message.author ?? "You")
+          : (props.speaker ?? "Brain")}
         {props.menu}
       </span>
       <div
@@ -234,6 +236,16 @@ export function ChatTurn(props: {
         {props.context}
         {sources.length > 0 && (
           <Footnotes sources={sources} answer={split.prose} />
+        )}
+        {props.message.onlyYou && props.message.role === "assistant" && (
+          <p
+            className={chatClass(
+              "studio-chat-only-you",
+              chatLayout.sessionNote,
+            )}
+          >
+            Only you see this question and its answer.
+          </p>
         )}
         {cards?.length ? (
           <div className={chatClass("studio-chat-cards", chatLayout.cards)}>

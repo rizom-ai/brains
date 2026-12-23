@@ -3,6 +3,7 @@ import {
   coerceConversationMetadata,
   getStoredMessageAttachments as getSharedStoredMessageAttachments,
   getStoredMessageCards,
+  heldMessageIds,
 } from "@brains/sdk/internal/interface-runtime";
 import {
   ASSISTANT_TURN_METADATA_KEY,
@@ -11,8 +12,19 @@ import {
 } from "@brains/contracts";
 import { chatMessagesResponseSchema } from "@brains/contracts/chat";
 import { stripInternalEntityMemoryNote } from "./display-content";
-import type { WebChatConversationAccess } from "./conversation-access";
+import {
+  ownsConversation,
+  sharingOf,
+  withoutHeldMessages,
+  type WebChatConversationAccess,
+} from "./conversation-access";
+import { z } from "@brains/utils/zod";
 import { resolveWebChatSession } from "./session-handlers";
+
+const authorSchema = z.looseObject({
+  displayName: z.string().min(1),
+  identity: z.looseObject({ kind: z.literal("user"), userId: z.string() }),
+});
 
 type AccessResolver = (request: Request) => Promise<WebChatConversationAccess>;
 type ConversationService = InterfaceRuntime["conversations"];
@@ -36,12 +48,18 @@ export async function handleMessagesRequest(
   const conversation = await resolveWebChatSession(request, deps, access);
   if (conversation instanceof Response) return conversation;
 
-  const messages = await deps.conversations.getMessages(conversation.id, {
+  const stored = await deps.conversations.getMessages(conversation.id, {
     limit: 100,
   });
+  const isOwner = ownsConversation(conversation, access);
+  const messages = isOwner ? stored : withoutHeldMessages(stored);
+  const onlyYours =
+    isOwner && sharingOf(conversation)
+      ? heldMessageIds(stored)
+      : new Set<string>();
 
   const progress =
-    access.permissionLevel === "admin"
+    isOwner && access.permissionLevel === "admin"
       ? await deps.request(playbookProgressContract, {
           conversationId: conversation.id,
           userPermissionLevel: access.permissionLevel,
@@ -72,6 +90,10 @@ export async function handleMessagesRequest(
         return {
           ...(toolCalls?.length ? { toolCalls } : {}),
           id: message.id,
+          ...(message.role === "user"
+            ? authorOf(message.metadata, access)
+            : {}),
+          ...(onlyYours.has(message.id) ? { onlyYou: true } : {}),
           role: message.role,
           content: stripInternalEntityMemoryNote(message.content),
           ...(attachments.length > 0 ? { attachments } : {}),
@@ -80,6 +102,19 @@ export async function handleMessagesRequest(
       }),
     }),
   );
+}
+
+/** Who wrote a message, when it was somebody else. */
+function authorOf(
+  metadata: unknown,
+  access: WebChatConversationAccess,
+): { author?: string } {
+  const actor = authorSchema.safeParse(
+    coerceConversationMetadata(metadata)["actor"],
+  );
+  return actor.success && actor.data.identity.userId !== access.userId
+    ? { author: actor.data.displayName }
+    : {};
 }
 
 function getStoredMessageAttachments(

@@ -211,6 +211,10 @@ function makeFixedConversationService(input: {
               c.interfaceType === options.interfaceType) &&
             (options?.personId === undefined ||
               c.personId === options.personId) &&
+            (options?.reader === undefined ||
+              (c.personId === null
+                ? options.reader.unowned
+                : c.personId === options.reader.personId)) &&
             (options?.archived === undefined ||
               (typeof metadata["archivedAt"] === "string") ===
                 options.archived) &&
@@ -591,6 +595,12 @@ describe("WebChatPlugin", () => {
         entityId: "commons",
         visibilityScope: "restricted",
       },
+      // Whether the team may read it too, once its answers are shared.
+      {
+        entityType: "post",
+        entityId: "commons",
+        visibilityScope: "shared",
+      },
     ]);
     expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
       filename: "open-entry.md",
@@ -614,6 +624,11 @@ describe("WebChatPlugin", () => {
         entityType: "series",
         entityId: "trust",
         visibilityScope: "restricted",
+      },
+      {
+        entityType: "series",
+        entityId: "trust",
+        visibilityScope: "shared",
       },
     ]);
     expect(agent.chatCalls[0]?.context?.attachments).toMatchObject([
@@ -999,7 +1014,7 @@ describe("WebChatPlugin", () => {
     await harness.installPlugin(plugin);
 
     const registered = plugin.getWebRoutes();
-    expect(registered).toHaveLength(23);
+    expect(registered).toHaveLength(25);
     expect(registered[3]).toMatchObject({
       path: "/api/chat/continuity",
       method: "POST",
@@ -1008,7 +1023,7 @@ describe("WebChatPlugin", () => {
     const routes = registered.filter(
       (route) => route.path !== "/api/chat/continuity",
     );
-    expect(routes).toHaveLength(22);
+    expect(routes).toHaveLength(24);
     expect(routes[0]).toMatchObject({
       path: "/ask",
       method: "GET",
@@ -1049,52 +1064,56 @@ describe("WebChatPlugin", () => {
       method: "PUT",
       public: true,
     });
-    expect(routes[8]).toMatchObject({
+    expect(routes.slice(8, 10)).toMatchObject([
+      { path: "/api/chat/sessions/sharing", method: "GET", public: true },
+      { path: "/api/chat/sessions/sharing", method: "PUT", public: true },
+    ]);
+    expect(routes[10]).toMatchObject({
       path: "/api/chat/messages",
       method: "GET",
       public: true,
     });
-    expect(routes[9]).toMatchObject({
+    expect(routes[11]).toMatchObject({
       path: "/api/chat/context-sessions",
       method: "POST",
       public: true,
     });
-    expect(routes[10]).toMatchObject({
+    expect(routes[12]).toMatchObject({
       path: "/api/chat/attachments/document",
       method: "GET",
       public: true,
     });
-    expect(routes[11]).toMatchObject({
+    expect(routes[13]).toMatchObject({
       path: "/api/chat/attachments/image",
       method: "GET",
       public: true,
     });
-    expect(routes[12]).toMatchObject({
+    expect(routes[14]).toMatchObject({
       path: "/api/chat/attachments/video",
       method: "GET",
       public: true,
     });
-    expect(routes[13]).toMatchObject({
+    expect(routes[15]).toMatchObject({
       path: "/api/chat/jobs/status",
       method: "GET",
       public: true,
     });
-    expect(routes[14]).toMatchObject({
-      path: "/api/chat/uploads",
-      method: "POST",
-      public: true,
-    });
-    expect(routes[15]).toMatchObject({
-      path: "/api/chat/uploads",
-      method: "GET",
-      public: true,
-    });
     expect(routes[16]).toMatchObject({
-      path: "/api/agent/chat",
+      path: "/api/chat/uploads",
       method: "POST",
       public: true,
     });
     expect(routes[17]).toMatchObject({
+      path: "/api/chat/uploads",
+      method: "GET",
+      public: true,
+    });
+    expect(routes[18]).toMatchObject({
+      path: "/api/agent/chat",
+      method: "POST",
+      public: true,
+    });
+    expect(routes[19]).toMatchObject({
       path: "/api/agent/chat/confirm",
       method: "POST",
       public: true,
@@ -4943,7 +4962,7 @@ describe("WebChatPlugin", () => {
     expect(deleteCalls).toEqual([]);
   });
 
-  it("lets Admins read and mutate web-chat sessions across person owners", async () => {
+  it("keeps one person's sessions from Admins", async () => {
     const updateCalls: unknown[] = [];
     const deleteCalls: string[] = [];
     harness.getMockShell().setConversationService(
@@ -5022,9 +5041,10 @@ describe("WebChatPlugin", () => {
       renamed.status,
       archived.status,
       deleted.status,
-    ]).toEqual([200, 200, 200, 200, 200]);
-    expect(updateCalls).toHaveLength(2);
-    expect(deleteCalls).toEqual(["member-session"]);
+    ]).toEqual([200, 404, 404, 404, 404]);
+    expect(await sessions.json()).toEqual({ sessions: [] });
+    expect(updateCalls).toEqual([]);
+    expect(deleteCalls).toEqual([]);
   });
 
   it("rejects session deletes from unauthenticated callers", async () => {
@@ -5171,7 +5191,10 @@ describe("WebChatPlugin", () => {
     expect(response?.status).toBe(200);
     expect(body).toEqual({ renamed: true, title: "Renamed thread" });
     expect(updateCalls).toEqual([
-      { conversationId: "web-session", metadata: { title: "Renamed thread" } },
+      {
+        conversationId: "web-session",
+        metadata: { title: "Renamed thread", titleTyped: true },
+      },
     ]);
   });
 

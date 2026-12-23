@@ -1,13 +1,16 @@
 import {
+  ANSWER_LEVEL_METADATA_KEY,
   type InterfaceRuntime,
   coerceConversationMetadata,
   getStoredMessageCards,
+  heldMessageIds,
+  isTeamReadableAnswer,
 } from "@brains/sdk/internal/interface-runtime";
 import {
   archiveChatSessionResponseSchema,
   branchChatSessionRequestSchema,
   chatContextHandoffResponseSchema,
-  chatContextHandoffRequestSchema,
+  type ChatContextHandoffRequest,
   chatSessionSchema,
   chatSessionsResponseSchema,
   chatSessionListQuerySchema,
@@ -16,13 +19,23 @@ import {
   renameChatSessionResponseSchema,
 } from "@brains/contracts/chat";
 import {
+  ALL_MESSAGES,
   canAccessBrowserConversation,
+  contextHandoffOf,
+  ownsConversation,
+  sharingOf,
+  withoutHeldMessages,
   type WebChatConversation,
   type WebChatConversationAccess,
 } from "./conversation-access";
 
 import { stripInternalEntityMemoryNote } from "./display-content";
 
+/**
+ * Set with a title somebody typed. Any other title may come from the question
+ * or the entry a chat began with, which stay with the owner when they are held.
+ */
+const TYPED_TITLE_METADATA_KEY = "titleTyped";
 const webChatTitleMessageLimit = 6;
 const webChatTitleMaxLength = 48;
 
@@ -35,9 +48,93 @@ interface SessionHandlerDeps {
   interfaceType: string;
 }
 
+interface SessionListDeps extends SessionHandlerDeps {
+  /** Whether everyone in the team may read what a chat began from. */
+  isContextTeamReadable(handoff: ChatContextHandoffRequest): Promise<boolean>;
+  /** The names of the people whose chats these are. */
+  ownerNames(personIds: ReadonlySet<string>): Promise<Map<string, string>>;
+}
+
+type StoredMessages = Awaited<ReturnType<ConversationService["getMessages"]>>;
+
+/** A chat as one reader sees it: its last messages, its first, and its title. */
+interface SessionView {
+  messages: StoredMessages;
+  title: string;
+  contextHandoff: ChatContextHandoffRequest | undefined;
+}
+
+async function ownView(
+  conversation: WebChatConversation,
+  deps: SessionListDeps,
+): Promise<SessionView> {
+  const messages = await deps.conversations.getMessages(conversation.id, {
+    limit: 100,
+  });
+  const opening =
+    messages.length === 100
+      ? await deps.conversations.getMessages(conversation.id, {
+          range: { start: 1, end: webChatTitleMessageLimit },
+        })
+      : messages;
+  return {
+    messages,
+    title: getConversationTitle(conversation, opening),
+    contextHandoff: contextHandoffOf(conversation),
+  };
+}
+
+/** What the others see says nothing of what stays with the owner. */
+async function sharedView(
+  conversation: WebChatConversation,
+  deps: SessionListDeps,
+): Promise<SessionView> {
+  const messages = withoutHeldMessages(
+    await deps.conversations.getMessages(conversation.id, {
+      limit: ALL_MESSAGES,
+    }),
+  );
+  const handoff = contextHandoffOf(conversation);
+  const contextHandoff =
+    handoff && (await deps.isContextTeamReadable(handoff))
+      ? handoff
+      : undefined;
+  const metadata = coerceConversationMetadata(conversation.metadata);
+  const isTitleTheirs =
+    metadata[TYPED_TITLE_METADATA_KEY] === true || contextHandoff !== undefined;
+  return {
+    messages,
+    title: getConversationTitle(
+      isTitleTheirs ? conversation : { metadata: {} },
+      messages,
+    ),
+    contextHandoff,
+  };
+}
+
+/** The chats a search found, less those only the owner's own part matched. */
+async function searchPage(
+  search: { needle: string; offset: number; limit: number },
+  list: (page: {
+    offset: number;
+    limit: number;
+  }) => Promise<WebChatConversation[]>,
+  matches: (conversation: WebChatConversation) => Promise<boolean>,
+  found: WebChatConversation[] = [],
+  cursor = 0,
+): Promise<WebChatConversation[]> {
+  const page = await list({ offset: cursor, limit: 100 });
+  const matched = await Promise.all(page.map(matches));
+  const all = [...found, ...page.filter((_, index) => matched[index])];
+  const end = search.offset + search.limit;
+  return page.length < 100 || all.length >= end
+    ? all.slice(search.offset, end)
+    : searchPage(search, list, matches, all, cursor + 100);
+}
+
 export async function handleSessionsRequest(
   request: Request,
-  deps: SessionHandlerDeps,
+  deps: SessionListDeps,
 ): Promise<Response> {
   const access = await deps.resolveAccess(request);
   if (access.permissionLevel === "public") {
@@ -65,13 +162,46 @@ export async function handleSessionsRequest(
   if (!parsed.success)
     return new Response("Invalid session query", { status: 400 });
   const query = parsed.data;
-  const conversations = await deps.conversations.list({
-    interfaceType: deps.interfaceType,
-    ...query,
-    ...(access.permissionLevel === "trusted"
-      ? { personId: access.personId }
-      : {}),
-  });
+  const list = (page: {
+    offset: number;
+    limit: number;
+  }): Promise<WebChatConversation[]> =>
+    deps.conversations.list({
+      interfaceType: deps.interfaceType,
+      ...query,
+      ...page,
+      reader: {
+        personId: access.personId,
+        groupIds: access.groupIds ?? [],
+        unowned: access.permissionLevel === "admin",
+      },
+    });
+  const viewOf = (conversation: WebChatConversation): Promise<SessionView> =>
+    ownsConversation(conversation, access)
+      ? ownView(conversation, deps)
+      : sharedView(conversation, deps);
+  const needle = query.query.trim().toLowerCase();
+  const conversations = needle
+    ? await searchPage({ needle, ...query }, list, async (conversation) => {
+        if (ownsConversation(conversation, access)) return true;
+        const view = await sharedView(conversation, deps);
+        return [
+          view.title,
+          ...view.messages.map(({ content }) =>
+            stripInternalEntityMemoryNote(content),
+          ),
+        ].some((text) => text.toLowerCase().includes(needle));
+      })
+    : await list(query);
+  const owners = await deps.ownerNames(
+    new Set(
+      conversations.flatMap((conversation) =>
+        conversation.personId && !ownsConversation(conversation, access)
+          ? [conversation.personId]
+          : [],
+      ),
+    ),
+  );
   const rows = await Promise.allSettled(
     conversations.map(async (conversation) => {
       // Never turn a malformed identifier into a link to a different thread.
@@ -87,19 +217,8 @@ export async function handleSessionsRequest(
           chatSessionSchema.shape.lastActiveAt.safeParse(value).success,
       );
       if (!lastActiveAt) return null;
-      const contextHandoff = chatContextHandoffRequestSchema.safeParse(
-        coerceConversationMetadata(conversation.metadata)["contextHandoff"],
-      );
-      const messages = await deps.conversations.getMessages(conversation.id, {
-        limit: 100,
-      });
-      const opening =
-        messages.length === 100
-          ? await deps.conversations.getMessages(conversation.id, {
-              range: { start: 1, end: webChatTitleMessageLimit },
-            })
-          : messages;
-      const needle = query.query.trim().toLowerCase();
+      const { messages, title, contextHandoff } = await viewOf(conversation);
+      const owner = owners.get(conversation.personId ?? "");
       let match: { messageId: string; excerpt: string } | undefined;
       if (needle) {
         for (const message of messages) {
@@ -132,12 +251,13 @@ export async function handleSessionsRequest(
       const row = chatSessionSchema.safeParse({
         id: conversation.id,
         ...(pending.size ? { pendingApprovals: pending.size } : {}),
-        title: getConversationTitle(conversation, opening),
+        title,
         ...(match ? { match } : {}),
         lastActiveAt,
         ...(query.archived ? { archived: true } : {}),
-        ...(contextHandoff.success
-          ? { contextHandoff: contextHandoff.data }
+        ...(contextHandoff ? { contextHandoff } : {}),
+        ...(sharingOf(conversation)
+          ? { shared: { ...(owner ? { owner } : {}) } }
           : {}),
       });
       return row.success ? row.data : null;
@@ -176,22 +296,22 @@ export async function handleBranchSessionRequest(
   );
   if (!body.success)
     return new Response("Invalid branch request", { status: 400 });
-  const history = await deps.conversations.getMessages(source.id, {
+  const stored = await deps.conversations.getMessages(source.id, {
     limit: 100,
   });
+  const isOwner = ownsConversation(source, access);
+  const history = isOwner ? stored : withoutHeldMessages(stored);
   const index = history.findIndex(
     (message) => message.id === body.data.messageId,
   );
   if (index < 0) return new Response("Message not found", { status: 404 });
   const messages = history.slice(0, index + 1);
+  const held = heldMessageIds(stored);
   if (
     access.permissionLevel !== "admin" &&
-    messages.some((message) => {
-      const level = coerceConversationMetadata(message.metadata)[
-        "userPermissionLevel"
-      ];
-      return level !== "trusted" && level !== "public";
-    })
+    messages.some((message) =>
+      isOwner ? !isTeamReadableAnswer(message) : held.has(message.id),
+    )
   )
     return new Response("Conversation cannot be branched", { status: 403 });
   const id = `web-${crypto.randomUUID()}`;
@@ -214,7 +334,7 @@ export async function handleBranchSessionRequest(
       conversationId: id,
       metadata: {
         title: displayTitle(
-          `Branch · ${getConversationTitle(source, messages)}`,
+          `Branch · ${getConversationTitle(isOwner ? source : { metadata: {} }, messages)}`,
         ),
       },
     });
@@ -225,7 +345,15 @@ export async function handleBranchSessionRequest(
         conversationId: id,
         role: message.role,
         content,
-        metadata: { userPermissionLevel: access.permissionLevel },
+        metadata: {
+          userPermissionLevel: access.permissionLevel,
+          // The copy keeps what is known of where an answer came from.
+          ...(access.permissionLevel === "admin" && {
+            [ANSWER_LEVEL_METADATA_KEY]: held.has(message.id)
+              ? "admin"
+              : "trusted",
+          }),
+        },
       });
     }
   } catch (error) {
@@ -248,7 +376,9 @@ export async function handleDeleteSessionRequest(
     return new Response("Forbidden", { status: 403 });
   }
 
-  const conversation = await resolveWebChatSession(request, deps, access);
+  const conversation = await resolveWebChatSession(request, deps, access, {
+    owned: true,
+  });
   if (conversation instanceof Response) return conversation;
 
   const deleted = await deps.conversations.delete(conversation.id);
@@ -265,7 +395,9 @@ export async function handleRenameSessionRequest(
     return new Response("Forbidden", { status: 403 });
   }
 
-  const conversation = await resolveWebChatSession(request, deps, access);
+  const conversation = await resolveWebChatSession(request, deps, access, {
+    owned: true,
+  });
   if (conversation instanceof Response) return conversation;
 
   const parsed = renameChatSessionRequestSchema.safeParse(await request.json());
@@ -275,7 +407,7 @@ export async function handleRenameSessionRequest(
 
   const renamed = await deps.conversations.updateMetadata({
     conversationId: conversation.id,
-    metadata: { title: parsed.data.title },
+    metadata: { title: parsed.data.title, [TYPED_TITLE_METADATA_KEY]: true },
   });
 
   return Response.json(
@@ -295,7 +427,9 @@ export async function handleArchiveSessionRequest(
     return new Response("Forbidden", { status: 403 });
   }
 
-  const conversation = await resolveWebChatSession(request, deps, access);
+  const conversation = await resolveWebChatSession(request, deps, access, {
+    owned: true,
+  });
   if (conversation instanceof Response) return conversation;
 
   const archived = await deps.conversations.updateMetadata({
@@ -315,6 +449,7 @@ export async function resolveWebChatSession(
   request: Request,
   deps: Pick<SessionHandlerDeps, "conversations" | "interfaceType">,
   access: WebChatConversationAccess,
+  options: { owned?: boolean } = {},
 ): Promise<WebChatConversation | Response> {
   const conversationId = new URL(request.url).searchParams.get("id");
   if (!conversationId) {
@@ -325,12 +460,16 @@ export async function resolveWebChatSession(
   if (!canAccessBrowserConversation(conversation, access, deps.interfaceType)) {
     return new Response("Conversation not found", { status: 404 });
   }
+  if (options.owned && !ownsConversation(conversation, access))
+    return new Response("Only the owner of this chat can do that", {
+      status: 403,
+    });
 
   return conversation;
 }
 
 function getConversationTitle(
-  conversation: WebChatConversation,
+  conversation: Pick<WebChatConversation, "metadata">,
   history: readonly { role: string; content: string }[],
 ): string {
   const renamedTitle = getMetadataTitle(conversation.metadata);

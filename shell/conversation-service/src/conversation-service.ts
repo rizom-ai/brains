@@ -1,4 +1,5 @@
 import {
+  CHAT_SHARING_METADATA_KEY,
   guestInterfaceType,
   guestConversationOwnershipSchema,
 } from "@brains/contracts/chat";
@@ -10,6 +11,7 @@ import type { Client } from "@libsql/client";
 import type {
   IConversationService,
   ConversationDbConfig,
+  ConversationReader,
   GetMessagesOptions,
   ListConversationsOptions,
   StartConversationRequest,
@@ -49,6 +51,7 @@ import {
   or,
   exists,
   inArray,
+  isNull,
   type SQL,
 } from "drizzle-orm";
 import { z } from "@brains/utils/zod";
@@ -61,6 +64,31 @@ import {
 /**
  * Conversation Service - Core infrastructure for storing and retrieving conversations
  */
+const sharedWithPath = `$.${CHAT_SHARING_METADATA_KEY}`;
+
+/** What a person has, and what others gave them to read. */
+function readableBy(reader: ConversationReader): SQL | undefined {
+  const sharedWith = (key: string): SQL =>
+    sql`json_extract(${conversations.metadata}, ${`${sharedWithPath}.${key}`})`;
+  return or(
+    reader.personId ? eq(conversations.personId, reader.personId) : undefined,
+    reader.unowned ? isNull(conversations.personId) : undefined,
+    sql`${sharedWith("kind")} = 'team'`,
+    reader.groupIds.length > 0
+      ? and(
+          sql`${sharedWith("kind")} = 'group'`,
+          inArray(sharedWith("groupId"), [...reader.groupIds]),
+        )
+      : undefined,
+    reader.personId
+      ? and(
+          sql`${sharedWith("kind")} = 'people'`,
+          sql`EXISTS (SELECT 1 FROM json_each(${conversations.metadata}, ${`${sharedWithPath}.personIds`}) WHERE value = ${reader.personId})`,
+        )
+      : undefined,
+  );
+}
+
 export class ConversationService implements IConversationService {
   private readonly db: ConversationDB;
   private readonly logger: Logger;
@@ -457,6 +485,7 @@ export class ConversationService implements IConversationService {
       sessionId,
       channelId,
       personId,
+      reader,
     } = options;
     const filters = [
       ne(conversations.interfaceType, guestInterfaceType),
@@ -467,6 +496,7 @@ export class ConversationService implements IConversationService {
       sessionId ? eq(conversations.sessionId, sessionId) : undefined,
       channelId ? eq(conversations.channelId, channelId) : undefined,
       personId ? eq(conversations.personId, personId) : undefined,
+      reader ? readableBy(reader) : undefined,
       archived === undefined
         ? undefined
         : archived
