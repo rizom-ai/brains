@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1174
+
+### Patch Changes
+
+- [#1859](https://github.com/rizom-ai/brains/pull/1859) [`fd149b7`](https://github.com/rizom-ai/brains/commit/fd149b7495e5d4ae625dba28122a2aac36d744a8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone turned sideways, Studio Search shows matches beside the search field and filters. More results fit above the keyboard, and rotating the phone keeps your query and selected filter.
+
 ## 0.2.0-alpha.1173
 
 ### Patch Changes
