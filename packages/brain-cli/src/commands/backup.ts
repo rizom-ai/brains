@@ -28,6 +28,7 @@ import {
 import {
   holdPublicationQueue,
   reviewExportQueue,
+  settleLiveCopy,
   stageOfflineBrain,
   verifyConfig,
   verifyInventory,
@@ -38,6 +39,7 @@ import {
   RecoveryError,
   recoveryHold,
 } from "../lib/backup-manifest";
+import { snapshotSubvolume, type LiveSnapshotDeps } from "../lib/live-snapshot";
 import { holdFile } from "../lib/recovery-hold";
 import {
   defaultOfflineDatabaseDeps,
@@ -46,6 +48,7 @@ import {
 import type { CommandResult } from "../lib/command-result";
 
 type RecoveryDeps = OfflineDatabaseDeps & { env: NodeJS.ProcessEnv };
+type CommandDeps = RecoveryDeps & LiveSnapshotDeps;
 
 async function temporary(
   parent: string,
@@ -59,6 +62,55 @@ async function temporary(
   }
 }
 
+function requireOutside(store: string, root: string): void {
+  if (store === root || store.startsWith(root + sep))
+    throw new RecoveryError("Choose a backup store outside the instance.");
+}
+
+/** A checkout under constant commits froze mid-commit in 4 of 241 snapshots. */
+const SNAPSHOT_ATTEMPTS = 3;
+
+/**
+ * Back up one instant of a running brain. The snapshot sits beside the
+ * instance, on its filesystem but outside every path the brain uses, and goes
+ * once the encrypted point is written.
+ */
+async function captureLive(
+  root: string,
+  store: string,
+  domain: string | undefined,
+  keys: RecoveryKeys,
+  deps: CommandDeps,
+): Promise<string> {
+  requireOutside(store, root);
+  return temporary(dirname(root), async (stage) => {
+    const freeze = async (
+      attempt: number,
+    ): Promise<{ copy: string; capturedAt: string }> => {
+      const copy = join(stage, `instance-${attempt}`);
+      // Taken before the snapshot, so it never claims a later write.
+      const capturedAt = new Date().toISOString();
+      await deps.snapshotTree(root, copy);
+      // History still broken in the last attempt fails verification below.
+      if ((await settleLiveCopy(copy)) || attempt === SNAPSHOT_ATTEMPTS)
+        return { copy, capturedAt };
+      await rm(copy, { recursive: true, force: true });
+      return freeze(attempt + 1);
+    };
+    const { copy, capturedAt } = await freeze(1);
+    return capture(
+      copy,
+      store,
+      domain,
+      keys,
+      // Nobody else can hold a copy only this process knows.
+      { ...deps, findHolders: async () => [] },
+      {},
+      { capturedAt, outcome: "The brain kept running." },
+    );
+  });
+}
+
 async function capture(
   root: string,
   store: string,
@@ -66,14 +118,14 @@ async function capture(
   keys: RecoveryKeys,
   deps: RecoveryDeps,
   options: StageOptions,
+  live?: { capturedAt: string; outcome: string },
 ): Promise<string> {
-  if (store === root || store.startsWith(root + sep))
-    throw new RecoveryError("Choose a backup store outside the instance.");
+  requireOutside(store, root);
   const id = crypto.randomUUID();
   // Plaintext never enters the backup store. Only a fully written point is
   // published, by renaming within the store's own filesystem.
   return temporary(root, async (stage) => {
-    const capturedAt = new Date().toISOString();
+    const capturedAt = live?.capturedAt ?? new Date().toISOString();
     const { files, directories, uploadsLeftOut } = await stageOfflineBrain(
       root,
       stage,
@@ -113,7 +165,7 @@ async function capture(
         uploadsLeftOut > 0
           ? ` Uploads were not captured: ${uploadsLeftOut} file(s) in data/upload/ left out.`
           : "";
-      return `Encrypted local snapshot ${id}${domain ? ` for ${domain}` : ""}.${uploads} No off-server copy was made. The brain was not restarted.`;
+      return `Encrypted local snapshot ${id}${domain ? ` for ${domain}` : ""}.${uploads} No off-server copy was made. ${live?.outcome ?? "The brain was not restarted."}`;
     });
   });
 }
@@ -264,20 +316,25 @@ export async function runRecovery(
   cwd: string,
   args: string[],
   flags: CliFlags,
-  deps: RecoveryDeps = { ...defaultOfflineDatabaseDeps, env: process.env },
+  deps: CommandDeps = {
+    ...defaultOfflineDatabaseDeps,
+    snapshotTree: snapshotSubvolume,
+    env: process.env,
+  },
 ): Promise<CommandResult> {
   const domain = getStringFlag(flags, "domain");
   const directory = getStringFlag(flags, "store");
   const to = getStringFlag(flags, "to");
   const id = args[0];
+  const live = getBooleanFlag(flags, "live");
   if (
     command === "backup" &&
-    (!getBooleanFlag(flags, "stopped") || args.length || !directory)
+    (live === getBooleanFlag(flags, "stopped") || args.length || !directory)
   )
     return {
       success: false,
       message:
-        "Stop all writers and automatic restarts. Usage: brain backup --stopped [--domain <domain>] --store <directory> [--ignore-stale-heartbeat]",
+        "Pass --stopped after stopping all writers and automatic restarts, or --live for a running brain on btrfs. Usage: brain backup --stopped|--live [--domain <domain>] --store <directory> [--ignore-stale-heartbeat]",
     };
   if (
     !directory ||
@@ -291,15 +348,17 @@ export async function runRecovery(
   try {
     const keys = recoveryKeys(deps.env);
     const store = await realpath(resolve(cwd, directory));
-    const message =
-      command === "restore" && id && to
-        ? await restore(store, id, resolve(cwd, to), domain, keys, deps)
-        : await capture(await realpath(cwd), store, domain, keys, deps, {
-            ignoreStaleHeartbeat: getBooleanFlag(
-              flags,
-              "ignore-stale-heartbeat",
-            ),
-          });
+    if (command === "restore" && id && to)
+      return {
+        success: true,
+        message: await restore(store, id, resolve(cwd, to), domain, keys, deps),
+      };
+    const root = await realpath(cwd);
+    const message = live
+      ? await captureLive(root, store, domain, keys, deps)
+      : await capture(root, store, domain, keys, deps, {
+          ignoreStaleHeartbeat: getBooleanFlag(flags, "ignore-stale-heartbeat"),
+        });
     return { success: true, message };
   } catch (error) {
     // Parser and crypto errors may contain configuration or sealed data.
@@ -307,6 +366,9 @@ export async function runRecovery(
       error instanceof RecoveryError
         ? error.message
         : "Check the inventory, keys, snapshot integrity and available space.";
-    return { success: false, message: `Offline ${command} failed. ${reason}` };
+    return {
+      success: false,
+      message: `${live ? "Live" : "Offline"} ${command} failed. ${reason}`,
+    };
   }
 }

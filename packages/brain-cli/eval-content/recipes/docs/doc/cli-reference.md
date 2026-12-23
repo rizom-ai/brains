@@ -168,17 +168,21 @@ Generated deploy workflows resolve `.env.schema` with Varlock, retry compact res
 
 ### <a name="brain-backup"></a>`brain backup` and `brain restore`
 
-Local operator commands for a [stopped-instance recovery drill](/guides/self-hosting#rehearse-an-encrypted-local-restore). Not available over `--remote`. Set the original `BRAIN_ENCRYPTION_KEY` and a separate `BRAIN_BACKUP_KEY` (32 random bytes, unpadded base64url) for these commands only.
+Local operator commands for a [recovery drill](/guides/self-hosting#rehearse-an-encrypted-local-restore). Not available over `--remote`. Set the original `BRAIN_ENCRYPTION_KEY` and a separate `BRAIN_BACKUP_KEY` (32 random bytes, unpadded base64url) for these commands only.
 
 ```bash
 # From the stopped instance; /private/points must already exist outside it.
 # Omit --domain when brain.yaml has none.
 brain backup --stopped --domain example.org --store /private/points
+# Or from a running instance that is its own btrfs subvolume.
+brain backup --live --domain example.org --store /private/points
 # From a clean directory with the same CLI release and both keys.
 brain restore <snapshot-id> --domain example.org --store /private/points --to /private/rehearsal
 ```
 
 `--stopped` confirms you stopped every writer and disabled restarts. The command checks open databases and takes a maintenance lease; it cannot stop external file writers for you. A brain lease that stopped renewing without being released, as after a crash or `kill -9`, refuses the backup. If no brain runs on the database, `--ignore-stale-heartbeat` continues past it, as for the `assets:*` commands; a fresh lease still refuses. The snapshot omits that dead lease and the instance keeps it. Allow disk space for a private plaintext staging copy and a separate encrypted point. If the process is killed, protect and remove abandoned `.brain-stage-*` directories after checking that no capture or restore is running.
+
+`--live` backs up a running brain without pausing it. It takes one atomic btrfs snapshot beside the instance, repairs that private copy as after a power loss, captures it and deletes it. The instance directory must be a btrfs subvolume holding all of `data/` and `brain-data/`, its parent directory must be writable and on the same filesystem, and `btrfs` (btrfs-progs) must be installed; a mount or nested subvolume inside the instance refuses. The recovery point holds every write the brain had acknowledged when the snapshot was taken. The running brain keeps its lease, databases and checkout untouched. If Git was caught mid-write, staged changes come back as unstaged edits; a snapshot that caught a commit before its object reached the disk is retaken, up to three times, and history that stays damaged refuses the backup. An `assets:*` maintenance command in progress refuses it too: wait and retry.
 
 The supported inventory is `brain.yaml`, `package.json` with a matching exact `@rizom/brain` pin, `bun.lock`, `brain-data/` (including a self-contained `.git/` if present), optional `src/`, `seed-content/` (`seedContentPath` may name only this directory, as `brain init` writes it), `tsconfig.json`, `.env.schema` and the instance's `.gitignore`, plus `data/{brain,brain-jobs,conversations,runtime-state}.db` and `data/auth/auth.db`. The administrator must confirm there is no other durable state. This does not cover custom storage, remote primaries, replicas, linked Git worktrees, symlinks, Matrix, deployment secrets, software artifacts or additional services. The temporary upload store, `data/upload/`, is never archived: the backup leaves it out and prints how many uploaded files it left out, and the restored directory has no upload store. The input of an unfinished job, such as a note import, is not kept either; the recovery plan's exception for those inputs is not built yet. Other unknown storage under `data/` still refuses the backup. A refusal names the setting, variable or path at fault. `embeddings.db` is rebuilt rather than copied.
 

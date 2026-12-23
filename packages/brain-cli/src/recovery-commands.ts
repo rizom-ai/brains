@@ -70,12 +70,17 @@ const recoveryFlags = {
 export const backupCommand: BrainCommand = defineCommand({
   name: "backup",
   description:
-    "Capture a stopped standard local instance for an offline recovery drill",
+    "Capture a standard local instance, stopped or live on btrfs, as one encrypted recovery point",
   flags: {
     ...recoveryFlags,
     stopped: {
       type: "boolean",
       description: "Confirm all writers and automatic restarts are stopped",
+    },
+    live: {
+      type: "boolean",
+      description:
+        "Back up a running brain from a snapshot; needs the instance in its own btrfs subvolume",
     },
     "ignore-stale-heartbeat": STALE_HEARTBEAT_FLAG,
   },

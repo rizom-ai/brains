@@ -1,0 +1,313 @@
+import { Database } from "bun:sqlite";
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  truncate,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { MigrationManager } from "@brains/app";
+import { AuthRuntimeDatabase } from "@brains/auth-service";
+import { createSilentLogger } from "@brains/test-utils";
+import { runProcessOrThrow } from "@brains/utils/run-process";
+import pkg from "../package.json" with { type: "json" };
+import { runRecovery } from "../src/commands/backup";
+import { mountsBelow, snapshotSubvolume } from "../src/lib/live-snapshot";
+import type { CommandResult } from "../src/lib/command-result";
+import { leaseFrom } from "./helpers/binary-asset-fixture";
+
+/**
+ * Set to a directory on btrfs to take real snapshots; elsewhere a recursive
+ * copy of the idle fixture stands in for one.
+ */
+const btrfs = process.env["BRAIN_BTRFS_TEST_DIR"];
+const domain = "live.example.org";
+const env = {
+  BRAIN_BACKUP_KEY: Buffer.alloc(32, 2).toString("base64url"),
+  BRAIN_ENCRYPTION_KEY: "x".repeat(32),
+};
+let root: string;
+let source: string;
+let store: string;
+let target: string;
+
+const snapshotTree = btrfs
+  ? snapshotSubvolume
+  : async (from: string, to: string): Promise<void> => {
+      await runProcessOrThrow(["cp", "-a", from, to]);
+    };
+// The brain runs: whoever asks about the source must hear that it is held.
+const deps = {
+  env,
+  snapshotTree,
+  findHolders: async (): Promise<number[]> => [4242],
+};
+const live = (
+  flags: Record<string, string | boolean> = {},
+  overrides: Partial<typeof deps> = {},
+): Promise<CommandResult> =>
+  runRecovery(
+    "backup",
+    source,
+    [],
+    { store, domain, live: true, ...flags },
+    { ...deps, ...overrides },
+  );
+const git = (...args: string[]): Promise<string> =>
+  runProcessOrThrow(
+    [
+      "git",
+      "-c",
+      "user.email=test@example.org",
+      "-c",
+      "user.name=Live",
+      "-c",
+      "commit.gpgsign=false",
+      ...args,
+    ],
+    { cwd: join(source, "brain-data") },
+  );
+const objectPath = (dir: string, id: string): string =>
+  join(dir, "brain-data/.git/objects", id.slice(0, 2), id.slice(2));
+
+async function restored(): Promise<void> {
+  const [id] = await readdir(store);
+  if (!id) throw new Error("No completed point");
+  const result = await runRecovery(
+    "restore",
+    root,
+    [id],
+    { store, domain, to: target },
+    deps,
+  );
+  expect(result.success, result.message).toBe(true);
+}
+
+/** Nothing published, and no private copy left beside the instance. */
+async function expectNothingLeft(): Promise<void> {
+  expect(await readdir(store)).toEqual([]);
+  expect((await readdir(root)).sort()).toEqual(["original", "store"]);
+}
+
+beforeEach(async () => {
+  root = await mkdtemp(join(btrfs ?? tmpdir(), "brain-live-"));
+  source = join(root, "original");
+  store = join(root, "store");
+  target = join(root, "replacement");
+  await mkdir(store);
+  if (btrfs) {
+    await runProcessOrThrow(["btrfs", "subvolume", "create", source]);
+  } else await mkdir(source);
+  await mkdir(join(source, "data/auth"), { recursive: true });
+  await mkdir(join(source, "brain-data"));
+  await writeFile(
+    join(source, "brain.yaml"),
+    `brain: brain\nbundleContract: capability-bundles-v1\ndomain: ${domain}\nbundles: [core]\n`,
+  );
+  await writeFile(
+    join(source, "package.json"),
+    JSON.stringify({ dependencies: { "@rizom/brain": pkg.version } }),
+  );
+  await writeFile(join(source, "bun.lock"), "lockfile");
+  // A migration client that closes late can delete the write-ahead log a later
+  // connection of this process still writes to, so the instance gets copies.
+  const fixture = await mkdtemp(join(tmpdir(), "brain-live-fixture-"));
+  const storageDir = join(fixture, "auth");
+  await mkdir(storageDir);
+  const url = (name: string): string => `file:${join(fixture, `${name}.db`)}`;
+  await new MigrationManager(createSilentLogger()).runAllMigrations({
+    database: url("brain"),
+    jobQueueDatabase: url("brain-jobs"),
+    conversationDatabase: url("conversations"),
+    runtimeStateDatabase: url("runtime-state"),
+  });
+  const auth = new AuthRuntimeDatabase({ storageDir });
+  await auth.start();
+  await auth.stop();
+  for (const name of [
+    "brain",
+    "brain-jobs",
+    "conversations",
+    "runtime-state",
+    "auth/auth",
+  ]) {
+    const reader = new Database(join(fixture, `${name}.db`), {
+      readonly: true,
+    });
+    try {
+      reader.run("VACUUM INTO ?", [join(source, "data", `${name}.db`)]);
+    } finally {
+      reader.close();
+    }
+  }
+  await rm(fixture, { recursive: true, force: true });
+  await git("init", "-q");
+  await writeFile(join(source, "brain-data/note.md"), "committed");
+  await git("add", "note.md");
+  await git("commit", "-qm", "first");
+});
+afterEach(async () => rm(root, { recursive: true, force: true }));
+
+test("backs up a running brain without touching its lease or its open databases", async () => {
+  const path = join(source, "data/brain.db");
+  await leaseFrom(path);
+  const writer = new Database(path);
+  try {
+    writer.run("PRAGMA journal_mode=WAL");
+    writer.run(
+      "INSERT INTO entities (id,entityType,content,contentHash,metadata,created,updated) VALUES ('guide','note','only in the log','hash','{}',1,1)",
+    );
+    const result = await live();
+    expect(result.success, result.message).toBe(true);
+    expect(result.message).toContain("kept running");
+    expect(writer.query("SELECT role FROM database_leases").all()).toEqual([
+      { role: "brain" },
+    ]);
+  } finally {
+    writer.close();
+  }
+  expect((await readdir(root)).sort()).toEqual(["original", "store"]);
+  await restored();
+  const copy = new Database(join(target, "data/brain.db"), { readonly: true });
+  try {
+    expect(
+      copy.query("SELECT content FROM entities WHERE id='guide'").get(),
+    ).toEqual({ content: "only in the log" });
+    expect(copy.query("SELECT 1 FROM database_leases").get()).toBeNull();
+  } finally {
+    copy.close();
+  }
+}, 30000);
+
+test("recovers a checkout caught mid-write and keeps the edit", async () => {
+  await writeFile(join(source, "brain-data/note.md"), "edited");
+  await git("add", "note.md");
+  const staged = (await git("rev-parse", ":note.md")).trim();
+  await rm(objectPath(source, staged), { force: true });
+  await writeFile(objectPath(source, staged), "");
+  const lock = join(source, "brain-data/.git/index.lock");
+  await writeFile(lock, "");
+  const result = await live();
+  expect(result.success, result.message).toBe(true);
+  // The live checkout is Git's to finish, not ours.
+  expect(await Bun.file(lock).exists()).toBe(true);
+  expect(await Bun.file(objectPath(source, staged)).exists()).toBe(true);
+  await restored();
+  const cwd = join(target, "brain-data");
+  expect(await readFile(join(cwd, "note.md"), "utf8")).toBe("edited");
+  expect(
+    await runProcessOrThrow(["git", "status", "--porcelain"], { cwd }),
+  ).toBe(" M note.md\n");
+}, 30000);
+
+test("recovers a checkout caught before its first commit", async () => {
+  await rm(join(source, "brain-data/.git"), { recursive: true });
+  await git("init", "-q");
+  await git("add", "note.md");
+  const staged = (await git("rev-parse", ":note.md")).trim();
+  await rm(objectPath(source, staged), { force: true });
+  await writeFile(objectPath(source, staged), "");
+  const result = await live();
+  expect(result.success, result.message).toBe(true);
+  await restored();
+  expect(await readFile(join(target, "brain-data/note.md"), "utf8")).toBe(
+    "committed",
+  );
+}, 30000);
+
+test("takes a fresh snapshot when the newest commit had not reached the disk", async () => {
+  const head = (await git("rev-parse", "HEAD")).trim();
+  const copies: string[] = [];
+  const result = await live(
+    {},
+    {
+      snapshotTree: async (from, to) => {
+        await snapshotTree(from, to);
+        copies.push(to);
+        if (copies.length > 1) return;
+        await rm(objectPath(to, head), { force: true });
+        await writeFile(objectPath(to, head), "");
+      },
+    },
+  );
+  expect(result.success, result.message).toBe(true);
+  expect(new Set(copies).size).toBe(2);
+  await restored();
+  const cwd = join(target, "brain-data");
+  expect(
+    (await runProcessOrThrow(["git", "rev-parse", "HEAD"], { cwd })).trim(),
+  ).toBe(head);
+}, 30000);
+
+test("refuses a checkout whose committed history lost an object", async () => {
+  const blob = (await git("rev-parse", "HEAD:note.md")).trim();
+  await runProcessOrThrow(["chmod", "u+w", objectPath(source, blob)]);
+  await truncate(objectPath(source, blob), 0);
+  const result = await live();
+  expect(result.success).toBe(false);
+  expect(result.message).toContain("Git history failed verification");
+  await expectNothingLeft();
+}, 30000);
+
+test("refuses while offline maintenance rewrites the database", async () => {
+  await leaseFrom(join(source, "data/brain.db"), { role: "maintenance" });
+  const result = await live();
+  expect(result.success).toBe(false);
+  expect(result.message).toContain("maintenance");
+  await expectNothingLeft();
+}, 30000);
+
+test("needs exactly one of --stopped and --live, and a store outside the instance", async () => {
+  expect((await live({ stopped: true })).message).toContain("--live");
+  await mkdir(join(source, "store"));
+  const inside = await live({ store: join(source, "store") });
+  expect(inside.success).toBe(false);
+  expect(inside.message).toContain("outside the instance");
+  await expectNothingLeft();
+});
+
+test("says what a live backup needs when the instance is no btrfs subvolume", async () => {
+  if (btrfs) {
+    // A plain directory on btrfs cannot be snapshotted either.
+    source = join(root, "plain");
+    await mkdir(source);
+  }
+  const result = await live({}, { snapshotTree: snapshotSubvolume });
+  expect(result.success).toBe(false);
+  expect(result.message).toContain("btrfs subvolume");
+  expect(result.message).toContain("--stopped");
+  expect(await readdir(store)).toEqual([]);
+});
+
+test.skipIf(!btrfs)(
+  "refuses content in a subvolume of its own, which a snapshot leaves out",
+  async () => {
+    const content = join(source, "brain-data");
+    await rm(content, { recursive: true });
+    await runProcessOrThrow(["btrfs", "subvolume", "create", content]);
+    await writeFile(join(content, "note.md"), "would be missing");
+    const result = await live();
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("brain-data");
+    await expectNothingLeft();
+  },
+  30000,
+);
+
+test("finds mounts below the instance, with escaped paths", () => {
+  const line = (path: string): string =>
+    `36 35 98:0 / ${path} rw,noatime shared:1 - btrfs /dev/sdb rw`;
+  const info = [
+    line("/"),
+    line("/srv/my\\040brain"),
+    line("/srv/my\\040brain/brain-data"),
+    line("/srv/my\\040brain-two/data"),
+  ].join("\n");
+  expect(mountsBelow(info, "/srv/my brain")).toEqual(["brain-data"]);
+  expect(mountsBelow(info, "/srv/other")).toEqual([]);
+});

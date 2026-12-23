@@ -3,8 +3,8 @@ import {
   reviewRestoredExports,
   type ExportReview,
 } from "@brains/directory-sync/restore-review";
-import { copyFile, lstat, mkdir, readdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { copyFile, lstat, mkdir, readdir, rm } from "node:fs/promises";
+import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { holdRestoredPublications } from "@brains/content-pipeline/restore";
 import { RuntimeStateService } from "@brains/runtime-state";
@@ -161,6 +161,65 @@ async function offlineGit(root: string, args: string[]): Promise<string> {
   if (result.exitCode !== 0)
     throw new RecoveryError("Local Git history failed verification.");
   return result.stdout;
+}
+
+/**
+ * Finish what Git was doing when a live snapshot froze the checkout. Only for
+ * a private copy no Git process can reach: there every lock is a dead one, and
+ * a zero-length object is one whose bytes never reached the disk. Staged
+ * content that is lost with it is still in the working tree, so the index is
+ * rebuilt from HEAD. False when a commit itself lost an object.
+ */
+async function repairFrozenCheckout(root: string): Promise<boolean> {
+  const git = join(root, "brain-data/.git");
+  const info = await lstat(git).catch(() => undefined);
+  if (!info?.isDirectory()) return true;
+  const files = (await readdir(git, { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+  const objects = join(git, "objects") + sep;
+  await Promise.all(
+    files.map(async (path) => {
+      const dead =
+        path.endsWith(".lock") ||
+        (path.startsWith(objects) && (await lstat(path)).size === 0);
+      if (dead) await rm(path);
+    }),
+  );
+  const succeeds = (args: string[]): Promise<boolean> =>
+    offlineGit(root, args).then(
+      () => true,
+      () => false,
+    );
+  const fsck = ["fsck", "--full", "--no-dangling"];
+  if (await succeeds(fsck)) return true;
+  // Before the first commit an absent index is the empty one.
+  if (!(await succeeds(["read-tree", "HEAD"])))
+    await rm(join(git, "index"), { force: true });
+  return succeeds(fsck);
+}
+
+/**
+ * Make a private snapshot of a running brain look like a stopped one. Its
+ * leases name processes that hold the original, never this copy, so they are
+ * retired here; maintenance would have frozen the database half rewritten.
+ * False when the snapshot fell between a commit and its object reaching the
+ * disk, which a later snapshot does not.
+ */
+export async function settleLiveCopy(root: string): Promise<boolean> {
+  const db = new Database(join(root, "data/brain.db"), { readwrite: true });
+  try {
+    if (
+      db.query("SELECT 1 FROM database_leases WHERE role='maintenance'").get()
+    )
+      throw new RecoveryError(
+        "An offline maintenance command holds data/brain.db. Wait for it to finish, then retry.",
+      );
+    db.run("DELETE FROM database_leases");
+  } finally {
+    db.close();
+  }
+  return repairFrozenCheckout(root);
 }
 
 function checkOwnerKeys(db: Database, secret: string | undefined): void {
