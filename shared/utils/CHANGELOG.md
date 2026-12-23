@@ -1,5 +1,11 @@
 # @brains/utils
 
+## 0.2.0-alpha.1173
+
+### Patch Changes
+
+- [#1857](https://github.com/rizom-ai/brains/pull/1857) [`09430c3`](https://github.com/rizom-ai/brains/commit/09430c3e0a644babb7812055643bb8e08f7b873a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Resolve visitor answer citations from the public records and peer sources retrieved for that turn. Keep exact page sections and source credits, and show unsupported links as text instead of sending visitors to a guessed address.
+
 ## 0.2.0-alpha.1172
 
 No changes in this release.
