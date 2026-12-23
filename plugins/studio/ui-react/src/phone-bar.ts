@@ -7,6 +7,8 @@ import { useLayoutEffect, useSyncExternalStore, type ReactNode } from "react";
  */
 export interface PhoneBarContent {
   readonly title?: string | undefined;
+  /** A line under the title that opens more about it. */
+  readonly note?: { readonly text: string; readonly onOpen: () => void };
   readonly back?: { readonly label: string; readonly onBack: () => void };
   readonly action?: ReactNode;
   /** Labelled actions leave Search in the account menu. A focused task

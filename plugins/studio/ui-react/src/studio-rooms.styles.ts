@@ -1,0 +1,254 @@
+import * as stylex from "@stylexjs/stylex";
+
+const PHONE = "@media (max-width: 640px)";
+const NARROW = "@media (max-width: 1100px)";
+
+/** Rooms and direct messages: who somebody is, who can read, and starting one. */
+export const roomStyles: Record<
+  | "face"
+  | "tone0"
+  | "tone1"
+  | "tone2"
+  | "tone3"
+  | "tone4"
+  | "tone5"
+  | "roomFace"
+  | "brainFace"
+  | "small"
+  | "faces"
+  | "row"
+  | "rowCopy"
+  | "preview"
+  | "fresh"
+  | "count"
+  | "who"
+  | "whoText"
+  | "message"
+  | "messageBody"
+  | "body"
+  | "talk"
+  | "aside"
+  | "asideHead"
+  | "asideTitle"
+  | "asideHeading"
+  | "asideText"
+  | "person"
+  | "notice"
+  | "choice"
+  | "chosen"
+  | "choices"
+  | "field"
+  | "form"
+  | "reply",
+  stylex.StyleXStyles
+> = stylex.create({
+  // People are round; rooms and the brain are square.
+  face: {
+    display: "inline-grid",
+    placeItems: "center",
+    flexShrink: 0,
+    width: 34,
+    height: 34,
+    borderRadius: "50%",
+    color: "#20231f",
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    fontWeight: 600,
+    lineHeight: 1,
+  },
+  tone0: { backgroundColor: "#daed73" },
+  tone1: { backgroundColor: "#f3c9a5" },
+  tone2: { backgroundColor: "#bcd8cf" },
+  tone3: { backgroundColor: "#d9c8e8" },
+  tone4: { backgroundColor: "#f0dd8f" },
+  tone5: { backgroundColor: "#c3d3ee" },
+  roomFace: {
+    borderRadius: 8,
+    backgroundColor: "var(--console-card-soft)",
+    color: "var(--console-text)",
+  },
+  brainFace: {
+    borderRadius: 8,
+    backgroundColor: "var(--console-accent)",
+    color: "var(--console-on-accent)",
+  },
+  small: {
+    width: 24,
+    height: 24,
+    fontSize: 10,
+    boxShadow: "0 0 0 2px var(--console-frame)",
+    ":not(:first-child)": { marginInlineStart: -5 },
+  },
+  faces: { display: "inline-flex", flexShrink: 0 },
+  row: {
+    display: "grid",
+    gridTemplateColumns: "34px minmax(0,1fr) auto",
+    alignItems: "center",
+    gap: 10,
+    paddingInlineEnd: 12,
+  },
+  rowCopy: { display: "grid", minWidth: 0 },
+  preview: {
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    lineHeight: 1.5,
+    color: "var(--console-text-muted)",
+  },
+  fresh: { fontWeight: 700 },
+  count: {
+    minWidth: 21,
+    paddingInline: 6,
+    borderRadius: 11,
+    backgroundColor: "var(--console-accent)",
+    color: "var(--console-on-accent)",
+    fontFamily: "var(--console-ui)",
+    fontSize: 12,
+    fontWeight: 600,
+    lineHeight: "21px",
+    textAlign: "center",
+  },
+  who: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 8,
+    maxWidth: "100%",
+    minHeight: 28,
+    padding: 0,
+    borderWidth: 0,
+    backgroundColor: "transparent",
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    color: {
+      default: "var(--console-text-muted)",
+      ":hover": "var(--console-accent-text)",
+    },
+    cursor: "pointer",
+  },
+  whoText: {
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  message: {
+    display: "grid",
+    gridTemplateColumns: "34px minmax(0,1fr)",
+    gap: 12,
+    marginBottom: { default: 20, [PHONE]: 16 },
+  },
+  messageBody: { display: "grid", gap: 2, minWidth: 0 },
+  // The conversation, with who is in it beside or over it.
+  body: {
+    position: "relative",
+    display: "flex",
+    flex: 1,
+    minWidth: 0,
+    minHeight: 0,
+  },
+  talk: {
+    display: "flex",
+    flexDirection: "column",
+    flex: 1,
+    minWidth: 0,
+    minHeight: 0,
+  },
+  aside: {
+    position: { default: "static", [NARROW]: "absolute" },
+    inset: 0,
+    zIndex: 2,
+    width: { default: 292, [NARROW]: "auto" },
+    flexShrink: 0,
+    overflowY: "auto",
+    padding: { default: 20, [PHONE]: 16 },
+    borderInlineStartWidth: { default: 1, [NARROW]: 0 },
+    borderInlineStartStyle: "solid",
+    borderInlineStartColor: "var(--console-rule)",
+    backgroundColor: "var(--console-frame)",
+  },
+  asideHead: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  asideTitle: {
+    margin: 0,
+    fontFamily: "var(--console-ui)",
+    fontSize: 17,
+    fontWeight: 600,
+    color: "var(--console-text)",
+  },
+  asideHeading: {
+    margin: "22px 0 4px",
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    fontWeight: 600,
+    color: "var(--console-text)",
+  },
+  asideText: {
+    margin: "0 0 10px",
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    lineHeight: 1.5,
+    color: "var(--console-text-muted)",
+  },
+  person: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    paddingBlock: 6,
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    color: "var(--console-text)",
+  },
+  notice: {
+    margin: "0 0 20px",
+    padding: "11px 14px",
+    borderRadius: 9,
+    backgroundColor: "var(--console-card-soft)",
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    lineHeight: 1.5,
+    color: "var(--console-text)",
+  },
+  choices: {
+    display: "grid",
+    gap: 2,
+    maxHeight: "46dvh",
+    marginBlock: 6,
+    overflowY: "auto",
+  },
+  choice: {
+    display: "grid",
+    gridTemplateColumns: "34px minmax(0,1fr) auto",
+    alignItems: "center",
+    gap: 12,
+    width: "100%",
+    minHeight: 54,
+    padding: "8px 10px",
+    borderWidth: 0,
+    borderRadius: 10,
+    backgroundColor: {
+      default: "transparent",
+      ":hover": "var(--console-card-soft)",
+    },
+    fontFamily: "var(--console-ui)",
+    fontSize: 15,
+    color: "var(--console-text)",
+    textAlign: "left",
+    cursor: "pointer",
+  },
+  chosen: { backgroundColor: "var(--console-card-soft)" },
+  form: { display: "grid", gap: 16 },
+  // As tall as a finger needs, without pushing the message down.
+  reply: { marginBlock: -10 },
+  field: {
+    display: "grid",
+    gap: 5,
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    fontWeight: 600,
+    color: "var(--console-text)",
+  },
+});

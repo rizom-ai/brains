@@ -26,6 +26,8 @@ type ChromeStyle =
   | "phoneOnly"
   | "focused"
   | "detailTitle"
+  | "titled"
+  | "titleNote"
   | "editTitle"
   | "ancestor"
   | "searchSuffix"
@@ -258,6 +260,28 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
         default: "-0.017em",
         "@media (max-width: 380px)": "-0.03em",
       },
+    },
+    // The title with a line under it, on a phone only.
+    titled: {
+      display: { default: "none", "@media (max-width: 640px)": "block" },
+      minWidth: 0,
+      flex: 1,
+      textAlign: "start",
+    },
+    titleNote: {
+      display: "block",
+      maxWidth: "100%",
+      padding: 0,
+      borderWidth: 0,
+      backgroundColor: "transparent",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+      fontFamily: "var(--console-ui)",
+      fontSize: 13,
+      lineHeight: 1.4,
+      color: "var(--console-text-muted)",
+      cursor: "pointer",
     },
     editTitle: {
       display: "block",

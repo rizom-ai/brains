@@ -15,8 +15,11 @@ import {
   BRAIN_BOT_LOCALPART,
   roomReadContract,
   ROOM_FILE_MAX_BYTES,
+  roomAddContract,
   roomFileContract,
   roomFileSendContract,
+  roomLeaveContract,
+  roomOpenContract,
   roomSeenContract,
   roomSendContract,
   roomsListContract,
@@ -32,6 +35,8 @@ import {
 } from "@brains/utils/matrix-media";
 import { SerialQueue } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
+import { accountRooms, type AccountRoom } from "./account-rooms";
+import type { ActingAccount } from "./room-making";
 import { ensureBotAccount, type MatrixFetch } from "./bot-account";
 import { brainChatStateSchema, keepOpening, openBrainChat } from "./brain-chat";
 import {
@@ -86,7 +91,12 @@ import {
   PersonDevices,
   personStateSchema,
 } from "./person-devices";
-import { TeamRooms, type RoomAccount, type Team } from "./team-rooms";
+import {
+  TeamRooms,
+  type EveryoneRoom,
+  type RoomAccount,
+  type TeamPerson,
+} from "./team-rooms";
 import { signInAsPerson, type PersonSession } from "./person-sign-in";
 import { forwardingRoutes, wellKnownRoutes } from "./routes";
 import { inviteToSharedRooms } from "./shared-room-invites";
@@ -830,11 +840,13 @@ export function createMatrixServerPackage(
           /** What a person has on Matrix: here, and on servers they linked. */
           const requestAs = (
             session: Pick<PersonSession, "accessToken">,
+            version?: "unstable",
           ): BotSession["request"] =>
             personRequest({
               homeserverUrl: config.homeserverUrl,
               session,
               fetch: fetchFn,
+              ...(version && { version }),
             });
           const teamMember = async (person: {
             userId: string;
@@ -872,7 +884,8 @@ export function createMatrixServerPackage(
             namespace: "matrix-server.everyone-room",
             schema: roomClaimSchema,
           });
-          let team: Team | undefined;
+          let everyone: EveryoneRoom | undefined;
+          let team: TeamPerson[] = [];
           const mediaAs = async (
             userId: string,
           ): Promise<MatrixMediaSession & { fetch: MatrixFetch }> => {
@@ -888,7 +901,27 @@ export function createMatrixServerPackage(
               id: botUserId,
               name: runtime.identity.get().name,
             }),
-            team: (): Team | undefined => team,
+            people: (): TeamPerson[] => team,
+            everyone: (): EveryoneRoom | undefined => everyone,
+            actAs: async (userId): Promise<ActingAccount | undefined> => {
+              const state = await peopleState.get(userId);
+              return state?.keys === "held"
+                ? {
+                    matrixUserId: state.matrixUserId,
+                    request: requestAs(state),
+                  }
+                : undefined;
+            },
+            accountRooms: async (userId): Promise<AccountRoom[]> => {
+              const state = await peopleState.get(userId);
+              return state?.keys === "held"
+                ? accountRooms(state.matrixUserId, requestAs(state, "unstable"))
+                : [];
+            },
+            failed: (error): void =>
+              runtime.logger.warn("Could not bring someone into a room yet", {
+                error,
+              }),
             account: async (userId): Promise<RoomAccount | undefined> => {
               const state = await peopleState.get(userId);
               if (!state) return undefined;
@@ -955,9 +988,20 @@ export function createMatrixServerPackage(
             await rooms.seen(request);
             return { marked: true as const };
           });
-          runtime.answer(roomsListContract, async ({ request }) => ({
-            rooms: await rooms.list(request.userId),
+          runtime.answer(roomsListContract, ({ request }) =>
+            rooms.list(request.userId),
+          );
+          runtime.answer(roomOpenContract, async ({ request }) => ({
+            roomId: await rooms.open(request),
           }));
+          runtime.answer(roomAddContract, async ({ request }) => {
+            await rooms.add(request);
+            return { added: true as const };
+          });
+          runtime.answer(roomLeaveContract, async ({ request }) => {
+            await rooms.leave(request);
+            return { left: true as const };
+          });
           runtime.answer(roomReadContract, ({ request }) =>
             rooms.read(request),
           );
@@ -979,7 +1023,19 @@ export function createMatrixServerPackage(
                 if (!bot) return;
                 const users = await auth.listUsers();
                 const members = await Promise.all(users.map(teamMember));
-                const kept = await keepEveryoneRoom({
+                team = users.flatMap((user, index) => {
+                  const { active, accounts } = members[index] ?? {};
+                  return active && accounts?.length
+                    ? [
+                        {
+                          userId: user.userId,
+                          name: user.displayName,
+                          accounts,
+                        },
+                      ]
+                    : [];
+                });
+                everyone = await keepEveryoneRoom({
                   request: bot.request.bind(bot),
                   botUserId,
                   serverName: config.serverName,
@@ -997,21 +1053,6 @@ export function createMatrixServerPackage(
                     ),
                   failed,
                 });
-                team = kept && {
-                  ...kept,
-                  people: users.flatMap((user, index) => {
-                    const { active, accounts } = members[index] ?? {};
-                    return active && accounts?.length
-                      ? [
-                          {
-                            userId: user.userId,
-                            name: user.displayName,
-                            accounts,
-                          },
-                        ]
-                      : [];
-                  }),
-                };
               } catch (error) {
                 failed(error);
               }

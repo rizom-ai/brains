@@ -1,5 +1,7 @@
 import { z } from "@brains/utils/zod";
 import type { BotSession } from "./bot-session";
+import { CLOSED_ROOM_STATE } from "./closed-room";
+import { directRoomsSchema, listAsDirect } from "./direct-chats";
 
 /**
  * What the brain remembers of a person's ready-made chat: that it is being
@@ -98,7 +100,6 @@ const membersSchema = z.object({
 const createContentSchema = z.looseObject({
   [MARKER]: z.boolean().optional(),
 });
-const directRoomsSchema = z.record(z.string(), z.array(z.string()));
 const createdRoomSchema = z.object({ room_id: z.string().min(1) });
 
 /**
@@ -148,24 +149,7 @@ export async function openBrainChat(input: {
         invite: [botUserId],
         preset: "trusted_private_chat",
         creation_content: { [MARKER]: true },
-        // Explicit, so a homeserver default cannot open or widen the room.
-        initial_state: [
-          {
-            type: "m.room.encryption",
-            state_key: "",
-            content: { algorithm: "m.megolm.v1.aes-sha2" },
-          },
-          {
-            type: "m.room.join_rules",
-            state_key: "",
-            content: { join_rule: "invite" },
-          },
-          {
-            type: "m.room.history_visibility",
-            state_key: "",
-            content: { history_visibility: "invited" },
-          },
-        ],
+        initial_state: CLOSED_ROOM_STATE,
       }),
     );
     await listAsDirect(request, personUserId, botUserId, roomId);
@@ -271,20 +255,4 @@ async function madeByBrain(
     ),
   );
   return content[MARKER] === true;
-}
-
-/** Add a room to the person's direct chats, keeping the ones they have. */
-async function listAsDirect(
-  request: BotSession["request"],
-  personUserId: string,
-  botUserId: string,
-  roomId: string,
-): Promise<void> {
-  const path = `/user/${encodeURIComponent(personUserId)}/account_data/m.direct`;
-  const direct = directRoomsSchema.parse(
-    (await request("GET", path, undefined, [404])) ?? {},
-  );
-  const rooms = direct[botUserId] ?? [];
-  if (rooms.includes(roomId)) return;
-  await request("PUT", path, { ...direct, [botUserId]: [...rooms, roomId] });
 }

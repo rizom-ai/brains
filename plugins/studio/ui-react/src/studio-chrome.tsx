@@ -328,29 +328,61 @@ export function StudioChrome(props: {
             <StudioPhoneIcon name="back" />
           </button>
         )}
-        {bar?.title && (
-          <h1
-            className={navClass(
-              "studio-chrome-page",
-              chrome.pageTitle,
-              Boolean(bar.back) && chrome.detailTitle,
-            )}
-            title={bar.title}
-          >
-            {bar.editTitle ? (
-              <button
-                className={navClass("", chrome.editTitle)}
-                type="button"
-                aria-label={`Edit title: ${bar.title}`}
-                onClick={bar.editTitle}
+        {bar?.title &&
+          (bar.note ? (
+            <div className={navClass("", chrome.titled)}>
+              <h1
+                className={navClass(
+                  "studio-chrome-page",
+                  chrome.pageTitle,
+                  Boolean(bar.back) && chrome.detailTitle,
+                )}
+                title={bar.title}
               >
-                {bar.title}
+                {bar.editTitle ? (
+                  <button
+                    className={navClass("", chrome.editTitle)}
+                    type="button"
+                    aria-label={`Edit title: ${bar.title}`}
+                    onClick={bar.editTitle}
+                  >
+                    {bar.title}
+                  </button>
+                ) : (
+                  bar.title
+                )}
+              </h1>
+              <button
+                type="button"
+                className={navClass("studio-phone-note", chrome.titleNote)}
+                onClick={bar.note.onOpen}
+              >
+                {bar.note.text}
               </button>
-            ) : (
-              bar.title
-            )}
-          </h1>
-        )}
+            </div>
+          ) : (
+            <h1
+              className={navClass(
+                "studio-chrome-page",
+                chrome.pageTitle,
+                Boolean(bar.back) && chrome.detailTitle,
+              )}
+              title={bar.title}
+            >
+              {bar.editTitle ? (
+                <button
+                  className={navClass("", chrome.editTitle)}
+                  type="button"
+                  aria-label={`Edit title: ${bar.title}`}
+                  onClick={bar.editTitle}
+                >
+                  {bar.title}
+                </button>
+              ) : (
+                bar.title
+              )}
+            </h1>
+          ))}
         <nav
           className={navClass(
             "studio-chrome-location-text",

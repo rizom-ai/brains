@@ -117,6 +117,28 @@ function apiRouteRequests(): RouteRequest[] {
         request("/studio/api/room-files", { cookie, method: "POST", body: {} }),
     },
     {
+      routePath: "/studio/api/rooms",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/rooms", { cookie, method: "POST", body: {} }),
+    },
+    {
+      routePath: "/studio/api/room-people",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-people", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-leave",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-leave", { cookie, method: "POST", body: {} }),
+    },
+    {
       routePath: "/studio/api/room-seen",
       method: "POST",
       request: (cookie) =>

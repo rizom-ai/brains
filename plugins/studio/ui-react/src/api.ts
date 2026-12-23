@@ -28,7 +28,10 @@ import {
   roomSendContract,
   roomsListContract,
   roomWaitContract,
-  type Room,
+  roomOpenContract,
+  type RoomAddInput,
+  type RoomOpenInput,
+  type RoomsView,
   type RoomPageView,
   type RoomSeenInput,
   type RoomSendInput,
@@ -724,10 +727,25 @@ export class StudioApi {
   }
 
   /** The rooms this person talks in; none in a brain that carries none. */
-  async listRooms(): Promise<Room[]> {
+  async listRooms(): Promise<RoomsView> {
     return roomsListContract.response.parse(
       await this.requestJson<unknown>(this.path("rooms")),
-    ).rooms;
+    );
+  }
+
+  /** Open a room or the chat with someone; answers where it is. */
+  async openRoom(input: RoomOpenInput): Promise<string> {
+    return roomOpenContract.response.parse(
+      await this.sendJson<unknown>(this.path("rooms"), input),
+    ).roomId;
+  }
+
+  async addToRoom(input: RoomAddInput): Promise<void> {
+    await this.sendJson<unknown>(this.path("room-people"), input);
+  }
+
+  async leaveRoom(roomId: string): Promise<void> {
+    await this.sendJson<unknown>(this.path("room-leave"), { roomId });
   }
 
   async readRoom(
