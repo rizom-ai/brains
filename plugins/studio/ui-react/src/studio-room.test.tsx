@@ -14,6 +14,7 @@ import { StudioApi } from "./api";
 import { StudioApiProvider } from "./studio-api-context";
 import { NewConversation } from "./new-conversation";
 import { RoomList } from "./room-list";
+import type { RoomNote } from "./room-note";
 import { StudioRoom } from "./studio-room";
 
 const ROOM: Room = {
@@ -126,7 +127,10 @@ async function settle(): Promise<void> {
   });
 }
 
-async function show(room: Room = ROOM): Promise<void> {
+async function show(
+  room: Room = ROOM,
+  more: Pick<Parameters<typeof StudioRoom>[0], "messageId" | "onMakeNote"> = {},
+): Promise<void> {
   await act(async () =>
     root.render(
       <StudioApiProvider api={api}>
@@ -137,6 +141,7 @@ async function show(room: Room = ROOM): Promise<void> {
             { id: "@cy:brain", name: "Cy" },
           ]}
           phoneHidden={false}
+          {...more}
           onBack={() => {}}
           onChanged={async () => changes.push("changed")}
           onLeft={() => changes.push("left")}
@@ -245,6 +250,56 @@ describe("a room in Studio", () => {
     expect(sent[1]?.sendId).toBe(sent[0]?.sendId ?? "none");
     expect(shown().split("Important")).toHaveLength(2);
     expect(shown()).not.toContain("Not sent");
+  });
+
+  it("makes a note of the messages picked, in the order they were said", async () => {
+    messages.push(
+      said("$2", "@ada:brain", "Noon it is"),
+      said("$3", "@bob:brain", "Thanks"),
+    );
+    const notes: RoomNote[] = [];
+    await show(ROOM, { onMakeNote: (note) => notes.push(note) });
+    const pick = async (label: string, nth = 0): Promise<void> =>
+      act(async () =>
+        document
+          .querySelectorAll<HTMLButtonElement>(`button[aria-label="${label}"]`)
+          [nth]?.click(),
+      );
+    await pick("Note what you said");
+    await pick("Note what Bob said");
+    await pick("Note what Bob said", 1);
+    expect(shown()).toContain("3 messages");
+    await pick("Note what Bob said", 1);
+    expect(shown()).toContain("2 messages");
+    await act(async () => button("Make a note").click());
+    expect(notes).toHaveLength(1);
+    expect(notes[0]?.title).toBe("Morning");
+    expect(notes[0]?.body).toMatch(/Bob[^]*Morning[^]*Ada[^]*Noon it is$/);
+    await act(async () => button("Cancel").click());
+    expect(shown()).not.toContain("Make a note");
+  });
+
+  it("offers no note to someone who cannot make one", async () => {
+    await show();
+    expect(
+      document.querySelector('button[aria-label^="Note what"]'),
+    ).toBeNull();
+  });
+
+  it("goes back as far as the message a link leads to", async () => {
+    older = [said("$0", "@bob:brain", "Long ago")];
+    await show(ROOM, { messageId: "$0" });
+    await settle();
+    expect(document.querySelector("[data-sought]")?.textContent).toContain(
+      "Long ago",
+    );
+  });
+
+  it("says so when the message a link leads to is not there for them", async () => {
+    older = [said("$0", "@bob:brain", "Long ago")];
+    await show(ROOM, { messageId: "$gone" });
+    await settle();
+    expect(shown()).toContain("The message this link leads to is not here");
   });
 
   it("puts earlier messages above, until there are none", async () => {

@@ -39,7 +39,10 @@ export const roomStyles: Record<
   | "choices"
   | "field"
   | "form"
-  | "reply",
+  | "reply"
+  | "marked"
+  | "picking"
+  | "pickingText",
   stylex.StyleXStyles
 > = stylex.create({
   // People are round; rooms and the brain are square.
@@ -243,6 +246,24 @@ export const roomStyles: Record<
   form: { display: "grid", gap: 16 },
   // As tall as a finger needs, without pushing the message down.
   reply: { marginBlock: -10 },
+  // Picked for a note, or where a link led.
+  marked: {
+    borderRadius: 10,
+    backgroundColor: "var(--console-card-soft)",
+    boxShadow: "0 0 0 8px var(--console-card-soft)",
+  },
+  picking: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
+    paddingBlock: 8,
+    paddingInline: { default: 24, [PHONE]: 14 },
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    color: "var(--console-text)",
+  },
+  pickingText: { flex: "1 1 220px", margin: 0 },
   field: {
     display: "grid",
     gap: 5,

@@ -121,6 +121,8 @@ Tests first: an admin cannot open or continue another person's unshared session;
 
 A conversation opens beside the entry it is about. Selected messages become a note that links back. The brain tells someone what they missed.
 
+**Messages become a note** (`plugins/matrix-server/README.md`, _A note from a room_). Next is a conversation beside the entry it is about.
+
 ### 5. The doors
 
 Slack, then Discord. A channel is connected to a room by an admin.

@@ -33,7 +33,10 @@ import {
   studioEntityPath,
   studioPlacedWorkspacePath,
 } from "./studio-paths";
-import { createStudioCreatePrefillState } from "./create-prefill-contract";
+import {
+  createStudioCreatePrefillState,
+  inboxSource,
+} from "./create-prefill-contract";
 import { createEditorRoutes } from "./editor-routes";
 import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
@@ -378,11 +381,16 @@ const studioService = defineServicePlugin({
         }
         return {
           href: studioCreatePath(routePath, "note"),
-          state: createStudioCreatePrefillState(
-            item.title,
-            entityBacklink(item.entityRef.entityType, item.entityRef.entityId),
-            safeInboxSummary(item.summary),
-          ),
+          state: createStudioCreatePrefillState({
+            title: item.title,
+            source: inboxSource(
+              entityBacklink(
+                item.entityRef.entityType,
+                item.entityRef.entityId,
+              ),
+            ),
+            body: safeInboxSummary(item.summary),
+          }),
         };
       },
     });

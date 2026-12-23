@@ -1,4 +1,7 @@
-import type { EntityStarter } from "@brains/contracts";
+import {
+  canonicalContentVisibilitySchema,
+  type EntityStarter,
+} from "@brains/contracts";
 import type { EntityTypeInfo, FieldDescriptor } from "./api";
 import { emptyDraft } from "./ui-utils";
 import {
@@ -27,13 +30,12 @@ export function consumeStudioCreatePrefill(
     return undefined;
   }
   clear();
-  return {
-    title: parsed.data.studioCreatePrefill.title,
-    ...(parsed.data.studioCreatePrefill.body
-      ? { body: parsed.data.studioCreatePrefill.body }
-      : {}),
-    backlink: parsed.data.studioCreatePrefill.backlink,
-  };
+  const {
+    version: _version,
+    entityType: _entityType,
+    ...prefill
+  } = parsed.data.studioCreatePrefill;
+  return prefill;
 }
 
 export function createPrefilledDraft(
@@ -42,13 +44,29 @@ export function createPrefilledDraft(
 ): { draft: Record<string, unknown>; body: string } {
   const draft = emptyDraft(fields);
   if (!prefill) return { draft, body: "" };
-  if (fields.some((field) => field.name === "title")) {
-    draft["title"] = prefill.title;
+  // Without a field for it, an entry is named by the heading it opens with.
+  const hasTitleField = fields.some((field) => field.name === "title");
+  if (hasTitleField) draft["title"] = prefill.title;
+  const readers = fields.find((field) => field.name === "visibility")?.options;
+  if (prefill.visibility && readers) {
+    // Someone who cannot keep a note that private gets the closest they can.
+    const { options } = canonicalContentVisibilitySchema;
+    draft["visibility"] = options
+      .slice(0, options.indexOf(prefill.visibility) + 1)
+      .filter((visibility) => readers.includes(visibility))
+      .at(-1);
   }
-  const sourceSection = `## Source\n\n[Open the Inbox item](${prefill.backlink})`;
+  const { label, href } = prefill.source;
+  const sourceSection = `## Source\n\n[${label}](${href})`;
   return {
     draft,
-    body: prefill.body ? `${prefill.body}\n\n${sourceSection}` : sourceSection,
+    body: [
+      hasTitleField ? undefined : `# ${prefill.title}`,
+      prefill.body,
+      sourceSection,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
   };
 }
 

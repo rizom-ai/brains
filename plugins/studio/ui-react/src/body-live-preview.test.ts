@@ -5,6 +5,7 @@ import { ensureSyntaxTree } from "@codemirror/language";
 import {
   activeLines,
   entityImageId,
+  linkedPage,
   liveMarks,
   tableBlocks,
   type LiveMark,
@@ -47,6 +48,20 @@ describe("live preview", () => {
     );
     expect(shown("> Quoted words")).toBe("Quoted words");
     expect(shown("~~gone~~")).toBe("gone");
+  });
+
+  it("knows where a link leads, and only follows it to a page", () => {
+    const [found] = marks(
+      "See [Board](/chat?room=%21b&message=%241) again.",
+    ).filter(({ kind }) => kind === "link");
+    expect(found?.href).toBe("/chat?room=%21b&message=%241");
+    const base = "https://brain.example/studio/entities/note/x";
+    expect(linkedPage("/chat?room=%21b", base)).toBe(
+      "https://brain.example/chat?room=%21b",
+    );
+    expect(linkedPage("https://rizom.ai/a", base)).toBe("https://rizom.ai/a");
+    for (const href of ["javascript:alert(1)", "data:text/html,x", "", "a/b"])
+      expect(linkedPage(href, base)).toBeUndefined();
   });
 
   it("shows the marks on the line being written, and only there", () => {

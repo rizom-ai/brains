@@ -165,6 +165,12 @@ export function studioChatRoomId(rawSearch: string): string | null {
   return value && value.length <= 500 ? value : null;
 }
 
+/** The message a link into a room points at. */
+export function studioChatMessageId(rawSearch: string): string | undefined {
+  const value = new URLSearchParams(rawSearch).get("message")?.trim();
+  return value && value.length <= 500 ? value : undefined;
+}
+
 const ACCOUNT_ROLES: readonly AuthAccountRole[] = [
   "public",
   "trusted",
@@ -798,6 +804,7 @@ export function App(): ReactElement {
             studioBasePath={studioBasePath}
             sessionId={studioChatSessionId(routeSearch)}
             roomId={studioChatRoomId(routeSearch)}
+            roomMessageId={studioChatMessageId(routeSearch)}
             types={types}
             workspaces={workspaces}
             handoff={readStudioChatHandoffState(routeState)}
@@ -810,7 +817,7 @@ export function App(): ReactElement {
             onQuestionHandled={() => setPendingAsk(null)}
             navigate={(href, options) => {
               // Acknowledged internal transitions keep drafts intact; work is not abandoned.
-              router.history.push(href, undefined, {
+              router.history.push(href, options?.state, {
                 ignoreBlocker: options?.preserveWork === true,
               });
             }}

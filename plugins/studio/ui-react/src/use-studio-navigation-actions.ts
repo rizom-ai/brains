@@ -7,7 +7,10 @@ import {
   studioEntityPath,
   studioWorkspacePath,
 } from "../../src/studio-paths";
-import { createStudioCreatePrefillState } from "../../src/create-prefill-contract";
+import {
+  createStudioCreatePrefillState,
+  inboxSource,
+} from "../../src/create-prefill-contract";
 import type { StudioCollectionQuery } from "../../src/collection-query";
 import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
 import {
@@ -131,11 +134,13 @@ export function useStudioNavigationActions(
     ): void => {
       history.push(
         studioCreatePath(studioBasePath, "note"),
-        createStudioCreatePrefillState(
+        createStudioCreatePrefillState({
           title,
-          `entity://${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`,
-          summary,
-        ),
+          source: inboxSource(
+            `entity://${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`,
+          ),
+          body: summary,
+        }),
       );
     },
     [studioBasePath, history],
