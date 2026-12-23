@@ -453,6 +453,12 @@ The default retention is the five most recent verified snapshots per target, by 
 
 **The Matrix homeserver**, with the `matrix` bundle, is backed up in the same step, into `/opt/brain-matrix/backup`, with the files people sent in `/opt/brain-matrix/backup-media`. Only the latest is kept. To put it back, run `bun deploy/scripts/restore-homeserver.ts` with the environment of the deploy job (`SERVER_IP`, `SSH_USER`, `SERVICE_NAME`, `BRAIN_SSH_CONFIG`). The brain can keep running. What was said after the backup is lost. The database it replaces stays beside it as `db.replaced-<time>`, and comes back by itself when the restore fails.
 
+### <a name="live-backup-volume"></a>A volume for live backups
+
+`brain backup --live --runtime /app` needs the brain's directories in one btrfs subvolume. Set that up **before the first deploy**, on a new server with an empty extra disk: run `bun deploy/scripts/prepare-brain-volume.ts` with `SERVER_IP` and `BRAIN_SSH_CONFIG` from the deploy job, and `BRAIN_VOLUME_DEVICE` set to the disk's `/dev/disk/by-id/` path. It logs in as `root`.
+
+It formats the disk, mounts it at `/opt/brain-volume` and keeps the directories at the `/opt/brain-*` paths a deploy uses. It refuses a disk that holds anything and a server that already has containers or brain data; moving an existing brain is not supported. If the disk is missing at boot, the server stays reachable and Docker stays stopped. Attach the disk and reboot to start again.
+
 The [offline recovery drill](../../../docs/guides/self-hosting.md#rehearse-an-encrypted-local-restore) is for a stopped local instance with the standard layout. It does not read these rollback snapshots, cover deployed volumes or change the deployment gate.
 
 A deploy started by Publish Image always takes a snapshot. The one exception is a runtime whose own startup work keeps its job queue busy: it never passes the idle gate, so no deploy can replace it. For that case only, a manually dispatched Deploy can skip the snapshot once the operator has confirmed that the last verified snapshot stands:
