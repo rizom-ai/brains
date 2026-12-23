@@ -104,6 +104,7 @@ export type AuthPeopleGroupsTable = AuthTable<
     name: AuthTextColumn<"auth_people_groups", "name", true>;
     createdBy: AuthTextColumn<"auth_people_groups", "created_by", true>;
     createdAt: AuthIntegerColumn<"auth_people_groups", "created_at", true>;
+    hasRoom: AuthBooleanColumn<"auth_people_groups", "has_room", true, true>;
   }
 >;
 
@@ -116,6 +117,8 @@ export const authPeopleGroups: AuthPeopleGroupsTable = sqliteTable(
     // Attribution survives deletion of the creating Admin.
     createdBy: text("created_by").notNull(),
     createdAt: integer("created_at").notNull(),
+    // While a room follows who is in the group.
+    hasRoom: integer("has_room", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [
     uniqueIndex("idx_auth_people_groups_name").on(sql`lower(${table.name})`),

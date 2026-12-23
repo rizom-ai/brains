@@ -39,6 +39,7 @@ beforeEach(() => {
       { userId: "bob", name: "Bob", accounts: [BOB] },
     ],
     everyone: (): EveryoneRoom => ({ roomId: ROOM, left: [] }),
+    isGroupRoom: (): boolean => false,
     actAs: async (): Promise<undefined> => undefined,
     accountRooms: async (): Promise<AccountRoom[]> => listed,
     failed: (error): void => {

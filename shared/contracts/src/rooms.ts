@@ -32,10 +32,11 @@ export type RoomAccess = "ready" | "starting" | "left" | "keys-elsewhere";
 /**
  * - `team`: everyone on the team, kept in step by the brain.
  * - `room`: some people about something.
+ * - `group`: follows who is in a people group.
  * - `person`: one other person, without the brain.
  * - `brain`: the person's ongoing chat with the brain.
  */
-export type RoomKind = "team" | "room" | "person" | "brain";
+export type RoomKind = "team" | "group" | "room" | "person" | "brain";
 
 export interface Room {
   id: string;
@@ -99,7 +100,7 @@ const roomMessageSchema: z.ZodType<RoomMessageView, RoomMessageView> = z.object(
 
 export const roomSchema: z.ZodType<Room, Room> = z.object({
   id: z.string().min(1),
-  kind: z.enum(["team", "room", "person", "brain"]),
+  kind: z.enum(["team", "group", "room", "person", "brain"]),
   name: z.string().min(1),
   access: z.enum(["ready", "starting", "left", "keys-elsewhere"]),
   people: z.array(roomPersonSchema),

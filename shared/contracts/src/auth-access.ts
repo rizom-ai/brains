@@ -159,6 +159,8 @@ export interface PeopleGroup {
   name: string;
   /** Everyone in the group, whatever their account's status. */
   memberPersonIds: string[];
+  /** Whether it has a room that its members are in. */
+  hasRoom: boolean;
 }
 
 /** One Admin change to a group or to who is in it. */
@@ -175,6 +177,11 @@ export const peopleGroupOperationSchema: z.ZodDiscriminatedUnion<
       action: z.ZodLiteral<"remove-member">;
       groupId: z.ZodString;
       personId: z.ZodString;
+    }>,
+    Strict<{
+      action: z.ZodLiteral<"set-room">;
+      groupId: z.ZodString;
+      hasRoom: z.ZodBoolean;
     }>,
   ]
 > = z.discriminatedUnion("action", [
@@ -195,6 +202,11 @@ export const peopleGroupOperationSchema: z.ZodDiscriminatedUnion<
     action: z.literal("remove-member"),
     groupId: z.string().min(1),
     personId: z.string().min(1),
+  }),
+  z.strictObject({
+    action: z.literal("set-room"),
+    groupId: z.string().min(1),
+    hasRoom: z.boolean(),
   }),
 ]);
 

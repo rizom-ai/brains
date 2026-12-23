@@ -141,6 +141,13 @@
       "when": 1797899793798,
       "tag": "0019_people_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797999436417,
+      "tag": "0020_group_rooms",
+      "breakpoints": true
     }
   ]
 }

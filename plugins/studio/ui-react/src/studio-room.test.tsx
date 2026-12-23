@@ -525,6 +525,14 @@ describe("a room in Studio", () => {
     expect(shown().match(/Not on this team/g)).toHaveLength(1);
   });
 
+  it("of a group follows the group", async () => {
+    await show({ ...ROOM, kind: "group", name: "Board" });
+    expect(shown()).toContain("You, Bob and the brain");
+    await press(".studio-room-who");
+    expect(shown()).toContain("Whoever is in the group Board is in this room.");
+    expect(shown()).not.toContain("Leave room");
+  });
+
   it("of the whole team is nobody's to change", async () => {
     await show();
     await press(".studio-room-who");

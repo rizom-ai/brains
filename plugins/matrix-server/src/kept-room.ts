@@ -4,7 +4,8 @@ import { CLOSED_ROOM_STATE } from "./closed-room";
 
 /** Someone the brain knows, and how they can be brought into a room. */
 export interface TeamMember {
-  /** Suspended people lose the room, and get it back with their access. */
+  /** Whether the room is theirs now. Suspended people lose it, and get it back
+   * with their access. */
   active: boolean;
   /** Their Matrix ids: on this homeserver, and any they linked. */
   accounts: string[];
@@ -13,7 +14,17 @@ export interface TeamMember {
     { matrixUserId: string; join(roomId: string): Promise<void> } | undefined;
 }
 
-export interface EveryoneRoomInput {
+/** A room the brain keeps in step with a set of its people. */
+export interface KeptRoom {
+  /** Its address on the homeserver, by which it is found again. */
+  alias: string;
+  name: string;
+}
+
+export const EVERYONE_ROOM: KeptRoom = { alias: "everyone", name: "Everyone" };
+
+export interface KeepRoomInput {
+  room: KeptRoom;
   /** Requests as the brain's bot. */
   request: BotSession["request"];
   botUserId: string;
@@ -25,14 +36,15 @@ export interface EveryoneRoomInput {
   failed(error: unknown): void;
 }
 
-const ALIAS_LOCALPART = "everyone";
-
 /** Which brain is making the room, and since when. */
 export const roomClaimSchema: z.ZodObject<{
   id: z.ZodString;
   since: z.ZodNumber;
 }> = z.object({ id: z.string(), since: z.number() });
 export type RoomClaim = z.output<typeof roomClaimSchema>;
+
+/** The level of the bot that makes a room; its members have none. */
+const BOT_ONLY = 100;
 
 /** How long a claim holds before the brain that made it counts as stopped. */
 const CLAIM_MS = 60_000;
@@ -60,22 +72,26 @@ const stateSchema = z.array(
     type: z.string(),
     state_key: z.string(),
     sender: z.string(),
-    content: z.looseObject({ membership: z.string().optional() }),
+    content: z.looseObject({
+      membership: z.string().optional(),
+      name: z.string().optional(),
+      invite: z.number().optional(),
+    }),
   }),
 );
 type RoomState = z.output<typeof stateSchema>;
 
 /**
- * Keep the team's room, with every active person and the brain in it: made
- * when there is none, and its members put in step with the brain's people.
+ * Keep a room with the active ones of these people and the brain in it: made
+ * when there is none, and its members put in step with them.
  * Only the bot can bring someone in, since a stranger would lower what the
  * brain may say there. Whoever leaves by themselves stays out.
  *
  * Returns the room and which accounts left it by themselves, or nothing while
  * there is no room the brain can vouch for.
  */
-export async function keepEveryoneRoom(
-  input: EveryoneRoomInput,
+export async function keepRoom(
+  input: KeepRoomInput,
 ): Promise<{ roomId: string; left: string[] } | undefined> {
   const { request, botUserId, people } = input;
   const existing = await findRoom(input);
@@ -87,7 +103,9 @@ export async function keepEveryoneRoom(
   // Anyone with an account can take the name before the brain does.
   const creator = state?.find(({ type }) => type === "m.room.create")?.sender;
   if (!state || creator !== botUserId) {
-    input.failed(new Error("The name of the team's room is someone else's"));
+    input.failed(
+      new Error(`The address of ${input.room.name} is someone else's`),
+    );
     return undefined;
   }
   // A brain always has someone; an empty list is no reason to empty the room.
@@ -106,13 +124,44 @@ export async function keepEveryoneRoom(
     .map(([id]) => id);
   const attempt = (work: Promise<unknown>): Promise<unknown> =>
     work.catch(input.failed);
+  const contentOf = (kind: string): RoomState[number]["content"] | undefined =>
+    state.find(({ type }) => type === kind)?.content;
+  const levels = contentOf("m.room.power_levels");
   await Promise.all([
+    contentOf("m.room.name")?.name !== input.room.name &&
+      attempt(
+        request("PUT", `${roomPath(roomId)}/state/m.room.name`, {
+          name: input.room.name,
+        }),
+      ),
+    // A room that was let go and taken back.
+    levels &&
+      levels.invite !== BOT_ONLY &&
+      attempt(
+        request("PUT", `${roomPath(roomId)}/state/m.room.power_levels`, {
+          ...levels,
+          invite: BOT_ONLY,
+        }),
+      ),
     ...surplus.map((id) =>
       attempt(request("POST", `${roomPath(roomId)}/kick`, { user_id: id })),
     ),
     ...active.map((person) => attempt(bringIn(input, roomId, person, members))),
   ]);
   return { roomId, left };
+}
+
+/** Leave a room to the people in it, who may bring others in from now on. */
+export async function letRoomGo(
+  request: BotSession["request"],
+  roomId: string,
+): Promise<void> {
+  const path = `${roomPath(roomId)}/state/m.room.power_levels`;
+  const levels = z
+    .looseObject({})
+    .safeParse(await request("GET", path, undefined, [403, 404])).data;
+  // The brain is out of it, or it is gone: it is no longer the brain's to give.
+  if (levels) await request("PUT", path, { ...levels, invite: 0 });
 }
 
 interface Membership {
@@ -136,7 +185,7 @@ function membersOf(state: RoomState): [string, Membership][] {
 }
 
 async function bringIn(
-  { request }: EveryoneRoomInput,
+  { request }: KeepRoomInput,
   roomId: string,
   { accounts, device }: TeamMember,
   members: ReadonlyMap<string, Membership>,
@@ -153,8 +202,9 @@ async function bringIn(
 async function findRoom({
   request,
   serverName,
-}: EveryoneRoomInput): Promise<string | undefined> {
-  const alias = encodeURIComponent(`#${ALIAS_LOCALPART}:${serverName}`);
+  room,
+}: KeepRoomInput): Promise<string | undefined> {
+  const alias = encodeURIComponent(`#${room.alias}:${serverName}`);
   const found = await request(
     "GET",
     `/directory/room/${alias}`,
@@ -164,12 +214,16 @@ async function findRoom({
   return found ? roomIdSchema.parse(found).room_id : undefined;
 }
 
-async function makeRoom({ request }: EveryoneRoomInput): Promise<string> {
+async function makeRoom({ request, room }: KeepRoomInput): Promise<string> {
   const made = await request("POST", "/createRoom", {
-    room_alias_name: ALIAS_LOCALPART,
-    name: "Everyone",
+    room_alias_name: room.alias,
+    name: room.name,
     preset: "private_chat",
-    power_level_content_override: { invite: 100, kick: 100, ban: 100 },
+    power_level_content_override: {
+      invite: BOT_ONLY,
+      kick: BOT_ONLY,
+      ban: BOT_ONLY,
+    },
     initial_state: CLOSED_ROOM_STATE,
   });
   return roomIdSchema.parse(made).room_id;

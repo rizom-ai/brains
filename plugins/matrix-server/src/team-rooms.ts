@@ -64,6 +64,8 @@ export interface TeamRoomsDeps {
   people(): TeamPerson[];
   /** Nothing until the room was first seen to. */
   everyone(): EveryoneRoom | undefined;
+  /** Whether a room follows who is in a group. */
+  isGroupRoom(roomId: string): boolean;
   /** The person's account here, and whether the brain can read with it. */
   account(userId: string): Promise<RoomAccount | undefined>;
   /** Act as them on the homeserver, where the brain holds their session. */
@@ -334,17 +336,19 @@ export class TeamRooms {
     const others = this.peopleOf(present, asker).filter(({ is }) => !is);
     // Who left a chat of two still says whose chat it was.
     const ever = this.peopleOf(room.members, asker).filter(({ is }) => !is);
-    const kind: RoomKind | undefined = room.name
-      ? "room"
-      : hasBrain
-        ? others.length === 0
-          ? "brain"
-          : "room"
-        : ever.length > 1
-          ? "room"
-          : ever.length === 1
-            ? "person"
-            : undefined;
+    const kind: RoomKind | undefined = this.deps.isGroupRoom(room.id)
+      ? "group"
+      : room.name
+        ? "room"
+        : hasBrain
+          ? others.length === 0
+            ? "brain"
+            : "room"
+          : ever.length > 1
+            ? "room"
+            : ever.length === 1
+              ? "person"
+              : undefined;
     if (!kind) return undefined;
     const names = (others.length > 0 ? others : ever).map(({ name }) => name);
     return {

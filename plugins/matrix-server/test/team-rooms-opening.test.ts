@@ -32,6 +32,7 @@ let failures: unknown[];
 /** Those the brain cannot act for, as another app holds their keys. */
 let elsewhere: Set<string>;
 let rooms: TeamRooms;
+let groupRoom: string | undefined;
 
 const created = z.looseObject({
   name: z.string().optional(),
@@ -108,6 +109,7 @@ beforeEach(() => {
   direct = new Map();
   failures = [];
   elsewhere = new Set();
+  groupRoom = undefined;
   const unused = async (): Promise<never> => {
     throw new Error("Not used here");
   };
@@ -115,6 +117,7 @@ beforeEach(() => {
     brain: (): RoomPerson => ({ id: BOT, name: "Rover" }),
     people: (): TeamPerson[] => people,
     everyone: (): EveryoneRoom => ({ roomId: TEAM, left: [] }),
+    isGroupRoom: (roomId): boolean => roomId === groupRoom,
     account: async (userId): Promise<RoomAccount> => ({
       matrixUserId: accountOf(userId),
       access: elsewhere.has(userId) ? "keys-elsewhere" : "ready",
@@ -310,5 +313,18 @@ describe("the list", () => {
 
   it("is nobody else's to open rooms in", async () => {
     await expect(write("eve", BOB)).rejects.toThrow("not open to you");
+  });
+});
+
+describe("a group's room", () => {
+  it("says so, and is not its members' to change", async () => {
+    groupRoom = await openRoom();
+    expect(await opened("ada")).toMatchObject([{ kind: "group" }]);
+    await expect(
+      rooms.add({ userId: "ada", roomId: groupRoom, people: [CY] }),
+    ).rejects.toThrow("not theirs to change");
+    await expect(
+      rooms.leave({ userId: "ada", roomId: groupRoom }),
+    ).rejects.toThrow("not theirs to change");
   });
 });

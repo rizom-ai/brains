@@ -84,6 +84,23 @@ describe("Administration Groups tab", () => {
     ]);
 
     const joined = await workspace.dataProvider(actor, { selected: board.id });
+    // Nothing is offered that this brain cannot give.
+    expect(JSON.stringify(joined)).not.toContain("Give it a room");
+    shell.getMessageBus().subscribe("rooms:list", async () => ({
+      success: true,
+      data: { rooms: [], people: [] },
+    }));
+    const offered = await workspace.dataProvider(actor, { selected: board.id });
+    const group = { groupId: board.id };
+    expect(await run(findAction(offered, "Give it a room"), group)).toContain(
+      "Open a room for Board? Its members with a Trusted or Admin account are in it, and it follows who joins or leaves the group.",
+    );
+    expect((await service.peopleGroups.list())[0]?.hasRoom).toBe(true);
+    const roomed = await workspace.dataProvider(actor, { selected: board.id });
+    expect(await run(findAction(roomed, "Let the room go"), group)).toContain(
+      "Let the room of Board go? The people in it keep it as a room of their own, and it no longer follows the group.",
+    );
+    expect((await service.peopleGroups.list())[0]?.hasRoom).toBe(false);
     expect(JSON.stringify(joined)).toContain("1 member");
     expect(JSON.stringify(joined)).toContain("Chloe Reader");
     expect(

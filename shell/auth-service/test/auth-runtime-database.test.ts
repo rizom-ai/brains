@@ -322,7 +322,7 @@ describe("AuthRuntimeDatabase", () => {
       const migrations = await second.client.execute(
         "SELECT hash, created_at FROM __drizzle_migrations",
       );
-      expect(migrations.rows).toHaveLength(20);
+      expect(migrations.rows).toHaveLength(21);
       expect(
         migrations.rows.every(
           (migration) => Number(migration["created_at"]) > 0,
