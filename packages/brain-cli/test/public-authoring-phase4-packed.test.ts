@@ -161,7 +161,7 @@ describe("public authoring Phase 4 packed site contract", () => {
         { env: runtimeEnv, timeoutMs: 90_000 },
       );
       const generatedSite = await readFile(
-        join(generatedSourceDirectory, "src/site.tsx"),
+        join(generatedSourceDirectory, "src/site.example.tsx"),
         "utf8",
       );
       expect(generatedSite).toContain('from "@rizom/site"');

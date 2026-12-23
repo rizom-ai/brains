@@ -1,11 +1,12 @@
 /** @jsxImportSource react */
 import { Button } from "@brains/app-ui-react";
 import { z } from "@brains/utils/zod";
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { normalizeStudioBasePath } from "../../../src/studio-paths";
 import type { StudioApi } from "../api";
 import { useStudioApi } from "../studio-api-context";
 import { AccountRow } from "./account-primitives";
+import { accountClass, accountStyles } from "../studio-account.styles";
 import { clearStudioBadge } from "../studio-install";
 
 const statusSchema = z.object({
@@ -15,7 +16,9 @@ const statusSchema = z.object({
   inbox: z.boolean(),
   approvals: z.boolean(),
 });
-type Settings = z.output<typeof statusSchema> & { manager: PushManager };
+type Settings = z.output<typeof statusSchema> & {
+  registration: ServiceWorkerRegistration;
+};
 
 async function post(
   api: StudioApi,
@@ -60,8 +63,107 @@ async function settings(
       endpoint: subscription?.endpoint ?? null,
     }),
   );
-  if (result.success) return { ...result.data, manager };
+  if (result.success) return { ...result.data, registration };
   return undefined;
+}
+
+/** A waiting update must not take over an open editor. Ask the active worker
+ * before sending a category an older worker would silently ignore. */
+function TestNotification({
+  registration,
+  base,
+  onUnavailable,
+}: {
+  registration: ServiceWorkerRegistration;
+  base: string;
+  onUnavailable: () => void;
+}): ReactElement {
+  const api = useStudioApi();
+  const [ready, setReady] = useState<boolean>();
+  const [sending, setSending] = useState(false);
+  const [message, setMessage] = useState<string>();
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    const { port1, port2 } = new MessageChannel();
+    const timeout = setTimeout(() => setReady(false), 3000);
+    port1.onmessage = (event): void => {
+      clearTimeout(timeout);
+      setReady(event.data === true);
+    };
+    try {
+      registration.active?.postMessage("studio:can-test-push", [port2]);
+    } catch {
+      // The active worker can become redundant during an update.
+      setReady(false);
+    }
+    return (): void => {
+      active.current = false;
+      clearTimeout(timeout);
+      port1.close();
+    };
+  }, [registration]);
+
+  const send = async (): Promise<void> => {
+    setSending(true);
+    const stillActive = (): boolean => active.current;
+    try {
+      const subscription = await registration.pushManager.getSubscription();
+      if (!stillActive()) return;
+      if (!subscription) return onUnavailable();
+      setMessage("Sending in five seconds. Go to your Home Screen now.");
+      const response = await api.postJson(
+        `${base}/api/push`,
+        { action: "test", endpoint: subscription.endpoint },
+        { credentials: "same-origin", redirect: "error", keepalive: true },
+      );
+      // The user can turn off (and re-enable) reminders during the delay.
+      if (!stillActive()) return;
+      if (response.status === 409) return onUnavailable();
+      if (response.status === 429) {
+        setMessage("Wait 30 seconds before sending another test.");
+        return;
+      }
+      if (!response.ok) throw new Error("Test not confirmed");
+      z.object({ accepted: z.literal(true) }).parse(await response.json());
+      setMessage(
+        "Push service accepted the test. Check this device for the notification.",
+      );
+    } catch {
+      // A lost response does not mean the test failed. Never repeat the send.
+      setMessage(
+        "Studio couldn’t confirm the test. Check this device before trying again.",
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <div className={accountClass("", accountStyles.actions)}>
+      <Button
+        type="button"
+        variant="outline"
+        xstyle={[accountStyles.phoneWide, accountStyles.pushButton]}
+        disabled={!ready || sending}
+        onClick={() => void send()}
+      >
+        Send test notification
+      </Button>
+      <span
+        role="status"
+        className={accountClass(
+          "",
+          accountStyles.rowDetail,
+          accountStyles.pushStatus,
+        )}
+      >
+        {ready === false
+          ? "Save your work, close all Studio windows and reopen Studio to test notifications."
+          : (message ??
+            "Studio sends the test only to this device after five seconds.")}
+      </span>
+    </div>
+  );
 }
 
 /** Permission is requested only from the click, never when Account opens. */
@@ -95,7 +197,8 @@ export function useAccountPush(
     };
   }, [api, base, allowed]);
   if (!allowed || !state) return;
-  const { enabled, manager, publicKey } = state;
+  const { enabled, registration, publicKey } = state;
+  const manager = registration.pushManager;
   const blocked = !enabled && Notification.permission === "denied";
   const topics =
     state.inbox && state.approvals
@@ -168,6 +271,7 @@ export function useAccountPush(
                   ? "Turn off Studio notifications"
                   : "Turn on Studio notifications"
               }
+              xstyle={accountStyles.pushButton}
               aria-pressed={enabled}
               disabled={busy || blocked}
               onClick={() => void change()}
@@ -176,6 +280,18 @@ export function useAccountPush(
             </Button>
           }
         />
+        {enabled && !busy && (
+          <TestNotification
+            registration={registration}
+            base={base}
+            onUnavailable={() => {
+              setState({ ...state, enabled: false });
+              setError(
+                "Notifications are off on this device. Turn them on to test again.",
+              );
+            }}
+          />
+        )}
         {error ? <p role="alert">{error}</p> : null}
       </>
     ),

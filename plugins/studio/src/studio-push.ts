@@ -34,6 +34,10 @@ const pushRequest = z.discriminatedUnion("action", [
     subscription: pushSubscriptionSchema,
   }),
   z.strictObject({ action: z.literal("disable") }),
+  z.strictObject({
+    action: z.literal("test"),
+    endpoint: z.string().min(1).max(2048),
+  }),
 ]);
 
 const inboxWindowMs = 10 * 60_000;
@@ -123,6 +127,7 @@ type Runtime = Pick<ServiceRuntime, "auth" | "hasPlugin" | "inbox" | "logger">;
 export class StudioPush {
   private scanning = false;
   private readonly pending = new Set<string>();
+  private readonly recentTests = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
   private subscribed = true;
@@ -349,7 +354,12 @@ export class StudioPush {
     const approvals = this.runtime.hasPlugin("web-chat");
     if (data.action !== "disable" && !inbox && !approvals)
       return jsonResponse({ available: false });
-    const binding = await auth.notificationDevice(request, userId, data.action);
+    // Testing only reads the session binding. Never opt in or rotate a device.
+    const binding = await auth.notificationDevice(
+      request,
+      userId,
+      data.action === "test" ? "status" : data.action,
+    );
     if (!binding) return jsonResponse({ error: "Session required" }, 403);
     const respond = (enabled: boolean): Response => {
       const response = jsonResponse({ enabled });
@@ -365,16 +375,17 @@ export class StudioPush {
       return respond(false);
     }
     const { publicKey } = await this.keys();
-    if (data.action === "status") {
+    if (data.action === "status" || data.action === "test") {
       const { devices } = await this.read();
-      const enabled = devices.some(
+      const registration = devices.find(
         (device) =>
           current(device) && device.subscription.endpoint === data.endpoint,
       );
+      if (data.action === "test") return this.testNotification(registration);
       return jsonResponse({
         available: true,
         publicKey,
-        enabled,
+        enabled: !!registration,
         inbox,
         approvals,
       });
@@ -400,6 +411,32 @@ export class StudioPush {
       registration,
     ]);
     return respond(true);
+  }
+
+  /** Only the stored subscription is a destination. Give the person time to
+   * leave Studio, then send once with the usual ownership and opt-out checks. */
+  private async testNotification(
+    device: Device | undefined,
+  ): Promise<Response> {
+    const unavailable = (): Response =>
+      jsonResponse(
+        { error: "Notifications are not enabled on this device" },
+        409,
+      );
+    if (!device) return unavailable();
+    if (this.recentTests.has(device.id))
+      return jsonResponse({ error: "Wait before testing again" }, 429);
+    this.recentTests.add(device.id);
+    setTimeout(() => this.recentTests.delete(device.id), 30_000).unref();
+    await new Promise<void>((resolve) => setTimeout(resolve, 5000));
+    const result = await this.send(device, "test").catch(() => {
+      // Never surface a provider error (it may include the endpoint) or retry.
+      return undefined;
+    });
+    if (result === "expired" || result === "skipped") return unavailable();
+    if (result !== "accepted")
+      return jsonResponse({ error: "Test notification not confirmed" }, 502);
+    return jsonResponse({ accepted: true });
   }
 
   private async remove(device: Device): Promise<void> {

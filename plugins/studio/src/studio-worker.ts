@@ -72,14 +72,18 @@ self.addEventListener("install", event => {
 async function badge() {
   try { await self.navigator?.setAppBadge?.(); } catch {}
 }
+// An older worker can still be active while another Studio tab is open.
+self.addEventListener("message", event => {
+  if (event.data === "studio:can-test-push") event.ports[0]?.postMessage(true);
+});
 // Only a fixed category crosses the push service. Never render payload text,
 // take an action, or navigate to a URL supplied by a push or notification.
 self.addEventListener("push", event => {
   const kind = event.data?.text();
-  if (kind !== "inbox" && kind !== "approval") return;
+  if (kind !== "inbox" && kind !== "approval" && kind !== "test") return;
   event.waitUntil(Promise.all([
     self.registration.showNotification("Studio", {
-      body: "Open Studio to review what needs your attention.",
+      body: kind === "test" ? "Test notification. This device can receive reminders." : "Open Studio to review what needs your attention.",
       icon: scope.href + "/icons/icon-192.png",
       tag: "studio-" + kind, renotify: false, data: kind
     }),
@@ -89,9 +93,11 @@ self.addEventListener("push", event => {
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   const kind = event.notification.data;
-  if (kind !== "inbox" && kind !== "approval") return;
-  const url = kind === "inbox" ? scope.href + "/workspaces/unified-inbox%3Ainbox" : scope.origin + "/chat";
-  event.waitUntil(self.clients.openWindow(url));
+  const url = kind === "inbox" ? scope.href + "/workspaces/unified-inbox%3Ainbox"
+    : kind === "approval" ? scope.origin + "/chat"
+    : kind === "test" ? scope.href + "/workspaces/studio%3Aaccount?section=notifications"
+    : null;
+  if (url) event.waitUntil(self.clients.openWindow(url));
 });
 self.addEventListener("fetch", event => {
   const request = event.request;

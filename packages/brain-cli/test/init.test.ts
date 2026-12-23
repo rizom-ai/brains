@@ -463,6 +463,23 @@ describe("brain init", () => {
       expect(envExample).not.toContain("SERVER_IP=");
     });
 
+    it("should leave GIT_SYNC_TOKEN out of .env.example without a content repo", () => {
+      scaffold(testDir, { recipe: "personal" });
+
+      const envExample = readFileSync(join(testDir, ".env.example"), "utf-8");
+      expect(envExample).not.toContain("GIT_SYNC_TOKEN");
+    });
+
+    it("should list GIT_SYNC_TOKEN in .env.example with a content repo", () => {
+      scaffold(testDir, {
+        recipe: "personal",
+        contentRepo: "github:user/brain-data",
+      });
+
+      const envExample = readFileSync(join(testDir, ".env.example"), "utf-8");
+      expect(envExample).toContain("GIT_SYNC_TOKEN=");
+    });
+
     it("should create .env.schema with no-plugin default (env-vars only)", () => {
       // Default is --backend none: no @plugin directive, no bootstrap
       // section. varlock load resolves every value from process.env, which
@@ -498,7 +515,8 @@ describe("brain init", () => {
 
       expect(envSchema).toContain("OPENAI_API_KEY=");
       expect(envSchema).not.toMatch(/^AI_API_KEY=/m);
-      expect(envSchema).toContain("GIT_SYNC_TOKEN=");
+      expect(envSchema).toContain("# @sensitive\nGIT_SYNC_TOKEN=");
+      expect(envSchema).not.toContain("@required @sensitive\nGIT_SYNC_TOKEN=");
       expect(envSchema).not.toContain("CMS_CONTENT_REPO_PAT=");
       expect(envSchema).not.toContain("STUDIO_CONTENT_REPO_PAT=");
       expect(envSchema).toContain("ATPROTO_APP_PASSWORD=");
@@ -543,11 +561,14 @@ describe("brain init", () => {
       }
     });
 
-    it("should create src/site.tsx and src/theme.css for professional", () => {
+    it("should create an inactive starter site and src/theme.css for professional", () => {
       scaffold(testDir, { recipe: "professional" });
 
+      // src/site.tsx is always used when present, so the starter must not
+      // take that name: a new brain serves the recipe's built-in site.
+      expect(existsSync(join(testDir, "src", "site.tsx"))).toBe(false);
       const siteSource = readFileSync(
-        join(testDir, "src", "site.tsx"),
+        join(testDir, "src", "site.example.tsx"),
         "utf-8",
       );
       expect(siteSource).toContain('from "@rizom/site"');
@@ -564,6 +585,17 @@ describe("brain init", () => {
       expect(themeSource).toContain("Palette tokens");
       expect(themeSource).toContain("Semantic tokens");
       expect(themeSource).toContain("@theme inline");
+    });
+
+    it("adds no starter site next to a site the owner already has", () => {
+      mkdirSync(join(testDir, "src"), { recursive: true });
+      writeFileSync(join(testDir, "src", "site.tsx"), "export default {};\n");
+      scaffold(testDir, { recipe: "professional" });
+
+      expect(existsSync(join(testDir, "src", "site.example.tsx"))).toBe(false);
+      expect(readFileSync(join(testDir, "src", "site.tsx"), "utf-8")).toBe(
+        "export default {};\n",
+      );
     });
 
     it("should NOT create .env when no apiKey provided", () => {
@@ -1302,7 +1334,7 @@ volumes:
         "bun.lock",
         "brain.yaml",
         "tsconfig.json",
-        "src/site.tsx",
+        "src/site.example.tsx",
         "src/theme.css",
         ".env.schema",
         ".env.example",
