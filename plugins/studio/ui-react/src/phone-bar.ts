@@ -7,7 +7,8 @@ import { useLayoutEffect, useSyncExternalStore, type ReactNode } from "react";
  */
 export interface PhoneBarContent {
   readonly title?: string | undefined;
-  /** A line under the title that opens more about it. */
+  /** A line under the title. The two together open more about it, so such a
+   * title is not edited here. */
   readonly note?: { readonly text: string; readonly onOpen: () => void };
   readonly back?: { readonly label: string; readonly onBack: () => void };
   readonly action?: ReactNode;

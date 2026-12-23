@@ -364,6 +364,22 @@ export function createFixtureRoutes(
       ? json({ conversationId: "web-context-ask" })
       : undefined;
 
+  const chatReaders: FixtureRoute = (_request, url) =>
+    url.pathname === "/api/chat/sessions/sharing"
+      ? json({
+          sharing: null,
+          readers: [{ id: "mira", name: "Mira Reyes", you: true }],
+          owned: {
+            held: 1,
+            people: [
+              { id: "noor", name: "Noor Reed", you: false },
+              { id: "tomas", name: "Tomas Lund", you: false },
+            ],
+            groups: [],
+          },
+        })
+      : undefined;
+
   const chatMessages: FixtureRoute = (_request, url) => {
     if (url.pathname !== "/api/chat/messages") return undefined;
     const id = url.searchParams.get("id");
@@ -790,6 +806,7 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
     busyChatStream,
     chatUploads,
     chatContextSessions,
+    chatReaders,
     chatMessages,
     studioShell,
     studioAsset,
