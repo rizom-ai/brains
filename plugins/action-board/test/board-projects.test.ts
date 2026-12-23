@@ -77,7 +77,12 @@ interface Brain {
 /** A real entity database, so grouping memberships project and query as they do in a brain. */
 async function brain(
   cards: Card[],
-  options: { grouping?: string; defined?: boolean } = {},
+  options: {
+    grouping?: string;
+    defined?: boolean;
+    values?: string[];
+    multiple?: boolean;
+  } = {},
 ): Promise<Brain> {
   const directory = await createTestDirectory();
   const logger = createSilentLogger();
@@ -107,6 +112,8 @@ async function brain(
       key,
       field: key,
       label: "Projects",
+      values: options.values,
+      multiple: options.multiple,
       types: ["action-item"],
     });
   await service.initialize();
@@ -221,6 +228,126 @@ const CARDS: Card[] = [
 ];
 
 describe("projects on the Board", () => {
+  it("keeps a launch into an empty project filtered, without inventing a brief", async () => {
+    const { registration } = await brain(CARDS);
+    const project = "New + empty";
+    expect(await boardTitles(registration, { project })).toEqual({
+      open: [],
+      doing: [],
+      blocked: [],
+      done: [],
+    });
+    expect(await registration.dataProvider(niels, { project })).toMatchObject({
+      view: {
+        primaryAction: { label: `New card in ${project}`, input: { project } },
+      },
+    });
+    expect((await boardTitles(registration))["open"]).toHaveLength(3);
+  });
+
+  it("creates under the configured filter and shows the project on the card", async () => {
+    const { registration } = await brain([], { grouping: "initiatives" });
+    expect(
+      await registration.actionHandler?.(
+        {
+          actionId: "create",
+          input: { title: "Check eligibility", project: "Harbor" },
+        },
+        niels,
+      ),
+    ).toEqual({});
+    expect(
+      (await boardTitles(registration, { project: "Harbor" }))["open"],
+    ).toEqual(["Check eligibility"]);
+    const data = await registration.dataProvider(niels, { project: "Harbor" });
+    expect(data).toMatchObject({
+      view: { primaryAction: { input: { project: "Harbor" } } },
+    });
+    expect(JSON.stringify(await blocks(registration))).toContain(
+      '"badges":[{"label":"Harbor"}]',
+    );
+  });
+
+  it("replaces only the selected membership and refuses a stale edit", async () => {
+    const { service, registration } = await brain(CARDS);
+    const card = await service.getEntity({
+      entityType: "action-item",
+      id: "d",
+      visibilityScope: "shared",
+    });
+    if (!card || !registration.actionHandler)
+      throw new Error("Missing card or action");
+    const run = registration.actionHandler;
+    const change = (project: string): Promise<unknown> =>
+      run(
+        {
+          actionId: "project",
+          input: {
+            id: card.id,
+            revision: card.contentHash,
+            previousProject: "Hub",
+            project,
+          },
+        },
+        niels,
+      );
+    expect(await change("Harbor")).toEqual({});
+    expect(
+      (await boardTitles(registration, { project: "Hub" }))["done"],
+    ).toEqual([]);
+    for (const project of ["Fair", "Harbor"])
+      expect((await boardTitles(registration, { project }))["done"]).toEqual([
+        "Pick a date",
+      ]);
+    await expect(change("Other")).rejects.toMatchObject({ code: "conflict" });
+  });
+
+  it("rejects non-vocabulary values and a second membership on a single-project Board", async () => {
+    const { registration, service } = await brain(CARDS.slice(0, 1), {
+      values: ["Hub", "Fair"],
+      multiple: false,
+    });
+    const run = registration.actionHandler;
+    const card = await service.getEntity({
+      entityType: "action-item",
+      id: "a",
+      visibilityScope: "shared",
+    });
+    if (!run || !card) throw new Error("Missing fixture");
+    await expect(
+      run(
+        { actionId: "create", input: { title: "Invalid", project: "hub" } },
+        niels,
+      ),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      run(
+        {
+          actionId: "project",
+          input: { id: "a", revision: card.contentHash, project: "Fair" },
+        },
+        niels,
+      ),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect((await boardTitles(registration))["open"]).toEqual([
+      "Draft the hub brief",
+    ]);
+  });
+
+  it("refuses project writes without an admitted grouping", async () => {
+    const { registration } = await brain([], { defined: false });
+    if (!registration.actionHandler) throw new Error("No action");
+    await expect(
+      registration.actionHandler(
+        {
+          actionId: "create",
+          input: { title: "Do not write", project: "Hub" },
+        },
+        niels,
+      ),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect((await boardTitles(registration))["open"]).toEqual([]);
+  });
   it("offers each project as a filter, with how many cards it holds", async () => {
     const { registration } = await brain(CARDS);
 

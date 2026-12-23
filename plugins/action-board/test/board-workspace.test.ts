@@ -965,6 +965,146 @@ async function openRoom(list: Tool): Promise<OpenCard> {
 }
 
 describe("the agent's Board tools", () => {
+  function withProjects(context: ServicePluginContext): void {
+    const shell = shells.get(context);
+    if (!shell) throw new Error("No brain");
+    spyOn(shell.getEntityRegistry(), "getGroupings").mockReturnValue([
+      {
+        key: "projects",
+        field: "projects",
+        label: "Projects",
+        types: ["action-item", "note"],
+        multiple: true,
+      },
+    ]);
+  }
+
+  it("confirms a project card before creating it, then changes only the requested membership", async () => {
+    const context = await brain([]);
+    withProjects(context);
+    const { list, act } = await boardTools(context);
+    await act.handler(
+      { action: "create", items: [{ title: "Bypass", project: "Harbor" }] },
+      alexInMatrix,
+    );
+    expect(await list.handler({}, alexInMatrix)).toMatchObject({
+      data: { cards: [] },
+    });
+    const ask = await act.handler(
+      {
+        action: "create-in-project",
+        items: [{ title: "Review budget", project: "Harbor" }],
+      },
+      alexInMatrix,
+    );
+    if (!("needsConfirmation" in ask))
+      throw new Error("Expected review before creating a project card");
+    expect(await list.handler({}, alexInMatrix)).toMatchObject({
+      data: { cards: [] },
+    });
+    expect(await act.handler(ask.args, alexInMatrix)).toMatchObject({
+      success: true,
+    });
+    const [card] = z
+      .object({
+        data: z.object({
+          cards: z.array(
+            z.object({ id: z.string(), projects: z.array(z.string()) }),
+          ),
+        }),
+      })
+      .parse(await list.handler({}, alexInMatrix)).data.cards;
+    if (!card) throw new Error("Card missing");
+    expect(card.projects).toEqual(["Harbor"]);
+    const open = async (): Promise<OpenCard> =>
+      z
+        .object({ data: z.object({ open: openCardSchema }) })
+        .parse(await list.handler({ card: card.id }, alexInMatrix)).data.open;
+    const { revision } = await open();
+    const update = await act.handler(
+      { action: "update", items: [{ id: card.id, revision, project: "Fair" }] },
+      alexInMatrix,
+    );
+    if (!("needsConfirmation" in update)) throw new Error("Expected review");
+    expect((await open()).projects).toEqual(["Harbor"]);
+    expect(await act.handler(update.args, alexInMatrix)).toMatchObject({
+      success: true,
+    });
+    expect((await open()).projects).toEqual(["Harbor", "Fair"]);
+  });
+
+  it("never offers restricted memberships to a wider card audience, even for an admin", async () => {
+    const context = await brain([]);
+    withProjects(context);
+    await context.entityService.createEntity({
+      entity: {
+        entityType: "note",
+        id: "budget",
+        visibility: "restricted",
+        metadata: {},
+        content: "---\nprojects: [Hidden]\n---\n# Budget",
+      },
+    });
+    const { list, act } = await boardTools(context);
+    const response = await act.handler(
+      {
+        action: "track",
+        items: [
+          {
+            sourceId: "notes",
+            entityType: "note",
+            entityId: "budget",
+            title: "Review budget",
+            text: "Check amounts",
+          },
+        ],
+      },
+      { ...alexInMatrix, userPermissionLevel: "admin" },
+    );
+    expect(response).toMatchObject({ success: false });
+    expect(JSON.stringify(response)).not.toContain("Hidden");
+    expect(await list.handler({}, alexInMatrix)).toMatchObject({
+      data: { cards: [] },
+    });
+  });
+
+  it("inherits the visible source's exact memberships when tracking a note", async () => {
+    const context = await brain([]);
+    withProjects(context);
+    await context.entityService.createEntity({
+      entity: {
+        entityType: "note",
+        id: "budget",
+        visibility: "shared",
+        metadata: {},
+        content: "---\nprojects: [Harbor, Fair]\n---\n# Budget",
+      },
+    });
+    const { list, act } = await boardTools(context);
+    const ask = await act.handler(
+      {
+        action: "track",
+        items: [
+          {
+            sourceId: "notes",
+            entityType: "note",
+            entityId: "budget",
+            title: "Check budget",
+            text: "Check amounts",
+          },
+        ],
+      },
+      alexInMatrix,
+    );
+    if (!("needsConfirmation" in ask))
+      throw new Error("Expected review of inherited projects");
+    expect(await act.handler(ask.args, alexInMatrix)).toMatchObject({
+      success: true,
+    });
+    expect(await list.handler({}, alexInMatrix)).toMatchObject({
+      data: { cards: [{ projects: ["Harbor", "Fair"] }] },
+    });
+  });
   it("reads the cards, the members, and which member the caller is", async () => {
     const context = await brain([
       { id: "c1", text: "Book the venue", status: "open" },

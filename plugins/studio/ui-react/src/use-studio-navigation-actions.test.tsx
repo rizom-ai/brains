@@ -283,6 +283,24 @@ describe("useStudioNavigationActions", () => {
     });
   });
 
+  it("opens the Board with the exact project filter and clears it on an ordinary launch", async () => {
+    const harness = await renderActions();
+    const project = "Harbor & Fair + #2";
+    await act(async () =>
+      harness.actions().openWorkspaceLaunch({ target: "board", project }),
+    );
+    expect(decodeURIComponent(harness.history.location.pathname)).toBe(
+      "/studio/workspaces/action-board:board",
+    );
+    expect(
+      new URLSearchParams(harness.history.location.search).get("project"),
+    ).toBe(project);
+    await act(async () =>
+      harness.actions().openWorkspaceLaunch({ target: "board" }),
+    );
+    expect(harness.history.location.search).toBe("");
+  });
+
   it("opens Memory on the channel and the entry a launch names", async () => {
     const harness = await renderActions();
 

@@ -1,5 +1,6 @@
 import {
   defineServicePlugin,
+  SdkError,
   transition,
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
@@ -15,6 +16,7 @@ import { boardContextOf, type BoardContext } from "./board-context";
 import {
   boardBlock,
   boardCreate,
+  createInProject,
   boardDrop,
   boardFinish,
   boardNote,
@@ -146,12 +148,23 @@ export const actionBoardPackage: ServicePackageDefinition<
         boardNote.bind(context, ({ caller, input }) =>
           handlers.note(caller, input),
         ),
-        boardTrack.bind(context, ({ caller, input }) =>
-          handlers.track(caller, input),
+        boardTrack.bind(
+          context,
+          ({ caller, input }) => handlers.track(caller, input),
+          ({ caller, input }) => handlers.prepareTrack(caller, input),
         ),
-        boardCreate.bind(context, ({ caller, input }) =>
-          handlers.create(caller, input),
+        createInProject.bind(
+          context,
+          ({ caller, input }) => handlers.create(caller, input),
+          ({ input }) => handlers.prepareProjectCard(input),
         ),
+        boardCreate.bind(context, ({ caller, input }) => {
+          if (input.project)
+            throw new SdkError("invalid_input", {
+              publicMessage: "Use create-in-project to confirm the project.",
+            });
+          return handlers.create(caller, input);
+        }),
       ];
     },
   },

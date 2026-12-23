@@ -1,5 +1,6 @@
 import {
   defineAction,
+  defineWorkspaceAction,
   defineRead,
   entityLifecycleSchema,
   workspaceActionOf,
@@ -69,6 +70,7 @@ export function statusLabel(status: ActionItemStatus): string {
 }
 
 export const cardSchema: z.ZodObject<{
+  projects: z.ZodOptional<z.ZodArray<z.ZodString>>;
   id: z.ZodString;
   title: z.ZodString;
   status: typeof actionItemStatusSchema;
@@ -87,6 +89,7 @@ export const cardSchema: z.ZodObject<{
 }> = z.object({
   id: z.string(),
   title: z.string(),
+  projects: z.array(z.string()).optional(),
   status: actionItemStatusSchema,
   assignees: z.array(z.string()),
   /** When it is due, as YYYY-MM-DD; most cards have none. */
@@ -106,6 +109,7 @@ export const cardSchema: z.ZodObject<{
 });
 
 export const openCardSchema: z.ZodObject<{
+  projects: z.ZodOptional<z.ZodArray<z.ZodString>>;
   id: z.ZodString;
   revision: z.ZodString;
   title: z.ZodString;
@@ -126,6 +130,7 @@ export const openCardSchema: z.ZodObject<{
 }> = z.object({
   id: z.string(),
   revision: z.string(),
+  projects: z.array(z.string()).optional(),
   title: z.string(),
   /** The card's own words, when they say more than its title. */
   text: z.string().optional(),
@@ -226,12 +231,20 @@ export const boardDrop: BoardStep<"drop"> = defineAction({
   output: moveResultSchema,
 });
 
+const projectValue = z
+  .string()
+  .max(160)
+  .refine((value) => value === "" || value.trim().length > 0);
 export const updateInput: z.ZodObject<{
+  project: z.ZodOptional<z.ZodString>;
+  previousProject: z.ZodOptional<z.ZodString>;
   id: z.ZodString;
   revision: z.ZodString;
   assigneeId: z.ZodOptional<z.ZodString>;
   dueDate: z.ZodOptional<z.ZodISODate>;
 }> = z.object({
+  project: projectValue.optional(),
+  previousProject: projectValue.optional(),
   id: z.string().min(1),
   revision: z
     .string()
@@ -248,7 +261,7 @@ export const boardUpdate: ActionDefinition<
 > = defineAction({
   name: "update",
   description:
-    "Only for a dueDate (YYYY-MM-DD), owner (assigneeId from members; for me use `you`), or both together. To mark a card done use system_transition with finish instead. Open the card first for id and revision. To change only the date, omit assigneeId: the existing owner stays, even if not listed in members. If asked to assign to me but `you` is absent, or a requested owner is missing, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
+    "For a dueDate (YYYY-MM-DD), owner (assigneeId from members; for me use `you`), or confirmed project membership. Use project to add an exact value, previousProject to remove one, both to replace one. Never guess from titles. To mark a card done use system_transition with finish instead. Open the card first for id and revision. To change only the date, omit assigneeId: the existing owner stays, even if not listed in members. If asked to assign to me but `you` is absent, or a requested owner is missing, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
   permission: "trusted",
   confirmation: { kind: "prepared" },
   input: updateInput,
@@ -301,10 +314,12 @@ export const boardTrack: ActionDefinition<
     "Track an Inbox item as a card that links back to it: the item's sourceId, and the entity it names as entityType and entityId.",
   permission: "trusted",
   input: trackInput,
+  confirmation: { kind: "prepared", conditional: true },
   output: moveResultSchema,
 });
 
 export const createInput: z.ZodObject<{
+  project: z.ZodOptional<z.ZodString>;
   sourceNoteId: z.ZodOptional<z.ZodString>;
   sourceNoteHash: z.ZodOptional<z.ZodString>;
   expectedVisibility: z.ZodOptional<typeof contentVisibilitySchema>;
@@ -313,6 +328,7 @@ export const createInput: z.ZodObject<{
   assigneeId: z.ZodOptional<z.ZodString>;
   dueDate: z.ZodOptional<z.ZodISODate>;
 }> = z.object({
+  project: projectValue.optional(),
   sourceNoteId: z.string().max(LINKABLE_ID_LENGTH).optional(),
   sourceNoteHash: z.string().max(256).optional(),
   expectedVisibility: contentVisibilitySchema.optional(),
@@ -334,13 +350,29 @@ export const boardCreate: ActionDefinition<
 > = defineAction({
   name: "create",
   description:
-    "Add a card to To do: a title, and text, dueDate (YYYY-MM-DD) and assigneeId when asked. The caller's own member id is action-board_list's `you`; with no `you`, the caller is not a member, so add their card unassigned and say so rather than ask.",
+    "Add a card without a project to To do. For a project use create-in-project instead. Supply a title, and text, dueDate (YYYY-MM-DD) and assigneeId when asked. The caller's own member id is action-board_list's `you`; with no `you`, the caller is not a member, so add their card unassigned and say so rather than ask.",
   permission: "trusted",
   input: createInput,
   output: moveResultSchema,
 });
 
+// The agent's ordinary single create runs immediately. A membership must be reviewed.
+export const createInProject: ActionDefinition<
+  "create-in-project",
+  typeof createInput,
+  typeof moveResultSchema
+> = defineAction({
+  name: "create-in-project",
+  permission: "trusted",
+  description:
+    "Create a Board card with an explicitly requested project (exact value, never inferred from a title). Supply title and project, optionally text, dueDate and assigneeId.",
+  input: createInput,
+  output: moveResultSchema,
+  confirmation: { kind: "prepared" },
+});
+
 export const readInput: z.ZodObject<{
+  project: z.ZodOptional<z.ZodString>;
   status: z.ZodOptional<
     z.ZodEnum<{
       open: "open";
@@ -351,6 +383,9 @@ export const readInput: z.ZodObject<{
   >;
   card: z.ZodOptional<z.ZodString>;
 }> = z.object({
+  project: projectValue
+    .optional()
+    .describe("Only cards in this exact project."),
   status: z
     .enum(["open", "doing", "blocked", "done"])
     .optional()
@@ -425,7 +460,12 @@ export const trackAction: WorkspaceActionDefinition<
   "track",
   typeof trackInput,
   typeof moveResultSchema
-> = workspaceActionOf(boardTrack, {
+> = defineWorkspaceAction({
+  name: "track",
+  permission: "trusted",
+  input: trackInput,
+  output: moveResultSchema,
+  agent: false,
   label: "Track as action item",
 });
 
@@ -441,7 +481,32 @@ export const dropAction: WorkspaceActionDefinition<
   typeof moveResultSchema
 > = workspaceActionOf(boardDrop, { label: "Drop" });
 
+const projectInput: z.ZodObject<
+  Pick<
+    typeof updateInput.shape,
+    "id" | "revision" | "previousProject" | "project"
+  >
+> = updateInput.pick({
+  id: true,
+  revision: true,
+  previousProject: true,
+  project: true,
+});
+export const projectAction: WorkspaceActionDefinition<
+  "project",
+  typeof projectInput,
+  typeof moveResultSchema
+> = defineWorkspaceAction({
+  name: "project",
+  label: "Edit project",
+  permission: "trusted",
+  agent: false,
+  input: projectInput,
+  output: moveResultSchema,
+});
+
 export type BoardAction =
+  | typeof projectAction
   | StepAction
   | typeof dropAction
   | typeof noteAction

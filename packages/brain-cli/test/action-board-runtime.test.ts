@@ -60,7 +60,7 @@ const main = z
     ),
   );
 
-/** The captured New card form predates note handoffs. Pin the three new
+/** The captured New card form predates note and project handoffs. Pin the new
  * bindings for a blank draft on this restricted Board; keep all historical
  * controls, tool responses and stored rows in the comparison. */
 function expectedAnswer(name: string, answer: unknown): unknown {
@@ -79,6 +79,7 @@ function expectedAnswer(name: string, answer: unknown): unknown {
     expectedVisibility: "restricted",
     sourceNoteId: "",
     sourceNoteHash: "",
+    project: "",
   });
   return expected;
 }

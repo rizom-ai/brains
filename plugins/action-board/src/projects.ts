@@ -1,7 +1,11 @@
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
+import { SdkError } from "@brains/sdk/services";
+import type { entityGroupingSchema } from "@brains/sdk/internal/entity-runtime";
+import { z } from "@brains/utils/zod";
 import type { BoardContext } from "./board-context";
 import {
   ACTION_ITEM_ENTITY_TYPE,
+  actionItemFrontmatter,
   actionItemSchema,
   type ActionItemEntity,
 } from "@brains/action-items";
@@ -13,21 +17,63 @@ const LABEL_LENGTH = 160;
 
 type VisibilityScope = ContentVisibility;
 
-/** The grouping key when the brain defines it over action items; otherwise there are no projects. */
+type Definition = z.output<typeof entityGroupingSchema>;
+
+const memberships = z.array(z.string().min(1).max(LABEL_LENGTH));
+export function cardProjects(
+  card: ActionItemEntity,
+  field: string,
+  editing = false,
+): string[] {
+  const values = actionItemFrontmatter(card)[field];
+  if (values === undefined) return [];
+  const parsed = memberships.safeParse(values);
+  if (parsed.success) return parsed.data;
+  // One malformed import must neither break the Board nor be overwritten.
+  if (editing)
+    throw new SdkError("invalid_input", {
+      publicMessage: "Repair this card’s project values in the editor first.",
+    });
+  return [];
+}
+
+export function projectChange(
+  grouping: Definition | undefined,
+  current: string[],
+  input: { project?: string | undefined; previousProject?: string | undefined },
+): { field: string; values: string[] } {
+  const { project, previousProject } = input;
+  if (
+    !grouping ||
+    (project && grouping.values && !grouping.values.includes(project)) ||
+    (previousProject && !current.includes(previousProject))
+  )
+    throw new SdkError("invalid_input", {
+      publicMessage: "Choose an available project.",
+    });
+  const values = current.filter((value) => value !== previousProject);
+  if (project && !values.includes(project)) values.push(project);
+  if (grouping.multiple === false && values.length > 1)
+    throw new SdkError("invalid_input", {
+      publicMessage: "Replace the existing project first.",
+    });
+  return { field: grouping.field, values };
+}
+
+/** Only expose memberships where the configured grouping admits cards. */
 export async function definedProjectGrouping(
   context: BoardContext,
-  key: string,
-): Promise<string | undefined> {
+  key: string | undefined,
+): Promise<Definition | undefined> {
+  if (!key) return undefined;
   await context.groupings.ensureGroupingsCurrent();
   return context.groupings
     .getGroupings()
-    .some(
+    .find(
       (grouping) =>
         grouping.key === key &&
         grouping.types.includes(ACTION_ITEM_ENTITY_TYPE),
-    )
-    ? key
-    : undefined;
+    );
 }
 
 /** Each project the caller can see, with how many action items it holds. */
@@ -35,6 +81,7 @@ export async function projectOptions(
   context: BoardContext,
   grouping: string,
   visibilityScope: VisibilityScope,
+  requested?: string,
 ): Promise<{ value: string; label: string; count: number }[]> {
   const catalog = await context.groupings.queryGroupingCatalog({
     grouping,
@@ -42,6 +89,24 @@ export async function projectOptions(
     visibilityScope,
     limit: PAGE_LIMIT,
   });
+  // A direct launch may be an empty project or beyond the first 100 options.
+  if (
+    requested?.trim() &&
+    requested.length <= LABEL_LENGTH &&
+    !catalog.values.some(({ value }) => value === requested)
+  ) {
+    const page = await context.groupings.queryGroupingMembers({
+      grouping,
+      entityTypes: [ACTION_ITEM_ENTITY_TYPE],
+      visibilityScope,
+      value: requested,
+      limit: 1,
+    });
+    catalog.values = [
+      { value: requested, count: page.total },
+      ...catalog.values.slice(0, PAGE_LIMIT - 1),
+    ];
+  }
   return catalog.values
     .filter(
       ({ value }) =>

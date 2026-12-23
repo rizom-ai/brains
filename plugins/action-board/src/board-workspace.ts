@@ -1,4 +1,5 @@
 import { SdkError, type OperatorCaller } from "@brains/sdk/services";
+import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { truncateText } from "@brains/utils/string-utils";
 import {
   isVisibleWithinScope,
@@ -22,6 +23,8 @@ import {
   type ActionItemStatus,
 } from "@brains/action-items";
 import {
+  cardProjects,
+  projectChange,
   definedProjectGrouping,
   projectMembers,
   projectOptions,
@@ -32,6 +35,7 @@ import {
   createAction,
   dropAction,
   noteAction,
+  projectAction,
   statusLabel,
   trackAction,
   type BoardMember,
@@ -136,6 +140,13 @@ export interface BoardHandlers {
     caller: OperatorCaller | null,
     input: z.output<typeof noteInput>,
   ): Promise<MoveOutcome>;
+  prepareTrack(
+    caller: OperatorCaller | null,
+    input: z.output<typeof trackInput>,
+  ): Promise<{ summary: string; revision: string }>;
+  prepareProjectCard(
+    input: z.output<typeof createInput>,
+  ): Promise<{ summary: string; revision: string }>;
   track(
     caller: OperatorCaller | null,
     input: z.output<typeof trackInput>,
@@ -156,6 +167,58 @@ export function createBoardHandlers(
   deps: BoardWorkspaceDeps,
 ): BoardHandlers {
   const now = (): Date => deps.now?.() ?? new Date();
+  const definition = (): ReturnType<typeof definedProjectGrouping> =>
+    definedProjectGrouping(context, deps.projectGrouping);
+  const inherited = async (
+    caller: OperatorCaller | null,
+    input: z.output<typeof trackInput>,
+  ): Promise<ReturnType<typeof projectChange> | undefined> => {
+    if (!caller) throw new SdkError("unauthenticated");
+    const grouping = await definition();
+    if (!grouping?.types.includes(input.entityType)) return undefined;
+    const source = await context.entityService.getEntity({
+      entityType: input.entityType,
+      id: input.entityId,
+      visibilityScope: permissionToVisibilityScope(caller.permission),
+    });
+    if (!source || !isVisibleWithinScope(source.visibility, deps.visibility))
+      throw new SdkError("invalid_input", {
+        publicMessage: "This source is unavailable for the card audience.",
+      });
+    const values = parseMarkdown(source.content).frontmatter[grouping.field];
+    if (values === undefined) return undefined;
+    if (
+      !Array.isArray(values) ||
+      !values.every(
+        (value: unknown) =>
+          typeof value === "string" &&
+          value.trim().length > 0 &&
+          (!grouping.values || grouping.values.includes(value)),
+      ) ||
+      (grouping.multiple === false && values.length > 1)
+    )
+      throw new SdkError("invalid_input", {
+        publicMessage: "Review the source projects before tracking this card.",
+      });
+    return { field: grouping.field, values };
+  };
+  const membershipFor = async (
+    card: ActionItemEntity,
+    input: z.output<typeof updateInput>,
+  ): Promise<ReturnType<typeof projectChange> | undefined> => {
+    if (!input.project && !input.previousProject) return undefined;
+    const grouping = await definition();
+    const current = grouping ? cardProjects(card, grouping.field, true) : [];
+    const change = projectChange(grouping, current, input);
+    if (
+      current.length === change.values.length &&
+      current.every((value) => change.values.includes(value))
+    )
+      throw new SdkError("invalid_input", {
+        publicMessage: "No project change requested.",
+      });
+    return change;
+  };
   const members = async (): Promise<BoardMember[]> => [
     ...((await deps.members?.()) ?? []),
   ];
@@ -255,7 +318,8 @@ export function createBoardHandlers(
         assignee && (owners.length !== 1 || owners[0]?.id !== assignee.id);
       const dateChanges =
         input.dueDate && input.dueDate !== card.metadata.dueDate;
-      if (!ownerChanges && !dateChanges)
+      const membership = await membershipFor(card, input);
+      if (!ownerChanges && !dateChanges && !membership)
         throw new SdkError("invalid_input", {
           publicMessage: "No change to the owner or deadline was requested.",
         });
@@ -267,8 +331,9 @@ export function createBoardHandlers(
         ? `${due} → ${input.dueDate}`
         : `${due} (unchanged)`;
       return {
-        summary: `${truncateText(actionItemTitle(card), 60)} — owner: ${owner}; due: ${date}`,
+        summary: `${truncateText(actionItemTitle(card), 60)} — owner: ${owner}; due: ${date}${membership ? `; project: ${input.previousProject ?? "none"} → ${input.project ?? "remove"}` : ""}`,
         revision: JSON.stringify([
+          membership,
           card.contentHash,
           card.visibility,
           assignee?.name,
@@ -280,6 +345,22 @@ export function createBoardHandlers(
       const assignee = await assigneeFor(input.assigneeId);
       if (assignee === false)
         throw new SdkError("invalid_input", { publicMessage: NOT_A_MEMBER });
+      let membership;
+      if (input.project || input.previousProject) {
+        const card = await context.entityService.getEntity(
+          {
+            entityType: ACTION_ITEM_ENTITY_TYPE,
+            id: input.id,
+            visibilityScope: permissionToVisibilityScope(caller.permission),
+          },
+          actionItemSchema,
+        );
+        if (card?.contentHash !== input.revision)
+          throw new SdkError("conflict", {
+            publicMessage: "The card changed. Open it again before editing.",
+          });
+        membership = await membershipFor(card, input);
+      }
       const result = await updateActionItemPlan(
         {
           entityService: context.entityService,
@@ -288,6 +369,7 @@ export function createBoardHandlers(
         {
           id: input.id,
           revision: input.revision,
+          membership,
           dueDate: input.dueDate,
           assignee,
         },
@@ -298,6 +380,29 @@ export function createBoardHandlers(
             "The card changed or is no longer available. Nothing was updated.",
         });
       return {};
+    },
+    async prepareProjectCard(
+      input,
+    ): Promise<{ summary: string; revision: string }> {
+      if (!input.project)
+        throw new SdkError("invalid_input", {
+          publicMessage: "Choose a project.",
+        });
+      const membership = projectChange(await definition(), [], input);
+      return {
+        summary: `Add ${truncateText(input.title, 80)} to ${input.project} (${deps.visibility})`,
+        revision: JSON.stringify([membership, deps.visibility]),
+      };
+    },
+    async prepareTrack(
+      caller,
+      input,
+    ): Promise<{ summary: string; revision: string }> {
+      const membership = await inherited(caller, input);
+      return {
+        summary: `Track ${truncateText(input.title, 80)} (${deps.visibility})${membership?.values.length ? `; projects: ${membership.values.join(", ")}` : ""}`,
+        revision: JSON.stringify([membership, deps.visibility]),
+      };
     },
     async track(caller, input): Promise<MoveOutcome> {
       if (!caller) throw new Error("Tracking requires a signed-in member");
@@ -319,6 +424,7 @@ export function createBoardHandlers(
           now,
         },
         {
+          membership: await inherited(caller, input),
           sourceRef: {
             sourceId: input.sourceId,
             entityType: input.entityType,
@@ -378,6 +484,9 @@ export function createBoardHandlers(
         },
         {
           title: input.title,
+          membership: input.project
+            ? projectChange(await definition(), [], input)
+            : undefined,
           text: input.text ?? "",
           assignee,
           dueDate: input.dueDate,
@@ -424,22 +533,25 @@ export function createBoardHandlers(
       if (!caller) throw new Error("The board requires a signed-in member");
       const visibilityScope = permissionToVisibilityScope(caller.permission);
       const at = now();
+      const grouping = await definition();
+      const filtered = input.project
+        ? byStatus(
+            grouping
+              ? await projectMembers(context, {
+                  grouping: grouping.key,
+                  value: input.project,
+                  visibilityScope,
+                })
+              : [],
+          )
+        : undefined;
       const listed = await Promise.all(
-        COLUMNS.filter(
-          ({ status }) => input.status === undefined || status === input.status,
-        ).map(async ({ status }) => {
-          const entities = await context.entityService.listEntities(
-            {
-              entityType: ACTION_ITEM_ENTITY_TYPE,
-              options: {
-                filter: { metadata: { status }, visibilityScope },
-                sortFields: [{ field: "updated", direction: "desc" }],
-                limit: COLUMN_LIMIT,
-              },
-            },
-            actionItemSchema,
-          );
-          return status === "done" ? entities.slice(0, DONE_LIMIT) : entities;
+        COLUMNS.map(async ({ status }, index) => {
+          if (input.status && status !== input.status) return [];
+          const cards =
+            filtered?.[index] ??
+            (await boardColumn(context, status, visibilityScope, undefined));
+          return cards.slice(0, status === "done" ? DONE_LIMIT : COLUMN_LIMIT);
         }),
       );
       const opened = input.card
@@ -454,12 +566,14 @@ export function createBoardHandlers(
         : null;
       const everyone = await members();
       return {
-        cards: listed.flat().map((entity) => toCard(entity, at)),
+        cards: listed
+          .flat()
+          .map((entity) => toCard(entity, at, grouping?.field)),
         members: everyone,
         ...(everyone.some((member) => member.id === caller.actor.id)
           ? { you: caller.actor.id }
           : {}),
-        ...(opened ? { open: toOpenCard(opened) } : {}),
+        ...(opened ? { open: toOpenCard(opened, grouping?.field) } : {}),
       };
     },
   };
@@ -489,15 +603,26 @@ export async function registerBoardWorkspace(
             );
             const at = now();
             const asked = query.get(boardQuerySchema);
-            const grouping = deps.projectGrouping
-              ? await definedProjectGrouping(context, deps.projectGrouping)
-              : undefined;
+            const definition = await definedProjectGrouping(
+              context,
+              deps.projectGrouping,
+            );
+            const grouping = definition?.key;
+            const project =
+              definition &&
+              asked.project?.trim() &&
+              asked.project.length <= 160 &&
+              (!definition.values || definition.values.includes(asked.project))
+                ? asked.project
+                : undefined;
             const options = grouping
-              ? await projectOptions(context, grouping, visibilityScope)
+              ? await projectOptions(
+                  context,
+                  grouping,
+                  visibilityScope,
+                  project,
+                )
               : [];
-            const project = options.find(
-              (option) => option.value === asked.project,
-            )?.value;
             const everyone = await members();
             const you = everyone.find(
               (member) => member.id === caller.actor.id,
@@ -562,13 +687,17 @@ export async function registerBoardWorkspace(
               ...(you ? { you } : {}),
               cards: shown
                 .flatMap((cards) => cards.slice(0, COLUMN_LIMIT))
-                .map((entity) => toCard(entity, at)),
-              ...(opened ? { open: toOpenCard(opened) } : {}),
+                .map((entity) => toCard(entity, at, definition?.field)),
+              ...(opened
+                ? { open: toOpenCard(opened, definition?.field) }
+                : {}),
               ...(track ? { track } : {}),
               ...(grouping
                 ? {
                     projects: {
                       options,
+                      values: definition.values,
+                      multiple: definition.multiple,
                       ...(project
                         ? {
                             selected: {
@@ -605,6 +734,10 @@ export async function registerBoardWorkspace(
             createAction.bind(bindingContext, ({ caller, input }) =>
               handlers.create(caller, input),
             ),
+            projectAction.bind(bindingContext, async ({ caller, input }) => {
+              await handlers.prepareUpdate(caller, input);
+              return handlers.update(caller, input);
+            }),
             noteAction.bind(bindingContext, ({ caller, input }) =>
               handlers.note(caller, input),
             ),

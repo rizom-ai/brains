@@ -68,6 +68,8 @@ To leave a reminder without moving a card, ask “Add a note to the room booking
 
 Come back to the same chat and ask “Run our Board review again. What changed, and what’s still at risk?” The review checks the cards it opened last time against the live Board. A reminder to call the venue is not evidence that someone called. A new deadline changes the plan, not the result.
 
+To keep work together, choose **Project** on the Board. **New card** on a filtered Board already names that project. On the full Board, enter the exact project value or choose from the allowed list. Open a card to add a project or change one membership without losing the others. To remove a membership, choose **Change** for that project, leave the replacement blank and save. This never deletes the card. In Chat, check the project before confirming a new project card or membership change.
+
 If the task is already on the Board, ask to change that card: “Assign the room booking to me and make it due Thursday.” Check the owner and date before approving. The card stays in its column and keeps its notes. If someone edits it while you’re deciding, open it again to review the latest version.
 
 For a decision you already saved as a Shared note, open **More document actions → Create card from note**. Review the audience and wording, choose an assignee and date, then select **Add to To do**. Your teammate can choose **Assigned to me** on the Board and follow **Open source note** to see why the work matters.
