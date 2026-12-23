@@ -517,6 +517,14 @@ describe("a room in Studio", () => {
     expect(changes).toEqual([`leave {"roomId":"!team:brain"}`, "left"]);
   });
 
+  it("tells someone from outside apart, whatever name they took", async () => {
+    const guest = { id: "@x:elsewhere", name: "Cy" };
+    await show({ ...ROOM, kind: "room", people: [...ROOM.people, guest] });
+    await press(".studio-room-who");
+    expect(shown()).toContain("CyNot on this team, @x:elsewhere");
+    expect(shown().match(/Not on this team/g)).toHaveLength(1);
+  });
+
   it("of the whole team is nobody's to change", async () => {
     await show();
     await press(".studio-room-who");

@@ -24,6 +24,13 @@ export function RoomPeople(props: {
   const missing = team.filter(
     ({ id }) => !room.people.some((person) => person.id === id),
   );
+  // People from outside choose their own name, which may be a colleague's.
+  const noteOf = ({ id, is }: RoomPerson): string | undefined => {
+    if (is) return is === "you" ? "You" : "The brain";
+    return team.some((person) => person.id === id)
+      ? undefined
+      : `Not on this team, ${id}`;
+  };
   const attempt = async (work: () => Promise<void>): Promise<void> => {
     setState("working");
     try {
@@ -62,9 +69,9 @@ export function RoomPeople(props: {
           <Face person={person} />
           <span className={chatClass("", roomStyles.rowCopy)}>
             {person.name}
-            {person.is && (
+            {noteOf(person) && (
               <small className={chatClass("", chatLayout.sessionNote)}>
-                {person.is === "you" ? "You" : "The brain"}
+                {noteOf(person)}
               </small>
             )}
           </span>
