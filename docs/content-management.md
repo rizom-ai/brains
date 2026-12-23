@@ -137,10 +137,10 @@ The initial call proposes changes without writing them. Approve through the conf
 
 ### Create from your own text
 
-When you paste your own text and ask for a post, project, deck, or doc, the text is kept as written and the brain adds only what the type needs around it. If something is missing, the brain asks before the single approval, and the text you pasted is held while you answer:
+When you paste your own text and ask for a post, case study, deck, or doc, the text is kept as written and the brain adds only what the type needs around it. If something is missing, the brain asks before the single approval, and the text you pasted is held while you answer:
 
 - a post asks for a title when the text has none, and its generation adds the excerpt, author, and status;
-- a project asks which year it began when the text does not say, and for a one-sentence summary;
+- a case study asks which year the work began when the text does not say, and for a one-sentence summary;
 - a doc asks which section it goes in, unless the docs have only one section;
 - a deck asks where the slides break when the text has no `---` separators and cannot be split at its headings.
 
@@ -177,7 +177,7 @@ brain start
 # open http://localhost:8080/studio
 ```
 
-The Studio is most useful for frontmatter-driven content such as posts, decks, projects, site-info, site-content, and newsletters. Exact Studio collections depend on selected bundles, additions/removals, and active entity plugins. See [Studio](./studio.md) for a tour.
+The Studio is most useful for frontmatter-driven content such as posts, decks, case studies, site-info, site-content, and newsletters. Exact Studio collections depend on selected bundles, additions/removals, and active entity plugins. See [Studio](./studio.md) for a tour.
 
 ### Direct markdown edits
 
@@ -259,7 +259,7 @@ A post marked **published** is published in the Brain. Check the destination, th
 | ------------- | ------------------------------------------------------ |
 | `post`        | `generating`, `draft`, `queued`, `published`, `failed` |
 | `deck`        | `generating`, `draft`, `queued`, `published`, `failed` |
-| `project`     | `generating`, `draft`, `published`, `failed`           |
+| `case-study`  | `generating`, `draft`, `published`, `failed`           |
 | `link`        | `pending`, `draft`, `published`                        |
 | `social-post` | `generating`, `draft`, `queued`, `published`, `failed` |
 | `newsletter`  | `generating`, `draft`, `queued`, `published`, `failed` |
@@ -287,7 +287,7 @@ Common fields that accept image references:
 
 - `post.coverImageId`
 - `deck.coverImageId`
-- `project.coverImageId`
+- `case-study.coverImageId`
 - `series.coverImageId`
 - `social-post.coverImageId`
 

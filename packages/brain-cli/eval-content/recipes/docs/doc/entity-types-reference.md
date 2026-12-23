@@ -64,7 +64,7 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 | `traffic-snapshot`                              | `analytics` (`@brains/analytics`)                | `site`        | A week of site traffic, restricted.                                                |
 | `post`                                          | `blog` (`@brains/blog`)                          | `publishing`  | Blog posts.                                                                        |
 | `series`                                        | `series` (`@brains/series`)                      | `publishing`  | Series pages derived from their members.                                           |
-| `project`                                       | `portfolio` (`@brains/portfolio`)                | `publishing`  | Portfolio and case-study projects.                                                 |
+| `case-study`                                    | `portfolio` (`@brains/portfolio`)                | `publishing`  | Portfolio and case-study projects.                                                 |
 | `deck`                                          | `decks` (`@brains/decks`)                        | `publishing`  | Presentation decks.                                                                |
 | `pamphlet`                                      | `pamphlet` (`@brains/pamphlet`)                  | `publishing`  | Arguments printed on A4 pages in the brain's theme, fitted to them.                |
 | `social-post`                                   | `social-media` (`@brains/social-media`)          | `publishing`  | Social publishing drafts and history.                                              |
@@ -659,9 +659,9 @@ Key frontmatter:
 
 When creating a deck from text without `---` separators, `slides: headings` or `slides: paragraphs` says where the slides break. The deck stores its slides, not this field.
 
-### `project`
+### `case-study`
 
-Project entities power portfolio or case-study pages.
+Case studies describe portfolio work. Their files live under `case-study/`. A site can call them Projects and set `pluralName: projects` to keep `/projects/<slug>`. This publishing type is independent of the `projects` grouping used for ongoing work.
 
 Key frontmatter:
 
@@ -965,7 +965,7 @@ The body holds the turns in the order they were taken, then the chair's closing.
 
 ### `reference`
 
-`reference` records belong to `@brains/reference`, in the `federation` bundle. Each points to an entity another brain publishes that has a page on its author's site: a post, deck, project, series, link, note, topic, social post, newsletter, doc, guide or book. It holds what a reader is shown and where the entity lives, never its content. It has no body of its own and is stored as a YAML file.
+`reference` records belong to `@brains/reference`, in the `federation` bundle. Each points to an entity another brain publishes that has a page on its author's site: a post, deck, case study, series, link, note, topic, social post, newsletter, doc, guide or book. It holds what a reader is shown and where the entity lives, never its content. It has no body of its own and is stored as a YAML file.
 
 A reference is created from the entity's address on its author's brain, with `system_create` and `source: { kind: "url", url }`. The capture finds the author's AT Protocol repo, reads the record whose `canonicalUrl` is that address, and writes a draft. Publishing the draft features it. A daily check keeps the fields and byline current and marks the entry `withdrawn` when the author's record is gone.
 
