@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1180
+
+### Patch Changes
+
+- [#1879](https://github.com/rizom-ai/brains/pull/1879) [`346533a`](https://github.com/rizom-ai/brains/commit/346533a069fb93d873a40f62587bf9450fe99f54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Create and edit Board cards by project. A filtered Board carries the project into new cards. Track a record with its existing projects, and review project changes requested in Chat before they run.
+
 ## 0.2.0-alpha.1179
 
 ### Patch Changes
