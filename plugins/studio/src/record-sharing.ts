@@ -179,19 +179,11 @@ export function params(request: Request): Record<string, string> | null {
 
 /** The same projection for search and private chat. No file references,
  * descriptions, linked content or metadata from the generating entry. */
-export async function sharedText(
+export function sharedText(
   context: StudioContext,
-  { entity, view }: Pick<ReceivedRecord, "entity" | "view">,
+  record: Pick<ReceivedRecord, "entity" | "view">,
 ): Promise<string> {
-  const facts = (view.facts ?? []).map(
-    ({ label, value }) => `${label}: ${value}`,
-  );
-  const text = view.file
-    ? await context.entityService
-        .fileTextOf(entity)
-        .then((reading) => (reading?.status === "read" ? reading.text : ""))
-    : (view.body ?? "");
-  return [...facts, text].filter(Boolean).join("\n\n");
+  return context.entitySharing().text(record);
 }
 
 function sharedTitle(

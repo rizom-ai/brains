@@ -36,11 +36,12 @@ export interface GroupRoomsInput extends Pick<
 /**
  * Keep a room for every group that has one, with the group's active Trusted
  * and Admin members in it. A group that lets its room go, or is deleted,
- * leaves it to the people in it. Returns the rooms that are a group's now.
+ * leaves it to the people in it. Returns the rooms that are a group's now,
+ * each with its group.
  */
 export async function keepGroupRooms(
   input: GroupRoomsInput,
-): Promise<ReadonlySet<string>> {
+): Promise<ReadonlyMap<string, string>> {
   const { groups, people, kept, failed, mayMake, ...bot } = input;
   const before = new Map(
     (await kept.list()).map(({ key, value }) => [key, value.roomId]),
@@ -82,5 +83,25 @@ export async function keepGroupRooms(
       .filter(([groupId]) => !withRoom.some(({ id }) => id === groupId))
       .map(([groupId, roomId]) => release(groupId, roomId).catch(failed)),
   ]);
-  return new Set(rooms.flatMap((roomId) => roomId ?? []));
+  return new Map(
+    rooms.flatMap((roomId, index): [string, string][] => {
+      const group = withRoom[index];
+      return roomId && group ? [[roomId, group.id]] : [];
+    }),
+  );
+}
+
+/** Whether these are all accounts of the group's active members. */
+export function allInGroup(
+  group: PeopleGroup,
+  people: GroupMember[],
+  present: string[],
+): boolean {
+  const members = new Set(group.memberPersonIds);
+  const accounts = new Set(
+    people
+      .filter(({ active, personId }) => active && members.has(personId))
+      .flatMap((person) => person.accounts),
+  );
+  return present.length > 0 && present.every((id) => accounts.has(id));
 }

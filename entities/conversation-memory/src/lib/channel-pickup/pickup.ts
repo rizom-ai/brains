@@ -21,7 +21,7 @@ import {
 import type { MemoryEntityService } from "../memory-context";
 import { z } from "@brains/utils/zod";
 import type { ChannelClaimExtractor } from "./claim-extractor";
-import { chatMessageIdOf, sourcePositionOf } from "./messages";
+import { chatMessageIdOf, saidToGroup, sourcePositionOf } from "./messages";
 import { pickUpClaims } from "./claims";
 import type {
   BrainMember,
@@ -400,11 +400,13 @@ export async function pickUpChannel(
   const messages = await deps.conversations.getMessages(conversationId, {
     range: { start: firstRead, end: count },
   });
-  const positioned: PositionedMessage[] = messages.map((message, index) => ({
-    position: firstRead + index,
-    message,
-    withBrain: isWithBrain(message),
-  }));
+  const positioned: PositionedMessage[] = messages
+    .map((message, index) => ({
+      position: firstRead + index,
+      message,
+      withBrain: isWithBrain(message),
+    }))
+    .filter(({ message }) => !saidToGroup(message));
   const context = positioned.filter(({ position }) => position < from);
   const fresh = positioned.filter(({ position }) => position >= from);
   const own = await ownCards(deps, conversationId, from);

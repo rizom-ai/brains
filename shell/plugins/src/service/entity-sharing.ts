@@ -6,16 +6,19 @@ import {
 } from "@brains/entity-service";
 import { digestJson } from "@brains/utils/hash";
 import { KeyedSerialQueue } from "@brains/utils/serial-queue";
-import { entityDisplayTitle } from "../entity/display-title";
 import type { ServicePluginContext } from "./context";
+import type { ReaderView } from "./entity-reader";
 import {
-  isReadable,
-  readerViewOf,
-  type ReaderView,
-  type ReaderViewInput,
-} from "./entity-reader";
+  readableType,
+  readGrantedRecords,
+  receivedText,
+  recordView,
+  type GrantedRecordsDeps,
+  type ReceivedRecord,
+} from "./granted-records";
 
 export type { ReaderView } from "./entity-reader";
+export type { ReceivedRecord } from "./granted-records";
 
 type Action =
   | { action: "prepare" }
@@ -75,12 +78,6 @@ function readerNames(people: AuthPrincipal[]): Map<string, string> {
 /** Server-only bridge. The host resolves a new browser principal per request.
  * Never put a key, a supplied person ID or an unrestricted entity read on the
  * recipient path. The grant ID is only a selector within that person's set. */
-export interface ReceivedRecord {
-  grantId: string;
-  entity: BaseEntity;
-  view: ReaderView;
-}
-
 export interface ServiceEntitySharing {
   /** Rank only text already projected for this reader. No global index access. */
   textSimilarity: ServicePluginContext["entityService"]["textSimilarity"];
@@ -91,6 +88,8 @@ export interface ServiceEntitySharing {
   view(record: BaseEntity): ReaderView | undefined;
   /** Whether a type's records may ever reach a reader: its policy, not a list. */
   readable(entityType: string): boolean;
+  /** A shared record as one text: its facts, then its body or file's text. */
+  text(record: Pick<ReceivedRecord, "entity" | "view">): Promise<string>;
   /**
    * Run an interactive write (an editor save, a Board action, a grant) after
    * every earlier one on the same record: its read, audience check and save.
@@ -139,55 +138,25 @@ export function entitySharingOf(
       throw new Error("Active account required");
     return auth;
   }
-  function policy(
-    entityType: string,
-  ): Pick<ReaderViewInput, "adapter" | "config"> | undefined {
-    if (!entityService.getEntityTypes().includes(entityType)) return undefined;
-    const adapter = context.entities.getAdapter(entityType);
-    if (!adapter) return undefined;
-    return { adapter, config: entityService.getEntityTypeConfig(entityType) };
-  }
-  /** The type's current reader policy, never a list of type names. */
-  function view(record: BaseEntity): ReaderView | undefined {
-    const rules = policy(record.entityType);
-    if (!rules) return undefined;
-    return readerViewOf({
-      ...rules,
-      entity: record,
-      title: entityDisplayTitle(context.entities, record),
-    });
-  }
+  const granted: GrantedRecordsDeps = {
+    entityService,
+    adapters: context.entities,
+  };
+  const view = (record: BaseEntity): ReaderView | undefined =>
+    recordView(granted, record);
   return {
     textSimilarity: (...args) => entityService.textSimilarity(...args),
     view,
     write: sharingWrite,
-    readable(entityType): boolean {
-      const rules = policy(entityType);
-      return rules !== undefined && isReadable(rules);
-    },
+    readable: (entityType) => readableType(granted, entityType),
+    text: (record) => receivedText(entityService, record),
     async received(principal, grantId): Promise<ReceivedRecord[]> {
       const store = authority(principal).entityReadGrants;
-      const grants = await store.forPerson(principal.personId);
-      const result: ReceivedRecord[] = [];
-      for (const grant of grants) {
-        if (grantId !== undefined && grantId !== grant.grantId) continue;
-        if (!entityService.getEntityTypes().includes(grant.entityType))
-          continue;
-        const entity = await entityService.readGrantedEntity(grant);
-        // A type excluded since the grant was made stops reading at once.
-        const projected = entity && view(entity);
-        if (entity && projected)
-          result.push({ grantId: grant.grantId, entity, view: projected });
-      }
-      if (!result.length) return result;
-      // An ordinary edit preserves the sharing key. If revocation preceded
-      // that edit, the first lookup alone could disclose the newer version.
-      const live = new Set(
-        (await store.forPerson(principal.personId)).map(
-          ({ grantId }) => grantId,
-        ),
+      return readGrantedRecords(
+        granted,
+        () => store.forPerson(principal.personId),
+        grantId,
       );
-      return result.filter(({ grantId }) => live.has(grantId));
     },
     async manage(principal, record, action): Promise<Panel | null> {
       const auth = authority(principal);

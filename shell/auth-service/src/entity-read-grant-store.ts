@@ -142,6 +142,19 @@ export class EntityReadGrantStore {
     return [...byRecord.values()];
   }
 
+  async forGroup(groupId: string): Promise<(Target & { grantId: string })[]> {
+    return this.db
+      .select({
+        grantId: entityGroupReadGrants.id,
+        entityType: entityGroupReadGrants.entityType,
+        entityId: entityGroupReadGrants.entityId,
+        sharingKey: entityGroupReadGrants.sharingKey,
+      })
+      .from(entityGroupReadGrants)
+      .where(eq(entityGroupReadGrants.groupId, groupId))
+      .orderBy(entityGroupReadGrants.id);
+  }
+
   async audience(
     input: Target,
     visibility: "shared" | "restricted",

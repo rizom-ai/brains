@@ -166,6 +166,7 @@ export const conversationMessageMetadataSchema: z.ZodObject<
     actor: z.ZodOptional<typeof conversationMessageActorSchema>;
     source: z.ZodOptional<typeof conversationMessageSourceSchema>;
     spaceId: z.ZodOptional<z.ZodString>;
+    groupId: z.ZodOptional<z.ZodString>;
   },
   z.core.$loose
 > = z.looseObject({
@@ -173,6 +174,8 @@ export const conversationMessageMetadataSchema: z.ZodObject<
   source: conversationMessageSourceSchema.optional(),
   /** The configured space a passively stored message belongs to, e.g. "discord:<channel id>". */
   spaceId: z.string().min(1).optional(),
+  /** The people group this was said to, and may be the only one to read it. */
+  groupId: z.string().min(1).optional(),
 });
 
 export type ConversationMessageMetadata = z.output<

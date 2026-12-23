@@ -15,9 +15,12 @@ import type { ChatContext } from "./chat-context";
 export const sharedPlaceSchema: z.ZodObject<{
   actorPermissionLevel: typeof UserPermissionLevelSchema;
   directMessages: z.ZodBoolean;
+  groupId: z.ZodOptional<z.ZodString>;
 }> = z.object({
   actorPermissionLevel: UserPermissionLevelSchema,
   directMessages: z.boolean(),
+  /** The turn may also read what is shared with this group. */
+  groupId: z.string().optional(),
 });
 
 export type SharedPlace = z.output<typeof sharedPlaceSchema>;
@@ -49,6 +52,7 @@ export function turnLevels(
     sharedPlace: {
       actorPermissionLevel,
       directMessages: audience.directMessages,
+      ...(audience.groupId && { groupId: audience.groupId }),
     },
   };
 }

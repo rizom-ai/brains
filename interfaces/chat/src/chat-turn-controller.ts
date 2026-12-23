@@ -717,6 +717,7 @@ export class ChatTurnController {
           userId: message.author.userId,
           permissionLevel: identity.permissionLevel,
         }),
+        place.kind === "shared" ? place.audience.groupId : undefined,
       ),
     });
   }

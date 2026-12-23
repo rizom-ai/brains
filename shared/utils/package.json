@@ -1,7 +1,7 @@
 {
   "name": "@brains/utils",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1171",
+  "version": "0.2.0-alpha.1172",
   "dependencies": {
     "@effect/platform-bun": "4.0.1",
     "effect": "4.0.1",
@@ -10,6 +10,7 @@
     "nanoid": "^5.0.4",
     "p-limit": "^7.3.0",
     "remark": "^15.0.1",
+    "remark-gfm": "^4.0.1",
     "zod": "^4.2.0"
   },
   "devDependencies": {
