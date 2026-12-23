@@ -313,6 +313,34 @@ describe("sharing a chat", () => {
     expect((await listedFor("Bob"))[0]?.title).toBe("Opening night");
   });
 
+  it("omits an unavailable shared history without losing other search results", async () => {
+    await share("Ada", { kind: "team" });
+    const other = chat("other", "prsn_Ada");
+    other.metadata = JSON.stringify({ sharedWith: { kind: "team" } });
+    chats.push(other);
+    const service = harness.getMockShell().getConversationService();
+    service.getMessages = async (id): Promise<Message[]> => {
+      if (id === "other") throw new Error("History unavailable");
+      return messages;
+    };
+    const response = await as("Bob", "GET", "/sessions?q=choir");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Chat-Omitted")).toBe("1");
+    const { sessions } = chatSessionsResponseSchema.parse(
+      await response.json(),
+    );
+    expect(sessions.map(({ id }) => id)).toEqual(["festival"]);
+    chats = [other];
+    expect((await as("Bob", "GET", "/sessions?q=choir")).status).toBe(503);
+  });
+
+  it("reports a sharing write that did not persist", async () => {
+    const service = harness.getMockShell().getConversationService();
+    service.updateConversationMetadata = async (): Promise<boolean> => false;
+    expect((await share("Ada", { kind: "team" })).status).toBe(409);
+    expect((await readersFor("Ada")).sharing).toBeNull();
+  });
+
   it("is continued by the others, showing what the team may see to each", async () => {
     await (await ask("Ada")).text();
     expect(turns[0]?.[2]).not.toHaveProperty("audience");

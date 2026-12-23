@@ -207,11 +207,13 @@ export async function handleShareRequest(
     !canShareWith(sharing, await readDirectory(deps, access), access)
   )
     return new Response("Cannot share with them", { status: 400 });
-  await deps.conversations.updateMetadata({
+  const saved = await deps.conversations.updateMetadata({
     conversationId: conversation.id,
     metadata: { [CHAT_SHARING_METADATA_KEY]: sharing },
   });
   const updated = await deps.conversations.get(conversation.id);
   if (!updated) return new Response("Conversation not found", { status: 404 });
+  if (!saved || !ownsConversation(updated, access))
+    return new Response("Chat changed. Reload and try again.", { status: 409 });
   return readersResponse(await readersOf(updated, access, deps));
 }

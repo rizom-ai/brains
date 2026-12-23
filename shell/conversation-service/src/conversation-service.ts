@@ -580,7 +580,15 @@ export class ConversationService implements IConversationService {
     ) {
       throw new Error("Guest ownership cannot be changed");
     }
+    return this.mergeMetadata(existing, request, 3);
+  }
 
+  /** Merge onto the latest row so unrelated changes cannot undo each other. */
+  private async mergeMetadata(
+    existing: Conversation,
+    request: UpdateConversationMetadataRequest,
+    attempts: number,
+  ): Promise<boolean> {
     const now = new Date().toISOString();
     const metadata = {
       ...coerceConversationMetadata(existing.metadata),
@@ -591,7 +599,14 @@ export class ConversationService implements IConversationService {
       this.db
         .update(conversations)
         .set({ metadata: JSON.stringify(metadata), updated: now })
-        .where(this.accessCondition(existing))
+        .where(
+          and(
+            this.accessCondition(existing),
+            eq(conversations.created, existing.created),
+            sql`${conversations.personId} IS ${existing.personId}`,
+            sql`${conversations.metadata} IS ${existing.metadata}`,
+          ),
+        )
         .returning({ id: conversations.id }),
     );
     // Guest metadata can contain private text. Convert failures to a safe error,
@@ -601,7 +616,19 @@ export class ConversationService implements IConversationService {
         ? await write.catch(() => null)
         : await write;
     if (!changed) throw new Error("Guest conversation write unavailable");
-    if (changed.length !== 1) return false;
+    if (changed.length !== 1) {
+      // Never retry a guest write or follow a deleted/replaced conversation.
+      if (existing.interfaceType === guestInterfaceType || attempts <= 1)
+        return false;
+      const latest = await this.getConversation(existing.id);
+      if (
+        latest?.interfaceType !== existing.interfaceType ||
+        latest.created !== existing.created ||
+        latest.personId !== existing.personId
+      )
+        return false;
+      return this.mergeMetadata(latest, request, attempts - 1);
+    }
 
     if (existing.interfaceType !== guestInterfaceType)
       this.logger.debug("Updated conversation metadata", {

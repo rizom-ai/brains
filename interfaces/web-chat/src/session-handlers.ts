@@ -122,14 +122,23 @@ async function searchPage(
   matches: (conversation: WebChatConversation) => Promise<boolean>,
   found: WebChatConversation[] = [],
   cursor = 0,
-): Promise<WebChatConversation[]> {
+  omitted = 0,
+): Promise<{ conversations: WebChatConversation[]; omitted: number }> {
   const page = await list({ offset: cursor, limit: 100 });
-  const matched = await Promise.all(page.map(matches));
-  const all = [...found, ...page.filter((_, index) => matched[index])];
+  const matched = await Promise.allSettled(page.map(matches));
+  const all = [
+    ...found,
+    ...page.filter((_, index) => {
+      const result = matched[index];
+      return result?.status === "fulfilled" && result.value;
+    }),
+  ];
+  const missing =
+    omitted + matched.filter(({ status }) => status === "rejected").length;
   const end = search.offset + search.limit;
   return page.length < 100 || all.length >= end
-    ? all.slice(search.offset, end)
-    : searchPage(search, list, matches, all, cursor + 100);
+    ? { conversations: all.slice(search.offset, end), omitted: missing }
+    : searchPage(search, list, matches, all, cursor + 100, missing);
 }
 
 export async function handleSessionsRequest(
@@ -181,7 +190,7 @@ export async function handleSessionsRequest(
       ? ownView(conversation, deps)
       : sharedView(conversation, deps);
   const needle = query.query.trim().toLowerCase();
-  const conversations = needle
+  const { conversations, omitted } = needle
     ? await searchPage({ needle, ...query }, list, async (conversation) => {
         if (ownsConversation(conversation, access)) return true;
         const view = await sharedView(conversation, deps);
@@ -192,7 +201,7 @@ export async function handleSessionsRequest(
           ),
         ].some((text) => text.toLowerCase().includes(needle));
       })
-    : await list(query);
+    : { conversations: await list(query), omitted: 0 };
   const owners = await deps.ownerNames(
     new Set(
       conversations.flatMap((conversation) =>
@@ -268,14 +277,13 @@ export async function handleSessionsRequest(
   );
   // A failed history read must not hide unrelated conversations, nor should a
   // complete outage look like a new account with an empty history.
-  if (rows.length && !sessions.length)
+  const missing = omitted + rows.length - sessions.length;
+  if (missing && !sessions.length)
     return new Response("Session list unavailable", { status: 503 });
   return Response.json(chatSessionsResponseSchema.parse({ sessions }), {
     headers: {
       "Cache-Control": "private, no-store",
-      ...(sessions.length < rows.length
-        ? { "X-Chat-Omitted": String(rows.length - sessions.length) }
-        : {}),
+      ...(missing ? { "X-Chat-Omitted": String(missing) } : {}),
     },
   });
 }
