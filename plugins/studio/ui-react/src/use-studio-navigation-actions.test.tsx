@@ -301,6 +301,20 @@ describe("useStudioNavigationActions", () => {
     expect(harness.history.location.search).toBe("");
   });
 
+  it("returns to the project by exact value instead of a matching title", async () => {
+    const harness = await renderActions();
+    const value = "A + B & C";
+    await act(async () =>
+      harness.actions().openWorkspaceLaunch({ target: "project", value }),
+    );
+    expect(decodeURIComponent(harness.history.location.pathname)).toBe(
+      "/studio/workspaces/studio:projects",
+    );
+    expect(
+      new URLSearchParams(harness.history.location.search).get("value"),
+    ).toBe(value);
+  });
+
   it("opens Memory on the channel and the entry a launch names", async () => {
     const harness = await renderActions();
 

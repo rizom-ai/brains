@@ -1,5 +1,23 @@
 # @brains/studio
 
+## 0.2.0-alpha.1182
+
+### Patch Changes
+
+- [#1881](https://github.com/rizom-ai/brains/pull/1881) [`84bd71b`](https://github.com/rizom-ai/brains/commit/84bd71b0de75a05e6a2b8094f3c06e540cc77782) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Setting up LinkedIn posting is one flow: **Save and connect LinkedIn** under **Brain → Connections** saves the app and goes straight to LinkedIn's approval, and the LinkedIn page under Publish links to the app's form. Ask the brain, in Chat or over MCP, to set up a connection and it answers with a link to the right form, with details such as a client ID or sender address filled in. Secrets are still only entered in Studio, and the link changes nothing until an Admin saves.
+
+- [#1882](https://github.com/rizom-ai/brains/pull/1882) [`498468a`](https://github.com/rizom-ai/brains/commit/498468a33207f247329331e8811d64ee64bf45ca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An unfinished review explains what still needs checking and why. Checking progress alone no longer counts as delivering a review. Studio describes activity in plain language while you wait and when you reopen the chat.
+- Updated dependencies [[`84bd71b`](https://github.com/rizom-ai/brains/commit/84bd71b0de75a05e6a2b8094f3c06e540cc77782)]:
+  - @brains/contracts@0.2.0-alpha.1182
+  - @brains/sdk@0.2.0-alpha.1182
+  - @brains/document@0.2.0-alpha.1182
+  - @brains/operator-view-react@0.2.0-alpha.1182
+  - @brains/app-ui-react@0.2.0-alpha.1182
+  - @brains/brand-rizom@0.2.0-alpha.1182
+  - @brains/console-theme@0.2.0-alpha.1182
+  - @brains/installable@0.2.0-alpha.1182
+  - @brains/utils@0.2.0-alpha.1182
+
 ## 0.2.0-alpha.1181
 
 ### Patch Changes

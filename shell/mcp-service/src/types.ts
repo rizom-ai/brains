@@ -51,6 +51,9 @@ export interface ToolContext {
   /** The people group everyone who reads the answer is in. The brain's own
    *  read tools then also show what is shared with that group. */
   readerGroupId?: string;
+  /** In-process only: prefer linkable pages among already public search hits
+   * when a visitor asks for a source. Never an input or an access check. */
+  isGuestPage?: (entity: unknown) => boolean;
   /** Whether the authenticated caller is the brain's configured Anchor. */
   isAnchor?: boolean;
 }

@@ -1,5 +1,18 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1182
+
+### Patch Changes
+
+- [#1882](https://github.com/rizom-ai/brains/pull/1882) [`498468a`](https://github.com/rizom-ai/brains/commit/498468a33207f247329331e8811d64ee64bf45ca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An unfinished review explains what still needs checking and why. Checking progress alone no longer counts as delivering a review. Studio describes activity in plain language while you wait and when you reopen the chat.
+- Updated dependencies [[`84bd71b`](https://github.com/rizom-ai/brains/commit/84bd71b0de75a05e6a2b8094f3c06e540cc77782)]:
+  - @brains/contracts@0.2.0-alpha.1182
+  - @brains/sdk@0.2.0-alpha.1182
+  - @brains/action-items@0.2.0-alpha.1182
+  - @brains/content-formatters@0.2.0-alpha.1182
+  - @brains/opportunity-pipeline@0.2.0-alpha.1182
+  - @brains/utils@0.2.0-alpha.1182
+
 ## 0.2.0-alpha.1181
 
 ### Patch Changes

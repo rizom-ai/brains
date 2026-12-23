@@ -1,5 +1,14 @@
 # @brains/profile
 
+## 0.2.0-alpha.1182
+
+### Patch Changes
+
+- Updated dependencies [[`84bd71b`](https://github.com/rizom-ai/brains/commit/84bd71b0de75a05e6a2b8094f3c06e540cc77782)]:
+  - @brains/contracts@0.2.0-alpha.1182
+  - @brains/sdk@0.2.0-alpha.1182
+  - @brains/utils@0.2.0-alpha.1182
+
 ## 0.2.0-alpha.1181
 
 ### Patch Changes

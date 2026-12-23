@@ -214,7 +214,7 @@ export default function ChatProjects(props: Props): ReactElement {
   );
 }
 
-function Create({
+export function Create({
   grouping,
   allowed,
   opened,
@@ -228,6 +228,13 @@ function Create({
   const principal = studioPrincipalId();
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState("");
+  const roster = useQuery({
+    queryKey: ["studio", "project-roster", principal],
+    queryFn: () => api.fetchMembers(),
+    enabled: !!principal,
+    gcTime: 0,
+    retry: false,
+  });
   const options = useQuery({
     queryKey: ["studio", "project-values", principal, grouping],
     enabled: !allowed,
@@ -260,6 +267,12 @@ function Create({
             frontmatter: {
               title: data.get("title"),
               goal: data.get("goal"),
+              ...(data.get("carrier")
+                ? { carrier: [data.get("carrier")] }
+                : {}),
+              ...(data.get("nextStep")
+                ? { nextStep: data.get("nextStep") }
+                : {}),
               grouping,
               value: data.get("value"),
               phase: "planned",
@@ -326,6 +339,23 @@ function Create({
         Use the exact value on related cards and documents. Renaming the project
         won’t change membership.
       </span>
+      {roster.data?.length && !roster.isError ? (
+        <label>
+          Carried by
+          <NativeSelect name="carrier" defaultValue="">
+            <option value="">Without a carrier</option>
+            {roster.data.map((m) => (
+              <option key={m.id} value={`user:${m.id}`}>
+                {m.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+      ) : null}
+      <label>
+        Next step
+        <Input name="nextStep" maxLength={500} />
+      </label>
       <label>
         Working instructions
         <Textarea name="instructions" rows={3} maxLength={8000} />

@@ -25,6 +25,8 @@ export function consoleSurfaces(): string[] {
     "studio-site",
     "studio-traffic",
     "studio-publishing",
+    "studio-projects",
+    "studio-projects-open",
     "studio-board",
     "studio-board-open",
     "studio-board-focus",
@@ -97,6 +99,8 @@ const WORKSPACE_SURFACES: Partial<Record<string, string>> = {
   "studio-site": "site-builder:site",
   "studio-traffic": "analytics:traffic",
   "studio-publishing": "content-pipeline:publishing",
+  "studio-projects": "studio:projects",
+  "studio-projects-open": "studio:projects",
   "studio-board": "action-board:board",
   "studio-board-open": "action-board:board",
   "studio-board-focus": "action-board:board",
@@ -185,21 +189,23 @@ export function planSurface(
                   ? "/studio/entities/posts/field-notes"
                   : "/studio/entities/posts";
   const workspaceQuery =
-    surface === "studio-board-open"
-      ? "&card=partner-update"
-      : surface === "studio-memory-open"
-        ? "&selected=visual-product-decision-42-1"
-        : surface === "studio-memory-search"
-          ? "&q=company+field"
-          : surface === "studio-inbox-open"
-            ? "&selected=email%3Afield-notes"
-            : surface.startsWith("studio-administration-invitations")
-              ? `&tab=invitations`
-              : surface === "studio-administration-audit"
-                ? `&tab=audit`
-                : surface.startsWith("studio-chat") && studyState !== "empty"
-                  ? `&session=responsive`
-                  : "";
+    surface === "studio-projects-open"
+      ? "&id=harbor"
+      : surface === "studio-board-open"
+        ? "&card=partner-update"
+        : surface === "studio-memory-open"
+          ? "&selected=visual-product-decision-42-1"
+          : surface === "studio-memory-search"
+            ? "&q=company+field"
+            : surface === "studio-inbox-open"
+              ? "&selected=email%3Afield-notes"
+              : surface.startsWith("studio-administration-invitations")
+                ? `&tab=invitations`
+                : surface === "studio-administration-audit"
+                  ? `&tab=audit`
+                  : surface.startsWith("studio-chat") && studyState !== "empty"
+                    ? `&session=responsive`
+                    : "";
   return {
     reviewingSystem,
     refining: surface.startsWith("studio-refine"),

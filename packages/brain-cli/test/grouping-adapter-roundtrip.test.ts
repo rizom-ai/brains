@@ -207,6 +207,88 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       );
     };
   }
+  test("Home lists only readable briefs and carries one without losing its next step or instructions", async () => {
+    const directory = await createTestDirectory();
+    cleanups.push(directory.cleanup);
+    const service = await open(directory.dir, false);
+    let user = "";
+    const request = await editor(
+      service,
+      false,
+      (_auth, role, id) => {
+        if (role === "trusted") user = id;
+      },
+      true,
+    );
+    expect(await (await request("GET", "types")).json()).toMatchObject({
+      workspaces: expect.arrayContaining([
+        expect.objectContaining({ id: "studio:projects", section: "home" }),
+      ]),
+    });
+    const saved = {
+      goal: "Submit",
+      grouping: "projects",
+      phase: "active",
+      nextStep: "Check dates",
+    };
+    for (const visibility of ["shared", "restricted"] as const) {
+      const response = await request(
+        "POST",
+        "entities",
+        {
+          entityType: "project",
+          frontmatter: {
+            ...saved,
+            visibility,
+            value: visibility,
+            title: visibility,
+          },
+          body: "Keep the terms.",
+        },
+        "admin",
+      );
+      expect(response.status).toBe(201);
+    }
+    const list = await request(
+      "GET",
+      "hierarchy?type=project&scope=collection&limit=100",
+    );
+    const summary = await list.json();
+    expect(summary).toMatchObject({
+      total: 1,
+      entities: [{ frontmatter: { ...saved, value: "shared" } }],
+    });
+    const id = z
+      .object({ entities: z.array(z.object({ id: z.string() })) })
+      .parse(summary).entities[0]?.id;
+    if (!id) throw new Error("Missing project");
+    const path = `entities?type=project&id=${id}`;
+    const { entity } = z
+      .object({
+        entity: z.object({
+          contentHash: z.string(),
+          frontmatter: z.record(z.string(), z.unknown()),
+          body: z.string(),
+        }),
+      })
+      .parse(await (await request("GET", path)).json());
+    const carry = (carrier: string): Promise<Response> =>
+      request("PUT", "entities", {
+        entityType: "project",
+        id,
+        baseContentHash: entity.contentHash,
+        body: entity.body,
+        frontmatter: { ...entity.frontmatter, carrier: [carrier] },
+      });
+    expect((await carry("user:missing")).status).toBe(400);
+    expect((await carry(`user:${user}`)).status).toBe(200);
+    expect(await (await request("GET", path)).json()).toMatchObject({
+      entity: {
+        frontmatter: { ...saved, carrier: [`user:${user}`] },
+        body: expect.stringContaining("Keep the terms."),
+      },
+    });
+  });
   test("Chat offers Projects immediately without writing admin settings or creating a brief", async () => {
     const directory = await createTestDirectory();
     cleanups.push(directory.cleanup);

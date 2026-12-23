@@ -229,6 +229,7 @@ const studioService = defineServicePlugin(
           STUDIO_APPEARANCE_ID,
           STUDIO_MODELS_ID,
           STUDIO_CHAT_WORKSPACE_ID,
+          "studio:projects",
           STUDIO_OVERVIEW_WORKSPACE_ID,
           STUDIO_HISTORY_WORKSPACE_ID,
           STUDIO_CAPACITY_WORKSPACE_ID,

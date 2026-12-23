@@ -422,6 +422,7 @@ export function convertToSDKTools(
     judge?: IAIService["judge"] | undefined;
     localReads?: boolean;
     entityLinks?: EntityLinks;
+    isGuestPage?: ToolContext["isGuestPage"];
   } = {},
 ): SDKToolSet {
   assertGuestPermission(contextInfo);
@@ -437,7 +438,7 @@ export function convertToSDKTools(
   }
   const sdkTools: SDKToolSet = {};
   const readCache = new Map<string, unknown>();
-  const { userText, judge } = options;
+  const { userText, judge, isGuestPage } = options;
   const requests = new Map<string, Promise<boolean>>();
 
   for (const t of pluginTools) {
@@ -514,6 +515,9 @@ export function convertToSDKTools(
             isAnchor: contextInfo.isAnchor,
           }),
           ...(guest && { userPermissionLevel: "public", isAnchor: false }),
+          ...(guest &&
+            t.name === "system_search" &&
+            isGuestPage && { isGuestPage }),
         };
         if (
           t.sideEffects !== "none" ||

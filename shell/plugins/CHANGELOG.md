@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1182
+
+### Patch Changes
+
+- [#1881](https://github.com/rizom-ai/brains/pull/1881) [`84bd71b`](https://github.com/rizom-ai/brains/commit/84bd71b0de75a05e6a2b8094f3c06e540cc77782) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Setting up LinkedIn posting is one flow: **Save and connect LinkedIn** under **Brain → Connections** saves the app and goes straight to LinkedIn's approval, and the LinkedIn page under Publish links to the app's form. Ask the brain, in Chat or over MCP, to set up a connection and it answers with a link to the right form, with details such as a client ID or sender address filled in. Secrets are still only entered in Studio, and the link changes nothing until an Admin saves.
+- Updated dependencies [[`84bd71b`](https://github.com/rizom-ai/brains/commit/84bd71b0de75a05e6a2b8094f3c06e540cc77782)]:
+  - @brains/contracts@0.2.0-alpha.1182
+  - @brains/atproto-contracts@0.2.0-alpha.1182
+  - @brains/content-formatters@0.2.0-alpha.1182
+  - @brains/site-composition@0.2.0-alpha.1182
+  - @brains/ai-service@0.2.0-alpha.1182
+  - @brains/content-service@0.2.0-alpha.1182
+  - @brains/conversation-service@0.2.0-alpha.1182
+  - @brains/entity-service@0.2.0-alpha.1182
+  - @brains/identity-service@0.2.0-alpha.1182
+  - @brains/job-queue@0.2.0-alpha.1182
+  - @brains/mcp-service@0.2.0-alpha.1182
+  - @brains/messaging-service@0.2.0-alpha.1182
+  - @brains/templates@0.2.0-alpha.1182
+  - @brains/recurring-checks@0.2.0-alpha.1182
+  - @brains/utils@0.2.0-alpha.1182
+  - @brains/runtime-state@0.2.0-alpha.1182
+
 ## 0.2.0-alpha.1181
 
 ### Patch Changes

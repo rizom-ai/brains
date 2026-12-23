@@ -102,6 +102,9 @@ const launchIntentSchema = z.union([
   z.object({ target: z.literal("site") }).strict(),
   z.object({ target: z.literal("traffic") }).strict(),
   z
+    .object({ target: z.literal("project"), value: z.string().min(1).max(160) })
+    .strict(),
+  z
     .object({
       target: z.literal("board"),
       project: z.string().min(1).max(160).optional(),

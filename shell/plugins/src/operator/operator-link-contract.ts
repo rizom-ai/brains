@@ -92,6 +92,7 @@ export type OperatorLaunchIntent =
   | { readonly target: "site" }
   | { readonly target: "traffic" }
   | { readonly target: "board"; readonly project?: string | undefined }
+  | { readonly target: "project"; readonly value: string }
   /** Opens Memory, on a channel's entries and one of them when named. */
   | {
       readonly target: "memory";

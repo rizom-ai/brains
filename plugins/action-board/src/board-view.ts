@@ -33,6 +33,7 @@ import {
   memberSchema,
   noteAction,
   projectAction,
+  takeAction,
   openCardSchema,
   reopenAction,
   startAction,
@@ -54,6 +55,7 @@ type BoardActions = readonly [
   typeof trackAction,
   typeof createAction,
   typeof projectAction,
+  typeof takeAction,
 ];
 
 export const COLUMNS: readonly {
@@ -91,6 +93,7 @@ const trackSchema: z.ZodObject<{
 
 /** The project the board is filtered to, rolled up. */
 const rollupSchema: z.ZodObject<{
+  hasBrief: z.ZodBoolean;
   name: z.ZodString;
   counts: z.ZodArray<
     z.ZodObject<{
@@ -102,6 +105,7 @@ const rollupSchema: z.ZodObject<{
   blocked: z.ZodArray<z.ZodObject<{ id: z.ZodString; title: z.ZodString }>>;
 }> = z.object({
   name: z.string(),
+  hasBrief: z.boolean(),
   counts: z.array(
     z.object({
       status: actionItemStatusSchema,
@@ -224,6 +228,25 @@ function projectBlocks(projects: Projects): OperatorRegionBlock<BoardAction>[] {
             label: selected.name,
             presentation: "section" as const,
             blocks: [
+              ...(selected.hasBrief
+                ? [
+                    {
+                      type: "links" as const,
+                      id: "project-page",
+                      items: [
+                        {
+                          label: "Open the project",
+                          target: {
+                            launch: {
+                              target: "project" as const,
+                              value: selected.name,
+                            },
+                          },
+                        },
+                      ],
+                    },
+                  ]
+                : []),
               {
                 type: "stats" as const,
                 id: "project-counts",
@@ -315,6 +338,21 @@ function openCardBlocks(
           },
         ]
       : []),
+    ...(projects?.selected &&
+    card.status === "open" &&
+    !card.assignees.length &&
+    card.projects?.includes(projects.selected.name)
+      ? [
+          {
+            type: "action" as const,
+            id: "take-card",
+            action: takeAction,
+            label: "Take",
+            input: { id: card.id, project: projects.selected.name },
+            result: { ...noteResult, title: "Take" },
+          },
+        ]
+      : []),
     {
       type: "actions",
       id: "card-moves",
@@ -399,6 +437,7 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     trackAction,
     createAction,
     projectAction,
+    takeAction,
   ],
   lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
   // The agent reads and works the Board through action-board_list and _act.
