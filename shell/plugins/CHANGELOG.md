@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1180
+
+### Patch Changes
+
+- [#1879](https://github.com/rizom-ai/brains/pull/1879) [`346533a`](https://github.com/rizom-ai/brains/commit/346533a069fb93d873a40f62587bf9450fe99f54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Create and edit Board cards by project. A filtered Board carries the project into new cards. Track a record with its existing projects, and review project changes requested in Chat before they run.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1180
+  - @brains/content-formatters@0.2.0-alpha.1180
+  - @brains/contracts@0.2.0-alpha.1180
+  - @brains/site-composition@0.2.0-alpha.1180
+  - @brains/utils@0.2.0-alpha.1180
+  - @brains/ai-service@0.2.0-alpha.1180
+  - @brains/content-service@0.2.0-alpha.1180
+  - @brains/conversation-service@0.2.0-alpha.1180
+  - @brains/entity-service@0.2.0-alpha.1180
+  - @brains/identity-service@0.2.0-alpha.1180
+  - @brains/job-queue@0.2.0-alpha.1180
+  - @brains/mcp-service@0.2.0-alpha.1180
+  - @brains/messaging-service@0.2.0-alpha.1180
+  - @brains/recurring-checks@0.2.0-alpha.1180
+  - @brains/runtime-state@0.2.0-alpha.1180
+  - @brains/templates@0.2.0-alpha.1180
+
 ## 0.2.0-alpha.1179
 
 ### Patch Changes

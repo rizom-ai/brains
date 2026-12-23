@@ -94,7 +94,9 @@ It fails closed, listing every path, when:
 - the release differs from the Brain alpha anywhere, or from the Site alpha in
   what the site lane builds from (its packages, the workspace packages they
   bundle, and the root files), beyond what the exit writes: package versions
-  and the internal pins between them, changelogs, the prerelease state, the
+  and the internal pins between them (including matching workspace versions
+  and exact pins in `bun.lock`, never other dependency or integrity changes),
+  changelogs, the prerelease state, the
   changesets and the nomination file it consumes, and the nomination record in
   `docs/public-release/evidence/`.
 

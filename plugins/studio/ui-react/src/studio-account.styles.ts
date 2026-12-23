@@ -59,6 +59,8 @@ type Name =
   | "rowDetail"
   | "here"
   | "actions"
+  | "pushButton"
+  | "pushStatus"
   | "portal"
   | "fixedControl"
   | "phoneWide"
@@ -527,6 +529,8 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     gap: 10,
     marginTop: 16,
   },
+  pushButton: { minHeight: 44 },
+  pushStatus: { flex: "1 1 240px" },
   // On a phone a page's buttons run the column's width, a finger tall.
   phoneWide: {
     width: { default: null, [PHONE]: "100%" },

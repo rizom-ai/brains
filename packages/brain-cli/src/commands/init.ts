@@ -92,11 +92,11 @@ export interface ScaffoldOptions {
  * The scaffolded shape is a real package: it has its own `package.json`
  * with `@rizom/brain`, React, and React DOM as deps so `bun install && bunx brain
  * start` works from the new dir. Recipes with an active website surface
- * also ship local `src/site.tsx` and `src/theme.css` convention files as
- * editable starting points while `brain.yaml` stays pinned to the recipe's
- * built-in site. The local theme scaffold layers on top of the active
- * base theme automatically; the local site scaffold activates when the
- * operator switches `brain.yaml` to the local site convention.
+ * also ship `src/site.example.tsx` and `src/theme.css` as editable starting
+ * points while the brain serves the recipe's built-in site. The local theme
+ * scaffold layers on top of the active base theme automatically; the site
+ * starter does nothing until the operator renames it to `src/site.tsx`,
+ * which the runtime always uses when present.
  *
  * The `tsconfig.json` extends the public `@rizom/brain` instance config
  * so standalone apps share the same JSX/runtime authoring contract.
@@ -112,7 +112,7 @@ export function scaffold(dir: string, options: ScaffoldOptions): void {
   writeRecipeSeedContent(dir, recipe);
   writePackageJson(dir);
   writeReadme(dir, recipe);
-  writeEnvExample(dir);
+  writeEnvExample(dir, options.contentRepo);
   writeGitignore(dir);
   writeTsConfig(dir);
   if (shouldScaffoldLocalSiteTheme(recipe)) {
@@ -397,7 +397,12 @@ function writeDeployYml(dir: string, regen = false): void {
   });
 }
 
-function writeEnvExample(dir: string): void {
+function writeEnvExample(dir: string, contentRepo?: string): void {
+  // Only a content repo needs a Git credential; a brain without one keeps
+  // its content in brain-data/ and never asks for a token.
+  const gitSync = contentRepo
+    ? "# For Git sync: a token with read and write access to the content repository.\nGIT_SYNC_TOKEN=\n\n"
+    : "";
   const content = `# AI provider keys: set the ones your brain.yaml models use.
 # The default chat, image and embedding models are OpenAI's.
 OPENAI_API_KEY=
@@ -407,10 +412,7 @@ OPENAI_API_KEY=
 # Encrypts saved secrets. Use a stable, random key of at least 32 characters.
 BRAIN_ENCRYPTION_KEY=
 
-# For Git sync: a token with read and write access to the content repository.
-GIT_SYNC_TOKEN=
-
-# Optional static token for MCP HTTP clients: local development only; a production brain refuses it
+${gitSync}# Optional static token for MCP HTTP clients: local development only; a production brain refuses it
 MCP_AUTH_TOKEN=
 
 # Optional
@@ -685,7 +687,8 @@ function writePackageJson(dir: string): void {
 }
 
 function writeSiteSource(dir: string): void {
-  writeScaffoldFile(join(dir, "src", "site.tsx"), starterSite);
+  if (existsSync(join(dir, "src", "site.tsx"))) return;
+  writeScaffoldFile(join(dir, "src", "site.example.tsx"), starterSite);
 }
 
 export const starterSite = `import { defineSection, defineSite, sectionGroup, z } from "@rizom/site";
@@ -797,7 +800,7 @@ Home remembers your last choice in this tab. Check the audience on the save butt
     ? ""
     : "- `data/auth/` — local OAuth/passkey auth state (created on first run, gitignored)\n";
   const siteAuthoringLines = shouldScaffoldLocalSiteTheme(recipe)
-    ? "- `src/site.tsx` — local schema-first site scaffold built on `@rizom/site`\n- `src/theme.css` — local theme scaffold\n"
+    ? "- `src/site.example.tsx` — a starter for your own site, built on `@rizom/site`; rename it to `src/site.tsx` to use it\n- `src/theme.css` — local theme scaffold\n"
     : "";
   const examples = existsSync(join(dir, "examples"))
     ? `The optional examples in \`examples/\` are not imported or published. Before first start, review them and copy only files you want into the same paths under \`seed-content/\`. Check visibility and publication status first.\n\n`

@@ -36,6 +36,16 @@ export class GitStallError extends Error {
   }
 }
 
+/**
+ * With prompts disabled and the helper chain reset, Git reports a request
+ * for credentials as an unreadable username. A server can also challenge
+ * a rejected token, so don't claim a credential was definitely absent.
+ */
+function missingCredentialHint(detail: string): string {
+  if (!detail.includes("could not read Username")) return "";
+  return ". The remote requires authentication. For a content repo configured in brain.yaml, check GIT_SYNC_TOKEN and git.authToken.";
+}
+
 /** Run a network Git command through Bun's owned subprocess API. */
 export async function runGitCommandWithStallTimeout(
   net: GitNetwork,
@@ -180,7 +190,7 @@ export async function runGitCommandWithStallTimeout(
         text.replace(/\/\/[^@/\s]+@/g, "//<redacted>@");
       const detail = redact(stderr.trim() || stdout.trim());
       throw new Error(
-        `git ${args.map(redact).join(" ")} exited with ${exitCode}${detail ? `: ${detail}` : ""}`,
+        `git ${args.map(redact).join(" ")} exited with ${exitCode}${detail ? `: ${detail}` : ""}${missingCredentialHint(detail)}`,
       );
     }
     return stdout;

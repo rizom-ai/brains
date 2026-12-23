@@ -15,7 +15,7 @@ my-brain/
 ├── brain.yaml
 ├── seed-content/
 ├── src/              # site recipes (professional, team) only
-│   ├── site.tsx
+│   ├── site.example.tsx  # rename to site.tsx to use it
 │   └── theme.css
 ├── .env              # only when a provider key is given
 ├── .env.example

@@ -23,6 +23,11 @@
  */
 export const GIT_NON_INTERACTIVE_ENV: Readonly<Record<string, string>> = {
   GIT_TERMINAL_PROMPT: "0",
+  // Git tries askpass before it checks GIT_TERMINAL_PROMPT. An empty
+  // override also stops it falling back to core.askPass or SSH_ASKPASS.
+  GIT_ASKPASS: "",
+  // Keep Git's credential diagnostics recognizable on localized hosts.
+  LC_ALL: "C",
 };
 
 /**
