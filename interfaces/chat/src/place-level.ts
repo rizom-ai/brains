@@ -29,7 +29,18 @@ export type Place =
       /** The one person in it, where the platform names them. */
       person?: string | undefined;
     }
-  | { kind: "shared"; audience: ChatAudience };
+  | {
+      kind: "shared";
+      audience: ChatAudience;
+      /** A room the brain keeps: what is said there becomes memory. */
+      kept?: true;
+    };
+
+/** Whose room this is, as the homeserver's plugin says. */
+export interface KeptRoom {
+  groupId?: string | undefined;
+  kept: boolean;
+}
 
 /** Who asks, at their own level wherever they ask. */
 export interface Asker {
@@ -56,8 +67,8 @@ interface PlaceLevelsDeps {
   spaces: () => readonly string[];
   permissions: ChatPermissionLookup;
   identityAccess: () => ChatIdentityAccess | undefined;
-  /** The people group a Matrix room belongs to, if all these people are in it. */
-  groupOf: (roomId: string, present: string[]) => Promise<string | undefined>;
+  /** Whose Matrix room this is, with these people in it. */
+  roomOf: (roomId: string, present: string[]) => Promise<KeptRoom>;
   logger: {
     debug: (message: string, context?: Record<string, unknown>) => void;
   };
@@ -139,7 +150,7 @@ export class PlaceLevels {
       return shared(
         policy,
         isTeam,
-        isTeam ? await this.groupOf(roomId, room.others) : undefined,
+        isTeam ? await this.roomOf(roomId, room.others) : undefined,
       );
     } catch (error) {
       this.deps.logger.debug("Could not read who is in a Matrix room", {
@@ -151,12 +162,12 @@ export class PlaceLevels {
   }
 
   /** Without an answer the room keeps to what the team may see. */
-  private async groupOf(
+  private async roomOf(
     roomId: string,
     present: string[],
-  ): Promise<string | undefined> {
+  ): Promise<KeptRoom | undefined> {
     try {
-      return await this.deps.groupOf(roomId, present);
+      return await this.deps.roomOf(roomId, present);
     } catch (error) {
       this.deps.logger.debug("Could not read whose room this is", { error });
       return undefined;
@@ -190,8 +201,9 @@ export class PlaceLevels {
 function shared(
   policy: PlacePolicy | undefined,
   team: boolean,
-  groupId?: string,
+  room?: KeptRoom,
 ): Place {
+  const groupId = room?.groupId;
   return {
     kind: "shared",
     audience: {
@@ -199,6 +211,7 @@ function shared(
       directMessages: policy?.allowDMs ?? false,
       ...(groupId && { groupId }),
     },
+    ...(room?.kept && { kept: true }),
   };
 }
 

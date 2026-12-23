@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, mock, setSystemTime } from "bun:test";
-import { spaceNoticeContract } from "@brains/contracts";
+import { roomGroupContract, spaceNoticeContract } from "@brains/contracts";
 import { PermissionService } from "@brains/plugins/test";
 import type { ChatInterfaceInstance } from "./harness/chat-interface-harness";
 import {
@@ -558,6 +558,44 @@ describe("ChatInterface keeps to the place's level", () => {
     expect(added).toEqual([
       expect.objectContaining({ userPermissionLevel: "trusted" }),
     ]);
+  });
+
+  it("records what is said in a room the brain keeps, and in no other", async () => {
+    link({ [MIRA]: "admin", [JO]: "trusted" });
+    const shell = suite.harness.getMockShell();
+    const added: unknown[] = [];
+    const conversations = shell.getConversationService();
+    conversations.addMessage = async (request): Promise<void> => {
+      added.push(request.metadata);
+    };
+    let room: unknown = { kept: true, groupId: "grp_board" };
+    suite.harness.subscribe(roomGroupContract.name, async () => ({
+      success: true,
+      data: room,
+    }));
+    await suite.harness.installPlugin(matrixPlugin());
+    const { thread } = matrixRoom([MIRA, JO]);
+    const listen = MockChatSdk.instances[0]?.handlers.messagePatterns[1];
+    if (!listen) throw new Error("No listener");
+    const say = async (): Promise<void> =>
+      listen.handler(thread, {
+        ...from(MIRA, "We agreed on blue."),
+        isMention: false,
+      });
+
+    await say();
+    expect(added).toEqual([
+      expect.objectContaining({
+        groupId: "grp_board",
+        keptRoom: true,
+        userPermissionLevel: "trusted",
+      }),
+    ]);
+
+    // A few people's own room, which nobody asked the brain to remember.
+    room = { kept: false };
+    await say();
+    expect(added).toHaveLength(1);
   });
 
   it("posts no notice drawn from the team's messages once strangers can read the space", async () => {

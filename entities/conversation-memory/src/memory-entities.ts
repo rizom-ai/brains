@@ -25,12 +25,28 @@ import {
 import { DECISION_ENTITY_TYPE, INSIGHT_ENTITY_TYPE } from "./lib/constants";
 import { decisionCreateRoutes, insightCreateRoutes } from "./lib/memory-create";
 import { memoryCodec } from "./lib/memory-codec";
+import { headingAndText } from "./lib/channel-pickup/own-claims";
 
 /** An entry is named by its body heading; its id is a reference. */
 function bodyHeading(content: string): string | undefined {
   const heading = content.match(/^#\s+(.+)$/m)?.[1]?.trim();
   return heading !== undefined && heading.length > 0 ? heading : undefined;
 }
+
+/**
+ * A reader sees what was settled or learned and whether it still holds:
+ * never who said it, or the conversation it is from.
+ */
+const claimReader = {
+  fields: [
+    {
+      key: "status",
+      label: "Status",
+      values: { active: "Stands", superseded: "Replaced by a later one" },
+    },
+  ],
+  body: (content: string): string => headingAndText(content).text,
+};
 
 const DECISION_INSTRUCTIONS =
   "Record a decision when asked to log what was decided. If the user asks to save a note, use entityType note even if the text describes a decision. A decision's title summarizes it; its content says what was decided. State its visibility as shared for a team's decision or restricted for a private one; a decision is never public.";
@@ -51,7 +67,7 @@ export const decision: EntityDefinition<
   purpose: "A decision a conversation settled, or one recorded by hand.",
   instructions: DECISION_INSTRUCTIONS,
   create: decisionCreateRoutes,
-  reader: { exclude: "Distilled from private conversations." },
+  reader: claimReader,
   metadata: decisionMetadataSchema,
   markdown: memoryCodec({
     schema: decisionMetadataSchema,
@@ -83,7 +99,7 @@ export const insight: EntityDefinition<
   instructions: INSIGHT_INSTRUCTIONS,
   create: insightCreateRoutes,
   metadata: insightMetadataSchema,
-  reader: { exclude: "Distilled from private conversations." },
+  reader: claimReader,
   markdown: memoryCodec({
     schema: insightMetadataSchema,
     people: [

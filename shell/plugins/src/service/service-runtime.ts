@@ -1,5 +1,6 @@
 import type { BusContract, Channel, WebRouteRole } from "@brains/contracts";
 import type { ServiceEntitySharing } from "./entity-sharing";
+import type { ServicePeopleGroup } from "./people-group";
 import type { Logger } from "@brains/utils/logger";
 import type { z } from "@brains/utils/zod";
 import type { RecurringCheckDefinition } from "@brains/recurring-checks";
@@ -278,6 +279,8 @@ export interface ServiceRuntime {
   auth(): AuthBackend | undefined;
   /** Only Studio's authenticated browser routes can use the sharing bridge. */
   entitySharing(): ServiceEntitySharing;
+  /** A people group to keep records for alone: none once it is deleted. */
+  peopleGroup(groupId: string): Promise<ServicePeopleGroup | undefined>;
   /**
    * A sealer for secrets the package stores, for one purpose, keyed by the
    * shell from the deployment's encryption key: none when it has no key.

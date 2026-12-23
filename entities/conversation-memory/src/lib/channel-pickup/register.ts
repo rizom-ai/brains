@@ -32,6 +32,7 @@ import {
   channelBookmarks,
   pickUpChannel,
   type ChannelPickupResult,
+  type PickupGroup,
 } from "./pickup";
 import {
   CHANNEL_ACTION_ITEMS_JOB_TYPE,
@@ -52,6 +53,7 @@ type ChannelRuntime = Pick<
   | "executionOnly"
   | "inboxSource"
   | "assignableMembers"
+  | "peopleGroup"
   | "spaces"
   | "jobs"
   | "listen"
@@ -144,7 +146,10 @@ function evalChannelMessages(
  * every process, under conversation-memory:channel-action-items.
  */
 export function channelPickupJobHandler(
-  runtime: Pick<ChannelRuntime, "classRuntimeState" | "assignableMembers">,
+  runtime: Pick<
+    ChannelRuntime,
+    "classRuntimeState" | "assignableMembers" | "peopleGroup"
+  >,
   context: Pick<
     MemoryContext,
     "logger" | "entityService" | "conversations" | "ai"
@@ -159,6 +164,8 @@ export function channelPickupJobHandler(
     conversations: context.conversations,
     bookmarks: channelBookmarks(runtime.classRuntimeState),
     members: (): Promise<BrainMember[]> => runtime.assignableMembers(),
+    group: (groupId: string): Promise<PickupGroup | undefined> =>
+      runtime.peopleGroup(groupId),
     extractor: new ChannelActionItemExtractor(
       context,
       context.logger.child("ChannelActionItemExtractor"),
@@ -213,8 +220,7 @@ export function registerChannelActionItems(
     },
   };
   runtime.listen(conversationMessageAddedChannel, async ({ payload }) => {
-    if (runtime.spaces.length && (await options.enabled()))
-      await wakeUpChannel(trigger, payload);
+    if (await options.enabled()) await wakeUpChannel(trigger, payload);
   });
   const notices: ChannelNoticeDeps = {
     onPostFailed: () => {
@@ -254,7 +260,8 @@ export function registerChannelActionItems(
         {
           bookmarks,
           entityService: context.entityService,
-          visibility: options.visibility,
+          // A group's records are restricted whatever the team's are.
+          visibility: "restricted",
         },
         request,
       )) ?? null,

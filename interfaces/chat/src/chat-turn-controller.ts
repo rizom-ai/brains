@@ -667,7 +667,10 @@ export class ChatTurnController {
     if (!isAllowedChannel(thread, platformConfig)) return;
 
     const spaceId = getSpaceId(platform, thread);
+    const place = await this.deps.placeOf(thread);
+    const kept = place.kind === "shared" && place.kept === true;
     if (
+      !kept &&
       !context.spaces.some((selector) => matchSpaceSelector(selector, spaceId))
     )
       return;
@@ -690,7 +693,6 @@ export class ChatTurnController {
       this.deps.identityAccess(),
     );
     const channelName = await this.deps.channelNames.nameOf(thread);
-    const place = await this.deps.placeOf(thread);
 
     await context.conversations.start({
       sessionId: conversationId,
@@ -717,7 +719,10 @@ export class ChatTurnController {
           userId: message.author.userId,
           permissionLevel: identity.permissionLevel,
         }),
-        place.kind === "shared" ? place.audience.groupId : undefined,
+        {
+          kept,
+          groupId: place.kind === "shared" ? place.audience.groupId : undefined,
+        },
       ),
     });
   }

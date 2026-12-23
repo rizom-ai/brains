@@ -20,6 +20,7 @@ import { firstPartyStudioOf } from "../operator/built-in-studio-workspace";
 import type { ServicePluginContext } from "./context";
 import { entityMirrorOf } from "./entity-mirror";
 import { entitySharingOf } from "./entity-sharing";
+import { peopleGroupOf } from "./people-group";
 import {
   withServiceRuntime,
   type ServiceRuntimeBinding,
@@ -83,6 +84,7 @@ export function bindServiceSlot<TContext extends object>(
         throw new Error("Only Studio hosts record sharing");
       return entitySharingOf(context);
     },
+    peopleGroup: (groupId) => peopleGroupOf(context, owner.pluginId, groupId),
     ...busBindingOf(context),
     ...recordsBindingOf(context, hooks),
     ...storesBindingOf(context),

@@ -23,6 +23,7 @@ export function createMockAuthBackend(
     entityReadGrants: {
       forPerson: unstubbed("forPerson"),
       forGroup: unstubbed("forGroup"),
+      shareWithGroup: unstubbed("shareWithGroup"),
       readers: unstubbed("readers"),
       audience: unstubbed("audience"),
       apply: unstubbed("apply"),

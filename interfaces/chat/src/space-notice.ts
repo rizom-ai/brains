@@ -58,11 +58,18 @@ export function noticeFitsPlace(
   place: Place,
   recent: readonly { metadata?: unknown }[],
 ): boolean {
-  if (place.kind === "private" || place.audience.permissionLevel === "trusted")
-    return true;
+  if (place.kind === "private") return true;
+  const { permissionLevel, groupId } = place.audience;
   return !recent.some(({ metadata }) => {
-    const level = coerceConversationMetadata(metadata)["userPermissionLevel"];
-    return level === "trusted" || level === "admin";
+    const said = coerceConversationMetadata(metadata);
+    // What a group said is for that group alone.
+    if (said["groupId"] !== undefined && said["groupId"] !== groupId)
+      return true;
+    const level = said["userPermissionLevel"];
+    return (
+      permissionLevel !== "trusted" &&
+      (level === "trusted" || level === "admin")
+    );
   });
 }
 
@@ -72,9 +79,12 @@ export async function postSpaceNotice(
   request: SpaceNoticeRequest,
 ): Promise<SpaceNoticeResult> {
   if (!deps.app) throw new Error("The chat app is not built");
+  // Matrix has no buttons: there an action would be a line nobody can press.
+  const content =
+    request.interfaceType === "matrix" ? { ...request, actions: [] } : request;
   const sent = await deps.app
     .channel(request.channelId)
-    .post({ card: spaceNoticeCard(request) });
+    .post({ card: spaceNoticeCard(content) });
   const botToken = deps.discordBotToken;
   if (request.interfaceType === "discord" && botToken) {
     await Promise.all(

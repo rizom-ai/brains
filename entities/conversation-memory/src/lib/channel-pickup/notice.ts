@@ -66,11 +66,13 @@ function claimLine(
  * happened on the board, decisions or insights alone say what was recorded,
  * and a notice that mixes kinds says only where it came from.
  */
-function noticeTitle(cards: NoticeCard[]): string {
+function noticeTitle({ cards, forGroup }: ChannelNotice): string {
   const kinds = new Set(
     cards.flatMap((card) => (card.kind ? [card.kind] : [])),
   );
   const claims = cards.filter((card) => card.kind).length;
+  // Its members do not see it on the board, which is the team's.
+  if (forGroup) return "Kept for this group";
   if (claims === 0) {
     return cards.every((card) => !card.change)
       ? "Added to the board"
@@ -112,7 +114,7 @@ function cardLine(card: NoticeCard): string {
  */
 export function noticeContent(notice: ChannelNotice): SpaceNoticeContent {
   return {
-    title: noticeTitle(notice.cards),
+    title: noticeTitle(notice),
     lines: notice.cards.map(cardLine),
     actions: notice.cards
       .filter(

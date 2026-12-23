@@ -100,6 +100,16 @@ describe("waking a channel's pickup", () => {
     expect(trigger.enqueue).toHaveBeenCalledWith(ROOM);
   });
 
+  it("queues it for a room the brain keeps, which nobody configured", async () => {
+    const trigger = { ...deps(), spaces: [] };
+    const spaceId = "matrix:!room";
+    await wakeUpChannel(trigger, added(OTHER_ROOM, { spaceId }));
+    expect(trigger.enqueue).not.toHaveBeenCalled();
+
+    await wakeUpChannel(trigger, added(ROOM, { spaceId, keptRoom: true }));
+    expect(trigger.enqueue).toHaveBeenCalledWith(ROOM);
+  });
+
   it("ignores messages outside the configured spaces", async () => {
     const trigger = deps();
 

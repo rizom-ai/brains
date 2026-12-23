@@ -474,6 +474,10 @@ export class AuthService implements AuthBackend {
   readonly entityReadGrants: EntityReadGrantAccess = {
     forPerson: (id) => this.withReadGrants((store) => store.forPerson(id)),
     forGroup: (id) => this.withReadGrants((store) => store.forGroup(id)),
+    shareWithGroup: (serviceId, groupId, target) =>
+      this.withReadGrants((store) =>
+        store.shareWithGroup(serviceId, groupId, target),
+      ),
     readers: (actor, target) =>
       this.withReadGrants((store) => store.readers(actor, target)),
     audience: (target, visibility) =>

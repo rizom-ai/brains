@@ -123,6 +123,7 @@ describe("picking up a channel's insights", () => {
       },
       entityService: harness.getEntityService(),
       visibility: "shared",
+      group: async () => undefined,
       members: async () => [],
       contextSize: 2,
     };
@@ -183,19 +184,86 @@ describe("picking up a channel's insights", () => {
     });
   });
 
-  it("reads nothing that was said to a group, also once the room is the team's again", async () => {
-    said = channel.map((one, index) =>
-      index < 2
+  /** The channel, its first messages said while it was a group's room. */
+  function groupFirst(ofGroup: number): Message[] {
+    return channel.map((one, index) =>
+      index < ofGroup
         ? { ...one, metadata: { ...Object(one.metadata), groupId: "grp_1" } }
         : one,
     );
+  }
 
+  it("keeps what a group's room reaches for that group alone", async () => {
+    said = groupFirst(3);
+    found = [learned(3, "Freelancers leave at the company field")];
+    const shared: unknown[] = [];
+    const group = mock(async (): ReturnType<ChannelPickupDeps["group"]> => ({
+      userIds: new Set(["usr_jo"]),
+      share: async (record: unknown): Promise<void> => {
+        shared.push(record);
+      },
+    }));
+
+    await pickUpChannel({ ...pickup(true), group }, CONVERSATION, "job-1");
+
+    expect(group).toHaveBeenCalledWith("grp_1");
+    const [stored] = await insights();
+    expect(stored?.visibility).toBe("restricted");
+    expect(stored?.id).toBe("discord-1466-group-insight-3-1");
+    expect(shared).toEqual([{ entityType: "insight", id: stored?.id }]);
+    const bookmark = await deps.bookmarks.get(CONVERSATION);
+    expect(bookmark?.notices?.[0]).toMatchObject({ forGroup: true });
+  });
+
+  it("counts a group's batch as done only once it is shared", async () => {
+    said = groupFirst(3);
+    found = [learned(3, "Freelancers leave at the company field")];
+    const share = mock(async (): Promise<void> => {
+      throw new Error("away");
+    });
+    const group = async (): ReturnType<ChannelPickupDeps["group"]> => ({
+      userIds: new Set(),
+      share,
+    });
+    const run = { ...pickup(true), group, claimTimeoutMs: 0 };
+    await expect(pickUpChannel(run, CONVERSATION, "job-1")).rejects.toThrow(
+      "away",
+    );
+    const bookmark = await deps.bookmarks.get(CONVERSATION);
+    expect(bookmark?.processedThrough).toBe(0);
+
+    share.mockImplementation(async () => {});
+    await pickUpChannel(run, CONVERSATION, "job-2");
+    expect(share).toHaveBeenCalledTimes(2);
+    expect(await insights()).toHaveLength(1);
+  });
+
+  it("reads a room that changed hands as two, and neither sees the other's", async () => {
+    said = groupFirst(2);
+    const group = async (): ReturnType<ChannelPickupDeps["group"]> => ({
+      userIds: new Set(),
+      share: async (): Promise<void> => {},
+    });
+
+    await pickUpChannel({ ...pickup(true), group }, CONVERSATION, "job-1");
+
+    const [first, second, ...rest] = extract.mock.calls.map((call) =>
+      JSON.stringify(call),
+    );
+    expect(rest).toEqual([]);
+    expect(first).toContain("Sign-ups dropped");
+    expect(first).not.toContain("no company name to give");
+    expect(second).toContain("no company name to give");
+    expect(second).not.toContain("Sign-ups dropped");
+    const bookmark = await deps.bookmarks.get(CONVERSATION);
+    expect(bookmark?.processedThrough).toBe(3);
+  });
+
+  it("keeps nothing for a group that is gone", async () => {
+    said = groupFirst(3);
+    found = [learned(3, "Freelancers leave at the company field")];
     await pickUpChannel(pickup(true), CONVERSATION, "job-1");
-
-    const read = JSON.stringify(extract.mock.calls);
-    expect(read).toContain("no company name to give");
-    expect(read).not.toContain("Sign-ups dropped");
-    expect(read).not.toContain("company field");
+    expect(JSON.stringify(extract.mock.calls)).not.toContain("Sign-ups");
   });
 
   it("asks for insights only when they are picked up, and writes none otherwise", async () => {
