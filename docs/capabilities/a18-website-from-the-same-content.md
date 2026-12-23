@@ -13,5 +13,5 @@ bundles: [site]
 docs:
   [docs/customization-guide, docs/theming-guide, docs/external-site-authoring]
 maturity: Production
-checkedAt: 0.2.0-alpha.1181 # The Site SDK rebuild preserves publishing from the same content and fingerprinted assets.
+checkedAt: 0.2.0-alpha.1181 # The shared connection and operator link changes do not alter the site builder's content or asset pipeline.
 ---
