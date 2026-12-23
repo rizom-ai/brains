@@ -212,7 +212,10 @@ describe("picking up a channel's insights", () => {
     expect(stored?.id).toBe("discord-1466-group-insight-3-1");
     expect(shared).toEqual([{ entityType: "insight", id: stored?.id }]);
     const bookmark = await deps.bookmarks.get(CONVERSATION);
-    expect(bookmark?.notices?.[0]).toMatchObject({ forGroup: true });
+    expect(bookmark?.notices?.[0]).toMatchObject({
+      forGroup: true,
+      groupId: "grp_1",
+    });
   });
 
   it("counts a group's batch as done only once it is shared", async () => {
@@ -259,11 +262,89 @@ describe("picking up a channel's insights", () => {
     expect(bookmark?.processedThrough).toBe(3);
   });
 
+  it("uses each audience's own channel name and reports the whole catch-up", async () => {
+    said = groupFirst(2).map((one, index) => ({
+      ...one,
+      metadata: {
+        ...one.metadata,
+        source: {
+          messageId: one.id,
+          channelName: index < 2 ? "Board" : "Team",
+        },
+      },
+    }));
+    extract.mockResolvedValueOnce({
+      claims: [learned(2, "Board finding", said)],
+    });
+    extract.mockResolvedValueOnce({
+      claims: [learned(3, "Team finding", said)],
+    });
+    const share = mock(async (): Promise<void> => {});
+    const result = await pickUpChannel(
+      {
+        ...pickup(true),
+        group: async () => ({ userIds: new Set(), share }),
+      },
+      CONVERSATION,
+      "job-1",
+    );
+
+    const stored = await insights();
+    expect(
+      stored.find((item) => item.visibility === "restricted")?.metadata
+        .channelName,
+    ).toBe("Board");
+    expect(
+      stored.find((item) => item.visibility === "shared")?.metadata.channelName,
+    ).toBe("Team");
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      status: "processed",
+      through: 3,
+      insights: ["discord-1466-group-insight-2-1", "discord-1466-insight-3-1"],
+    });
+  });
+
+  it("does not use a former group's room name as the team's fallback", async () => {
+    said = groupFirst(2);
+    await deps.bookmarks.set(CONVERSATION, { processedThrough: 2 });
+    found = [learned(3, "Team finding", said)];
+    await pickUpChannel(
+      { ...pickup(true), contextSize: 0 },
+      CONVERSATION,
+      "job-1",
+    );
+    const [stored] = await insights();
+    expect(stored?.visibility).toBe("shared");
+    expect(stored?.metadata.channelName).toBeUndefined();
+  });
+
+  it("discards a late insight when another run has taken over", async () => {
+    const held = {
+      processedThrough: 0,
+      claim: { through: 3, jobId: "job-2", at: new Date().toISOString() },
+    };
+    extract.mockImplementation(async () => {
+      await deps.bookmarks.set(CONVERSATION, held);
+      return { claims: [learned(3, "Late finding")] };
+    });
+    expect(await pickUpChannel(pickup(true), CONVERSATION, "job-1")).toEqual({
+      status: "claimed-elsewhere",
+    });
+    expect(await insights()).toEqual([]);
+    expect(await deps.bookmarks.get(CONVERSATION)).toEqual(held);
+  });
+
   it("keeps nothing for a group that is gone", async () => {
     said = groupFirst(3);
     found = [learned(3, "Freelancers leave at the company field")];
     await pickUpChannel(pickup(true), CONVERSATION, "job-1");
-    expect(JSON.stringify(extract.mock.calls)).not.toContain("Sign-ups");
+    expect(extract).not.toHaveBeenCalled();
+    expect(await insights()).toEqual([]);
+    expect(await deps.bookmarks.get(CONVERSATION)).toMatchObject({
+      processedThrough: 3,
+      notices: [],
+    });
   });
 
   it("asks for insights only when they are picked up, and writes none otherwise", async () => {

@@ -750,13 +750,14 @@ export function createChatInterface(
         }
         const adapter = app?.channel(channelId).adapter;
         if (
-          adapter &&
+          !adapter ||
           !noticeFitsPlace(
             await placeOf({ id: channelId, channelId, isDM: false, adapter }),
             await runtime.conversations.getMessages(
               getChatConversationId(interfaceType, channelId),
               { limit: 50 },
             ),
+            request.groupId,
           )
         )
           throw new Error(

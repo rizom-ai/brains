@@ -62,7 +62,14 @@ function spaceNoticeText({ title, lines }: SpaceNoticeContent): string {
 export function noticeFitsPlace(
   place: Place,
   recent: readonly { metadata?: unknown }[],
+  intendedGroup: string | undefined,
 ): boolean {
+  // A queued notice can outlive the messages in the recent history window.
+  if (
+    intendedGroup !== undefined &&
+    (place.kind !== "shared" || place.audience.groupId !== intendedGroup)
+  )
+    return false;
   if (place.kind === "private") return true;
   const { permissionLevel, groupId } = place.audience;
   return !recent.some(({ metadata }) => {
