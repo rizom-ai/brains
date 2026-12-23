@@ -5,6 +5,7 @@ import {
   mkdtemp,
   readFile,
   readdir,
+  rename,
   rm,
   truncate,
   writeFile,
@@ -49,7 +50,9 @@ const deps = {
 };
 const live = (
   flags: Record<string, string | boolean> = {},
-  overrides: Partial<typeof deps> = {},
+  overrides: Partial<Omit<typeof deps, "env">> & {
+    env?: NodeJS.ProcessEnv;
+  } = {},
 ): Promise<CommandResult> =>
   runRecovery(
     "backup",
@@ -282,6 +285,61 @@ test("says what a live backup needs when the instance is no btrfs subvolume", as
   expect(result.message).toContain("btrfs subvolume");
   expect(result.message).toContain("--stopped");
   expect(await readdir(store)).toEqual([]);
+});
+
+/** Rearrange the fixture as a deployed server keeps it. */
+async function deploy(): Promise<string> {
+  const runtime = join(root, "app");
+  await mkdir(runtime);
+  for (const name of ["package.json", "bun.lock"])
+    await rename(join(source, name), join(runtime, name));
+  await mkdir(join(source, "brain-runtime"));
+  await rename(join(source, "data/auth"), join(source, "brain-runtime/auth"));
+  await rename(join(source, "data"), join(source, "brain-state"));
+  await mkdir(join(source, "brain-state/backups/predeploy-1"), {
+    recursive: true,
+  });
+  await mkdir(join(source, "brain-config"));
+  return runtime;
+}
+
+test("backs up a deployed brain from its volume, with the image's package files", async () => {
+  const runtime = await deploy();
+  await leaseFrom(join(source, "brain-state/brain.db"));
+  const before = await readdir(source, { recursive: true });
+  const result = await live(
+    { runtime },
+    { env: { ...env, XDG_DATA_HOME: "/data" } },
+  );
+  expect(result.success, result.message).toBe(true);
+  // Only SQLite may have removed its own logs meanwhile; we moved nothing.
+  expect(before).toEqual(
+    expect.arrayContaining(await readdir(source, { recursive: true })),
+  );
+  await restored();
+  expect(await readdir(join(target, "data"))).not.toContain("backups");
+  expect(await Bun.file(join(target, "data/auth/auth.db")).exists()).toBe(true);
+  expect(await readFile(join(target, "brain-data/note.md"), "utf8")).toBe(
+    "committed",
+  );
+}, 30000);
+
+test("names deployed storage it does not know instead of leaving it out", async () => {
+  const runtime = await deploy();
+  await mkdir(join(source, "brain-runtime/ledger"));
+  const result = await live({ runtime });
+  expect(result.success).toBe(false);
+  expect(result.message).toContain("brain-runtime/ledger");
+  await rm(join(source, "brain-runtime/ledger"), { recursive: true });
+  await mkdir(join(source, "brain-extra"));
+  expect((await live({ runtime })).message).toContain("brain-extra");
+  expect(await readdir(store)).toEqual([]);
+}, 30000);
+
+test("takes --runtime only with --live", async () => {
+  const result = await live({ live: false, stopped: true, runtime: root });
+  expect(result.success).toBe(false);
+  expect(result.message).toContain("--runtime");
 });
 
 test.skipIf(!btrfs)(

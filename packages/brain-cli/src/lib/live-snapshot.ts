@@ -2,6 +2,7 @@ import { lstat, readFile, readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { runProcess } from "@brains/utils/run-process";
 import { RecoveryError, trees } from "./backup-manifest";
+import { deployedTrees } from "./deployed-layout";
 
 /** How a live backup freezes one instant of a running instance. */
 export interface LiveSnapshotDeps {
@@ -38,8 +39,15 @@ export async function snapshotSubvolume(
   if (nested.length > 0) throw separate(nested);
 }
 
+const backedUp: readonly string[] = [
+  "brain.yaml",
+  "data",
+  ...trees,
+  deployedTrees.state,
+  deployedTrees.runtime,
+];
 const isBackedUp = (path: string): boolean =>
-  ["data", ...trees].includes(path.split(sep)[0] ?? "");
+  backedUp.includes(path.split(sep)[0] ?? "");
 
 function separate(paths: string[]): RecoveryError {
   return new RecoveryError(
@@ -78,5 +86,5 @@ async function emptySubvolumes(root: string): Promise<string[]> {
       )
     ).flat();
   };
-  return (await Promise.all(["data", ...trees].map(visit))).flat();
+  return (await Promise.all(backedUp.map(visit))).flat();
 }
