@@ -8,6 +8,7 @@ import type {
   AuthSetupDeliveryInput,
 } from "./auth-admin";
 import { z } from "@brains/utils/zod";
+import { defineChannel, type Channel } from "./channel";
 import type { JsonObject } from "./json";
 
 export interface AuthPrincipal {
@@ -211,6 +212,16 @@ export const peopleGroupOperationSchema: z.ZodDiscriminatedUnion<
 ]);
 
 export type PeopleGroupOperation = z.output<typeof peopleGroupOperationSchema>;
+
+/**
+ * Who has access changed: a role, a status, an account removed, or a group.
+ * Heard by what keeps places in step with people, which reads them anew.
+ */
+export const peopleChangedChannel: Channel<
+  Record<string, never>,
+  unknown,
+  "auth:people-changed"
+> = defineChannel("auth:people-changed", z.strictObject({}));
 
 export interface PeopleGroupAccess {
   list(): Promise<PeopleGroup[]>;

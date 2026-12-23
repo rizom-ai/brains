@@ -10,6 +10,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import {
   a2aPeerTrustChangedChannel,
+  peopleChangedChannel,
   authIdentityLinkedChannel,
   type AuthIdentitySummary,
   BRAIN_BOT_LOCALPART,
@@ -546,6 +547,13 @@ export function createMatrixServerPackage(
               botPassword: held.botPassword,
               ...(deps.fetch ? { fetch: deps.fetch } : {}),
             }),
+        );
+        let tendRooms: (() => Promise<void>) | undefined;
+        runtime.listen(
+          peopleChangedChannel,
+          // Not waited for: an admin's change is made either way.
+          async () => void tendRooms?.(),
+          { mode: "observe" },
         );
         runtime.listen(
           a2aPeerTrustChangedChannel,
@@ -1084,6 +1092,7 @@ export function createMatrixServerPackage(
                 failed(error);
               }
             });
+          tendRooms = tendKeptRooms;
           people = devices;
           runtime.operationalHealth("matrix-devices", () => devices.health());
           const round = async (): Promise<void> => {

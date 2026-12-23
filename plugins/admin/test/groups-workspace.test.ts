@@ -1,5 +1,6 @@
 import type { Plugin } from "@brains/plugins";
 import { afterEach, describe, expect, it } from "bun:test";
+import { peopleChangedChannel } from "@brains/contracts";
 import { authServiceOf, authServicePlugin } from "@brains/auth-service";
 import { createMockShell, createTempDataDir } from "@brains/plugins/test";
 
@@ -35,6 +36,11 @@ describe("Administration Groups tab", () => {
     const chloe = await service.createUser({
       displayName: "Chloe Reader",
       role: "public",
+    });
+    let announced = 0;
+    shell.getMessageBus().subscribe(peopleChangedChannel.name, async () => {
+      announced += 1;
+      return { success: true };
     });
     const actor = {
       ...adminActor,
@@ -116,5 +122,7 @@ describe("Administration Groups tab", () => {
       "Delete Board? Its members stop reading everything shared with the group.",
     );
     expect(await service.peopleGroups.list()).toEqual([]);
+    // Created, joined, given a room, let it go, left, deleted.
+    expect(announced).toBe(6);
   });
 });

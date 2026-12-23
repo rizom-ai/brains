@@ -49,7 +49,7 @@ What is not covered: a copy of a store taken after the last mark and put back wi
 `src/group-rooms.ts` keeps a room for each people group that has one, the way the team's room is kept, at `#group-<group id>:<server>`.
 
 - **Who is in it.** The group's members with an active Trusted or Admin account. Someone with a Public account stays out, though the group's shared records reach them.
-- **How fast.** Every minute, as with the team's room. Its name follows the group's.
+- **How fast.** At once when an admin changes the group or somebody's access (`auth:people-changed`), and every minute, as with the team's room. Its name follows the group's.
 - **Letting it go.** When an admin lets the room go, or deletes the group, the people in it stay and may bring others in. Giving the group a room again takes the same one back.
 
 ## More rooms and direct messages

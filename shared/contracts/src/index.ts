@@ -266,6 +266,7 @@ export {
   type PeopleGroup,
   type PeopleGroupAccess,
   type PeopleGroupOperation,
+  peopleChangedChannel,
   peopleGroupOperationSchema,
   type CreateInvitationRequest,
   type GrantA2APeerTrustInput,

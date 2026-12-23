@@ -9,7 +9,11 @@ import {
   type OperatorRegionBlock,
   type OperatorViewBlock,
 } from "@brains/sdk/services";
-import { roomsListContract } from "@brains/contracts";
+import {
+  roomsListContract,
+  type PeopleGroup,
+  type PeopleGroupOperation,
+} from "@brains/contracts";
 import { capitalize } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import {
@@ -26,6 +30,7 @@ import {
 import { peopleQuerySchema, type SelectedSchema } from "./people-actions";
 import {
   adminWorkspaceSource,
+  announcePeople,
   mutationContext,
   requireAuthBackend,
   type AdminWorkspaceSource,
@@ -176,6 +181,14 @@ export function createGroupHandlers(
       personId: user?.personId ?? "",
     };
   };
+  const apply = async (
+    actorUserId: string,
+    operation: PeopleGroupOperation,
+  ): Promise<PeopleGroup> => {
+    const group = await auth().peopleGroups.apply(actorUserId, operation);
+    await announcePeople(runtime);
+    return group;
+  };
   const actor = (caller: OperatorCaller | null): string =>
     mutationContext(caller).actorUserId;
   return {
@@ -190,7 +203,7 @@ export function createGroupHandlers(
         ).status === "answered",
     }),
     create: async (caller, input): Promise<StatusResult> => {
-      const group = await auth().peopleGroups.apply(actor(caller), {
+      const group = await apply(actor(caller), {
         action: "create",
         name: input.name,
       });
@@ -199,7 +212,7 @@ export function createGroupHandlers(
       };
     },
     remove: async (caller, input): Promise<StatusResult> => {
-      const group = await auth().peopleGroups.apply(actor(caller), {
+      const group = await apply(actor(caller), {
         action: "delete",
         groupId: input.groupId,
       });
@@ -210,14 +223,14 @@ export function createGroupHandlers(
       revision: input.groupId,
     }),
     setRoom: async (caller, { groupId }, hasRoom): Promise<StatusResult> => {
-      const { name } = await auth().peopleGroups.apply(actor(caller), {
+      const { name } = await apply(actor(caller), {
         action: "set-room",
         groupId,
         hasRoom,
       });
       return {
         status: hasRoom
-          ? `${name} has a room. It is in its members' Chat within a minute or two.`
+          ? `${name} has a room. Its members find it in Chat.`
           : `The room of ${name} belongs to the people in it now.`,
       };
     },
@@ -232,7 +245,7 @@ export function createGroupHandlers(
     },
     addMember: async (caller, input): Promise<StatusResult> => {
       const { group, person, personId } = await named(input);
-      await auth().peopleGroups.apply(actor(caller), {
+      await apply(actor(caller), {
         action: "add-member",
         groupId: input.groupId,
         personId,
@@ -248,7 +261,7 @@ export function createGroupHandlers(
     },
     removeMember: async (caller, input): Promise<StatusResult> => {
       const { group, person, personId } = await named(input);
-      await auth().peopleGroups.apply(actor(caller), {
+      await apply(actor(caller), {
         action: "remove-member",
         groupId: input.groupId,
         personId,
