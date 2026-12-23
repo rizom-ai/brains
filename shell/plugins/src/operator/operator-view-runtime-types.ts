@@ -26,6 +26,8 @@ export type RuntimeOperatorTone = OperatorTone;
 
 export type RuntimeOperatorLaunchIntent =
   | { readonly target: "account-settings" }
+  /** Opens a shared connection's form under Connections. */
+  | { readonly target: "connection"; readonly id: string }
   | { readonly target: "invitations" }
   | {
       readonly target: "admin-peer-invite";

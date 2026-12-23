@@ -119,7 +119,12 @@ export function ownerNewsletterPackage(
               id: "resend",
               title: "Resend",
               fields: [
-                { kind: "email", key: "sender", label: "Sender address" },
+                {
+                  kind: "email",
+                  key: "sender",
+                  label: "Sender address",
+                  prefill: true,
+                },
                 {
                   kind: "text",
                   key: "segment",

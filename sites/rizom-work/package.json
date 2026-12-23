@@ -1,6 +1,6 @@
 {
   "name": "@rizom/site-rizom-work",
-  "version": "0.2.0-alpha.280",
+  "version": "0.2.0-alpha.281",
   "description": "rizom.work: Rizom B.V.'s site for hubs and teams, told as a story beside its drawing",
   "type": "module",
   "exports": {
@@ -15,8 +15,8 @@
     "prepack": "publish-manifest prepare"
   },
   "dependencies": {
-    "@rizom/site": "0.2.0-alpha.264",
-    "@rizom/site-rizom-ai": "0.2.0-alpha.337"
+    "@rizom/site": "0.2.0-alpha.265",
+    "@rizom/site-rizom-ai": "0.2.0-alpha.338"
   },
   "publishPeerDependencies": {
     "@rizom/brain": ">=0.2.0-alpha.875 <0.3.0",
