@@ -1,5 +1,49 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1175
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1175
+  - @brains/content-formatters@0.2.0-alpha.1175
+  - @brains/contracts@0.2.0-alpha.1175
+  - @brains/site-composition@0.2.0-alpha.1175
+  - @brains/utils@0.2.0-alpha.1175
+  - @brains/ai-service@0.2.0-alpha.1175
+  - @brains/content-service@0.2.0-alpha.1175
+  - @brains/conversation-service@0.2.0-alpha.1175
+  - @brains/entity-service@0.2.0-alpha.1175
+  - @brains/identity-service@0.2.0-alpha.1175
+  - @brains/job-queue@0.2.0-alpha.1175
+  - @brains/mcp-service@0.2.0-alpha.1175
+  - @brains/messaging-service@0.2.0-alpha.1175
+  - @brains/recurring-checks@0.2.0-alpha.1175
+  - @brains/runtime-state@0.2.0-alpha.1175
+  - @brains/templates@0.2.0-alpha.1175
+
+## 0.2.0-alpha.1174
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1174
+  - @brains/content-formatters@0.2.0-alpha.1174
+  - @brains/contracts@0.2.0-alpha.1174
+  - @brains/site-composition@0.2.0-alpha.1174
+  - @brains/utils@0.2.0-alpha.1174
+  - @brains/ai-service@0.2.0-alpha.1174
+  - @brains/content-service@0.2.0-alpha.1174
+  - @brains/conversation-service@0.2.0-alpha.1174
+  - @brains/entity-service@0.2.0-alpha.1174
+  - @brains/identity-service@0.2.0-alpha.1174
+  - @brains/job-queue@0.2.0-alpha.1174
+  - @brains/mcp-service@0.2.0-alpha.1174
+  - @brains/messaging-service@0.2.0-alpha.1174
+  - @brains/recurring-checks@0.2.0-alpha.1174
+  - @brains/runtime-state@0.2.0-alpha.1174
+  - @brains/templates@0.2.0-alpha.1174
+
 ## 0.2.0-alpha.1173
 
 ### Patch Changes
