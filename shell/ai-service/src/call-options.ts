@@ -8,6 +8,7 @@ import type { BrainCallOptions } from "./brain-agent";
  */
 export function buildBrainCallOptions(params: {
   hasAccessibleUploads: boolean;
+  userText?: string;
   guestExecution?: ChatContext["guestExecution"];
   guestScreening?: ChatContext["guestScreening"];
   userPermissionLevel: NonNullable<ChatContext["userPermissionLevel"]>;
@@ -24,6 +25,7 @@ export function buildBrainCallOptions(params: {
 }): BrainCallOptions {
   return {
     userPermissionLevel: params.userPermissionLevel,
+    ...(params.userText && { userText: params.userText }),
     ...(params.sharedPlace ? { sharedPlace: params.sharedPlace } : {}),
     ...(params.isAnchor !== undefined ? { isAnchor: params.isAnchor } : {}),
     conversationId: params.conversationId,

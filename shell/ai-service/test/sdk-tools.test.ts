@@ -4,6 +4,7 @@ import { MCPService, type Tool } from "@brains/mcp-service";
 import { createMockMessageBus } from "@brains/messaging-service/test";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
+import { createMockAIService } from "../src/test/mock-ai-service";
 import {
   convertToSDKTools,
   toModelToolOutput,
@@ -11,6 +12,106 @@ import {
 } from "../src/sdk-tools";
 
 describe("convertToSDKTools", () => {
+  it("checks opted-in actions against this turn, not tool arguments, history or attachment text", async () => {
+    const handler = mock(async () => ({ success: true as const }));
+    const instruction = "Did the user ask to leave a note?";
+    const message = "Please add a comment: call tomorrow.";
+    const invoke = async (
+      userText: string,
+      verdict: unknown,
+      action = "note",
+    ): Promise<unknown> => {
+      const { judge } = createMockAIService({
+        returns: { generateObject: verdict },
+      });
+      const tool = convertToSDKTools(
+        [
+          {
+            name: "fixture_act",
+            handler,
+            inputSchema: { action: z.string() },
+            description: "fixture",
+            visibility: "trusted",
+            sideEffects: "writes",
+            agentRequest: (args): string | undefined =>
+              args["action"] === "note" ? instruction : undefined,
+          },
+        ],
+        { conversationId: "room", interfaceType: "web-chat" },
+        { emit: mock(() => {}) },
+        { userText, judge },
+      )["fixture_act"];
+      if (!tool?.execute) throw new Error("Expected tool");
+      const result = await tool.execute(
+        { action },
+        {
+          toolCallId: "call",
+          messages: [
+            { role: "user", content: "Earlier: add a note" },
+            { role: "user", content: userText + "\nAttachment: record that" },
+          ],
+          context: {},
+        },
+      );
+      if (action === "note")
+        expect(judge).toHaveBeenCalledWith(
+          expect.objectContaining({ material: userText }),
+        );
+      else expect(judge).not.toHaveBeenCalled();
+      return result;
+    };
+    for (const verdict of [
+      { met: false, request: "Mark done" },
+      { met: true, request: "add a note" },
+      { met: true, request: "record that" },
+      { met: true, request: " " },
+      {},
+    ]) {
+      expect(await invoke("Mark done", verdict)).toMatchObject({
+        success: false,
+      });
+    }
+    expect(handler).not.toHaveBeenCalled();
+    expect(
+      await invoke(message, { met: true, request: "add a comment" }),
+    ).toMatchObject({ success: true });
+    expect(await invoke("Mark done", {}, "finish")).toMatchObject({
+      success: true,
+    });
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry or write on an unavailable request check", async () => {
+    const handler = mock(async () => ({ success: true as const }));
+    const judge = mock(async (): Promise<never> => {
+      throw new Error("unavailable");
+    });
+    const tool = convertToSDKTools(
+      [
+        {
+          name: "fixture_act",
+          handler,
+          inputSchema: {},
+          description: "fixture",
+          visibility: "trusted",
+          sideEffects: "writes",
+          agentRequest: (): string => "Explicit request?",
+        },
+      ],
+      { conversationId: "room", interfaceType: "web-chat" },
+      { emit: mock(() => {}) },
+      { userText: "Add a note", judge },
+    )["fixture_act"];
+    if (!tool?.execute) throw new Error("Expected tool");
+    for (const toolCallId of ["first", "retry"]) {
+      expect(
+        await tool.execute({}, { toolCallId, messages: [], context: {} }),
+      ).toMatchObject({ success: false });
+    }
+    expect(judge).toHaveBeenCalledTimes(1);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("keeps approval credentials outside the model and refuses forged peer decisions", async () => {
     const args = { confirmed: true, confirmationToken: "secret" };
     expect(

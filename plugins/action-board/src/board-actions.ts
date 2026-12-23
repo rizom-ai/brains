@@ -204,7 +204,7 @@ export const boardBlock: BoardStep<"block"> = stepAction(
 );
 export const boardFinish: BoardStep<"finish"> = stepAction(
   "finish",
-  "Mark a card done.",
+  "Mark a card done directly from To do, Doing or Blocked. Do not start or resume it first.",
 );
 export const boardReopen: BoardStep<"reopen"> = stepAction(
   "reopen",
@@ -248,7 +248,7 @@ export const boardUpdate: ActionDefinition<
 > = defineAction({
   name: "update",
   description:
-    "Change an existing card's dueDate (YYYY-MM-DD), replace its owner (assigneeId from members; for me use `you`), or both together. Open the card first for id and revision. To change only the date, omit assigneeId: the existing owner stays, even if not listed in members. If asked to assign to me but `you` is absent, or a requested owner is missing, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
+    "Only for a dueDate (YYYY-MM-DD), owner (assigneeId from members; for me use `you`), or both together. To mark a card done use system_transition with finish instead. Open the card first for id and revision. To change only the date, omit assigneeId: the existing owner stays, even if not listed in members. If asked to assign to me but `you` is absent, or a requested owner is missing, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
   permission: "trusted",
   confirmation: { kind: "prepared" },
   input: updateInput,
@@ -267,7 +267,9 @@ export const boardNote: ActionDefinition<
 > = defineAction({
   name: "note",
   description:
-    "Add a note to a card under the caller's name. A note never changes a deadline or assignment; use update for that.",
+    "Append a note to an existing Board card under the caller's name. A reason for moving a card is not a request for a note. For deadlines or assignments use update.",
+  agentRequest:
+    "Did the user explicitly ask to record a note or comment on a card? Explaining why to move, close or reschedule a card is not a request for a note. A request to both move and leave a note counts. Advice, negations and hypothetical notes do not.",
   permission: "trusted",
   input: noteInput,
   output: moveResultSchema,

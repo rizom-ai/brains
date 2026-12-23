@@ -3,7 +3,7 @@ import {
   parseMarkdown,
   firstMarkdownHeading,
   markdownSections,
-  rewriteMarkdownLinks,
+  markdownLinks,
   generateMarkdown,
   updateFrontmatterField,
 } from "../src/markdown";
@@ -16,10 +16,32 @@ describe("Markdown Utilities", () => {
     const text = (url: string): string =>
       `- [**${old}**](${url} "${old}") and <${url}>\n\n[other](${old}#keep) [ref][a]\n\n[a]: <${url}>\n\n${example}`;
     expect(
-      rewriteMarkdownLinks(text(old), (url) =>
-        url === old ? page : undefined,
-      ),
+      markdownLinks(text(old)).rewrite((url) => (url === old ? page : url)),
     ).toBe(text(page));
+  });
+
+  it("only offers destinations in use and unlinks missing references without touching code", () => {
+    const source = markdownLinks(
+      "[**yes**](cite:one) [no][x] `never [code](cite:foo)`\n\n[x]: cite:missing\n\n[unused]: cite:unused",
+    );
+    expect([...source.destinations]).toEqual(["cite:one", "cite:missing"]);
+    expect(
+      source
+        .rewrite((url) =>
+          url === "cite:one" ? "https://site.test/a(b)" : undefined,
+        )
+        .trim(),
+    ).toBe("[**yes**](<https://site.test/a(b)>) no `never [code](cite:foo)`");
+  });
+
+  it("does not leave a GFM autolink after rejecting a destination", () => {
+    const input =
+      "See https://wrong.test/page, <https://wrong.test/> and [the page](/bad).";
+    const text = markdownLinks(input).rewrite(() => undefined);
+    expect(text).toBe(
+      "See `https://wrong.test/page`, `https://wrong.test/` and the page.",
+    );
+    expect(markdownLinks(text).destinations.size).toBe(0);
   });
 
   it("indexes visible heading labels and bounded prose, not code or link targets", () => {

@@ -28,6 +28,7 @@ import {
 import { parseMarkdown } from "@brains/utils/markdown";
 import { playbookEntity, playbookFrontmatterSchema } from "./entity";
 import { buildInstructions } from "./lib/render";
+import { ReviewComparisonReader } from "./lib/review-comparison";
 import { playbookStatusResponseSchema } from "./lib/status";
 import { errorMessage, type GoalCheck } from "./lib/run-engine";
 import { createJudgeGoalCheck } from "./judge-goal-check";
@@ -47,12 +48,14 @@ const reviews = [
   {
     plugin: "unified-inbox",
     id: "inbox-review",
+    record: "action-item",
     markdown: inboxReview,
     intent: "prioritize what deserves attention now and what can wait",
   },
   {
     plugin: "opportunity",
     id: "opportunity-review",
+    record: "opportunity",
     markdown: opportunityReview,
     intent:
       "choose which opportunities, grants or applications are worth pursuing",
@@ -60,11 +63,12 @@ const reviews = [
   {
     plugin: "action-board",
     id: "board-review",
+    record: "action-item",
     markdown: boardReview,
     intent:
       "assess whether the team will deliver on commitments and what is at risk",
   },
-];
+] as const;
 
 export type {
   LifecyclePlaybookConfig,
@@ -101,7 +105,13 @@ const manageInputSchema = {
       "The playbook's stable slug/id. REQUIRED for action=start. For action=status, this field is REQUIRED whenever the user's request names a specific playbook; omit only when the user asks for conversation-wide status without naming one.",
     ),
   lifecycle: z.string().min(1).optional(),
-  event: z.string().min(1).optional(),
+  event: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "For send-event, copy a listed valid event or operator action. A review answer needs no event.",
+    ),
   fromState: z.string().min(1).optional(),
   context: z.record(z.string(), z.unknown()).optional(),
 };
@@ -196,7 +206,10 @@ export function createPlaybooksPackage(
             operations ??= new PlaybookOperations({
               config,
               store: new PlaybookRunStore(runtime.classRuntimeState),
-              reviewIds: new Set(reviews.map(({ id }) => id)),
+              reviews: new ReviewComparisonReader(
+                runtime,
+                new Map(reviews.map(({ id, record }) => [id, record])),
+              ),
               goalCheck: deps.goalCheck ?? createJudgeGoalCheck(runtime),
               logger: runtime.logger,
               readPlaybook: async (
@@ -345,7 +358,7 @@ export function createPlaybooksPackage(
                   }));
                 if (!result.success) {
                   // The class answered the reason, which the agent acts on.
-                  throw new SdkError("handler_failed", {
+                  throw new SdkError(result.code ?? "handler_failed", {
                     publicMessage: clipPublicMessage(result.error),
                   });
                 }

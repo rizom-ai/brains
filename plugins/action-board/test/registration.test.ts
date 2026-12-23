@@ -93,6 +93,20 @@ describe("the action board's registered surface", () => {
     }
   });
 
+  it("checks note intent only on the chat route, not for a move or a direct action", async () => {
+    const { capabilities } = await installed();
+    const tool = capabilities
+      .flatMap((c) => c.tools)
+      .find((t) => t.name === "action-board_act");
+    if (!tool) throw new Error("Missing Board action tool");
+    const check = tool.agentVariant?.("trusted")?.agentRequest;
+    if (!check) throw new Error("Missing Board request check");
+    expect(check({ action: "note" })).toContain("note");
+    expect(check({ action: "update" })).toBeUndefined();
+    expect(check({ action: "finish" })).toBeUndefined();
+    expect(tool.agentRequest).toBeUndefined();
+  });
+
   it("brings blocked cards to the Inbox and offers tracking, in the main process only", async () => {
     const { shell } = await installed();
     const inbox = shell.getInboxRegistry();

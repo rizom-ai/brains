@@ -76,6 +76,10 @@ When shared space memory is enabled and the channel is configured, the Brain can
 
 Ask the brain to add an action item, with an owner from the team and a due date if you have one. The **Board** in Studio, under **Home**, shows open items in To do, Doing and Blocked, and in Done the items finished in the last 14 days, up to 20. Dropped items leave the board. Blocked items also show up in the admins' Inbox, so nothing stalls quietly.
 
+To leave a reminder without moving a card, ask “Add a note to the room booking card: Call the venue after lunch.” If you want to keep the reason for a move, ask for both: “Mark the room booking done and note that the venue confirmed access.”
+
+Come back to the same chat and ask “Run our Board review again. What changed, and what’s still at risk?” The review checks the cards it opened last time against the live Board. A reminder to call the venue is not evidence that someone called. A new deadline changes the plan, not the result.
+
 If the task is already on the Board, ask to change that card: “Assign the room booking to me and make it due Thursday.” Check the owner and date before approving. The card stays in its column and keeps its notes. If someone edits it while you’re deciding, open it again to review the latest version.
 
 For a decision you already saved as a Shared note, open **More document actions → Create card from note**. Review the audience and wording, choose an assignee and date, then select **Add to To do**. Your teammate can choose **Assigned to me** on the Board and follow **Open source note** to see why the work matters.

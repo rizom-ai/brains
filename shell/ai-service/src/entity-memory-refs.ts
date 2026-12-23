@@ -228,7 +228,12 @@ const readEntitySchema = z.object({
   id: z.string().min(1),
   entityType: z.string().min(1),
 });
-const getReadSchema = z.object({ entity: readEntitySchema });
+const getReadSchema = z.object({
+  entity: readEntitySchema.extend({ contentHash: z.string().optional() }),
+});
+const openCardReadSchema = z.object({
+  open: z.object({ id: z.string().min(1), revision: z.string().min(1) }),
+});
 const searchReadSchema = z.object({
   results: z.array(z.object({ entity: readEntitySchema })),
 });
@@ -237,23 +242,33 @@ const searchReadSchema = z.object({
 export function buildRetrievedEntityRefs(
   toolResults: ToolResultData[],
 ): AssistantTurn["retrieved"] {
-  const entities = toolResults.flatMap((result) => {
-    if (result.error) return [];
+  const refs = new Map<string, AssistantTurn["retrieved"][number]>();
+  const remember = (
+    entityType: string,
+    entityId: string,
+    revision?: string,
+  ): void => {
+    const key = `${entityType}/${entityId}`;
+    if (revision || !refs.has(key))
+      refs.set(key, {
+        entityType,
+        entityId,
+        ...(revision ? { revision } : {}),
+      });
+  };
+  for (const result of toolResults) {
+    if (result.error) continue;
     if (result.toolName === "system_get") {
-      const read = getReadSchema.safeParse(result.data);
-      return read.success ? [read.data.entity] : [];
+      const entity = getReadSchema.safeParse(result.data).data?.entity;
+      if (entity) remember(entity.entityType, entity.id, entity.contentHash);
+    } else if (result.toolName === "action-board_list") {
+      const card = openCardReadSchema.safeParse(result.data).data?.open;
+      if (card) remember("action-item", card.id, card.revision);
+    } else if (result.toolName === "system_search") {
+      const hits = searchReadSchema.safeParse(result.data).data?.results;
+      for (const { entity } of hits ?? [])
+        remember(entity.entityType, entity.id);
     }
-    if (result.toolName === "system_search") {
-      const read = searchReadSchema.safeParse(result.data);
-      return read.success ? read.data.results.map((hit) => hit.entity) : [];
-    }
-    return [];
-  });
-  const refs = new Map(
-    entities.map((entity) => [
-      `${entity.entityType}/${entity.id}`,
-      { entityType: entity.entityType, entityId: entity.id },
-    ]),
-  );
+  }
   return [...refs.values()].slice(0, 50);
 }

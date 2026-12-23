@@ -5,6 +5,7 @@ import {
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type { EntityLinks } from "./entity-citation";
+import { guestCitations } from "./guest-citations";
 import { definedFields } from "@brains/utils/strip-undefined";
 import { isPeerMessageTool } from "@brains/contracts/chat";
 import { getErrorMessage } from "@brains/utils/error";
@@ -177,6 +178,7 @@ export function buildAttachmentCardFromToolData(
 }
 
 export interface ExtractedResults {
+  guestAnswer?: string;
   toolResults: ToolResultData[];
   pendingConfirmations: PendingConfirmation[];
   cards: StructuredChatCard[];
@@ -428,18 +430,27 @@ export function extractToolResults(
     if (confirmedToolNames.size > 0) break;
   }
 
+  const citations =
+    guestQuestion !== undefined && answer !== undefined
+      ? guestCitations(answer, sourceCandidates, links)
+      : undefined;
   const sourcesCard = buildToolSourcesCard(
     selectAnswerSources(
       sourceCandidates,
-      answer,
+      citations?.prose ?? answer,
       guestQuestion === undefined
         ? undefined
-        : { question: guestQuestion, links },
+        : {
+            question: guestQuestion,
+            links,
+            cited: citations?.cited,
+          },
     ),
   );
   if (sourcesCard) cards.push(sourcesCard);
 
   return {
+    ...(citations && { guestAnswer: citations.render(cards) }),
     toolResults,
     pendingConfirmations,
     cards,

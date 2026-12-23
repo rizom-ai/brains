@@ -19,6 +19,7 @@ import {
   playbookStepKey,
 } from "./lib/run-machine";
 import { runProgress } from "./lib/progress";
+import type { ReviewComparisonReader } from "./lib/review-comparison";
 import { renderAgentContextItem, stateForAgent } from "./lib/render";
 import { LifecycleStarterRegistry } from "./lib/lifecycle-starters";
 import {
@@ -94,12 +95,12 @@ export const playbookManageInputSchema: z.ZodDiscriminatedUnion<
 /** A playbook_manage call's outcome, as the class's handlers answered it. */
 export type ManageResult =
   | { success: true; data: PlaybookStatusResponse }
-  | { success: false; error: string };
+  | { success: false; error: string; code?: "invalid_input" };
 
 /** What the operations read playbooks with, and where they keep runs. */
 interface PlaybookOperationsDeps {
   readonly config: PlaybooksConfig;
-  readonly reviewIds: ReadonlySet<string>;
+  readonly reviews: ReviewComparisonReader;
   readonly store: PlaybookRunStore;
   readonly goalCheck: GoalCheck;
   readonly logger: Logger;
@@ -125,18 +126,19 @@ export class PlaybookOperations {
   readonly goalCheck: GoalCheck;
   readonly runs: RunEngine;
   readonly lifecycleStarters: LifecycleStarterRegistry;
-  private readonly reviewIds: ReadonlySet<string>;
+  private readonly reviews: ReviewComparisonReader;
   private readonly runLocks = new Map<string, Promise<void>>();
 
   constructor(deps: PlaybookOperationsDeps) {
     this.config = deps.config;
-    this.reviewIds = deps.reviewIds;
+    this.reviews = deps.reviews;
     this.store = deps.store;
     this.goalCheck = deps.goalCheck;
     this.readPlaybook = deps.readPlaybook;
     this.readPlaybooks = deps.listPlaybooks;
     this.runs = new RunEngine({
       store: deps.store,
+      reviews: deps.reviews,
       goalCheck: deps.goalCheck,
       getPlaybook: (playbookId): Promise<ParsedPlaybook | undefined> =>
         this.getPlaybook(playbookId),
@@ -249,15 +251,16 @@ export class PlaybookOperations {
         : await this.store.findActiveByPlaybook(input.playbookId);
       const completed =
         conversationId &&
-        this.reviewIds.has(input.playbookId) &&
+        this.reviews.types.has(input.playbookId) &&
         prior?.status === "completed"
           ? prior
           : undefined;
       if (input.repeatAfter && input.repeatAfter !== completed?.id) {
         return {
           success: false,
+          code: "invalid_input",
           error:
-            "That is not the latest completed review in this conversation. Check its status before repeating it.",
+            "Nothing started. Check status for this review, then copy the latest completed activeRun.id exactly as repeatAfter if a fresh review was requested.",
         };
       }
       if (completed && !input.repeatAfter) {
@@ -299,6 +302,13 @@ export class PlaybookOperations {
           });
       // Other runs are this conversation's own, as status reports them.
       const data = await this.getStatus({ runId: run.id, conversationId });
+      if (completed) {
+        const comparison = await this.reviews.compare(completed);
+        if (comparison) {
+          data.sinceLastReview = comparison;
+          data.guidance = this.reviews.guidance(comparison);
+        }
+      }
       return { success: true, data };
     });
   }
@@ -749,7 +759,10 @@ export class PlaybookOperations {
     if (!run) {
       if (phase || !includeReview) return undefined;
       const last = latestRun(runs);
-      if (last?.status !== "completed" || !this.reviewIds.has(last.playbookId))
+      if (
+        last?.status !== "completed" ||
+        !this.reviews.types.has(last.playbookId)
+      )
         return undefined;
       // Only the kind of review, never the old answer or its evidence. This
       // remains useful when a fresh request comes after several follow-ups.

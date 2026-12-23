@@ -31,7 +31,6 @@ import {
 import { getErrorMessage } from "@brains/utils/error";
 import { isRecord } from "@brains/utils/is-record";
 import { type Logger } from "@brains/utils/logger";
-import { correctGuestLinks } from "./entity-citation";
 import type { IMCPService } from "@brains/mcp-service";
 import type {
   ConversationMessageActor,
@@ -598,6 +597,7 @@ export class TurnProcessor {
       (attachment) => attachment.source !== undefined,
     );
     return buildBrainCallOptions({
+      ...(!turn.guest && { userText: turn.input.message }),
       hasAccessibleUploads:
         hasCurrentUploadAttachments || prepared.uploadRefs.length > 0,
       guestExecution: turn.guestExecution,
@@ -724,16 +724,18 @@ export class TurnProcessor {
   private async recordGuestResponse(
     turn: AdmittedTurn,
     result: GenerateResult,
-    { toolResults, pendingConfirmations, cards }: ExtractedToolResults,
+    {
+      toolResults,
+      pendingConfirmations,
+      cards,
+      guestAnswer,
+    }: ExtractedToolResults,
   ): Promise<AgentResponse> {
     if (pendingConfirmations.length > 0)
       throw new Error("Guest execution denied");
-    // Apply site-owned corrections after selecting evidence. A replacement
-    // destination isn't proof that the model read the page.
+    // The same resolved text goes to related reading, history and transport.
     const refused = result.guestScreening?.outcome === "refused";
-    const answer = refused
-      ? result.text
-      : correctGuestLinks(result.text, this.deps.entityLinks);
+    const answer = refused ? result.text : (guestAnswer ?? result.text);
     const responseCards = refused
       ? cards
       : await this.withRelatedReading(cards, answer);

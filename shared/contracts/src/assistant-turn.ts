@@ -4,13 +4,19 @@ import { z } from "@brains/utils/zod";
 export const ASSISTANT_TURN_METADATA_KEY = "assistantTurn";
 
 type RetrievedEntitySchema = z.ZodObject<
-  { entityType: z.ZodString; entityId: z.ZodString },
+  {
+    entityType: z.ZodString;
+    entityId: z.ZodString;
+    revision: z.ZodOptional<z.ZodString>;
+  },
   z.core.$strict
 >;
 
 const retrievedEntitySchema: RetrievedEntitySchema = z.strictObject({
   entityType: z.string().min(1),
   entityId: z.string().min(1),
+  /** Exact record read, never a version inferred from a search result or tool input. */
+  revision: z.string().min(1).optional(),
 });
 
 type TurnToolCallSchema = z.ZodObject<

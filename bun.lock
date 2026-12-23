@@ -1628,8 +1628,10 @@
       "name": "@brains/playbooks",
       "version": "0.2.0-alpha.1150",
       "dependencies": {
+        "@brains/action-items": "workspace:*",
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
+        "@brains/opportunity-pipeline": "workspace:*",
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
         "xstate": "^5.32.1",
@@ -2485,6 +2487,7 @@
         "nanoid": "^5.0.4",
         "p-limit": "^7.3.0",
         "remark": "^15.0.1",
+        "remark-gfm": "^4.0.1",
         "zod": "^4.2.0",
       },
       "devDependencies": {

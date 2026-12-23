@@ -37,6 +37,9 @@ export interface ActionDefinition<
   TOutputSchema extends OperatorSchema = OperatorSchema,
 > extends OperationSignature<TName, TInputSchema, TOutputSchema> {
   readonly kind: "rizom-action";
+  /** An explicit request to check independently before a chat tool runs.
+   * Does not change permission, approval, Studio or direct MCP behaviour. */
+  readonly agentRequest?: string;
   /**
    * What confirming means. The agent confirms every batch; Studio asks as
    * declared. A `conditional` prepared confirmation lets Studio run it
@@ -185,6 +188,7 @@ export function defineAction<
   readonly name: TName;
   readonly description: string;
   readonly permission: UserPermissionLevel;
+  readonly agentRequest?: string;
   readonly confirmation?: WorkspaceActionConfirmation | undefined;
   readonly destructive?: true | undefined;
   readonly lifecycle?: EntityLifecycleInput | undefined;

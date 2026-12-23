@@ -4,47 +4,110 @@ export {
   updateFrontmatterField,
 } from "./markdown-frontmatter";
 import { remark } from "remark";
+import remarkGfm from "remark-gfm";
 import { toString } from "mdast-util-to-string";
 const remarkProcessor = remark();
 
-/** Replace only literal Markdown destinations. Keep the author's formatting,
- * link labels, examples in code, and all other prose byte-for-byte. */
-export function rewriteMarkdownLinks(
-  markdown: string,
-  replace: (url: string) => string | undefined,
-): string {
-  const tree = remarkProcessor.parse(markdown);
-  let result = "";
-  let cursor = 0;
-  function visit(node: (typeof tree.children)[number]): void {
-    if (node.type === "link" || node.type === "definition") {
-      const replacement = replace(node.url);
-      const start = node.position?.start.offset;
-      const end = node.position?.end.offset;
-      if (!replacement || start === undefined || end === undefined) return;
-      // Start beyond the label, which can itself contain the same URL.
-      const from =
-        node.type === "link" && markdown[start] === "["
-          ? (node.children.at(-1)?.position?.end.offset ?? start + 1)
-          : start;
-      const prefix = /^(?:<|\]\(\s*<?|\[.*?\]:\s*<?)/s.exec(
-        markdown.slice(from, end),
-      );
-      if (!prefix) return;
-      const offset = from + prefix[0].length;
-      if (
-        offset + node.url.length > end ||
-        !markdown.startsWith(node.url, offset)
-      )
-        return;
-      result += markdown.slice(cursor, offset) + replacement;
-      cursor = offset + node.url.length;
-    } else if ("children" in node) {
+const linkProcessor = remark().use(remarkGfm);
+
+/** Read and render the same links. Unused definitions and code examples are
+ * not citations. An omitted destination keeps the label, not a clickable link. */
+export function markdownLinks(markdown: string): {
+  destinations: ReadonlySet<string>;
+  prose: string;
+  rewrite: (resolve: (url: string) => string | undefined) => string;
+} {
+  const tree = linkProcessor.parse(markdown);
+  type Node = (typeof tree.children)[number];
+  type Link = Extract<Node, { type: "link" | "linkReference" | "definition" }>;
+  const nodes: Link[] = [];
+  const prose: string[] = [];
+  const definitions = new Map<string, string>();
+  function visit(node: Node): void {
+    if (node.type === "text") prose.push(node.value);
+    else if (node.type === "definition") {
+      if (!definitions.has(node.identifier))
+        definitions.set(node.identifier, node.url);
+      nodes.push(node);
+    } else if (node.type === "link" || node.type === "linkReference")
+      nodes.push(node);
+    else if ("children" in node)
       for (const child of node.children) visit(child);
-    }
   }
-  for (const child of tree.children) visit(child);
-  return result + markdown.slice(cursor);
+  for (const node of tree.children) visit(node);
+  const destinations = new Set<string>();
+  const spans = nodes.flatMap((node) => {
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if (start === undefined || end === undefined) return [];
+    const url =
+      node.type === "linkReference"
+        ? definitions.get(node.identifier)
+        : node.url;
+    if (node.type !== "definition" && url) destinations.add(url);
+    return [{ start, end, url, node }];
+  });
+  return {
+    destinations,
+    prose: prose.join(" "),
+    rewrite(resolve): string {
+      let result = "";
+      let cursor = 0;
+      for (const { start, end, url, node } of spans) {
+        const page = url && destinations.has(url) && resolve(url);
+        result += markdown.slice(cursor, start);
+        cursor = end;
+        const labelEnd =
+          node.type === "definition"
+            ? start
+            : (node.children.at(-1)?.position?.end.offset ?? start + 1);
+        const label =
+          markdown[start] === "["
+            ? markdown.slice(start + 1, labelEnd)
+            : undefined;
+        if (!page) {
+          if (node.type === "definition") continue;
+          // A bare address would be linked again by GFM. Keep it as an example.
+          if (label === undefined && url && !/^(?:https?:|mailto:)/i.test(url))
+            continue;
+          const text = label ?? toString(node);
+          result +=
+            label === undefined || /(?:https?:\/\/|www\.)/i.test(text)
+              ? "`" + text.replaceAll("`", "%60") + "`"
+              : text;
+          continue;
+        }
+        if (node.type === "linkReference") {
+          result += markdown.slice(start, end);
+          continue;
+        }
+        const target = page.replaceAll("&", "&amp;");
+        if (label === undefined) {
+          result += `<${target}>`;
+          continue;
+        }
+        // Preserve the original label, optional title and angle brackets. Rebuild
+        // escaped destinations from the parsed label rather than guessing offsets.
+        const prefix = /^(?:\]\(\s*<?|\[.*?\]:\s*<?)/s.exec(
+          markdown.slice(labelEnd, end),
+        )?.[0];
+        const offset = labelEnd + (prefix?.length ?? 0);
+        const destination =
+          /[()]/.test(target) && !prefix?.endsWith("<")
+            ? `<${target}>`
+            : target;
+        if (prefix && markdown.startsWith(node.url, offset))
+          result +=
+            markdown.slice(start, offset) +
+            destination +
+            markdown.slice(offset + node.url.length, end);
+        else if (node.type === "definition")
+          result += `[${node.label}]: <${target}>`;
+        else result += `[${label}](<${target}>)`;
+      }
+      return result + markdown.slice(cursor);
+    },
+  };
 }
 
 /** Top-level sections for a local reading index. Never index code blocks, raw HTML or link destinations. */
