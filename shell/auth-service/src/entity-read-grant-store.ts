@@ -155,6 +155,36 @@ export class EntityReadGrantStore {
       .orderBy(entityGroupReadGrants.id);
   }
 
+  async shareWithGroup(
+    serviceId: string,
+    groupId: string,
+    input: Target,
+  ): Promise<void> {
+    const target = entitySharingTargetSchema.parse(input);
+    await this.db.transaction(async (tx) => {
+      const [grant] = await tx
+        .insert(entityGroupReadGrants)
+        .values({
+          id: createPrefixedId("ergg"),
+          groupId,
+          entityType: target.entityType,
+          entityId: target.entityId,
+          sharingKey: target.sharingKey,
+          grantedBy: serviceId,
+          createdAt: Date.now(),
+        })
+        .onConflictDoNothing()
+        .returning({ id: entityGroupReadGrants.id });
+      if (!grant) return;
+      await new AuthAuditStore(tx).append({
+        action: "auth.entity_read.granted",
+        targetType: "entity_read_grant",
+        targetId: grant.id,
+        metadata: { groupId, serviceId },
+      });
+    });
+  }
+
   async audience(
     input: Target,
     visibility: "shared" | "restricted",

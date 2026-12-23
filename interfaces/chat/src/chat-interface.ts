@@ -79,6 +79,7 @@ import { CHAT_PLATFORMS } from "./types";
 import type { ChatIdentityAccess } from "./chat-identity";
 import {
   PlaceLevels,
+  type KeptRoom,
   type Place,
   type PlacedThread,
   type PlacePolicy,
@@ -328,12 +329,12 @@ export function createChatInterface(
         spaces: (): readonly string[] => runtime.spaces,
         permissions: runtime.permissions,
         identityAccess,
-        groupOf: async (roomId, present): Promise<string | undefined> => {
+        roomOf: async (roomId, present): Promise<KeptRoom> => {
           const answer = await runtime.request(roomGroupContract, {
             roomId,
             present,
           });
-          return answer.status === "answered" ? answer.data.groupId : undefined;
+          return answer.status === "answered" ? answer.data : { kept: false };
         },
         logger,
       });

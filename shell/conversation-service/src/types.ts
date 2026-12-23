@@ -167,6 +167,7 @@ export const conversationMessageMetadataSchema: z.ZodObject<
     source: z.ZodOptional<typeof conversationMessageSourceSchema>;
     spaceId: z.ZodOptional<z.ZodString>;
     groupId: z.ZodOptional<z.ZodString>;
+    keptRoom: z.ZodOptional<z.ZodBoolean>;
   },
   z.core.$loose
 > = z.looseObject({
@@ -176,6 +177,8 @@ export const conversationMessageMetadataSchema: z.ZodObject<
   spaceId: z.string().min(1).optional(),
   /** The people group this was said to, and may be the only one to read it. */
   groupId: z.string().min(1).optional(),
+  /** Said in a room the brain keeps, which is a space without being configured. */
+  keptRoom: z.boolean().optional(),
 });
 
 export type ConversationMessageMetadata = z.output<

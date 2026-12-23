@@ -126,6 +126,7 @@ describe("picking up a channel's decisions", () => {
       claims: { extractor: { extract }, insights: false },
       entityService: harness.getEntityService(),
       visibility: "shared",
+      group: async () => undefined,
       members: async () => [],
       now: () => NOW,
       contextSize: 2,

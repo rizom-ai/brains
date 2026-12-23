@@ -5,6 +5,7 @@ import {
   PlaceLevels,
   contentLevel,
   stillFits,
+  type KeptRoom,
   type Place,
   type PlacedThread,
 } from "../src/place-level";
@@ -67,7 +68,7 @@ interface Setup {
   rules?: "public" | "trusted";
   policy?: false;
   /** The group the room is given to, and who asked about it. */
-  group?: (roomId: string, present: string[]) => Promise<string | undefined>;
+  group?: (roomId: string, present: string[]) => Promise<KeptRoom>;
 }
 
 function levels(setup: Setup = {}): PlaceLevels {
@@ -99,7 +100,7 @@ function levels(setup: Setup = {}): PlaceLevels {
           : { state: "unbound" };
       },
     }),
-    groupOf: setup.group ?? (async (): Promise<undefined> => undefined),
+    roomOf: setup.group ?? (async (): Promise<KeptRoom> => ({ kept: false })),
     logger: { debug: (): void => {} },
   });
 }
@@ -152,13 +153,16 @@ describe("the level of a Matrix room", () => {
 
   it("is a group's when everyone in it is in the group", async () => {
     const asked: unknown[] = [];
-    const group = async (...args: unknown[]): Promise<string> => {
+    const group = async (...args: unknown[]): Promise<KeptRoom> => {
       asked.push(args);
-      return "grp_board";
+      return { groupId: "grp_board", kept: true };
     };
     const state = room({ [MIRA]: "join", [JO]: "invite" });
     const board = await inRoom(state, { group });
-    expect(board).toMatchObject({ audience: { groupId: "grp_board" } });
+    expect(board).toMatchObject({
+      audience: { groupId: "grp_board" },
+      kept: true,
+    });
     expect(asked).toEqual([["!room:brain.example.com", [MIRA, JO]]]);
     // Someone unknown there: whose room it is no longer matters.
     const open = room({ [MIRA]: "join", [JO]: "join", [STRANGER]: "invite" });

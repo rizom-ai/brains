@@ -134,6 +134,18 @@ describe("people groups and the records shared with them", () => {
     expect(await grants.forGroup("grp_other")).toEqual([]);
   });
 
+  test("a package shares what it made for a group with that group, once", async () => {
+    const groupId = await board();
+    await grants.shareWithGroup("conversation-memory", groupId, target);
+    await grants.shareWithGroup("conversation-memory", groupId, target);
+    expect(await grants.forGroup(groupId)).toMatchObject([target]);
+    expect(await grants.forPerson(anna.personId)).toHaveLength(1);
+    expect(await grants.forPerson(chloe.personId)).toEqual([]);
+    await expect(
+      grants.shareWithGroup("conversation-memory", "grp_gone", target),
+    ).rejects.toThrow();
+  });
+
   test("membership changes are recorded once and repeat safely", async () => {
     const groupId = await board();
     const add = {

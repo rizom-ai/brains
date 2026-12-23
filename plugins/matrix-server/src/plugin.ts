@@ -1016,7 +1016,7 @@ export function createMatrixServerPackage(
           );
           runtime.answer(roomGroupContract, async ({ request }) => {
             const groupId = groupRooms.get(request.roomId);
-            if (!groupId) return {};
+            if (!groupId) return { kept: everyone?.roomId === request.roomId };
             // Read anew: the room may be a moment behind the group.
             const [groups, users] = await Promise.all([
               auth.peopleGroups.list(),
@@ -1025,8 +1025,8 @@ export function createMatrixServerPackage(
             const group = groups.find(({ id }) => id === groupId);
             const members = await Promise.all(users.map(teamMember));
             return group?.hasRoom && allInGroup(group, members, request.present)
-              ? { groupId }
-              : {};
+              ? { groupId, kept: true }
+              : { kept: false };
           });
           runtime.answer(roomOpenContract, async ({ request }) => ({
             roomId: await rooms.open(request),

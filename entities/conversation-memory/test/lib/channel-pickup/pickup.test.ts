@@ -125,6 +125,7 @@ function brain(messages: Message[] = channel): {
     extractor: { extract },
     entityService: context.entityService,
     visibility: "shared",
+    group: async () => undefined,
     members: async () => MEMBERS,
     now: () => NOW,
     contextSize: 2,
