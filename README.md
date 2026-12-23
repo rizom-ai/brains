@@ -49,7 +49,7 @@ Open the one-time `/setup` link it prints, register a passkey, and save your fir
 
 The `personal` recipe gives you notes and chat. Use `professional` to add a website and publishing, as in the demo, or `team` for a shared workspace. [Compare the recipes](https://docs.rizom.ai/docs/getting-started#recipes).
 
-A `professional` Brain starts with a blank homepage in `src/site.tsx` for you to build on. To get the built-in site from the demo instead, remove `src/site.tsx` and `src/theme.css` before the first start.
+A `professional` Brain starts with the built-in site from the demo. To build your own, rename `src/site.example.tsx` to `src/site.tsx`.
 
 **Before importing notes:** Markdown without a visibility setting defaults to `public`, even on a personal brain. Use `visibility: restricted` in the YAML frontmatter for admin-only notes. See [import and backup guidance](https://docs.rizom.ai/guides/self-hosting#bring-a-folder) and [Getting Started](https://docs.rizom.ai/docs/getting-started).
 

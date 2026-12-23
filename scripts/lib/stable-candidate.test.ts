@@ -66,7 +66,24 @@ function json(fields: unknown): string {
   return `${JSON.stringify(fields, null, 2)}\n`;
 }
 
+function lockfile(brain: string, site: string, pin = site): string {
+  return json({
+    lockfileVersion: 3,
+    workspaces: {
+      "packages/brain-cli": {
+        name: "@rizom/brain",
+        version: brain,
+        dependencies: { zod: "^4.0.0" },
+        peerDependencies: { "@rizom/site": pin },
+      },
+      "packages/site": { name: "@rizom/site", version: site },
+    },
+    packages: { zod: ["zod@4.0.0", "", {}, "sha512-original"] },
+  });
+}
+
 async function writeVersions(brain: string, site: string): Promise<void> {
+  await write("bun.lock", lockfile(brain, site));
   await write(
     BRAIN_MANIFEST,
     json({
@@ -174,12 +191,18 @@ describe("preflightAlphas", () => {
   });
 
   test("requires new Site evidence when its build inputs changed before the Brain alpha", async () => {
-    await write("bun.lock", "updated\n");
+    await write(
+      "bun.lock",
+      lockfile(brainAlpha, siteAlpha).replace(
+        "sha512-original",
+        "sha512-changed",
+      ),
+    );
     brainCommit = await commit("chore(release): version packages");
     await expect(check()).rejects.toThrow(
       `differs from the published @rizom/site@${siteAlpha}`,
     );
-    await expect(check()).rejects.toThrow("- A bun.lock");
+    await expect(check()).rejects.toThrow("- M bun.lock");
   });
 
   test("rejects an unpublished alpha and source changes after a published alpha", async () => {
@@ -204,6 +227,24 @@ describe("verifyStableCandidate", () => {
 
     expect(await verify(carried)).toBe(`verified from ${carried}`);
     expect(await verify(release)).toBe(`verified from ${carried}`);
+  });
+
+  test.each([
+    ["wrong workspace version", lockfile("0.2.1", "0.2.0")],
+    ["wrong internal pin", lockfile("0.2.0", "0.2.0", "0.2.1")],
+    ["external range", lockfile("0.2.0", "0.2.0").replace("^4.0.0", "^4.1.0")],
+    [
+      "resolution",
+      lockfile("0.2.0", "0.2.0").replace("zod@4.0.0", "zod@4.0.1"),
+    ],
+    ["invalid lockfile", "not a lockfile"],
+  ])("refuses a %s alongside real version rewrites", async (_, lock) => {
+    await exitState();
+    await versionCommit();
+    await write("bun.lock", lock);
+    await git("add", "bun.lock");
+    await git("commit", "--quiet", "--amend", "--no-edit");
+    expect(await verify("HEAD")).toContain("- M bun.lock");
   });
 
   test("is no check for an ordinary alpha or a later stable release", async () => {

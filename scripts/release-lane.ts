@@ -142,7 +142,7 @@ async function versionLane(lane: ReleaseLane): Promise<void> {
     if (exitCode !== 0) {
       process.exit(exitCode);
     }
-    await formatChangelogs();
+    await finishVersion();
     // CLI 3 consumes the archive but leaves its empty directory behind. Never
     // discard remaining history: a nonempty archive must fail before publish.
     await rmdir(join(changesetDir, "pre")).catch((error: unknown) => {
@@ -188,7 +188,20 @@ async function versionLane(lane: ReleaseLane): Promise<void> {
   if (exitCode !== 0) {
     process.exit(exitCode);
   }
+  await finishVersion();
+}
+
+async function finishVersion(): Promise<void> {
   await formatChangelogs();
+  // Frozen installs tolerate stale workspace versions. Refresh them and
+  // their internal pins in the same commit as the bumped manifests.
+  const exitCode = await run([
+    process.execPath,
+    "install",
+    "--lockfile-only",
+    "--ignore-scripts",
+  ]);
+  if (exitCode !== 0) process.exit(exitCode);
 }
 
 /**
