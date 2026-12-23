@@ -45,6 +45,7 @@ import { registerGroupingDefinitions } from "./grouping-definitions";
 import type { GroupingDefinitionSource } from "./grouping-definition-source";
 import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contract";
 import { groupingDefinitionsEntity } from "./entity/grouping-definitions-entity";
+import { projectEntity } from "./entity/project";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { postOriginSchema } from "./post-draft";
 import { studioContextOf, type StudioContext } from "./studio-context";
@@ -173,7 +174,7 @@ interface StudioState {
 const studioService = defineServicePlugin({
   id: "studio",
   config: studioPluginConfigSchema,
-  entities: [groupingDefinitionsEntity],
+  entities: [groupingDefinitionsEntity, projectEntity],
   setup: (slot): StudioState => {
     const runtime = serviceRuntime(slot);
     const context = studioContextOf(

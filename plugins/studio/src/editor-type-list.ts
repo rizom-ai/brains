@@ -11,6 +11,7 @@ import {
   resolveStudioChatApiPath,
 } from "./chat-workspace";
 import { collectionTypes } from "./collections";
+import { configuredProjectGrouping } from "./project-binding";
 import {
   entityTypeLabels,
   studioTypeHierarchy,
@@ -166,5 +167,28 @@ export async function handleListTypes(
         .filter((type) => isGroupingContributorType(context, type)),
     ),
   );
-  return jsonResponse({ types, workspaces, groupings, mediaCounts });
+  const key = types.some((type) => type.entityType === "project")
+    ? await configuredProjectGrouping(context)
+    : null;
+  const projectGrouping = groupings.find((group) => group.key === key)?.key;
+  const definitions = types.find(
+    (type) => type.entityType === "grouping-definitions",
+  );
+  // Only offer first-time setup. Never replace a document, even an invalid one.
+  const projectSetup =
+    !projectGrouping &&
+    key &&
+    access.permissionLevel === "admin" &&
+    definitions?.count === 0 &&
+    definitions.capabilities.canCreate
+      ? key
+      : undefined;
+  return jsonResponse({
+    types,
+    workspaces,
+    groupings,
+    mediaCounts,
+    projectGrouping,
+    projectSetup,
+  });
 }

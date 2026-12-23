@@ -50,6 +50,13 @@ export const chatContinuityRequestSchema: Strict<{
   expectedUserId: z.ZodString;
   session: z.ZodOptional<z.ZodNullable<z.ZodString>>;
   pin: z.ZodOptional<Strict<{ id: z.ZodString; pinned: z.ZodBoolean }>>;
+  projectLink: z.ZodOptional<
+    Strict<{
+      conversationId: z.ZodString;
+      projectId: z.ZodString;
+      linked: z.ZodBoolean;
+    }>
+  >;
   bookmark: z.ZodOptional<
     Strict<{
       conversationId: z.ZodString;
@@ -64,6 +71,13 @@ export const chatContinuityRequestSchema: Strict<{
   // Omit for marks only; null explicitly selects the new-conversation draft.
   session: chatIdSchema.nullable().optional(),
   pin: z.strictObject({ id: chatIdSchema, pinned: z.boolean() }).optional(),
+  projectLink: z
+    .strictObject({
+      conversationId: chatIdSchema,
+      projectId: z.string().regex(/^work-[a-f0-9]{64}$/),
+      linked: z.boolean(),
+    })
+    .optional(),
   bookmark: z
     .strictObject({
       conversationId: chatIdSchema,
@@ -84,6 +98,9 @@ export const chatContinuityRequestSchema: Strict<{
 export const chatContinuitySchema: Strict<{
   since: z.ZodNumber;
   pins: z.ZodArray<z.ZodString>;
+  projectLinks: z.ZodOptional<
+    z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>
+  >;
   bookmarks: z.ZodOptional<
     z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>
   >;
@@ -93,6 +110,10 @@ export const chatContinuitySchema: Strict<{
 }> = z.strictObject({
   since: z.number(),
   pins: z.array(chatIdSchema).max(500),
+  projectLinks: z
+    .array(z.tuple([chatIdSchema, chatIdSchema]))
+    .max(500)
+    .optional(),
   bookmarks: z
     .array(z.tuple([chatIdSchema, chatIdSchema]))
     .max(500)

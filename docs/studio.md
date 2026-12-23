@@ -99,9 +99,6 @@ Library keeps the same order on desktop and phone. **Your content** starts with 
 
 - Search within a collection by title or content. Use **Filters** on a phone to change visibility or sort order. In a flat list, the count and page controls sit together. **Compact** hides excerpts and covers where available.
 - A collection type, such as a series or a topic, lists its members when opened, and its row says how many it holds ("12 posts").
-- Where Ask is available, expand **Project workspace** above Members. The collection is the project: its saved document is the brief, and Chat reads it again at your current access on each project turn. Unsaved edits and member documents are not automatically attached.
-- Write instructions and select up to 12 listed members, then choose **New project chat**. The instructions and links go into a draft that can sync before sending. Review it in Chat. Each new chat is separate, and the collection link takes you back.
-- Resume active project chats and conversations about the collection or its listed members. Pin a conversation to keep it first here and in Chat. Expand **Bookmarks** to review saved passages from recent history, including decisions. Approval and browser-tracked job counts tell you where to return; opening a conversation never approves anything. Removing a member does not delete its conversation.
 - **Images** is a grid of the brain's images, each marked when it has no alt text. Opening one shows its title and alt text to edit and the entries that use it. Images can be uploaded there.
 - **Groups** appear when the brain defines groupings (see [Brain](#brain)). Each group lists its values and the entries that carry each one, across types.
 - **LinkedIn** (Anchor only, with the `linkedin-import` add-on) fills the Anchor profile from LinkedIn; see [Publishing Integrations](./publishing-integrations.md#linkedin-profile-import).
@@ -148,6 +145,13 @@ Build details, routes and automation follow under **Technical**.
 **Traffic** (Admin, with `analytics` and Cloudflare configured) shows the last 7, 30 or 90 days of site traffic; see [Publishing Integrations](./publishing-integrations.md#site-analytics).
 
 ### <a name="chat"></a>Chat
+
+**Projects** sits above the conversation list. On a phone, open Conversations first. A project is a saved brief, not a Series, Topic, access group or published case study.
+
+- Choose **New project** and give the work a name, goal and grouping value. Use the exact value already on your cards or documents, or start with an empty project. If there are no Groupings yet, an administrator can select **Create Projects grouping**. If Groupings already exist, add the Board’s configured key in **Groupings** (`projects` by default, also used without Board).
+- **Open brief** lets you edit the goal, instructions, title and phase. The grouping and value stay fixed. Completing or archiving the brief leaves its resources alone. Membership never grants access. Task progress and decisions reflect the visible resources on the current page.
+- **New project chat** uses the saved brief, checked again on each turn. Add optional instructions and up to 12 resource links to a reviewable draft. No automatic send or approval. Pin chats, review bookmarks and see pending approvals or tracked jobs.
+- **Link an existing chat** adds a personal shortcut across devices. It does not share the conversation or change its assistant context. Unlinking removes only the shortcut. Earlier conversations started from a collection still open with their original context.
 
 **Chat** (Trusted) is the brain's own chat in Studio, at `/chat`. It needs `web-chat` (the `chat` bundle).
 

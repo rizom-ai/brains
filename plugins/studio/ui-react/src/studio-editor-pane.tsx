@@ -825,16 +825,6 @@ export function StudioEditorPane(
                       selectedEntityType,
                       mode.entity.id,
                     ])}
-                    project={
-                      canAssist && props.ask?.visitChat
-                        ? {
-                            visit: props.ask.visitChat,
-                            draftStore: props.ask.draftStore,
-                            apiPath: props.ask.chatApiPath,
-                            title: entityTitle(mode.entity),
-                          }
-                        : undefined
-                    }
                     entityType={selectedEntityType}
                     entityId={mode.entity.id}
                     onOpen={props.openEntity}

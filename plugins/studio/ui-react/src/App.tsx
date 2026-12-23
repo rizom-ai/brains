@@ -73,7 +73,6 @@ import {
   STUDIO_CHAT_ROUTE_PATH,
   STUDIO_CHAT_WORKSPACE_ID,
   STUDIO_CHAT_WORKSPACE_RENDERER,
-  studioChatWorkspacePath,
 } from "../../src/chat-workspace";
 import { STUDIO_OVERVIEW_WORKSPACE_ID } from "../../src/overview-constants";
 import { StudioHomeView } from "./studio-home";
@@ -992,10 +991,6 @@ export function App(): ReactElement {
           askChatPath
             ? {
                 chatApiPath: askChatPath,
-                visitChat: (id) =>
-                  router.history.push(
-                    studioChatWorkspacePath(studioBasePath, id),
-                  ),
                 draftStore: chatDraftStore,
                 open: askOpen,
                 setOpen: setAskOpen,

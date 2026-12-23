@@ -10,5 +10,5 @@ bundles: [add-on]
 docs: [guides/team]
 maturity: Shipped
 note: the team setup it is part of is still a pilot
-checkedAt: 0.2.0-alpha.1172
+checkedAt: 0.2.0-alpha.1173 # Projects use the Board’s configured grouping key and exact card values.
 ---

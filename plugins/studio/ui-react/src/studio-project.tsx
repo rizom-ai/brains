@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { Button, Input, useAppFetch } from "@brains/app-ui-react";
+import { Button, Input, NativeSelect, useAppFetch } from "@brains/app-ui-react";
 import { createChatClient, type ChatSession } from "@brains/contracts/chat";
 import {
   STUDIO_PROJECT_SOURCE,
@@ -21,7 +21,7 @@ import { useChatMarks } from "./use-chat-marks";
 import { entityTitle, studioPrincipalId } from "./ui-utils";
 
 export interface ProjectInput {
-  apiPath: string;
+  apiPath: string | undefined;
   title: string;
   draftStore: StudioChatDraftStore;
   visit: (id: string) => void;
@@ -29,7 +29,7 @@ export interface ProjectInput {
 type ProjectProps = ProjectInput & {
   entityType: string;
   entityId: string;
-  page: CollectionMembersPage;
+  page: Pick<CollectionMembersPage, "entities" | "count">;
   selected: string[];
   select: (items: string[]) => void;
   goal: string;
@@ -38,19 +38,19 @@ type ProjectProps = ProjectInput & {
 
 export function projectThreads(
   threads: ChatSession[],
-  collection: string,
-  members: Set<string>,
+  project: string,
+  links: Set<string>,
   pins: readonly string[],
 ): ChatSession[] {
   return threads
     .filter((thread) => {
+      if (thread.archived) return false;
+      if (links.has(thread.id)) return true;
       const entry = conversationEntry(thread);
-      if (!entry || thread.archived) return false;
-      const target = studioEntryContextItemId(entry.entityType, entry.entityId);
       return (
-        target === collection ||
-        (thread.contextHandoff?.sourceId !== STUDIO_PROJECT_SOURCE &&
-          members.has(target))
+        !!entry &&
+        thread.contextHandoff?.sourceId === STUDIO_PROJECT_SOURCE &&
+        studioEntryContextItemId(entry.entityType, entry.entityId) === project
       );
     })
     .sort(
@@ -109,10 +109,48 @@ export default function Project({
     entity,
     label: entityTitle(entity),
   }));
+  const links = useQuery({
+    queryKey: ["studio", "project-links", principal, apiPath],
+    retry: false,
+    gcTime: 0,
+    queryFn: async () => {
+      if (!principal) throw new Error("Sign in to see project links");
+      return (
+        (await client.syncChat({ expectedUserId: principal })).projectLinks ??
+        []
+      );
+    },
+  });
+  const linked = new Set(
+    (links.isError ? [] : (links.data ?? []))
+      .filter(([id]) => id === entityId)
+      .map(([, id]) => id),
+  );
+  const [linking, setLinking] = useState(false);
+  const [linkError, setLinkError] = useState(false);
+  const changeLink = async (
+    conversationId: string,
+    attach: boolean,
+  ): Promise<void> => {
+    if (linking || !principal || principal !== studioPrincipalId()) return;
+    setLinking(true);
+    setLinkError(false);
+    try {
+      await client.syncChat({
+        expectedUserId: principal,
+        projectLink: { projectId: entityId, conversationId, linked: attach },
+      });
+      await links.refetch();
+    } catch {
+      setLinkError(true);
+    } finally {
+      setLinking(false);
+    }
+  };
   const threads = projectThreads(
     query.isError ? [] : (query.data?.threads ?? []),
     key,
-    new Set(members.map((member) => member.key)),
+    linked,
     marks.pins,
   );
   const references = members
@@ -206,9 +244,9 @@ export default function Project({
   return (
     <section aria-label="Project workspace" className={css("", styles.stack)}>
       <span className={css("", styles.count)}>
-        The saved collection is the brief for each project message. Its members
-        are not automatically attached. Opening a chat doesn’t send a message or
-        share it with other readers.
+        New chats use the saved brief. Resources are only included when you
+        select them. Linking an existing chat keeps its original context and
+        does not share it.
       </span>
       <div className={css("", styles.row)}>
         <strong>Conversations · {threads.length}</strong>
@@ -222,7 +260,7 @@ export default function Project({
       </div>
       {key.length > 263 || prompt.length > 30000 ? (
         <span role="alert">
-          The collection address or reference list is too long for Chat.
+          The project address or reference list is too long for Chat.
         </span>
       ) : null}
       {failed && (
@@ -281,7 +319,8 @@ export default function Project({
       )}
       {members.length < page.count && (
         <span>
-          Only the {members.length} members listed below are included.
+          Select references from the current page. Changing pages clears the
+          selection.
         </span>
       )}
       {query.isPending && <span role="status">Finding conversations…</span>}
@@ -298,10 +337,41 @@ export default function Project({
         </div>
       )}
       {query.isSuccess && !threads.length && (
-        <span>
-          No active conversations about this collection or its listed members
-          yet.
+        <span>No active conversations linked yet.</span>
+      )}
+      {links.isError || linkError ? (
+        <span role="alert">
+          Links unavailable.{" "}
+          <Button
+            onClick={() => {
+              setLinkError(false);
+              void links.refetch();
+            }}
+          >
+            Retry
+          </Button>
         </span>
+      ) : null}
+      {!query.isError && links.isSuccess && (
+        <label>
+          Link an existing chat
+          <NativeSelect
+            value=""
+            disabled={linking}
+            onChange={(e) => {
+              if (e.target.value) void changeLink(e.target.value, true);
+            }}
+          >
+            <option value="">Choose a conversation</option>
+            {(query.data?.threads ?? [])
+              .filter((t) => !t.archived && !threads.includes(t))
+              .map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.title}
+                </option>
+              ))}
+          </NativeSelect>
+        </label>
       )}
       {threads.map((thread) => {
         const pinned = marks.pins.includes(thread.id);
@@ -309,6 +379,17 @@ export default function Project({
         const jobs = trackedJobCount(client, thread.id);
         return (
           <div key={thread.id} className={css("", styles.row)}>
+            {linked.has(thread.id) && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={linking}
+                aria-label={`Unlink ${thread.title}`}
+                onClick={() => void changeLink(thread.id, false)}
+              >
+                Unlink
+              </Button>
+            )}
             <div className={css("", styles.stack)}>
               <Button
                 type="button"

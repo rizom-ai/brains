@@ -80,6 +80,9 @@ import { Takeaways } from "./studio-chat-takeaways";
 import { SessionRail } from "./studio-chat-rail";
 import { NewConversation } from "./new-conversation";
 import { RoomList } from "./room-list";
+import { roomStyles } from "./studio-rooms.styles";
+import { lazy, Suspense } from "react";
+const ChatProjects = lazy(() => import("./chat-projects"));
 import { StudioRoom } from "./studio-room";
 import {
   focusNextApproval,
@@ -236,6 +239,7 @@ export function StudioChatWorkspace(
   // Anything the composer holds, including uploads still being retried.
   const draftPending = composerHasContent || uploadAttempts.length > 0;
   const principal = studioPrincipalId();
+  const [projectsOpen, showProjects] = useState(false);
   const api = useStudioApi();
   const roomsQuery = useQuery({
     queryKey: ["studio", "rooms"],
@@ -559,11 +563,61 @@ export function StudioChatWorkspace(
                 loading={chatSessions.sessionsLoading}
                 sessions={chatSessions.sessions}
                 above={
-                  <RoomList
-                    rooms={rooms}
-                    activeRoomId={props.roomId ?? null}
-                    onSelect={showRoom}
-                  />
+                  <>
+                    {principal &&
+                      props.types.some((t) => t.entityType === "project") && (
+                        <>
+                          <button
+                            type="button"
+                            className={chatClass(
+                              "studio-projects-link",
+                              chatLayout.session,
+                              roomStyles.row,
+                            )}
+                            aria-haspopup="dialog"
+                            onClick={() => showProjects(true)}
+                          >
+                            <svg
+                              aria-hidden="true"
+                              width="22"
+                              height="22"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M2.5 6a2 2 0 0 1 2-2H9l2 2.5h8.5a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2zM3 10h18" />
+                            </svg>
+                            <strong>Projects</strong>
+                            <span aria-hidden="true">›</span>
+                          </button>
+                          {projectsOpen && (
+                            <Suspense
+                              fallback={
+                                <span role="status">Opening projects…</span>
+                              }
+                            >
+                              <ChatProjects
+                                key={principal}
+                                close={() => showProjects(false)}
+                                apiPath={props.apiPath}
+                                draftStore={draftStore}
+                                visit={(id) => {
+                                  showProjects(false);
+                                  navigateToSession(id);
+                                }}
+                              />
+                            </Suspense>
+                          )}
+                        </>
+                      )}
+                    <RoomList
+                      rooms={rooms}
+                      activeRoomId={props.roomId ?? null}
+                      onSelect={showRoom}
+                    />
+                  </>
                 }
                 startsMore={canStartMore}
                 onNew={() =>

@@ -47,6 +47,7 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 | `document`                                      | `document` (`@brains/document-plugin`)           | `media`       | Uploaded or rendered PDFs.                                                         |
 | `playbook`                                      | `playbooks` (`@brains/playbooks`)                | `automation`  | Guided workflows the agent runs with the operator.                                 |
 | `grouping-definitions`                          | `studio` (`@brains/studio`)                      | `web`         | Singleton set of admin-authored groupings.                                         |
+| `project`                                       | `studio` (`@brains/studio`)                      | `web`         | Work brief for an exact grouping value, separate from published case studies.      |
 | `ask-content`                                   | `ask-content` (`@brains/ask-content`)            | `chat`        | Singleton copy for public Ask surfaces.                                            |
 | `decision`, `insight`, `action-item`, `summary` | `conversation-memory`                            | `chat`        | Decisions, insights, and action items picked up from chat spaces; older summaries. |
 | `faq`                                           | `faq` (`@brains/faq`)                            | `chat`        | Draft FAQs captured from chats at the turn's visibility.                           |
@@ -650,6 +651,10 @@ Key frontmatter:
 - `ogImageId`
 
 When creating a deck from text without `---` separators, `slides: headings` or `slides: paragraphs` says where the slides break. The deck stores its slides, not this field.
+
+### `project`
+
+Create work briefs in **Chat → Projects**. Each file in `project/` has `title`, `goal`, `grouping`, `value` and `phase` (`planned`, `active`, `completed`, `archived`). The body contains working instructions. Its stable `work-` ID comes from the exact grouping key and value, not the display title. Briefs can be shared or restricted, never public. Cards and documents carry membership; private conversation links are not stored in this file. Before upgrading a legacy portfolio, move its files to `case-study/` and migrate typed references.
 
 ### `case-study`
 

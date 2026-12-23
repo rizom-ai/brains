@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import type { Plugin, PluginCapabilities } from "@brains/plugins";
+import {
+  createServicePluginContext,
+  type Plugin,
+  type PluginCapabilities,
+} from "@brains/plugins";
+import { projectGroupingContract } from "@brains/contracts";
 import {
   createMockShell,
   type MockShell,
@@ -31,6 +36,15 @@ async function installed(
  * the Board once the brain is ready.
  */
 describe("the action board's registered surface", () => {
+  it("shares the configured project key before any card exists", async () => {
+    const { shell } = await installed({
+      config: { projectGrouping: "initiatives" },
+    });
+    const studio = createServicePluginContext(shell, "studio");
+    expect(await studio.messaging.request(projectGroupingContract, {})).toEqual(
+      { status: "answered", data: "initiatives" },
+    );
+  });
   it("is the action-board service, with no resources, routes, jobs, templates, data sources or types", async () => {
     const { shell, plugins, capabilities } = await installed();
     expect(

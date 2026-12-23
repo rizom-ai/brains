@@ -75,6 +75,7 @@ describe("the Studio package's registered surface", () => {
       ]),
     ).toEqual([
       ["grouping-definitions", "entity", "@brains/studio", []],
+      ["project", "entity", "@brains/studio", []],
       ["studio", "service", "@brains/studio", []],
     ]);
     // The agent's workspace tools are the shell's, Studio or not.

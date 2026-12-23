@@ -128,7 +128,6 @@ export interface StudioAppViewProps {
 
 /** Whether Ask is open beside the editor, and what it is about. */
 export interface StudioAskState {
-  visitChat?: (id: string) => void;
   chatApiPath: string;
   draftStore: StudioChatDraftStore;
   open: boolean;
