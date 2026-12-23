@@ -34,6 +34,7 @@ import {
   verifyInventory,
   type StageOptions,
 } from "../lib/backup-inventory";
+import { adoptDeployedLayout } from "../lib/deployed-layout";
 import {
   rebuildInstruction,
   RecoveryError,
@@ -81,6 +82,7 @@ async function captureLive(
   domain: string | undefined,
   keys: RecoveryKeys,
   deps: CommandDeps,
+  runtime: string | undefined,
 ): Promise<string> {
   requireOutside(store, root);
   return temporary(dirname(root), async (stage) => {
@@ -91,6 +93,7 @@ async function captureLive(
       // Taken before the snapshot, so it never claims a later write.
       const capturedAt = new Date().toISOString();
       await deps.snapshotTree(root, copy);
+      if (runtime !== undefined) await adoptDeployedLayout(copy, runtime);
       // History still broken in the last attempt fails verification below.
       if ((await settleLiveCopy(copy)) || attempt === SNAPSHOT_ATTEMPTS)
         return { copy, capturedAt };
@@ -103,8 +106,16 @@ async function captureLive(
       store,
       domain,
       keys,
-      // Nobody else can hold a copy only this process knows.
-      { ...deps, findHolders: async () => [] },
+      {
+        ...deps,
+        // The container's data path names its mount, not this copy.
+        env:
+          runtime === undefined
+            ? deps.env
+            : { ...deps.env, XDG_DATA_HOME: undefined },
+        // Nobody else can hold a copy only this process knows.
+        findHolders: async () => [],
+      },
       {},
       { capturedAt, outcome: "The brain kept running." },
     );
@@ -327,6 +338,13 @@ export async function runRecovery(
   const to = getStringFlag(flags, "to");
   const id = args[0];
   const live = getBooleanFlag(flags, "live");
+  const runtime = getStringFlag(flags, "runtime");
+  if (command === "backup" && runtime !== undefined && !live)
+    return {
+      success: false,
+      message:
+        "--runtime names the image of a deployed brain and needs --live.",
+    };
   if (
     command === "backup" &&
     (live === getBooleanFlag(flags, "stopped") || args.length || !directory)
@@ -355,7 +373,14 @@ export async function runRecovery(
       };
     const root = await realpath(cwd);
     const message = live
-      ? await captureLive(root, store, domain, keys, deps)
+      ? await captureLive(
+          root,
+          store,
+          domain,
+          keys,
+          deps,
+          runtime === undefined ? undefined : resolve(cwd, runtime),
+        )
       : await capture(root, store, domain, keys, deps, {
           ignoreStaleHeartbeat: getBooleanFlag(flags, "ignore-stale-heartbeat"),
         });

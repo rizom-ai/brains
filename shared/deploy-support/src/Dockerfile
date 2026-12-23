@@ -6,7 +6,7 @@ LABEL ai.rizom.brain.watchdog="true"
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl ca-certificates git tini \
+    btrfs-progs curl ca-certificates git tini \
     chromium-headless-shell fontconfig \
     fonts-freefont-ttf fonts-ipafont-gothic fonts-liberation \
     fonts-noto-color-emoji fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei \

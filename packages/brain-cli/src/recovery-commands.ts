@@ -82,6 +82,12 @@ export const backupCommand: BrainCommand = defineCommand({
       description:
         "Back up a running brain from a snapshot; needs the instance in its own btrfs subvolume",
     },
+    runtime: {
+      type: "string",
+      placeholder: "<dir>",
+      description:
+        "With --live on a deployed brain's volume: the image directory holding package.json and bun.lock",
+    },
     "ignore-stale-heartbeat": STALE_HEARTBEAT_FLAG,
   },
   run: async ({ args, flags }, cwd) =>
