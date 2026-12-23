@@ -15,8 +15,12 @@ export const paletteStyles: Record<
   | "touchTitle"
   | "touchSub"
   | "shortField"
-  | "inlineScopes"
-  | "inlineScope"
+  | "contents"
+  | "split"
+  | "controls"
+  | "matches"
+  | "shortScopes"
+  | "redundantLabel"
   | "shortMessage"
   | "shortList"
   | "shortSection"
@@ -109,9 +113,32 @@ export const paletteStyles: Record<
     fontSize: 16,
   },
   touchInput: { minWidth: 0, flex: 1, height: 44 },
-  shortField: { paddingBlock: 0, paddingInline: 12 },
-  inlineScopes: { paddingInline: 0, borderBottomWidth: 0 },
-  inlineScope: { flex: "0 0 auto", paddingInline: "clamp(4px, 1.5vw, 16px)" },
+  contents: { display: "contents" },
+  // In landscape even one toolbar can cost half the visible matches.
+  split: {
+    display: "grid",
+    gridTemplateColumns: "clamp(232px, 42%, 320px) minmax(0, 1fr)",
+    gridTemplateRows: "minmax(0, 1fr)",
+    flex: 1,
+    minHeight: 0,
+  },
+  controls: {
+    overflowY: "auto",
+    borderInlineEndStyle: "solid",
+    borderInlineEndWidth: 1,
+    borderInlineEndColor: "var(--console-rule)",
+  },
+  matches: { display: "flex", flexDirection: "column", minWidth: 0 },
+  shortField: {
+    paddingBlock: 0,
+    paddingInline: 8,
+    gap: 2,
+    borderBottomColor: {
+      default: "var(--console-rule)",
+      ":focus-within": "var(--console-accent)",
+    },
+  },
+  shortScopes: { paddingInline: 4 },
   // Only the list gives up space to the keyboard, never Retry or the
   // explanation of what a search from Chat found.
   shortMessage: {
@@ -123,15 +150,18 @@ export const paletteStyles: Record<
   // Put the section name beside its first match instead of taking a row.
   shortSection: {
     display: "grid",
-    gridTemplateColumns: "min(21%, 120px) minmax(0, 1fr)",
+    gridTemplateColumns: "auto minmax(0, 1fr)",
     paddingBlock: 0,
   },
   shortLabel: {
     display: "flex",
     alignItems: "center",
-    paddingInline: 12,
+    boxSizing: "border-box",
+    width: 68,
+    paddingInline: 8,
   },
-  shortItem: { gridColumn: "2" },
+  redundantLabel: { display: "none" },
+  shortItem: { gridColumn: "2", paddingInline: 10, paddingBlock: 4 },
   list: {
     overscrollBehavior: "contain",
     overflowY: "auto",
