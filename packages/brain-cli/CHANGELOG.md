@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1183
+
+### Patch Changes
+
+- [#1887](https://github.com/rizom-ai/brains/pull/1887) [`7a6653e`](https://github.com/rizom-ai/brains/commit/7a6653e1a401121be784d355f8705cbbd8c2df7c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refresh the Brain CLI's exact Site SDK pin for new projects and verify the two authoring packages together.
+
+- [#1883](https://github.com/rizom-ai/brains/pull/1883) [`37d1ea8`](https://github.com/rizom-ai/brains/commit/37d1ea89e40b9fc1da48f8ff5fb4e95b87c37e65) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a visitor asks for a link or source, search for public pages that can be cited. Make room for them within the usual result limit and retry once if the first search finds no linkable page and the turn has room.
+
+- [#1884](https://github.com/rizom-ai/brains/pull/1884) [`bb81a24`](https://github.com/rizom-ai/brains/commit/bb81a24c1de820f814be9ef5c63430ac3f589259) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Basic MCP now exposes only chat and confirm. To use direct tools, resources, templates or prompts, enable debug mode and connect as an Admin. Other OAuth callers keep basic access, and a missing or invalid role is rejected. Clients can review additional confirmations individually and distinguish approved and cancelled actions from expired, unresolved or failed approvals.
+
+- [#1885](https://github.com/rizom-ai/brains/pull/1885) [`f8f4cdf`](https://github.com/rizom-ai/brains/commit/f8f4cdf37a598425b599bf3609b7eea68ff91448) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Projects under Home to see who carries each project, its next step and progress across all visible cards. Take an unassigned task without overwriting another person's claim, add a card in context, or return from a filtered Board. Chat keeps its Projects shortcut.
+
 ## 0.2.0-alpha.1182
 
 ### Patch Changes

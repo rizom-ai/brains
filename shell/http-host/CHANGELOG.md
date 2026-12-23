@@ -1,5 +1,14 @@
 # @brains/http-host
 
+## 0.2.0-alpha.1183
+
+### Patch Changes
+
+- Updated dependencies [[`f8f4cdf`](https://github.com/rizom-ai/brains/commit/f8f4cdf37a598425b599bf3609b7eea68ff91448)]:
+  - @brains/plugins@0.2.0-alpha.1183
+  - @brains/contracts@0.2.0-alpha.1183
+  - @brains/utils@0.2.0-alpha.1183
+
 ## 0.2.0-alpha.1182
 
 ### Patch Changes

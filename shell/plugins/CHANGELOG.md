@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1183
+
+### Patch Changes
+
+- [#1885](https://github.com/rizom-ai/brains/pull/1885) [`f8f4cdf`](https://github.com/rizom-ai/brains/commit/f8f4cdf37a598425b599bf3609b7eea68ff91448) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Projects under Home to see who carries each project, its next step and progress across all visible cards. Take an unassigned task without overwriting another person's claim, add a card in context, or return from a filtered Board. Chat keeps its Projects shortcut.
+- Updated dependencies [[`37d1ea8`](https://github.com/rizom-ai/brains/commit/37d1ea89e40b9fc1da48f8ff5fb4e95b87c37e65), [`bb81a24`](https://github.com/rizom-ai/brains/commit/bb81a24c1de820f814be9ef5c63430ac3f589259)]:
+  - @brains/ai-service@0.2.0-alpha.1183
+  - @brains/mcp-service@0.2.0-alpha.1183
+  - @brains/content-service@0.2.0-alpha.1183
+  - @brains/job-queue@0.2.0-alpha.1183
+  - @brains/entity-service@0.2.0-alpha.1183
+  - @brains/recurring-checks@0.2.0-alpha.1183
+  - @brains/identity-service@0.2.0-alpha.1183
+  - @brains/atproto-contracts@0.2.0-alpha.1183
+  - @brains/content-formatters@0.2.0-alpha.1183
+  - @brains/contracts@0.2.0-alpha.1183
+  - @brains/site-composition@0.2.0-alpha.1183
+  - @brains/utils@0.2.0-alpha.1183
+  - @brains/conversation-service@0.2.0-alpha.1183
+  - @brains/messaging-service@0.2.0-alpha.1183
+  - @brains/runtime-state@0.2.0-alpha.1183
+  - @brains/templates@0.2.0-alpha.1183
+
 ## 0.2.0-alpha.1182
 
 ### Patch Changes

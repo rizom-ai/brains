@@ -1,5 +1,16 @@
 # @brains/action-board
 
+## 0.2.0-alpha.1183
+
+### Patch Changes
+
+- [#1885](https://github.com/rizom-ai/brains/pull/1885) [`f8f4cdf`](https://github.com/rizom-ai/brains/commit/f8f4cdf37a598425b599bf3609b7eea68ff91448) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Projects under Home to see who carries each project, its next step and progress across all visible cards. Take an unassigned task without overwriting another person's claim, add a card in context, or return from a filtered Board. Chat keeps its Projects shortcut.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1183
+  - @brains/action-items@0.2.0-alpha.1183
+  - @brains/contracts@0.2.0-alpha.1183
+  - @brains/utils@0.2.0-alpha.1183
+
 ## 0.2.0-alpha.1182
 
 ### Patch Changes
