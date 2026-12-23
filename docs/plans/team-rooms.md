@@ -144,7 +144,7 @@ Discord, then Slack: the Rizom team already uses Discord, and no fleet brain has
 
 Tests first: a message goes over once in each direction and never comes back; a restart between receiving and sending loses and repeats nothing; an edit or deletion on Discord does the same in the room; a channel that is no longer marked as the team's stops at once, and the room's members are told; someone whose Discord account is not linked is shown by their Discord name, and has no rights here; removing one person's messages also takes them out of the brain's memory and search; disconnecting with _Delete_ leaves nothing that came from Discord, and with _Keep_ everything.
 
-To find out first: how a message from someone without an account here appears in Element. The homeserver has to show it under their name without giving them an account that can sign in.
+**People who are only on Discord.** Each gets an account on the homeserver that the brain alone holds, named like _ines.m (Discord)_, with a password nobody keeps and a device like those of the team. Tried on Tuwunel 2.0.0 with Element Web: their messages are encrypted, appear under their own name, and arrive once when sent twice. These accounts are no people of the brain: they get no level, no sign-in and no place on the People page, and are in a room only through its channel. The brain must not count them as strangers when it decides what it may say there, since the admin has confirmed who reads the channel.
 
 ### 6. Between teams
 
