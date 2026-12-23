@@ -13,6 +13,7 @@ export function StudioChatHistoryState(props: {
   sessionId: string | null;
   messageCount: number;
   historyFailed: boolean;
+  isGone: boolean;
   historyOpening: boolean;
   historyReading: boolean;
   hasStoredHistory: boolean;
@@ -22,6 +23,7 @@ export function StudioChatHistoryState(props: {
     sessionId,
     messageCount,
     historyFailed,
+    isGone,
     historyOpening,
     historyReading,
     hasStoredHistory,
@@ -29,7 +31,16 @@ export function StudioChatHistoryState(props: {
   } = props;
   return (
     <>
-      {historyFailed && (
+      {isGone && (
+        <p
+          role="status"
+          className={chatClass("studio-chat-gone", chatLayout.empty)}
+        >
+          This chat is not open to you. It was deleted, or it is no longer
+          shared with you.
+        </p>
+      )}
+      {historyFailed && !isGone && (
         <section role="alert">
           <p>
             {hasStoredHistory ? "Showing previously loaded messages. " : ""}

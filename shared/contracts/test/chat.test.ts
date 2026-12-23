@@ -74,6 +74,7 @@ describe("public headless Chat contract", () => {
       sessions: "/custom/chat/sessions",
       continuity: "/custom/chat/continuity",
       sessionArchive: "/custom/chat/sessions/archive",
+      sessionSharing: "/custom/chat/sessions/sharing",
       messages: "/custom/chat/messages",
       uploads: "/custom/chat/uploads",
       contextSessions: "/custom/chat/context-sessions",

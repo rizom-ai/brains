@@ -23,6 +23,7 @@ import type {
   AgentContactCandidate,
   EntityMemoryRef,
 } from "./entity-memory-refs";
+import type { UserPermissionLevel } from "@brains/templates";
 import type { SharedPlace } from "./shared-place";
 import { buildAssistantActor } from "./assistant-actor";
 import { buildMessageMetadata, withMessageMetadata } from "./message-metadata";
@@ -56,6 +57,8 @@ export interface MemberMessageMetadataParams {
   entityMemoryRefs?: EntityMemoryRef[];
   agentContactCandidates?: AgentContactCandidate[];
   assistantTurn?: AssistantTurn | undefined;
+  /** The lowest level that may read everything the answer was made from. */
+  answerLevel?: UserPermissionLevel | undefined;
   actorAlreadyEnriched?: boolean;
 }
 

@@ -16,11 +16,14 @@ export const sharedPlaceSchema: z.ZodObject<{
   actorPermissionLevel: typeof UserPermissionLevelSchema;
   directMessages: z.ZodBoolean;
   groupId: z.ZodOptional<z.ZodString>;
+  sharedChat: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
   actorPermissionLevel: UserPermissionLevelSchema,
   directMessages: z.boolean(),
   /** The turn may also read what is shared with this group. */
   groupId: z.string().optional(),
+  /** A chat its owner shared, which the others read from the beginning. */
+  sharedChat: z.boolean().optional(),
 });
 
 export type SharedPlace = z.output<typeof sharedPlaceSchema>;
@@ -53,6 +56,7 @@ export function turnLevels(
       actorPermissionLevel,
       directMessages: audience.directMessages,
       ...(audience.groupId && { groupId: audience.groupId }),
+      ...(audience.sharedChat && { sharedChat: true }),
     },
   };
 }

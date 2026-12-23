@@ -59,6 +59,7 @@ import { useChatArchive } from "./use-chat-archive";
 import { useChatDelete } from "./use-chat-delete";
 import { useChatHandoff } from "./use-chat-handoff";
 import { useChatQuestion } from "./use-chat-question";
+import { useChatReaders } from "./use-chat-readers";
 import { useChatThread } from "./use-chat-thread";
 import { useChatViewport } from "./use-chat-viewport";
 import { useChatNavigationState } from "./use-chat-navigation-state";
@@ -311,12 +312,14 @@ export function StudioChatWorkspace(
     uploading,
   });
 
+  const readers = useChatReaders({ chatClient, sessionId: props.sessionId });
   const {
     visibleMessages,
     playbook,
     contextCards,
     uploads: sentFiles,
     historyFailed,
+    isGone,
     historyOpening,
     historyReading,
     hasStoredHistory,
@@ -327,6 +330,7 @@ export function StudioChatWorkspace(
     sending,
     pendingMessages,
     stream,
+    isShared: Boolean(readers.readers?.sharing),
   });
   useEffect(() => {
     if (!historyOpening && !historyFailed) return canvas.connect();
@@ -682,6 +686,7 @@ export function StudioChatWorkspace(
                       props.selectWorkspace(STUDIO_ACCOUNT_WORKSPACE_ID)
                     }
                     phoneShown={!chatSessions.conversationsOpen}
+                    readers={readers}
                   />
                   {!historyFailed && (
                     <DocumentEditor
@@ -721,6 +726,7 @@ export function StudioChatWorkspace(
                         sessionId={props.sessionId}
                         messageCount={visibleMessages.length}
                         historyFailed={historyFailed}
+                        isGone={isGone}
                         historyOpening={historyOpening}
                         historyReading={historyReading}
                         hasStoredHistory={hasStoredHistory}

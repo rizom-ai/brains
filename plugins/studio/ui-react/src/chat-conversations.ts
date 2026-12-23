@@ -6,7 +6,10 @@ import {
   parseStudioEntryContextItemId,
 } from "@brains/contracts/studio-entry-context";
 
-type Conversation = Pick<ChatSession, "lastActiveAt" | "contextHandoff">;
+type Conversation = Pick<
+  ChatSession,
+  "lastActiveAt" | "contextHandoff" | "shared"
+>;
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -90,15 +93,19 @@ export function conversationEntry(
   return entry ? { ...entry, title: handoff.titleSeed } : null;
 }
 
-/** Under a conversation's title: the entry it is about, or when it was. */
+/** Under a conversation's title: who shares it, its entry, or when it was. */
 export function conversationNote(
-  session: Conversation,
+  conversation: Conversation,
   now: number,
   timeZone?: string,
-): { kind: "entry" | "time"; text: string } {
-  const entry = conversationEntry(session);
+): { kind: "entry" | "shared" | "time"; text: string } {
+  if (conversation.shared) {
+    const { owner } = conversation.shared;
+    return { kind: "shared", text: owner ? `Shared by ${owner}` : "Shared" };
+  }
+  const entry = conversationEntry(conversation);
   if (entry) return { kind: "entry", text: entry.title };
-  const at = Date.parse(session.lastActiveAt);
+  const at = Date.parse(conversation.lastActiveAt);
   if (Number.isNaN(at)) return { kind: "time", text: "" };
   const minutes = Math.floor((now - at) / 60_000);
   const label = dayLabel(at, now, timeZone);

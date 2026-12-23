@@ -50,6 +50,94 @@ export const chatSessionListQuerySchema: z.ZodObject<{
 });
 export type ChatSessionListQuery = z.input<typeof chatSessionListQuerySchema>;
 
+/** In a chat's metadata: who its owner lets read and continue it. */
+export const CHAT_SHARING_METADATA_KEY = "sharedWith" as const;
+
+/** Everyone in the team, a people group, or certain people. */
+export const chatSharingSchema: z.ZodDiscriminatedUnion<
+  [
+    Strict<{ kind: z.ZodLiteral<"team"> }>,
+    Strict<{ kind: z.ZodLiteral<"group">; groupId: z.ZodString }>,
+    Strict<{
+      kind: z.ZodLiteral<"people">;
+      personIds: z.ZodArray<z.ZodString>;
+    }>,
+  ],
+  "kind"
+> = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("team") }),
+  z.strictObject({
+    kind: z.literal("group"),
+    groupId: z.string().min(1).max(200),
+  }),
+  z.strictObject({
+    kind: z.literal("people"),
+    personIds: z.array(z.string().min(1).max(200)).min(1).max(200),
+  }),
+]);
+
+export type ChatSharing = z.output<typeof chatSharingSchema>;
+
+type ChatPersonSchema = Strict<{
+  id: z.ZodString;
+  name: z.ZodString;
+  you: z.ZodBoolean;
+}>;
+const chatPersonSchema: ChatPersonSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  you: z.boolean(),
+});
+export type ChatPerson = z.output<typeof chatPersonSchema>;
+
+/** Who reads a chat, as one of them sees it; its owner may change that. */
+export const chatReadersSchema: Strict<{
+  sharing: z.ZodNullable<typeof chatSharingSchema>;
+  readers: z.ZodArray<ChatPersonSchema>;
+  groupName: z.ZodOptional<z.ZodString>;
+  owned: z.ZodOptional<
+    Strict<{
+      held: z.ZodNumber;
+      people: z.ZodArray<ChatPersonSchema>;
+      groups: z.ZodArray<
+        Strict<{
+          id: z.ZodString;
+          name: z.ZodString;
+          people: z.ZodArray<ChatPersonSchema>;
+        }>
+      >;
+    }>
+  >;
+}> = z.strictObject({
+  sharing: chatSharingSchema.nullable(),
+  /** The owner first. */
+  readers: z.array(chatPersonSchema),
+  /** The people group it is shared with. */
+  groupName: z.string().optional(),
+  /** Only for the owner. */
+  owned: z
+    .strictObject({
+      /** How many answers stay with the owner, whoever reads along. */
+      held: z.number().int().nonnegative(),
+      /** Who it could be shared with. */
+      people: z.array(chatPersonSchema),
+      groups: z.array(
+        z.strictObject({
+          id: z.string().min(1),
+          name: z.string().min(1),
+          people: z.array(chatPersonSchema),
+        }),
+      ),
+    })
+    .optional(),
+});
+
+export type ChatReaders = z.output<typeof chatReadersSchema>;
+
+export const shareChatRequestSchema: Strict<{
+  sharing: z.ZodNullable<typeof chatSharingSchema>;
+}> = z.strictObject({ sharing: chatSharingSchema.nullable() });
+
 export const chatSessionSchema: Loose<{
   id: z.ZodString;
   title: z.ZodString;
@@ -60,6 +148,7 @@ export const chatSessionSchema: Loose<{
   >;
   archived: z.ZodOptional<z.ZodBoolean>;
   contextHandoff: z.ZodOptional<typeof chatContextHandoffRequestSchema>;
+  shared: z.ZodOptional<Strict<{ owner: z.ZodOptional<z.ZodString> }>>;
 }> = z.looseObject({
   id: chatIdSchema,
   title: chatTitleSchema,
@@ -70,6 +159,8 @@ export const chatSessionSchema: Loose<{
     .optional(),
   archived: z.boolean().optional(),
   contextHandoff: chatContextHandoffRequestSchema.optional(),
+  /** Others read it too; whose it is, when it is not the reader's own. */
+  shared: z.strictObject({ owner: z.string().min(1).optional() }).optional(),
 });
 
 export type ChatSession = z.output<typeof chatSessionSchema>;

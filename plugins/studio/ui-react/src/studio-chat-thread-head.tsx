@@ -21,6 +21,13 @@ import { conversationEntry } from "./chat-conversations";
 import { StudioChatSessionRename } from "./studio-chat-session-rename";
 import type { ChatSessions } from "./use-chat-sessions";
 import type { ChatDelete } from "./use-chat-delete";
+import type { ChatReadersState } from "./use-chat-readers";
+import {
+  ChatShareButton,
+  ChatSharing,
+  ChatWho,
+  whoReadsChat,
+} from "./studio-chat-sharing";
 
 /**
  * The conversation's title, what it is about, and its details. On a phone it
@@ -51,6 +58,7 @@ export function StudioChatThreadHead(props: {
   entryHref: (entityType: string, entityId: string) => string;
   onOpenEntry: (href: string) => void;
   onAccount: () => void;
+  readers: ChatReadersState;
 }): ReactElement {
   const {
     currentSession,
@@ -77,6 +85,9 @@ export function StudioChatThreadHead(props: {
   const title =
     currentSession?.title ??
     (props.sessionId ? "Conversation" : "New conversation");
+  const { readers } = props.readers;
+  // Whose chat it is decides about it; the others only read and write in it.
+  const isOwn = currentSession?.shared?.owner === undefined;
   const afterDetails = useRef<(() => void) | null>(null);
   const leaveDetails = (action: () => void): void => {
     afterDetails.current = action;
@@ -103,6 +114,9 @@ export function StudioChatThreadHead(props: {
       ? {
           title,
           mode: "focused",
+          ...(readers && {
+            note: { text: whoReadsChat(readers), onOpen: props.readers.open },
+          }),
           back: {
             label: "Conversations",
             onBack: (): void => setConversationsOpen(true),
@@ -146,12 +160,18 @@ export function StudioChatThreadHead(props: {
         >
           ←
         </Button>
-        <h1
-          className={chatClass("studio-chat-session-heading", chatLayout.title)}
-          title={currentSession?.title}
-        >
-          {title}
-        </h1>
+        <div className={chatClass("", chatLayout.headCopy)}>
+          <h1
+            className={chatClass(
+              "studio-chat-session-heading",
+              chatLayout.title,
+            )}
+            title={currentSession?.title}
+          >
+            {title}
+          </h1>
+          <ChatWho state={props.readers} />
+        </div>
         {/* What the conversation is about, and the way to it: one link, so the
             title keeps its room. */}
         {about && entryHref !== undefined ? (
@@ -182,9 +202,11 @@ export function StudioChatThreadHead(props: {
         <div
           className={chatClass("studio-chat-head-actions", chatLayout.toolbar)}
         >
+          <ChatShareButton state={props.readers} />
           <span ref={detailsTrigger}>{detailsButton(false)}</span>
         </div>
       </header>
+      <ChatSharing state={props.readers} />
       <Dialog
         open={detailsOpen}
         onOpenChange={(open) => {
@@ -212,6 +234,17 @@ export function StudioChatThreadHead(props: {
           <DialogTitle>Conversation details</DialogTitle>
           <div className={chatClass("studio-chat-details", chatLayout.details)}>
             <p>{currentSession?.title ?? "New conversation"}</p>
+            {readers && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => leaveDetails(props.readers.open)}
+              >
+                {readers.owned
+                  ? "Who can see this chat"
+                  : "Who reads this chat"}
+              </Button>
+            )}
             {props.tools(leaveDetails)}
             <ConversationIndex
               messages={props.messages}
@@ -256,7 +289,7 @@ export function StudioChatThreadHead(props: {
                 chatLayout.actions,
               )}
             >
-              {currentSession && (
+              {currentSession && isOwn && (
                 <StudioChatSessionRename
                   key={currentSession.id}
                   title={currentSession.title}
@@ -268,7 +301,7 @@ export function StudioChatThreadHead(props: {
                   Archived conversation. New messages here remain archived.
                 </p>
               )}
-              {props.sessionId && !archivedSession ? (
+              {props.sessionId && isOwn && !archivedSession ? (
                 <Button
                   className="studio-chat-header-action"
                   variant="ghost"
@@ -281,6 +314,7 @@ export function StudioChatThreadHead(props: {
                 </Button>
               ) : null}
               {props.sessionId &&
+                isOwn &&
                 (props.deletion.confirming ? (
                   <section
                     role="group"

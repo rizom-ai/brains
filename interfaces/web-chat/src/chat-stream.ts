@@ -123,11 +123,18 @@ async function writeUnmatchedApprovalTerminal(
   );
 }
 
+const shownLevel = (input: {
+  isShared: boolean;
+  permissionLevel: UserPermissionLevel;
+}): UserPermissionLevel => (input.isShared ? "trusted" : input.permissionLevel);
+
 interface StreamedChatInput {
   writer: StreamWriter;
   conversationId: string;
   message: string;
   permissionLevel: UserPermissionLevel;
+  /** Others read this chat too, so it shows only what the team may see. */
+  isShared: boolean;
   principal?: WebChatPrincipalAttribution;
   attachments: ChatAttachment[];
   messageId?: string;
@@ -139,7 +146,8 @@ export async function handleStreamedChat(
   input: StreamedChatInput,
   deps: StreamDeps,
 ): Promise<void> {
-  deps.activeStreams.set(input.conversationId, { writer: input.writer });
+  const stream = { writer: input.writer };
+  deps.activeStreams.set(input.conversationId, stream);
   deps.startProcessingInput(input.conversationId);
 
   try {
@@ -158,7 +166,7 @@ export async function handleStreamedChat(
     const deniedCardIds = await deniedArtifactCardIds(
       deps,
       response,
-      input.permissionLevel,
+      shownLevel(input),
     );
     const plan = buildResponsePlan(response, { deniedCardIds });
     writeText(input.writer, response.text, "text", deps.createId);
@@ -172,7 +180,9 @@ export async function handleStreamedChat(
     writePlanCards(input.writer, plan);
   } finally {
     deps.endProcessingInput();
-    deps.activeStreams.delete(input.conversationId);
+    // Someone else in a shared chat may have asked since.
+    if (deps.activeStreams.get(input.conversationId) === stream)
+      deps.activeStreams.delete(input.conversationId);
   }
 }
 
@@ -181,6 +191,7 @@ interface StreamedConfirmationsInput {
   conversationId: string;
   approvalResponses: ApprovalResponse[];
   permissionLevel: UserPermissionLevel;
+  isShared: boolean;
   principal?: WebChatPrincipalAttribution;
   interfaceType: string;
   signal?: AbortSignal;
@@ -190,7 +201,8 @@ export async function handleStreamedConfirmations(
   input: StreamedConfirmationsInput,
   deps: StreamDeps,
 ): Promise<void> {
-  deps.activeStreams.set(input.conversationId, { writer: input.writer });
+  const stream = { writer: input.writer };
+  deps.activeStreams.set(input.conversationId, stream);
   deps.startProcessingInput(input.conversationId);
 
   try {
@@ -218,7 +230,7 @@ export async function handleStreamedConfirmations(
       const deniedCardIds = await deniedArtifactCardIds(
         deps,
         response,
-        input.permissionLevel,
+        shownLevel(input),
       );
       const plan = buildResponsePlan(response, { deniedCardIds });
       if (response.error !== undefined) failure = response.error;
@@ -237,7 +249,9 @@ export async function handleStreamedConfirmations(
     if (failure !== undefined) throw new Error(failure);
   } finally {
     deps.endProcessingInput();
-    deps.activeStreams.delete(input.conversationId);
+    // Someone else in a shared chat may have asked since.
+    if (deps.activeStreams.get(input.conversationId) === stream)
+      deps.activeStreams.delete(input.conversationId);
   }
 }
 
@@ -246,6 +260,7 @@ function buildWebChatContext(
     conversationId: string;
     interfaceType: string;
     permissionLevel: UserPermissionLevel;
+    isShared: boolean;
     principal?: WebChatPrincipalAttribution;
     messageId?: string;
   },
@@ -253,6 +268,13 @@ function buildWebChatContext(
 ): ChatContext {
   return {
     userPermissionLevel: input.permissionLevel,
+    ...(input.isShared && {
+      audience: {
+        permissionLevel: "trusted",
+        directMessages: false,
+        sharedChat: true,
+      },
+    }),
     isAnchor: input.principal?.isAnchor ?? false,
     interfaceType: input.interfaceType,
     channelId: input.conversationId,

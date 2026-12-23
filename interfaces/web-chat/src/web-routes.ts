@@ -17,6 +17,8 @@ interface WebChatRouteHandlers {
   handleDeleteSessionRequest(request: Request): Promise<Response>;
   handleRenameSessionRequest(request: Request): Promise<Response>;
   handleArchiveSessionRequest(request: Request): Promise<Response>;
+  handleReadersRequest(request: Request): Promise<Response>;
+  handleShareRequest(request: Request): Promise<Response>;
   handleMessagesRequest(request: Request): Promise<Response>;
   handleContextSessionRequest(request: Request): Promise<Response>;
   handleArtifactAttachmentRequest(
@@ -145,6 +147,20 @@ export function createWebChatRoutes({
       body: "other",
       handler: (request): Promise<Response> =>
         handlers.handleArchiveSessionRequest(request),
+    },
+    {
+      path: paths.sessionSharing,
+      method: "GET",
+      public: true,
+      handler: (request): Promise<Response> =>
+        handlers.handleReadersRequest(request),
+    },
+    {
+      path: paths.sessionSharing,
+      method: "PUT",
+      public: true,
+      handler: (request): Promise<Response> =>
+        handlers.handleShareRequest(request),
     },
     {
       path: paths.messages,

@@ -9,12 +9,11 @@ import {
   type StudioEntryContext,
 } from "@brains/contracts";
 import {
-  chatContextHandoffRequestSchema,
   createChatApiPaths,
+  type ChatContextHandoffRequest,
 } from "@brains/contracts/chat";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
-  coerceConversationMetadata,
   permissionToVisibilityScope,
   requireSameOriginJson,
   type ChatAttachment,
@@ -39,7 +38,10 @@ import {
 import type { ChatStreamTransport } from "./chat-stream-transport";
 import { webChatInterfaceType } from "./config";
 import { handleContextSessionRequest as handleContextSessionRouteRequest } from "./context-session-handler";
+import { contextHandoffOf, sharingOf } from "./conversation-access";
 import { entryContextAttachment } from "./entry-context-source";
+
+type ContextSource = Pick<ChatContextHandoffRequest, "sourceId" | "itemId">;
 
 /** What a chat request reads: the runtime, the caller's access and the open streams. */
 export interface ChatRequestDeps {
@@ -102,20 +104,27 @@ export class ChatRequestHandler {
     }
     const accessError = await this.access.ensureWebChatConversation(
       conversationId,
-      this.access.toConversationAccess(permissionLevel, principal),
+      await this.access.toConversationAccess(permissionLevel, principal),
     );
     if (accessError) return accessError;
-    const inboxContext = await this.resolveStoredContextHandoff(conversationId);
-    const inboxAttachment =
+    const conversation = await this.runtime.conversations.get(conversationId);
+    const isShared = conversation !== null && sharingOf(conversation) !== null;
+    // Others read a shared chat, so whoever asks, it shows what the team may.
+    const readingLevel = isShared ? "trusted" : permissionLevel;
+    const inboxContext = contextHandoffOf(conversation);
+    const resolvedContext =
       approvalResponses.length === 0 && inboxContext
         ? await this.resolveInboxAttachment(
-            inboxContext.sourceId,
-            inboxContext.itemId,
-            permissionLevel,
+            inboxContext,
+            readingLevel,
             request.signal,
           )
         : undefined;
-    if (inboxAttachment instanceof Response) return inboxAttachment;
+    // What the team cannot read is left out for them, and stops nobody.
+    if (resolvedContext instanceof Response && !isShared)
+      return resolvedContext;
+    const inboxAttachment =
+      resolvedContext instanceof Response ? undefined : resolvedContext;
 
     const streamContext = this.runtime;
     const streamDeps = {
@@ -157,7 +166,7 @@ export class ChatRequestHandler {
           role: "assistant",
           content: errorText,
           metadata: {
-            userPermissionLevel: permissionLevel,
+            userPermissionLevel: readingLevel,
             cards: [
               {
                 kind: "tool-approval",
@@ -199,6 +208,7 @@ export class ChatRequestHandler {
               conversationId,
               approvalResponses,
               permissionLevel,
+              isShared,
               ...(principal ? { principal } : {}),
               interfaceType: webChatInterfaceType,
               signal: request.signal,
@@ -214,6 +224,7 @@ export class ChatRequestHandler {
               conversationId,
               message,
               permissionLevel,
+              isShared,
               ...(principal ? { principal } : {}),
               attachments: inboxAttachment
                 ? [inboxAttachment, ...attachments]
@@ -239,24 +250,47 @@ export class ChatRequestHandler {
     return createUIMessageStreamResponse({ stream });
   }
 
-  private async resolveStoredContextHandoff(
-    conversationId: string,
-  ): Promise<{ sourceId: string; itemId: string } | undefined> {
-    const conversation = await this.runtime.conversations.get(conversationId);
-    const parsed = chatContextHandoffRequestSchema.safeParse(
-      coerceConversationMetadata(conversation?.metadata)["contextHandoff"],
-    );
-    return parsed.success
-      ? {
-          sourceId: parsed.data.sourceId,
-          itemId: parsed.data.itemId,
-        }
-      : undefined;
+  /** Whether someone at this level may read what a chat began from. */
+  async isContextReadable(
+    context: ContextSource,
+    permissionLevel: UserPermissionLevel,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    const resolved = await this.readContext(context, permissionLevel, signal);
+    return !(resolved instanceof Response);
   }
 
+  private isStudioEntry({ sourceId }: ContextSource): boolean {
+    return (
+      sourceId === STUDIO_ENTRY_CONTEXT_SOURCE ||
+      sourceId === STUDIO_PROJECT_SOURCE
+    );
+  }
+
+  /** What a chat began from, marked when only admins may read it. */
   private async resolveInboxAttachment(
-    sourceId: string,
-    itemId: string,
+    context: ContextSource,
+    permissionLevel: UserPermissionLevel,
+    signal: AbortSignal,
+  ): Promise<ChatAttachment | Response> {
+    const attachment = await this.readContext(context, permissionLevel, signal);
+    if (
+      attachment instanceof Response ||
+      attachment.kind !== "text" ||
+      permissionLevel !== "admin"
+    )
+      return attachment;
+    // An Inbox item is private mail, and reading it again is not free.
+    if (
+      this.isStudioEntry(context) &&
+      (await this.isContextReadable(context, "trusted", signal))
+    )
+      return attachment;
+    return { ...attachment, adminsOnly: true };
+  }
+
+  private async readContext(
+    { sourceId, itemId }: ContextSource,
     permissionLevel: UserPermissionLevel,
     signal: AbortSignal,
   ): Promise<ChatAttachment | Response> {

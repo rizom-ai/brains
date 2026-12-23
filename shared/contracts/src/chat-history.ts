@@ -49,6 +49,8 @@ export const chatHistoryMessageSchema: Loose<{
   attachments: z.ZodOptional<z.ZodArray<typeof chatHistoryAttachmentSchema>>;
   cards: z.ZodOptional<z.ZodArray<typeof chatCardSchema>>;
   askedBefore: z.ZodOptional<typeof askedBeforeSchema>;
+  author: z.ZodOptional<z.ZodString>;
+  onlyYou: z.ZodOptional<z.ZodBoolean>;
 }> = z.looseObject({
   id: chatIdSchema,
   role: z.enum(["user", "assistant"]),
@@ -58,6 +60,10 @@ export const chatHistoryMessageSchema: Loose<{
   cards: z.array(chatCardSchema).max(100).optional(),
   /** A published FAQ gave this reply in the model's place. */
   askedBefore: askedBeforeSchema.optional(),
+  /** Who wrote it, when that is not the reader. */
+  author: z.string().min(1).optional(),
+  /** Left out for the others who read this chat. */
+  onlyYou: z.boolean().optional(),
 });
 
 export type ChatHistoryMessage = z.output<typeof chatHistoryMessageSchema>;

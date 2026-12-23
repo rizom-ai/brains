@@ -1,6 +1,11 @@
 // With moduleResolution: "bundler", we can export implementations safely
 export { ConversationService } from "./conversation-service";
 export { coerceConversationMetadata } from "./metadata";
+export {
+  ANSWER_LEVEL_METADATA_KEY,
+  heldMessageIds,
+  isTeamReadableAnswer,
+} from "./held-messages";
 
 export type {
   IConversationService,
@@ -10,6 +15,7 @@ export type {
   AddConversationMessageRequest,
   UpdateConversationMetadataRequest,
   ListConversationsOptions,
+  ConversationReader,
   ConversationMessageActor,
   ConversationMessageSource,
   ConversationMessageMetadata,

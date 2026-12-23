@@ -30,9 +30,9 @@ Chat holds rooms, direct messages, and a person's chats with the brain:
 
 - **Sessions stay:** one per topic, with their drafts, approvals, search and archive. Existing ones stay too.
 - **Messages** is the one continuous chat with the brain that a person also has in Element. They read and continue it in either place. Sessions do not appear in Element.
-- **Every session says who can see it:** just me, the team, certain people, or a group. Those people read it and continue it under their own names. A new session is "just me"; a team can make "the team" its default.
+- **Every session says who can see it:** just me, the team, certain people, or a group. Those people read it and continue it under their own names. A new session is "just me". Making "the team" a team's default is not built.
 - **A shared session is a small room about one topic with the brain in it,** and is built as one. Before sharing, the person sees which answers the new readers may not see, and those are held back.
-- **Until then, admins see everyone's sessions,** as today (`interfaces/web-chat/src/conversation-access.ts`): that is oversight without anyone being told, not sharing. It ends in the phase that brings sharing. Old sessions without an owner stay visible to admins.
+- **Admins see what anyone sees:** their own sessions and what was shared with them. Old sessions without an owner stay visible to admins.
 
 ### Groups and rooms
 
@@ -113,7 +113,7 @@ Tests first: a message written in Studio reaches Element as that person, and the
 
 More rooms, with or without the brain, direct messages, and a room for a group. Messages, the chat from Element, appears in Studio. Sessions can be shared, and admins no longer see the ones that are not. Mockup: [team-rooms-chat-mockup.html](./team-rooms-chat-mockup.html).
 
-**More rooms, direct messages and the chat from Element are built** (`plugins/matrix-server/README.md`, _More rooms and direct messages_). **A group's room is built** too (_A group's room_ there): it follows who is in the group. There the brain also reads what is shared with the group, and what is decided there is kept for the group alone. Next is sharing a session.
+**More rooms, direct messages and the chat from Element are built** (`plugins/matrix-server/README.md`, _More rooms and direct messages_). **A group's room is built** too (_A group's room_ there): it follows who is in the group. There the brain also reads what is shared with the group, and what is decided there is kept for the group alone. **Sessions are shared** from the button beside their title (`interfaces/web-chat/README.md`, _Shared chats_). With this the phase is complete.
 
 Tests first: an admin cannot open or continue another person's unshared session; sharing holds back an answer drawn from restricted content and says so; ending the sharing closes it for the others at once; a message sent to the brain in Element can be continued in Studio and the other way around; someone removed from a group is out of its room and of what the room decided; a decision from a group's room is not visible to a team member outside the group.
 
