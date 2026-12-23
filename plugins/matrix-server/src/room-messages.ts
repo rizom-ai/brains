@@ -12,6 +12,7 @@ import type { RoomMessage } from "./devices/protocol";
 const contentSchema = z.object({
   msgtype: z.string().optional(),
   body: z.string().optional(),
+
   filename: z.string().optional().catch(undefined),
   url: z.string().optional().catch(undefined),
   file: z.looseObject({ url: z.string() }).optional().catch(undefined),
@@ -95,7 +96,9 @@ export function messagesOf(
         id,
         from: from(sender),
         // Its own account there has no person behind it to name.
-        ...(mark && isDoorAccount(sender) && { name: mark.name }),
+        ...(isDoorAccount(sender) && {
+          name: mark?.name ?? "Someone elsewhere",
+        }),
         ...(mark &&
           !mark.isNote && { via: DOOR_PLATFORM_NAMES[mark.platform] }),
         sentAt,
@@ -103,7 +106,12 @@ export function messagesOf(
         ...(replyTo && { replyTo }),
       },
     ];
-    if (type === "m.room.encrypted") return view({ kind: "unreadable" });
+    // What a connected channel lost is gone here too, without a trace.
+    const removed = (): RoomMessageView[] =>
+      isDoorAccount(sender) ? [] : view({ kind: "removed" });
+    if (type === "m.room.encrypted")
+      // One that cannot be read has no content; a removed one an empty one.
+      return message.content ? removed() : view({ kind: "unreadable" });
     if (type !== "m.room.message") return [];
     const relation = data?.["m.relates_to"];
     if (data && relation?.rel_type === "m.replace") {
@@ -115,7 +123,7 @@ export function messagesOf(
       }
       return [];
     }
-    if (data?.body === undefined) return view({ kind: "removed" });
+    if (data?.body === undefined) return removed();
     if (mark?.isNote) return view({ kind: "note", text: data.body });
     const file = fileOf(message);
     if (file) return view(file.view);

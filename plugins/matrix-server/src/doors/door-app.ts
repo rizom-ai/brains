@@ -63,8 +63,28 @@ function entered<T>(outcome: BusResult<DoorAnswer<T>>): T {
   return answer;
 }
 
+/**
+ * The bot may have a name of its own there. Whoever calls it means the brain,
+ * which would take another name for somebody else's.
+ */
+export function asSaidHere(
+  message: DoorMessage,
+  brainName: string,
+): DoorMessage {
+  const bot = message.mentions.find(({ isBrain }) => isBrain);
+  return bot
+    ? {
+        ...message,
+        text: message.text.replaceAll(`@${bot.name}`, () => `@${brainName}`),
+      }
+    : message;
+}
+
 /** The chat app as whoever has the bot in it answers for it. */
-export function doorApp(messaging: Messaging): DoorApp {
+export function doorApp(
+  messaging: Messaging,
+  brainName: () => string,
+): DoorApp {
   return {
     channels: async (): Promise<DoorChannel[]> => {
       const outcome = await messaging.request(doorChannelsContract, {});
@@ -74,9 +94,15 @@ export function doorApp(messaging: Messaging): DoorApp {
     open: async (input) =>
       answered(await messaging.request(doorOpenContract, input)),
     read: async (input) =>
-      entered(await messaging.request(doorReadContract, input)).messages,
-    find: async (input) =>
-      entered(await messaging.request(doorFindContract, input)).message,
+      entered(await messaging.request(doorReadContract, input)).messages.map(
+        (message) => asSaidHere(message, brainName()),
+      ),
+    find: async (input): Promise<DoorMessage | undefined> => {
+      const { message } = entered(
+        await messaging.request(doorFindContract, input),
+      );
+      return message && asSaidHere(message, brainName());
+    },
     file: async (input) =>
       entered(await messaging.request(doorFileContract, input)).file,
     write: async (input) =>

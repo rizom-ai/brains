@@ -416,6 +416,27 @@ export const roomDoorChangeContract: BusContract<
   delivery: "request",
 });
 
+/** Someone who writes from a connected channel, as that app knows them. */
+export interface DoorSpeaker extends DoorPlace {
+  person: string;
+}
+/**
+ * Who a door's account in a room speaks for, while the channel is connected.
+ * What they may do is what they may do in that channel.
+ */
+export const doorSpeakerContract: BusContract<
+  Request<{ roomId: string; account: string }>,
+  Request<{ speaker?: DoorSpeaker | undefined }>,
+  "request"
+> = defineBusContract({
+  channel: "rooms:door-speaker",
+  request: z.object({ roomId, account: z.string().min(1) }),
+  response: z.object({
+    speaker: z.object({ ...placeShape, person: z.string().min(1) }).optional(),
+  }),
+  delivery: "request",
+});
+
 /** Marks a room's message as one that came through a door. */
 export const ROOM_DOOR_MARK = "ai.rizom.door";
 export interface RoomDoorMark {

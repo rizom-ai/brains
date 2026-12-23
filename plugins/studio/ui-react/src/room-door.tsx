@@ -42,6 +42,8 @@ export function useRoomDoors(
     queryKey: doorsKey(room.id),
     queryFn: () => api.roomDoors(room.id),
     enabled: canHaveDoor,
+    // Who writes from there, and who asked something, while someone looks.
+    refetchInterval: 15_000,
   });
   return canHaveDoor ? data : undefined;
 }
@@ -97,7 +99,13 @@ export function RoomDoor(props: {
           <Face person={person} />
           <span className={chatClass("", roomStyles.rowCopy)}>
             {person.name}
-            <small className={chatClass("", chatLayout.sessionNote)}>
+            <small
+              className={chatClass(
+                "",
+                chatLayout.sessionNote,
+                roomStyles.wholeNote,
+              )}
+            >
               {person.hasAsked
                 ? "Asked to have their messages removed"
                 : "Not linked to anyone here"}
@@ -388,7 +396,7 @@ function RemovePerson(props: {
         <li>The brain forgets it.</li>
         <li>
           {notes?.length === 0
-            ? "You can open no note that was made from it."
+            ? "No note you can read was made from it."
             : "Notes someone made from it stay, for you to decide about."}
           {notes && notes.length > 0 && (
             <ul>

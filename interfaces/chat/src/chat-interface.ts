@@ -2,11 +2,13 @@ import {
   matrixBotCredentialsContract,
   matrixEncryptContract,
   permissionToVisibilityScope,
+  doorSpeakerContract,
   roomForgetContract,
   roomGroupContract,
   studioEntryContextContract,
   spaceNoticeContract,
   type AgentResponse,
+  type DoorSpeaker,
   type MatrixBotCredentials,
   type MatrixEncryptAnswer,
   type StudioEntryContext,
@@ -658,6 +660,16 @@ export function createChatInterface(
 
       const turnDeps: ConstructorParameters<typeof ChatTurnController>[0] = {
         identityAccess,
+        doorSpeaker: async (
+          roomId,
+          account,
+        ): Promise<DoorSpeaker | undefined> => {
+          const answer = await runtime.request(doorSpeakerContract, {
+            roomId,
+            account,
+          });
+          return answer.status === "answered" ? answer.data.speaker : undefined;
+        },
         placeOf,
         readEntry: async (about, level): Promise<StudioEntryContext> => {
           const entry = await runtime.request(studioEntryContextContract, {
@@ -839,6 +851,8 @@ export function createChatInterface(
               (deps.fetch ?? fetch)(input, init),
             now: Date.now,
             wait: (ms): Promise<void> => Bun.sleep(ms),
+            failed: (message, error): void =>
+              runtime.logger.warn(message, { error }),
           }),
         );
       }

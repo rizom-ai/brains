@@ -28,6 +28,7 @@ import {
   roomLeaveContract,
   roomOpenContract,
   doorNewsContract,
+  doorSpeakerContract,
   type RoomDoorPlate,
   roomSeenContract,
   roomSendContract,
@@ -123,6 +124,7 @@ import {
   doorAccountsOf,
   plateOf,
   roomBehind,
+  speakerIn,
   type RoomDoors,
 } from "./doors/room-doors";
 import { startDoors } from "./doors/start-doors";
@@ -1096,6 +1098,10 @@ export function createMatrixServerPackage(
           runtime.answer(roomsListContract, ({ request }) =>
             rooms.list(request.userId),
           );
+          runtime.answer(doorSpeakerContract, async ({ request }) => {
+            const speaker = await speakerIn(doorStore, doorAccounts, request);
+            return speaker ? { speaker } : {};
+          });
           runtime.answer(roomGroupContract, async ({ request }) => {
             const groupId = groupRooms.get(request.roomId);
             const present = request.present.filter(

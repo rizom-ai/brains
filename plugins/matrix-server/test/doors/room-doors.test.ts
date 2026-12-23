@@ -4,6 +4,7 @@ import {
   ROOM_DOOR_MARK,
   type ActorRef,
 } from "@brains/contracts";
+import { speakerIn } from "../../src/doors/room-doors";
 import {
   BOT,
   CHANNEL,
@@ -153,6 +154,19 @@ describe("while connected", () => {
         messages: 1,
       },
     ]);
+  });
+
+  it("says whom an account in the room speaks for, while the channel is open", async () => {
+    world.say("One");
+    await round();
+    const idOf = (account: string): string => `@${account}:brain`;
+    const speaker = (account: string): ReturnType<typeof speakerIn> =>
+      speakerIn(world.store, { idOf }, { roomId: ROOM, account });
+    expect(await speaker(INES)).toEqual({ ...PLACE, person: "77" });
+    expect(await speaker(DOOR)).toBeUndefined();
+    expect(await speaker(TOMAS)).toBeUndefined();
+    await world.doors.change("mira", ROOM, { kind: "disconnect", keep: true });
+    expect(await speaker(INES)).toBeUndefined();
   });
 
   it("does not write as someone who is not in the room", async () => {
@@ -424,7 +438,7 @@ describe("letting go", () => {
     expect(world.said).toEqual([
       "mira: connected #team on Discord to this room",
       "tomas: From here",
-      "mira: disconnected #team on Discord from this room",
+      "mira: disconnected #team on Discord from this room and deleted its messages",
     ]);
     expect(world.forgotten).toHaveLength(2);
     expect(await world.store.door(ROOM)).toBeNull();

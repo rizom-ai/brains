@@ -41,6 +41,7 @@ export interface DiscordDoorDeps {
   fetch: FetchLike;
   now(): number;
   wait(ms: number): Promise<void>;
+  failed(message: string, error: unknown): void;
 }
 
 const channelSchema = z.object({
@@ -118,8 +119,9 @@ export class DiscordDoor {
                 },
               ]
             : [];
-        } catch {
+        } catch (error) {
           // Its bot is not running or not answering; the others may be.
+          this.deps.failed("Could not look at a Discord channel", error);
           return [];
         }
       }),

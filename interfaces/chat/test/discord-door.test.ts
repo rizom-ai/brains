@@ -17,6 +17,7 @@ let calls: Call[];
 let teams: string[];
 let handlers: Handler[];
 let waits: number[];
+let failures: string[];
 let nextId: number;
 
 const channels: Record<string, object> = {
@@ -83,6 +84,7 @@ const door = (): DiscordDoor =>
     },
     now: () => 0,
     wait: async (ms) => void waits.push(ms),
+    failed: (message) => void failures.push(message),
   });
 const sent = (): Call[] =>
   calls.filter(
@@ -94,6 +96,7 @@ beforeEach(() => {
   teams = [TEAM];
   handlers = [];
   waits = [];
+  failures = [];
   nextId = 500;
 });
 
@@ -108,6 +111,17 @@ describe("the channels a door can lead to", () => {
         isTeams: false,
       },
     ]);
+  });
+
+  it("leaves out one it cannot look at now, and says so", async () => {
+    handlers = [
+      ({ path }): Response | undefined =>
+        path === `/channels/${GUESTS}`
+          ? new Response("{}", { status: 500 })
+          : undefined,
+    ];
+    expect((await door().channels()).map(({ name }) => name)).toEqual(["team"]);
+    expect(failures).toEqual(["Could not look at a Discord channel"]);
   });
 
   it("opens only the team's, from where the channel is now", async () => {

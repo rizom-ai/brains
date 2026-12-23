@@ -125,7 +125,27 @@ export async function handleListTypes(
     }
   }
 
+  const key = types.some((type) => type.entityType === "project")
+    ? await configuredProjectGrouping(context)
+    : null;
   const workspaces = [
+    ...(key &&
+    access.permissionLevel !== "public" &&
+    context.hasPlugin("web-chat")
+      ? [
+          {
+            id: "studio:projects",
+            pluginId: "studio",
+            label: "Projects",
+            rendererName: "StudioProjects",
+            priority: 14,
+            permission: "trusted",
+            entityTypes: [],
+            section: "home",
+            urlQuery: true,
+          } as const,
+        ]
+      : []),
     ...listBuiltInStudioChatWorkspaces(
       access.permissionLevel,
       resolveStudioChatApiPath(context),
@@ -167,9 +187,6 @@ export async function handleListTypes(
         .filter((type) => isGroupingContributorType(context, type)),
     ),
   );
-  const key = types.some((type) => type.entityType === "project")
-    ? await configuredProjectGrouping(context)
-    : null;
   const projectGrouping = groupings.find((group) => group.key === key)?.key;
   return jsonResponse({
     types,

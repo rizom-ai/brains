@@ -42,6 +42,7 @@ export interface StudioWorkspaceInfo extends Omit<
   "rendererName"
 > {
   rendererName:
+    | "StudioProjects"
     | typeof STUDIO_PUBLISHED_RENDERER
     | typeof STUDIO_SHARED_RENDERER
     | StudioWorkspaceDescriptor["rendererName"]

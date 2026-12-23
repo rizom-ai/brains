@@ -10,6 +10,8 @@ import { sha256Hex } from "@brains/utils/hash";
 export const projectFields: z.ZodObject<{
   title: z.ZodString;
   goal: z.ZodString;
+  carrier: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  nextStep: z.ZodOptional<z.ZodString>;
   grouping: z.ZodString;
   value: z.ZodString;
   phase: z.ZodEnum<{
@@ -21,6 +23,12 @@ export const projectFields: z.ZodObject<{
 }> = z.object({
   title: z.string().trim().min(1).max(160),
   goal: z.string().trim().min(1).max(2000),
+  carrier: z
+    .array(z.string().regex(/^user:.+$/))
+    .max(1)
+    .optional()
+    .meta({ studioWidget: "members" }),
+  nextStep: z.string().trim().max(500).optional(),
   grouping: entityGroupingSchema.shape.key,
   // Never trim or slugify a grouping value: the Board compares exact strings.
   value: z

@@ -25,7 +25,7 @@ import { RoomDoors } from "./room-doors";
 export interface StartDoorsInput {
   runtime: Pick<
     ServiceRuntime,
-    "answer" | "messaging" | "operationalHealth" | "logger"
+    "answer" | "messaging" | "operationalHealth" | "logger" | "identity"
   >;
   store: DoorStore;
   accounts: DoorAccounts;
@@ -80,7 +80,7 @@ export function startDoors(input: StartDoorsInput): RoomDoors {
     return input.mediaAs(person.userId);
   };
   const shared = {
-    app: doorApp(runtime.messaging),
+    app: doorApp(runtime.messaging, () => runtime.identity.get().name),
     store,
     accounts,
     devices,

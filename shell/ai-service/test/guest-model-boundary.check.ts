@@ -9,6 +9,7 @@ import { createMockMessageBus } from "@brains/messaging-service/test";
 import type { Tool } from "@brains/mcp-service";
 import { createBrainAgentFactory } from "../src/brain-agent";
 import type { BrainAgent, BrainCallOptions } from "../src/agent-types";
+import type { EntityLinks } from "../src/entity-citation";
 import type { GuestScreeningCategory } from "@brains/contracts/chat";
 
 function readTool(overrides: Partial<Tool> = {}): Tool {
@@ -28,6 +29,7 @@ function createAgent(
   tools: Tool[],
   guestPricing?: GuestPricing,
   stepLimit = 3,
+  entityLinks?: EntityLinks,
 ): BrainAgent {
   return createBrainAgentFactory({
     model,
@@ -47,6 +49,7 @@ function createAgent(
     agentInstructions: ["Owner instructions"],
     tools,
     getToolsForPermission: () => tools,
+    ...(entityLinks && { entityLinks }),
     stepLimit,
   });
 }
@@ -79,7 +82,9 @@ function usage(): ModelResponse["usage"] {
 }
 
 /** The screening judgment's reply: one category for the visitor's question. */
-function verdict(category: GuestScreeningCategory): ModelResponse {
+function verdict(
+  category: GuestScreeningCategory | "in-scope-with-source",
+): ModelResponse {
   return {
     content: [{ type: "text", text: JSON.stringify({ category }) }],
     finishReason: { unified: "stop", raw: "stop" },
@@ -191,6 +196,126 @@ describe("guest retrieval before peer consultation (real SDK, mocked provider)",
       expect(result.guestSettlement?.usage.modelCalls).toBe(4);
     });
   }
+
+  const request = [
+    {
+      role: "user" as const,
+      content: "Who sees my answers? Please link to the team check.",
+    },
+  ];
+  const links: EntityLinks = {
+    siteBaseUrl: "brain.test",
+    urlFor: (): string => "",
+    isCitable: (type: string): boolean => type === "page",
+    citationPages: () => ({
+      exercise: { title: "Team exercise", path: "/method#exercise" },
+    }),
+  };
+  const team = { ...page, visibility: "public", metadata: {} };
+
+  it("requires a fresh lookup and a retry when matching words have no linkable page", async () => {
+    const hub = { ...team, id: "hub" };
+    const eligible: string[][] = [];
+    const search = readTool({
+      inputSchema: { query: z.string() },
+      handler: mock(async ({ query }, context) => {
+        const entities =
+          query === "privacy"
+            ? [
+                hub,
+                profile,
+                { ...team, metadata: { status: "draft" } },
+                { ...team, visibility: "restricted" },
+              ]
+            : [team];
+        eligible.push(
+          entities
+            .filter((entity) => context.isGuestPage?.(entity))
+            .map((entity) => entity.id),
+        );
+        return {
+          success: true as const,
+          data: { results: entities.map((entity) => ({ entity })) },
+        };
+      }),
+    });
+    const model = sequence([
+      verdict("in-scope-with-source"),
+      lookup("first", { query: "privacy" }),
+      lookup("retry", { query: "team memory exercise" }),
+      answer("[Try it](cite:local:page:exercise)"),
+    ]);
+    const result = await createAgent(
+      model,
+      [search, readTool({ name: "network_ask" })],
+      undefined,
+      4,
+      links,
+    ).generate({ messages: request, options });
+    const [screen, first, retry, final] = model.doGenerateCalls;
+    expect(eligible).toEqual([[], ["exercise"]]);
+    expect(JSON.stringify(screen?.prompt)).toContain("in-scope-with-source");
+    for (const call of [first, retry]) {
+      expect(call?.tools?.map((t) => t.name)).toEqual(["system_search"]);
+      expect(call?.toolChoice).toEqual({ type: "required" });
+    }
+    expect(JSON.stringify(retry?.prompt)).toContain(team.content);
+    expect(JSON.stringify(retry?.prompt)).not.toContain(
+      "cite:local:page:exercise",
+    );
+    expect(JSON.stringify(final?.prompt)).toContain("cite:local:page:exercise");
+    expect(JSON.stringify(final?.prompt)).toContain("Team exercise");
+    expect(final?.toolChoice).toEqual({ type: "auto" });
+    expect(search.handler).toHaveBeenCalledTimes(2);
+    expect(result.guestScreening).toEqual({ outcome: "answered" });
+    expect(result.guestSettlement?.usage.modelCalls).toBe(4);
+  });
+
+  it("does not carry the source request over to a follow-up or force a retry for a citable hit", async () => {
+    const model = sequence([
+      verdict("in-scope-with-source"),
+      lookup("first", { query: "team exercise" }),
+      answer("[Try it](cite:local:page:exercise)"),
+      verdict("in-scope"),
+      answer("In this tab."),
+    ]);
+    const search = publicSearch([{ entity: team }]);
+    const agent = createAgent(model, [search], undefined, 4, links);
+    const result = await agent.generate({ messages: request, options });
+    await agent.generate({
+      messages: [
+        ...request,
+        { role: "assistant", content: result.text },
+        { role: "user", content: "Where do they stay?" },
+      ],
+      options,
+    });
+    expect(model.doGenerateCalls[1]?.toolChoice).toEqual({ type: "required" });
+    expect(model.doGenerateCalls[2]?.toolChoice).toEqual({ type: "auto" });
+    expect(model.doGenerateCalls[4]?.toolChoice).toEqual({ type: "auto" });
+    expect(search.handler).toHaveBeenCalledTimes(1);
+    expect(result.guestSettlement?.usage.modelCalls).toBe(3);
+  });
+
+  it("does not re-enable unavailable tools or spend the last prose step on a requested source", async () => {
+    for (const limit of [1, 3]) {
+      const search = readTool({ isAvailable: async () => limit === 1 });
+      const model = sequence([
+        verdict("in-scope-with-source"),
+        answer("I can’t verify the page."),
+      ]);
+      const result = await createAgent(
+        model,
+        [search],
+        undefined,
+        limit,
+        links,
+      ).generate({ messages: request, options });
+      expect(model.doGenerateCalls[1]?.tools ?? []).toEqual([]);
+      expect(search.handler).not.toHaveBeenCalled();
+      expect(result.guestSettlement?.usage.modelCalls).toBe(2);
+    }
+  });
 
   it("allows an answer from first-pass evidence without a second search", async () => {
     const model = sequence([

@@ -148,7 +148,11 @@ Build details, routes and automation follow under **Technical**.
 
 ### <a name="chat"></a>Chat
 
-**Projects** sits above the conversation list. On a phone, open Conversations first. A project is a saved brief, not a Series, Topic, access group or published case study.
+Open **Home → Projects** for the work overview. Each row shows who carries the project, the next step and a progress bar over all the cards you can read. Open tasks without an assignee are **To take**; assigned open tasks are **To do**. **Doing** includes blocked tasks, marked separately on the project page. Done counts include older cards, not only the Board’s latest twenty. Dropped cards and archived briefs stay out of the overview.
+
+- Choose **Carry this** for an unclaimed project. The carrier is one team member, not a permission or an assignment to every task. Edit the brief to change the carrier or next step.
+- Open a project to see its tasks and related records. **Take** assigns an open card to you only if it is still unassigned. **New card** uses the Board’s form and audience with this project selected. **Board** opens the same work filtered to the exact grouping value.
+- **Chat → Projects** remains above the conversation list. On a phone, open Conversations first. A project is a saved brief, not a Series, Topic, access group or published case study.
 
 - Choose **New project** and give the work a name, goal and grouping value. Use the exact value already on your cards or documents, or start with an empty project. Projects is available by default wherever Chat is enabled. No setup is required. It uses the Board’s configured grouping key (`projects` by default, also used without Board). Existing Groupings rules take precedence. The default allows multiple projects per entry and creates no briefs or settings files.
 - **Open brief** lets you edit the goal, instructions, title and phase. The grouping and value stay fixed. Completing or archiving the brief leaves its resources alone. Membership never grants access. Task progress and decisions reflect the visible resources on the current page.

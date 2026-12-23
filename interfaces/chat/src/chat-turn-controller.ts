@@ -1,5 +1,5 @@
 import type { ChatHost } from "./chat-host";
-import { spaceNoticeActionContract } from "@brains/contracts";
+import { spaceNoticeActionContract, type DoorSpeaker } from "@brains/contracts";
 import {
   captureUrlViaAgent,
   matchSpaceSelector,
@@ -13,7 +13,7 @@ import type {
 } from "./config";
 import type { ChatInputBuilder } from "./chat-input-builder";
 import { roomEntryAttachment, type ReadEntry } from "./room-entry";
-import { resolveChatIdentity } from "./chat-identity";
+import { resolveSpeaker } from "./chat-identity";
 import type {
   ChatIdentityAccess,
   ChatIdentityResolution,
@@ -97,6 +97,11 @@ interface ChatTurnControllerDeps {
   responseCoordinator: ChatResponseCoordinator;
   /** Resolved per call so production reads the auth service mounted at boot. */
   identityAccess: () => ChatIdentityAccess | undefined;
+  /** Who speaks through a connected channel's account in a room. */
+  doorSpeaker: (
+    roomId: string,
+    account: string,
+  ) => Promise<DoorSpeaker | undefined>;
   channelNames: ChannelNames;
   /** Who can read along, read anew for every answer. */
   placeOf: (thread: PlacedThread) => Promise<Place>;
@@ -290,7 +295,6 @@ export class ChatTurnController {
   }
 
   private async handlePromptAction(event: ActionEvent): Promise<void> {
-    const { context } = this.deps.host;
     if (!event.thread || !event.value) return;
     const platform = event.adapter.name;
     if (!isEnabledChatPlatform(this.deps.config, platform)) return;
@@ -310,19 +314,7 @@ export class ChatTurnController {
     }
     this.deps.promptActions.consume(event.value);
 
-    const identity = await resolveChatIdentity(
-      context.permissions,
-      platform,
-      event.user.userId,
-      getPermissionContext(thread, {
-        author: {
-          userId: event.user.userId,
-          isMe: event.user.isMe,
-          isBot: event.user.isBot,
-        },
-      }),
-      this.deps.identityAccess(),
-    );
+    const identity = await this.identityOf(platform, thread, event.user);
     const { permissionLevel: userPermissionLevel, isAnchor } = identity;
     const conversationId = getChatConversationId(platform, thread.id);
     const channelId = thread.id;
@@ -401,7 +393,6 @@ export class ChatTurnController {
   }
 
   private async handleApprovalAction(event: ActionEvent): Promise<void> {
-    const { context } = this.deps.host;
     if (!event.thread || !event.value) return;
     const platform = event.adapter.name;
     if (!isEnabledChatPlatform(this.deps.config, platform)) return;
@@ -419,19 +410,7 @@ export class ChatTurnController {
       return;
     }
 
-    const identity = await resolveChatIdentity(
-      context.permissions,
-      platform,
-      event.user.userId,
-      getPermissionContext(thread, {
-        author: {
-          userId: event.user.userId,
-          isMe: event.user.isMe,
-          isBot: event.user.isBot,
-        },
-      }),
-      this.deps.identityAccess(),
-    );
+    const identity = await this.identityOf(platform, thread, event.user);
 
     await this.deps.responseCoordinator.confirmApproval({
       thread,
@@ -507,6 +486,25 @@ export class ChatTurnController {
   }
 
   /** Matrix keeps showing it for a while after the answer; others do not. */
+  /** Who speaks, and what they may do in the place they speak from. */
+  private identityOf(
+    platform: ChatPlatform,
+    thread: ChatThread,
+    author: Pick<Message["author"], "userId" | "isMe" | "isBot">,
+  ): Promise<ChatIdentityResolution> {
+    return resolveSpeaker(
+      {
+        permissions: this.deps.host.context.permissions,
+        identityAccess: this.deps.identityAccess(),
+        doorSpeaker: (account) =>
+          this.deps.doorSpeaker(nativeChannelId(thread.id) ?? "", account),
+      },
+      platform,
+      author.userId,
+      getPermissionContext(thread, { author }),
+    );
+  }
+
   private async stopTyping(thread: ChatThread): Promise<void> {
     if (!this.getPlatformConfig(thread)?.showTypingIndicator) return;
     const roomId = nativeChannelId(thread.id);
@@ -546,20 +544,11 @@ export class ChatTurnController {
     message: Message,
     context?: MessageContext,
   ): Promise<void> {
-    const pluginContext = this.deps.host.context;
-
     this.deps.threadRegistry.set(thread, this.deps.owner);
     const conversationId = getChatConversationId(platform, thread.id);
     const channelId = thread.id;
     const channelName = await this.deps.channelNames.nameOf(thread);
-    const permissionContext = getPermissionContext(thread, message);
-    const identity = await resolveChatIdentity(
-      pluginContext.permissions,
-      platform,
-      message.author.userId,
-      permissionContext,
-      this.deps.identityAccess(),
-    );
+    const identity = await this.identityOf(platform, thread, message.author);
     const { permissionLevel: userPermissionLevel, isAnchor } = identity;
     const asker: Asker = {
       userId: message.author.userId,
@@ -694,13 +683,7 @@ export class ChatTurnController {
     if (!content) return;
 
     const conversationId = getChatConversationId(platform, spaceThreadId);
-    const identity = await resolveChatIdentity(
-      context.permissions,
-      platform,
-      message.author.userId,
-      getPermissionContext(thread, message),
-      this.deps.identityAccess(),
-    );
+    const identity = await this.identityOf(platform, thread, message.author);
     const channelName = await this.deps.channelNames.nameOf(thread);
 
     await context.conversations.start({
@@ -759,13 +742,7 @@ export class ChatTurnController {
 
     this.deps.threadRegistry.set(thread, this.deps.owner);
     const host = this.deps.host.context;
-    const identity = await resolveChatIdentity(
-      host.permissions,
-      platform,
-      message.author.userId,
-      getPermissionContext(thread, message),
-      this.deps.identityAccess(),
-    );
+    const identity = await this.identityOf(platform, thread, message.author);
     const audience = audienceFor(
       await this.deps.placeOf(thread),
       message.author.userId,

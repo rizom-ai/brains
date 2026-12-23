@@ -60,9 +60,19 @@ export function useRoom(
   const take = useCallback((page: RoomPageView): void => {
     // Without a message in common, some in between are missing: start again
     // from this page, which says where the room goes on before it.
-    const isNext = page.messages.some(({ id }) => known.current.has(id));
+    // So does news of the room itself: messages may have been removed anywhere.
+    const isNext =
+      page.messages.some(({ id }) => known.current.has(id)) &&
+      !page.messages.some(
+        ({ id, body }) => body.kind === "note" && !known.current.has(id),
+      );
     if (!isNext) setBefore(page.before);
-    setMessages((shown) => merged(isNext && shown ? shown : [], page.messages));
+    setMessages((shown) =>
+      merged(
+        isNext && shown ? shownBefore(shown, page.messages) : [],
+        page.messages,
+      ),
+    );
     known.current = new Set(page.messages.map(({ id }) => id));
     const arrived = new Set(page.messages.map(({ id }) => id));
     setOutgoing((waiting) =>
@@ -166,6 +176,16 @@ export function useRoom(
       });
     },
   };
+}
+
+/** What was shown from before a page; the rest of it is as the page has it. */
+function shownBefore(
+  shown: RoomMessageView[],
+  page: RoomMessageView[],
+): RoomMessageView[] {
+  const inPage = new Set(page.map(({ id }) => id));
+  const first = shown.findIndex(({ id }) => inPage.has(id));
+  return first < 0 ? shown : shown.slice(0, first);
 }
 
 /** Both, in order; a message in both is shown as the later one has it. */

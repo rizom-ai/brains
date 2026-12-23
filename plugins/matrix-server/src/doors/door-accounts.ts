@@ -72,6 +72,8 @@ export class DoorAccounts {
       mayBeEmpty: true,
       signIn: (account): ReturnType<DoorAccounts["signIn"]> =>
         this.signIn(account),
+      recoveryKeyOf: (account): Uint8Array =>
+        this.secret("recovery key", account),
     });
   }
 
@@ -161,14 +163,19 @@ export class DoorAccounts {
   }
 
   /**
-   * As a new device. The password follows from the homeserver's own secret,
-   * so the brain can sign in again after a device is lost.
+   * What opens an account follows from the homeserver's own secret, so the
+   * brain can take it up again after its device was lost or removed.
    */
+  private secret(kind: "password" | "recovery key", account: string): Buffer {
+    return createHmac("sha256", this.deps.registrationToken)
+      .update(`matrix door ${kind} ${account}`)
+      .digest();
+  }
+
+  /** As a new device. */
   private async signIn(account: string): Promise<PersonSession> {
     const { homeserverUrl, registrationToken, fetch } = this.deps;
-    const password = createHmac("sha256", registrationToken)
-      .update(`matrix door password ${account}`)
-      .digest("base64url");
+    const password = this.secret("password", account).toString("base64url");
     await ensureBotAccount({
       homeserverUrl,
       userId: this.idOf(account),

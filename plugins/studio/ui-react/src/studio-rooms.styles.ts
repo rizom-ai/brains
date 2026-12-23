@@ -54,6 +54,7 @@ export const roomStyles: Record<
   | "via"
   | "sees"
   | "personAction"
+  | "wholeNote"
   | "partActions"
   | "points"
   | "tick"
@@ -372,7 +373,8 @@ export const roomStyles: Record<
     lineHeight: 1.5,
     color: "var(--console-text-muted)",
   },
-  personAction: { marginInlineStart: "auto" },
+  personAction: { flexShrink: 0, marginInlineStart: "auto" },
+  wholeNote: { whiteSpace: "normal" },
   partActions: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 },
   points: {
     margin: 0,

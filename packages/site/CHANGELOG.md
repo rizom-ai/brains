@@ -1,5 +1,11 @@
 # @rizom/site
 
+## 0.2.0-alpha.266
+
+### Patch Changes
+
+- [#1887](https://github.com/rizom-ai/brains/pull/1887) [`7a6653e`](https://github.com/rizom-ai/brains/commit/7a6653e1a401121be784d355f8705cbbd8c2df7c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Rebuild the Site SDK with the shared connection and operator link contracts used by Brain so both packages can be checked against the same build inputs.
+
 ## 0.2.0-alpha.265
 
 ### Patch Changes

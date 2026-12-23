@@ -187,6 +187,8 @@ describe("the team's room, for one person", () => {
       isNote: true,
     };
     page = [
+      // Removed on the other side: nothing of it is shown here.
+      said("$4", {}, { sender: ines, type: "m.room.encrypted" }),
       said("$3", { body: "It is me", [ROOM_DOOR_MARK]: mark }, { sender: BOB }),
       said("$2", { body: "Hello", [ROOM_DOOR_MARK]: mark }, { sender: ines }),
       said("$1", { body: "connected it", [ROOM_DOOR_MARK]: note }),
@@ -558,6 +560,7 @@ describe("the team's room, for one person", () => {
       edit(BOB, "forged"),
       edit(ADA, "newest"),
       edit(ADA, "newer"),
+      said("$4", {}, { type: "m.room.encrypted" }),
       said("$3", {}),
       said("$2", { msgtype: "m.file", body: "plan.pdf" }),
       said("$1", { msgtype: "m.text", body: "old" }),
@@ -566,6 +569,7 @@ describe("the team's room, for one person", () => {
     expect(messages.map(({ body }) => body)).toEqual([
       { kind: "text", text: "newest", edited: true },
       { kind: "file", name: "plan.pdf" },
+      { kind: "removed" },
       { kind: "removed" },
     ]);
   });

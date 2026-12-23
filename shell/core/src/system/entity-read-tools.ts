@@ -1,4 +1,5 @@
 import type { Tool, ToolResult } from "@brains/mcp-service";
+import { guestInterfaceType } from "@brains/contracts/chat";
 import type { SearchResult } from "@brains/entity-service";
 import { createTool } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
@@ -23,6 +24,29 @@ import {
 } from "./search-excerpt";
 
 const DEFAULT_SYSTEM_SEARCH_MIN_SCORE = 0.5;
+
+/** Keep the strongest hit. For a requested source, make room within the
+ * existing result budget for up to two pages, e.g. both sides of a comparison.
+ * All hits have already passed the same scope and score checks. Preserve rank. */
+function guestPageHits<T extends { entity: { entityType: string } }>(
+  hits: T[],
+  limit: number,
+  isPage: (entity: unknown) => boolean,
+): T[] {
+  if (hits.length <= limit) return hits;
+  const selected = new Set(hits.slice(0, 1));
+  let pages = 0;
+  for (const hit of hits) {
+    if (hit.entity.entityType === "agent" || !isPage(hit.entity)) continue;
+    selected.add(hit);
+    if (++pages === 2 || selected.size === limit) break;
+  }
+  for (const hit of hits) {
+    if (selected.size === limit) break;
+    selected.add(hit);
+  }
+  return hits.filter((hit) => selected.has(hit));
+}
 
 /** The hits a search asks for: the model's limit within the budget. */
 function searchLimit(
@@ -188,10 +212,19 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         // candidates by minScore equals a thresholded search, and the
         // candidates below it cost no second query.
         const limit = searchLimit(input.limit, services.searchBudget);
+        const isPage =
+          context.interfaceType === guestInterfaceType &&
+          Number.isInteger(limit) &&
+          limit >= 2
+            ? context.isGuestPage
+            : undefined;
+        // Look as deep as related reading in the same query, before cutting
+        // excerpts. Only the normal number of hits ever reaches the model.
+        const candidateLimit = isPage ? Math.max(20, limit) : limit;
         const found = await entityService.search({
           query: input.query,
           options: {
-            limit,
+            limit: candidateLimit,
             ...(input.scope.kind === "type" && {
               types: [input.scope.entityType],
             }),
@@ -210,10 +243,13 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         );
         const candidates = [...found, ...ofGroup]
           .sort((a, b) => b.score - a.score)
-          .slice(0, limit);
-        const results = candidates.filter(
+          .slice(0, candidateLimit);
+        const matches = candidates.filter(
           (candidate) => candidate.score >= minScore,
         );
+        const results = isPage
+          ? guestPageHits(matches, limit, isPage)
+          : matches;
         const belowThreshold =
           results.length === 0
             ? describeWeakerMatches(candidates, minScore)

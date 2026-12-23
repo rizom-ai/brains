@@ -1,5 +1,6 @@
 import type {
   DoorPlace,
+  DoorSpeaker,
   RoomDoorChange,
   RoomDoorOutcome,
   RoomDoorPlate,
@@ -153,7 +154,12 @@ export class RoomDoors {
     const accountOf = (id?: string): string | undefined =>
       this.deps.people().find((one) => one.userId === id)?.accounts[0];
     const channels =
-      door?.state === "open" ? [] : await app.channels().catch(() => []);
+      door?.state === "open"
+        ? []
+        : await app.channels().catch((error: unknown) => {
+            this.deps.failed("Could not list the channels to connect", error);
+            return [];
+          });
     return {
       ...(door && {
         door: {
@@ -311,8 +317,6 @@ export class RoomDoors {
         untold: undefined,
       });
       this.followed.get(roomId)?.abort();
-      const title = channelTitle(platform, channel);
-      await this.note(by, roomId, door, `disconnected ${title} from this room`);
       if (state === "open")
         await app
           .write({
@@ -326,6 +330,17 @@ export class RoomDoors {
           );
     }
     const isAll = keep || (await this.removeFrom(roomId));
+    // Last, so whoever has the room open then sees it as it is now.
+    const title = channelTitle(platform, channel);
+    if (state !== "ended")
+      await this.note(
+        by,
+        roomId,
+        door,
+        `disconnected ${title} from this room${keep || !isAll ? "" : " and deleted its messages"}`,
+      );
+    else if (!keep && isAll)
+      await this.note(by, roomId, door, `deleted the messages of ${title}`);
     await this.end(roomId);
     return isAll ? "done" : "partly";
   }
@@ -471,6 +486,21 @@ export function plateOf(door: Door | undefined): RoomDoorPlate | undefined {
   return door?.state === "open"
     ? { app: DOOR_PLATFORM_NAMES[door.platform], channel: door.channel }
     : undefined;
+}
+
+/** Who writes with a door's account in a room, while its channel is open. */
+export async function speakerIn(
+  store: DoorStore,
+  accounts: Pick<DoorAccounts, "idOf">,
+  { roomId, account }: { roomId: string; account: string },
+): Promise<DoorSpeaker | undefined> {
+  const door = await store.door(roomId);
+  if (door?.state !== "open") return undefined;
+  const { platform, channelId } = door;
+  const writer = (await store.writers(roomId)).find(
+    ({ person }) => accounts.idOf(writerAccount(platform, person)) === account,
+  );
+  return writer && { platform, channelId, person: writer.person };
 }
 
 /** One channel leads to one room. */
