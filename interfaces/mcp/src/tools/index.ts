@@ -32,6 +32,7 @@ const chatInputSchema = z.object({
 const conversationReply = z.object({
   text: z.string(),
   conversationId: z.string(),
+  approvalState: z.enum(["approved", "cancelled"]).optional(),
   readYourWrites: z
     .array(
       z.object({
@@ -149,7 +150,7 @@ export function createMCPTools(context: MCPToolHost): Tool[] {
     {
       name: "confirm",
       description:
-        "After chat returns needsConfirmation, show the user its summary and preview. Pass args.approvalId and args.conversationId with confirmed set to the user's decision.",
+        "For needsConfirmation, show the user the summary and preview of each request, including additionalConfirmations. Call once per decision with that request's args.approvalId, args.conversationId and the user's confirmed boolean.",
       inputSchema: confirmInputSchema.shape,
       outputSchema: conversationReply,
       visibility: "public",
@@ -182,6 +183,7 @@ export function createMCPTools(context: MCPToolHost): Tool[] {
 
         return agentResponseToToolResponse(response, {
           conversationId: conversation.handle,
+          approvalId: input.approvalId,
         });
       },
     },

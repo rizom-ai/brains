@@ -57,19 +57,21 @@ If these tools change in a breaking way, the release notes should call it out ex
 
 A brain hosting HTTP uses one listener (`port`, default `8080`). Enabled routes such as `/mcp`, `/a2a` and `/studio` share it. For stdio, the client launches `brain start` in the instance directory with `plugins.mcp.transport: stdio` in `brain.yaml`. See [Interface Setup](docs/interface-setup.md) for transport and authentication details.
 
-Basic MCP exposes `chat` and `confirm`. Debug mode also exposes permitted raw tools. Discover names, input schemas and output schemas with `tools/list`; the inventory depends on the bundles and caller. Agent-only fields and intermediate calls are not client contracts.
+Basic MCP exposes only `chat` and `confirm`, even to Admins. Debug mode adds direct tools, resources, templates and prompts for Admins only. Other authenticated callers retain basic access. Discover names, input schemas and output schemas with `tools/list`; the inventory depends on the bundles and caller. Agent-only fields and intermediate calls are not client contracts.
 
 For `tools/call`, check `isError` first. Protocol and argument errors can be text-only. Brain handler responses use the same envelope in `structuredContent` and JSON text:
 
 - `success: true`: read `data`. A job or batch ID means accepted, not completed.
 - `success: false`: `isError` is true. Read `error` and optional `code`; don't parse message wording.
-- `needsConfirmation: true`: show the user `summary` and any `preview`. For `chat`, call `confirm` with the returned `args.approvalId`, `args.conversationId` and the user's `confirmed` boolean. For a direct debug tool, only after approval call that same tool with the returned `args` unchanged.
+- `needsConfirmation: true`: show the user `summary` and any `preview`. For `chat` or `confirm`, review the first request and each entry of the optional `additionalConfirmations` array separately. Call `confirm` for each decision with that request's `args.approvalId`, `args.conversationId` and the user's `confirmed` boolean. For a direct debug tool, only after approval call that same tool with the returned `args` unchanged.
+
+A resolved decision reports `data.approvalState` (`approved` or `cancelled`), or top-level `approvalState` if the same reply requests a follow-up decision. Approval does not imply a queued job has completed. `approval_expired` (missing or expired), `approval_waiting` (not resolved) and `approval_failed` (execution failed) are errors, not confirmations of a write.
 
 Treat conversation IDs as opaque. A conversational success returns `data.text` and `data.conversationId`, optionally `data.readYourWrites`. Clients should tolerate additional optional fields.
 
 ### MCP resource URI scheme
 
-The URI families exposed by built-in MCP resources are stable:
+The URI families exposed by built-in MCP resources in Admin debug mode are stable:
 
 - `entity://types`
 - `entity://{type}`

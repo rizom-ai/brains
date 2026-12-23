@@ -43,9 +43,9 @@ In Inspector:
 
 The brain advertises OAuth metadata, opens a browser/passkey authorization flow, and issues an access token with the `mcp` scope. Current clients can identify themselves through an HTTPS Client ID Metadata Document; deprecated Dynamic Client Registration remains available as a compatibility fallback.
 
-Once connected, you can list tools/resources. In the default `basic` mode, only `chat` and `confirm` are advertised: every request — reads and writes alike — goes through the brain agent. Raw tools such as `system_search`, `system_get`, `system_list`, and `system_job_status` are only advertised in `debug` mode for local/operator inspection.
+List tools in Inspector. In the default `basic` mode, even Admins see only `chat` and `confirm`. Reads and writes go through the agent; there are no direct resources, resource templates or prompts.
 
-If `chat` returns `needsConfirmation`, call `confirm` with the returned `approvalId` and `conversationId`. Successful `chat`/`confirm` responses may include `readYourWrites` handles with entity IDs and job IDs; in basic mode, ask through `chat` to retrieve or poll those results. Direct `system_get` and `system_job_status` calls require debug mode.
+If `chat` returns `needsConfirmation`, review the summary and preview of each request, including any `additionalConfirmations`. Call `confirm` separately for each user decision with its `args.approvalId`, `args.conversationId` and `confirmed` boolean. Check `isError` before reading the result. After a write, ask through `chat` about entity or job IDs in `data.readYourWrites`.
 
 ## Debug mode
 
@@ -57,7 +57,7 @@ plugins:
     mode: debug # transport stays http, the default
 ```
 
-Debug mode requires `admin` permissions. Over HTTP, the MCP interface refuses it unless OAuth (`auth-service`) or a static token is configured. Sign in through the OAuth flow as an Admin: each caller sees only the raw tools their own permission level allows, so a non-Admin account sees few or none. With the static token, the caller is Admin.
+Sign in through OAuth as an Admin. You should now see raw tools such as `system_get` and `system_job_status`, plus resources, templates and prompts. Trusted and Public callers still get only `chat` and `confirm`. After changing roles, refresh discovery: a cached listing does not grant access. HTTP debug requires OAuth (`auth-service`) or a local development token, which acts as Admin.
 
 Use `debug` only when you intentionally want to bypass the agent-gated command path for inspection or development.
 

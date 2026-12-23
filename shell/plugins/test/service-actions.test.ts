@@ -527,7 +527,8 @@ describe("actions with different inputs", () => {
       harness.getMockShell().getMessageBus(),
       createSilentLogger(),
     );
-    mcp.registerTool(plugin.id, { ...tool, directMcpExposure: "basic" });
+    mcp.setProtocolMode("debug");
+    mcp.registerTool(plugin.id, tool);
     const agent = mcp
       .listAgentToolsForPermissionLevel("trusted")
       .find(({ tool }) => tool.name === "tides_act")?.tool;
@@ -559,7 +560,10 @@ describe("actions with different inputs", () => {
     ).toMatchObject({ success: false, code: "conflict" });
     expect(ran).toEqual([]);
     transform.mockClear();
-    const server = mcp.createMcpServer("trusted");
+    expect(mcp.listProtocolToolsForPermissionLevel("trusted", "debug")).toEqual(
+      [],
+    );
+    const server = mcp.createMcpServer("admin");
     const client = new Client({ name: "action-test", version: "1.0.0" });
     const [local, remote] = InMemoryTransport.createLinkedPair();
     await server.connect(remote);
@@ -570,7 +574,7 @@ describe("actions with different inputs", () => {
       expect(Object.keys(listed?.inputSchema.properties ?? {})).toContain(
         "items",
       );
-      expect(JSON.stringify(listed)).not.toContain("purge");
+      expect(JSON.stringify(listed)).toContain("purge");
       await client.callTool({
         name: "tides_act",
         arguments: { action: "note", items: [{ text: "hello" }] },

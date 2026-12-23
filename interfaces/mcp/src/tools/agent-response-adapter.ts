@@ -1,5 +1,10 @@
 import type { ToolResponse } from "@brains/sdk/internal/interface-runtime";
-import type { AgentResponse, ToolResultData } from "@brains/contracts";
+import type {
+  AgentResponse,
+  PendingConfirmation,
+  ToolApprovalCard,
+  ToolResultData,
+} from "@brains/contracts";
 import { isRecord } from "@brains/utils/is-record";
 
 interface ReadYourWritesHandle {
@@ -52,36 +57,88 @@ function getReadYourWritesHandles(
   );
 }
 
+function approvalRequest(
+  confirmation: PendingConfirmation,
+  conversationId: string,
+): Extract<ToolResponse, { needsConfirmation: true }> {
+  return {
+    needsConfirmation: true,
+    toolName: confirmation.toolName,
+    summary: confirmation.summary,
+    ...(confirmation.completionSummary
+      ? { completionSummary: confirmation.completionSummary }
+      : {}),
+    ...(confirmation.preview ? { preview: confirmation.preview } : {}),
+    args: {
+      approvalId: confirmation.id,
+      conversationId,
+      ...(confirmation.toolCallId
+        ? { toolCallId: confirmation.toolCallId }
+        : {}),
+      originalArgs: confirmation.args,
+    },
+  };
+}
+
 export function agentResponseToToolResponse(
   response: AgentResponse,
-  options: { conversationId?: string } = {},
+  options: { conversationId: string; approvalId?: string },
 ): ToolResponse {
-  // A turn that ended in an error is a failed call, not an answer.
-  if (response.error !== undefined) {
-    return { success: false, error: response.error };
-  }
-  const confirmation = response.pendingConfirmations?.[0];
-  if (confirmation) {
+  // A refusal can carry the still-pending action internally. Do not send its
+  // arguments or preview back to someone who can no longer approve it.
+  if (response.approvalState) {
     return {
-      needsConfirmation: true,
-      toolName: confirmation.toolName,
-      summary: confirmation.summary,
-      ...(confirmation.completionSummary
-        ? { completionSummary: confirmation.completionSummary }
-        : {}),
-      ...(confirmation.preview ? { preview: confirmation.preview } : {}),
-      // The reply keeps what the agent wrote above the confirmation request.
+      success: false,
+      code: `approval_${response.approvalState}`,
+      error: response.text,
+    };
+  }
+  if (response.error !== undefined) {
+    return {
+      success: false,
+      error: response.error,
+      ...(options.approvalId && { code: "approval_failed" }),
+    };
+  }
+
+  // Only the decision's own result determines its outcome. A follow-up turn
+  // can have unrelated tool failures or ask for another approval.
+  const decision = response.cards?.find(
+    (card): card is ToolApprovalCard =>
+      card.kind === "tool-approval" &&
+      (!options.approvalId || card.id === options.approvalId) &&
+      (card.state === "output-error" ||
+        card.state === "output-denied" ||
+        card.state === "output-available"),
+  );
+  const failure =
+    options.approvalId && !decision
+      ? response.toolResults?.[0]?.error
+      : undefined;
+  if (decision?.state === "output-error" || failure) {
+    return {
+      success: false,
+      code: "approval_failed",
+      error: decision?.error ?? failure?.message ?? response.text,
+    };
+  }
+  const outcome = decision
+    ? ({
+        approvalState:
+          decision.state === "output-denied" ? "cancelled" : "approved",
+      } as const)
+    : {};
+  const [first, ...others] = response.pendingConfirmations ?? [];
+  if (first) {
+    return {
+      ...approvalRequest(first, options.conversationId),
+      ...outcome,
       ...(response.text ? { text: response.text } : {}),
-      args: {
-        approvalId: confirmation.id,
-        ...(options.conversationId
-          ? { conversationId: options.conversationId }
-          : {}),
-        ...(confirmation.toolCallId
-          ? { toolCallId: confirmation.toolCallId }
-          : {}),
-        originalArgs: confirmation.args,
-      },
+      ...(others.length && {
+        additionalConfirmations: others.map((item) =>
+          approvalRequest(item, options.conversationId),
+        ),
+      }),
     };
   }
 
@@ -93,9 +150,8 @@ export function agentResponseToToolResponse(
     success: true,
     data: {
       text: response.text,
-      ...(options.conversationId
-        ? { conversationId: options.conversationId }
-        : {}),
+      conversationId: options.conversationId,
+      ...outcome,
       ...(readYourWrites.length > 0 ? { readYourWrites } : {}),
     },
   };

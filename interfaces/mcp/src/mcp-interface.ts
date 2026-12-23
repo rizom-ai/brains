@@ -256,10 +256,10 @@ const withServer = withDaemon(withRoutes, (context: MCPSlotContext) => {
       config.transport === "http" &&
       (config.authToken ? true : authBackend !== undefined);
 
-    // Static-token auth uses administrator permissions. OAuth requests replace
-    // this fallback with the authenticated principal's level on every call.
+    // Only the local development token is intrinsically Admin. OAuth never
+    // grants privileges to the shared server; each request supplies its role.
     if (hasHttpAuth) {
-      userLevel = "admin";
+      userLevel = config.authToken ? "admin" : "public";
       logger.debug(
         "HTTP authentication configured; caller permissions resolve per request",
       );
@@ -272,7 +272,7 @@ const withServer = withDaemon(withRoutes, (context: MCPSlotContext) => {
         );
       }
 
-      if (userLevel !== "admin") {
+      if (config.transport === "stdio" && userLevel !== "admin") {
         throw new Error("MCP debug mode requires admin permissions.");
       }
     }
@@ -281,7 +281,7 @@ const withServer = withDaemon(withRoutes, (context: MCPSlotContext) => {
     mcpTransport.setProtocolMode(config.mode);
     mcpTransport.setPermissionLevel(userLevel);
     mcpTransport.setAnchorStatus?.(
-      runtime.permissions.isAnchor("mcp", transportUserId),
+      !hasHttpAuth && runtime.permissions.isAnchor("mcp", transportUserId),
     );
 
     logger.debug(
@@ -296,7 +296,7 @@ const withServer = withDaemon(withRoutes, (context: MCPSlotContext) => {
       logger.debug("MCP STDIO transport started");
     } else {
       const httpServer = httpServerOf(state, config, runtime);
-      httpServer.connectMCPServer(mcpTransport.getMcpServer(), mcpTransport);
+      httpServer.connectMCPServer(mcpTransport);
       logger.debug("MCP HTTP transport mounted on shared webserver host");
     }
   };

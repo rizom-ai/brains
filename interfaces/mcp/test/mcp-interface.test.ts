@@ -1,14 +1,25 @@
 import { createMockMCPService } from "@brains/mcp-service/test";
 import { describe, expect, it, beforeEach, afterEach } from "bun:test";
 import { McpServer } from "@modelcontextprotocol/server";
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
 import { createMcpPlugin } from "./mcp-plugin";
 import type { Plugin, WebRouteDefinition } from "@brains/plugins";
-import { FatalPluginConfigurationError } from "@brains/plugins";
+import {
+  FatalPluginConfigurationError,
+  PermissionService,
+} from "@brains/plugins";
 import {
   createMockAuthBackend,
   createPluginHarness,
 } from "@brains/plugins/test";
-import type { IMCPService } from "@brains/mcp-service";
+import {
+  MCPService,
+  type IMCPService,
+  type ToolVisibility,
+} from "@brains/mcp-service";
 import { createSilentLogger } from "@brains/test-utils";
 
 function routesOf(plugin: Plugin): WebRouteDefinition[] {
@@ -279,6 +290,98 @@ describe("MCPInterface", () => {
       expect(calls.permissionLevels).toEqual(["admin"]);
     });
 
+    it("rechecks Admin debug access on every OAuth request, including calls after a downgrade", async () => {
+      serveHttp();
+      const shell = harness.getMockShell();
+      const service = MCPService.createFresh(
+        shell.getMessageBus(),
+        createSilentLogger(),
+      );
+      shell.getMCPService = (): MCPService => service;
+      let level: ToolVisibility = "admin";
+      shell.getAuthRegistry().bindBackend(
+        createMockAuthBackend({
+          resolveBearerGrant: async () => ({
+            token: {
+              subject: "operator",
+              issuer: "https://brain.example",
+              audience: undefined,
+              scope: ["mcp"],
+              claims: {},
+            },
+            principal: {
+              userId: "operator",
+              personId: "person",
+              displayName: "Operator",
+              role: level,
+              status: "active",
+              permissionLevel: level,
+              isAnchor: false,
+            },
+          }),
+        }),
+      );
+      const plugin = createMcpPlugin({ transport: "http", mode: "debug" });
+      const { tools } = await harness.installPlugin(plugin);
+      for (const tool of tools) service.registerTool(plugin.id, tool);
+      service.registerTool("system", {
+        name: "system_list",
+        description: "List",
+        visibility: "public",
+        inputSchema: {},
+        handler: async () => ({ success: true, data: [] }),
+      });
+      service.registerResource("system", {
+        name: "types",
+        uri: "entity://types",
+        handler: async () => ({
+          contents: [{ uri: "entity://types", text: "note" }],
+        }),
+      });
+      await shell.getDaemonRegistry().startPlugin("mcp");
+      const route = routesOf(plugin).find(
+        ({ method, path }) => method === "POST" && path === "/mcp",
+      );
+      if (!route) throw new Error("Missing MCP route");
+      const client = new Client(
+        { name: "debug-test", version: "1" },
+        { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+      );
+      await client.connect(
+        new StreamableHTTPClientTransport(
+          new URL("https://brain.example/mcp"),
+          {
+            requestInit: { headers: { Authorization: "Bearer test" } },
+            fetch: async (url, init): Promise<Response> =>
+              route.handler(new Request(url, init)),
+          },
+        ),
+      );
+      try {
+        // Force a request rather than using the SDK's private discovery cache.
+        const names = async (): Promise<string[]> =>
+          (await client.listTools({}, { cacheMode: "refresh" })).tools
+            .map(({ name }) => name)
+            .sort();
+        expect(await names()).toEqual(["chat", "confirm", "system_list"]);
+        expect(
+          (await client.readResource({ uri: "entity://types" })).contents,
+        ).toHaveLength(1);
+        for (level of ["trusted", "public"] as const) {
+          // Call using the previous discovery result before refreshing it.
+          await expect(
+            client.callTool({ name: "system_list", arguments: {} }),
+          ).rejects.toThrow("Tool system_list not found");
+          await expect(
+            client.readResource({ uri: "entity://types" }),
+          ).rejects.toThrow();
+          expect(await names()).toEqual(["chat", "confirm"]);
+        }
+      } finally {
+        await client.close();
+      }
+    });
+
     it("refuses HTTP without authentication before exposing shared-host routes", async () => {
       installMockHttpTransport();
       serveHttp();
@@ -335,6 +438,22 @@ describe("MCPInterface", () => {
             .status,
         ).toBe(403);
       }
+    });
+
+    it("refuses debug startup for a non-Admin stdio identity", async () => {
+      const calls = installMockHttpTransport();
+      harness.setPermissionService(
+        new PermissionService({
+          rules: [{ pattern: "mcp:stdio", level: "trusted" }],
+        }),
+      );
+      await harness.installPlugin(
+        createMcpPlugin({ transport: "stdio", mode: "debug" }),
+      );
+      await expect(
+        harness.getMockShell().getDaemonRegistry().startPlugin("mcp"),
+      ).rejects.toThrow("MCP debug mode requires admin permissions");
+      expect(calls.protocolModes).toEqual([]);
     });
 
     it("should reject debug mode for unauthenticated HTTP transport", async () => {

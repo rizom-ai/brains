@@ -46,7 +46,6 @@ const MCP_SERVER_INFO = {
 };
 
 const DEFAULT_TOOL_VISIBILITY: UserPermissionLevel = "admin";
-const RESOURCE_VISIBILITY: UserPermissionLevel = "admin";
 const DEFAULT_PROMPT_VISIBILITY: UserPermissionLevel = "admin";
 
 export interface RegisteredTool {
@@ -136,12 +135,12 @@ export function toolForPermission(
 function narrowedFor(
   tools: RegisteredTool[],
   userLevel: UserPermissionLevel,
-  offered: (tool: Tool) => boolean,
+  offered: (tool: Tool, pluginId: string) => boolean,
   agent = false,
 ): RegisteredTool[] {
   return tools.flatMap((entry) => {
     const tool = toolForPermission(userLevel, entry.tool, agent);
-    return tool && offered(tool) ? [{ ...entry, tool }] : [];
+    return tool && offered(tool, entry.pluginId) ? [{ ...entry, tool }] : [];
   });
 }
 
@@ -159,44 +158,34 @@ export function canExposeToolToAgent(
   );
 }
 
+/** Debug is an operator option, not a permission granted to every OAuth caller. */
+export function canUseDebug(
+  permissionLevel: UserPermissionLevel,
+  mode: MCPProtocolMode,
+): boolean {
+  return mode === "debug" && permissionLevel === "admin";
+}
+
 export function canExposeToolOnProtocol(
   permissionLevel: UserPermissionLevel,
+  pluginId: string,
   tool: Tool,
   mode: MCPProtocolMode,
 ): boolean {
-  if (!canExposeTool(permissionLevel, tool)) {
-    return false;
-  }
-
   const exposure = getDirectMcpExposure(tool);
-  if (exposure === "none") {
-    return false;
-  }
-  return mode === "debug" || exposure === "basic";
+  if (exposure === "none") return false;
+  // A plugin cannot opt a raw operation into the conversational surface.
+  const adapter =
+    pluginId === "mcp" &&
+    (tool.name === "chat" || tool.name === "confirm") &&
+    exposure === "basic";
+  return (
+    (adapter || canUseDebug(permissionLevel, mode)) &&
+    canExposeTool(permissionLevel, tool)
+  );
 }
 
-export function canExposeResource(
-  permissionLevel: UserPermissionLevel,
-): boolean {
-  return PermissionService.hasPermission(permissionLevel, RESOURCE_VISIBILITY);
-}
-
-/**
- * Resource templates expose entity listing/completion that can leak entity
- * existence even when handler output is filtered by visibility. Pin them to
- * the same admin-only policy as plain resources.
- */
-export function canExposeResourceTemplate(
-  permissionLevel: UserPermissionLevel,
-): boolean {
-  return PermissionService.hasPermission(permissionLevel, RESOURCE_VISIBILITY);
-}
-
-/**
- * Prompts ship as admin-only by default because their bodies can reference
- * restricted workflows, entity names, or operator instructions. Plugins can
- * opt a prompt down to "trusted" / "public" if its template is safe to share.
- */
+/** Prompt bodies can reference restricted workflows or entity names. */
 export function canExposePrompt(
   permissionLevel: UserPermissionLevel,
   prompt: Prompt,
@@ -243,8 +232,8 @@ export function filterProtocolToolsForPermission(
   userLevel: UserPermissionLevel,
   mode: MCPProtocolMode,
 ): RegisteredTool[] {
-  return narrowedFor(tools, userLevel, (tool) =>
-    canExposeToolOnProtocol(userLevel, tool, mode),
+  return narrowedFor(tools, userLevel, (tool, pluginId) =>
+    canExposeToolOnProtocol(userLevel, pluginId, tool, mode),
   );
 }
 

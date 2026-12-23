@@ -10,7 +10,10 @@ import {
   SUPPORTED_PROTOCOL_VERSIONS,
   type ServerContext,
 } from "@modelcontextprotocol/server";
-import { StreamableHTTPServer } from "../../src/transports/http-server";
+import {
+  StreamableHTTPServer,
+  type VerifiedBearerToken,
+} from "../../src/transports/http-server";
 import type { TransportLogger } from "../../src/transports/types";
 
 interface RequestOptions {
@@ -147,7 +150,7 @@ function connectFactory(
     setPermissionLevel: mock(() => {}),
     setProtocolMode: mock(() => {}),
   };
-  server.connectMCPServer(factory(), mcpTransport);
+  server.connectMCPServer(mcpTransport);
   return createMcpServer;
 }
 
@@ -534,6 +537,34 @@ describe("StreamableHTTPServer", () => {
         createMcpServer.mock.calls.every(([level]) => level === "public"),
       ).toBe(true);
     });
+
+    test.each([{}, { permissionLevel: "unknown" }])(
+      "rejects an OAuth grant without a valid permission before creating a server: %j",
+      async (grant) => {
+        server = new StreamableHTTPServer({
+          logger: mockLogger,
+          auth: {
+            requiredScopes: ["mcp"],
+            verifyBearerToken: async (): Promise<VerifiedBearerToken> => {
+              const identity = { subject: "operator", scope: ["mcp"] };
+              // Simulate an incomplete or malformed response at the verifier boundary.
+              Object.assign(identity, grant);
+              return identity;
+            },
+          },
+        });
+        const createMcpServer = connectFactory(server, () =>
+          createToolServer(),
+        );
+        port = listen(server);
+        const response = await makeRequest(port, "POST", "/mcp", {
+          headers: { Authorization: "Bearer malformed-grant" },
+          body: createInitializeRequest(),
+        });
+        expect(response.status).toBe(403);
+        expect(createMcpServer).not.toHaveBeenCalled();
+      },
+    );
 
     test("rejects OAuth tokens missing the required scope with 403", async () => {
       server = new StreamableHTTPServer({

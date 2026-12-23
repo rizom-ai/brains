@@ -229,7 +229,9 @@ async function callTool(
 }
 
 async function readResource(shell: Shell, uri: string): Promise<string> {
-  const server = shell.getMCPService().createMcpServer("admin");
+  const mcp = shell.getMCPService();
+  mcp.setProtocolMode("debug");
+  const server = mcp.createMcpServer("admin");
   const client = new Client({ name: "binary-asset-reads", version: "1.0.0" });
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair();

@@ -10,7 +10,11 @@ import type { ChatContext, AgentResponse } from "@brains/ai-service";
 import { agentTurnCompletedChannel } from "@brains/ai-service";
 import { parseAgentResponse, type ToolResultData } from "@brains/contracts";
 import { isRecord } from "@brains/utils/is-record";
-import { toolErrorSchema, type IMCPTransport } from "@brains/mcp-service";
+import {
+  toolConfirmationSchema,
+  toolErrorSchema,
+  type IMCPTransport,
+} from "@brains/mcp-service";
 import type { UserPermissionLevel } from "@brains/templates";
 
 interface ProtocolConnection {
@@ -43,17 +47,6 @@ export interface TurnEventBus {
 
 interface ChatSuccessPayload {
   text: string;
-}
-
-interface ConfirmationPayload {
-  needsConfirmation: true;
-  toolName: string;
-  summary: string;
-  completionSummary?: string;
-  preview?: string;
-  /** The reply the agent wrote, with the request below it. */
-  text?: string;
-  args: Record<string, unknown>;
 }
 
 const BASIC_PROTOCOL_TOOLS = ["chat", "confirm"] as const;
@@ -356,26 +349,27 @@ function protocolPayloadToAgentResponse(payload: unknown): AgentResponse {
       : payload;
 
   if (normalizedPayload["needsConfirmation"] === true) {
-    const confirmation = parseConfirmationPayload(normalizedPayload);
-    const args = confirmation.args;
-    const approvalId = requireString(args["approvalId"], "approvalId");
+    const first = toolConfirmationSchema.parse(normalizedPayload);
+    const requests = [first, ...(first.additionalConfirmations ?? [])];
     return parseAgentResponse({
-      text: confirmation.text ?? confirmation.summary,
-      pendingConfirmations: [
-        {
-          id: approvalId,
-          toolName: confirmation.toolName,
-          summary: confirmation.summary,
-          args: args["originalArgs"] ?? {},
-          ...(typeof args["toolCallId"] === "string"
-            ? { toolCallId: args["toolCallId"] }
-            : {}),
-          ...(confirmation.completionSummary
-            ? { completionSummary: confirmation.completionSummary }
-            : {}),
-          ...(confirmation.preview ? { preview: confirmation.preview } : {}),
+      text: first.text ?? first.summary,
+      pendingConfirmations: requests.map(
+        ({ args, toolName, summary, completionSummary, preview }) => {
+          if (!isRecord(args))
+            throw new Error("MCP confirmation payload is missing args");
+          return {
+            id: requireString(args["approvalId"], "approvalId"),
+            toolName,
+            summary,
+            args: args["originalArgs"] ?? {},
+            ...(typeof args["toolCallId"] === "string" && {
+              toolCallId: args["toolCallId"],
+            }),
+            ...(completionSummary && { completionSummary }),
+            ...(preview && { preview }),
+          };
         },
-      ],
+      ),
       usage: EMPTY_USAGE,
     });
   }
@@ -388,30 +382,6 @@ function parseChatSuccessPayload(
   payload: Record<string, unknown>,
 ): ChatSuccessPayload {
   return { text: requireString(payload["text"], "text") };
-}
-
-function parseConfirmationPayload(
-  payload: Record<string, unknown>,
-): ConfirmationPayload {
-  const args = payload["args"];
-  if (!isRecord(args)) {
-    throw new Error("MCP confirmation payload is missing args");
-  }
-  return {
-    needsConfirmation: true,
-    toolName: requireString(payload["toolName"], "toolName"),
-    summary: requireString(payload["summary"], "summary"),
-    ...(typeof payload["completionSummary"] === "string"
-      ? { completionSummary: payload["completionSummary"] }
-      : {}),
-    ...(typeof payload["preview"] === "string"
-      ? { preview: payload["preview"] }
-      : {}),
-    ...(typeof payload["text"] === "string" && payload["text"].length > 0
-      ? { text: payload["text"] }
-      : {}),
-    args,
-  };
 }
 
 function requireString(value: unknown, field: string): string {

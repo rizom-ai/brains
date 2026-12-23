@@ -411,15 +411,25 @@ export class AgentService implements IAgentService {
               canConfirmPendingAction(confirmation, confirmationContext),
           );
 
+          // A caller who cannot decide must not implicitly decline an action
+          // or receive its preview as a fresh approval request over MCP.
+          if (authorizedConfirmations.length === 0) {
+            return {
+              text: parsedConfirmation
+                ? "You are not authorized to confirm this pending action."
+                : "A pending action is awaiting confirmation. Please try again once it has been resolved.",
+              approvalState: "waiting" as const,
+              pendingConfirmations,
+              usage: emptyUsage,
+            };
+          }
+
           if (parsedConfirmation) {
             const [confirmation] = authorizedConfirmations;
             if (authorizedConfirmations.length !== 1 || !confirmation) {
               return {
-                text:
-                  authorizedConfirmations.length === 0
-                    ? "You are not authorized to confirm this pending action."
-                    : "Multiple approvals are pending; include one approval id with yes or no/cancel.",
-                pendingConfirmations,
+                text: "Multiple approvals are pending; include one approval id with yes or no/cancel.",
+                pendingConfirmations: authorizedConfirmations,
                 usage: emptyUsage,
               };
             }
@@ -444,27 +454,15 @@ export class AgentService implements IAgentService {
             );
           }
 
-          if (authorizedConfirmations.length > 0) {
-            for (const confirmation of authorizedConfirmations) {
-              await this.confirmations.resolve(
-                conversationId,
-                actor,
-                confirmation,
-                false,
-                confirmationContext,
-                operationSignal,
-              );
-            }
-          } else {
-            // A caller who is not authorized for any pending confirmation cannot
-            // resolve it and must not implicitly decline someone else's action.
-            // Return promptly so the serialized queue stays free for the actor
-            // who can confirm; the pending action is left intact.
-            return {
-              text: "A pending action is awaiting confirmation. Please try again once it has been resolved.",
-              pendingConfirmations,
-              usage: emptyUsage,
-            };
+          for (const confirmation of authorizedConfirmations) {
+            await this.confirmations.resolve(
+              conversationId,
+              actor,
+              confirmation,
+              false,
+              confirmationContext,
+              operationSignal,
+            );
           }
         }
 

@@ -3,8 +3,11 @@ import {
   McpServer,
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
-import type { IMCPTransport } from "@brains/mcp-service";
-import type { MCPProtocolMode } from "@brains/mcp-service";
+import type {
+  IMCPTransport,
+  MCPProtocolMode,
+  ToolConfirmation,
+} from "@brains/mcp-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import { z } from "@brains/utils/zod";
 import {
@@ -115,6 +118,22 @@ function createTransport(options: { extraTool?: boolean } = {}): {
         }
         if (message === "declined") {
           return toolResult({ success: false, error: DECLINED });
+        }
+        if (message === "two requests") {
+          const request = (approvalId: string): ToolConfirmation => ({
+            needsConfirmation: true,
+            toolName: "system_create",
+            summary: `Save ${approvalId}?`,
+            args: {
+              approvalId,
+              conversationId,
+              originalArgs: { title: approvalId },
+            },
+          });
+          return toolResult({
+            ...request("one"),
+            additionalConfirmations: [request("two")],
+          });
         }
         if (message === "write" || message === "write with reply") {
           const approvalId = `approval-${++nextApproval}`;
@@ -371,6 +390,12 @@ describe("MCPProtocolAgentService", () => {
           args: { entityType: "note", id: "seeded-note" },
           data: { id: "seeded-note" },
         },
+      ]);
+
+      const multiple = await service.chat("two requests", "conversation-1");
+      expect(multiple.pendingConfirmations).toMatchObject([
+        { id: "one", summary: "Save one?", args: { title: "one" } },
+        { id: "two", summary: "Save two?", args: { title: "two" } },
       ]);
 
       const pending = await service.chat("write", "conversation-1", {
