@@ -4,6 +4,105 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createChatClient } from "@brains/contracts/chat";
 import { resolvedApprovalRequests } from "./chat-workspace-model";
 import { ChatEmptyState, ChatTurn } from "./studio-chat-thread";
+import { ChatActivity, ChatRunStatus } from "./studio-chat-activity";
+
+describe("review activity", () => {
+  for (const [toolName, label, name, running] of [
+    ["playbook_manage", "playbook", "Progress check", "Checking progress"],
+    [
+      "unified-inbox_list",
+      "unified inbox list",
+      "Inbox items",
+      "Reading the Inbox",
+    ],
+    [
+      "action-board_list",
+      "action board list",
+      "Board cards",
+      "Checking Board cards",
+    ],
+    [
+      "opportunity-agenda_list",
+      "opportunity agenda list",
+      "Opportunities",
+      "Checking opportunities",
+    ],
+    ["system_get", "get", "Entry lookup", "Reading an entry"],
+  ] as const) {
+    test(`${toolName} describes the same work live and after reload`, () => {
+      const events = [
+        {
+          type: "data-status",
+          data: { status: "tool-running", toolName, label },
+        },
+      ] as const;
+      const live = renderToStaticMarkup(
+        <ChatRunStatus events={events} writing={false} />,
+      );
+      expect(live).toContain(running);
+      expect(
+        renderToStaticMarkup(<ChatActivity events={events} live />),
+      ).toContain(`Running · ${name}`);
+      const history = renderToStaticMarkup(
+        <ChatTurn
+          disabled={false}
+          client={createChatClient()}
+          onAction={async () => {}}
+          onApproval={async () => {}}
+          message={{
+            id: "m",
+            role: "assistant",
+            content: "Not yet.",
+            toolCalls: [{ toolName, ok: true }],
+          }}
+        />,
+      );
+      expect(history).toContain(`Activity: ${name} · 1 update`);
+      expect(history).toContain(`Completed · ${name}`);
+      expect(history).not.toContain(toolName);
+    });
+  }
+
+  test("keeps failed checks visible and does not collapse unrelated tools", () => {
+    const html = renderToStaticMarkup(
+      <ChatActivity
+        live={false}
+        events={[
+          {
+            type: "data-status",
+            data: {
+              status: "tool-running",
+              toolName: "playbook_manage",
+              label: "playbook",
+            },
+          },
+          {
+            type: "data-status",
+            data: {
+              status: "tool-failed",
+              toolName: "playbook_manage",
+              error: "Unavailable",
+            },
+          },
+          {
+            type: "data-status",
+            data: {
+              status: "tool-awaiting-approval",
+              toolName: "action-board_act",
+              label: "Deadline change",
+            },
+          },
+        ]}
+      />,
+    );
+    expect(html).toContain(
+      "Progress check, Deadline change · 3 updates · Includes failures",
+    );
+    expect(html).toContain("Failed · Progress check");
+    expect(html).toContain("Unavailable");
+    expect(html).toContain("Needs approval · Deadline change");
+  });
+});
 
 describe("peer message review", () => {
   test("a decision awaiting its result does not count as a receipt", () => {
