@@ -105,13 +105,15 @@ export function buildChatSpaceMessageMetadata(
   message: ChatMetadataMessage,
   principal: AuthPrincipal | undefined,
   placeLevel: UserPermissionLevel,
+  groupId: string | undefined,
 ): Record<string, unknown> {
   const ids = getThreadIdParts(thread.id);
   return {
     // Everyone in the place could read it, and only they: a later answer may
     // use it while the place is held to this level or higher.
     userPermissionLevel: placeLevel,
-    spaceId: getSpaceId(platform, thread),
+    // Memory made from a space is the team's, and this was said in a group.
+    ...(groupId ? { groupId } : { spaceId: getSpaceId(platform, thread) }),
     actor: buildChatActorMetadata(
       platform,
       {

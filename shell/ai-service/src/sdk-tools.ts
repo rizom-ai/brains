@@ -60,6 +60,8 @@ export interface ToolContextInfo {
   userPermissionLevel?: UserPermissionLevel;
   /** The asker's own level in a shared place: see ToolContext. */
   actorPermissionLevel?: UserPermissionLevel | undefined;
+  /** The group a shared place belongs to: see ToolContext. */
+  readerGroupId?: string | undefined;
   isAnchor?: boolean | undefined;
   enableCreateUpload?: boolean | undefined;
   enableCreateTransform?: boolean | undefined;
@@ -433,6 +435,9 @@ export function convertToSDKTools(
           }),
           ...(contextInfo.actorPermissionLevel && {
             actorPermissionLevel: contextInfo.actorPermissionLevel,
+          }),
+          ...(contextInfo.readerGroupId && {
+            readerGroupId: contextInfo.readerGroupId,
           }),
           ...(contextInfo.isAnchor !== undefined && {
             isAnchor: contextInfo.isAnchor,

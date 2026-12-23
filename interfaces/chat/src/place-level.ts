@@ -56,6 +56,8 @@ interface PlaceLevelsDeps {
   spaces: () => readonly string[];
   permissions: ChatPermissionLookup;
   identityAccess: () => ChatIdentityAccess | undefined;
+  /** The people group a Matrix room belongs to, if all these people are in it. */
+  groupOf: (roomId: string, present: string[]) => Promise<string | undefined>;
   logger: {
     debug: (message: string, context?: Record<string, unknown>) => void;
   };
@@ -133,13 +135,31 @@ export class PlaceLevels {
       const known = await Promise.all(
         room.others.map((userId) => this.isTeammate(userId, bot)),
       );
-      return shared(policy, known.length > 0 && known.every(Boolean));
+      const isTeam = known.length > 0 && known.every(Boolean);
+      return shared(
+        policy,
+        isTeam,
+        isTeam ? await this.groupOf(roomId, room.others) : undefined,
+      );
     } catch (error) {
       this.deps.logger.debug("Could not read who is in a Matrix room", {
         error,
         channelId: thread.id,
       });
       return shared(policy, false);
+    }
+  }
+
+  /** Without an answer the room keeps to what the team may see. */
+  private async groupOf(
+    roomId: string,
+    present: string[],
+  ): Promise<string | undefined> {
+    try {
+      return await this.deps.groupOf(roomId, present);
+    } catch (error) {
+      this.deps.logger.debug("Could not read whose room this is", { error });
+      return undefined;
     }
   }
 
@@ -167,12 +187,17 @@ export class PlaceLevels {
   }
 }
 
-function shared(policy: PlacePolicy | undefined, team: boolean): Place {
+function shared(
+  policy: PlacePolicy | undefined,
+  team: boolean,
+  groupId?: string,
+): Place {
   return {
     kind: "shared",
     audience: {
       permissionLevel: team ? "trusted" : "public",
       directMessages: policy?.allowDMs ?? false,
+      ...(groupId && { groupId }),
     },
   };
 }
@@ -206,5 +231,11 @@ export function stillFits(now: Place, then: Place): boolean {
   if (then.kind === "private")
     return now.kind === "private" && now.person === then.person;
   if (then.audience.permissionLevel === "public") return true;
-  return now.kind === "shared" && now.audience.permissionLevel === "trusted";
+  return (
+    now.kind === "shared" &&
+    now.audience.permissionLevel === "trusted" &&
+    // What a group read along with is for that group alone.
+    (then.audience.groupId === undefined ||
+      now.audience.groupId === then.audience.groupId)
+  );
 }

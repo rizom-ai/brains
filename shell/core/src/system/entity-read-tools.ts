@@ -10,6 +10,7 @@ import type { SystemServices } from "./types";
 import { getInputSchema, listInputSchema, searchInputSchema } from "./schemas";
 import { notFoundHere, sanitizeEntity } from "./tool-helpers";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
+import { groupRecordsHere, searchGroupRecords } from "./group-records";
 import { assertGuestReader } from "./guest-read-context";
 import {
   matchingPassages,
@@ -152,7 +153,10 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
             success: true,
             data: {
               results: await Promise.all(
-                entries.map((entity) =>
+                [
+                  ...entries,
+                  ...(await groupRecordsHere(services, context, entityType)),
+                ].map((entity) =>
                   searchHit(
                     { entity },
                     input.query,
@@ -172,10 +176,11 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         // Ranked by score before the limit applies, so filtering the top
         // candidates by minScore equals a thresholded search, and the
         // candidates below it cost no second query.
-        const candidates = await entityService.search({
+        const limit = searchLimit(input.limit, services.searchBudget);
+        const found = await entityService.search({
           query: input.query,
           options: {
-            limit: searchLimit(input.limit, services.searchBudget),
+            limit,
             ...(input.scope.kind === "type" && {
               types: [input.scope.entityType],
             }),
@@ -186,6 +191,15 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
             ...publishedOnlyFor(visibilityScope),
           },
         });
+        const ofGroup = await searchGroupRecords(
+          services,
+          context,
+          input.query,
+          input.scope.kind === "type" ? input.scope.entityType : undefined,
+        );
+        const candidates = [...found, ...ofGroup]
+          .sort((a, b) => b.score - a.score)
+          .slice(0, limit);
         const results = candidates.filter(
           (candidate) => candidate.score >= minScore,
         );
@@ -273,6 +287,26 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           },
         );
         if (!result.ok) {
+          const asked = input.id.toLowerCase();
+          const shared = (
+            await groupRecordsHere(services, context, input.entityType)
+          ).find(({ id, metadata: { title } }) =>
+            [id, title].some(
+              (name) =>
+                typeof name === "string" && name.toLowerCase() === asked,
+            ),
+          );
+          if (shared) {
+            const limit =
+              services.searchBudget.excerptChars * FILE_TEXT_EXCERPTS;
+            return {
+              success: true,
+              data: {
+                entity: { ...shared, content: shared.content.slice(0, limit) },
+                ...(shared.content.length > limit && { excerpted: true }),
+              },
+            };
+          }
           return { success: false, error: notFoundHere(result.error, context) };
         }
         const entity = sanitizeEntity(result.entity, services.entityRegistry);
@@ -364,7 +398,12 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
             ...(defaultSort ? { sortFields: defaultSort } : {}),
           },
         });
-        const items = entities.map(
+        // Their status is not among what a reader sees, so none is claimed.
+        const ofGroup =
+          input.status && input.status !== "any"
+            ? []
+            : await groupRecordsHere(services, context, input.entityType);
+        const items = [...entities, ...ofGroup].map(
           ({ content: _, contentHash: __, ...rest }) => rest,
         );
         return {

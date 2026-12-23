@@ -66,6 +66,8 @@ interface Setup {
   /** What the permission rules say of everyone. */
   rules?: "public" | "trusted";
   policy?: false;
+  /** The group the room is given to, and who asked about it. */
+  group?: (roomId: string, present: string[]) => Promise<string | undefined>;
 }
 
 function levels(setup: Setup = {}): PlaceLevels {
@@ -97,6 +99,7 @@ function levels(setup: Setup = {}): PlaceLevels {
           : { state: "unbound" };
       },
     }),
+    groupOf: setup.group ?? (async (): Promise<undefined> => undefined),
     logger: { debug: (): void => {} },
   });
 }
@@ -145,6 +148,31 @@ describe("the level of a Matrix room", () => {
         linked: { [MIRA]: "admin", [JO]: "admin" },
       }),
     ).toEqual(TEAM);
+  });
+
+  it("is a group's when everyone in it is in the group", async () => {
+    const asked: unknown[] = [];
+    const group = async (...args: unknown[]): Promise<string> => {
+      asked.push(args);
+      return "grp_board";
+    };
+    const state = room({ [MIRA]: "join", [JO]: "invite" });
+    const board = await inRoom(state, { group });
+    expect(board).toMatchObject({ audience: { groupId: "grp_board" } });
+    expect(asked).toEqual([["!room:brain.example.com", [MIRA, JO]]]);
+    // Someone unknown there: whose room it is no longer matters.
+    const open = room({ [MIRA]: "join", [JO]: "join", [STRANGER]: "invite" });
+    expect(await inRoom(open, { group })).toEqual(PUBLIC);
+    expect(asked).toHaveLength(1);
+    // Nobody to ask is no reason not to answer.
+    const away = async (): Promise<never> => {
+      throw new Error("away");
+    };
+    expect(await inRoom(state, { group: away })).toEqual(TEAM);
+    // An answer for the group is not shown once the room is the team's.
+    expect(stillFits(TEAM, board)).toBe(false);
+    expect(stillFits(board, board)).toBe(true);
+    expect(stillFits(board, TEAM)).toBe(true);
   });
 
   it("drops to public for one unknown member, joined or only invited", async () => {

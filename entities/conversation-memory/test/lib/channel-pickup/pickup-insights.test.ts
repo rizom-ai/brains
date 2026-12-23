@@ -183,6 +183,21 @@ describe("picking up a channel's insights", () => {
     });
   });
 
+  it("reads nothing that was said to a group, also once the room is the team's again", async () => {
+    said = channel.map((one, index) =>
+      index < 2
+        ? { ...one, metadata: { ...Object(one.metadata), groupId: "grp_1" } }
+        : one,
+    );
+
+    await pickUpChannel(pickup(true), CONVERSATION, "job-1");
+
+    const read = JSON.stringify(extract.mock.calls);
+    expect(read).toContain("no company name to give");
+    expect(read).not.toContain("Sign-ups dropped");
+    expect(read).not.toContain("company field");
+  });
+
   it("asks for insights only when they are picked up, and writes none otherwise", async () => {
     found = [learned(3, "Freelancers leave at the company field")];
 

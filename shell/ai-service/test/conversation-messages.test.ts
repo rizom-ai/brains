@@ -182,6 +182,25 @@ describe("filterConversationHistoryForPermission", () => {
     ).toEqual(["public", "trusted"]);
   });
 
+  it("keeps what a group read along with to that group", () => {
+    const ofGroup = {
+      ...message("group", "trusted"),
+      metadata: JSON.stringify({
+        userPermissionLevel: "trusted",
+        groupId: "g",
+      }),
+    };
+    const shown = (groupId?: string): string[] =>
+      filterConversationHistoryForPermission(
+        [...history, ofGroup],
+        "trusted",
+        groupId,
+      ).map(({ id }) => id);
+    expect(shown("g")).toEqual(["public", "trusted", "group"]);
+    expect(shown("other")).toEqual(["public", "trusted"]);
+    expect(shown()).toEqual(["public", "trusted"]);
+  });
+
   it("lets admins see all history, including legacy unclassified messages", () => {
     expect(
       filterConversationHistoryForPermission(history, "admin").map(

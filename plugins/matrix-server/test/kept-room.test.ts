@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
-import { keepGroupRooms, type GroupMember } from "../src/group-rooms";
+import {
+  allInGroup,
+  keepGroupRooms,
+  type GroupMember,
+} from "../src/group-rooms";
 import {
   claimRoomMaking,
   EVERYONE_ROOM,
@@ -334,7 +338,7 @@ describe("a group's room", () => {
   const tend = (
     group: Partial<typeof board> | undefined,
     ...memberPersonIds: string[]
-  ): Promise<ReadonlySet<string>> =>
+  ): Promise<ReadonlyMap<string, string>> =>
     keepGroupRooms({
       request: server.asBot,
       botUserId: BOT,
@@ -362,7 +366,7 @@ describe("a group's room", () => {
   it("is there once the group is given one, for its members alone", async () => {
     expect([...(await tend({ hasRoom: false }, "p-ada"))]).toEqual([]);
     expect(server.rooms.size).toBe(0);
-    expect([...(await tend({}, "p-ada"))]).toEqual(["!room1:brain"]);
+    expect([...(await tend({}, "p-ada"))]).toEqual([["!room1:brain", "grp_1"]]);
     expect(room().state.get("m.room.name")).toEqual({ name: "Board" });
     expect([...room().members.keys()]).toEqual([BOT, "@ada:brain"]);
     expect(inviting()).toBe(100);
@@ -378,6 +382,20 @@ describe("a group's room", () => {
     await tend({ name: "Council" }, "p-ada", "p-bob");
     expect(room().members.get("@ada:brain")?.membership).toBe("join");
     expect(server.rooms.size).toBe(1);
+  });
+
+  it("reads as the group only while everyone there is in it", () => {
+    const group = { ...board, memberPersonIds: ["p-ada", "p-bob"] };
+    const both = ["@ada:brain", "@bob:brain"];
+    expect(allInGroup(group, [ada, bob], both)).toBe(true);
+    expect(allInGroup(group, [ada, bob], [...both, "@x:else"])).toBe(false);
+    expect(allInGroup(group, [ada, { ...bob, active: false }], both)).toBe(
+      false,
+    );
+    expect(
+      allInGroup({ ...group, memberPersonIds: ["p-ada"] }, [ada, bob], both),
+    ).toBe(false);
+    expect(allInGroup(group, [ada, bob], [])).toBe(false);
   });
 
   it("becomes its people's own when the group is gone or lets it go", async () => {

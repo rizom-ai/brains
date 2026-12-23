@@ -310,6 +310,7 @@ For a successful save, use the saved item as the starting point. Never ask the u
     const historyMessages = filterConversationHistoryForPermission(
       storedHistoryMessages,
       params.userPermissionLevel,
+      params.sharedPlace?.groupId,
     );
     const messages = buildModelMessages(historyMessages, followUpPrompt);
     const agentContextInstructions = buildAgentContextInstructions(handoff);

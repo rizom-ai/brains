@@ -126,6 +126,14 @@ describe("people groups and the records shared with them", () => {
     ]);
   });
 
+  test("what is shared with a group is known without going through a member", async () => {
+    const groupId = await board();
+    expect(await grants.forGroup(groupId)).toEqual([]);
+    const { grantId } = await share(groupId);
+    expect(await grants.forGroup(groupId)).toEqual([{ ...target, grantId }]);
+    expect(await grants.forGroup("grp_other")).toEqual([]);
+  });
+
   test("membership changes are recorded once and repeat safely", async () => {
     const groupId = await board();
     const add = {
