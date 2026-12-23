@@ -130,6 +130,8 @@ function buildSourceCitationFromEntity(params: {
 /** A source the turn saw; a search result keeps its rank within its search. */
 export interface SourceCandidate {
   citation: SourceCitation;
+  /** Original record for checking public visibility, never sent as card data. */
+  entity?: z.infer<typeof sourceEntitySchema>;
   rank?: number;
   requireCitation?: boolean;
   namedTopic?: boolean;
@@ -174,6 +176,7 @@ export function buildToolSourceCitations(params: {
         }).map((citation) => ({
           rank,
           citation,
+          entity: result.entity,
           noteText:
             citation.entityType === "note" &&
             result.entity.content &&
@@ -205,7 +208,7 @@ export function buildToolSourceCitations(params: {
       // system_get hands back the stored document, or its body when asked.
       form: params.args?.["part"] === "body" ? "body" : "document",
       links: params.links,
-    }).map((citation) => ({ citation }));
+    }).map((citation) => ({ citation, entity: parsed.data.entity }));
   }
 
   // A tool's own citations count like a direct read: kept whatever the answer names.
@@ -477,15 +480,18 @@ export function narrowSearchFallback(
 export function selectAnswerSources(
   candidates: SourceCandidate[],
   answer: string | undefined,
-  guest?: { question: string; links: EntityLinks | undefined },
+  guest?: {
+    question: string;
+    links: EntityLinks | undefined;
+    cited: ReadonlySet<SourceCitation> | undefined;
+  },
 ): SourceCitation[] {
-  // Words in another site's URL do not name a source.
-  const prose = guest ? answer?.replace(/https?:\/\/[^\s)]+/gi, " ") : answer;
-  const text = prose === undefined ? "" : comparable(prose);
+  const text = answer === undefined ? "" : comparable(answer);
   const question = guest && comparable(guest.question);
   const cited = ({ citation, rank }: SourceCandidate): boolean => {
+    if (guest?.cited) return guest.cited.has(citation);
     if (
-      linksTo(answer ?? "", citation.url) ||
+      (!guest && linksTo(answer ?? "", citation.url)) ||
       quotesExcerpt(text, citation.excerpt)
     )
       return true;
@@ -501,11 +507,14 @@ export function selectAnswerSources(
     const peers: SourceCitation[] = [];
     const local: SourceCitation[] = [];
     for (const candidate of candidates) {
-      const { citation, rank } = candidate;
+      const { citation, rank, entity } = candidate;
       const type = citation.entityType;
+      const visibility = entity?.["visibility"];
       if (citation.brain) peers.push(citation);
       else if (
         type &&
+        (visibility === undefined || visibility === "public") &&
+        entity?.metadata["status"] !== "draft" &&
         (!guest.links || guest.links.isCitable(type)) &&
         (!guest.links?.citationPages?.(type) || citation.url) &&
         ((rank === undefined && type !== "agent") || cited(candidate))

@@ -1,6 +1,5 @@
 import type { SourceCitation } from "@brains/contracts";
 import { httpUrlSchema } from "@brains/utils/http-url";
-import { rewriteMarkdownLinks } from "@brains/utils/markdown";
 import { z } from "@brains/utils/zod";
 
 /** Where the site shows an entity, read from its display config. */
@@ -36,30 +35,11 @@ export function metadataString(
     : undefined;
 }
 
-function siteBase(links: EntityLinks): string | undefined {
+export function siteBase(links: EntityLinks): string | undefined {
   const domain = links.siteBaseUrl
     ?.replace(/^https?:\/\//, "")
     .replace(/\/+$/, "");
   return domain ? `https://${domain}` : undefined;
-}
-
-/** Only a site can retire addresses. A path belongs to this site, never a peer. */
-export function correctGuestLinks(
-  answer: string,
-  links: EntityLinks | undefined,
-): string {
-  const replacements = links?.guestLinkReplacements;
-  if (
-    !links ||
-    !replacements ||
-    !(answer.includes("[") || answer.includes("<"))
-  )
-    return answer;
-  const base = siteBase(links);
-  return rewriteMarkdownLinks(answer, (url) => {
-    const key = base && /^\/[^/]/.test(url) ? base + url : url;
-    return Object.hasOwn(replacements, key) ? replacements[key] : undefined;
-  });
 }
 
 /** The address of an entity's page, when the site cites its type. */
@@ -114,6 +94,33 @@ export function publishedSourceUrl(
   if (!entity.metadata.status) return undefined;
   const url = pageUrl(entity, links);
   return (recordedUrl(entity) ?? url) === url ? url : undefined;
+}
+
+const publicProfile = publishedEntity.extend({
+  entityType: z.literal("agent"),
+  metadata: z.looseObject({ status: z.literal("approved").optional() }),
+});
+
+/** Only public, routable records can offer a visitor an inline citation.
+ * Directory profiles have approval rather than a publication lifecycle. */
+export function publishedGuestSource(
+  value: unknown,
+  links: EntityLinks | undefined,
+): SourceCitation | undefined {
+  const entity =
+    publicProfile.safeParse(value).data ??
+    publishedEntity.safeParse(value).data;
+  if (!entity || (links && !links.isCitable(entity.entityType)))
+    return undefined;
+  // A published piece can have a recorded canonical URL on another site.
+  // Never infer a detail page from a lifecycle-free record.
+  if (
+    entity.entityType !== "agent" &&
+    !entity.metadata.status &&
+    !links?.citationPages?.(entity.entityType)
+  )
+    return undefined;
+  return entitySourceCitation(entity, links);
 }
 
 /** The web page an entity records for itself. A value that is not an
