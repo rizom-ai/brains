@@ -144,7 +144,13 @@ describe("sharing a chat", () => {
         });
       },
       searchConversations: async () => [],
-      getMessages: async (id) => (id === "festival" ? messages : []),
+      getMessages: async (id, options) => {
+        if (id !== "festival") return [];
+        const range = options?.range;
+        return range
+          ? messages.slice(range.start - 1, range.end)
+          : messages.slice(-(options?.limit ?? 20));
+      },
       countMessages: async () => messages.length,
       updateConversationMetadata: async ({ conversationId, metadata }) => {
         chats = chats.map((c) =>
@@ -285,6 +291,70 @@ describe("sharing a chat", () => {
       { id: "a2" },
     ]);
     expect(await readBy("Guest")).toEqual([]);
+  });
+
+  function appendHeldTurns(count: number): void {
+    for (let i = 0; i < count; i++) {
+      messages.push(
+        says(`held-q-${i}`, "user", "Owner question", byAda),
+        says(`held-a-${i}`, "assistant", "Owner answer", {
+          userPermissionLevel: "admin",
+          answerLevel: "admin",
+        }),
+      );
+    }
+  }
+
+  it("counts the latest 100 messages after selecting what the reader can see", async () => {
+    await share("Ada", { kind: "team" });
+    appendHeldTurns(50);
+    expect(await readBy("Bob")).toEqual([
+      { id: "q2", author: "Ada" },
+      { id: "a2" },
+    ]);
+    const owner = await readBy("Ada");
+    expect(owner).toHaveLength(100);
+    expect(owner[0]).toEqual({ id: "held-q-0", onlyYou: true });
+
+    // Now the first page starts on an owner-only answer. Its question
+    // must stay with it when the reader's history reaches further back.
+    messages.push(says("update", "user", "Team update", byAda));
+    expect((await readBy("Bob")).map(({ id }) => id)).toEqual([
+      "q2",
+      "a2",
+      "update",
+    ]);
+
+    const recent = Array.from({ length: 100 }, (_, index) =>
+      says(`recent-${index}`, "user", "Team update", byAda),
+    );
+    messages.push(...recent);
+    appendHeldTurns(1);
+    expect((await readBy("Bob")).map(({ id }) => id)).toEqual(
+      recent.map(({ id }) => id),
+    );
+  });
+
+  it("can branch an earlier visible answer when later turns stay with the owner", async () => {
+    await share("Ada", { kind: "team" });
+    appendHeldTurns(50);
+    const service = harness.getMockShell().getConversationService();
+    const copied: string[] = [];
+    service.startConversation = async ({
+      sessionId,
+      personId,
+    }): Promise<string> => {
+      chats.push(chat(sessionId, personId ?? null));
+      return sessionId;
+    };
+    service.addMessage = async ({ content }): Promise<void> => {
+      copied.push(content);
+    };
+    const response = await as("Bob", "POST", "/sessions?id=festival", {
+      messageId: "a2",
+    });
+    expect(response.status).toBe(200);
+    expect(copied).toEqual(["Who opens the festival?", "The choir does."]);
   });
 
   it("names and finds it without telling of what stays with the owner", async () => {

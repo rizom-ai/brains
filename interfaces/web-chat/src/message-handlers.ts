@@ -14,8 +14,8 @@ import { chatMessagesResponseSchema } from "@brains/contracts/chat";
 import { stripInternalEntityMemoryNote } from "./display-content";
 import {
   ownsConversation,
+  recentChatMessages,
   sharingOf,
-  withoutHeldMessages,
   type WebChatConversationAccess,
 } from "./conversation-access";
 import { z } from "@brains/utils/zod";
@@ -48,14 +48,15 @@ export async function handleMessagesRequest(
   const conversation = await resolveWebChatSession(request, deps, access);
   if (conversation instanceof Response) return conversation;
 
-  const stored = await deps.conversations.getMessages(conversation.id, {
-    limit: 100,
-  });
   const isOwner = ownsConversation(conversation, access);
-  const messages = isOwner ? stored : withoutHeldMessages(stored);
+  const messages = await recentChatMessages(
+    deps.conversations,
+    conversation.id,
+    isOwner,
+  );
   const onlyYours =
     isOwner && sharingOf(conversation)
-      ? heldMessageIds(stored)
+      ? heldMessageIds(messages)
       : new Set<string>();
 
   const progress =

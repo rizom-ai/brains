@@ -108,3 +108,27 @@ export function withoutHeldMessages<
   const held = heldMessageIds(messages);
   return messages.filter(({ id }) => !held.has(id));
 }
+
+/** History and branching use the same window of up to 100 visible messages. */
+export async function recentChatMessages(
+  conversations: ConversationService,
+  conversationId: string,
+  isOwner: boolean,
+): Promise<Awaited<ReturnType<ConversationService["getMessages"]>>> {
+  const windowSize = 100;
+  let limit = windowSize;
+  for (;;) {
+    const stored = await conversations.getMessages(conversationId, { limit });
+    if (isOwner) return stored;
+    const visible = withoutHeldMessages(stored);
+    if (
+      visible.length >= windowSize ||
+      stored.length < limit ||
+      limit === ALL_MESSAGES
+    )
+      return visible.slice(-windowSize);
+    // Widen the same suffix, not separate pages: a question and its answer
+    // can straddle the boundary and must be classified together.
+    limit = Math.min(limit * 2, ALL_MESSAGES);
+  }
+}
