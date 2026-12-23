@@ -114,7 +114,7 @@ describe("entityTypeNote", () => {
       "deck",
       "doc",
       "anchor-profile",
-      "project",
+      "case-study",
       "action-item",
       "image",
     ];

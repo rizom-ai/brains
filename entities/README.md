@@ -51,7 +51,7 @@ There is no event-owned projection job or manual derive/rebuild tool. Command-ow
 | method              | `method`                             |            | Versioned instructions with ordered steps in Markdown    |
 | note                | `note`                               |            | Personal notes with markdown-first workflow              |
 | refined-note        | `refined-note`                       |            | Worked-out notes written from notes, which they replace  |
-| portfolio           | `project`                            |            | Portfolio projects with structured case studies          |
+| portfolio           | `case-study`                         |            | Portfolio projects with structured case studies          |
 | prompt              | `prompt`                             |            | Reusable prompt entities                                 |
 | series              | `series`                             | yes        | Cross-content series, projected from the series group    |
 | site-info           | `site-info`                          |            | Site metadata — title, description, CTA, theme           |

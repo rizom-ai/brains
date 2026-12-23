@@ -153,7 +153,7 @@ async function seed(shell: Shell): Promise<void> {
       ),
     ],
     [
-      "project",
+      "case-study",
       "imaged-project",
       markdown(
         {
@@ -265,6 +265,17 @@ describe("a brain whose images are durable assets", () => {
     );
 
     expect(result).toMatchObject({ success: true });
+    const portfolio = await readFile(
+      join(outputDir, "case-studies/index.html"),
+      "utf8",
+    );
+    expect(portfolio).toContain('href="/case-studies/imaged-project"');
+    expect(
+      await readFile(
+        join(outputDir, "case-studies/imaged-project/index.html"),
+        "utf8",
+      ),
+    ).toContain("Imaged project");
     // The deck still opens on its cover, encoded from the asset's bytes.
     expect(
       await readFile(join(outputDir, "decks/imaged-deck/index.html"), "utf8"),

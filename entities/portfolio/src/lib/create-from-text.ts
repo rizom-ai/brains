@@ -14,17 +14,17 @@ import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import {
-  projectFrontmatterSchema,
-  type projectMetadataSchema,
-} from "../schemas/project";
+  caseStudyFrontmatterSchema,
+  type caseStudyMetadataSchema,
+} from "../schemas/case-study";
 import {
-  projectFromTextSchema,
-  type ProjectFromText,
+  caseStudyFromTextSchema,
+  type CaseStudyFromText,
 } from "../templates/from-text-template";
 import { definedFields } from "@brains/utils/strip-undefined";
 
 /** Project fields a writer can state for their own text, in frontmatter or as `fields`. */
-const projectTextFieldsSchema = z.object({
+const caseStudyTextFieldsSchema = z.object({
   status: z.enum(["draft", "published"]).optional(),
   publishedAt: statedDateSchema.optional(),
   description: z.string().trim().min(1).optional(),
@@ -35,48 +35,48 @@ const projectTextFieldsSchema = z.object({
 
 async function deriveFromText(
   context: EntityCreateContext,
-  project: { title: string; body: string },
-): Promise<ProjectFromText> {
+  caseStudy: { title: string; body: string },
+): Promise<CaseStudyFromText> {
   return entityRuntime(context).generate(
     {
       template: "from-text",
-      prompt: `Title: ${project.title}\n\nText:\n${project.body}`,
+      prompt: `Title: ${caseStudy.title}\n\nText:\n${caseStudy.body}`,
       representedIdentity: "none",
       voice: true,
     },
-    projectFromTextSchema,
+    caseStudyFromTextSchema,
   );
 }
 
 /** A derived year counts only when the text itself names it. */
 function statedInText(
   year: number | null,
-  project: { title: string; body: string },
+  caseStudy: { title: string; body: string },
 ): number | undefined {
   if (year === null) return undefined;
   const pattern = new RegExp(`\\b${year}\\b`);
-  return pattern.test(project.title) || pattern.test(project.body)
+  return pattern.test(caseStudy.title) || pattern.test(caseStudy.body)
     ? year
     : undefined;
 }
 
-type ProjectTextFields = z.output<typeof projectTextFieldsSchema>;
+type CaseStudyTextFields = z.output<typeof caseStudyTextFieldsSchema>;
 
 /**
  * The writer's project text with its card description and year: the ones
  * they state, else written from the text and the year it names. A year or
  * description that cannot be found is asked for.
  */
-async function readProjectText(
+async function readCaseStudyText(
   context: EntityCreateContext,
 ): Promise<
-  EntityTextResult<ProjectTextFields & { year: number; description: string }>
+  EntityTextResult<CaseStudyTextFields & { year: number; description: string }>
 > {
   const read = readEntityText(context.input, {
-    noun: "project",
-    fieldsSchema: projectTextFieldsSchema,
+    noun: "case study",
+    fieldsSchema: caseStudyTextFieldsSchema,
     isComplete: (frontmatter) =>
-      projectFrontmatterSchema.safeParse(frontmatter).success,
+      caseStudyFrontmatterSchema.safeParse(frontmatter).success,
   });
   if (read.kind !== "text") return read;
   const { title, body, fields } = read.text;
@@ -125,43 +125,44 @@ async function readProjectText(
  * the title, year and card description the confirmation shows. Anything
  * that is not the writer's text goes on to the ordinary create.
  */
-export const projectFromText: EntityCreateRoute<typeof projectMetadataSchema> =
-  {
-    check: async (context) =>
-      checkEntityText(await readProjectText(context), ({ title, fields }) => ({
-        title,
-        fields: { year: fields.year, description: fields.description },
-      })),
-    resolve: async (context) => {
-      const read = await readProjectText(context);
-      const runtime = entityRuntime(context);
-      if (read.kind === "not-text") return runtime.ordinaryCreate();
-      if (read.kind !== "text") {
-        return { refuse: entityTextRefusal(read) };
-      }
-      const { title, body, fields } = read.text;
-      const { year, description } = fields;
-      const status = fields.status ?? "draft";
-      const frontmatter = definedFields({
-        title,
-        status,
-        description,
-        year,
-        url: fields.url,
-        publishedAt:
-          fields.publishedAt ??
-          (status === "published" ? new Date().toISOString() : undefined),
-        coverImageId: fields.coverImageId,
-      });
-      return runtime.ordinaryCreate({
-        title,
-        document: generateMarkdown(frontmatter, body),
-      });
-    },
-  };
+export const caseStudyFromText: EntityCreateRoute<
+  typeof caseStudyMetadataSchema
+> = {
+  check: async (context) =>
+    checkEntityText(await readCaseStudyText(context), ({ title, fields }) => ({
+      title,
+      fields: { year: fields.year, description: fields.description },
+    })),
+  resolve: async (context) => {
+    const read = await readCaseStudyText(context);
+    const runtime = entityRuntime(context);
+    if (read.kind === "not-text") return runtime.ordinaryCreate();
+    if (read.kind !== "text") {
+      return { refuse: entityTextRefusal(read) };
+    }
+    const { title, body, fields } = read.text;
+    const { year, description } = fields;
+    const status = fields.status ?? "draft";
+    const frontmatter = definedFields({
+      title,
+      status,
+      description,
+      year,
+      url: fields.url,
+      publishedAt:
+        fields.publishedAt ??
+        (status === "published" ? new Date().toISOString() : undefined),
+      coverImageId: fields.coverImageId,
+    });
+    return runtime.ordinaryCreate({
+      title,
+      document: generateMarkdown(frontmatter, body),
+    });
+  },
+};
 
 /** The year a request names, in its title or its prompt. */
-function extractProjectYear(
+function extractCaseStudyYear(
   title: string | undefined,
   prompt: string | undefined,
 ): number | null {
@@ -177,12 +178,12 @@ function extractProjectYear(
  * the type's own generation writes it, for the caller who asked. A prompt
  * that names no year goes on to the ordinary create.
  */
-export const projectFromPrompt: EntityCreateRoute<
-  typeof projectMetadataSchema
+export const caseStudyFromPrompt: EntityCreateRoute<
+  typeof caseStudyMetadataSchema
 > = {
   resolve: async (context) => {
     const { input } = context;
-    const year = extractProjectYear(input.title, input.prompt);
+    const year = extractCaseStudyYear(input.title, input.prompt);
     if (!input.prompt || year === null) {
       return entityRuntime(context).ordinaryCreate();
     }

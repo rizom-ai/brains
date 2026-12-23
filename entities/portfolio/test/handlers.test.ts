@@ -6,8 +6,8 @@ import type { StyleGuideEntity } from "@brains/style-guide";
 import { createMockProgressReporter } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import {
-  buildProjectGenerationPrompt,
-  projectGenerationJobSchema,
+  buildCaseStudyGenerationPrompt,
+  caseStudyGenerationJobSchema,
 } from "../src/handlers/generation-handler";
 import { portfolioPlugin } from "./portfolio-plugin";
 
@@ -53,7 +53,7 @@ describe("the project generation", () => {
     const registered = harness
       .getMockShell()
       .getJobQueueService()
-      .getHandler("project:generation");
+      .getHandler("case-study:generation");
     if (!registered) throw new Error("No project generation");
     handler = registered;
     // As the declared style guide reads: the guidance is its metadata.
@@ -106,7 +106,7 @@ describe("the project generation", () => {
 
       expect(configs).toEqual([
         expect.objectContaining({
-          prompt: buildProjectGenerationPrompt(data),
+          prompt: buildCaseStudyGenerationPrompt(data),
           templateName: "portfolio:generation",
           representedIdentity: "anchor",
           styleGuide: {
@@ -124,12 +124,12 @@ describe("the project generation", () => {
         entityId: "ai-project-title",
         title: "AI Project Title",
       });
-      const project = await harness
+      const caseStudy = await harness
         .getEntityService()
-        .getEntity({ entityType: "project", id: "ai-project-title" });
-      expect(project?.content).toContain("## Context");
-      expect(project?.content).toContain("## Outcome");
-      expect(project?.metadata).toMatchObject({
+        .getEntity({ entityType: "case-study", id: "ai-project-title" });
+      expect(caseStudy?.content).toContain("## Context");
+      expect(caseStudy?.content).toContain("## Outcome");
+      expect(caseStudy?.metadata).toMatchObject({
         title: "AI Project Title",
         slug: "ai-project-title",
         status: "draft",
@@ -178,25 +178,25 @@ describe("the project generation", () => {
 describe("projectGenerationJobSchema", () => {
   it("should validate prompt and year", () => {
     expect(
-      projectGenerationJobSchema.safeParse({ prompt: "Test", year: 2024 })
+      caseStudyGenerationJobSchema.safeParse({ prompt: "Test", year: 2024 })
         .success,
     ).toBe(true);
   });
 
   it("should require prompt", () => {
-    expect(projectGenerationJobSchema.safeParse({ year: 2024 }).success).toBe(
+    expect(caseStudyGenerationJobSchema.safeParse({ year: 2024 }).success).toBe(
       false,
     );
   });
 
   it("should require year", () => {
     expect(
-      projectGenerationJobSchema.safeParse({ prompt: "Test" }).success,
+      caseStudyGenerationJobSchema.safeParse({ prompt: "Test" }).success,
     ).toBe(false);
   });
 
   it("should accept optional title", () => {
-    const result = projectGenerationJobSchema.safeParse({
+    const result = caseStudyGenerationJobSchema.safeParse({
       prompt: "Test",
       year: 2024,
       title: "My Title",

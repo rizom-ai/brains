@@ -1,5 +1,8 @@
 import { StructuredContentFormatter } from "@brains/content-formatters";
-import { projectContentSchema, type ProjectContent } from "../schemas/project";
+import {
+  caseStudyContentSchema,
+  type CaseStudyContent,
+} from "../schemas/case-study";
 
 /**
  * Formatter for the project body content.
@@ -8,9 +11,9 @@ import { projectContentSchema, type ProjectContent } from "../schemas/project";
  * Project bodies use structured content (## headings) for case study sections
  * (context, problem, solution, outcome). Only identity + metadata stays in frontmatter.
  */
-export class ProjectBodyFormatter extends StructuredContentFormatter<ProjectContent> {
+export class CaseStudyBodyFormatter extends StructuredContentFormatter<CaseStudyContent> {
   constructor() {
-    super(projectContentSchema, {
+    super(caseStudyContentSchema, {
       title: "Project",
       mappings: [
         { key: "context", label: "Context", type: "string" },

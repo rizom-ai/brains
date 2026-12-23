@@ -25,7 +25,11 @@ const site: SitePackage = withSiteRuntime(
       link: { label: "Link", navigation: { slot: "secondary" } },
       base: { label: "Note", navigation: { show: false } },
       series: { label: "Series", navigation: { slot: "secondary" } },
-      project: { label: "Project", navigation: { slot: "secondary" } },
+      "case-study": {
+        label: "Case Study",
+        pluralName: "case-studies",
+        navigation: { slot: "secondary" },
+      },
       "social-post": {
         label: "Social Post",
         pluralName: "social-posts",

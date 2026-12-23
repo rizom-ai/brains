@@ -39,7 +39,7 @@ describe("the portfolio plugin", () => {
 
     it("registers projects as secondary topic sources", () => {
       expect(
-        harness.getEntityRegistry().getEntityTypeConfig("project"),
+        harness.getEntityRegistry().getEntityTypeConfig("case-study"),
       ).toMatchObject({ projectionSourceRole: "secondary" });
     });
 
@@ -81,13 +81,13 @@ describe("the portfolio plugin", () => {
 
         const interceptor = localHarness
           .getEntityRegistry()
-          .getCreateInterceptor("project");
+          .getCreateInterceptor("case-study");
         if (!interceptor)
           throw new Error("Expected project create interceptor");
 
         const result = await interceptor(
           {
-            entityType: "project",
+            entityType: "case-study",
             prompt:
               "Create a portfolio case study for my API Gateway project from 2024",
             title: "API Gateway",
@@ -109,7 +109,7 @@ describe("the portfolio plugin", () => {
 
         expect(enqueued).toEqual([
           {
-            type: "project:generation",
+            type: "case-study:generation",
             data: {
               authority: {
                 actor: { kind: "user", userId: "test-user" },
@@ -136,11 +136,11 @@ describe("the portfolio plugin", () => {
     it("should continue when no year can be parsed", async () => {
       const interceptor = harness
         .getEntityRegistry()
-        .getCreateInterceptor("project");
+        .getCreateInterceptor("case-study");
       if (!interceptor) throw new Error("Expected project create interceptor");
 
       const input = {
-        entityType: "project",
+        entityType: "case-study",
         prompt: "Create a portfolio case study for my API Gateway project",
       };
       const result = await interceptor(input, {

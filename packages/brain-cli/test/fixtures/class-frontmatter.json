@@ -1434,7 +1434,7 @@
         }
       }
     },
-    "project": {
+    "case-study": {
       "type": "object",
       "properties": {
         "title": {

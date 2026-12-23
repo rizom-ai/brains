@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
-import { createProjectOgImageProvider } from "../../src/attachments/og-image-provider";
-import type { Project } from "../../src/schemas/project";
+import { createCaseStudyOgImageProvider } from "../../src/attachments/og-image-provider";
+import type { CaseStudy } from "../../src/schemas/case-study";
 import {
   portfolioPlugin,
   type PortfolioEntityPlugin,
 } from "../portfolio-plugin";
 
-const sampleProject: Project = {
+const sampleCaseStudy: CaseStudy = {
   id: "project-1",
-  entityType: "project",
+  entityType: "case-study",
   visibility: "public",
   contentHash: "project-hash",
   created: "2024-01-01T00:00:00Z",
@@ -43,13 +43,15 @@ describe("Project OG image attachment provider", () => {
     await harness.installPlugin(portfolioPlugin());
 
     const context = harness.getEntityContext("test");
-    expect(context.attachments.hasProvider("project", "og-image")).toBe(true);
+    expect(context.attachments.hasProvider("case-study", "og-image")).toBe(
+      true,
+    );
     expect(context.views.hasRenderer("portfolio:og-image", "image")).toBe(true);
   });
 
   it("resolves a project into a PNG OG image attachment", async () => {
     const screenshotPng = mock(async (url: string, viewport) => {
-      expect(url).toContain("/_media/og/project/project-1/");
+      expect(url).toContain("/_media/og/case-study/project-1/");
       expect(viewport).toEqual({ width: 1200, height: 630 });
       const html = await (await fetch(url)).text();
       expect(html).toContain("Civic Signals");
@@ -58,9 +60,9 @@ describe("Project OG image attachment provider", () => {
     });
     const harness = createPluginHarness<PortfolioEntityPlugin>();
     await harness.installPlugin(portfolioPlugin());
-    await harness.getEntityService().createEntity({ entity: sampleProject });
+    await harness.getEntityService().createEntity({ entity: sampleCaseStudy });
 
-    const provider = createProjectOgImageProvider(
+    const provider = createCaseStudyOgImageProvider(
       {
         entityService: harness.getEntityService(),
         themeCSS: "",
@@ -72,7 +74,7 @@ describe("Project OG image attachment provider", () => {
     );
 
     const attachment = await provider.resolve({
-      sourceEntityType: "project",
+      sourceEntityType: "case-study",
       sourceEntityId: "project-1",
       attachmentType: "og-image",
     });

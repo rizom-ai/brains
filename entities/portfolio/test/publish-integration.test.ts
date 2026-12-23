@@ -48,7 +48,7 @@ describe("the portfolio in the publish pipeline", () => {
       );
       expect(registerMessage).toBeDefined();
       expect(registerMessage?.payload).toMatchObject({
-        entityType: "project",
+        entityType: "case-study",
         provider: { name: "internal" },
       });
     });

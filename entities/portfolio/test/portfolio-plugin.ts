@@ -13,7 +13,7 @@ export function portfolioPlugin(): PortfolioEntityPlugin {
     portfolioPackage,
     {},
     { name: "@brains/portfolio", version: "0.0.0-test" },
-    // Under the id its class had: portfolio:generation, project:generation.
+    // Under the id its class had: portfolio:generation, case-study:generation.
     { pluginId: "portfolio" },
   );
   if (!isDeclaredEntityType(plugin)) {

@@ -20,7 +20,7 @@ material:
     how: Fill it in Studio, or paste it in chat
   - from: Past engagements
     where: Case write-ups, proposals, reports
-    becomes: project
+    becomes: case-study
     how: Paste a write-up in chat; your text is kept as written
   - from: Talks and workshops
     where: Slide outlines, workshop scripts
@@ -44,7 +44,7 @@ Exact steps: [Studio](../studio.md#brain), [Entity types](../entity-types-refere
 
 Get permission before sharing a client's work. Remove private names, figures and identifying details **before** pasting anything into chat. A draft is not a privacy setting. [Check who can read it](../visibility.md).
 
-Each engagement becomes a **portfolio project**. Paste a case write-up in chat and ask the brain to save it as a portfolio project. It keeps your text as written, adds a short description for the project card and saves the project as a draft. If the write-up does not say which year the work began, it asks you.
+Each engagement becomes a **case study**. Paste a write-up in chat and ask the brain to save it as a portfolio case study. It keeps your text as written, adds a short description for the portfolio card and saves the case study as a draft. If the write-up does not say which year the work began, it asks you.
 
 Before publishing, confirm the wording with the client. After publication, check the [live site separately](../studio.md#publish).
 

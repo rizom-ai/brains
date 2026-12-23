@@ -96,7 +96,8 @@ export async function mainEraFixture(
   const path = await fixture(rows);
   const client = openOfflineEntityDatabase(path).client;
   try {
-    // The pre-0013 fixture must also lack the sharing column added in 0016.
+    // Rewind the pending portfolio index move (0017) and sharing key (0016).
+    await client.execute("DROP TABLE portfolio_type_move");
     await client.execute("ALTER TABLE entities DROP COLUMN sharing_key");
     await client.execute("DROP TABLE entity_read_text");
     await client.execute("DROP TABLE database_leases");
