@@ -1,6 +1,6 @@
 {
   "name": "@rizom/site-docs",
-  "version": "0.2.0-alpha.276",
+  "version": "0.2.0-alpha.277",
   "description": "Docs site package for docs.rizom.ai hosted deployments",
   "type": "module",
   "exports": {
@@ -15,7 +15,7 @@
     "prepack": "publish-manifest prepare"
   },
   "dependencies": {
-    "@rizom/site": "0.2.0-alpha.266"
+    "@rizom/site": "0.2.0-alpha.267"
   },
   "publishPeerDependencies": {
     "@rizom/brain": ">=0.2.0-alpha.875 <0.3.0",
