@@ -1,5 +1,16 @@
 # @brains/linkedin-publishing
 
+## 0.2.0-alpha.1182
+
+### Patch Changes
+
+- [#1881](https://github.com/rizom-ai/brains/pull/1881) [`84bd71b`](https://github.com/rizom-ai/brains/commit/84bd71b0de75a05e6a2b8094f3c06e540cc77782) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Setting up LinkedIn posting is one flow: **Save and connect LinkedIn** under **Brain → Connections** saves the app and goes straight to LinkedIn's approval, and the LinkedIn page under Publish links to the app's form. Ask the brain, in Chat or over MCP, to set up a connection and it answers with a link to the right form, with details such as a client ID or sender address filled in. Secrets are still only entered in Studio, and the link changes nothing until an Admin saves.
+- Updated dependencies [[`84bd71b`](https://github.com/rizom-ai/brains/commit/84bd71b0de75a05e6a2b8094f3c06e540cc77782)]:
+  - @brains/contracts@0.2.0-alpha.1182
+  - @brains/sdk@0.2.0-alpha.1182
+  - @brains/linkedin-oauth@0.2.0-alpha.1182
+  - @brains/utils@0.2.0-alpha.1182
+
 ## 0.2.0-alpha.1181
 
 ### Patch Changes
