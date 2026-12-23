@@ -27,7 +27,7 @@ For example, a note and a card with `projects: [Lighthouse]` already belong toge
 
 The portfolio package already owns `project`. Rename its record type to `case-study` before registering a work project. Do not rewrite generic `projects` grouping fields, Board query parameters or other unrelated identifiers. Inventory the publishing bundle, professional site, atlas, citations, templates, vault and AT Protocol separately. The existing `ai.rizom.brain.project` record denotes portfolio content; it must never identify private work projects.
 
-Produce a dry-run manifest of source IDs, target IDs, typed references and published URLs per deployment. Block on collisions or ambiguous references. Decide the URL policy before changing routes. Verify a backup, rehearse migration and rollback on a copy, and compare counts, slugs, visibility, links and rendered pages before cutover. Never start a work-project reader on unmigrated portfolio files.
+Produce a dry-run manifest of source IDs, target IDs, typed references and published URLs per deployment. Block on collisions or ambiguous references. Yeehaa keeps the public Projects label, `/projects/` listing and `/projects/:slug` pages. Configure that display on `case-study` independently of Studio’s Case Studies label. Preserve slugs and public links; migrate typed citations only. Verify a backup, rehearse migration and rollback on a copy, and compare counts, slugs, visibility, links and rendered pages before cutover. Never start a work-project reader on unmigrated portfolio files.
 
 ### 2. Bind a brief to a grouping
 
