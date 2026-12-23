@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1176
+
+### Patch Changes
+
+- [#1862](https://github.com/rizom-ai/brains/pull/1862) [`79e3545`](https://github.com/rizom-ai/brains/commit/79e35456c0ba8121942c209e10422f7845d89cac) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Projects directly from Chat. Create a shared or restricted work brief for a grouping value, see its cards and resources, and start or privately link conversations. Existing collection conversations retain their original context. Before upgrading a legacy portfolio, migrate its Markdown to `case-study/` and update typed references; `project/` now holds work briefs.
+- Updated dependencies [[`79e3545`](https://github.com/rizom-ai/brains/commit/79e35456c0ba8121942c209e10422f7845d89cac)]:
+  - @brains/contracts@0.2.0-alpha.1176
+  - @brains/sdk@0.2.0-alpha.1176
+  - @brains/document@0.2.0-alpha.1176
+  - @brains/operator-view-react@0.2.0-alpha.1176
+  - @brains/app-ui-react@0.2.0-alpha.1176
+  - @brains/brand-rizom@0.2.0-alpha.1176
+  - @brains/console-theme@0.2.0-alpha.1176
+  - @brains/installable@0.2.0-alpha.1176
+  - @brains/utils@0.2.0-alpha.1176
+
 ## 0.2.0-alpha.1175
 
 ### Patch Changes

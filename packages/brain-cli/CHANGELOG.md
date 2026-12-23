@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1176
+
+### Patch Changes
+
+- [#1862](https://github.com/rizom-ai/brains/pull/1862) [`79e3545`](https://github.com/rizom-ai/brains/commit/79e35456c0ba8121942c209e10422f7845d89cac) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Projects directly from Chat. Create a shared or restricted work brief for a grouping value, see its cards and resources, and start or privately link conversations. Existing collection conversations retain their original context. Before upgrading a legacy portfolio, migrate its Markdown to `case-study/` and update typed references; `project/` now holds work briefs.
+
+- [#1864](https://github.com/rizom-ai/brains/pull/1864) [`ec9f782`](https://github.com/rizom-ai/brains/commit/ec9f782cf7ae0370eca998eb5bd89311c52cb5a5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A room in Studio shows where the new messages begin. When there are five or more, the brain can tell someone what they missed: only they see it, and it is not kept. It does so only in rooms it is in.
+
+- [#1863](https://github.com/rizom-ai/brains/pull/1863) [`2c88de7`](https://github.com/rizom-ai/brains/commit/2c88de7fea5862bea61f1b9b07af1ae5cb8e5135) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Messages in a room can be picked and made into a note in Studio. The note says who said what, links back to the message it begins with, and starts out private unless the room is the whole team's. Links in a note open with ⌘-click, and a note captured from the Inbox keeps its title.
+
 ## 0.2.0-alpha.1175
 
 ### Patch Changes
