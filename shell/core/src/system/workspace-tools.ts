@@ -118,7 +118,7 @@ export function createWorkspaceAgentTools(
   const readTool: Tool = {
     name: "workspace_read",
     description:
-      "Read the brain's Studio workspaces (Inbox, opportunities, board, publishing and others). Without a workspace, list those you may open and their actions. With one, return its data, its query schema and the actions you may run on it with their input schemas; use workspace_run to act.",
+      "Read Studio workspaces without dedicated plugin tools. Prefer a plugin's own list and action tools when available; they are separate from this catalog. Without a workspace, list those you may open and their actions. With one, return its data, its query schema and the actions you may run on it with their input schemas; use workspace_run to act.",
     inputSchema: readInputShape,
     visibility: "trusted",
     sideEffects: "none",

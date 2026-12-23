@@ -37,7 +37,7 @@ import {
   type BrainCallOptions,
 } from "./agent-types";
 import { resolveTextModelCapabilities } from "./provider-selection";
-import type { ReasoningEffort } from "./types";
+import type { IAIService, ReasoningEffort } from "./types";
 import {
   buildAgentInstructions,
   conversationMemorySection,
@@ -113,6 +113,14 @@ const unscriptedStart = z.object({
   ]),
 });
 
+const rejectedRepeat = z.object({
+  input: z.object({ repeatAfter: z.string().min(1) }),
+  output: z.object({
+    success: z.literal(false),
+    code: z.literal("invalid_input"),
+  }),
+});
+
 function isPlaybookStartInput(input: unknown): boolean {
   return (
     typeof input === "object" &&
@@ -152,6 +160,13 @@ export function shouldStopToolLoop(input: {
           item.toolName === call.toolName &&
           item["toolCallId"] === call.toolCallId,
       );
+      // A mistyped repeat reference started nothing. Let the agent check
+      // status and correct it; never infer or substitute a run ID here.
+      if (
+        rejectedRepeat.safeParse({ input: call.input, output: result?.output })
+          .success
+      )
+        return false;
       return !unscriptedStart.safeParse(result?.output).success;
     }) ?? false
   );
@@ -162,6 +177,7 @@ export function shouldStopToolLoop(input: {
  */
 export interface BrainAgentFactoryOptions {
   model: LanguageModel;
+  judge?: IAIService["judge"];
   /**
    * Answers a tool result in place of `model`, which keeps choosing tools:
    * a fast model writes the answer while a reasoning one makes the calls.
@@ -329,6 +345,8 @@ export function createBrainAgentFactory(
           emitter,
           {
             ...toolOptions,
+            userText: callOptions.userText,
+            judge: options.judge,
             ...(capabilities.provider === "local" &&
               !guest && { localReads: true }),
             ...((guest || capabilities.provider === "local") &&

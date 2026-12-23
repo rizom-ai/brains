@@ -268,6 +268,9 @@ export interface Tool<TOutput = ToolResponse> {
   keepsToPlace?: true;
   /** Whether the LLM agent may receive this tool in its callable tool set. Defaults to true. */
   agentTool?: boolean;
+  /** Optional request check for the chat agent, evaluated on the original
+   * turn independently of the tool choice. Not a permission or confirmation. */
+  agentRequest?: (input: Record<string, unknown>) => string | undefined;
   /** A different catalogue for the agent. Undefined keeps the direct view;
    * null hides the tool when all permitted operations have other routes. */
   agentVariant?: (
@@ -275,7 +278,11 @@ export interface Tool<TOutput = ToolResponse> {
   ) =>
     | Pick<
         Tool<TOutput>,
-        "inputSchema" | "description" | "handler" | "modelInput"
+        | "inputSchema"
+        | "description"
+        | "handler"
+        | "modelInput"
+        | "agentRequest"
       >
     | null
     | undefined;

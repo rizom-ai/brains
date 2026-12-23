@@ -49,11 +49,17 @@ The reviews use live records. Give a constraint or correct the first suggestion 
 
 A follow-up question doesn't reopen a completed review. Ask “Run the Board review again” for a fresh look at live records. In the same conversation, `playbook_manage` returns a `completedReview` summary on a plain `start`; to deliberately repeat it, pass `completedReview.id` as `repeatAfter` with `action: start` and the same `playbookId`.
 
+On a fresh review in the same conversation, ask “What's changed since last time?” The comparison uses the last completed run of that review, not its recommendations. It covers up to 12 Board cards (including Inbox Action items) or opportunities opened in the answer that finished the review. It checks status, dates and changes to card owners or notes. The assistant still reads the live records for the details. A missing item isn't proof of completion.
+
+Only an exact read matching the saved revision can establish a baseline. The run keeps status and dates, with fingerprints rather than names or note text for change detection. `sinceLastReview` on a fresh start includes only records still available to the caller. Earlier runs without this evidence can't establish a comparison. Other conversations, unrelated guides and ordinary status requests don't receive it.
+
 For example, after a review:
 
-- “Add a note to that blocked card.” The Inbox item and Board card are the same work.
+- “Add a note to the room card: Call the venue after lunch.” The Inbox item and Board card are the same work. Explaining a move doesn't ask for a note.
 - “Pass on this grant. Poor strategic fit.” Give the reason you want kept with the decision.
 - “Assign that card to me and make it due Thursday.” Check the proposed owner and date together before approving. If the card has changed, review the latest version first.
+
+Before chat appends a Board note, the configured model separately checks the current message for an explicit request. This check receives neither chat history nor attachments. If it can't verify a request, it leaves the note unsaved. It doesn't replace permissions or batch approval.
 
 These are ordinary Markdown playbooks, not scheduled jobs. After startup content is imported, only missing guides are seeded. To customize one, edit its stored `playbook/<id>.md` file. A stored guide is never overwritten or removed when capabilities change.
 

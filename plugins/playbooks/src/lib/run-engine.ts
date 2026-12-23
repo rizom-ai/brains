@@ -8,6 +8,7 @@
  * run locks are owned by the plugin and passed in.
  */
 
+import type { ReviewComparisonReader } from "./review-comparison";
 import { getErrorMessage } from "@brains/utils/error";
 import { createPrefixedId } from "@brains/utils/id";
 import {
@@ -61,6 +62,7 @@ export interface GoalCheck {
 
 export interface RunEngineDeps {
   store: PlaybookRunStore;
+  reviews?: Pick<ReviewComparisonReader, "capture">;
   goalCheck: GoalCheck;
   getPlaybook: (
     playbookId: string,
@@ -323,6 +325,10 @@ export class RunEngine {
     if (!state?.provenBy?.includes("reply")) return { recorded: false };
 
     const evidenceId = createPrefixedId("playbook_evidence");
+    const review = await this.deps.reviews?.capture(
+      run.playbookId,
+      turn.retrieved,
+    );
     const updatedRun = await this.deps.store.appendEvidence(run.id, {
       id: evidenceId,
       kind: "assistant_reply",
@@ -333,7 +339,9 @@ export class RunEngine {
         messageId,
         // The judge only sees this step. Link exact reads to earlier saves
         // without leaking the earlier steps' content into the judge prompt.
-        retrieved: turn.retrieved.map((ref) => {
+        ...(review?.length ? { review } : {}),
+        retrieved: turn.retrieved.map(({ entityType, entityId }) => {
+          const ref = { entityType, entityId };
           const saved = run.evidence.find(
             (event) =>
               event.kind === "entity_event" &&

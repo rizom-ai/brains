@@ -67,6 +67,7 @@ export const brainCallOptionsSchema: z.ZodObject<{
   actor: z.ZodOptional<typeof actorRefSchema>;
   displayName: z.ZodOptional<z.ZodString>;
   agentContextInstructions: z.ZodOptional<z.ZodString>;
+  userText: z.ZodOptional<z.ZodString>;
   disableTools: z.ZodOptional<z.ZodBoolean>;
   enableCreateUpload: z.ZodOptional<z.ZodBoolean>;
   enableCreateTransform: z.ZodOptional<z.ZodBoolean>;
@@ -87,6 +88,8 @@ export const brainCallOptionsSchema: z.ZodObject<{
   actor: actorRefSchema.optional(),
   displayName: z.string().optional(),
   agentContextInstructions: z.string().optional(),
+  /** The original turn, without model-facing reminders or attachments. */
+  userText: z.string().optional(),
   disableTools: z.boolean().optional(),
   enableCreateUpload: z.boolean().optional(),
   enableCreateTransform: z.boolean().optional(),

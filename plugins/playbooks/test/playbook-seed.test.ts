@@ -174,7 +174,10 @@ describe("operational reviews", () => {
         },
       });
       expect(await start(id, "unrelated")).toMatchObject({ success: false });
-      expect(await start("wrong")).toMatchObject({ success: false });
+      expect(await start("wrong")).toMatchObject({
+        success: false,
+        code: "invalid_input",
+      });
       expect(await start(id, conversationId, otherReview)).toMatchObject({
         success: false,
       });
@@ -239,6 +242,170 @@ describe("operational reviews", () => {
         expect(body.states[0]?.provenBy).toEqual(["reply"]);
         expect(body.states[0]?.doneWhen).toHaveLength(1);
       }
+    });
+  }
+
+  for (const [capability, playbookId] of reviews) {
+    it(`compares only records actually opened in the last ${playbookId}`, async () => {
+      const harness = await installPlaybook(capability);
+      await harness.sendMessage(
+        SYSTEM_CHANNELS.startupContentSettled,
+        {},
+        "shell",
+        true,
+      );
+      const opportunity = capability === "opportunity";
+      const entityType = opportunity ? "opportunity" : "action-item";
+      const conversationId = "weekly";
+      const record = (changed: boolean): void =>
+        harness.addEntities([
+          {
+            id: "one",
+            entityType,
+            visibility: "restricted",
+            contentHash: changed ? "next" : "first",
+            content: changed ? "# Work\n\n## Notes\nPrivate update" : "# Work",
+            metadata: opportunity
+              ? {
+                  status: changed ? "passed" : "watch",
+                  passedReason: "Private reason",
+                }
+              : {
+                  status: changed ? "done" : "blocked",
+                  assignedTo: [{ name: changed ? "Bo" : "Mo" }],
+                  ...(changed ? { dueDate: "2027-01-07" } : {}),
+                },
+          },
+          {
+            id: "stale",
+            entityType,
+            contentHash: "modified",
+            metadata: { status: opportunity ? "watch" : "blocked" },
+            content: "stale",
+          },
+        ]);
+      const start = (
+        repeatAfter?: string,
+      ): ReturnType<typeof harness.executeTool> =>
+        harness.executeTool(
+          "playbook_manage",
+          {
+            action: "start",
+            playbookId,
+            ...(repeatAfter ? { repeatAfter } : {}),
+          },
+          { conversationId, userPermissionLevel: "admin" },
+        );
+      const finish = async (revision: string): Promise<string> => {
+        const timestamp = new Date(Date.now() + 1000).toISOString();
+        await harness.sendMessage(
+          "conversation:messageAdded",
+          {
+            conversationId,
+            messageId: revision,
+            role: "assistant",
+            content: "Advice only: consider postponing until February.",
+            timestamp,
+            metadata: {
+              assistantTurn: {
+                startedAt: timestamp,
+                retrieved: [
+                  { entityType, entityId: "one", revision },
+                  { entityType, entityId: "stale", revision: "old" },
+                  { entityType, entityId: "missing", revision },
+                ],
+              },
+            },
+          },
+          "conversation-service",
+          true,
+        );
+        const rows = await harness
+          .getMockShell()
+          .getRuntimeState()
+          .scoped({ namespace: "playbooks.runs", schema: playbookRunSchema })
+          .list();
+        const run = rows.find(
+          ({ value }) => value.evidence.at(-1)?.data["messageId"] === revision,
+        )?.value;
+        if (run?.status !== "completed") throw new Error("Not completed");
+        return run.id;
+      };
+      record(false);
+      harness.addEntities([
+        {
+          id: "missing",
+          entityType,
+          contentHash: "first",
+          content: "No longer available",
+          metadata: { status: opportunity ? "watch" : "blocked" },
+        },
+      ]);
+      expect(await start()).not.toHaveProperty("data.sinceLastReview");
+      const first = await finish("first");
+      await harness
+        .getEntityService()
+        .deleteEntity({ entityType, id: "missing" });
+      record(true);
+      expect(await start()).not.toHaveProperty("data.sinceLastReview");
+      const fresh = await start(first);
+      expect(fresh).toMatchObject({
+        success: true,
+        data: {
+          sinceLastReview: {
+            records: [
+              {
+                entityId: "one",
+                entityType,
+                before: { status: opportunity ? "watch" : "blocked" },
+                now: opportunity
+                  ? { status: "passed" }
+                  : { status: "done", dueDate: "2027-01-07" },
+                changed: opportunity
+                  ? ["status"]
+                  : ["status", "dueDate", "owner", "notes"],
+              },
+            ],
+          },
+        },
+      });
+      expect(fresh).toHaveProperty("data.sinceLastReview.records.length", 1);
+      expect(fresh).toMatchObject({
+        data: {
+          guidance: expect.stringContaining(
+            capability === "action-board" ? "action-board_list" : "system_get",
+          ),
+        },
+      });
+      expect(JSON.stringify(fresh)).not.toMatch(
+        /Private|February|notesHash|ownerHash/,
+      );
+      const second = await finish("next");
+      if (opportunity) {
+        harness.addEntities([
+          {
+            id: "one",
+            entityType,
+            visibility: "restricted",
+            contentHash: "regenerated",
+            content: "# Work",
+            metadata: {
+              status: "passed",
+              suggestion: { reason: "Generated advice changed" },
+            },
+          },
+        ]);
+      }
+      const again = await start(second);
+      expect(again).not.toMatchObject({
+        data: {
+          guidance: expect.stringMatching(/action-board_list|system_get/),
+        },
+      });
+      expect(again).toHaveProperty(
+        "data.sinceLastReview.records.0.changed",
+        [],
+      );
     });
   }
 

@@ -591,6 +591,7 @@ export class TurnProcessor {
       (attachment) => attachment.source !== undefined,
     );
     return buildBrainCallOptions({
+      ...(!turn.guest && { userText: turn.input.message }),
       hasAccessibleUploads:
         hasCurrentUploadAttachments || prepared.uploadRefs.length > 0,
       guestExecution: turn.guestExecution,
