@@ -41,6 +41,18 @@ Unscoped publish commands are intentionally not exposed. The site pipeline also
 verifies prepared package metadata before npm publish and registry metadata
 after publish.
 
+## Before certifying an alpha pair
+
+From a clean checkout of the intended alpha commit, with full history and npm read access, run:
+
+```sh
+bun scripts/verify-stable-candidate.ts --preflight
+```
+
+This compares committed `HEAD` with the registry source commits for its exact Brain and Site versions, using the exit check's build inputs and exceptions. A passing registry consumer test alone cannot show that those inputs are unchanged. If the Site inputs changed, publish a matching Site alpha through the normal lane and recheck the pair before starting the soak. The check writes nothing, does not nominate a candidate and cannot verify an exit.
+
+A release branch can stage fixes, but both publication workflows run from `main`. Keep changes outside the intended payload on work branches until stable publication or plan on another nomination.
+
 ## Exiting prerelease mode
 
 Changesets prerelease state spans the whole repository, so `pre exit` cannot be

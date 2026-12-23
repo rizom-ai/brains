@@ -7,6 +7,7 @@ import {
   BRAIN_MANIFEST,
   NOMINATION_FILE,
   SITE_MANIFEST,
+  preflightAlphas,
   siteLaneScope,
   verifyStableCandidate,
   type Nomination,
@@ -159,6 +160,41 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await rm(repo, { recursive: true, force: true });
+});
+
+describe("preflightAlphas", () => {
+  const check = (registryGitHead = registry()): Promise<string> =>
+    preflightAlphas({ git: gitIn(repo, env), registryGitHead, siteScope });
+
+  test("compares committed alphas without writing an exit or a nomination", async () => {
+    const head = await git("rev-parse", "HEAD");
+    expect(await check()).toBe(head);
+    expect(await git("status", "--porcelain")).toBe("");
+    expect(await verify(head)).toContain("not a prerelease exit");
+  });
+
+  test("requires new Site evidence when its build inputs changed before the Brain alpha", async () => {
+    await write("bun.lock", "updated\n");
+    brainCommit = await commit("chore(release): version packages");
+    await expect(check()).rejects.toThrow(
+      `differs from the published @rizom/site@${siteAlpha}`,
+    );
+    await expect(check()).rejects.toThrow("- A bun.lock");
+  });
+
+  test("rejects an unpublished alpha and source changes after a published alpha", async () => {
+    await expect(check(registry({}))).rejects.toThrow(
+      `no source commit for @rizom/brain@${brainAlpha}`,
+    );
+    await write("packages/core-only/src.ts", "changed\n");
+    await commit("fix: not published yet");
+    await expect(check()).rejects.toThrow("- M packages/core-only/src.ts");
+  });
+
+  test("cannot replace the exit check, even when the nomination is missing", async () => {
+    await exitState(null);
+    await expect(check()).rejects.toThrow("requires prerelease mode");
+  });
 });
 
 describe("verifyStableCandidate", () => {

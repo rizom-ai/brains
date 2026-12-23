@@ -144,6 +144,27 @@ export async function readNomination(
   return parsed.data;
 }
 
+interface SourceChecks {
+  git: Git;
+  registryGitHead: RegistryGitHead;
+  siteScope: PathScope;
+}
+
+/** Read-only check of committed HEAD before spending time certifying an alpha. */
+export async function preflightAlphas(options: SourceChecks): Promise<string> {
+  const head = await succeed(options.git, [
+    "rev-parse",
+    "--verify",
+    "HEAD^{commit}",
+  ]);
+  if ((await preMode(options.git, head)) !== "pre")
+    throw new Error(
+      "Alpha preflight requires prerelease mode, not an exit or stable commit.",
+    );
+  await compareSources(options, head, { kind: "preflight" });
+  return head;
+}
+
 /**
  * Proves the commit about to be published as stable is the nominated alphas'
  * source plus only what the prerelease exit itself writes.
@@ -164,13 +185,10 @@ export async function readNomination(
  *
  * Anything else fails closed, every unexpected path listed.
  */
-export async function verifyStableCandidate(options: {
-  git: Git;
-  release: string;
-  registryGitHead: RegistryGitHead;
-  siteScope: PathScope;
-}): Promise<{ release: string; exitState: string; nomination: Nomination }> {
-  const { git, registryGitHead } = options;
+export async function verifyStableCandidate(
+  options: SourceChecks & { release: string },
+): Promise<{ release: string; exitState: string; nomination: Nomination }> {
+  const { git } = options;
   const release = await succeed(git, [
     "rev-parse",
     "--verify",
@@ -178,7 +196,23 @@ export async function verifyStableCandidate(options: {
   ]);
   const exitState = await exitStateCommit(git, release);
   const nomination = await readNomination(git, exitState);
+  await compareSources(options, release, {
+    kind: "exit",
+    exitState,
+    nomination,
+  });
+  return { release, exitState, nomination };
+}
 
+async function compareSources(
+  options: SourceChecks,
+  release: string,
+  check:
+    | { kind: "preflight" }
+    | { kind: "exit"; exitState: string; nomination: Nomination },
+): Promise<void> {
+  const { git, registryGitHead } = options;
+  const exitState = check.kind === "exit" ? check.exitState : release;
   const lanes = [
     {
       name: "@rizom/brain",
@@ -193,11 +227,19 @@ export async function verifyStableCandidate(options: {
   ] as const;
   await lanes.reduce<Promise<void>>(async (previous, lane) => {
     await previous;
-    const nominee = nomination[lane.name];
-    const label = `${lane.name}@${nominee.version}`;
-    const gitHead = await registryGitHead(lane.name, nominee.version);
+    const current = (await manifestAt(git, exitState, lane.manifest))?.version;
+    const version =
+      check.kind === "exit"
+        ? check.nomination[lane.name].version
+        : nomineeSchema.shape.version.parse(current);
+    const label = `${lane.name}@${version}`;
+    const gitHead = await registryGitHead(lane.name, version);
     if (gitHead === undefined)
       throw new Error(`npm records no source commit for ${label}.`);
+    const nominee =
+      check.kind === "exit"
+        ? check.nomination[lane.name]
+        : { version, commit: commitSchema.parse(gitHead) };
     if (gitHead !== nominee.commit)
       throw new Error(
         `npm records ${label} as published from ${gitHead}, not the nominated ${nominee.commit}.`,
@@ -213,12 +255,12 @@ export async function verifyStableCandidate(options: {
       throw new Error(
         `${label} names ${nominee.commit} as its source, but that commit declares ${declared ?? "no"} version.`,
       );
-    const current = (await manifestAt(git, exitState, lane.manifest))?.version;
     if (current !== nominee.version)
       throw new Error(
         `The exit state ${exitState} declares ${lane.name}@${current ?? "no version"}, not the nominated ${nominee.version}. Nominate the alpha it declares.`,
       );
 
+    const source = check.kind === "exit" ? "nominated" : "published";
     const descends = await git([
       "merge-base",
       "--is-ancestor",
@@ -227,7 +269,7 @@ export async function verifyStableCandidate(options: {
     ]);
     if (descends.exitCode === 1)
       throw new Error(
-        `${release} does not descend from the nominated ${label} (${nominee.commit}).`,
+        `${release} does not descend from the ${source} ${label} (${nominee.commit}).`,
       );
     if (descends.exitCode !== 0) throw failure("git merge-base", descends);
 
@@ -236,13 +278,11 @@ export async function verifyStableCandidate(options: {
     ).filter(({ path }) => lane.scope(path));
     if (unexpected.length > 0)
       throw new Error(
-        `${release} differs from the nominated ${label} (${nominee.commit}) beyond what the prerelease exit writes:\n${unexpected
+        `${release} differs from the ${source} ${label} (${nominee.commit}) beyond what the prerelease exit writes:\n${unexpected
           .map(({ status, path }) => `- ${status} ${path}`)
           .join("\n")}`,
       );
   }, Promise.resolve());
-
-  return { release, exitState, nomination };
 }
 
 async function preMode(git: Git, commit: string): Promise<string | undefined> {
