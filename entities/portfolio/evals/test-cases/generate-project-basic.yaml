@@ -7,7 +7,7 @@ tags:
   - generation
   - core
 plugin: portfolio
-handler: generateProject
+handler: generateCaseStudy
 
 input:
   prompt: "Build an API gateway for a microservices architecture that handles authentication, rate limiting, and request routing"

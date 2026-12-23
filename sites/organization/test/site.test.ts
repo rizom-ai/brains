@@ -53,7 +53,11 @@ describe("organization site", () => {
   it("keeps the publishing archives out of the main navigation", () => {
     expect(site.entityDisplay).toMatchObject({
       series: { label: "Series", navigation: { slot: "secondary" } },
-      project: { label: "Project", navigation: { slot: "secondary" } },
+      "case-study": {
+        label: "Case Study",
+        pluralName: "case-studies",
+        navigation: { slot: "secondary" },
+      },
       "social-post": {
         label: "Social Post",
         pluralName: "social-posts",

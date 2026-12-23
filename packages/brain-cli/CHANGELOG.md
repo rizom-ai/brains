@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1170
+
+### Patch Changes
+
+- [#1852](https://github.com/rizom-ai/brains/pull/1852) [`3563d87`](https://github.com/rizom-ai/brains/commit/3563d8791f8b2abbe23203cbbf1171eed6fff785) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Matrix rooms the brain no longer posts a message for each tool it uses; people see it typing, and then its answer.
+
 ## 0.2.0-alpha.1169
 
 ### Patch Changes

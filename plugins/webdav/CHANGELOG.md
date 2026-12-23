@@ -1,5 +1,17 @@
 # @brains/webdav
 
+## 0.2.0-alpha.1170
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1170
+  - @brains/contracts@0.2.0-alpha.1170
+  - @brains/document@0.2.0-alpha.1170
+  - @brains/entity-placement@0.2.0-alpha.1170
+  - @brains/image@0.2.0-alpha.1170
+  - @brains/utils@0.2.0-alpha.1170
+
 ## 0.2.0-alpha.1169
 
 ### Patch Changes

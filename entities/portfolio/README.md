@@ -1,6 +1,6 @@
 # @brains/portfolio
 
-Portfolio showcase for projects and case studies.
+Portfolio case studies (`case-study`), independent of work project groupings. Sites choose the public label and path. The public AT Protocol collection remains `ai.rizom.brain.project`; it contains portfolio records only.
 
 ## Features
 
@@ -19,12 +19,12 @@ import portfolioPackage from "@brains/portfolio";
 
 ## Tools
 
-None of its own. Projects are written from text with `system_create` and generated from a prompt with `system_generate`; a prompt that names the year the project began queues `project:generation`.
+None of its own. Projects are written from text with `system_create` and generated from a prompt with `system_generate`; a prompt that names the year the project began queues `case-study:generation`.
 
 ## Templates
 
-- `portfolio:project-list` - Grid of portfolio projects
-- `portfolio:project-detail` - Individual project page
+- `portfolio:case-study-list` - Grid of portfolio projects
+- `portfolio:case-study-detail` - Individual project page
 
 ## Schema
 

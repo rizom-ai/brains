@@ -9,18 +9,18 @@ import type {
   EntityDefinition,
   EntityOf,
 } from "@brains/sdk/entities";
-import type { projectMetadataSchema } from "./schemas/project";
+import type { caseStudyMetadataSchema } from "./schemas/case-study";
 
-type ProjectRecord = EntityOf<
-  EntityDefinition<"project", typeof projectMetadataSchema>
+type CaseStudyRecord = EntityOf<
+  EntityDefinition<"case-study", typeof caseStudyMetadataSchema>
 >;
 
 /** A project as its ai.rizom.brain.project record: its fields and its body. */
-export async function buildProjectAtprotoRecord({
+export async function buildCaseStudyAtprotoRecord({
   entity,
   config,
   pageUrl,
-}: EntityAtprotoRecordInput<ProjectRecord>): Promise<AtprotoBrainProjectRecord> {
+}: EntityAtprotoRecordInput<CaseStudyRecord>): Promise<AtprotoBrainProjectRecord> {
   const { metadata } = entity;
   return {
     $type: "ai.rizom.brain.project",
@@ -37,8 +37,8 @@ export async function buildProjectAtprotoRecord({
 }
 
 /** Project records go out unvalidated, under the canonical project lexicon. */
-export const projectAtproto: EntityAtprotoProjection<ProjectRecord> = {
+export const caseStudyAtproto: EntityAtprotoProjection<CaseStudyRecord> = {
   lexicon: canonicalAtprotoLexicons["ai.rizom.brain.project"],
   validate: false,
-  buildRecord: buildProjectAtprotoRecord,
+  buildRecord: buildCaseStudyAtprotoRecord,
 };

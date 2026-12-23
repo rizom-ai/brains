@@ -33,7 +33,7 @@ const atlas: HomepageAtlasData = {
     },
     {
       id: "lefthoek",
-      entityType: "project",
+      entityType: "case-study",
       content: "",
       metadata: { slug: "lefthoek" },
       title: "Lefthoek",
@@ -47,7 +47,7 @@ const atlas: HomepageAtlasData = {
     },
     {
       id: "offcourse",
-      entityType: "project",
+      entityType: "case-study",
       content: "",
       metadata: { slug: "offcourse" },
       title: "Offcourse",
@@ -513,7 +513,7 @@ describe("atlas styles for the conversation", () => {
       /\[data-ask-source\^="deck:"\] \.brain-box-source-mark \{[^}]*rotate: 45deg/,
     );
     expect(homepageAtlasStyles).toMatch(
-      /\[data-ask-source\^="project:"\] \.brain-box-source-mark \{[^}]*border-radius: 1\.5px/,
+      /\[data-ask-source\^="case-study:"\] \.brain-box-source-mark \{[^}]*border-radius: 1\.5px/,
     );
     expect(homepageAtlasStyles).toMatch(
       /\[data-atlas-type\]::after \{[^}]*content: attr\(data-atlas-type\)/,
@@ -609,7 +609,7 @@ describe("atlas with guest chat", () => {
 
   it("keys every mark as the answer's sources are keyed", () => {
     expect(html()).toContain('data-atlas-key="post:hiding"');
-    expect(html()).toContain('data-atlas-key="project:lefthoek"');
+    expect(html()).toContain('data-atlas-key="case-study:lefthoek"');
   });
 
   it("stays a static page with no chat when guest chat is off", () => {

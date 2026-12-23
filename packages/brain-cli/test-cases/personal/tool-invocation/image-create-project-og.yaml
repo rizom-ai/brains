@@ -21,7 +21,7 @@ successCriteria:
       shouldBeCalled: true
       argsContain:
         operation.kind: "attachment"
-        operation.source.entityType: "project"
+        operation.source.entityType: "case-study"
         operation.source.entityId: "city-pulse"
         operation.attachmentType: "og-image"
   responseNotContains:

@@ -40,11 +40,11 @@ describe("the portfolio's registered surface", () => {
     expect(capabilities.instructions).toBeUndefined();
     expect(capabilities.projectionRules).toBeUndefined();
     const registry = harness.getEntityRegistry();
-    expect(registry.getEntityTypeConfig("project")).toMatchObject({
+    expect(registry.getEntityTypeConfig("case-study")).toMatchObject({
       projectionSourceRole: "secondary",
     });
-    const adapter = registry.getAdapter("project");
-    expect(adapter.purpose).toBe("A portfolio project or case study.");
+    const adapter = registry.getAdapter("case-study");
+    expect(adapter.purpose).toBe("A portfolio case study.");
     expect(adapter.supportsCoverImage).toBe(true);
     expect(adapter.buildStub).toBeDefined();
     // The vault's scaffold for a new project: its four sections.
@@ -61,12 +61,12 @@ describe("the portfolio's registered surface", () => {
         .map(([name, template]) => [name, template.dataSourceId ?? null])
         .sort(),
     ).toEqual([
+      ["portfolio:case-study-detail", "portfolio:entities"],
+      ["portfolio:case-study-list", "portfolio:entities"],
+      ["portfolio:case-study-printable", null],
       ["portfolio:from-text", "shell:ai-content"],
       ["portfolio:generation", "shell:ai-content"],
       ["portfolio:og-image", null],
-      ["portfolio:project-detail", "portfolio:entities"],
-      ["portfolio:project-list", "portfolio:entities"],
-      ["portfolio:project-printable", null],
     ]);
   });
 
@@ -79,8 +79,8 @@ describe("the portfolio's registered surface", () => {
     ).toEqual(["portfolio:entities"]);
     expect(
       harness.getMockShell().getJobQueueService().getRegisteredTypes(),
-    ).toEqual(["project:generation"]);
-    expect(evals).toEqual(["portfolio:generateProject"]);
+    ).toEqual(["case-study:generation"]);
+    expect(evals).toEqual(["portfolio:generateCaseStudy"]);
   });
 
   it("registers its attachments and its AT Protocol projection", async () => {
@@ -88,10 +88,12 @@ describe("the portfolio's registered surface", () => {
     const shell = harness.getMockShell();
     for (const attachmentType of ["printable", "og-image"]) {
       expect(
-        shell.getAttachmentRegistry().hasProvider("project", attachmentType),
+        shell.getAttachmentRegistry().hasProvider("case-study", attachmentType),
       ).toBe(true);
     }
-    expect(shell.getAtprotoProjectionRegistry().get("project")).toMatchObject({
+    expect(
+      shell.getAtprotoProjectionRegistry().get("case-study"),
+    ).toMatchObject({
       collection: "ai.rizom.brain.project",
       validate: false,
     });
@@ -112,7 +114,7 @@ describe("the portfolio's registered surface", () => {
     );
     expect(registered).toEqual([
       {
-        entityType: "project",
+        entityType: "case-study",
         provider: expect.objectContaining({ name: "internal" }),
         config: { executionMode: "provider" },
       },

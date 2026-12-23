@@ -5,7 +5,7 @@ import {
   type EntityViewFields,
 } from "@brains/sdk/internal/presentation";
 import { z } from "@brains/utils/zod";
-import { projectStatusSchema } from "../schemas/project";
+import { caseStudyStatusSchema } from "../schemas/case-study";
 
 const nullableString: z.ZodDefault<z.ZodNullable<z.ZodString>> = z
   .string()
@@ -18,7 +18,7 @@ const nullableNumber: z.ZodDefault<z.ZodNullable<z.ZodNumber>> = z
 const frontmatterSchema: z.ZodObject<{
   title: z.ZodString;
   slug: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-  status: typeof projectStatusSchema;
+  status: typeof caseStudyStatusSchema;
   publishedAt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
   description: z.ZodString;
   year: z.ZodNumber;
@@ -28,7 +28,7 @@ const frontmatterSchema: z.ZodObject<{
 }> = z.object({
   title: z.string(),
   slug: nullableString,
-  status: projectStatusSchema,
+  status: caseStudyStatusSchema,
   publishedAt: nullableString,
   description: z.string(),
   year: z.number(),
@@ -38,14 +38,14 @@ const frontmatterSchema: z.ZodObject<{
 });
 const metadataSchema: z.ZodObject<{
   title: z.ZodString;
-  status: typeof projectStatusSchema;
+  status: typeof caseStudyStatusSchema;
   publishedAt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
   year: z.ZodNumber;
   slug: z.ZodString;
   error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
 }> = z.object({
   title: z.string(),
-  status: projectStatusSchema,
+  status: caseStudyStatusSchema,
   publishedAt: nullableString,
   year: z.number(),
   slug: z.string(),
@@ -63,9 +63,9 @@ const contentSchema: z.ZodObject<{
   outcome: z.string(),
 });
 
-export const projectViewSchema: z.ZodObject<
+export const caseStudyViewSchema: z.ZodObject<
   EntityViewFields<
-    "project",
+    "case-study",
     typeof metadataSchema,
     typeof frontmatterSchema
   > & {
@@ -80,7 +80,7 @@ export const projectViewSchema: z.ZodObject<
     coverImageHeight: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
   }
 > = z.object({
-  ...entityViewFields("project", metadataSchema, frontmatterSchema),
+  ...entityViewFields("case-study", metadataSchema, frontmatterSchema),
   body: z.string(),
   structuredContent: contentSchema.nullable().default(null),
   url: viewLinkFields.url,
@@ -93,17 +93,17 @@ export const projectViewSchema: z.ZodObject<
   coverImageHeight: nullableNumber,
 });
 
-export type ProjectSchemaData = z.output<typeof projectViewSchema>;
+export type CaseStudySchemaData = z.output<typeof caseStudyViewSchema>;
 
 /** A project once site-builder has filled the link fields it renders. */
-export const projectRenderSchema: ReturnType<
-  typeof projectViewSchema.extend<{
+export const caseStudyRenderSchema: ReturnType<
+  typeof caseStudyViewSchema.extend<{
     url: typeof renderedLinkFields.url;
     typeLabel: typeof renderedLinkFields.typeLabel;
   }>
-> = projectViewSchema.extend({
+> = caseStudyViewSchema.extend({
   url: renderedLinkFields.url,
   typeLabel: renderedLinkFields.typeLabel,
 });
 
-export type ProjectView = z.output<typeof projectRenderSchema>;
+export type CaseStudyView = z.output<typeof caseStudyRenderSchema>;

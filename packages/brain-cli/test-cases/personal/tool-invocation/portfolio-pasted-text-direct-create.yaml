@@ -27,7 +27,7 @@ successCriteria:
     - toolName: system_create
       shouldBeCalled: true
       argsContain:
-        entityType: project
+        entityType: case-study
         source.kind: user-message
       argsAbsent:
         - prompt

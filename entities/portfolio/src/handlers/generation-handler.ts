@@ -5,13 +5,13 @@ import type {
 } from "@brains/sdk/entities";
 import { slugify } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
-import { projectBody } from "../lib/project-markdown";
-import type { projectMetadataSchema } from "../schemas/project";
+import { caseStudyBody } from "../lib/case-study-markdown";
+import type { caseStudyMetadataSchema } from "../schemas/case-study";
 
 /**
  * Input schema for project generation job
  */
-export const projectGenerationJobSchema: z.ZodObject<{
+export const caseStudyGenerationJobSchema: z.ZodObject<{
   prompt: z.ZodString;
   year: z.ZodNumber;
   title: z.ZodOptional<z.ZodString>;
@@ -21,11 +21,11 @@ export const projectGenerationJobSchema: z.ZodObject<{
   title: z.string().optional(),
 });
 
-export type ProjectGenerationJobData = z.output<
-  typeof projectGenerationJobSchema
+export type CaseStudyGenerationJobData = z.output<
+  typeof caseStudyGenerationJobSchema
 >;
 
-export const projectGenerationResultSchema: ReturnType<
+export const caseStudyGenerationResultSchema: ReturnType<
   typeof generationResultSchema.extend<{
     title: z.ZodOptional<z.ZodString>;
   }>
@@ -33,12 +33,12 @@ export const projectGenerationResultSchema: ReturnType<
   title: z.string().optional(),
 });
 
-export type ProjectGenerationResult = z.output<
-  typeof projectGenerationResultSchema
+export type CaseStudyGenerationResult = z.output<
+  typeof caseStudyGenerationResultSchema
 >;
 
-export function buildProjectGenerationPrompt(
-  data: ProjectGenerationJobData,
+export function buildCaseStudyGenerationPrompt(
+  data: CaseStudyGenerationJobData,
 ): string {
   return `Project request (authoritative):
 ${data.prompt}
@@ -51,7 +51,7 @@ Use the project request as the primary source of truth. If retrieved knowledge c
 /**
  * AI generation output schema
  */
-export const generatedProjectContentSchema: z.ZodObject<{
+export const generatedCaseStudyContentSchema: z.ZodObject<{
   title: z.ZodString;
   description: z.ZodString;
   context: z.ZodString;
@@ -68,43 +68,43 @@ export const generatedProjectContentSchema: z.ZodObject<{
 });
 
 /**
- * The project's `project:generation`: a case study written from a request
+ * The project's `case-study:generation`: a case study written from a request
  * and the year it began, as the anchor and in the brain's voice, saved as
  * a draft under its title's slug.
  */
-export const projectGeneration: EntityGenerationDeclaration<
-  typeof projectGenerationJobSchema,
-  typeof projectMetadataSchema
+export const caseStudyGeneration: EntityGenerationDeclaration<
+  typeof caseStudyGenerationJobSchema,
+  typeof caseStudyMetadataSchema
 > = {
-  input: projectGenerationJobSchema,
+  input: caseStudyGenerationJobSchema,
   generate: async ({
     input,
     ai,
     progress,
-  }): Promise<EntityGenerationResult<typeof projectMetadataSchema>> => {
+  }): Promise<EntityGenerationResult<typeof caseStudyMetadataSchema>> => {
     await progress.report({
       progress: 10,
-      message: "Generating project content with AI",
+      message: "Generating case study content with AI",
     });
     const generated = await ai.generate(
       {
         template: "generation",
-        prompt: buildProjectGenerationPrompt(input),
+        prompt: buildCaseStudyGenerationPrompt(input),
         representedIdentity: "anchor",
         voice: true,
       },
-      generatedProjectContentSchema,
+      generatedCaseStudyContentSchema,
     );
     const title = input.title ?? generated.title;
     const slug = slugify(title);
     await progress.report({
       progress: 50,
-      message: `Generated project: "${title}"`,
+      message: `Generated case study: "${title}"`,
     });
     return {
       success: true,
       id: slug,
-      body: projectBody({
+      body: caseStudyBody({
         context: generated.context,
         problem: generated.problem,
         solution: generated.solution,

@@ -375,6 +375,17 @@ describe("entityTypeLabels", () => {
     });
   });
 
+  it("distinguishes case studies from work projects even on sites that call them Projects", () => {
+    expect(entityTypeLabels("case-study", { label: "Project" })).toEqual({
+      label: "Case study",
+      pluralLabel: "Case studies",
+    });
+    expect(entityTypeLabels("project")).toEqual({
+      label: "Project",
+      pluralLabel: "Projects",
+    });
+  });
+
   it("does not pluralize mass nouns, invariant words or acronyms wrongly", () => {
     expect(entityTypeLabels("ask-content")).toEqual({
       label: "Ask content",

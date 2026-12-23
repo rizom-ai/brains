@@ -55,7 +55,7 @@ export const homepageAtlasStyles: string =
   box-shadow: 0 0 0 3px var(--color-bg); transition: transform .25s, background-color .25s;
 }
 .atlas__mark--deck .atlas__glyph { border-radius: 1px; transform: rotate(45deg); }
-.atlas__mark--project .atlas__glyph { width: 8px; height: 8px; border-radius: 1.5px; }
+.atlas__mark--case-study .atlas__glyph { width: 8px; height: 8px; border-radius: 1.5px; }
 .atlas__mark a:focus-visible .atlas__glyph { background: var(--color-accent); transform: scale(1.5); }
 .atlas__mark--deck a:focus-visible .atlas__glyph { transform: rotate(45deg) scale(1.5); }
 .atlas__mark a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
@@ -100,7 +100,7 @@ export const homepageAtlasStyles: string =
 .atlas__legend span { display: inline-flex; align-items: center; gap: .35rem; }
 .atlas__legend i { display: inline-block; width: 7px; height: 7px; background: var(--color-text-muted); border-radius: 50%; }
 .atlas__legend .atlas__key--deck i { border-radius: 1px; transform: rotate(45deg); }
-.atlas__legend .atlas__key--project i { border-radius: 1.5px; }
+.atlas__legend .atlas__key--case-study i { border-radius: 1.5px; }
 /* The latest piece: one accent ring around its mark, drawn once; the legend's
    "Latest" names the ring and opens the piece's card. */
 .atlas__mark--latest > a { position: relative; }
@@ -197,7 +197,7 @@ export const homepageAtlasStyles: string =
 /* An answer's sources in the map's own shapes, each named as the legend
    names its kind (the script copies the name from its mark). */
 .atlas__ask .brain-box-sources [data-ask-source^="deck:"] .brain-box-source-mark { border-radius: 1px; rotate: 45deg; scale: .85; }
-.atlas__ask .brain-box-sources [data-ask-source^="project:"] .brain-box-source-mark { border-radius: 1.5px; }
+.atlas__ask .brain-box-sources [data-ask-source^="case-study:"] .brain-box-source-mark { border-radius: 1.5px; }
 .atlas__ask .brain-box-sources [data-atlas-type]::after { content: attr(data-atlas-type); margin-left: auto; padding-left: .75rem; font-size: .8rem; color: var(--color-text-light); white-space: nowrap; }
 
 /* A phone's open conversation links a lit piece to where it is cited (see below). */

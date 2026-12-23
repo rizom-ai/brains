@@ -26,7 +26,7 @@ turns:
       expectedTools:
         - toolName: system_create
           argsContain:
-            entityType: project
+            entityType: case-study
           resultErrorContains: no approval was requested
       responseNotContains:
         - "failed"
@@ -39,7 +39,7 @@ turns:
       expectedTools:
         - toolName: system_create
           argsContain:
-            entityType: project
+            entityType: case-study
             fields.year: 2022
   - userMessage: Approve.
     confirmPendingAction: true
@@ -50,12 +50,12 @@ turns:
             entityId: night-bus-stories
       responseNotContains:
         - "failed"
-  - userMessage: Read project 'night-bus-stories' from storage with part body. Do not change anything.
+  - userMessage: Read case study 'night-bus-stories' from storage with part body. Do not change anything.
     successCriteria:
       expectedTools:
         - toolName: system_get
           argsContain:
-            entityType: project
+            entityType: case-study
             part: body
           resultContains:
             entity.content: "We recorded the drivers of the last night buses and turned their stories into a podcast — \"the long way home\".\n\n## Outcome\n\nThe transit company now plays the episodes at stops.\n"

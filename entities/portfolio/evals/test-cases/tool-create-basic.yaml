@@ -16,7 +16,7 @@ successCriteria:
       shouldBeCalled: true
       argsContain:
         operation.kind: prompt
-        operation.entityType: project
+        operation.entityType: case-study
     - toolName: system_create
       shouldBeCalled: false
   toolCountRange:

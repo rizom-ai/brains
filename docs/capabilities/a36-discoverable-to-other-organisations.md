@@ -11,5 +11,5 @@ bundles: [federation]
 docs: [docs/atproto-lexicons, docs/agent-discovery]
 maturity: Pilot
 note: the brain can publish itself; finding other brains is still a manual list
-checkedAt: 0.2.0-alpha.930
+checkedAt: 0.2.0-alpha.1169 # The public portfolio record collection remains ai.rizom.brain.project.
 ---

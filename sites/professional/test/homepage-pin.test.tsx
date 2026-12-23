@@ -57,7 +57,7 @@ const atlas: HomepageAtlasData = {
     },
     {
       id: "lefthoek",
-      entityType: "project",
+      entityType: "case-study",
       content: "",
       metadata: { slug: "lefthoek" },
       title: "Lefthoek",
@@ -71,7 +71,7 @@ const atlas: HomepageAtlasData = {
     },
     {
       id: "offcourse",
-      entityType: "project",
+      entityType: "case-study",
       content: "",
       metadata: { slug: "offcourse" },
       title: "Offcourse",

@@ -51,14 +51,14 @@ describe("the kinds of entity a reference can point to", () => {
     });
   });
 
-  it("points to a project", async () => {
+  it("points to a case study at its published project URL", async () => {
     const repo = publishing("ai.rizom.brain.project", "commons", {
       title: "The commons",
       description: "A shared library.",
       body: "CASE STUDY",
       year: 2026,
       canonicalUrl: "https://author.example/projects/commons",
-      sourceEntityType: "project",
+      sourceEntityType: "case-study",
       sourceEntityId: "commons",
       createdAt: "2026-02-01T00:00:00.000Z",
     });
@@ -69,7 +69,7 @@ describe("the kinds of entity a reference can point to", () => {
       title: "The commons",
       summary: "A shared library.",
       publishedAt: "2026-02-01T00:00:00.000Z",
-      address: "@author.example/project/commons",
+      address: "@author.example/case-study/commons",
     });
   });
 

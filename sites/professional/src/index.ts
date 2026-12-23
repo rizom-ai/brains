@@ -39,7 +39,11 @@ const site: SitePackage = withSiteRuntime(
     entityDisplay: {
       post: { label: "Post", citable: true },
       deck: { label: "Deck", citable: true },
-      project: { label: "Project", citable: true },
+      "case-study": {
+        label: "Case Study",
+        pluralName: "case-studies",
+        citable: true,
+      },
       series: {
         label: "Series",
         navigation: { slot: "secondary" },
