@@ -23,6 +23,7 @@ import {
   canAccessBrowserConversation,
   contextHandoffOf,
   ownsConversation,
+  recentChatMessages,
   sharingOf,
   withoutHeldMessages,
   type WebChatConversation,
@@ -304,17 +305,18 @@ export async function handleBranchSessionRequest(
   );
   if (!body.success)
     return new Response("Invalid branch request", { status: 400 });
-  const stored = await deps.conversations.getMessages(source.id, {
-    limit: 100,
-  });
   const isOwner = ownsConversation(source, access);
-  const history = isOwner ? stored : withoutHeldMessages(stored);
+  const history = await recentChatMessages(
+    deps.conversations,
+    source.id,
+    isOwner,
+  );
   const index = history.findIndex(
     (message) => message.id === body.data.messageId,
   );
   if (index < 0) return new Response("Message not found", { status: 404 });
   const messages = history.slice(0, index + 1);
-  const held = heldMessageIds(stored);
+  const held = heldMessageIds(history);
   if (
     access.permissionLevel !== "admin" &&
     messages.some((message) =>
