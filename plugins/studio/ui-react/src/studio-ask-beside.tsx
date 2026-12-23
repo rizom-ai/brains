@@ -1,0 +1,337 @@
+/** @jsxImportSource react */
+import { ROOM_NAME_MAX_LENGTH, type Room } from "@brains/contracts";
+import { Button } from "@brains/app-ui-react";
+import * as stylex from "@stylexjs/stylex";
+import { useQuery } from "@tanstack/react-query";
+import { useState, type ReactElement, type ReactNode } from "react";
+import { PeoplePicker } from "./people-picker";
+import type { RoomNote } from "./room-note";
+import { othersIn, whoReads } from "./room-words";
+import { StudioAskPanel, type StudioAskPanelProps } from "./studio-ask-panel";
+import { askStyles as s } from "./studio-ask-panel.styles";
+import { useStudioApi } from "./studio-api-context";
+import { RoomTalk } from "./studio-room";
+
+type View =
+  { kind: "own" } | { kind: "people" } | { kind: "room"; roomId: string };
+
+const ROOMS_REFRESH_MS = 15_000;
+
+/**
+ * The conversations about an open entry, beside it: the person's own with the
+ * brain, and those with others, which are rooms that Chat shows too.
+ */
+export function StudioAskBeside(
+  props: Omit<StudioAskPanelProps, "hidden" | "action" | "tabs"> & {
+    /** The room to begin in, when a link from it led here. */
+    roomId?: string | undefined;
+    onOpenInChat: (roomId: string) => void;
+    /** Opens a new note with this in it; absent for who cannot make one. */
+    onMakeNote?: ((note: RoomNote) => void) | undefined;
+  },
+): ReactElement {
+  const { roomId, onOpenInChat, onMakeNote, ...panel } = props;
+  const { entityType, entityId, typeLabel } = panel;
+  const api = useStudioApi();
+  const roomsQuery = useQuery({
+    queryKey: ["studio", "rooms"],
+    queryFn: () => api.listRooms(),
+    refetchInterval: ROOMS_REFRESH_MS,
+  });
+  const [view, setView] = useState<View>(
+    roomId ? { kind: "room", roomId } : { kind: "own" },
+  );
+  // Opening it begins a conversation, so not before it is looked at.
+  const [hasOwn, setHasOwn] = useState(!roomId);
+  const show = (next: View): void => {
+    if (next.kind === "own") setHasOwn(true);
+    setView(next);
+  };
+  const rooms = (roomsQuery.data?.rooms ?? []).filter(
+    ({ about, access }) =>
+      access === "ready" &&
+      about?.entityType === entityType &&
+      about.entityId === entityId,
+  );
+  const room =
+    view.kind === "room" && rooms.find(({ id }) => id === view.roomId);
+  const isOwn = view.kind === "own";
+  const close = (): void => {
+    panel.onClose();
+    // What had the focus goes with the panel.
+    [...document.querySelectorAll<HTMLElement>("[data-studio-ask-toggle]")]
+      .find((toggle) => toggle.offsetParent !== null)
+      ?.focus();
+  };
+  const tabs = rooms.length > 0 && (
+    <div
+      {...stylex.props(s.tabs)}
+      role="group"
+      aria-label={`Conversations about this ${typeLabel}`}
+    >
+      <Tab isHere={isOwn} onShow={() => show({ kind: "own" })}>
+        Only you
+      </Tab>
+      {rooms.map((one) => (
+        <Tab
+          key={one.id}
+          isHere={room !== false && room?.id === one.id}
+          unread={one.unread}
+          onShow={() => show({ kind: "room", roomId: one.id })}
+        >
+          {othersIn(one)}
+        </Tab>
+      ))}
+    </div>
+  );
+  const canBringIn = (roomsQuery.data?.people.length ?? 0) > 0;
+  return (
+    <>
+      {hasOwn && (
+        <StudioAskPanel
+          {...panel}
+          hidden={!isOwn}
+          tabs={tabs}
+          action={
+            canBringIn && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                xstyle={s.action}
+                onClick={() => show({ kind: "people" })}
+              >
+                Bring in people
+              </Button>
+            )
+          }
+        />
+      )}
+      {view.kind === "people" && (
+        <BringIn
+          {...panel}
+          onOpened={async (id) => {
+            // Listed first, or there is nothing to show.
+            await roomsQuery.refetch();
+            show({ kind: "room", roomId: id });
+          }}
+          onBack={() => show({ kind: "own" })}
+        />
+      )}
+      {view.kind === "room" && (
+        <aside {...stylex.props(s.panel)} aria-label="Talk about this entry">
+          <Head
+            title="Ask"
+            sub={room ? whoReads(room) : undefined}
+            closeLabel="Close Ask"
+            onClose={close}
+          >
+            {room && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                xstyle={s.action}
+                onClick={() => onOpenInChat(room.id)}
+              >
+                Open in Chat
+              </Button>
+            )}
+          </Head>
+          {tabs}
+          {room ? (
+            <RoomTalk
+              key={room.id}
+              room={room}
+              messageId={undefined}
+              hidden={false}
+              onMakeNote={onMakeNote}
+              onSeen={() => void roomsQuery.refetch()}
+              passage={panel.selection?.text}
+              onDropPassage={panel.onClearSelection}
+              note={<p {...stylex.props(s.sees)}>{seenBy(room)}</p>}
+            />
+          ) : (
+            <div {...stylex.props(s.begin)}>
+              <p role="status" {...stylex.props(s.notice)}>
+                {roomsQuery.isPending
+                  ? "Opening the conversation…"
+                  : roomsQuery.isError
+                    ? "The conversation cannot be reached. Trying again…"
+                    : "This conversation is not open to you."}
+              </p>
+              {!roomsQuery.isPending && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => show({ kind: "own" })}
+                >
+                  Ask the brain instead
+                </Button>
+              )}
+            </div>
+          )}
+        </aside>
+      )}
+    </>
+  );
+}
+
+function seenBy(room: Room): string {
+  const others = room.people.filter(({ is }) => !is).length;
+  if (others === 0) return "Nobody else is here now.";
+  return `${othersIn(room)} ${others === 1 ? "sees" : "see"} this too.`;
+}
+
+function Tab(props: {
+  isHere: boolean;
+  unread?: number | undefined;
+  onShow: () => void;
+  children: ReactNode;
+}): ReactElement {
+  const { isHere, unread = 0 } = props;
+  return (
+    <button
+      type="button"
+      {...stylex.props(s.tab, isHere && s.tabHere)}
+      aria-pressed={isHere}
+      onClick={props.onShow}
+    >
+      {props.children}
+      {!isHere && unread > 0 && ` · ${unread} new`}
+    </button>
+  );
+}
+
+function Head(props: {
+  title: string;
+  sub: string | undefined;
+  closeLabel: string;
+  onClose: () => void;
+  children?: ReactNode;
+}): ReactElement {
+  return (
+    <header {...stylex.props(s.head)}>
+      <h2 {...stylex.props(s.title)}>
+        {props.title}
+        {props.sub && <span {...stylex.props(s.sub)}>{props.sub}</span>}
+      </h2>
+      {props.children}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        xstyle={props.children ? s.closeBeside : s.close}
+        aria-label={props.closeLabel}
+        onClick={props.onClose}
+      >
+        ×
+      </Button>
+    </header>
+  );
+}
+
+/** Choose who to talk with, among those who can read the entry. */
+function BringIn(
+  props: Pick<
+    StudioAskPanelProps,
+    "entityType" | "entityId" | "title" | "typeLabel"
+  > & {
+    onOpened: (roomId: string) => Promise<void>;
+    onBack: () => void;
+  },
+): ReactElement {
+  const { entityType, entityId, typeLabel } = props;
+  const api = useStudioApi();
+  const about = { entityType, entityId };
+  const name = (props.title.trim() || typeLabel).slice(0, ROOM_NAME_MAX_LENGTH);
+  const readers = useQuery({
+    queryKey: ["studio", "room-readers", entityType, entityId],
+    queryFn: () => api.roomReaders(about),
+  });
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [state, setState] = useState<"idle" | "opening" | "failed">("idle");
+  const people = readers.data?.people;
+  const start = async (): Promise<void> => {
+    setState("opening");
+    try {
+      await props.onOpened(
+        await api.openRoom({
+          kind: "room",
+          name: name.trim(),
+          people: chosen,
+          brain: true,
+          about,
+        }),
+      );
+    } catch {
+      // The brain's log has the reason; here they can try it again.
+      setState("failed");
+    }
+  };
+  return (
+    <aside {...stylex.props(s.panel)} aria-label="Bring in people">
+      <Head
+        title="Bring in people"
+        sub={`To talk about ${name}`}
+        closeLabel="Back to Ask"
+        onClose={props.onBack}
+      />
+      <div {...stylex.props(s.begin)}>
+        {readers.isPending ? (
+          <p role="status" {...stylex.props(s.notice)}>
+            Looking up who can read this {typeLabel}…
+          </p>
+        ) : !people ? (
+          <p role="alert" {...stylex.props(s.notice)}>
+            Who can read this {typeLabel} is not known right now.{" "}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => void readers.refetch()}
+            >
+              Try again
+            </Button>
+          </p>
+        ) : people.length === 0 ? (
+          <p {...stylex.props(s.notice)}>
+            Nobody else on the team can read this {typeLabel}.
+          </p>
+        ) : (
+          <>
+            <span>Who should be in the conversation?</span>
+            <PeoplePicker
+              people={people}
+              chosen={chosen}
+              onChange={setChosen}
+            />
+            <p {...stylex.props(s.notice)}>
+              Only people who can read this {typeLabel} are listed. This starts
+              a new conversation, with the brain in it too
+              {readers.data?.brainReads === false &&
+                `, though it cannot read this ${typeLabel} there`}
+              . They do not see what you asked the brain before.
+            </p>
+          </>
+        )}
+        {state === "failed" && (
+          <p role="alert" {...stylex.props(s.notice)}>
+            This did not work. Try it again.
+          </p>
+        )}
+      </div>
+      <div {...stylex.props(s.beginFoot)}>
+        <Button
+          type="button"
+          variant="primary"
+          disabled={chosen.length === 0 || state === "opening"}
+          onClick={() => void start()}
+        >
+          {state === "opening" ? "Starting…" : "Start talking"}
+        </Button>
+      </div>
+    </aside>
+  );
+}

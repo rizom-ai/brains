@@ -1,3 +1,8 @@
+import {
+  ROOM_ENTRY_STATE,
+  roomEntrySchema,
+  type RoomEntry,
+} from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type { BotSession } from "./bot-session";
 
@@ -17,6 +22,8 @@ export interface AccountRoom {
   invitedBy?: string | undefined;
   /** What its people call it; a chat of two usually has no name. */
   name?: string | undefined;
+  /** The entry it was opened about. */
+  about?: RoomEntry | undefined;
   /** Everyone who is or was in it. */
   members: AccountRoomMember[];
   /** The newest event, which changes with anything in the room. */
@@ -72,6 +79,7 @@ export async function accountRooms(
             ["m.room.create", ""],
             ["m.room.name", ""],
             ["m.room.tombstone", ""],
+            [ROOM_ENTRY_STATE, ""],
             ["m.room.member", "*"],
           ],
         },
@@ -93,6 +101,7 @@ export async function accountRooms(
     const membership = own?.content["membership"];
     if (membership !== "join" && membership !== "invite") return [];
     const name = text(content("m.room.name")?.["name"]);
+    const about = roomEntrySchema.safeParse(content(ROOM_ENTRY_STATE)).data;
     const [newest] = room.timeline.slice(-1);
     return [
       {
@@ -100,6 +109,7 @@ export async function accountRooms(
         joined: membership === "join",
         ...(membership === "invite" && { invitedBy: own?.sender }),
         ...(name && { name }),
+        ...(about && { about }),
         members: state
           .filter(({ type }) => type === "m.room.member")
           .map((event) => ({

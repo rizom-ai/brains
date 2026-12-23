@@ -1,5 +1,6 @@
 import { z } from "@brains/utils/zod";
 import { defineBusContract, type BusContract } from "./bus-contract";
+import { studioEntryContextRequestSchema } from "./studio-entry-context";
 
 /**
  * Rooms where people talk, as Studio shows them. Whoever carries the rooms
@@ -38,12 +39,26 @@ export type RoomAccess = "ready" | "starting" | "left" | "keys-elsewhere";
  */
 export type RoomKind = "team" | "group" | "room" | "person" | "brain";
 
+/** The entry a room is about. */
+export interface RoomEntry {
+  entityType: string;
+  entityId: string;
+}
+export const roomEntrySchema: z.ZodType<RoomEntry, RoomEntry> = z.object({
+  entityType: studioEntryContextRequestSchema.shape.entityType,
+  entityId: studioEntryContextRequestSchema.shape.entityId,
+});
+/** What a room's own state says it is about, as a `RoomEntry`. */
+export const ROOM_ENTRY_STATE = "ai.rizom.entry";
+
 export interface Room {
   id: string;
   kind: RoomKind;
   /** For a chat with one person or the brain, their name. */
   name: string;
   access: RoomAccess;
+  /** The entry it is about, which not everyone here may still read. */
+  about?: RoomEntry | undefined;
   /** Everyone who can read it; without the brain where it is left out. */
   people: RoomPerson[];
   /** The newest thing said, where the brain can tell. */
@@ -106,6 +121,7 @@ export const roomSchema: z.ZodType<Room, Room> = z.object({
   kind: z.enum(["team", "group", "room", "person", "brain"]),
   name: z.string().min(1),
   access: z.enum(["ready", "starting", "left", "keys-elsewhere"]),
+  about: roomEntrySchema.optional(),
   people: z.array(roomPersonSchema),
   last: roomMessageSchema.optional(),
   unread: z.number().int().min(0).optional(),
@@ -261,6 +277,8 @@ export type RoomOpenInput =
       people: string[];
       /** Whether the brain is in it. */
       brain: boolean;
+      /** The entry it is about: only who can read that comes in. */
+      about?: RoomEntry | undefined;
     };
 export const roomOpenInputSchema: z.ZodType<RoomOpenInput, RoomOpenInput> =
   z.discriminatedUnion("kind", [
@@ -270,6 +288,7 @@ export const roomOpenInputSchema: z.ZodType<RoomOpenInput, RoomOpenInput> =
       name: z.string().trim().min(1).max(ROOM_NAME_MAX_LENGTH),
       people: personIds,
       brain: z.boolean(),
+      about: roomEntrySchema.optional(),
     }),
   ]);
 export interface RoomOpenRequest {
@@ -285,6 +304,31 @@ export const roomOpenContract: BusContract<
   channel: "rooms:open",
   request: z.object({ userId, open: roomOpenInputSchema }),
   response: z.object({ roomId: z.string().min(1) }),
+  delivery: "request",
+});
+
+export interface RoomReadersView {
+  /** The others on the team who can read the entry. */
+  people: RoomPerson[];
+  /** Whether the brain can read it where the team reads along. */
+  brainReads: boolean;
+}
+export interface RoomReadersRequest {
+  userId: string;
+  about: RoomEntry;
+}
+/** Who can be in a room about an entry the asker can read. */
+export const roomReadersContract: BusContract<
+  z.ZodType<RoomReadersRequest, RoomReadersRequest>,
+  z.ZodType<RoomReadersView, RoomReadersView>,
+  "request"
+> = defineBusContract({
+  channel: "rooms:readers",
+  request: z.object({ userId, about: roomEntrySchema }),
+  response: z.object({
+    people: z.array(roomPersonSchema),
+    brainReads: z.boolean(),
+  }),
   delivery: "request",
 });
 

@@ -26,6 +26,7 @@ import {
   roomFileSendContract,
   roomPageSchema,
   roomSendContract,
+  roomReadersContract,
   roomsListContract,
   roomWaitContract,
   roomOpenContract,
@@ -33,6 +34,8 @@ import {
   type RoomOpenInput,
   type RoomsView,
   type RoomPageView,
+  type RoomEntry,
+  type RoomReadersView,
   type RoomMissedInput,
   type RoomSeenInput,
   type RoomSendInput,
@@ -741,6 +744,17 @@ export class StudioApi {
   async listRooms(): Promise<RoomsView> {
     return roomsListContract.response.parse(
       await this.requestJson<unknown>(this.path("rooms")),
+    );
+  }
+
+  /** Who can be in a room about an entry. */
+  async roomReaders(about: RoomEntry): Promise<RoomReadersView> {
+    const query = new URLSearchParams({
+      type: about.entityType,
+      id: about.entityId,
+    });
+    return roomReadersContract.response.parse(
+      await this.requestJson<unknown>(this.path(`room-readers?${query}`)),
     );
   }
 

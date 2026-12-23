@@ -292,7 +292,15 @@ export function zodFieldToStudioWidget(
   };
 
   const studioWidget = readStudioWidget(fieldSchema);
-  if (studioWidget) return { ...base, widget: studioWidget };
+  if (studioWidget) {
+    // A choice stays one, however its schema has it shown.
+    const choices = kind === "enum" ? readEnumValues(inner) : undefined;
+    return {
+      ...base,
+      widget: studioWidget,
+      ...(choices && { options: choices }),
+    };
+  }
 
   switch (kind) {
     case "string": {

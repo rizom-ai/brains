@@ -36,6 +36,19 @@ describe("a stored value as a reader takes it in", () => {
     expect(html).not.toContain("in_progress");
   });
 
+  it("reads a choice as words when its schema has it shown as a fact", () => {
+    const html = text({
+      value: "organization",
+      field: {
+        name: "kind",
+        label: "Kind",
+        widget: "provenance",
+        options: ["person", "organization"],
+      },
+    });
+    expect(html).toContain("Organization");
+  });
+
   it("names a field it has no label for in words, but leaves a map's keys as they are", () => {
     expect(text({ value: { amsterdam: 40 } })).toContain("amsterdam");
     expect(text({ value: { discoveredAt: "x" }, fields: [] })).toContain(

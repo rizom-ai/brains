@@ -1,4 +1,4 @@
-import { isBrainBotUserId } from "@brains/contracts";
+import { isBrainBotUserId, type RoomEntry } from "@brains/contracts";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
   matchSpaceSelector,
@@ -23,7 +23,10 @@ import { readMatrixRoom } from "./matrix-room";
 export type ChatAudience = NonNullable<ChatContext["audience"]>;
 
 /** Where a conversation is held, by who can read along. */
-export type Place =
+export type Place = {
+  /** The entry people talk about there, which they may not all read. */
+  about?: RoomEntry | undefined;
+} & (
   | {
       kind: "private";
       /** The one person in it, where the platform names them. */
@@ -34,7 +37,8 @@ export type Place =
       audience: ChatAudience;
       /** A room the brain keeps: what is said there becomes memory. */
       kept?: true;
-    };
+    }
+);
 
 /** Whose room this is, as the homeserver's plugin says. */
 export interface KeptRoom {
@@ -142,16 +146,21 @@ export class PlaceLevels {
       )
         return shared(policy, false);
       const [person, ...rest] = room.others;
-      if (person && rest.length === 0) return { kind: "private", person };
+      const about = room.about && { about: room.about };
+      if (person && rest.length === 0)
+        return { kind: "private", person, ...about };
       const known = await Promise.all(
         room.others.map((userId) => this.isTeammate(userId, bot)),
       );
       const isTeam = known.length > 0 && known.every(Boolean);
-      return shared(
-        policy,
-        isTeam,
-        isTeam ? await this.roomOf(roomId, room.others) : undefined,
-      );
+      return {
+        ...shared(
+          policy,
+          isTeam,
+          isTeam ? await this.roomOf(roomId, room.others) : undefined,
+        ),
+        ...about,
+      };
     } catch (error) {
       this.deps.logger.debug("Could not read who is in a Matrix room", {
         error,

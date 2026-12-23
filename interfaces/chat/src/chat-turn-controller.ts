@@ -12,6 +12,7 @@ import type {
   SlackChatAdapterConfig,
 } from "./config";
 import type { ChatInputBuilder } from "./chat-input-builder";
+import { roomEntryAttachment, type ReadEntry } from "./room-entry";
 import { resolveChatIdentity } from "./chat-identity";
 import type {
   ChatIdentityAccess,
@@ -99,6 +100,7 @@ interface ChatTurnControllerDeps {
   channelNames: ChannelNames;
   /** Who can read along, read anew for every answer. */
   placeOf: (thread: PlacedThread) => Promise<Place>;
+  readEntry: ReadEntry;
   logger: {
     debug: (message: string, context?: Record<string, unknown>) => void;
     error: (message: string, context?: Record<string, unknown>) => void;
@@ -616,6 +618,15 @@ export class ChatTurnController {
           if (handledConfirmation) return;
         }
 
+        const entry = await roomEntryAttachment(
+          place,
+          asker,
+          this.deps.readEntry,
+        );
+        const attachments = [
+          ...(entry ? [entry] : []),
+          ...agentInput.attachments,
+        ];
         const coalescedInput = buildChatCoalescedAgentInput(
           agentInput.message,
           context,
@@ -638,9 +649,7 @@ export class ChatTurnController {
               coalescedInput.metadata,
               identity.principal,
             ),
-            ...(agentInput.attachments.length > 0
-              ? { attachments: agentInput.attachments }
-              : {}),
+            ...(attachments.length > 0 ? { attachments } : {}),
           },
         );
       },

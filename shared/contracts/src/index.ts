@@ -656,6 +656,7 @@ export {
   parseStudioEntryContextItemId,
   studioEntryContextContract,
   studioEntryContextItemId,
+  studioEntryAttachment,
   type StudioEntryContext,
 } from "./studio-entry-context";
 export {
@@ -776,6 +777,12 @@ export {
   roomGroupContract,
   roomFileSendContract,
   roomPageSchema,
+  ROOM_ENTRY_STATE,
+  roomEntrySchema,
+  type RoomEntry,
+  roomReadersContract,
+  type RoomReadersRequest,
+  type RoomReadersView,
   roomMissedContract,
   roomMissedInputSchema,
   type RoomMissedInput,

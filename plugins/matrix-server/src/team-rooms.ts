@@ -7,6 +7,9 @@ import { ROOM_FILE_MAX_BYTES } from "@brains/contracts";
 import type {
   Room,
   RoomAddRequest,
+  RoomEntry,
+  RoomReadersRequest,
+  RoomReadersView,
   RoomFile,
   RoomFileRequest,
   RoomFileSendRequest,
@@ -46,6 +49,8 @@ export interface TeamPerson {
   name: string;
   /** All their Matrix ids. The first names them in what Studio is told. */
   accounts: string[];
+  /** What they may read of the brain. */
+  level: "trusted" | "admin";
 }
 
 /** The room of everyone, as the brain last put it in step with its people. */
@@ -74,6 +79,8 @@ export interface TeamRoomsDeps {
   actAs(userId: string): Promise<ActingAccount | undefined>;
   /** Every room their account is in or invited to. */
   accountRooms(userId: string): Promise<AccountRoom[]>;
+  /** Whether an entry is there to read for people of a level. */
+  isReadable(about: RoomEntry, level: TeamPerson["level"]): Promise<boolean>;
   /** Told of what did not work out and is tried again later. */
   failed(error: unknown): void;
   devices: Pick<DeviceProcess, "send" | "read" | "find" | "watch">;
@@ -178,9 +185,12 @@ export class TeamRooms {
     const by = await this.actor(userId);
     const { failed } = this.deps;
     if (open.kind === "room") {
+      const { about } = open;
+      if (about) await this.requireReaders(about, userId, open.people);
       return makeNamedRoom({
         by,
         name: open.name,
+        ...(about && { about }),
         people: await this.newcomers(userId, open.people),
         ...(open.brain && { brain: this.deps.brain().id }),
         failed,
@@ -211,8 +221,51 @@ export class TeamRooms {
     });
   }
 
+  /** Who can be in a room about an entry, for someone who can read it. */
+  async readers({
+    userId,
+    about,
+  }: RoomReadersRequest): Promise<RoomReadersView> {
+    const reads = await this.readersOf(about);
+    if (!reads(this.personOf(userId))) throw new Error(CLOSED);
+    return {
+      people: this.deps
+        .people()
+        .filter((person) => person.userId !== userId && reads(person))
+        .map((person) => viewOf(person)),
+      brainReads: await this.deps.isReadable(about, "trusted"),
+    };
+  }
+
+  private async readersOf(
+    about: RoomEntry,
+  ): Promise<(person: TeamPerson) => boolean> {
+    const [trusted, admin] = await Promise.all([
+      this.deps.isReadable(about, "trusted"),
+      this.deps.isReadable(about, "admin"),
+    ]);
+    return ({ level }) => (level === "admin" ? admin : trusted);
+  }
+
+  /** The room says what the entry is called, and people quote from it. */
+  private async requireReaders(
+    about: RoomEntry,
+    userId: string,
+    ids: string[],
+  ): Promise<void> {
+    const reads = await this.readersOf(about);
+    const chosen = this.deps
+      .people()
+      .filter(
+        (person) =>
+          person.userId === userId || ids.includes(person.accounts[0] ?? ""),
+      );
+    if (!chosen.every(reads)) throw new Error("Not everyone reads this entry");
+  }
+
   async add({ userId, roomId, people }: RoomAddRequest): Promise<void> {
     const { by, room } = await this.ownRoom(userId, roomId);
+    if (room.about) await this.requireReaders(room.about, userId, people);
     await bringInto({
       by,
       roomId,
@@ -360,6 +413,7 @@ export class TeamRooms {
       kind,
       name: room.name ?? (kind === "brain" ? brain.name : names.join(", ")),
       access: "ready",
+      ...(room.about && { about: room.about }),
       people: [
         ...(hasBrain ? [{ ...brain, is: "brain" as const }] : []),
         viewOf(asker, asker),

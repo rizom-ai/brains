@@ -69,6 +69,22 @@ describe("an account's rooms", () => {
     ).toMatchObject([{ id: "!chat", joined: false, invitedBy: BOB }]);
   });
 
+  it("say what entry a room is about, unless it makes no sense", async () => {
+    const about = { entityType: "note", entityId: "lantern-night" };
+    const own = member(ADA, "join");
+    expect(
+      await list({
+        "!about": { required_state: [event("ai.rizom.entry", about), own] },
+        "!odd": {
+          required_state: [event("ai.rizom.entry", { entityType: 7 }), own],
+        },
+      }),
+    ).toEqual([
+      expect.objectContaining({ id: "!about", about }),
+      expect.not.objectContaining({ about: expect.anything() }),
+    ]);
+  });
+
   it("leave out spaces, replaced rooms, and rooms they are out of", async () => {
     const own = member(ADA, "join");
     expect(

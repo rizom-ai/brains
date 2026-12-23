@@ -1,3 +1,4 @@
+import { ROOM_ENTRY_STATE, type RoomEntry } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type { BotSession } from "./bot-session";
 import { CLOSED_ROOM_STATE } from "./closed-room";
@@ -28,9 +29,11 @@ export async function makeNamedRoom(input: {
   people: Newcomer[];
   /** The brain's own account, where the brain is in it. */
   brain?: string | undefined;
+  /** The entry it is about. */
+  about?: RoomEntry | undefined;
   failed: (error: unknown) => void;
 }): Promise<string> {
-  const { by, name, people, brain } = input;
+  const { by, name, people, brain, about } = input;
   const { room_id: roomId } = madeSchema.parse(
     await by.request("POST", "/createRoom", {
       name,
@@ -41,7 +44,12 @@ export async function makeNamedRoom(input: {
       ],
       // Anyone in the room may bring someone in.
       power_level_content_override: { invite: 0 },
-      initial_state: CLOSED_ROOM_STATE,
+      initial_state: [
+        ...CLOSED_ROOM_STATE,
+        ...(about
+          ? [{ type: ROOM_ENTRY_STATE, state_key: "", content: about }]
+          : []),
+      ],
     }),
   );
   await joinAll({ ...input, roomId, people });

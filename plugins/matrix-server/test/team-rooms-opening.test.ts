@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from "bun:test";
-import type { Room, RoomPerson } from "@brains/contracts";
+import {
+  ROOM_ENTRY_STATE,
+  roomEntrySchema,
+  type Room,
+  type RoomEntry,
+  type RoomPerson,
+} from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type { AccountRoom } from "../src/account-rooms";
 import type { ActingAccount } from "../src/room-making";
@@ -16,9 +22,14 @@ const BOB = "@bob:brain";
 const CY = "@cy:brain";
 const TEAM = "!team";
 const people: TeamPerson[] = [
-  { userId: "ada", name: "Ada", accounts: [ADA] },
-  { userId: "bob", name: "Bob", accounts: [BOB, "@bob:else"] },
-  { userId: "cy", name: "Cy", accounts: [CY] },
+  { userId: "ada", name: "Ada", accounts: [ADA], level: "admin" },
+  {
+    userId: "bob",
+    name: "Bob",
+    accounts: [BOB, "@bob:else"],
+    level: "trusted",
+  },
+  { userId: "cy", name: "Cy", accounts: [CY], level: "admin" },
 ];
 
 interface HeldRoom {
@@ -33,6 +44,12 @@ let failures: unknown[];
 let elsewhere: Set<string>;
 let rooms: TeamRooms;
 let groupRoom: string | undefined;
+/** Who can read the entry a room is about. */
+let readers: TeamPerson["level"][];
+const NOTE: RoomEntry = { entityType: "note", entityId: "lantern-night" };
+const stateSchema = z.object({
+  initial_state: z.array(z.object({ type: z.string(), content: z.unknown() })),
+});
 
 const created = z.looseObject({
   name: z.string().optional(),
@@ -84,8 +101,17 @@ function homeserver(as: string): ActingAccount["request"] {
 
 const accountOf = (userId: string): string => `@${userId}:brain`;
 
+function aboutOf(room: HeldRoom): RoomEntry | undefined {
+  const state = stateSchema.safeParse(room.created).data?.initial_state;
+  return roomEntrySchema.safeParse(
+    state?.find(({ type }) => type === ROOM_ENTRY_STATE)?.content,
+  ).data;
+}
+
 function listedFor(account: string): AccountRoom[] {
-  return [...held].flatMap(([id, { name, members }]) => {
+  return [...held].flatMap(([id, room]) => {
+    const { name, members } = room;
+    const about = aboutOf(room);
     const own = members.get(account);
     if (!own || own.membership === "leave") return [];
     const joined = own.membership === "join";
@@ -95,6 +121,7 @@ function listedFor(account: string): AccountRoom[] {
         joined,
         ...(!joined && { invitedBy: own.by }),
         name,
+        ...(about && { about }),
         members: [...members].map(([member, { membership }]) => ({
           id: member,
           present: membership !== "leave",
@@ -110,6 +137,7 @@ beforeEach(() => {
   failures = [];
   elsewhere = new Set();
   groupRoom = undefined;
+  readers = ["trusted", "admin"];
   const unused = async (): Promise<never> => {
     throw new Error("Not used here");
   };
@@ -118,6 +146,8 @@ beforeEach(() => {
     people: (): TeamPerson[] => people,
     everyone: (): EveryoneRoom => ({ roomId: TEAM, left: [] }),
     isGroupRoom: (roomId): boolean => roomId === groupRoom,
+    isReadable: async (_about, level): Promise<boolean> =>
+      readers.includes(level),
     account: async (userId): Promise<RoomAccount> => ({
       matrixUserId: accountOf(userId),
       access: elsewhere.has(userId) ? "keys-elsewhere" : "ready",
@@ -148,7 +178,7 @@ beforeEach(() => {
 const opened = async (userId: string): Promise<Room[]> =>
   (await rooms.list(userId)).rooms.filter(({ kind }) => kind !== "team");
 const openRoom = (
-  more: { people?: string[]; brain?: boolean } = {},
+  more: { people?: string[]; brain?: boolean; about?: RoomEntry } = {},
 ): Promise<string> =>
   rooms.open({
     userId: "ada",
@@ -313,6 +343,60 @@ describe("the list", () => {
 
   it("is nobody else's to open rooms in", async () => {
     await expect(write("eve", BOB)).rejects.toThrow("not open to you");
+  });
+});
+
+describe("a room about an entry", () => {
+  const refusal = "Not everyone reads this entry";
+
+  it("says which, to everyone in it", async () => {
+    await openRoom({ about: NOTE });
+    expect(await opened("bob")).toMatchObject([{ kind: "room", about: NOTE }]);
+  });
+
+  it("offers only people who can read the entry", async () => {
+    expect(await rooms.readers({ userId: "ada", about: NOTE })).toEqual({
+      people: [
+        { id: BOB, name: "Bob" },
+        { id: CY, name: "Cy" },
+      ],
+      brainReads: true,
+    });
+    readers = ["admin"];
+    expect(await rooms.readers({ userId: "ada", about: NOTE })).toEqual({
+      people: [{ id: CY, name: "Cy" }],
+      brainReads: false,
+    });
+    await expect(rooms.readers({ userId: "bob", about: NOTE })).rejects.toThrow(
+      "not open to you",
+    );
+  });
+
+  it("takes nobody who cannot read it, at the start or later", async () => {
+    readers = ["admin"];
+    await expect(openRoom({ about: NOTE })).rejects.toThrow(refusal);
+    expect(held.size).toBe(0);
+    const roomId = await openRoom({ about: NOTE, people: [CY] });
+    await expect(
+      rooms.add({ userId: "ada", roomId, people: [BOB] }),
+    ).rejects.toThrow(refusal);
+    expect(await opened("bob")).toEqual([]);
+  });
+
+  it("is not opened by who cannot read it", async () => {
+    readers = ["admin"];
+    await expect(
+      rooms.open({
+        userId: "bob",
+        open: {
+          kind: "room",
+          name: "Lantern night",
+          people: [CY],
+          brain: true,
+          about: NOTE,
+        },
+      }),
+    ).rejects.toThrow(refusal);
   });
 });
 

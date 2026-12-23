@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, mock, setSystemTime } from "bun:test";
-import { roomGroupContract, spaceNoticeContract } from "@brains/contracts";
+import {
+  roomGroupContract,
+  spaceNoticeContract,
+  studioEntryContextContract,
+} from "@brains/contracts";
 import { PermissionService } from "@brains/plugins/test";
 import type { ChatInterfaceInstance } from "./harness/chat-interface-harness";
 import {
@@ -533,6 +537,39 @@ describe("ChatInterface keeps to the place's level", () => {
       userPermissionLevel: "admin",
       audience: { permissionLevel: "public" },
     });
+  });
+
+  it("reads the entry a room is about, as everyone there may see it", async () => {
+    link({ [MIRA]: "admin", [JO]: "trusted" });
+    const asked: unknown[] = [];
+    let entry: unknown = {
+      title: "Lantern night",
+      typeLabel: "note",
+      markdown: "The lanterns go out at eleven.",
+      fields: [],
+    };
+    suite.harness.subscribe(
+      studioEntryContextContract.name,
+      async (request) => {
+        asked.push(request.payload);
+        return { success: true, data: entry };
+      },
+    );
+    await suite.harness.installPlugin(matrixPlugin());
+    const about = { entityType: "note", entityId: "lantern-night" };
+    const { thread } = matrixRoom([MIRA, JO], { about });
+
+    await mention(thread, from(MIRA));
+    // An admin asks, but a trusted person reads along.
+    expect(asked).toEqual([{ ...about, visibilityScope: "shared" }]);
+    expect(JSON.stringify(lastContext())).toContain("go out at eleven");
+
+    entry = null;
+    await mention(thread, from(MIRA, "And now?"));
+    expect(JSON.stringify(lastContext())).toContain("may not read here");
+
+    await mention(matrixRoom([MIRA, JO]).thread, from(MIRA));
+    expect(asked).toHaveLength(2);
   });
 
   it("records what is said in a space at the space's level", async () => {

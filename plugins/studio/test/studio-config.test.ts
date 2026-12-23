@@ -221,7 +221,11 @@ describe("people fields", () => {
           studioWidget: "provenance",
         }),
       ),
-    ).toMatchObject({ name: "origin", widget: "provenance" });
+    ).toMatchObject({
+      name: "origin",
+      widget: "provenance",
+      options: ["conversation", "board"],
+    });
     expect(
       zodFieldToStudioWidget(
         "projectedBodyHash",

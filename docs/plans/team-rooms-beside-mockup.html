@@ -879,6 +879,36 @@
         grid-row: 1 / -1;
         border-left: 0;
       }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .tabs button {
+        min-height: 36px;
+        padding: 0 14px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        background: transparent;
+        color: var(--ink);
+        font: 600 14px var(--ui);
+        cursor: pointer;
+      }
+      .tabs button[aria-pressed="true"] {
+        background: var(--acid);
+        border-color: var(--acid);
+        color: var(--on-acid);
+      }
+      .phone .tabs button {
+        min-height: 44px;
+      }
+      .sees {
+        margin: 0;
+        padding: 8px 16px 0;
+        color: var(--muted);
+        font: 400 13px var(--ui);
+      }
     </style>
   </head>
   <body>
@@ -894,12 +924,16 @@
     <script>
       const STEPS = [
         [
-          "Start talking",
-          "An entry has Ask, which only you see, and Talk, which others see. Nobody has talked about this note yet. Only people who can read the note can be chosen.",
+          "Ask the brain",
+          "An entry has one button: Ask. It opens a conversation with just you and the brain. To discuss the entry with others, choose Bring in people.",
         ],
         [
-          "Talk beside it",
-          "The conversation is a room of its own, about this note. Select a passage and it is quoted. The brain answers when it is mentioned, from what everyone here may see.",
+          "Bring in people",
+          "Only people who can read the note can be chosen. It starts a new conversation. What you asked the brain before stays yours alone.",
+        ],
+        [
+          "Talk together",
+          "You, the people you chose and the brain, beside the note. The tabs switch between this and what only you see. Select a passage and it is quoted.",
         ],
         [
           "The same room in Chat",
@@ -943,10 +977,12 @@
       const state = {
         step: 0,
         phone: false,
+        own: false,
         summary: false,
         asked: false,
         chosen: new Set(["noor", "tomas"]),
         said: [],
+        askedMore: [],
       };
       const talk = () =>
         [
@@ -987,19 +1023,30 @@
           .join("") +
         "</nav>";
       const paper = () =>
-        '<main class="paper"><header><small>Library › Notes · Shared with the team</small><button class="tool">Ask</button><button class="tool" data-go="1" aria-pressed="' +
-        (state.step < 2) +
-        '">Talk' +
-        (state.step === 0 ? "" : "") +
-        '</button><button class="main">Save</button></header><article><h1>Lantern night: running order</h1><p>Doors open at six. The choir begins on the quay at eight and walks with the crowd to the harbor.</p><p>' +
-        (state.step === 1 ? "<mark>" + PASSAGE + "</mark>" : PASSAGE) +
+        '<main class="paper"><header><small>Library › Notes · Shared with the team</small><button class="tool" data-go="' +
+        (state.step === 2 ? 2 : 0) +
+        '" aria-pressed="true">Ask</button><button class="main">Save</button></header><article><h1>Lantern night: running order</h1><p>Doors open at six. The choir begins on the quay at eight and walks with the crowd to the harbor.</p><p>' +
+        (state.step === 2 && !state.own
+          ? "<mark>" + PASSAGE + "</mark>"
+          : PASSAGE) +
         "</p><p>Volunteers meet at the boathouse to bring the boats in.</p></article></main>";
+      const sees = (text) => '<p class="sees">' + text + "</p>";
+      const asked = () =>
+        [
+          msg("you", "13:48", "What is missing from this running order?"),
+          msg(
+            "brain",
+            "13:48",
+            "Who opens the gate at six, and what happens to the choir if it rains. Last year's order had both.",
+          ),
+          ...state.askedMore,
+        ].join("");
       const who =
         '<span class="faces">' +
         ["you", "noor", "tomas", "brain"].map((p) => face(p, true)).join("") +
         "</span>";
       const begin = () =>
-        '<aside class="beside"><header><div><h2>Talk about this note</h2><small>Lantern night: running order</small></div><button class="x" aria-label="Close">×</button></header><div class="begin"><p>Nobody has talked about it here yet. Who should be in the conversation?</p><div>' +
+        '<aside class="beside"><header><div><h2>Bring in people</h2><small>To talk about Lantern night: running order</small></div><button class="x" data-go="0" aria-label="Back">×</button></header><div class="begin"><p>Who should be in the conversation?</p><div>' +
         ["noor", "tomas"]
           .map(
             (p) =>
@@ -1014,17 +1061,46 @@
               "</b><small>Can read this note</small></span></button>",
           )
           .join("") +
-        '</div><p class="hint">The brain is in it too. Others who can read the note see that there is a conversation, and can ask to join.</p></div><span style="flex:1"></span><div style="padding:0 16px 16px"><button class="main" data-go="1"' +
+        '</div><p class="hint">This starts a new conversation, with the brain in it too. They do not see what you asked the brain before.</p></div><span style="flex:1"></span><div style="padding:0 16px 16px"><button class="main" data-go="2"' +
         (state.chosen.size ? "" : " disabled") +
         ">Start talking</button></div></aside>";
-      const beside = () =>
-        '<aside class="beside"><header><div><h2>Talk</h2><small>' +
-        who +
-        ' Noor, Tomas, you and Juniper</small></div><button class="plain" data-go="2">Open in Chat</button><button class="x" aria-label="Close">×</button></header><div class="log">' +
+      /** Only once there is a conversation with others to switch to. */
+      const tabs = () =>
+        '<div class="tabs" role="group" aria-label="Conversations about this note"><button data-own="1" aria-pressed="' +
+        state.own +
+        '">Only you</button><button data-own="0" aria-pressed="' +
+        !state.own +
+        '">Noor, Tomas</button></div>';
+      const alone = (hasOthers) =>
+        '<aside class="beside"><header><div><h2>Ask</h2><small>You and Juniper</small></div>' +
+        (hasOthers
+          ? ""
+          : '<button class="plain" data-go="1">Bring in people</button>') +
+        '<button class="x" aria-label="Close">×</button></header>' +
+        (hasOthers ? tabs() : "") +
+        '<div class="log">' +
+        asked() +
+        "</div>" +
+        sees("Only you see this.") +
+        compose("Ask about this note") +
+        "</aside>";
+      const together = () =>
+        '<aside class="beside"><header><div><h2>Ask</h2><small>You, Noor, Tomas and Juniper</small></div><button class="plain" data-go="3">Open in Chat</button><button class="x" aria-label="Close">×</button></header>' +
+        tabs() +
+        '<div class="log">' +
         talk() +
         "</div>" +
-        compose("Message about this note") +
+        sees("Noor and Tomas see this too.") +
+        compose("Message Noor, Tomas and Juniper") +
         "</aside>";
+      const beside = () =>
+        state.step === 0
+          ? alone(false)
+          : state.step === 1
+            ? begin()
+            : state.own
+              ? alone(true)
+              : together();
       const row = (name, last, here, count, go) =>
         '<button class="row' +
         (count ? " fresh" : "") +
@@ -1045,17 +1121,17 @@
         row(
           "Everyone",
           "Tomas: Who has the list of volunteers?",
-          state.step === 3,
-          state.step === 3 ? 0 : 9,
-          3,
+          state.step === 4,
+          state.step === 4 ? 0 : 9,
+          4,
         ) +
         "<h3>About an entry</h3>" +
         row(
           "Lantern night: running order",
           "Tomas: Then let us write the time…",
-          state.step === 2,
+          state.step === 3,
           0,
-          2,
+          3,
         ) +
         "<h3>With the brain</h3>" +
         row("Messages", "Your ongoing chat, also in Element") +
@@ -1070,7 +1146,7 @@
         '<section class="talk">' +
         chatHead(
           "Lantern night: running order",
-          '<button class="link" data-go="1">Note: Lantern night: running order →</button>',
+          '<button class="link" data-go="2">Note: Lantern night: running order →</button>',
         ) +
         '<div class="log">' +
         talk() +
@@ -1113,13 +1189,13 @@
         compose("Message Everyone") +
         "</section>";
       function draw() {
-        const inChat = state.step > 1;
+        const inChat = state.step > 2;
         const app = document.getElementById("app");
         app.className =
           "app " + (state.phone ? "phone" : inChat ? "desk" : "desk entry");
         const parts = inChat
-          ? [nav("Chat"), rail(), state.step === 2 ? room() : everyone()]
-          : [nav("Library"), paper(), state.step === 0 ? begin() : beside()];
+          ? [nav("Chat"), rail(), state.step === 3 ? room() : everyone()]
+          : [nav("Library"), paper(), beside()];
         app.innerHTML = state.phone ? parts[2] + parts[0] : parts.join("");
         document.getElementById("caption").textContent = STEPS[state.step][1];
         document.getElementById("steps").innerHTML = STEPS.map(
@@ -1138,9 +1214,12 @@
       document.addEventListener("click", ({ target }) => {
         const button = target.closest("button");
         if (!button) return;
-        const { go, who } = button.dataset;
-        if (go !== undefined) state.step = Number(go);
-        else if (who)
+        const { go, who, own } = button.dataset;
+        if (own !== undefined) state.own = own === "1";
+        else if (go !== undefined) {
+          state.step = Number(go);
+          state.own = false;
+        } else if (who)
           state.chosen.has(who)
             ? state.chosen.delete(who)
             : state.chosen.add(who);
@@ -1162,7 +1241,9 @@
         if (!text) return;
         const safe = document.createElement("i");
         safe.textContent = text;
-        if (state.step < 3) state.said.push(msg("you", "now", safe.innerHTML));
+        const mine = msg("you", "now", safe.innerHTML);
+        if (state.step === 0 || state.own) state.askedMore.push(mine);
+        else if (state.step < 4) state.said.push(mine);
         draw();
       });
       document.addEventListener("keydown", (event) => {

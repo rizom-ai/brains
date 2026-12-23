@@ -381,6 +381,7 @@ describe("deriveEditorCapabilities", () => {
       canDelete: false,
       canPublish: false,
       canAssist: false,
+      canAsk: false,
       namedCreate: false,
       fieldIssues: undefined,
       destinationBlocked: false,

@@ -13,6 +13,7 @@ import {
   roomMissedContract,
   roomMissedInputSchema,
   roomReadContract,
+  roomReadersContract,
   roomSeenContract,
   roomSeenInputSchema,
   roomSendContract,
@@ -88,6 +89,21 @@ export function roomsRoutes({
           () =>
             jsonResponse({ error: "The brain could not answer just now" }, 502),
         );
+      },
+    ),
+    api(
+      "GET",
+      "room-readers",
+      { level: "trusted" },
+      async (request, access) => {
+        const query = new URL(request.url).searchParams;
+        const parsed = roomReadersContract.schema.safeParse({
+          userId: access.principal.userId,
+          about: { entityType: query.get("type"), entityId: query.get("id") },
+        });
+        return parsed.success
+          ? answer(await ask().request(roomReadersContract, parsed.data))
+          : invalid();
       },
     ),
     api("GET", "room-news", { level: "trusted" }, async (request, access) => {

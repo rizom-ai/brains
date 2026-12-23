@@ -73,7 +73,9 @@ import {
   STUDIO_CHAT_ROUTE_PATH,
   STUDIO_CHAT_WORKSPACE_ID,
   STUDIO_CHAT_WORKSPACE_RENDERER,
+  studioRoomPath,
 } from "../../src/chat-workspace";
+import { createStudioCreatePrefillState } from "../../src/create-prefill-contract";
 import { STUDIO_OVERVIEW_WORKSPACE_ID } from "../../src/overview-constants";
 import { StudioHomeView } from "./studio-home";
 import { NoteDraftContext, StudioNoteDrafts } from "./studio-note-drafts";
@@ -390,6 +392,14 @@ export function App(): ReactElement {
   useEffect(() => {
     setAskSelection(null);
   }, [openEntryKey]);
+  const askRoomId =
+    routeTarget.kind === "entity" ? studioChatRoomId(routeSearch) : null;
+  useEffect(() => {
+    if (askRoomId) setAskOpen(true);
+  }, [openEntryKey, askRoomId]);
+  const canMakeNotes = types?.some(
+    (type) => type.entityType === "note" && type.capabilities.canCreate,
+  );
   // A workspace placed on the Account opens as its section there, keeping
   // the query it was opened with.
   const placedOnAccount =
@@ -441,7 +451,7 @@ export function App(): ReactElement {
   const askableEntry =
     editor.mode.kind === "edit" &&
     types?.find((type) => type.entityType === entityType)?.capabilities
-      .canAssist === true;
+      .canRead === true;
   useEffect(() => {
     setStudioCanAsk(askChatPath !== undefined);
   }, [askChatPath]);
@@ -665,7 +675,7 @@ export function App(): ReactElement {
         mode.kind === "edit" && openType
           ? {
               typeLabel: openType.singularLabel.toLowerCase(),
-              canAsk: openType.capabilities.canAssist,
+              canAsk: openType.capabilities.canRead,
               ...(openEntryKey ? { key: openEntryKey } : {}),
               canPublish: openType.capabilities.canPublish,
             }
@@ -996,6 +1006,16 @@ export function App(): ReactElement {
                 setOpen: setAskOpen,
                 selection: askSelection,
                 setSelection: setAskSelection,
+                ...(askRoomId && { roomId: askRoomId }),
+                openInChat: (roomId): void =>
+                  router.history.push(studioRoomPath(roomId)),
+                ...(canMakeNotes && {
+                  makeNote: (note): void =>
+                    router.history.push(
+                      studioCreatePath(studioBasePath, "note"),
+                      createStudioCreatePrefillState(note),
+                    ),
+                }),
               }
             : undefined
         }

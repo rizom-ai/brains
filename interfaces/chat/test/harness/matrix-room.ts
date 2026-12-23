@@ -1,4 +1,5 @@
 import { mock, type Mock } from "bun:test";
+import { ROOM_ENTRY_STATE, type RoomEntry } from "@brains/contracts";
 import type { MatrixRoomClient } from "../../src/matrix-client";
 import {
   baseMatrixConfig,
@@ -12,7 +13,7 @@ export const ROOM: string = `matrix:${encodeURIComponent(ROOM_ID)}`;
 /** A Matrix room whose members a test changes as it goes. */
 export function matrixRoom(
   members: string[],
-  options: { botPower?: number } = {},
+  options: { botPower?: number; about?: RoomEntry } = {},
 ): {
   thread: MockThread;
   invite: (userId: string) => void;
@@ -39,6 +40,9 @@ export function matrixRoom(
       state_key: "",
       content: { users: { [baseMatrixConfig.userId]: options.botPower ?? 0 } },
     },
+    ...(options.about
+      ? [{ type: ROOM_ENTRY_STATE, state_key: "", content: options.about }]
+      : []),
     ...[...present].map(([id, membership]) => ({
       type: "m.room.member",
       state_key: id,

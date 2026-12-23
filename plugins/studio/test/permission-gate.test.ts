@@ -113,6 +113,10 @@ function apiRouteRequests(): RouteRequest[] {
         }),
     },
     {
+      routePath: "/studio/api/room-readers",
+      request: (cookie) => request("/studio/api/room-readers", { cookie }),
+    },
+    {
       routePath: "/studio/api/room-news",
       request: (cookie) => request("/studio/api/room-news", { cookie }),
     },

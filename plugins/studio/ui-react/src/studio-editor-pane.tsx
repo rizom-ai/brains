@@ -117,7 +117,7 @@ export function StudioEditorPane(
     fieldIssues,
     hierarchyKind,
     canPublish,
-    canAssist,
+    canAsk,
     collectionLabel,
     lifecycleWorkspace,
     publicationState,
@@ -141,7 +141,7 @@ export function StudioEditorPane(
     useInspectorPreference(selectedEntityType);
   // One side panel at a time: Ask open beside the entry puts Details away,
   // without changing whether Details comes back when Ask closes.
-  const asking = props.ask?.open === true && mode.kind === "edit" && canAssist;
+  const asking = props.ask?.open === true && canAsk;
   const inspectorHidden = inspectorPutAway || asking;
   const setInspectorHidden = (hidden: boolean): void => {
     if (!hidden && asking) props.ask?.setOpen(false);
@@ -605,7 +605,7 @@ export function StudioEditorPane(
                     onChange={sharing.setAdditional}
                   />
                 )}
-                {props.ask && mode.kind === "edit" && canAssist && (
+                {props.ask && canAsk && (
                   <StudioAskToggle ask={props.ask} placement="head" />
                 )}
                 {inspecting && (
@@ -627,7 +627,10 @@ export function StudioEditorPane(
                   <StudioDocumentMenu {...documentActions} />
                 )}
               </>
-            ) : undefined
+            ) : (
+              props.ask &&
+              canAsk && <StudioAskToggle ask={props.ask} placement="only" />
+            )
           }
         />
         {mode.kind === "edit" &&

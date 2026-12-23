@@ -12,16 +12,18 @@ export function RoomPeople(props: {
   room: Room;
   /** The others on the team. */
   team: RoomPerson[];
+  /** Those of them who can come in: all, but in a room about an entry. */
+  allowed: RoomPerson[];
   onAdd: (people: string[]) => Promise<void>;
   onLeave: () => Promise<void>;
   onClose: () => void;
 }): ReactElement {
-  const { room, team } = props;
+  const { room, team, allowed } = props;
   const [chosen, setChosen] = useState<string[]>();
   const [confirming, setConfirming] = useState(false);
   const [state, setState] = useState<"idle" | "working" | "failed">("idle");
   const isWorking = state === "working";
-  const missing = team.filter(
+  const missing = allowed.filter(
     ({ id }) => !room.people.some((person) => person.id === id),
   );
   // People from outside choose their own name, which may be a colleague's.
@@ -98,7 +100,7 @@ export function RoomPeople(props: {
         <>
           <Part
             title="Someone new"
-            text="They read from the moment they come in, and nothing from before."
+            text={`They read from the moment they come in, and nothing from before.${room.about ? " Only people who can read the entry can come in." : ""}`}
           />
           {chosen && (
             <PeoplePicker
