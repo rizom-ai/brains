@@ -79,6 +79,7 @@ function entityLinkTarget(input: {
 
 const launchIntentSchema = z.union([
   z.object({ target: z.literal("account-settings") }).strict(),
+  z.object({ target: z.literal("connection"), id: identifierSchema }).strict(),
   z.object({ target: z.literal("invitations") }).strict(),
   z
     .object({

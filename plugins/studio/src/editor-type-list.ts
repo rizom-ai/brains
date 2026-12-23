@@ -152,7 +152,7 @@ export async function handleListTypes(
     ),
     ...listBuiltInStudioWorkspaces(
       access.permissionLevel,
-      studioConnections(context),
+      studioConnections(context, access.isAnchor),
       studioCapabilities(context),
       context.ownerSurfaces().some((surface) => surface.kind === "models"),
       Boolean(context.routeByRole("dashboard")),

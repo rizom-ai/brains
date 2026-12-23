@@ -40,6 +40,7 @@ import {
 import { createEditorRoutes } from "./editor-routes";
 import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
+import { connectionSetup, connectionSetupLink } from "./connection-setup";
 import { createStudioChatHandoffState } from "./chat-handoff-contract";
 import { registerGroupingDefinitions } from "./grouping-definitions";
 import { configuredProjectGrouping } from "./project-binding";
@@ -172,272 +173,285 @@ interface StudioState {
  * repository credential is ever sent to the browser. It owns the brain's
  * grouping definitions type, installed beside it as grouping-definitions.
  */
-const studioService = defineServicePlugin({
-  id: "studio",
-  config: studioPluginConfigSchema,
-  entities: [groupingDefinitionsEntity, projectEntity],
-  setup: (slot): StudioState => {
-    const runtime = serviceRuntime(slot);
-    const context = studioContextOf(
-      runtime,
-      slot.runtimeState({
-        namespace: "post-origins",
-        schema: postOriginSchema,
-      }),
-    );
-    const { routePath } = slot.config;
-    const chatSealer = runtime.sealer("studio-shared-chat");
-    const sharedChat = chatSealer
-      ? createSharedChat(
-          context,
-          slot.runtimeState({ namespace: "shared-chat", schema: z.string() }),
-          chatSealer,
-        )
-      : undefined;
-    const sealer = runtime.sealer("studio-push");
-    const push =
-      sealer && normalizeStudioBasePath(routePath)
-        ? new StudioPush(
-            runtime,
-            slot.runtimeState({ namespace: "push", schema: z.string() }),
-            sealer,
+const studioService = defineServicePlugin(
+  {
+    id: "studio",
+    config: studioPluginConfigSchema,
+    entities: [groupingDefinitionsEntity, projectEntity],
+    setup: (slot): StudioState => {
+      const runtime = serviceRuntime(slot);
+      const context = studioContextOf(
+        runtime,
+        slot.runtimeState({
+          namespace: "post-origins",
+          schema: postOriginSchema,
+        }),
+      );
+      const { routePath } = slot.config;
+      const chatSealer = runtime.sealer("studio-shared-chat");
+      const sharedChat = chatSealer
+        ? createSharedChat(
+            context,
+            slot.runtimeState({ namespace: "shared-chat", schema: z.string() }),
+            chatSealer,
           )
         : undefined;
-    if (push && !runtime.executionOnly) {
-      runtime.answer(studioApprovalRequested, async ({ request, sender }) => {
-        if (sender === "web-chat") await push.approval(request.userId);
+      const sealer = runtime.sealer("studio-push");
+      const push =
+        sealer && normalizeStudioBasePath(routePath)
+          ? new StudioPush(
+              runtime,
+              slot.runtimeState({ namespace: "push", schema: z.string() }),
+              sealer,
+            )
+          : undefined;
+      if (push && !runtime.executionOnly) {
+        runtime.answer(studioApprovalRequested, async ({ request, sender }) => {
+          if (sender === "web-chat") await push.approval(request.userId);
+        });
+        push.listen(runtime);
+        slot.lifecycle.onCleanup(() => push.stop());
+      }
+      const entityDisplay = (): StudioEntityDisplayMap | undefined =>
+        slot.config.entityDisplay ?? parseEntityDisplay(context.entityDisplay);
+      // The shell keeps the brain's workspaces, Studio or not; Studio serves
+      // them at its URLs and keeps its own ids to itself.
+      const workspaceRegistry = runtime.workspaceRegistry();
+      workspaceRegistry.mountHost({
+        pluginId: "studio",
+        workspaceUrl: (id, section) =>
+          studioPlacedWorkspacePath(routePath, id, section),
+        reservedIds: [
+          STUDIO_ACCOUNT_WORKSPACE_ID,
+          STUDIO_SHARED_WORKSPACE_ID,
+          STUDIO_CONNECTIONS_ID,
+          STUDIO_CAPABILITIES_ID,
+          STUDIO_APPEARANCE_ID,
+          STUDIO_MODELS_ID,
+          STUDIO_CHAT_WORKSPACE_ID,
+          "studio:projects",
+          STUDIO_OVERVIEW_WORKSPACE_ID,
+          STUDIO_HISTORY_WORKSPACE_ID,
+          STUDIO_CAPACITY_WORKSPACE_ID,
+        ],
       });
-      push.listen(runtime);
-      slot.lifecycle.onCleanup(() => push.stop());
-    }
-    const entityDisplay = (): StudioEntityDisplayMap | undefined =>
-      slot.config.entityDisplay ?? parseEntityDisplay(context.entityDisplay);
-    // The shell keeps the brain's workspaces, Studio or not; Studio serves
-    // them at its URLs and keeps its own ids to itself.
-    const workspaceRegistry = runtime.workspaceRegistry();
-    workspaceRegistry.mountHost({
-      pluginId: "studio",
-      workspaceUrl: (id, section) =>
-        studioPlacedWorkspacePath(routePath, id, section),
-      reservedIds: [
-        STUDIO_ACCOUNT_WORKSPACE_ID,
-        STUDIO_SHARED_WORKSPACE_ID,
-        STUDIO_CONNECTIONS_ID,
-        STUDIO_CAPABILITIES_ID,
-        STUDIO_APPEARANCE_ID,
-        STUDIO_MODELS_ID,
-        STUDIO_CHAT_WORKSPACE_ID,
-        "studio:projects",
-        STUDIO_OVERVIEW_WORKSPACE_ID,
-        STUDIO_HISTORY_WORKSPACE_ID,
-        STUDIO_CAPACITY_WORKSPACE_ID,
-      ],
-    });
-    // The feed outlives a restart: kept in runtime state, a day at a time.
-    const overviewRegistry = new StudioOverviewRegistry({
-      store: slot.runtimeState({
-        namespace: "overview.activity",
-        schema: overviewActivitySchema,
-      }),
-      onStoreError: (error): void =>
-        runtime.logger.warn("Overview activity could not be kept", { error }),
-    });
-    void overviewRegistry.restore();
-    let definitionSource: GroupingDefinitionSource | undefined;
+      // The feed outlives a restart: kept in runtime state, a day at a time.
+      const overviewRegistry = new StudioOverviewRegistry({
+        store: slot.runtimeState({
+          namespace: "overview.activity",
+          schema: overviewActivitySchema,
+        }),
+        onStoreError: (error): void =>
+          runtime.logger.warn("Overview activity could not be kept", { error }),
+      });
+      void overviewRegistry.restore();
+      let definitionSource: GroupingDefinitionSource | undefined;
 
-    // Once every plugin has registered, as the class's
-    // onRegistrationComplete ran: the definitions document is the only
-    // source of groupings.
-    runtime.registered(async () => {
-      if (runtime.groupings().getGroupings().length > 0)
-        throw new Error(
-          "Studio groupings must be defined in the Groupings document, not registered by another owner.",
+      // Once every plugin has registered, as the class's
+      // onRegistrationComplete ran: the definitions document is the only
+      // source of groupings.
+      runtime.registered(async () => {
+        if (runtime.groupings().getGroupings().length > 0)
+          throw new Error(
+            "Studio groupings must be defined in the Groupings document, not registered by another owner.",
+          );
+        // Use plugin presence, not the web process's HTTP routes: workers
+        // must project exactly the same fields as Studio.
+        definitionSource = registerGroupingDefinitions(
+          context,
+          runtime.groupings(),
+          runtime.hasPlugin("web-chat")
+            ? await configuredProjectGrouping(context)
+            : null,
         );
-      // Use plugin presence, not the web process's HTTP routes: workers
-      // must project exactly the same fields as Studio.
-      definitionSource = registerGroupingDefinitions(
-        context,
-        runtime.groupings(),
-        runtime.hasPlugin("web-chat")
-          ? await configuredProjectGrouping(context)
-          : null,
-      );
-    });
+      });
 
-    // The shell catalogs plugins before registration, but HTTP routes are
-    // readable only after finalization. Use the same presence gate as the
-    // Chat shell; it resolves the configured API path when handling requests.
-    if (runtime.hasPlugin("web-chat")) {
+      // The shell catalogs plugins before registration, but HTTP routes are
+      // readable only after finalization. Use the same presence gate as the
+      // Chat shell; it resolves the configured API path when handling requests.
+      if (runtime.hasPlugin("web-chat")) {
+        runtime.endpoint({
+          label: "Chat",
+          url: STUDIO_CHAT_ROUTE_PATH,
+          priority: 15,
+          visibility: "trusted",
+          requiresActiveSession: true,
+        });
+        runtime.interaction({
+          id: CHAT_INTERACTION_ID,
+          label: "Chat",
+          description: "Chat with this brain in the browser.",
+          href: STUDIO_CHAT_ROUTE_PATH,
+          kind: "human",
+          priority: 15,
+          visibility: "trusted",
+          requiresActiveSession: true,
+        });
+        runtime.inboxFollowUpKind({
+          kind: "discuss-in-chat",
+          label: "Discuss in chat",
+          priority: 10,
+          mode: "universal",
+          permissionLevel: "trusted",
+          applies: () => true,
+          resolve: ({ sourceId, item }) => {
+            if (!runtime.inbox.getSource(sourceId)?.resolveDetail)
+              return undefined;
+            const label = item.title
+              .replace(/[\p{Cc}\p{Cf}]/gu, " ")
+              .trim()
+              .slice(0, 160);
+            return {
+              href: STUDIO_CHAT_ROUTE_PATH,
+              state: createStudioChatHandoffState(
+                sourceId,
+                item.id,
+                label || "Inbox item",
+              ),
+            };
+          },
+        });
+      }
       runtime.endpoint({
-        label: "Chat",
-        url: STUDIO_CHAT_ROUTE_PATH,
-        priority: 15,
-        visibility: "trusted",
+        label: "Studio",
+        url: routePath,
+        priority: 40,
+        visibility: "public",
         requiresActiveSession: true,
       });
       runtime.interaction({
-        id: CHAT_INTERACTION_ID,
-        label: "Chat",
-        description: "Chat with this brain in the browser.",
-        href: STUDIO_CHAT_ROUTE_PATH,
-        kind: "human",
-        priority: 15,
-        visibility: "trusted",
+        id: STUDIO_INTERACTION_ID,
+        label: "Studio",
+        description: "Edit and manage content through the browser Studio.",
+        href: routePath,
+        kind: "admin",
+        priority: 40,
+        visibility: "public",
         requiresActiveSession: true,
       });
+      const homeSources = {
+        context,
+        registry: overviewRegistry,
+        workspaces: workspaceRegistry,
+      };
+      workspaceRegistry.register(createStudioHomeWorkspace(homeSources));
+      workspaceRegistry.register(createStudioHistoryWorkspace(homeSources));
+      workspaceRegistry.register(createStudioCapacityWorkspace(context));
+      registerStudioOverviewActivity(
+        context,
+        runtime.listen,
+        overviewRegistry,
+        entityDisplay,
+      );
+      runtime.answer(
+        consoleJumpDestinationsContract,
+        async ({ request: { permissionLevel } }) =>
+          studioJumpDestinations({
+            context,
+            routePath,
+            permissionLevel,
+            workspaceRegistry,
+            hasChat: resolveStudioChatApiPath(context) !== undefined,
+            entityDisplay: entityDisplay(),
+          }),
+      );
+      // Chat beside an open entry reads it here, as the asker may.
+      runtime.answer(studioEntryContextContract, async ({ request }) =>
+        studioEntryContext(
+          context,
+          request,
+          entityDisplay()?.[request.entityType]?.label,
+        ),
+      );
+      runtime.answer(
+        studioOverviewContributionRegisterContract,
+        async ({ request }) => {
+          overviewRegistry.register(request);
+        },
+      );
+      runtime.answer(
+        studioOverviewContributionUnregisterContract,
+        async ({ request }) => {
+          overviewRegistry.unregister(request);
+        },
+      );
+
+      const canCreateNote = createNoteCapability(context);
       runtime.inboxFollowUpKind({
-        kind: "discuss-in-chat",
-        label: "Discuss in chat",
-        priority: 10,
+        kind: "capture-as-note",
+        label: "Capture as note",
+        priority: 20,
         mode: "universal",
         permissionLevel: "trusted",
-        applies: () => true,
-        resolve: ({ sourceId, item }) => {
-          if (!runtime.inbox.getSource(sourceId)?.resolveDetail)
+        applies: ({ item, actor }) =>
+          item.entityRef !== undefined && canCreateNote(actor.permissionLevel),
+        resolve: ({ item, actor }) => {
+          if (!item.entityRef || !canCreateNote(actor.permissionLevel)) {
             return undefined;
-          const label = item.title
-            .replace(/[\p{Cc}\p{Cf}]/gu, " ")
-            .trim()
-            .slice(0, 160);
+          }
           return {
-            href: STUDIO_CHAT_ROUTE_PATH,
-            state: createStudioChatHandoffState(
-              sourceId,
-              item.id,
-              label || "Inbox item",
-            ),
+            href: studioCreatePath(routePath, "note"),
+            state: createStudioCreatePrefillState({
+              title: item.title,
+              source: inboxSource(
+                entityBacklink(
+                  item.entityRef.entityType,
+                  item.entityRef.entityId,
+                ),
+              ),
+              body: safeInboxSummary(item.summary),
+            }),
           };
         },
       });
-    }
-    runtime.endpoint({
-      label: "Studio",
-      url: routePath,
-      priority: 40,
-      visibility: "public",
-      requiresActiveSession: true,
-    });
-    runtime.interaction({
-      id: STUDIO_INTERACTION_ID,
-      label: "Studio",
-      description: "Edit and manage content through the browser Studio.",
-      href: routePath,
-      kind: "admin",
-      priority: 40,
-      visibility: "public",
-      requiresActiveSession: true,
-    });
-    const homeSources = {
-      context,
-      registry: overviewRegistry,
-      workspaces: workspaceRegistry,
-    };
-    workspaceRegistry.register(createStudioHomeWorkspace(homeSources));
-    workspaceRegistry.register(createStudioHistoryWorkspace(homeSources));
-    workspaceRegistry.register(createStudioCapacityWorkspace(context));
-    registerStudioOverviewActivity(
-      context,
-      runtime.listen,
-      overviewRegistry,
-      entityDisplay,
-    );
-    runtime.answer(
-      consoleJumpDestinationsContract,
-      async ({ request: { permissionLevel } }) =>
-        studioJumpDestinations({
-          context,
-          routePath,
-          permissionLevel,
-          workspaceRegistry,
-          hasChat: resolveStudioChatApiPath(context) !== undefined,
-          entityDisplay: entityDisplay(),
-        }),
-    );
-    // Chat beside an open entry reads it here, as the asker may.
-    runtime.answer(studioEntryContextContract, async ({ request }) =>
-      studioEntryContext(
+      runtime.inboxFollowUpKind({
+        kind: "open-entity",
+        label: "Open source entity",
+        priority: 30,
+        mode: "universal",
+        permissionLevel: "trusted",
+        applies: ({ item }) => item.entityRef !== undefined,
+        resolve: ({ item }) =>
+          item.entityRef
+            ? {
+                href: studioEntityPath(
+                  routePath,
+                  item.entityRef.entityType,
+                  item.entityRef.entityId,
+                ),
+              }
+            : undefined,
+      });
+
+      return {
         context,
-        request,
-        entityDisplay()?.[request.entityType]?.label,
-      ),
-    );
-    runtime.answer(
-      studioOverviewContributionRegisterContract,
-      async ({ request }) => {
-        overviewRegistry.register(request);
-      },
-    );
-    runtime.answer(
-      studioOverviewContributionUnregisterContract,
-      async ({ request }) => {
-        overviewRegistry.unregister(request);
-      },
-    );
-
-    const canCreateNote = createNoteCapability(context);
-    runtime.inboxFollowUpKind({
-      kind: "capture-as-note",
-      label: "Capture as note",
-      priority: 20,
-      mode: "universal",
-      permissionLevel: "trusted",
-      applies: ({ item, actor }) =>
-        item.entityRef !== undefined && canCreateNote(actor.permissionLevel),
-      resolve: ({ item, actor }) => {
-        if (!item.entityRef || !canCreateNote(actor.permissionLevel)) {
-          return undefined;
-        }
-        return {
-          href: studioCreatePath(routePath, "note"),
-          state: createStudioCreatePrefillState({
-            title: item.title,
-            source: inboxSource(
-              entityBacklink(
-                item.entityRef.entityType,
-                item.entityRef.entityId,
-              ),
-            ),
-            body: safeInboxSummary(item.summary),
-          }),
-        };
-      },
-    });
-    runtime.inboxFollowUpKind({
-      kind: "open-entity",
-      label: "Open source entity",
-      priority: 30,
-      mode: "universal",
-      permissionLevel: "trusted",
-      applies: ({ item }) => item.entityRef !== undefined,
-      resolve: ({ item }) =>
-        item.entityRef
-          ? {
-              href: studioEntityPath(
-                routePath,
-                item.entityRef.entityType,
-                item.entityRef.entityId,
-              ),
-            }
-          : undefined,
-    });
-
-    return {
-      context,
-      push,
-      sharedChat,
-      workspaceRegistry,
-      overviewRegistry,
-      entityDisplay,
-      // Read paths offer built-in groups, such as series, beside the authored.
-      groupingDefinitions: () =>
-        definitionSource?.getEffectiveSnapshot() ?? {
-          groupings: {},
-          issues: [],
-          excludedTypes: [],
-        },
-    };
+        push,
+        sharedChat,
+        workspaceRegistry,
+        overviewRegistry,
+        entityDisplay,
+        // Read paths offer built-in groups, such as series, beside the authored.
+        groupingDefinitions: () =>
+          definitionSource?.getEffectiveSnapshot() ?? {
+            groupings: {},
+            issues: [],
+            excludedTypes: [],
+          },
+      };
+    },
   },
-});
+  {
+    operations: (context) => [
+      connectionSetup.bind(context, async ({ input }) =>
+        connectionSetupLink(
+          context.state.context,
+          context.config.routePath,
+          input,
+        ),
+      ),
+    ],
+  },
+);
 
 /** Studio, as a brain composes it: the editor and the type it owns. */
 export function createStudioPackage(): ServicePackageDefinition<

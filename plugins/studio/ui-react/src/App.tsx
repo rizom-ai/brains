@@ -778,7 +778,10 @@ export function App(): ReactElement {
             ) : capabilities ? (
               <LazyCapabilities types={activeWorkspace.capabilities ?? []} />
             ) : connections ? (
-              <LazyConnections types={activeWorkspace.connections ?? []} />
+              <LazyConnections
+                types={activeWorkspace.connections ?? []}
+                search={routeSearch}
+              />
             ) : (
               <LazyAccountApp
                 onSectionChange={(section, fromIndex) => {

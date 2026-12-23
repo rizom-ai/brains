@@ -21,7 +21,7 @@ const CONNECTION_NOTICES = {
   },
   failed: {
     tone: "warn",
-    text: "LinkedIn could not be connected. Start the connection again.",
+    text: "LinkedIn could not be connected. Check the app's client secret and redirect URL, then connect again.",
   },
 } as const;
 
@@ -148,6 +148,17 @@ function connectionNotice(data: WorkspaceData): {
   return notice ? [{ type: "notice", ...notice }] : [];
 }
 
+/** Opens the app's form under Connections. */
+function appLink(label: string): {
+  label: string;
+  target: { launch: { target: "connection"; id: string } };
+} {
+  return {
+    label,
+    target: { launch: { target: "connection", id: "linkedin-publishing" } },
+  };
+}
+
 const publishingWorkspace = defineStudioWorkspace({
   id: "linkedin",
   label: "LinkedIn",
@@ -166,9 +177,12 @@ const publishingWorkspace = defineStudioWorkspace({
         kicker: "Publishing",
         title: "LinkedIn",
         description:
-          "Add your LinkedIn app first: an Admin enters it under Brain → Connections → LinkedIn posting. Then connect LinkedIn here.",
+          "Add the LinkedIn app this brain posts with, then connect LinkedIn.",
         status: { label: "No LinkedIn app", tone: "neutral" },
-        blocks: connectionNotice(data),
+        blocks: [
+          ...connectionNotice(data),
+          { type: "links", items: [appLink("Add the LinkedIn app")] },
+        ],
       };
     }
     if (data.status === "disconnected") {
@@ -195,6 +209,9 @@ const publishingWorkspace = defineStudioWorkspace({
                 label: "Connect LinkedIn",
                 target: { external: data.startUrl },
               },
+              ...(data.connection === "failed"
+                ? [appLink("Check the LinkedIn app")]
+                : []),
             ],
           },
         ],

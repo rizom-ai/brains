@@ -28,6 +28,8 @@ interface Props {
   view: ConnectionView;
   onBack(): void;
   inlineSetup?: boolean;
+  /** Details a setup link filled in, for the person to check. */
+  prefill?: Record<string, string> | undefined;
   backLabel?: string;
   onSaved(view: ConnectionView, message: string): void;
 }
@@ -54,12 +56,18 @@ export function ManagedConnection({
   view,
   onBack,
   inlineSetup,
+  prefill = {},
   backLabel,
   onSaved,
 }: Props): ReactElement {
   const api = useStudioApi();
   const [provider, setProvider] = useState(
-    String(instance?.values["provider"] ?? type.variants?.[0]?.id ?? ""),
+    String(
+      instance?.values["provider"] ??
+        prefill["provider"] ??
+        type.variants?.[0]?.id ??
+        "",
+    ),
   );
   const variant = type.variants?.find((option) => option.id === provider);
   const fields = [...type.fields, ...(variant?.fields ?? [])];
@@ -75,6 +83,8 @@ export function ManagedConnection({
   const secrets = useRef(new Map<string, HTMLInputElement>());
   const policyBlocked = instance?.state === "blocked";
   const resume = instance?.state === "paused" || instance?.state === "stopped";
+  // The provider's own consent checks the app, so there is nothing to test.
+  const next = resume ? undefined : type.next;
   const title = instance?.name ?? type.title;
   const disabled = busy || blocked;
   function checked(key: string): boolean {
@@ -128,10 +138,10 @@ export function ManagedConnection({
         }
         return;
       }
-      const next = connectionViewSchema.parse(await response.json());
+      const saved = connectionViewSchema.parse(await response.json());
       if (change.action === "test") {
-        if (!next.verified) throw new Error("Missing verification");
-        setReview({ identity: next.verified, summary });
+        if (!saved.verified) throw new Error("Missing verification");
+        setReview({ identity: saved.verified, summary });
         return;
       }
       for (const input of secrets.current.values()) input.value = "";
@@ -147,7 +157,8 @@ export function ManagedConnection({
                 : type.afterChange
                   ? `${title} saved.`
                   : `${title} saved. Check delivery separately.`;
-      onSaved(next, [message, type.afterChange].filter(Boolean).join(" "));
+      onSaved(saved, [message, type.afterChange].filter(Boolean).join(" "));
+      if (change.action === "save" && next) window.location.assign(next.path);
     } catch {
       // A write may have committed. Never retry or render an untrusted provider response.
       setBlocked(true);
@@ -185,6 +196,7 @@ export function ManagedConnection({
                 : null;
             const save =
               inlineSetup === true ||
+              next !== undefined ||
               (review && submitter?.getAttribute("value") === "save");
             const data = new FormData(event.currentTarget);
             const input: Record<string, unknown> = {};
@@ -235,6 +247,12 @@ export function ManagedConnection({
                     : "Set up your account"}
               </h2>
               <span className={detail}>{type.guidance}</span>
+              {Object.keys(prefill).length > 0 && (
+                <p role="note" className={css("", styles.note)}>
+                  The link you opened filled in some details. Check them before
+                  you save.
+                </p>
+              )}
               {type.limit > 1 && (
                 <label className={fieldClass}>
                   <span className={caption}>Connection name</span>
@@ -273,7 +291,8 @@ export function ManagedConnection({
               {fields
                 .filter((f) => f.kind !== "toggle")
                 .map((field) => {
-                  const value = instance?.values[field.key];
+                  const value =
+                    instance?.values[field.key] ?? prefill[field.key];
                   return (
                     <label
                       key={
@@ -406,7 +425,7 @@ export function ManagedConnection({
               >
                 {inlineSetup
                   ? `Verify and connect ${type.title}`
-                  : "Test connection"}
+                  : (next?.label ?? "Test connection")}
               </Button>
             )}
           </div>

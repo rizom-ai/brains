@@ -57,6 +57,11 @@ function launchHref(
       ? workspaceHref(paths.studioPath, "studio:account")
       : undefined;
   }
+  if (launch.target === "connection") {
+    return paths.studioPath
+      ? `${workspaceHref(paths.studioPath, "studio:connections")}?connection=${encodeURIComponent(launch.id)}`
+      : undefined;
+  }
   if (launch.target === "invitations") {
     if (!paths.studioPath) return undefined;
     const url = new URL(

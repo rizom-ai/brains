@@ -92,7 +92,7 @@ export function createLinkedInPublishingPackage(
         const runtime = serviceRuntime(context);
         const origin = runtime.siteUrl ?? runtime.localSiteUrl ?? LOCAL_ORIGIN;
         const redirectUri = new URL(PATHS.callback, origin).toString();
-        const app = linkedInApp(runtime, redirectUri);
+        const app = linkedInApp(runtime, redirectUri, PATHS.start);
         const connections = new LinkedInConnections(
           runtime.accountSettings,
           { pluginId: runtime.pluginId, packageName: packageJson.name },
