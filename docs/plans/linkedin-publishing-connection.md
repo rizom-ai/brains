@@ -26,7 +26,8 @@ The Anchor connects LinkedIn for publishing from Studio with one click. The brai
 
 ## Decisions
 
-- **An organization's page is a mode of the connection.** With `plugins.linkedin-publishing.organizationId`, consent asks for `w_organization_social` instead, on an app with the Community Management API, and the token answer names the organization the post goes out as. Each mode keeps its own connection.
+- **An Admin enters the LinkedIn app in Studio.** Its client ID, secret and optional page number are a shared connection under Brain → Connections, encrypted on the brain. Nothing about it is in `brain.yaml`, the environment or the fleet's secrets.
+- **An organization's page is a setting of that app.** With a page number, consent asks for `w_organization_social`, on an app with the Community Management API, and the token answer names the organization the post goes out as. A token counts only for the app and page it was issued for.
 - **A service plugin owns the connection.** `social-media` is a declarative entity package and registers no routes, account settings or workspaces. A small service plugin in the `publishing` bundle owns the connection and hands `social-media` the token resolver.
 - **Share the OAuth mechanics, not the token.** Move the authorization-code client, the account-settings store and the route builder out of `linkedin-import` into a shared LinkedIn module, parameterized by scope set and settings id. `linkedin-import` keeps `r_dma_portability_3rd_party`; publishing uses `openid profile w_member_social` on its own LinkedIn app. Each stores its own token under its own account-settings definition.
 - **The token belongs to the Anchor.** Posts publish as the member who consented. Like import, only the Anchor connects, and the token is kept encrypted in the Anchor's account settings. It never reaches the browser.

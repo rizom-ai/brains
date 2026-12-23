@@ -675,15 +675,11 @@ discord:
       "cohorts/smoke.yaml": `members:
   - smoke
 `,
-      "users/smoke.secrets.yaml":
-        "resendApiKey: re_newsletter\nlinkedinPublishingClientSecret: app-secret\n",
+      "users/smoke.secrets.yaml": "resendApiKey: re_newsletter\n",
     });
 
     const first = await encryptPilotSecrets(root, "smoke");
-    expect(first.encryptedKeys).toEqual([
-      "resendApiKey",
-      "linkedinPublishingClientSecret",
-    ]);
+    expect(first.encryptedKeys).toEqual(["resendApiKey"]);
 
     await writeFile(
       join(root, "users/smoke.secrets.yaml"),
@@ -694,7 +690,6 @@ discord:
     });
     expect([...second.encryptedKeys].sort()).toEqual([
       "atprotoAppPassword",
-      "linkedinPublishingClientSecret",
       "resendApiKey",
     ]);
 
@@ -703,7 +698,6 @@ discord:
       identity,
     );
     expect(decrypted).toContain("resendApiKey: re_newsletter");
-    expect(decrypted).toContain("linkedinPublishingClientSecret: app-secret");
   });
 
   it("never takes a user's Resend API key from the operator's environment", async () => {
@@ -730,8 +724,7 @@ discord:
       "cohorts/canary.yaml": `members:
   - alice
 `,
-      ".env.local":
-        "RESEND_API_KEY=re_operator\nLINKEDIN_PUBLISHING_CLIENT_SECRET=re_operator_app\n",
+      ".env.local": "RESEND_API_KEY=re_operator\n",
     });
 
     const result = await encryptPilotSecrets(root, "alice", {

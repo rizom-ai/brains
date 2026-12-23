@@ -46,7 +46,7 @@ function routesWith(session: AuthPrincipal | undefined): {
   );
   const routes = createOAuthRoutes({
     paths,
-    mode: { kind: "direct", oauth },
+    mode: { kind: "direct", oauth: async () => oauth },
     states: createOAuthStates(),
     connections: {
       save: async (userId, token): Promise<void> => {

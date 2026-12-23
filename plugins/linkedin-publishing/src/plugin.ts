@@ -24,12 +24,13 @@ import {
   type OAuthPaths,
 } from "@brains/linkedin-oauth";
 import { z } from "@brains/utils/zod";
+import { linkedInApp } from "./app";
 import {
   linkedInPublishingDisconnect,
   linkedInPublishingStatus,
   publishingHandlers,
   registerPublishingWorkspace,
-  type PublishesAs,
+  type PublishingConnection,
   type PublishingHandlers,
 } from "./workspace";
 import packageJson from "../package.json";
@@ -41,70 +42,43 @@ const PATHS: OAuthPaths = {
 };
 
 const DEFAULT_WORKSPACE_URL = "/studio";
+/** A brain with no domain is reached where it runs. */
+const LOCAL_ORIGIN = "http://localhost:8080";
 const ACCOUNT_KEY = "account";
-const ORGANIZATION_ACCOUNT_KEY = "organization-account";
 
-const oauthConfigSchema: z.ZodObject<{
-  clientId: z.ZodString;
-  clientSecret: z.ZodString;
-  redirectUri: z.ZodURL;
-}> = z.object({
-  clientId: z
-    .string()
-    .trim()
-    .min(1)
-    .describe("Client ID of the LinkedIn app the brain publishes with"),
-  clientSecret: z
-    .string()
-    .trim()
-    .min(1)
-    .describe("Client secret of the LinkedIn app the brain publishes with"),
-  redirectUri: z
-    .url({ protocol: /^https?$/ })
-    .describe(
-      `This brain's callback URL ending at ${PATHS.callback}, registered with the LinkedIn app`,
-    ),
-});
-
-export const linkedInPublishingConfigSchema: z.ZodObject<{
-  oauth: z.ZodOptional<typeof oauthConfigSchema>;
-  organizationId: z.ZodOptional<z.ZodString>;
-}> = z.object({
-  oauth: oauthConfigSchema
-    .optional()
-    .describe(
-      "The instance's own LinkedIn app, separate from the profile import's app: with Share on LinkedIn and Sign In with OpenID Connect, or with the Community Management API to post as an organization",
-    ),
-  organizationId: z
-    .string()
-    .regex(/^\d+$/)
-    .optional()
-    .describe(
-      "The number of the LinkedIn organization whose page posts appear on, instead of the Anchor's own profile",
-    ),
-});
+/** Nothing to configure: the LinkedIn app is entered in Studio, never here. */
+export const linkedInPublishingConfigSchema: z.ZodObject<
+  Record<never, never>,
+  z.core.$strict
+> = z.strictObject({});
 
 export interface LinkedInPublishingDeps {
   fetch?: LinkedInFetch;
   now?: () => number;
 }
 
-/** What the publishing connection holds once set up: the routes it serves. */
+/** What the publishing connection holds once set up. */
 export interface LinkedInPublishingState {
   readonly routes: readonly WebRouteDefinition[];
-  /** What Studio's LinkedIn page and the agent's tools run; none without the app. */
-  readonly linkedIn?: PublishingHandlers | undefined;
+  /** What Studio's LinkedIn page and the agent's tools run. */
+  readonly linkedIn: PublishingHandlers;
 }
 
-/** Which account connected, so publishing finds its token with no one signed in. */
-const connectedAccountSchema = z.object({ userId: z.string().min(1) });
+/**
+ * Who connected, so publishing finds their token with no one signed in, and
+ * the app and page LinkedIn issued it for: it is worth nothing for another.
+ */
+const connectedAccountSchema = z.object({
+  userId: z.string().min(1),
+  clientId: z.string().min(1),
+  organizationId: z.string().optional(),
+});
 
 /**
- * The Anchor's LinkedIn connection for publishing. The Anchor connects from
- * a Studio workspace in Publish; the token stays in their account settings,
- * and the brain's LinkedIn publisher asks for it at publish time, so a new
- * connection applies to the next post without a restart. Inert without the
- * instance's LinkedIn app.
+ * The Anchor's LinkedIn connection for publishing. An Admin enters the
+ * LinkedIn app under Studio's Connections, and the Anchor connects from a
+ * workspace in Publish. The app is read at each use and the token asked for at
+ * each publish, so either can change without a restart.
  */
 export function createLinkedInPublishingPackage(
   deps: LinkedInPublishingDeps = {},
@@ -115,61 +89,63 @@ export function createLinkedInPublishingPackage(
       id: "linkedin-publishing",
       config: linkedInPublishingConfigSchema,
       setup: (context): LinkedInPublishingState => {
-        const { oauth, organizationId } = context.config;
-        if (!oauth) return { routes: [] };
-        if (new URL(oauth.redirectUri).pathname !== PATHS.callback) {
-          throw new Error(
-            `linkedin-publishing: oauth.redirectUri must end at ${PATHS.callback}`,
-          );
-        }
-        // A member's token cannot post as an organization, nor the other way
-        // round, so each keeps its own connection when the config changes.
-        const publishesAs: PublishesAs = organizationId
-          ? "organization"
-          : "member";
-        const accountKey = organizationId
-          ? ORGANIZATION_ACCOUNT_KEY
-          : ACCOUNT_KEY;
         const runtime = serviceRuntime(context);
+        const origin = runtime.siteUrl ?? runtime.localSiteUrl ?? LOCAL_ORIGIN;
+        const redirectUri = new URL(PATHS.callback, origin).toString();
+        const app = linkedInApp(runtime, redirectUri);
         const connections = new LinkedInConnections(
           runtime.accountSettings,
           { pluginId: runtime.pluginId, packageName: packageJson.name },
-          organizationId
-            ? {
-                definitionId: "linkedin-organization-publishing",
-                title: "LinkedIn page publishing",
-                description:
-                  "The LinkedIn connection the brain publishes to your organization's page with. Connect from LinkedIn in Studio's Publish section.",
-              }
-            : {
-                definitionId: "linkedin-publishing",
-                title: "LinkedIn publishing",
-                description:
-                  "The LinkedIn connection the brain publishes your posts with. Connect from LinkedIn in Studio's Publish section.",
-              },
+          {
+            definitionId: "linkedin-publishing",
+            title: "LinkedIn publishing",
+            description:
+              "The LinkedIn connection the brain publishes your posts with. Connect from LinkedIn in Studio's Publish section.",
+          },
         );
         const account = runtime.classRuntimeState.scoped({
           namespace: "linkedin-publishing.connection",
           schema: connectedAccountSchema,
         });
 
+        /** The app in use, and the person's token when it was issued for it. */
+        const current = async (
+          userId?: string,
+        ): Promise<PublishingConnection> => {
+          const [active, connected] = await Promise.all([
+            app.active(),
+            account.get(ACCOUNT_KEY),
+          ]);
+          const issued =
+            active !== null &&
+            connected !== null &&
+            (userId === undefined || connected.userId === userId) &&
+            connected.clientId === active.clientId &&
+            connected.organizationId === active.organizationId;
+          return {
+            app: active,
+            userId: issued ? connected.userId : undefined,
+            token: issued ? await connections.get(connected.userId) : null,
+          };
+        };
+
         const token = async (): Promise<LinkedInPublishingToken> => {
-          const connected = await account.get(accountKey);
-          if (!connected) return { status: "not-connected" };
-          // Posts publish as the Anchor: a connection made by someone who is
-          // no longer the Anchor, or no longer active, publishes nothing.
+          const { app: active, userId, token: stored } = await current();
+          if (!active || !userId || !stored) return { status: "not-connected" };
+          // A connection made by someone who is no longer the Anchor, or no
+          // longer active, publishes nothing.
           const users = (await runtime.auth()?.listUsers()) ?? [];
-          const user = users.find(({ userId }) => userId === connected.userId);
+          const user = users.find((candidate) => candidate.userId === userId);
           if (!user?.isAnchor || user.status !== "active") {
             return { status: "not-connected" };
           }
-          const connection = await connections.get(connected.userId);
-          if (!connection) return { status: "not-connected" };
-          if (isExpired(connection, now())) return { status: "expired" };
+          if (isExpired(stored, now())) return { status: "expired" };
           return {
             status: "connected",
-            accessToken: connection.accessToken,
-            ...(organizationId ? { organizationId } : {}),
+            accessToken: stored.accessToken,
+            ...(active.organizationId
+              ? { organizationId: active.organizationId }
+              : {}),
           };
         };
         // Posts may publish in a job worker; the token answers there too.
@@ -178,13 +154,12 @@ export function createLinkedInPublishingPackage(
         });
 
         const workspaceDeps = {
-          connections,
+          current,
           forget: async (userId: string): Promise<void> => {
             await connections.forget(userId);
-            await account.delete(accountKey);
+            await account.delete(ACCOUNT_KEY);
           },
-          publishesAs,
-          startUrl: new URL(PATHS.start, oauth.redirectUri).toString(),
+          startUrl: new URL(PATHS.start, origin).toString(),
           now,
         };
         const linkedIn = publishingHandlers(workspaceDeps);
@@ -200,33 +175,50 @@ export function createLinkedInPublishingPackage(
 
         return {
           linkedIn,
-          routes: createOAuthRoutes({
-            paths: PATHS,
-            mode: {
-              kind: "direct",
-              oauth: new LinkedInOAuthClient(
-                {
-                  ...oauth,
-                  scopes: organizationId
-                    ? ORGANIZATION_PUBLISHING_SCOPES
-                    : PUBLISHING_SCOPES,
+          routes: [
+            ...app.routes(),
+            ...createOAuthRoutes({
+              paths: PATHS,
+              mode: {
+                kind: "direct",
+                oauth: async (): Promise<LinkedInOAuthClient | null> => {
+                  const active = await app.active();
+                  if (!active) return null;
+                  const { clientId, clientSecret, organizationId } = active;
+                  return new LinkedInOAuthClient(
+                    {
+                      clientId,
+                      clientSecret,
+                      redirectUri,
+                      scopes: organizationId
+                        ? ORGANIZATION_PUBLISHING_SCOPES
+                        : PUBLISHING_SCOPES,
+                    },
+                    deps.fetch,
+                  );
                 },
-                deps.fetch,
-              ),
-            },
-            states: createOAuthStates(),
-            connections: {
-              save: async (userId, linkedInToken): Promise<void> => {
-                await connections.save(userId, linkedInToken);
-                await account.set(accountKey, { userId });
               },
-            },
-            resolveSession: async (request) =>
-              runtime.auth()?.resolveSession(request),
-            workspaceUrl: () => workspaceUrl,
-            now,
-            logger: runtime.logger,
-          }),
+              states: createOAuthStates(),
+              connections: {
+                save: async (userId, linkedInToken): Promise<void> => {
+                  const active = await app.active();
+                  if (!active) throw new Error("The LinkedIn app was removed");
+                  const { clientId, organizationId } = active;
+                  await connections.save(userId, linkedInToken);
+                  await account.set(ACCOUNT_KEY, {
+                    userId,
+                    clientId,
+                    ...(organizationId ? { organizationId } : {}),
+                  });
+                },
+              },
+              resolveSession: async (request) =>
+                runtime.auth()?.resolveSession(request),
+              workspaceUrl: () => workspaceUrl,
+              now,
+              logger: runtime.logger,
+            }),
+          ],
         };
       },
     },
@@ -234,7 +226,6 @@ export function createLinkedInPublishingPackage(
       // The Anchor's publishing connection, as Studio's LinkedIn page shows it.
       operations: (context) => {
         const { linkedIn } = context.state;
-        if (!linkedIn) return [];
         return [
           agentConnections.status(
             "linkedin-publishing",

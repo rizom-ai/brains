@@ -18,9 +18,12 @@ export type ConnectionOutcome = "connected" | "declined" | "failed";
 
 type Session = Awaited<ReturnType<AuthBackend["resolveSession"]>>;
 
-/** Direct: the instance's own LinkedIn app. Broker: the central broker's. */
+/**
+ * Direct: the instance's own LinkedIn app, read at each step so it can change
+ * without a restart; none while there is no app. Broker: the central broker's.
+ */
 export type ConsentMode =
-  | { kind: "direct"; oauth: LinkedInOAuthClient }
+  | { kind: "direct"; oauth: () => Promise<LinkedInOAuthClient | null> }
   | { kind: "broker"; broker: LinkedInBrokerClient };
 
 export interface OAuthRouteDeps {
@@ -97,14 +100,14 @@ export function createOAuthRoutes(deps: OAuthRouteDeps): WebRouteDefinition[] {
     const session = await deps.resolveSession(request);
     if (!session) return privateResponse(401);
     if (!isAnchor(session)) return privateResponse(403);
-    const state = deps.states.issue(session.userId);
     const { mode } = deps;
     if (mode.kind === "direct") {
-      return privateResponse(
-        302,
-        mode.oauth.authorizationUrl(state).toString(),
-      );
+      const oauth = await mode.oauth();
+      if (!oauth) return backToWorkspace("failed");
+      const state = deps.states.issue(session.userId);
+      return privateResponse(302, oauth.authorizationUrl(state).toString());
     }
+    const state = deps.states.issue(session.userId);
     try {
       return privateResponse(
         302,
@@ -119,14 +122,15 @@ export function createOAuthRoutes(deps: OAuthRouteDeps): WebRouteDefinition[] {
   };
 
   const callback =
-    (oauth: LinkedInOAuthClient) =>
+    (readOAuth: () => Promise<LinkedInOAuthClient | null>) =>
     async (request: Request): Promise<Response> => {
       const params = new URL(request.url).searchParams;
       const userId = await returningAnchor(request, params.get("state") ?? "");
       if (!userId) return backToWorkspace("failed");
       if (params.has("error")) return backToWorkspace("declined");
       const code = params.get("code");
-      if (!code) return backToWorkspace("failed");
+      const oauth = await readOAuth();
+      if (!code || !oauth) return backToWorkspace("failed");
       return connect(userId, () => oauth.exchange(code, deps.now()));
     };
 
