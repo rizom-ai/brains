@@ -24,6 +24,7 @@ import {
 } from "./guest-execution";
 import { guestTurnSettlement, type GuestPricing } from "./openai-guest-pricing";
 import { judgeGuestQuestion, neutralGuestRefusal } from "./guest-screening";
+import { guestEntityTarget } from "./guest-citations";
 import { reasoningProviderOptions } from "./generation-options";
 import { toolConfirmationSchema, type Tool } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
@@ -251,9 +252,13 @@ export function createBrainAgentFactory(
     );
 
     const stepLimit = config.stepLimit ?? 10;
+    const isGuestPage = (entity: unknown): boolean =>
+      guestEntityTarget(entity, config.entityLinks) !== undefined;
     const agent = new ToolLoopAgent({
       model,
-      callOptionsSchema: brainCallOptionsSchema,
+      callOptionsSchema: brainCallOptionsSchema.extend({
+        guestSourceRequested: z.boolean().optional(),
+      }),
       // A tool result is answered by the answer model when one is set.
       // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- Return type inferred by SDK
       prepareStep: ({ steps, messages, runtimeContext }) => {
@@ -264,7 +269,13 @@ export function createBrainAgentFactory(
         };
         const lookup =
           runtimeContext["guestSearch"] === true
-            ? guestLookupStep(steps, stepLimit)
+            ? guestLookupStep(
+                steps,
+                stepLimit,
+                runtimeContext["guestSourceRequested"] === true
+                  ? isGuestPage
+                  : undefined,
+              )
             : {};
         const last = steps.at(-1);
         if (!last) {
@@ -315,6 +326,9 @@ export function createBrainAgentFactory(
               { prepareModelInputs: toolOptions.strictTools },
             );
         const allowedToolNames = allowedTools.map((t) => t.name);
+        const guestSearch = guest && allowedToolNames.includes("system_search");
+        const guestSourceRequested =
+          guestSearch && callOptions.guestSourceRequested === true;
 
         const guideSearch =
           capabilities.provider === "local" &&
@@ -348,6 +362,7 @@ export function createBrainAgentFactory(
             ...toolOptions,
             userText: callOptions.userText,
             judge: options.judge,
+            ...(guestSourceRequested && { isGuestPage }),
             ...(capabilities.provider === "local" &&
               !guest && { localReads: true }),
             ...((guest || capabilities.provider === "local") &&
@@ -377,7 +392,8 @@ export function createBrainAgentFactory(
           runtimeContext: {
             ...settings.runtimeContext,
             incomingPeer: callOptions.interfaceType === "a2a",
-            guestSearch: guest && allowedToolNames.includes("system_search"),
+            guestSearch,
+            guestSourceRequested,
             memberSearch: personalSearch,
             publicPeerSearch,
           },
@@ -481,7 +497,15 @@ export function createBrainAgentFactory(
           };
         const { result, text, declined, retriedAfter } =
           await retryDeclinedTurnOnce((onStepEnd) =>
-            agent.generate({ ...params, onStepEnd }),
+            agent.generate({
+              ...params,
+              onStepEnd,
+              options: {
+                ...params.options,
+                guestSourceRequested:
+                  judgment.kind === "judged" && judgment.sourceRequested,
+              },
+            }),
           );
         return {
           text,
