@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1175
+
+### Patch Changes
+
+- [#1861](https://github.com/rizom-ai/brains/pull/1861) [`b144684`](https://github.com/rizom-ai/brains/commit/b14468412f2cacf2455d628610edcb562f4c7b88) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A chat with the brain can be shared from Studio with the team, a people group or certain people. They read it from the beginning and go on with it under their own names; answers that may hold what they cannot see are left out for them. Admins no longer see other people's chats unless these are shared.
+
 ## 0.2.0-alpha.1174
 
 ### Patch Changes
