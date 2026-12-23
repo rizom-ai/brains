@@ -43,6 +43,7 @@ copyDeployScripts(join(packageDir, "templates", "deploy", "scripts"), [
   "predeploy-backup-capture.ts",
   "predeploy-backup-remote-steps.ts",
   "predeploy-backup-report.ts",
+  "prepare-brain-volume.ts",
   "cloudflare-api.ts",
   "hetzner-api.ts",
   "install-health-watchdog.ts",

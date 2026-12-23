@@ -142,6 +142,7 @@ export const deployScriptNames = [
   "predeploy-backup-capture.ts",
   "predeploy-backup-remote-steps.ts",
   "predeploy-backup-report.ts",
+  "prepare-brain-volume.ts",
   "verify-host.ts",
   "verify-origin.ts",
   "provision-server.ts",
@@ -187,6 +188,7 @@ const deployScriptFingerprints: Record<DeployScriptName, string> = {
   "predeploy-backup-remote-steps.ts":
     "export function renderPredeployReadinessProgram",
   "predeploy-backup-report.ts": "export function parsePredeployBackupOutput",
+  "prepare-brain-volume.ts": "export async function prepareBrainVolume",
   "verify-host.ts": "prepareDeployHost(",
   "verify-origin.ts": "async function verifyOrigin(",
   "provision-server.ts": 'requireEnv("HCLOUD_TOKEN")',
