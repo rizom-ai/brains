@@ -132,12 +132,41 @@ describe("operational reviews", () => {
           true,
         );
       };
+      const status = (): ReturnType<typeof harness.executeTool> =>
+        harness.executeTool(
+          "playbook_manage",
+          { action: "status", playbookId },
+          { conversationId },
+        );
+      const unstarted = await status();
+      expect(unstarted).toMatchObject({
+        success: true,
+        data: {
+          playbook: { id: playbookId, status: "active" },
+          guidance: expect.stringContaining("no record of this review"),
+        },
+      });
+      expect(unstarted).not.toHaveProperty("data.activeRun");
       await start();
+      expect(await status()).toMatchObject({
+        success: true,
+        data: {
+          activeRun: { status: "active" },
+          guidance: expect.stringContaining("still open"),
+        },
+      });
       await finish("first");
       const before = await store.list();
       const id = before[0]?.value.id;
       if (!id || before[0]?.value.status !== "completed")
         throw new Error("Missing completed review");
+      expect(await status()).toMatchObject({
+        success: true,
+        data: {
+          activeRun: { id, status: "completed" },
+          guidance: expect.stringContaining("review is complete"),
+        },
+      });
       const context = async (
         userPermissionLevel: string,
         conversation = conversationId,

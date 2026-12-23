@@ -34,6 +34,7 @@ import type {
 type ChannelNoticeSchema = z.ZodObject<{
   key: z.ZodString;
   forGroup: z.ZodOptional<z.ZodBoolean>;
+  groupId: z.ZodOptional<z.ZodString>;
   cards: z.ZodArray<
     z.ZodObject<{
       id: z.ZodString;
@@ -70,6 +71,8 @@ const channelNoticeSchema: ChannelNoticeSchema = z.object({
   key: z.string().min(1),
   /** Announced in a group's room: what it lists is that group's alone. */
   forGroup: z.boolean().optional(),
+  /** The audience at capture, even if delivery happens much later. */
+  groupId: z.string().min(1).optional(),
   cards: z.array(
     z.object({
       id: z.string().min(1),
@@ -282,20 +285,36 @@ function isWithBrain(message: PositionedMessage["message"]): boolean {
  * keeps the name it was started with (once only the channel's id); never the
  * id itself.
  */
-function channelNameOf(
-  messages: PositionedMessage["message"][],
-  conversation: { channelId: string; channelName?: string | undefined },
-): string | undefined {
-  const named = [...messages]
+async function channelNameOf(
+  positioned: PositionedMessage[],
+  conversation: {
+    id: string;
+    channelId: string;
+    channelName?: string | undefined;
+  },
+  conversations: ChannelPickupDeps["conversations"],
+): Promise<string | undefined> {
+  const named = [...positioned]
     .reverse()
     .map(
-      (message) =>
+      ({ message }) =>
         conversationMessageMetadataSchema.safeParse(message.metadata).data
           ?.source?.channelName,
     )
     .find((name) => name && name !== conversation.channelId);
   const fallback = conversation.channelName;
-  return named ?? (fallback !== conversation.channelId ? fallback : undefined);
+  const [first] = positioned;
+  if (named || !first || !fallback || fallback === conversation.channelId)
+    return named;
+  // The conversation's stored name belongs to its original audience, which
+  // may predate the context window. Only look it up when we need a fallback.
+  if (first.position === 1) return fallback;
+  const [original] = await conversations.getMessages(conversation.id, {
+    range: { start: 1, end: 1 },
+  });
+  return original && groupOf(original) === groupOf(first.message)
+    ? fallback
+    : undefined;
 }
 
 function sourceMessageIdOf(item: {
@@ -405,10 +424,17 @@ export async function pickUpChannel(
   }
 
   // The claim keeps what the bookmark holds, notices still to post included.
-  const claimed: ChannelBookmark = {
-    ...current,
-    claim: { through: count, jobId, at: now.toISOString() },
-  };
+  const claim = { through: count, jobId, at: now.toISOString() };
+  const claimed: ChannelBookmark = { ...current, claim };
+  // A retry can take over the same job. Match the specific claim, not just
+  // the job id, without treating concurrent updates to notices as a takeover.
+  const ownsClaim = (latest: ChannelBookmark | null): boolean =>
+    latest?.claim?.jobId === claim.jobId &&
+    latest.claim.at === claim.at &&
+    latest.claim.through === claim.through &&
+    latest.processedThrough === current.processedThrough;
+  const stillClaimed = async (): Promise<boolean> =>
+    ownsClaim(await teamDeps.bookmarks.get(conversationId));
   const won = stored
     ? await teamDeps.bookmarks.compareAndSet(conversationId, stored, claimed)
     : await teamDeps.bookmarks.setIfNotExists(conversationId, claimed);
@@ -447,17 +473,25 @@ export async function pickUpChannel(
   const key = batchKey(conversationId, groupId);
   const context = positioned.filter(({ position }) => position < from);
   const fresh = positioned.filter(({ position }) => position >= from);
-  const own = await ownCards(deps, conversationId, key, from);
-  const { items, updates, withdrawals } = await deps.extractor.extract({
-    context,
-    fresh,
-    members: (await deps.members()).filter(
-      ({ id }) => !group || group.userIds.has(id),
-    ),
-    cards: own,
-  });
-
-  const channelName = channelNameOf(messages, conversation);
+  const own = fresh.length
+    ? await ownCards(deps, conversationId, key, from)
+    : [];
+  const { items, updates, withdrawals } = fresh.length
+    ? await deps.extractor.extract({
+        context,
+        fresh,
+        members: (await deps.members()).filter(
+          ({ id }) => !group || group.userIds.has(id),
+        ),
+        cards: own,
+      })
+    : { items: [], updates: [], withdrawals: [] };
+  const channelName = await channelNameOf(
+    positioned,
+    conversation,
+    deps.conversations,
+  );
+  if (!(await stillClaimed())) return { status: "claimed-elsewhere" };
   const origin = {
     kind: "conversation",
     conversationId,
@@ -573,29 +607,32 @@ export async function pickUpChannel(
     Promise.resolve([]),
   );
 
-  const decided = deps.claims
-    ? await pickUpClaims(
-        {
-          extractor: deps.claims.extractor,
-          insights: deps.claims.insights,
-          entityService: deps.entityService,
-          visibility: deps.visibility,
-        },
-        {
-          origin: {
-            conversationId,
-            interfaceType: conversation.interfaceType,
-            channelId: conversation.channelId,
-            ...(channelName ? { channelName } : {}),
+  const decided =
+    deps.claims && fresh.length
+      ? await pickUpClaims(
+          {
+            extractor: deps.claims.extractor,
+            insights: deps.claims.insights,
+            entityService: deps.entityService,
+            visibility: deps.visibility,
           },
-          key,
-          context,
-          fresh,
-          rejected,
-          own: current.own ?? {},
-        },
-      )
-    : undefined;
+          {
+            origin: {
+              conversationId,
+              interfaceType: conversation.interfaceType,
+              channelId: conversation.channelId,
+              ...(channelName ? { channelName } : {}),
+            },
+            key,
+            context,
+            fresh,
+            rejected,
+            own: current.own ?? {},
+            stillClaimed,
+          },
+        )
+      : undefined;
+  if (decided === null) return { status: "claimed-elsewhere" };
   const decisionCards = [
     ...(decided?.claims ?? []).map(
       ({ kind, id, title, sourceMessageId }): NoticeCard => ({
@@ -625,6 +662,7 @@ export async function pickUpChannel(
   // Before the batch counts as done, so a run that died here shares on its
   // next try. Until then only admins can read what it wrote.
   if (group) {
+    if (!(await stillClaimed())) return { status: "claimed-elsewhere" };
     await Promise.all([
       ...found.map(({ id }) =>
         group.share({ entityType: ACTION_ITEM_ENTITY_TYPE, id }),
@@ -637,8 +675,10 @@ export async function pickUpChannel(
 
   // Finish only while the claim is still this run's; announce everything
   // the batch did that no earlier notice lists, so a crashed run's is too.
-  await updateBookmark(deps.bookmarks, conversationId, (latest) => {
-    if (latest?.claim?.jobId !== jobId) return undefined;
+  const finish = (
+    latest: ChannelBookmark | null,
+  ): ChannelBookmark | undefined => {
+    if (!latest || !ownsClaim(latest)) return undefined;
     const notices = latest.notices ?? [];
     const announced = new Set(
       notices.flatMap((notice) => notice.cards.map(announcement)),
@@ -669,7 +709,7 @@ export async function pickUpChannel(
     const batch: ChannelNotice[] = Array.from(
       { length: Math.ceil(fresh.length / SPACE_NOTICE_ITEM_LIMIT) },
       (_, index) => ({
-        ...(groupId && { forGroup: true }),
+        ...(groupId && { forGroup: true, groupId }),
         key: `${from}-${through}${index > 0 ? `-${index + 1}` : ""}`,
         cards: fresh.slice(
           index * SPACE_NOTICE_ITEM_LIMIT,
@@ -690,22 +730,30 @@ export async function pickUpChannel(
           }
         : {}),
     };
-  });
-  if (through < count) await pickUpChannel(teamDeps, conversationId, jobId);
+  };
+  if (!(await updateBookmark(deps.bookmarks, conversationId, finish))) {
+    if (await stillClaimed())
+      throw new Error("Could not advance channel pickup bookmark.");
+    return { status: "claimed-elsewhere" };
+  }
+  const nextBatch =
+    through < count
+      ? await pickUpChannel(teamDeps, conversationId, jobId)
+      : undefined;
+  const later = nextBatch?.status === "processed" ? nextBatch : undefined;
+  const createdClaims = (kind: "decision" | "insight"): string[] =>
+    (decided?.claims ?? []).flatMap((item) =>
+      item.kind === kind && item.hash ? [item.id] : [],
+    );
   return {
     status: "processed",
-    through,
-    created: results,
-    ...(decided && {
-      decisions: decided.claims.flatMap(({ kind, id, hash }) =>
-        kind === "decision" && hash ? [id] : [],
-      ),
+    through: later?.through ?? through,
+    created: [...results, ...(later?.created ?? [])],
+    ...(deps.claims && {
+      decisions: [...createdClaims("decision"), ...(later?.decisions ?? [])],
     }),
-    ...(decided &&
-      deps.claims?.insights && {
-        insights: decided.claims.flatMap(({ kind, id, hash }) =>
-          kind === "insight" && hash ? [id] : [],
-        ),
-      }),
+    ...(deps.claims?.insights && {
+      insights: [...createdClaims("insight"), ...(later?.insights ?? [])],
+    }),
   };
 }

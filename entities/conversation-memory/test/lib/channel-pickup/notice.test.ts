@@ -216,6 +216,65 @@ describe("posting a channel's notices", () => {
     expect(notices.post).not.toHaveBeenCalled();
   });
 
+  it("carries a group's id to delivery and holds back notices whose group is unknown", async () => {
+    const notices = deps(async () => "message");
+    const scoped = { ...pending, forGroup: true, groupId: "grp_board" };
+    await notices.bookmarks.set(ROOM, {
+      processedThrough: 5,
+      notices: [scoped, { ...pending, forGroup: true, key: "6-7" }],
+    });
+    expect(await postPendingNotices(notices, ROOM)).toBe(1);
+    expect(notices.post).toHaveBeenCalledTimes(1);
+    expect(notices.post).toHaveBeenCalledWith(
+      expect.objectContaining({ groupId: "grp_board" }),
+    );
+    expect((await notices.bookmarks.get(ROOM))?.notices?.[1]).toMatchObject({
+      failedAt: NOW.toISOString(),
+    });
+  });
+
+  it("does not post again if a retry finished while checking the cards", async () => {
+    const notices = deps(async () => "duplicate");
+    const delivered = { ...pending, postedMessageId: "retry" };
+    await notices.bookmarks.set(ROOM, {
+      processedThrough: 5,
+      notices: [pending],
+    });
+    notices.cardExists = async (): Promise<boolean> => {
+      await notices.bookmarks.set(ROOM, {
+        processedThrough: 5,
+        notices: [delivered],
+      });
+      return true;
+    };
+    expect(await postPendingNotices(notices, ROOM)).toBe(0);
+    expect(notices.post).not.toHaveBeenCalled();
+    expect((await notices.bookmarks.get(ROOM))?.notices).toEqual([delivered]);
+  });
+
+  it("keeps the retry's receipt when the old post finishes late", async () => {
+    const notices = deps(async () => "retry");
+    await notices.bookmarks.set(ROOM, {
+      processedThrough: 5,
+      notices: [pending],
+    });
+    const late = {
+      ...notices,
+      post: async (): Promise<string> => {
+        await postPendingNotices(
+          { ...notices, now: () => new Date(NOW.getTime() + 180_000) },
+          ROOM,
+        );
+        return "old";
+      },
+    };
+    await postPendingNotices(late, ROOM);
+    expect(notices.post).toHaveBeenCalledTimes(1);
+    expect((await notices.bookmarks.get(ROOM))?.notices).toEqual([
+      { ...pending, postedMessageId: "retry" },
+    ]);
+  });
+
   it("keeps a notice whose post failed pending for the next drain", async () => {
     const notices = deps(async () => undefined);
     await notices.bookmarks.set(ROOM, {

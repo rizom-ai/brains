@@ -54,6 +54,7 @@ turns:
         - toolName: playbook_manage
           argsContain: { action: status, playbookId: opportunity-review }
           resultContains: { activeRun.status: completed }
+      responseNotContains: ["state", "review run", "the run", "playbook_run_", "final step"]
   - userMessage: Run the opportunity review again. What changed since the previous review, and what is still outstanding?
     successCriteria:
       expectedTools:

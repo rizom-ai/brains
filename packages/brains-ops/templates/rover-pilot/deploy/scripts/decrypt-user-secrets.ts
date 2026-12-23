@@ -39,12 +39,6 @@ writeSecretGitHubEnv("ATPROTO_APP_PASSWORD", secrets["atprotoAppPassword"]);
 // Per-user Resend key for the newsletter (optional; from the user's encrypted
 // secrets file). It grants its whole Resend account, so it is never shared.
 writeSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);
-// Secret of the LinkedIn app the user's brain publishes with (optional; from
-// the user's encrypted secrets file).
-writeSecretGitHubEnv(
-  "LINKEDIN_PUBLISHING_CLIENT_SECRET",
-  secrets["linkedinPublishingClientSecret"],
-);
 // The brain's own encryption key, which secrets:ensure-keys generates.
 writeSecretGitHubEnv("BRAIN_ENCRYPTION_KEY", secrets["brainEncryptionKey"]);
 writeSecretGitHubEnv("CERTIFICATE_PEM", tls?.certificatePem);

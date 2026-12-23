@@ -116,12 +116,13 @@ function consentMode(
     );
   }
   if (oauth) {
+    const client = new LinkedInOAuthClient(
+      { ...oauth, scopes: PORTABILITY_SCOPES },
+      deps.fetch,
+    );
     return {
       kind: "direct",
-      oauth: new LinkedInOAuthClient(
-        { ...oauth, scopes: PORTABILITY_SCOPES },
-        deps.fetch,
-      ),
+      oauth: async (): Promise<LinkedInOAuthClient> => client,
     };
   }
   if (broker) {

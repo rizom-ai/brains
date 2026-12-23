@@ -20,6 +20,15 @@ describe("space notice requests", () => {
     expect(spaceNoticeRequestSchema.safeParse(notice(10)).success).toBe(true);
   });
 
+  it("preserves the intended group on a queued notice", () => {
+    const request = spaceNoticeRequestSchema.parse(notice(1));
+    const scoped = { ...request, groupId: "grp_board" };
+    expect(spaceNoticeRequestSchema.parse(scoped)).toEqual(scoped);
+    expect(
+      spaceNoticeRequestSchema.safeParse({ ...request, groupId: "" }).success,
+    ).toBe(false);
+  });
+
   it("refuses more than Discord can show in one message", () => {
     expect(spaceNoticeRequestSchema.safeParse(notice(11)).success).toBe(false);
   });

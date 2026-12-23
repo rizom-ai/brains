@@ -65,8 +65,8 @@ const eventNamesSchema: z.ZodArray<z.ZodString> = z.array(z.string().min(1));
  * engine. Each fact appears once: the active run only in `activeRun`, the
  * state's instructions, Done When, and transitions only in `currentState`.
  * The event lists name events of `currentState.transitions`, and
- * `guidance` explains an operator action or a start that reused a completed
- * review. Per-turn rules live in the active-playbook context item.
+ * `guidance` explains an operator action, a review's status or how to
+ * repeat it. Per-turn rules live in the active-playbook context item.
  */
 export const playbookStatusResponseSchema: StrictObjectSchema<{
   completedReview: z.ZodOptional<typeof playbookRunSummarySchema>;

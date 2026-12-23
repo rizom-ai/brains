@@ -4,7 +4,6 @@ import { atprotoEnvSchema } from "@brains/atproto/env-schema";
 import { shellEnvVars } from "@brains/core/env-schema";
 import { directorySyncEnvSchema } from "@brains/directory-sync/env-schema";
 import { linkedInImportEnvSchema } from "@brains/linkedin-import/env-schema";
-import { linkedInPublishingEnvSchema } from "@brains/linkedin-publishing/env-schema";
 import { chatEnvSchema } from "@brains/chat/env-schema";
 import { matrixServerEnvSchema } from "@brains/matrix-server/env-schema";
 import { emailEnvSchema } from "@brains/email/env-schema";
@@ -27,5 +26,4 @@ export const canonicalEnvSchema: EnvVarDecl[] = [
   ...cloudflareCacheEnvSchema,
   ...stockPhotoEnvSchema,
   ...linkedInImportEnvSchema,
-  ...linkedInPublishingEnvSchema,
 ];

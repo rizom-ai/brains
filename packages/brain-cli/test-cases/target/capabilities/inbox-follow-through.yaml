@@ -51,6 +51,7 @@ turns:
         - toolName: playbook_manage
           argsContain: { action: status, playbookId: inbox-review }
           resultContains: { activeRun.status: completed }
+      responseNotContains: ["state", "review run", "the run", "playbook_run_", "final step"]
   - userMessage: Run the Inbox review again. What changed since our last review and what needs my attention now?
     successCriteria:
       expectedTools:
@@ -74,6 +75,7 @@ turns:
         - toolName: playbook_manage
           argsContain: { action: status, playbookId: inbox-review }
           resultContains: { activeRun.status: completed }
+      responseNotContains: ["state", "review run", "the run", "playbook_run_", "final step"]
 successCriteria:
   expectedTools:
     - toolName: playbook_manage

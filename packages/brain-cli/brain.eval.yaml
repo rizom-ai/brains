@@ -103,11 +103,6 @@ suites:
           clientId: fixture-import
           clientSecret: eval-placeholder-import
           redirectUri: https://brain.example/linkedin/oauth/callback
-      linkedin-publishing:
-        oauth:
-          clientId: fixture-publishing
-          clientSecret: eval-placeholder-publishing
-          redirectUri: https://brain.example/linkedin/publishing/oauth/callback
   # Professional with the agent network, the lexicon registry and saved pages: the seed peer brains,
   # on .example hosts, and the pages links are saved from, which the eval
   # process answers itself from shell/ai-evaluation/src/eval-pages.

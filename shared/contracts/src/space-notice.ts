@@ -39,6 +39,7 @@ type SpaceNoticeRequestSchema = z.ZodObject<
   SpaceNoticeContentSchema["shape"] & {
     channelId: z.ZodString;
     interfaceType: z.ZodString;
+    groupId: z.ZodOptional<z.ZodString>;
     reactions: z.ZodArray<
       z.ZodObject<{ messageId: z.ZodString; emoji: z.ZodString }>
     >;
@@ -55,6 +56,8 @@ export const spaceNoticeRequestSchema: SpaceNoticeRequestSchema =
     /** The space's channel, as its conversation records it (the chat SDK's id). */
     channelId: z.string().min(1),
     interfaceType: z.string().min(1),
+    /** A group notice may only be delivered to this group's current room. */
+    groupId: z.string().min(1).optional(),
     reactions: z.array(
       z.object({ messageId: z.string().min(1), emoji: z.string().min(1) }),
     ),
