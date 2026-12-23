@@ -4,12 +4,13 @@ Canonical brain runtime and CLI.
 
 ## Quick start
 
+Enter your OpenAI key when prompted. If you use `--no-interactive`, create `.env` only if missing, run `chmod 600 .env`, and set `OPENAI_API_KEY` before starting.
+
 ```bash
 bun add -g @rizom/brain
 brain init my-brain --recipe personal
 cd my-brain
 bun install
-# If you skipped the key prompt, copy .env.example to .env and set OPENAI_API_KEY
 bunx brain start
 ```
 

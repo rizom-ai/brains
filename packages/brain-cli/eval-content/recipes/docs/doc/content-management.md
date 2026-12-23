@@ -10,7 +10,7 @@ description: "Import files, choose who can read them and publish content"
 
 `brains` treats content as typed markdown entities. You can work with those entities through chat/MCP tools, the Studio, direct markdown edits, or plugin-owned generation jobs. The same content graph powers search, agent context, Studio editing, and static-site publishing.
 
-**Before importing:** [choose an audience](/docs/visibility). New notes default to Public. Keep the originals, try a single harmless file and check the saved result in **Studio → Library** before importing a folder.
+**Before importing:** [choose an audience](/docs/visibility). New Markdown notes imported without `visibility` default to Public, even on Team brains. Keep the originals, try a single harmless file and check the saved result in **Studio → Library** before importing a folder.
 
 - **Using Studio?** [Write or edit a note](/docs/studio#library), [bring in attachments](#chat-uploads) or [resolve a conflict](#edit-conflicts).
 - **Publishing?** [Check the live website](/docs/troubleshooting#post-not-live) separately from the entry's publication status.
