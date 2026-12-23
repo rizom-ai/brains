@@ -11,5 +11,5 @@ bundles: [chat, add-on]
 docs: [docs/interface-setup]
 maturity: Shipped
 note: opt-in
-checkedAt: 0.2.0-alpha.1137
+checkedAt: 0.2.0-alpha.1179 # Connection setup review: the brain can answer an Admin with a link to a shared connection's form, and LinkedIn's app form leads straight to LinkedIn's approval; only the outgoing sender address can be filled in by a link; incoming mail is unchanged.
 ---

@@ -37,7 +37,7 @@ const input: z.ZodType<AppInput> = z.strictObject({
     .optional(),
 });
 
-function appSurface(redirectUri: string): ConnectionType {
+function appSurface(redirectUri: string, startPath: string): ConnectionType {
   return {
     kind: "connection",
     id: "linkedin-publishing",
@@ -45,10 +45,12 @@ function appSurface(redirectUri: string): ConnectionType {
     group: "Publishing",
     description: "Publish posts to your LinkedIn profile or your page.",
     guidance: `Create an app at linkedin.com/developers and add this redirect URL on its Auth tab: ${redirectUri}. Your own profile needs Share on LinkedIn and Sign In with OpenID Connect; a page needs the Community Management API.`,
-    afterChange: "Next, connect LinkedIn under Publish → LinkedIn.",
+    afterChange:
+      "The Anchor connects LinkedIn with it under Publish → LinkedIn.",
+    next: { label: "Save and connect LinkedIn", path: startPath },
     limit: 1,
     fields: [
-      { kind: "text", key: "clientId", label: "Client ID" },
+      { kind: "text", key: "clientId", label: "Client ID", prefill: true },
       {
         kind: "secret",
         key: "clientSecret",
@@ -61,6 +63,7 @@ function appSurface(redirectUri: string): ConnectionType {
         label: "Page number",
         hint: "The number in your page's admin address. Leave empty to post on your own profile.",
         optional: true,
+        prefill: true,
       },
     ],
   };
@@ -70,9 +73,10 @@ function appSurface(redirectUri: string): ConnectionType {
 export function linkedInApp(
   runtime: ServiceRuntime,
   redirectUri: string,
+  startPath: string,
 ): OwnerConnection<LinkedInApp, AppInput> {
   return new OwnerConnection<LinkedInApp, AppInput>(runtime, {
-    surface: appSurface(redirectUri),
+    surface: appSurface(redirectUri, startPath),
     delegated: true,
     schema: appSchema,
     input,
