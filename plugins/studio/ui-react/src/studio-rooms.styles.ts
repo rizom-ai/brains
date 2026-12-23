@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 
 const PHONE = "@media (max-width: 640px)";
-const NARROW = "@media (max-width: 1100px)";
+const WIDE = "@media (min-width: 1200px)";
 
 /** Rooms and direct messages: who somebody is, who can read, and starting one. */
 export const roomStyles: Record<
@@ -155,14 +155,14 @@ export const roomStyles: Record<
     minHeight: 0,
   },
   aside: {
-    position: { default: "static", [NARROW]: "absolute" },
+    position: { default: "absolute", [WIDE]: "static" },
     inset: 0,
     zIndex: 2,
-    width: { default: 292, [NARROW]: "auto" },
+    width: { default: "auto", [WIDE]: 292 },
     flexShrink: 0,
     overflowY: "auto",
     padding: { default: 20, [PHONE]: 16 },
-    borderInlineStartWidth: { default: 1, [NARROW]: 0 },
+    borderInlineStartWidth: { default: 0, [WIDE]: 1 },
     borderInlineStartStyle: "solid",
     borderInlineStartColor: "var(--console-rule)",
     backgroundColor: "var(--console-frame)",
