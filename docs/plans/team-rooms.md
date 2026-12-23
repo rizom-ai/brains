@@ -68,7 +68,16 @@ The brain is already in those channels through `@brains/chat`, so it relays betw
 | **Slack**   | as the person, when their Slack account is connected to them; otherwise named, and marked as from Slack | as the person, with their own Slack authorization (`chat:write` on a user token)                  |
 | **Discord** | the same                                                                                                | under their name through a webhook; a reply or mention there does not reach their Discord account |
 
-**Their rules.** Slack's API terms (effective October 10, 2025) forbid persistent copies for apps offered to other organizations, and do not clearly settle it for an app a team makes for its own workspace. So each team uses its own Slack app, never one shared by all brains. Discord's developer policy still has to be read before that door is built.
+**Their rules.** Slack's API terms (effective October 10, 2025) forbid persistent copies for apps offered to other organizations, and do not clearly settle it for an app a team makes for its own workspace. So each team uses its own Slack app, never one shared by all brains. Discord's Developer Terms and Developer Policy (both effective July 8, 2024) don't mention relaying to another chat. What a bot collects may be kept as long as the app's stated function needs it, on these conditions:
+
+- It is updated or deleted when the person who wrote it, or Discord, asks.
+- It is encrypted at rest.
+- A privacy policy says what is kept, who gets it and how to have it deleted.
+- It goes to no third party, except a service provider that agreed in writing to use it only for this, or where the person asks for it. So it stays out of rooms shared with another team.
+- No model is trained on it. Answering from it is not mentioned.
+- It is deleted once the team stops using the bot.
+
+They are the team's own words, so on the last point the team decides, with the rule in view, and nothing is deleted by itself. Every message from Discord is marked as such, which makes deleting one person's, or all of them, possible.
 
 ## Phases
 
@@ -125,7 +134,17 @@ A conversation opens beside the entry it is about. Selected messages become a no
 
 ### 5. The doors
 
-Slack, then Discord. A channel is connected to a room by an admin.
+Discord, then Slack: the Rizom team already uses Discord, and no fleet brain has Slack. Both use the same way of connecting, relaying and removing. Mockup: [team-rooms-discord-mockup.html](./team-rooms-discord-mockup.html).
+
+**Connecting.** An admin who is in a room connects a channel to it, from _Who is here_. It is a channel the brain's bot is already in and that is marked as the team's (_Team channel IDs_ under Connections); the admin confirms that only the team can read it. A channel guests can read cannot be connected. The brain has to be in the room, a channel belongs to one room, and a direct message or a room about an entry takes none. The channel is told what is kept and how to have it removed.
+
+**Relaying.** New messages go both ways, with replies, files, edits and deletions; earlier ones stay where they are. What came from one side is never sent back to it. The brain answers once, in the room, and that answer goes to the channel. The head of the room and the line above the message box say that the channel reads along. If either side cannot be reached, its messages follow later, in order and once.
+
+**Removing.** An admin removes what one person wrote on Discord: from the room, and from what the brain remembers of it. Notes made from it stay until someone decides about them. A person can ask the brain for it in the channel, which tells the admins. Disconnecting asks whether to keep or delete what came from Discord.
+
+Tests first: a message goes over once in each direction and never comes back; a restart between receiving and sending loses and repeats nothing; an edit or deletion on Discord does the same in the room; a channel that is no longer marked as the team's stops at once, and the room's members are told; someone whose Discord account is not linked is shown by their Discord name, and has no rights here; removing one person's messages also takes them out of the brain's memory and search; disconnecting with _Delete_ leaves nothing that came from Discord, and with _Keep_ everything.
+
+To find out first: how a message from someone without an account here appears in Element. The homeserver has to show it under their name without giving them an account that can sign in.
 
 ### 6. Between teams
 
