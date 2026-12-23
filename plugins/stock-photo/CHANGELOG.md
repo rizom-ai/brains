@@ -1,5 +1,14 @@
 # @brains/stock-photo
 
+## 0.2.0-alpha.1173
+
+### Patch Changes
+
+- Updated dependencies [[`09430c3`](https://github.com/rizom-ai/brains/commit/09430c3e0a644babb7812055643bb8e08f7b873a)]:
+  - @brains/utils@0.2.0-alpha.1173
+  - @brains/sdk@0.2.0-alpha.1173
+  - @brains/image@0.2.0-alpha.1173
+
 ## 0.2.0-alpha.1172
 
 ### Patch Changes

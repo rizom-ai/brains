@@ -1,5 +1,31 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1173
+
+### Patch Changes
+
+- [#1858](https://github.com/rizom-ai/brains/pull/1858) [`54ac68a`](https://github.com/rizom-ai/brains/commit/54ac68a06f48ce8c4e63133f9ef09e7af2fd8bb5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run an Inbox, Board or opportunity review again in the same chat to compare previously opened cards or opportunities with their current state. A new deadline, changed owner or note can be distinguished from completed work, and a saved opportunity decision from a suggestion. The comparison doesn't change any records.
+
+  Chat now checks for a separate request to add a Board note, so explaining a card move need not leave a note in your name.
+
+- Updated dependencies [[`09430c3`](https://github.com/rizom-ai/brains/commit/09430c3e0a644babb7812055643bb8e08f7b873a), [`54ac68a`](https://github.com/rizom-ai/brains/commit/54ac68a06f48ce8c4e63133f9ef09e7af2fd8bb5)]:
+  - @brains/ai-service@0.2.0-alpha.1173
+  - @brains/utils@0.2.0-alpha.1173
+  - @brains/contracts@0.2.0-alpha.1173
+  - @brains/mcp-service@0.2.0-alpha.1173
+  - @brains/content-service@0.2.0-alpha.1173
+  - @brains/atproto-contracts@0.2.0-alpha.1173
+  - @brains/content-formatters@0.2.0-alpha.1173
+  - @brains/site-composition@0.2.0-alpha.1173
+  - @brains/conversation-service@0.2.0-alpha.1173
+  - @brains/entity-service@0.2.0-alpha.1173
+  - @brains/identity-service@0.2.0-alpha.1173
+  - @brains/job-queue@0.2.0-alpha.1173
+  - @brains/messaging-service@0.2.0-alpha.1173
+  - @brains/recurring-checks@0.2.0-alpha.1173
+  - @brains/runtime-state@0.2.0-alpha.1173
+  - @brains/templates@0.2.0-alpha.1173
+
 ## 0.2.0-alpha.1172
 
 ### Patch Changes

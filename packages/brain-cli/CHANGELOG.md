@@ -1,5 +1,19 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1173
+
+### Patch Changes
+
+- [#1856](https://github.com/rizom-ai/brains/pull/1856) [`28f13c5`](https://github.com/rizom-ai/brains/commit/28f13c5b2c8cf202ebac9da4a99401b1116c8e3e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a people group's own room the brain now also uses what is shared with that group, as long as everyone in the room is in the group. What is said there is not used anywhere else.
+
+- [#1860](https://github.com/rizom-ai/brains/pull/1860) [`5904b9c`](https://github.com/rizom-ai/brains/commit/5904b9c79a3efbdc1601269ea8bf7832f01147b1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Decisions and action items are now also picked up in the team's own room and in a people group's room, without configuring them as chat spaces. What is picked up in a group's room is shared with that group and nobody else.
+
+- [#1857](https://github.com/rizom-ai/brains/pull/1857) [`09430c3`](https://github.com/rizom-ai/brains/commit/09430c3e0a644babb7812055643bb8e08f7b873a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Resolve visitor answer citations from the public records and peer sources retrieved for that turn. Keep exact page sections and source credits, and show unsupported links as text instead of sending visitors to a guessed address.
+
+- [#1858](https://github.com/rizom-ai/brains/pull/1858) [`54ac68a`](https://github.com/rizom-ai/brains/commit/54ac68a06f48ce8c4e63133f9ef09e7af2fd8bb5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run an Inbox, Board or opportunity review again in the same chat to compare previously opened cards or opportunities with their current state. A new deadline, changed owner or note can be distinguished from completed work, and a saved opportunity decision from a suggestion. The comparison doesn't change any records.
+
+  Chat now checks for a separate request to add a Board note, so explaining a card move need not leave a note in your name.
+
 ## 0.2.0-alpha.1172
 
 ### Patch Changes
