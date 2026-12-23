@@ -40,9 +40,10 @@ bun add -g @rizom/brain
 brain init mybrain --recipe personal
 cd mybrain
 bun install
-# If you skipped the key prompt, copy .env.example to .env and set OPENAI_API_KEY
 bunx brain start
 ```
+
+Enter your OpenAI key when prompted. If you used `--no-interactive`, create `.env` only if missing, run `chmod 600 .env`, and set `OPENAI_API_KEY` before starting.
 
 Open the one-time `/setup` link it prints, register a passkey, and save your first note in Studio.
 

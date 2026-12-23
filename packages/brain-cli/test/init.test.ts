@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "fs";
 import { join } from "path";
@@ -633,10 +634,36 @@ describe("brain init", () => {
   });
 
   describe("README.md", () => {
-    it("should reference the bunx brain start command", () => {
-      scaffold(testDir, { recipe: "personal" });
+    it.each(["personal", "professional", "team"] as const)(
+      "explains first sign-in for the %s recipe",
+      (recipe) => {
+        scaffold(testDir, { recipe });
+        const readme = readFileSync(join(testDir, "README.md"), "utf-8");
+        expect(readme).toContain("bunx brain start");
+        expect(readme).toContain("/setup");
+        expect(readme).toContain("passkey");
+        expect(readme).toContain(
+          recipe === "team"
+            ? "new notes start as **Shared**"
+            : "new notes start as **Public**",
+        );
+        expect(readme).toContain(
+          "imported without `visibility` default to **Public**",
+        );
+        expect(readme).toContain("visibility: restricted");
+      },
+    );
+
+    it("directs headless users to an MCP client instead of browser setup", () => {
+      scaffold(testDir, { recipe: "headless" });
       const readme = readFileSync(join(testDir, "README.md"), "utf-8");
-      expect(readme).toContain("bunx brain start");
+      expect(readme).toContain("MCP client");
+      expect(readme).toContain("stdio");
+      expect(readme).toContain("brain start");
+      expect(readme).not.toMatch(
+        /\/setup|passkey|data\/auth\/|Studio|deploying/,
+      );
+      expect(readme).toContain("visibility: restricted");
     });
 
     it("should reference @rizom/brain", () => {
@@ -674,9 +701,20 @@ describe("brain init", () => {
       });
 
       const envPath = join(testDir, ".env");
-      expect(existsSync(envPath)).toBe(true);
+      expect(statSync(envPath).mode & 0o777).toBe(0o600);
       const env = readFileSync(envPath, "utf-8");
       expect(env).toContain("OPENAI_API_KEY=sk-test-12345");
+    });
+
+    it("keeps an existing .env and its permissions when keys are supplied again", () => {
+      const envPath = join(testDir, ".env");
+      writeFileSync(envPath, "OPENAI_API_KEY=original\n", { mode: 0o400 });
+      scaffold(testDir, {
+        recipe: "personal",
+        apiKeys: { OPENAI_API_KEY: "replacement" },
+      });
+      expect(readFileSync(envPath, "utf8")).toBe("OPENAI_API_KEY=original\n");
+      expect(statSync(envPath).mode & 0o777).toBe(0o400);
     });
 
     it("should include GIT_SYNC_TOKEN placeholder when contentRepo is set", () => {
