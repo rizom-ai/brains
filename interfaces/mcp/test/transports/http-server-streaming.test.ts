@@ -54,7 +54,7 @@ function createSilentServer(): {
     auth: { disabled: true },
     logger: createMockLogger(),
   });
-  server.connectMCPServer(factory(), transport);
+  server.connectMCPServer(transport);
   return { server, started: started.promise, release: gate.resolve };
 }
 

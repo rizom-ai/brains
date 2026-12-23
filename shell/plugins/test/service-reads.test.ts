@@ -388,10 +388,8 @@ describe("a read's transforms", () => {
       harness.getMockShell().getMessageBus(),
       createSilentLogger(),
     );
-    mcp.registerTool(plugin.id, {
-      ...toolOf(capabilities, "tides_count"),
-      directMcpExposure: "basic",
-    });
+    mcp.setProtocolMode("debug");
+    mcp.registerTool(plugin.id, toolOf(capabilities, "tides_count"));
     const server = mcp.createMcpServer("admin");
     const client = new Client({ name: "read-test", version: "1.0.0" });
     const [local, remote] = InMemoryTransport.createLinkedPair();

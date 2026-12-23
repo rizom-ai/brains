@@ -1,5 +1,11 @@
 # @rizom/site
 
+## 0.2.0-alpha.267
+
+### Patch Changes
+
+- [#1888](https://github.com/rizom-ai/brains/pull/1888) [`ff707c6`](https://github.com/rizom-ai/brains/commit/ff707c6273d39ea61db41e119b9f15220446cbe5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Rebuild the Site SDK against the shared runtime that restricts MCP debug access to administrators and reports approval outcomes.
+
 ## 0.2.0-alpha.266
 
 ### Patch Changes

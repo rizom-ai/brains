@@ -30,7 +30,7 @@ Plugins register capabilities directly with `IMCPService`. Transports use `IMCPT
 import { MCPService, type Tool } from "@brains/mcp-service";
 import { z } from "@brains/utils";
 
-const mcpService = MCPService.getInstance(messageBus, logger);
+const mcpService = MCPService.createFresh(messageBus, logger);
 
 const tool: Tool = {
   name: "example_echo",
@@ -140,7 +140,8 @@ One registry feeds three independently enumerable surfaces. Permission and expos
 | Brain CLI commands        | `cli: { name }`                                         | `getCliTools()`                                    |
 | Everything, unfiltered    | —                                                       | `listTools()`                                      |
 
-- Basic MCP exposes only tools that opt in with `directMcpExposure: "basic"`; in the canonical brain that is `chat` and `confirm`. Debug MCP exposes every tool not marked `none`.
+- Basic MCP exposes only the `mcp` interface's `chat` and `confirm` adapters. Setting `directMcpExposure: "basic"` on any other tool does not opt it into basic mode.
+- Debug adds direct tools (except those marked `none`), resources, templates and prompts only for an `admin` caller. Other callers remain on the basic surface. The shared server, per-request servers and protocol listings apply the same rule.
 - `chat` and `confirm` are protocol adapters (`agentTool: false`), never recursive model tools.
 - A tool may be agent-only, protocol-only, or both. `newsletter_signup` registers with neither, for the public signup form.
 - Conditional tools change their exposure at registration time. `auth-service_get_passkey_setup_url` is agent-visible only until a passkey is registered; it then stays on Admin debug MCP. `newsletter_subscribers` registers only with a Buttondown provider, and `stock-photo_search`/`stock-photo_select` only with a stock-photo key.
@@ -178,6 +179,7 @@ interface IMCPTransport {
   getMcpServer(): McpServer;
   createMcpServer(permissionLevel?: UserPermissionLevel): McpServer;
   setPermissionLevel(level: UserPermissionLevel): void;
+  setProtocolMode(mode: "basic" | "debug"): void;
 }
 ```
 

@@ -8,7 +8,6 @@ import {
   createMcpHandler,
   type AuthInfo,
   type McpHttpHandler,
-  type McpServer,
 } from "@modelcontextprotocol/server";
 import type { ActorRef } from "@brains/contracts";
 import type { Logger } from "@brains/utils/logger";
@@ -69,7 +68,6 @@ function requestOrigin(request: Request): string {
  * registry or permission changes.
  */
 export class StreamableHTTPServer {
-  private mcpTransport: InterfaceRuntime["mcpTransport"] | null = null;
   private mcpHandler: McpHttpHandler | null = null;
   private readonly config: StreamableHTTPServerConfig;
   private readonly logger: TransportLogger;
@@ -225,7 +223,11 @@ export class StreamableHTTPServer {
 
     try {
       const verified = await this.authConfig.verifyBearerToken?.(request);
-      if (!verified) {
+      if (
+        !verified ||
+        typeof verified.subject !== "string" ||
+        !verified.subject.trim()
+      ) {
         this.logger.warn("Authentication failed: Invalid token");
         return this.getAuthErrorResponse(
           "Unauthorized: Invalid token",
@@ -252,6 +254,15 @@ export class StreamableHTTPServer {
         );
       }
 
+      const role = ToolVisibilitySchema.safeParse(verified.permissionLevel);
+      if (!role.success) {
+        this.logger.warn("Authentication failed: Invalid caller permission");
+        return this.getAuthErrorResponse(
+          "Forbidden: Invalid caller permission",
+          403,
+        );
+      }
+
       this.logger.debug("Authentication successful");
       return {
         token: authHeader.substring(7),
@@ -259,7 +270,7 @@ export class StreamableHTTPServer {
         scopes: verified.scope ?? [],
         extra: {
           subject: verified.subject,
-          permissionLevel: verified.permissionLevel,
+          permissionLevel: role.data,
           isAnchor: verified.isAnchor,
           actor: verified.actor,
           displayName: verified.displayName,
@@ -341,22 +352,16 @@ export class StreamableHTTPServer {
   }
 
   public connectMCPServer(
-    mcpServer: McpServer,
-    mcpTransport?: InterfaceRuntime["mcpTransport"],
+    mcpTransport: InterfaceRuntime["mcpTransport"],
   ): void {
-    this.mcpTransport = mcpTransport ?? null;
     this.mcpHandler = createMcpHandler(
       ({ authInfo }) => {
-        // authInfo.extra is an untyped bag off the auth layer; a bad value
-        // here would otherwise widen tool visibility silently.
-        const permissionLevel = ToolVisibilitySchema.safeParse(
-          authInfo?.extra?.["permissionLevel"],
-        );
-        return this.mcpTransport
-          ? this.mcpTransport.createMcpServer(
-              permissionLevel.success ? permissionLevel.data : undefined,
-            )
-          : mcpServer;
+        // Only an explicitly unauthenticated loopback host uses its configured
+        // transport level. Never substitute it for missing SDK auth metadata.
+        const permissionLevel = this.authConfig.disabled
+          ? undefined
+          : ToolVisibilitySchema.parse(authInfo?.extra?.["permissionLevel"]);
+        return mcpTransport.createMcpServer(permissionLevel);
       },
       {
         // Modern auto mode waits for a result or notification before starting
@@ -374,7 +379,6 @@ export class StreamableHTTPServer {
   public async stop(): Promise<void> {
     await this.mcpHandler?.close();
     this.mcpHandler = null;
-    this.mcpTransport = null;
   }
 
   public getApp(): { fetch: (request: Request) => Promise<Response> } {

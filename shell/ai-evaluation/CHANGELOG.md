@@ -1,5 +1,20 @@
 # @brains/ai-evaluation
 
+## 0.2.0-alpha.1183
+
+### Patch Changes
+
+- [#1884](https://github.com/rizom-ai/brains/pull/1884) [`bb81a24`](https://github.com/rizom-ai/brains/commit/bb81a24c1de820f814be9ef5c63430ac3f589259) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Basic MCP now exposes only chat and confirm. To use direct tools, resources, templates or prompts, enable debug mode and connect as an Admin. Other OAuth callers keep basic access, and a missing or invalid role is rejected. Clients can review additional confirmations individually and distinguish approved and cancelled actions from expired, unresolved or failed approvals.
+- Updated dependencies [[`37d1ea8`](https://github.com/rizom-ai/brains/commit/37d1ea89e40b9fc1da48f8ff5fb4e95b87c37e65), [`bb81a24`](https://github.com/rizom-ai/brains/commit/bb81a24c1de820f814be9ef5c63430ac3f589259), [`f8f4cdf`](https://github.com/rizom-ai/brains/commit/f8f4cdf37a598425b599bf3609b7eea68ff91448)]:
+  - @brains/ai-service@0.2.0-alpha.1183
+  - @brains/mcp-service@0.2.0-alpha.1183
+  - @brains/plugins@0.2.0-alpha.1183
+  - @brains/app@0.2.0-alpha.1183
+  - @brains/content-formatters@0.2.0-alpha.1183
+  - @brains/contracts@0.2.0-alpha.1183
+  - @brains/utils@0.2.0-alpha.1183
+  - @brains/templates@0.2.0-alpha.1183
+
 ## 0.2.0-alpha.1182
 
 ### Patch Changes

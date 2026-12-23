@@ -184,7 +184,7 @@ export type ToolErrorResponse = z.output<typeof toolErrorSchema>;
  * Tools return this when an operation needs user approval.
  * The agent service detects this shape and enters the confirmation flow.
  */
-export const toolConfirmationSchema: z.ZodObject<
+const confirmationRequestSchema: z.ZodObject<
   {
     needsConfirmation: z.ZodLiteral<true>;
     toolName: z.ZodString;
@@ -204,6 +204,23 @@ export const toolConfirmationSchema: z.ZodObject<
   /** The reply a chat turn wrote alongside the request it awaits. */
   text: z.string().optional(),
   args: z.unknown(),
+});
+
+/** A conversational turn may request several independent decisions, including
+ *  follow-ups to a decision that was just resolved. Direct tools ask once. */
+export const toolConfirmationSchema: z.ZodObject<
+  typeof confirmationRequestSchema.shape & {
+    additionalConfirmations: z.ZodOptional<
+      z.ZodArray<typeof confirmationRequestSchema>
+    >;
+    approvalState: z.ZodOptional<
+      z.ZodEnum<{ approved: "approved"; cancelled: "cancelled" }>
+    >;
+  },
+  z.core.$strict
+> = confirmationRequestSchema.extend({
+  additionalConfirmations: z.array(confirmationRequestSchema).min(1).optional(),
+  approvalState: z.enum(["approved", "cancelled"]).optional(),
 });
 
 export type ToolConfirmation = z.output<typeof toolConfirmationSchema>;
@@ -298,7 +315,7 @@ export interface Tool<TOutput = ToolResponse> {
    * is not offered the tool while it resolves false. Absent: always.
    */
   isAvailable?: () => Promise<boolean>;
-  /** Direct external MCP protocol exposure. Defaults to debug; basic exposure requires an explicit opt-in. */
+  /** Defaults to Admin debug. Only the MCP chat and confirm adapters may use basic exposure. */
   directMcpExposure?: DirectMcpExposure;
   /** MCP protocol annotations advertised to external clients. Derived from sideEffects when omitted. */
   annotations?: ToolAnnotations;
@@ -388,8 +405,7 @@ export interface Prompt {
       content: { type: "text"; text: string };
     }>;
   }>;
-  /** Default: "admin" — prompt bodies can reference restricted workflows,
-   *  so they ship as admin-only unless explicitly marked. */
+  /** Minimum visibility within the Admin debug surface. */
   visibility?: ToolVisibility;
 }
 

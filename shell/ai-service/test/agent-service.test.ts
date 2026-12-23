@@ -2925,6 +2925,7 @@ describe("AgentService", () => {
         },
       );
 
+      expect(bobResponse.approvalState).toBe("waiting");
       expect(bobResponse.text).toBe(
         "A pending action is awaiting confirmation. Please try again once it has been resolved.",
       );
@@ -3545,6 +3546,11 @@ describe("AgentService", () => {
       expect(
         bystanderResponse.pendingConfirmations?.map(({ id }) => id),
       ).toEqual(["approval:call-1"]);
+      const denied = await service.chat("yes", "test-conversation", {
+        userPermissionLevel: "public",
+        interfaceType: "evaluation",
+      });
+      expect(denied.approvalState).toBe("waiting");
       expect(deleteHandler).not.toHaveBeenCalled();
 
       // The Admin can still confirm afterward through the serialized queue.

@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.1183
+
+### Patch Changes
+
+- [#1883](https://github.com/rizom-ai/brains/pull/1883) [`37d1ea8`](https://github.com/rizom-ai/brains/commit/37d1ea89e40b9fc1da48f8ff5fb4e95b87c37e65) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a visitor asks for a link or source, search for public pages that can be cited. Make room for them within the usual result limit and retry once if the first search finds no linkable page and the turn has room.
+- Updated dependencies [[`f8f4cdf`](https://github.com/rizom-ai/brains/commit/f8f4cdf37a598425b599bf3609b7eea68ff91448)]:
+  - @brains/plugins@0.2.0-alpha.1183
+  - @brains/image@0.2.0-alpha.1183
+  - @brains/http-host@0.2.0-alpha.1183
+  - @brains/recurring-checks@0.2.0-alpha.1183
+  - @brains/atproto-contracts@0.2.0-alpha.1183
+  - @brains/contracts@0.2.0-alpha.1183
+  - @brains/operation-context@0.2.0-alpha.1183
+  - @brains/site-composition@0.2.0-alpha.1183
+  - @brains/utils@0.2.0-alpha.1183
+  - @brains/runtime-state@0.2.0-alpha.1183
+  - @brains/scheduler@0.2.0-alpha.1183
+  - @brains/templates@0.2.0-alpha.1183
+
 ## 0.2.0-alpha.1182
 
 ### Patch Changes
