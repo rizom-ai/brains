@@ -11,6 +11,9 @@ import {
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { isRawEntityType } from "./config";
+import { projectFields, projectId } from "./entity/project";
+import { configuredProjectGrouping } from "./project-binding";
+import { admittedGroupDescriptor } from "./editor-groupings";
 import {
   studioMutationOptions,
   recordStudioMutationAudit,
@@ -237,6 +240,7 @@ export async function handleCreateEntity(
   access: StudioRequestAccess,
   recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
   workspaceRegistry: EditorRouteOptions["workspaceRegistry"],
+  getDefinitions?: EditorRouteOptions["getGroupingDefinitions"],
 ): Promise<Response> {
   let payload: z.infer<typeof createEntityPayloadSchema>;
   let input: unknown;
@@ -273,6 +277,35 @@ export async function handleCreateEntity(
   }
 
   await context.entities.ensureGroupingsCurrent();
+  if (entityType === "project") {
+    const parsed = projectFields.safeParse(payload.frontmatter);
+    if (!parsed.success) return invalidCreatePayload(parsed.error, payload);
+    const key = await configuredProjectGrouping(context);
+    const descriptor =
+      key === parsed.data.grouping
+        ? await admittedGroupDescriptor(context, access, key, getDefinitions)
+        : undefined;
+    if (!descriptor)
+      return jsonResponse(
+        { error: "The project grouping is not configured." },
+        400,
+      );
+    if (
+      descriptor.rules?.values &&
+      !descriptor.rules.values.includes(parsed.data.value)
+    )
+      return jsonResponse(
+        { error: "Choose a value from the project grouping." },
+        400,
+      );
+    const id = projectId(parsed.data);
+    if (payload.idPath && encodeEntityIdPath(payload.idPath) !== id)
+      return jsonResponse(
+        { error: "Project addresses are determined by their grouping value." },
+        400,
+      );
+    payload.idPath = [id];
+  }
   let source: BaseEntity | undefined;
   if (payload.fromNote) {
     const draft = await prepareNoteDraft(context, access, workspaceRegistry, {

@@ -663,6 +663,7 @@ export function createEditorRoutes(
           access,
           options.recordAuditEvent,
           workspaceRegistry,
+          options.getGroupingDefinitions,
         );
       },
     ),

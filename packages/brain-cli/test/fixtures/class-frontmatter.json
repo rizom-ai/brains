@@ -1473,6 +1473,25 @@
       },
       "required": ["title", "status", "description", "year"]
     },
+    "project": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "goal": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "grouping": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "value": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "phase": {
+          "type": "string",
+          "enum": ["planned", "active", "completed", "archived"]
+        }
+      },
+      "required": ["title", "goal", "grouping", "value", "phase"]
+    },
     "prompt": {
       "type": "object",
       "properties": {

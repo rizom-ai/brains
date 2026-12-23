@@ -1164,6 +1164,7 @@
       "version": "0.2.0-alpha.1150",
       "dependencies": {
         "@brains/action-items": "workspace:*",
+        "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
       },

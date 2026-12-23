@@ -646,6 +646,10 @@ export {
   collectionTypesContract,
 } from "./collection-members";
 export {
+  DEFAULT_PROJECT_GROUPING,
+  projectGroupingContract,
+} from "./project-grouping";
+export {
   STUDIO_ENTRY_CONTEXT_SOURCE,
   STUDIO_PROJECT_SOURCE,
   projectEntryItem,

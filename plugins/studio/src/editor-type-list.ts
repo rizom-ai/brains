@@ -11,6 +11,7 @@ import {
   resolveStudioChatApiPath,
 } from "./chat-workspace";
 import { collectionTypes } from "./collections";
+import { configuredProjectGrouping } from "./project-binding";
 import {
   entityTypeLabels,
   studioTypeHierarchy,
@@ -166,5 +167,15 @@ export async function handleListTypes(
         .filter((type) => isGroupingContributorType(context, type)),
     ),
   );
-  return jsonResponse({ types, workspaces, groupings, mediaCounts });
+  const key = types.some((type) => type.entityType === "project")
+    ? await configuredProjectGrouping(context)
+    : null;
+  const projectGrouping = groupings.find((group) => group.key === key)?.key;
+  return jsonResponse({
+    types,
+    workspaces,
+    groupings,
+    mediaCounts,
+    projectGrouping,
+  });
 }

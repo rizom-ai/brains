@@ -7,6 +7,10 @@ import { entityGroupingSchema } from "@brains/sdk/internal/entity-runtime";
 import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import { serviceRuntime } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
+import {
+  DEFAULT_PROJECT_GROUPING,
+  projectGroupingContract,
+} from "@brains/contracts";
 import { boardContextOf, type BoardContext } from "./board-context";
 import {
   boardBlock,
@@ -36,7 +40,9 @@ export const actionBoardConfigSchema: z.ZodObject<{
   /** Visibility of cards tracked from the Inbox; match the brain's action items. */
   cardVisibility: contentVisibilitySchema.default("restricted"),
   /** The Studio grouping whose values are projects on the board. */
-  projectGrouping: entityGroupingSchema.shape.key.default("projects"),
+  projectGrouping: entityGroupingSchema.shape.key.default(
+    DEFAULT_PROJECT_GROUPING,
+  ),
 });
 
 export type ActionBoardConfig = z.output<typeof actionBoardConfigSchema>;
@@ -70,6 +76,7 @@ export const actionBoardPackage: ServicePackageDefinition<
     setup: (context): ActionBoardState => {
       const { config } = context;
       const runtime = serviceRuntime(context);
+      runtime.answer(projectGroupingContract, () => config.projectGrouping);
       const board = boardContextOf(runtime);
       const members = (): Promise<readonly { id: string; name: string }[]> =>
         runtime.assignableMembers();

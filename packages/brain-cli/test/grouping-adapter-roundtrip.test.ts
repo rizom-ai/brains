@@ -202,6 +202,164 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       );
     };
   }
+  test("work projects bind one brief to an exact grouping value without claiming its members", async () => {
+    const directory = await createTestDirectory();
+    cleanups.push(directory.cleanup);
+    const service = await open(directory.dir, false);
+    const request = await editor(service);
+    const frontmatter = {
+      title: "Light",
+      goal: "Ship",
+      phase: "planned",
+      grouping: "projects",
+      value: "Lighthouse",
+      visibility: "shared",
+    };
+    const create = (): Promise<Response> =>
+      request("POST", "entities", {
+        entityType: "project",
+        frontmatter,
+        body: "Check the brief first.",
+      });
+    expect((await create()).status).toBe(400);
+    const definitions = {
+      projects: {
+        label: "Initiatives",
+        multiple: true,
+        values: ["Lighthouse", "lighthouse"],
+      },
+    };
+    expect(
+      (
+        await request(
+          "POST",
+          "entities",
+          {
+            entityType: "grouping-definitions",
+            frontmatter: { groupings: definitions },
+          },
+          "admin",
+        )
+      ).status,
+    ).toBe(201);
+    expect(await (await request("GET", "types")).json()).toMatchObject({
+      projectGrouping: "projects",
+    });
+    const members = "groups/members?grouping=projects&value=Lighthouse";
+    expect(await (await request("GET", members)).json()).toMatchObject({
+      total: 0,
+    });
+    for (const visibility of ["shared", "restricted"]) {
+      await service.createEntityFromMarkdown({
+        input: {
+          entityType: "note",
+          id: `note-${visibility}`,
+          markdown: generateMarkdown(
+            {
+              title: "Existing note",
+              projects: ["Lighthouse", "lighthouse"],
+              visibility,
+            },
+            "Keep this text.",
+          ),
+        },
+      });
+    }
+    expect(await (await request("GET", members)).json()).toMatchObject({
+      total: 1,
+      entities: [{ id: "note-shared" }],
+    });
+    expect(
+      await (await request("GET", members, undefined, "admin")).json(),
+    ).toMatchObject({ total: 2 });
+    const results = await Promise.all([create(), create()]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    const result = results.find((r) => r.status === 201);
+    if (!result) throw new Error("Project was not created");
+    const { entityId: id } = z
+      .object({ entityId: z.string() })
+      .parse(await result.json());
+    expect(id).toMatch(/^work-[a-f0-9]{64}$/);
+    const update = (fields: Record<string, string>): Promise<Response> =>
+      request("PUT", "entities", {
+        entityType: "project",
+        id,
+        frontmatter: { ...frontmatter, ...fields },
+        body: "Check the brief first.",
+      });
+    expect((await update({ title: "New name", phase: "active" })).status).toBe(
+      200,
+    );
+    expect((await update({ value: "lighthouse" })).status).toBe(400);
+    expect(
+      (
+        await request("POST", "entities", {
+          entityType: "project",
+          frontmatter: { ...frontmatter, value: "Other" },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await request("POST", "entities", {
+          entityType: "project",
+          frontmatter: { ...frontmatter, value: "lighthouse" },
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await request(
+          "POST",
+          "entities",
+          { entityType: "project", frontmatter },
+          "public",
+        )
+      ).status,
+    ).toBe(403);
+    expect((await update({ visibility: "public" })).status).toBe(400);
+    expect((await update({ phase: "completed" })).status).toBe(200);
+    expect((await update({ phase: "archived" })).status).toBe(200);
+    expect(await (await request("GET", members)).json()).toMatchObject({
+      total: 1,
+      entities: [
+        {
+          id: "note-shared",
+          frontmatter: { projects: ["Lighthouse", "lighthouse"] },
+        },
+      ],
+    });
+    expect(
+      (
+        await request(
+          "PUT",
+          "entities",
+          {
+            entityType: "grouping-definitions",
+            id: "grouping-definitions",
+            frontmatter: { groupings: {} },
+          },
+          "admin",
+        )
+      ).status,
+    ).toBe(200);
+    expect((await request("GET", members)).status).toBe(404);
+    expect(await (await request("GET", "types")).json()).not.toHaveProperty(
+      "projectGrouping",
+    );
+    expect((await create()).status).toBe(400);
+    const raw = await service.getEntityRaw({
+      entityType: "project",
+      id,
+      visibilityScope: "shared",
+    });
+    expect(raw?.metadata).toMatchObject({
+      title: "Light",
+      phase: "archived",
+      value: "Lighthouse",
+    });
+    expect(raw?.content).toContain("Check the brief first.");
+  });
   test("runtime replacement updates Studio schemas and preserves real Note/Post memberships without restarting", async () => {
     const directory = await createTestDirectory();
     cleanups.push(directory.cleanup);
