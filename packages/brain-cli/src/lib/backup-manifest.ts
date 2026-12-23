@@ -21,6 +21,7 @@ export const trees: readonly string[] = ["brain-data", "src", "seed-content"];
 export const optionalFiles: readonly string[] = [
   "tsconfig.json",
   ".env.schema",
+  ".gitignore",
 ];
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
