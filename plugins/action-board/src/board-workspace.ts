@@ -36,6 +36,7 @@ import {
   dropAction,
   noteAction,
   projectAction,
+  takeAction,
   statusLabel,
   trackAction,
   type BoardMember,
@@ -108,6 +109,7 @@ export interface BoardWorkspaceDeps {
   now?: () => Date;
   /** The grouping whose values are projects; the board offers none until the brain defines it. */
   projectGrouping?: string;
+  projectPages?: boolean;
   /** The visibility the brain gives action items, for cards tracked from the Inbox. */
   visibility: ContentVisibility;
   /** The brain's members, who cards can be assigned to; none where unknown. */
@@ -615,6 +617,24 @@ export async function registerBoardWorkspace(
               (!definition.values || definition.values.includes(asked.project))
                 ? asked.project
                 : undefined;
+            const hasBrief = Boolean(
+              project &&
+              grouping &&
+              deps.projectPages &&
+              context.entityService.getEntityTypes().includes("project") &&
+              (
+                await context.entityService.listEntities({
+                  entityType: "project",
+                  options: {
+                    filter: {
+                      visibilityScope,
+                      metadata: { grouping, value: project },
+                    },
+                    limit: 1,
+                  },
+                })
+              ).some((brief) => brief.metadata["phase"] !== "archived"),
+            );
             const options = grouping
               ? await projectOptions(
                   context,
@@ -702,6 +722,7 @@ export async function registerBoardWorkspace(
                         ? {
                             selected: {
                               name: project,
+                              hasBrief,
                               counts: COLUMNS.map((column, index) => ({
                                 status: column.status,
                                 label: column.label,
@@ -734,6 +755,53 @@ export async function registerBoardWorkspace(
             createAction.bind(bindingContext, ({ caller, input }) =>
               handlers.create(caller, input),
             ),
+            takeAction.bind(bindingContext, async ({ caller, input }) => {
+              if (!caller) throw new SdkError("unauthenticated");
+              const visibilityScope = permissionToVisibilityScope(
+                caller.permission,
+              );
+              const member = (await members()).find(
+                (m) => m.id === caller.actor.id,
+              );
+              if (!member)
+                throw new SdkError("permission_denied", {
+                  publicMessage: NOT_A_MEMBER,
+                });
+              const definition = await definedProjectGrouping(
+                context,
+                deps.projectGrouping,
+              );
+              const card = await context.entityService.getEntity(
+                {
+                  entityType: ACTION_ITEM_ENTITY_TYPE,
+                  id: input.id,
+                  visibilityScope,
+                },
+                actionItemSchema,
+              );
+              const unavailable = new SdkError("conflict", {
+                publicMessage:
+                  "This card was taken or changed. Refresh to see who has it.",
+              });
+              if (
+                !card ||
+                !definition ||
+                card.metadata.status !== "open" ||
+                card.metadata.assignedTo?.length ||
+                !cardProjects(card, definition.field).includes(input.project)
+              )
+                throw unavailable;
+              const result = await updateActionItemPlan(
+                { entityService: context.entityService, visibilityScope },
+                {
+                  id: card.id,
+                  revision: card.contentHash,
+                  assignee: { id: `user:${member.id}`, name: member.name },
+                },
+              );
+              if (result.status !== "written") throw unavailable;
+              return {};
+            }),
             projectAction.bind(bindingContext, async ({ caller, input }) => {
               await handlers.prepareUpdate(caller, input);
               return handlers.update(caller, input);

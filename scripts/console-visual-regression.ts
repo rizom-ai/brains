@@ -301,6 +301,8 @@ try {
             fixtureServer.state.reviewingSystem = plan.reviewingSystem;
             fixtureServer.state.refining = plan.refining;
             fixtureServer.state.remembering = plan.remembering;
+            fixtureServer.state.showProjects =
+              surface.startsWith("studio-projects");
             const page = await openCapturePage(
               viewport,
               browserBackend,

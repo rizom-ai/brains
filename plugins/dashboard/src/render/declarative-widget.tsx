@@ -87,6 +87,8 @@ function launchHref(
       return workspaceHref(paths.studioPath, "site-builder:site");
     case "traffic":
       return workspaceHref(paths.studioPath, "analytics:traffic");
+    case "project":
+      return `${workspaceHref(paths.studioPath, "studio:projects")}?${new URLSearchParams({ value: launch.value })}`;
     case "board": {
       const href = workspaceHref(paths.studioPath, "action-board:board");
       return launch.project

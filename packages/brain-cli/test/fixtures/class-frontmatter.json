@@ -1478,6 +1478,13 @@
       "properties": {
         "title": { "type": "string", "minLength": 1, "maxLength": 160 },
         "goal": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "carrier": {
+          "type": "array",
+          "maxItems": 1,
+          "items": { "type": "string", "pattern": "^user:.+$" },
+          "studioWidget": "members"
+        },
+        "nextStep": { "type": "string", "maxLength": 500 },
         "grouping": {
           "type": "string",
           "minLength": 1,

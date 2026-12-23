@@ -16,6 +16,7 @@ import { z } from "@brains/utils/zod";
 import {
   actionItemAdapter,
   actionItemSchema,
+  type ActionItemEntity,
   type ActionItemMetadata,
   type ActionItemStatus,
 } from "@brains/action-items";
@@ -139,6 +140,10 @@ async function brain(
     now: () => NOW,
     visibility: "shared",
     projectGrouping: key,
+    members: async () => [
+      { id: "u-niels", name: "Niels Ward" },
+      { id: "u-sam", name: "Sam Rivera" },
+    ],
   });
   const registration = registered.at(-1);
   if (!registration) throw new Error("Board was not registered");
@@ -228,6 +233,47 @@ const CARDS: Card[] = [
 ];
 
 describe("projects on the Board", () => {
+  it("resolves competing Take requests once, without handing a card to a stale claimant", async () => {
+    const { registration, service } = await brain(CARDS);
+    const run = registration.actionHandler;
+    if (!run) throw new Error("No Board action");
+    const sam: StudioWorkspaceActor = {
+      ...niels,
+      actor: { kind: "user", userId: "u-sam" },
+      userId: "u-sam",
+      displayName: "Sam Rivera",
+    };
+    const take = { actionId: "take", input: { id: "a", project: "Hub" } };
+    const results = await Promise.allSettled([
+      run(take, niels),
+      run(take, sam),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.find((r) => r.status === "rejected")?.reason).toMatchObject({
+      code: "conflict",
+      publicMessage: expect.stringMatching(/taken/i),
+    });
+    const read = async (): Promise<ActionItemEntity | null> =>
+      service.getEntity(
+        { entityType: "action-item", id: "a", visibilityScope: "shared" },
+        actionItemSchema,
+      );
+    const stored = await read();
+    expect(stored?.metadata.assignedTo).toEqual([
+      {
+        name: results[0].status === "fulfilled" ? "Niels Ward" : "Sam Rivera",
+        id: results[0].status === "fulfilled" ? "user:u-niels" : "user:u-sam",
+      },
+    ]);
+    await expect(run(take, sam)).rejects.toMatchObject({ code: "conflict" });
+    expect((await read())?.contentHash).toBe(stored?.contentHash);
+    await expect(
+      run({ ...take, input: { id: "b", project: "Fair" } }, niels),
+    ).rejects.toMatchObject({ code: "conflict" });
+    await expect(
+      run({ ...take, input: { id: "d", project: "Hub" } }, niels),
+    ).rejects.toMatchObject({ code: "conflict" });
+  });
   it("keeps a launch into an empty project filtered, without inventing a brief", async () => {
     const { registration } = await brain(CARDS);
     const project = "New + empty";

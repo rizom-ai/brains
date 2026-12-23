@@ -246,6 +246,14 @@ export function useStudioNavigationActions(
             studioWorkspacePath(studioBasePath, "analytics:traffic"),
           );
           return;
+        case "project":
+          history.push(
+            workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, "studio:projects"),
+              { value: launch.value },
+            ),
+          );
+          return;
         case "board":
           history.push(
             workspaceUrlHref(
