@@ -11,9 +11,8 @@ This package provides transport protocols (stdio and HTTP) for the Model Context
 - **STDIO Transport**: For local process communication (Claude Desktop, VS Code)
 - **HTTP Transport**: For web-based clients with SSE support
 - **Transport-specific logging**: stderr for STDIO, console for HTTP
-- **Session management**: For HTTP connections
-- **Transport-based permissions**: Automatic permission level based on transport type
-- **Tool exposure**: Basic mode routes reads and writes through `chat`/`confirm`; debug adds permission-filtered raw tools
+- **Stateless HTTP**: Resolve the caller's permissions on each request
+- **Tool exposure**: Basic mode routes reads and writes through `chat`/`confirm`; debug adds direct access for Admins only
 
 ## Installation
 
@@ -23,31 +22,21 @@ bun add @brains/mcp
 
 ## Usage
 
-### As an Interface Plugin
+### As an interface plugin
 
-```typescript
-import { MCPInterface } from "@brains/mcp";
+Configure `mcpInterface` in `brain.yaml`. See [Interface Setup](../../docs/interface-setup.md#mcp) for authentication and client setup.
 
-// For STDIO transport
-const stdioInterface = new MCPInterface({
-  transport: "stdio",
-  mode: "basic", // default: chat/confirm only
-});
-
-// For HTTP transport with a static token (local development only; a production brain refuses it)
-const httpInterface = new MCPInterface({
-  transport: "http",
-  authToken: process.env.MCP_AUTH_TOKEN,
-});
-
-// Register with shell
-await shell.registerPlugin(stdioInterface);
+```yaml
+plugins:
+  mcp:
+    transport: http # or stdio for a client that launches the brain
+    mode: basic # default; chat and confirm only
 ```
 
 ### Protocol registration without a transport host
 
-`MCPInterface` implements `ProtocolPluginProvider`. Its `createProtocolPlugin()`
-returns a fresh `MCPProtocol` plugin with the same identity, protocol mode, and
+The hosted plugin's `createProtocolPlugin()` returns a fresh instance of
+`mcpProtocol` with the same identity, protocol mode, and
 shared `chat`/`confirm` handlers, but no HTTP routes, endpoint advertisements, or
 listener daemon. Install either the hosted interface or its protocol plugin, not
 both under the same `mcp` identity.
@@ -76,19 +65,9 @@ protocol evals do not cover HTTP authentication, proxy deadlines, or Cloudflare.
 
 #### STDIO Transport
 
-For command-line MCP clients:
-
-```typescript
-import { StdioMCPServer } from "@brains/mcp";
-
-const stdioServer = StdioMCPServer.getInstance({
-  logger: stderrLogger, // Must log to stderr
-});
-
-// Connect MCP server from core service
-stdioServer.connectMCPServer(mcpServer);
-await stdioServer.start();
-```
+A local client launches `brain start` with `transport: stdio`. Only protocol
+messages go to stdout; logs go to stderr. The `mcp:stdio` identity must be an
+Admin to start in debug mode.
 
 #### HTTP Transport
 
@@ -144,11 +123,10 @@ Keepalives do not shorten model execution or remove client/hard request deadline
 
 ## Permissions
 
-MCP uses transport-based permissions rather than user-based authentication:
-
-- **STDIO Transport**: Uses the configured `admin` level for local access
-- **HTTP Transport**: Defaults to `public` level (remote access)
-- **Authenticated HTTP**: Resolves each bearer/OAuth caller's `admin`, `trusted`, or `public` level
+- **STDIO**: Uses the configured level for `mcp:stdio`.
+- **Direct loopback without authentication**: Uses the level for `mcp:http`; basic mode only.
+- **OAuth**: Requires the `mcp` scope and a valid caller role on every request. A missing or invalid role is rejected, never assumed to be Admin.
+- **Static bearer token**: Local development only; acts as a non-Anchor Admin.
 
 Configure in your app's permission settings:
 
@@ -192,25 +170,22 @@ team/shared visibility or private/Admin-only
 visibility explicitly; the agent maps those requests to the canonical
 `system_create.visibility` field while basic mode continues to hide raw tools.
 
-`debug` mode preserves raw tool exposure for local inspection. It requires
-`admin` permissions and is refused for unauthenticated HTTP transport.
+Only Admins on a `debug` server can call direct tools, read resources, use
+resource templates or render prompts. Other OAuth callers retain basic access.
+HTTP debug mode requires OAuth or a static development token.
 
 For both modes, check `isError` before reading `structuredContent`. A pending
 approval (`needsConfirmation: true`) is neither an error nor a completed write.
-See the [MCP result contract](../../docs/public-release/STABILITY.md#mcp-tool-calls).
+For `chat` and `confirm`, show the summary and preview of the first request and
+each entry in `additionalConfirmations`. Call `confirm` separately for each
+decision using that request's `args.approvalId`, `args.conversationId` and the
+user's `confirmed` boolean. A direct debug tool instead takes its own returned
+`args` unchanged after approval.
 
-```typescript
-const debugStdio = new MCPInterface({
-  transport: "stdio",
-  mode: "debug",
-});
-
-const debugHttp = new MCPInterface({
-  transport: "http",
-  mode: "debug",
-  authToken: process.env.MCP_AUTH_TOKEN,
-});
-```
+A resolved decision reports `data.approvalState` (`approved` or `cancelled`),
+or top-level `approvalState` alongside follow-up requests. Errors include
+`approval_expired`, `approval_waiting` and `approval_failed`.
+See the [MCP result contract](../../STABILITY.md#http-and-mcp-clients).
 
 ### Transport Configuration
 
@@ -243,7 +218,7 @@ interface StreamableHTTPServerConfig {
 ├─────────────────────┤
 │ • STDIO Server      │
 │ • HTTP Server       │
-│ • Session Mgmt      │
+│ • Authentication    │
 │ • Logging           │
 └──────────┬──────────┘
            │
@@ -255,24 +230,9 @@ interface StreamableHTTPServerConfig {
 
 ## Testing
 
-```typescript
-import { StdioMCPServer, StreamableHTTPServer } from "@brains/mcp";
-
-// Test STDIO transport
-describe("StdioMCPServer", () => {
-  const server = StdioMCPServer.createFresh();
-  // ... tests
-});
-
-// Test HTTP transport
-describe("StreamableHTTPServer", () => {
-  const server = StreamableHTTPServer.createFresh({
-    auth: { disabled: true },
-  });
-  // Drive it through server.handleRequest(request).
-  // ... tests
-});
-```
+Run `bun test` in `interfaces/mcp` for transport, authorization, conversation
+and approval tests. Run `bun test` in `shell/mcp-service` for protocol registration
+and permission filtering.
 
 ## MCP Tools
 
@@ -288,12 +248,9 @@ tool access (raw reads such as `system_search`, `system_get`, `system_list`, and
 
 ## Exports
 
-- `MCPInterface` - Interface plugin class
-- `StdioMCPServer` - STDIO transport implementation
-- `StreamableHTTPServer` - HTTP transport implementation
-- `TransportLogger` - Logger interface
-- `createStderrLogger`, `createConsoleLogger` - Logger factories
-- `adaptLogger` - Logger adapter
+- `mcpInterface` (default) — hosted interface definition
+- `mcpProtocol` — protocol-only definition
+- `mcpConfigSchema`, `mcpProtocolConfigSchema` and their input and output types
 
 ## License
 

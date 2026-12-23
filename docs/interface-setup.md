@@ -106,9 +106,11 @@ MCP defaults to `basic` mode. In `basic`, clients see only:
 - `chat` for reads, commands, writes, and reasoning requests routed through the brain agent
 - `confirm` for approving or denying pending actions returned by `chat`
 
-Raw tools are not advertised in `basic`. Pass the opaque `data.conversationId` back to `chat` to continue. If `needsConfirmation` is true, show the summary and preview, then call `confirm` with `args.approvalId`, `args.conversationId` and the user's `confirmed` boolean. After a write, `data.readYourWrites` may contain entity IDs or job IDs. Ask through `chat` to observe the results; raw agent tool results stay internal.
+In `basic` even Admins go through the agent. Raw tool calls, resource reads, resource templates and prompts are unavailable. Pass the opaque `data.conversationId` back to `chat` to continue. After a write, `data.readYourWrites` may contain entity IDs or job IDs. Ask through `chat` to observe the results.
 
-Use `debug` mode only for local/operator inspection when you intentionally need raw tool access such as `system_search`, `system_get`, `system_list`, or `system_job_status`. It requires `admin` permissions: the MCP interface refuses debug mode over HTTP that has neither OAuth nor a static token, and on stdio unless `mcp:stdio` is an Admin identity. Over OAuth, each signed-in caller sees only the raw tools their own permission level allows.
+When `needsConfirmation` is true, show the summary and preview of the first request and each entry in `additionalConfirmations`, if present. Ask for a separate decision on each. Call `confirm` once per decision with that request's `args.approvalId`, `args.conversationId` and the user's `confirmed` boolean. Finish these decisions before changing the topic. Check `isError` first: `approval_expired` means the request is gone, `approval_waiting` means it remains unresolved, and `approval_failed` means the action failed. A cancellation is a successful decision, not a write.
+
+Use `debug` only for operator inspection. Admins can call raw tools such as `system_search`, `system_get`, `system_list` and `system_job_status`, and access resources, templates and prompts. Over OAuth, Trusted and Public callers retain `basic` access even on a debug server. The brain checks the caller's current role on every request. Debug requires OAuth or a local development token on HTTP, or an Admin `mcp:stdio` identity on stdio.
 
 ```yaml
 plugins:

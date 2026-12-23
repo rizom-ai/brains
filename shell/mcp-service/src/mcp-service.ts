@@ -4,9 +4,8 @@ import type { Logger } from "@brains/utils/logger";
 import type { McpServer } from "@modelcontextprotocol/server";
 import {
   canExposePrompt,
-  canExposeResource,
-  canExposeResourceTemplate,
   canExposeToolOnProtocol,
+  canUseDebug,
   createMcpServerInstance,
   filterAgentToolsForPermission,
   filterProtocolToolsForPermission,
@@ -150,6 +149,7 @@ export class MCPService implements IMCPService {
     if (
       canExposeToolOnProtocol(
         this.permissionLevel,
+        pluginId,
         validatedTool,
         this.protocolMode,
       )
@@ -178,7 +178,7 @@ export class MCPService implements IMCPService {
     }
 
     // Only expose on MCP protocol server if transport permission allows.
-    if (canExposeResource(this.permissionLevel)) {
+    if (canUseDebug(this.permissionLevel, this.protocolMode)) {
       registerResourceOnServer(this.mcpServer, resource);
     }
 
@@ -208,7 +208,7 @@ export class MCPService implements IMCPService {
       );
     }
 
-    if (canExposeResourceTemplate(this.permissionLevel)) {
+    if (canUseDebug(this.permissionLevel, this.protocolMode)) {
       registerResourceTemplateOnServer(this.mcpServer, template);
     }
 
@@ -233,7 +233,10 @@ export class MCPService implements IMCPService {
       throw new Error(`Prompt ${prompt.name} is already registered`);
     }
 
-    if (canExposePrompt(this.permissionLevel, prompt)) {
+    if (
+      canUseDebug(this.permissionLevel, this.protocolMode) &&
+      canExposePrompt(this.permissionLevel, prompt)
+    ) {
       registerPromptOnServer(this.mcpServer, prompt);
     }
 
@@ -332,21 +335,21 @@ export class MCPService implements IMCPService {
     protocolMode: MCPProtocolMode,
   ): void {
     for (const { pluginId, tool } of this.registeredTools.values()) {
-      if (canExposeToolOnProtocol(permissionLevel, tool, protocolMode)) {
+      if (
+        canExposeToolOnProtocol(permissionLevel, pluginId, tool, protocolMode)
+      ) {
         this.registerToolOnServer(server, pluginId, tool, permissionLevel);
       }
     }
 
-    if (canExposeResource(permissionLevel)) {
-      for (const { resource } of this.registeredResources.values()) {
-        registerResourceOnServer(server, resource);
-      }
-    }
+    // Resources, their list/completion callbacks and prompts all run outside chat.
+    if (!canUseDebug(permissionLevel, protocolMode)) return;
 
-    if (canExposeResourceTemplate(permissionLevel)) {
-      for (const { template } of this.registeredTemplates) {
-        registerResourceTemplateOnServer(server, template);
-      }
+    for (const { resource } of this.registeredResources.values()) {
+      registerResourceOnServer(server, resource);
+    }
+    for (const { template } of this.registeredTemplates) {
+      registerResourceTemplateOnServer(server, template);
     }
 
     for (const { prompt } of this.registeredPrompts) {

@@ -139,12 +139,15 @@ describe("agent capability contracts", () => {
         JSON.stringify(z.toJSONSchema(z.object(tool.inputSchema))),
       ).not.toMatch(/private|reviews/);
     }
+    expect(mcp.listProtocolToolsForPermissionLevel("trusted", "debug")).toEqual(
+      [],
+    );
     expect(
       mcp
-        .listProtocolToolsForPermissionLevel("trusted", "debug")
+        .listProtocolToolsForPermissionLevel("admin", "debug")
         .map(({ tool }) => tool.name)
         .sort(),
-    ).toEqual(["books_act", "books_count"]);
+    ).toEqual(["books_act", "books_count", "reviews_act", "reviews_count"]);
     const read = agent.find(({ name }) => name === "capability_counts");
     if (!read) throw new Error("Missing read");
     const input = { member: "books", params: {} };

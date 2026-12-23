@@ -1,9 +1,14 @@
 import { describe, expect, it, mock } from "bun:test";
-import { createExternalActorId } from "@brains/contracts";
+import { createExternalActorId, type AgentResponse } from "@brains/contracts";
+import { MCPService } from "@brains/mcp-service";
+import { Client } from "@modelcontextprotocol/client";
+import { InMemoryTransport } from "@modelcontextprotocol/server";
+import { createMcpPlugin } from "./mcp-plugin";
 import { z } from "@brains/utils/zod";
 import {
   createInterfacePluginContext,
   createMockShell,
+  createPluginHarness,
   type MockShellOptions,
 } from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
@@ -342,6 +347,157 @@ describe("MCP tools", () => {
         originalArgs: { entityType: "base", title: "Note" },
       },
     });
+  });
+
+  it("carries each decision and its outcome over the protocol without reporting refused or failed approvals as success", async () => {
+    const logger = createSilentLogger("mcp-approvals");
+    const harness = createPluginHarness({ logger });
+    const shell = harness.getMockShell();
+    const service = MCPService.createFresh(shell.getMessageBus(), logger);
+    shell.getMCPService = (): MCPService => service;
+    const usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+    const first = {
+      id: "first",
+      toolName: "system_create",
+      summary: "Save?",
+      args: {},
+    };
+    const second = {
+      id: "second",
+      toolName: "system_update",
+      summary: "Edit?",
+      preview: "Changes",
+      args: {},
+    };
+    const replies: Record<string, AgentResponse> = {
+      expired: { text: "No pending action.", approvalState: "expired", usage },
+      waiting: {
+        text: "Not authorized.",
+        approvalState: "waiting",
+        pendingConfirmations: [second],
+        usage,
+      },
+      failed: {
+        text: "Action receipt",
+        cards: [
+          {
+            kind: "tool-approval",
+            id: "failed",
+            toolName: "save",
+            summary: "Save?",
+            state: "output-error",
+            error: "Conflict",
+          },
+        ],
+        usage,
+      },
+      first: {
+        text: "Saved",
+        cards: [{ kind: "tool-approval", ...first, state: "output-available" }],
+        usage,
+      },
+      followup: {
+        text: "Saved. Another change needs approval.",
+        cards: [
+          {
+            kind: "tool-approval",
+            ...first,
+            id: "followup",
+            state: "output-available",
+          },
+        ],
+        pendingConfirmations: [second],
+        usage,
+      },
+      second: {
+        text: "Cancelled",
+        cards: [{ kind: "tool-approval", ...second, state: "output-denied" }],
+        usage,
+      },
+    };
+    harness.setAgentService({
+      ...createAgentService(),
+      chat: async () => ({
+        text: "Review both",
+        pendingConfirmations: [first, second],
+        usage,
+      }),
+      confirmPendingAction: async (_conversation, _confirmed, id) => {
+        const reply = replies[id];
+        if (!reply) throw new Error("Unexpected decision");
+        return reply;
+      },
+    });
+    const plugin = createMcpPlugin().createProtocolPlugin();
+    const { tools } = await harness.installPlugin(plugin);
+    for (const tool of tools) service.registerTool(plugin.id, tool);
+    const server = service.createMcpServer("trusted");
+    const [local, remote] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "approval-test", version: "1" });
+    await server.connect(remote);
+    await client.connect(local);
+    try {
+      // Exercise the SDK's validation against the advertised response schemas.
+      await client.listTools();
+      const conversationId = "test-approval";
+      const request = await client.callTool({
+        name: "chat",
+        arguments: { message: "Save and edit", conversationId },
+      });
+      expect(request.structuredContent).toMatchObject({
+        needsConfirmation: true,
+        summary: "Save?",
+        args: { approvalId: "first", conversationId },
+        additionalConfirmations: [
+          {
+            needsConfirmation: true,
+            summary: "Edit?",
+            preview: "Changes",
+            args: { approvalId: "second", conversationId },
+          },
+        ],
+      });
+      const followup = await client.callTool({
+        name: "confirm",
+        arguments: { conversationId, approvalId: "followup", confirmed: true },
+      });
+      expect(followup.structuredContent).toMatchObject({
+        approvalState: "approved",
+        needsConfirmation: true,
+        args: { approvalId: "second", conversationId },
+      });
+      for (const id of ["expired", "waiting", "failed", "second", "first"]) {
+        const result = await client.callTool({
+          name: "confirm",
+          arguments: {
+            conversationId,
+            approvalId: id,
+            confirmed: id !== "second",
+          },
+        });
+        if (id === "first" || id === "second") {
+          expect(result.isError).not.toBe(true);
+          expect(result.structuredContent).toMatchObject({
+            success: true,
+            data: {
+              conversationId,
+              approvalState: id === "first" ? "approved" : "cancelled",
+            },
+          });
+        } else {
+          expect(result.isError).toBe(true);
+          expect(result.structuredContent).toEqual({
+            success: false,
+            code: `approval_${id}`,
+            error: id === "failed" ? "Conflict" : replies[id]?.text,
+          });
+        }
+      }
+    } finally {
+      await client.close();
+      await server.close();
+      await harness.reset();
+    }
   });
 
   it("resolves pending confirmations through the shared agent entrypoint", async () => {
