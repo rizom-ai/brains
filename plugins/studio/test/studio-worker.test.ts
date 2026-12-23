@@ -64,6 +64,7 @@ it("never renders push text or navigates to an untrusted destination", async () 
   for (const data of [
     "inbox",
     "approval",
+    "test",
     "https://outside.example/private-title",
   ]) {
     const event: Event = {
@@ -75,8 +76,17 @@ it("never renders push text or navigates to an untrusted destination", async () 
     listeners.get("notificationclick")?.(event);
   }
   await Promise.all(tasks);
-  expect(badges).toEqual([[], []]);
-  expect(shown).toHaveLength(2);
+  expect(badges).toEqual([[], [], []]);
+  expect(shown).toHaveLength(3);
+  expect(shown[2]).toMatchObject({
+    title: "Studio",
+    options: {
+      body: "Test notification. This device can receive reminders.",
+      data: "test",
+      tag: "studio-test",
+      renotify: false,
+    },
+  });
   expect(shown[0]).toMatchObject({
     title: "Studio",
     options: { body: "Open Studio to review what needs your attention." },
@@ -85,6 +95,7 @@ it("never renders push text or navigates to an untrusted destination", async () 
   expect(opened).toEqual([
     `${origin}${base}/workspaces/unified-inbox%3Ainbox`,
     `${origin}/chat`,
+    `${origin}${base}/workspaces/studio%3Aaccount?section=notifications`,
   ]);
 });
 

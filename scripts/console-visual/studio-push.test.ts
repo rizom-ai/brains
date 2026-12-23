@@ -21,16 +21,26 @@ test.skipIf(!chrome || !built)(
         viewport: { width: 390, height: 844 },
       });
       const actions: unknown[] = [];
+      const pending = Promise.withResolvers<void>();
+      let testStatus = 200;
       await page.route("**/studio/api/push", async (route) => {
-        const body: unknown = route.request().postDataJSON();
+        const body: { action: string } = route.request().postDataJSON();
         actions.push(body);
+        if (body.action === "test") {
+          await pending.promise;
+          await route.fulfill({
+            status: testStatus,
+            json: { accepted: testStatus === 200 },
+          });
+          return;
+        }
         await route.fulfill({
           json: {
             available: true,
             publicKey: "test-key",
             inbox: true,
             approvals: true,
-            enabled: actions.length === 2,
+            enabled: body.action === "enable",
           },
         });
       });
@@ -93,6 +103,8 @@ test.skipIf(!chrome || !built)(
       expect(await button.isVisible()).toBe(false);
       await notifications.click();
       await button.waitFor({ timeout: 8000 });
+      const send = page.getByRole("button", { name: "Send test notification" });
+      expect(await send.count()).toBe(0);
       const clears = (): Promise<string | null> =>
         page.locator("html").getAttribute("data-badge-clears");
       expect(await clears()).toBe("1");
@@ -142,13 +154,49 @@ test.skipIf(!chrome || !built)(
       const box = await button.boundingBox();
       expect(box?.y).toBeGreaterThanOrEqual(56);
       expect(box && box.y + box.height).toBeLessThanOrEqual(390 - 64);
+      const testBox = await send.boundingBox();
+      expect(testBox?.height).toBeGreaterThanOrEqual(44);
+      expect(testBox && testBox.y + testBox.height).toBeLessThanOrEqual(
+        390 - 64,
+      );
       await page.setViewportSize({ width: 390, height: 844 });
+      expect(actions).toHaveLength(2);
+      expect((await send.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await send.click({ timeout: 5000 });
+      expect(await send.isDisabled()).toBe(true);
+      expect(await button.isEnabled()).toBe(true);
+      expect(
+        await page.getByText(/Go to your Home Screen now/).isVisible(),
+      ).toBe(true);
+      pending.resolve();
+      await page.getByText(/Push service accepted/).waitFor({ timeout: 5000 });
+      const testRequest = {
+        action: "test",
+        endpoint: "https://web.push.apple.com/example",
+      };
+      expect(actions.slice(2)).toEqual([testRequest]);
+      testStatus = 429;
+      await send.click();
+      await page.getByText(/Wait 30 seconds/).waitFor({ timeout: 5000 });
+      testStatus = 502;
+      await send.click();
+      await page.getByText(/couldn’t confirm/).waitFor({ timeout: 5000 });
+      expect(actions.slice(3)).toEqual([testRequest, testRequest]);
       await button.click();
       await page
         .locator('html[data-last-push-action="unsubscribed"]')
         .waitFor({ timeout: 5000 });
-      expect(actions[2]).toEqual({ action: "disable" });
+      expect(actions[5]).toEqual({ action: "disable" });
+      expect(await send.count()).toBe(0);
       expect(await clears()).toBe("3");
+      expect(await button.getAttribute("aria-pressed")).toBe("false");
+      await button.click();
+      testStatus = 409;
+      await send.click({ timeout: 5000 });
+      await page
+        .getByText(/Turn them on to test again/)
+        .waitFor({ timeout: 5000 });
+      expect(await send.count()).toBe(0);
       expect(await button.getAttribute("aria-pressed")).toBe("false");
     } finally {
       await browser.close();
