@@ -1008,7 +1008,11 @@ export function createChatInterface(
         toolStatus: async (update: ToolStatusUpdate): Promise<void> => {
           if (update.interfaceType !== CHAT_INTERFACE_ID || !update.channelId)
             return;
-          const isSlack = parseChatPlatform(update.channelId) === "slack";
+          const platform = parseChatPlatform(update.channelId);
+          // In a room each status is a message to everyone, and stays one. The
+          // brain is seen typing, and its answer says what came of it.
+          if (platform === "matrix") return;
+          const isSlack = platform === "slack";
           const isActiveSlackConfirmation =
             isSlack &&
             state.responseCoordinator.isActiveSlackConfirmation(
