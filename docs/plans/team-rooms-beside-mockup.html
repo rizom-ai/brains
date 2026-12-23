@@ -1,0 +1,1181 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Talk beside the work: mockup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Mono:wght@500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Frame, type and colors follow Studio on alpha.1169 with the Rizom
+         brand. The team, its people and everything said are made up. */
+      :root {
+        --display: "Bricolage Grotesque", system-ui, sans-serif;
+        --ui: "Source Sans 3", system-ui, sans-serif;
+        --mono: "IBM Plex Mono", ui-monospace, monospace;
+        --side: #ecebe2;
+        --rail: #f1f0e8;
+        --page: #fdfcf7;
+        --soft: #ecebe2;
+        --ink: #20231f;
+        --muted: #5d6156;
+        --rule: #dedfd4;
+        --rule-strong: #c4c6b7;
+        --accent: #b52f16;
+        --on-accent: #fffaf3;
+        --mark: #ef4627;
+        --acid: #daed73;
+        --on-acid: #20231f;
+        --olive: #526013;
+        --veil: rgba(20, 23, 17, 0.42);
+        --lift: 0 18px 50px rgba(20, 23, 17, 0.2);
+      }
+      :root[data-theme="dark"] {
+        --side: #171a15;
+        --rail: #20231f;
+        --page: #282c26;
+        --soft: #343930;
+        --ink: #f5f3eb;
+        --muted: #b4b9a9;
+        --rule: #3b4036;
+        --rule-strong: #5a6153;
+        --accent: #ff896d;
+        --on-accent: #20231f;
+        --mark: #ff896d;
+        --olive: #daed73;
+        --veil: rgba(0, 0, 0, 0.6);
+        --lift: 0 18px 50px rgba(0, 0, 0, 0.5);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        background: #141711;
+        color: #f5f3eb;
+        font: 400 15px/1.5 var(--ui);
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+        background: none;
+        border: 0;
+        padding: 0;
+        text-align: left;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      /* The bench the mockup lies on. */
+      .bench {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 18px;
+        padding: 12px 20px;
+      }
+      .bench :focus-visible {
+        outline-color: #daed73;
+      }
+      .steps,
+      .switches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .switches {
+        margin-left: auto;
+      }
+      .bench button {
+        padding: 6px 11px;
+        border-radius: 6px;
+        color: #b4b9a9;
+        font-weight: 500;
+      }
+      .bench button:hover {
+        color: #f5f3eb;
+      }
+      .bench button[aria-pressed="true"] {
+        background: #343930;
+        color: #f5f3eb;
+      }
+      .bench p {
+        flex-basis: 100%;
+        margin: 0;
+        color: #d5d8ca;
+      }
+
+      .stage {
+        min-height: 0;
+        display: grid;
+        place-items: center;
+        padding: 0 20px 20px;
+      }
+      .app {
+        position: relative;
+        overflow: hidden;
+        display: grid;
+        width: 100%;
+        height: 100%;
+        max-width: 1440px;
+        border-radius: 10px;
+        background: var(--page);
+        color: var(--ink);
+      }
+      .desk {
+        grid-template-columns: 208px 316px minmax(0, 1fr);
+      }
+      .desk.details {
+        grid-template-columns: 208px 316px minmax(0, 1fr) 292px;
+      }
+      .phone {
+        max-width: 390px;
+        max-height: 844px;
+        border-radius: 34px;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+      }
+
+      /* Studio's own navigation, unchanged. */
+      .nav {
+        background: var(--side);
+        border-right: 1px solid var(--rule);
+        padding: 20px 10px;
+        display: grid;
+        align-content: start;
+        gap: 3px;
+      }
+      .nav strong {
+        padding: 0 10px 18px;
+        font: 600 18px/1.2 var(--ui);
+      }
+      .nav span {
+        padding: 9px 12px;
+        border-radius: 8px;
+        color: var(--muted);
+      }
+      .nav .here {
+        background: var(--acid);
+        color: var(--on-acid);
+        font-weight: 600;
+      }
+      .phone .nav {
+        order: 2;
+        grid-template-columns: repeat(4, 1fr);
+        border: 0;
+        border-top: 1px solid var(--rule);
+        padding: 8px 8px 14px;
+        text-align: center;
+      }
+      .phone .nav strong {
+        display: none;
+      }
+      .phone .nav span {
+        padding: 7px 4px;
+        font-size: 13px;
+      }
+
+      /* The list. */
+      .rail {
+        min-height: 0;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        background: var(--rail);
+        border-right: 1px solid var(--rule);
+      }
+      .rail-head {
+        display: grid;
+        gap: 12px;
+        padding: 16px 16px 10px;
+      }
+      .rail-head > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .rail h2 {
+        margin: 0;
+        font: 600 17px/1.2 var(--display);
+      }
+      .new {
+        padding: 8px 14px;
+        border-radius: 8px;
+        background: var(--acid);
+        color: var(--on-acid);
+        font-weight: 600;
+      }
+      .search {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        background: var(--page);
+      }
+      .search::placeholder,
+      .field::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+      .list {
+        overflow-y: auto;
+        padding: 0 8px 20px;
+      }
+      .list h3 {
+        margin: 16px 10px 4px;
+        font: 600 13px/1.4 var(--ui);
+        color: var(--muted);
+      }
+      .row {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0 10px;
+        padding: 8px 10px;
+        border-radius: 9px;
+      }
+      .row:hover {
+        background: color-mix(in srgb, var(--soft) 70%, transparent);
+      }
+      .row[aria-current] {
+        background: var(--page);
+        box-shadow: inset 0 0 0 1px var(--rule-strong);
+      }
+      .row b {
+        font-weight: 500;
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .row small {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+      .row.fresh b {
+        font-weight: 700;
+      }
+      .count {
+        min-width: 21px;
+        padding: 0 6px;
+        border-radius: 11px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font: 600 12px/21px var(--ui);
+        text-align: center;
+      }
+      .more {
+        margin: 6px 10px;
+        padding: 4px 0;
+        color: var(--accent);
+        font-weight: 500;
+      }
+
+      /* Who somebody is: people are round, rooms square, the brain its mark. */
+      .face {
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        flex: none;
+        border-radius: 50%;
+        background: var(--tone, var(--soft));
+        color: #20231f;
+        font: 600 13px/1 var(--ui);
+      }
+      .face.room {
+        border-radius: 8px;
+        background: var(--soft);
+        color: var(--ink);
+      }
+      .face.brain {
+        border-radius: 8px;
+        background: var(--mark);
+      }
+      .face.brain.quiet {
+        background: var(--soft);
+      }
+      .face.brain.quiet::after {
+        border-color: var(--muted) transparent var(--muted) var(--muted) !important;
+      }
+      .face.brain::after {
+        content: "";
+        width: 14px;
+        height: 14px;
+        border: 3.5px solid #fffaf3;
+        border-right-color: transparent;
+        border-radius: 5px;
+      }
+      :root[data-theme="dark"] .face.brain::after {
+        border-color: #20231f transparent #20231f #20231f;
+      }
+      .face.mini {
+        width: 24px;
+        height: 24px;
+        font-size: 10px;
+        box-shadow: 0 0 0 2px var(--page);
+      }
+      .face.mini.brain::after {
+        width: 10px;
+        height: 10px;
+        border-width: 2.5px;
+        border-radius: 4px;
+      }
+
+      /* The conversation. */
+      .talk {
+        min-width: 0;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-height: 76px;
+        padding: 12px 26px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .head > div {
+        min-width: 0;
+        flex: 1;
+      }
+      .head h1 {
+        margin: 0;
+        font: 600 19px/1.25 var(--display);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /* The one line every conversation has in the same place. */
+      .who {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 100%;
+        margin-top: 4px;
+        color: var(--muted);
+      }
+      .who u {
+        text-decoration: none;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .who:hover u {
+        color: var(--accent);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .faces {
+        display: inline-flex;
+      }
+      .faces .face + .face {
+        margin-left: -5px;
+      }
+      .back {
+        font-size: 24px;
+        line-height: 1;
+        width: 44px;
+        height: 44px;
+        margin-left: -14px;
+        text-align: center;
+      }
+      .plain {
+        padding: 8px 14px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .plain:hover {
+        border-color: var(--ink);
+      }
+      .main {
+        padding: 9px 16px;
+        border-radius: 8px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 600;
+      }
+      .main:disabled {
+        background: var(--soft);
+        color: var(--muted);
+        cursor: default;
+      }
+      .log {
+        overflow-y: auto;
+        padding: 22px 26px 10px;
+      }
+      .log > * {
+        max-width: 760px;
+      }
+      .msg {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        gap: 0 12px;
+        margin-bottom: 20px;
+      }
+      .msg header {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        font-weight: 600;
+      }
+      .msg time {
+        color: var(--muted);
+        font: 500 12px/1 var(--mono);
+      }
+      .msg p {
+        margin: 1px 0 0;
+        max-width: 66ch;
+        white-space: pre-line;
+      }
+      .msg q {
+        display: block;
+        margin: 2px 0 4px;
+        color: var(--muted);
+        quotes: none;
+        font-size: 14px;
+      }
+      .msg q::before {
+        content: "↪ ";
+      }
+      .at {
+        color: var(--olive);
+        font-weight: 600;
+      }
+      .source {
+        display: inline-block;
+        margin-top: 6px;
+        color: var(--accent);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        font-size: 14px;
+      }
+      .note {
+        margin: 0 0 20px;
+        padding: 11px 14px;
+        border-radius: 9px;
+        background: var(--soft);
+        max-width: 760px;
+      }
+      .note strong {
+        display: block;
+      }
+      .held {
+        margin-top: 8px;
+        padding: 9px 13px;
+        border: 1px dashed var(--rule-strong);
+        border-radius: 9px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .compose {
+        margin: 6px 26px 20px;
+        max-width: 760px;
+        display: flex;
+        align-items: end;
+        gap: 6px;
+        padding: 6px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 12px;
+      }
+      .compose:focus-within {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+      }
+      .compose textarea {
+        flex: 1;
+        min-width: 0;
+        resize: none;
+        padding: 8px 10px;
+        border: 0;
+        outline: 0;
+        background: none;
+      }
+      .compose textarea::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+      .send {
+        width: 38px;
+        height: 38px;
+        border-radius: 9px;
+        background: var(--soft);
+        text-align: center;
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .phone .head {
+        padding: 8px 16px;
+      }
+      .phone .log {
+        padding: 18px 16px 6px;
+      }
+      .phone .compose {
+        margin: 4px 12px 12px;
+      }
+      .phone .head .plain {
+        padding: 7px 11px;
+      }
+
+      /* Who is here. */
+      .aside {
+        min-height: 0;
+        overflow-y: auto;
+        padding: 20px;
+        border-left: 1px solid var(--rule);
+        background: var(--page);
+      }
+      .aside header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .aside h2,
+      .sheet h2 {
+        margin: 0;
+        font: 600 19px/1.25 var(--display);
+      }
+      .aside h3 {
+        margin: 22px 0 6px;
+        font: 600 14px/1.4 var(--ui);
+      }
+      .aside p {
+        margin: 0 0 8px;
+        color: var(--muted);
+      }
+      .person {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 0;
+      }
+      .person small {
+        display: block;
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+      .x {
+        width: 36px;
+        height: 36px;
+        text-align: center;
+        font-size: 20px;
+      }
+      .phone .aside {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        border: 0;
+      }
+
+      /* Starting and sharing. */
+      .veil {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+        background: var(--veil);
+      }
+      .sheet {
+        width: min(500px, 100%);
+        max-height: 100%;
+        overflow-y: auto;
+        padding: 24px;
+        border-radius: 14px;
+        background: var(--page);
+        box-shadow: var(--lift);
+      }
+      .phone .veil {
+        place-items: end stretch;
+        padding: 0;
+      }
+      .phone .sheet {
+        width: 100%;
+        border-radius: 20px 20px 0 0;
+        padding: 22px 18px 28px;
+      }
+      .sheet > p {
+        margin: 6px 0 14px;
+        color: var(--muted);
+      }
+      .sheet label.text {
+        display: block;
+        margin: 14px 0 0;
+        font-weight: 600;
+      }
+      .field {
+        width: 100%;
+        margin-top: 5px;
+        padding: 10px 12px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        background: var(--page);
+        font-weight: 400;
+      }
+      .choice {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 10px;
+        border-radius: 10px;
+      }
+      .choice:hover {
+        background: var(--rail);
+      }
+      .choice b {
+        display: block;
+        font-weight: 600;
+      }
+      .choice small {
+        display: block;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .choice[aria-checked="true"] {
+        background: var(--soft);
+      }
+      .choice[aria-checked="true"]::after {
+        content: "✓";
+        font-weight: 700;
+      }
+      .choice[aria-checked]:not([aria-checked="true"])::after {
+        content: "";
+        width: 14px;
+      }
+      .warn {
+        margin: 14px 0 0;
+        padding: 12px 14px;
+        border: 1px solid var(--accent);
+        border-radius: 10px;
+      }
+      .warn b {
+        display: block;
+      }
+      .foot {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 20px;
+      }
+      @media (max-width: 1180px) {
+        .desk .nav {
+          display: none;
+        }
+        .desk {
+          grid-template-columns: 290px minmax(0, 1fr);
+        }
+        .desk.details {
+          grid-template-columns: 250px minmax(0, 1fr) 270px;
+        }
+      }
+
+      /* The entry, and the panel beside it. */
+      .bench a {
+        color: #b4b9a9;
+      }
+      .desk.entry {
+        grid-template-columns: 190px minmax(0, 1fr) 380px;
+      }
+      .desk.entry.alone {
+        grid-template-columns: 190px minmax(0, 1fr);
+      }
+      .paper {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        background: var(--page);
+      }
+      .paper > header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 14px 28px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .paper > header small {
+        color: var(--muted);
+        margin-right: auto;
+      }
+      .paper article {
+        overflow: auto;
+        padding: 26px 34px;
+        max-width: 68ch;
+      }
+      .paper h1 {
+        font: 600 30px/1.2 var(--display);
+        letter-spacing: -0.02em;
+        margin: 0 0 14px;
+      }
+      .paper p {
+        margin: 0 0 14px;
+        font-size: 17px;
+        line-height: 1.65;
+      }
+      .paper mark {
+        background: color-mix(in srgb, var(--acid) 55%, transparent);
+        color: inherit;
+        border-radius: 3px;
+      }
+      .tool {
+        padding: 8px 13px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .tool[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--page);
+        border-color: var(--ink);
+      }
+      .tool i {
+        font-style: normal;
+        margin-left: 6px;
+        padding: 1px 6px;
+        border-radius: 9px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font-size: 12px;
+      }
+      .beside {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        background: var(--rail);
+        border-left: 1px solid var(--rule);
+      }
+      .beside > header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .beside > header div {
+        flex: 1;
+        min-width: 0;
+      }
+      .beside h2 {
+        font: 600 17px/1.2 var(--display);
+        margin: 0;
+      }
+      .beside header small,
+      .beside .hint {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .beside .log {
+        flex: 1;
+        overflow: auto;
+        padding: 16px;
+      }
+      .beside .compose {
+        margin: 10px 14px 14px;
+      }
+      .beside blockquote,
+      .talk blockquote {
+        margin: 4px 0 6px;
+        padding: 5px 10px;
+        border-left: 3px solid var(--acid);
+        background: var(--soft);
+        border-radius: 0 6px 6px 0;
+        font-size: 13.5px;
+      }
+      .begin {
+        padding: 18px 16px;
+        display: grid;
+        gap: 12px;
+      }
+      .begin p {
+        margin: 0;
+      }
+      .link {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 12px;
+        background: var(--soft);
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--accent);
+      }
+      .missed {
+        margin: 0 0 18px;
+        padding: 12px 14px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 10px;
+        background: var(--soft);
+      }
+      .missed b {
+        display: block;
+      }
+      .missed ul {
+        margin: 6px 0 8px;
+        padding-left: 18px;
+      }
+      .missed small {
+        color: var(--muted);
+      }
+      .newline {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--accent);
+        font-size: 13px;
+        font-weight: 600;
+        margin: 4px 0 16px;
+      }
+      .newline::before,
+      .newline::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--accent);
+        opacity: 0.4;
+      }
+      .newline button {
+        padding: 4px 11px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 7px;
+        color: var(--ink);
+        background: var(--page);
+      }
+      .phone .beside {
+        grid-column: 1;
+        grid-row: 1 / -1;
+        border-left: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bench">
+      <div class="steps" id="steps"></div>
+      <div class="switches">
+        <button data-size aria-pressed="false">Phone</button
+        ><button data-dark aria-pressed="false">Dark</button>
+      </div>
+      <p id="caption"></p>
+    </div>
+    <div class="stage"><div class="app desk entry" id="app"></div></div>
+    <script>
+      const STEPS = [
+        [
+          "Start talking",
+          "An entry has Ask, which only you see, and Talk, which others see. Nobody has talked about this note yet. Only people who can read the note can be chosen.",
+        ],
+        [
+          "Talk beside it",
+          "The conversation is a room of its own, about this note. Select a passage and it is quoted. The brain answers when it is mentioned, from what everyone here may see.",
+        ],
+        [
+          "The same room in Chat",
+          "It is in the list with the other rooms, and in Element. Its head leads to the note. Try the note's name.",
+        ],
+        [
+          "What you missed",
+          "Back after a while: ask the brain what was said. Only you see the answer. Try the button.",
+        ],
+      ];
+      const PEOPLE = {
+        you: ["M", "You", "#daed73"],
+        noor: ["N", "Noor Reed", "#efdc8f"],
+        tomas: ["T", "Tomas Lund", "#bcd8d0"],
+        brain: ["", "Juniper", ""],
+      };
+      const face = (who, mini) =>
+        '<span class="face ' +
+        (who === "brain" ? "brain " : "") +
+        (mini ? "mini" : "") +
+        '"' +
+        (who === "brain"
+          ? ""
+          : ' style="background:' + PEOPLE[who][2] + ';color:#20231f"') +
+        ">" +
+        PEOPLE[who][0] +
+        "</span>";
+      const msg = (who, at, text, quote) =>
+        '<div class="msg">' +
+        face(who) +
+        "<div><header><b>" +
+        PEOPLE[who][1] +
+        "</b> <time>" +
+        at +
+        "</time></header>" +
+        (quote ? "<blockquote>" + quote + "</blockquote>" : "") +
+        "<p>" +
+        text +
+        "</p></div></div>";
+      const PASSAGE = "The lanterns go out at eleven, before the last ferry.";
+      const state = {
+        step: 0,
+        phone: false,
+        summary: false,
+        asked: false,
+        chosen: new Set(["noor", "tomas"]),
+        said: [],
+      };
+      const talk = () =>
+        [
+          msg(
+            "noor",
+            "14:02",
+            "Is eleven right? The last ferry leaves at 22:40.",
+            PASSAGE,
+          ),
+          msg(
+            "you",
+            "14:05",
+            "Good catch. <span class='at'>@Juniper</span> what did we agree with the ferry company?",
+          ),
+          msg(
+            "brain",
+            "14:05",
+            "The last ferry on festival nights leaves at 23:30. That is in <span class='link'>Ferry agreement</span>. The note is right for those nights.",
+          ),
+          msg("tomas", "14:11", "Then let us write the time of the ferry too."),
+          ...state.said,
+        ].join("");
+      const compose = (hint) =>
+        '<form class="compose"><textarea rows="1" placeholder="' +
+        hint +
+        '" aria-label="Message"></textarea><button class="send" aria-label="Send">↑</button></form>';
+      const nav = (here) =>
+        '<nav class="nav"><strong>Juniper</strong>' +
+        ["Home", "Library", "Chat", "Brain"]
+          .map(
+            (n) =>
+              "<span" +
+              (n === here ? ' class="here"' : "") +
+              ">" +
+              n +
+              "</span>",
+          )
+          .join("") +
+        "</nav>";
+      const paper = () =>
+        '<main class="paper"><header><small>Library › Notes · Shared with the team</small><button class="tool">Ask</button><button class="tool" data-go="1" aria-pressed="' +
+        (state.step < 2) +
+        '">Talk' +
+        (state.step === 0 ? "" : "") +
+        '</button><button class="main">Save</button></header><article><h1>Lantern night: running order</h1><p>Doors open at six. The choir begins on the quay at eight and walks with the crowd to the harbor.</p><p>' +
+        (state.step === 1 ? "<mark>" + PASSAGE + "</mark>" : PASSAGE) +
+        "</p><p>Volunteers meet at the boathouse to bring the boats in.</p></article></main>";
+      const who =
+        '<span class="faces">' +
+        ["you", "noor", "tomas", "brain"].map((p) => face(p, true)).join("") +
+        "</span>";
+      const begin = () =>
+        '<aside class="beside"><header><div><h2>Talk about this note</h2><small>Lantern night: running order</small></div><button class="x" aria-label="Close">×</button></header><div class="begin"><p>Nobody has talked about it here yet. Who should be in the conversation?</p><div>' +
+        ["noor", "tomas"]
+          .map(
+            (p) =>
+              '<button class="choice" role="checkbox" data-who="' +
+              p +
+              '" aria-checked="' +
+              state.chosen.has(p) +
+              '">' +
+              face(p) +
+              "<span><b>" +
+              PEOPLE[p][1] +
+              "</b><small>Can read this note</small></span></button>",
+          )
+          .join("") +
+        '</div><p class="hint">The brain is in it too. Others who can read the note see that there is a conversation, and can ask to join.</p></div><span style="flex:1"></span><div style="padding:0 16px 16px"><button class="main" data-go="1"' +
+        (state.chosen.size ? "" : " disabled") +
+        ">Start talking</button></div></aside>";
+      const beside = () =>
+        '<aside class="beside"><header><div><h2>Talk</h2><small>' +
+        who +
+        ' Noor, Tomas, you and Juniper</small></div><button class="plain" data-go="2">Open in Chat</button><button class="x" aria-label="Close">×</button></header><div class="log">' +
+        talk() +
+        "</div>" +
+        compose("Message about this note") +
+        "</aside>";
+      const row = (name, last, here, count, go) =>
+        '<button class="row' +
+        (count ? " fresh" : "") +
+        '"' +
+        (here ? ' aria-current="true"' : "") +
+        (go === undefined ? "" : ' data-go="' + go + '"') +
+        '><span class="face room">' +
+        name[0] +
+        "</span><span><b>" +
+        name +
+        "</b><small>" +
+        last +
+        "</small></span>" +
+        (count ? '<span class="count">' + count + "</span>" : "") +
+        "</button>";
+      const rail = () =>
+        '<aside class="rail"><div class="rail-head"><div><h2>Conversations</h2><button class="new">+ New</button></div></div><div class="list"><h3>Rooms</h3>' +
+        row(
+          "Everyone",
+          "Tomas: Who has the list of volunteers?",
+          state.step === 3,
+          state.step === 3 ? 0 : 9,
+          3,
+        ) +
+        "<h3>About an entry</h3>" +
+        row(
+          "Lantern night: running order",
+          "Tomas: Then let us write the time…",
+          state.step === 2,
+          0,
+          2,
+        ) +
+        "<h3>With the brain</h3>" +
+        row("Messages", "Your ongoing chat, also in Element") +
+        "</div></aside>";
+      const chatHead = (title, under) =>
+        '<header class="head"><div><h1>' +
+        title +
+        "</h1>" +
+        under +
+        "</div></header>";
+      const room = () =>
+        '<section class="talk">' +
+        chatHead(
+          "Lantern night: running order",
+          '<button class="link" data-go="1">Note: Lantern night: running order →</button>',
+        ) +
+        '<div class="log">' +
+        talk() +
+        "</div>" +
+        compose("Message about this note") +
+        "</section>";
+      const summary =
+        '<div class="missed"><b>While you were away</b><ul><li>The boats are booked: twelve, from six o’clock. Noor arranged it.</li><li>Decided: the choir starts at eight, not half past seven.</li><li>Tomas is looking for the list of volunteers.</li></ul><small>Only you see this. Made from the 9 messages below.</small></div>';
+      const everyone = () =>
+        '<section class="talk">' +
+        chatHead(
+          "Everyone",
+          '<span class="who">' +
+            who +
+            " Everyone on the team and the brain</span>",
+        ) +
+        '<div class="log">' +
+        msg(
+          "you",
+          "Mon 17:10",
+          "I am out until Thursday. Call me if the quay floods.",
+        ) +
+        '<div class="newline">9 new' +
+        (state.summary ? "" : "<button data-missed>What did I miss?</button>") +
+        "</div>" +
+        (state.summary ? summary : "") +
+        msg(
+          "noor",
+          "Tue 09:12",
+          "The boats are booked. Twelve, from six o’clock.",
+        ) +
+        msg("tomas", "Tue 09:40", "The choir would rather start at eight.") +
+        msg("noor", "Tue 09:44", "Fine by me. Decided: eight o’clock.") +
+        msg(
+          "tomas",
+          "Wed 11:02",
+          "Who has the list of volunteers? I think it was in the shared folder last year.",
+        ) +
+        "</div>" +
+        compose("Message Everyone") +
+        "</section>";
+      function draw() {
+        const inChat = state.step > 1;
+        const app = document.getElementById("app");
+        app.className =
+          "app " + (state.phone ? "phone" : inChat ? "desk" : "desk entry");
+        const parts = inChat
+          ? [nav("Chat"), rail(), state.step === 2 ? room() : everyone()]
+          : [nav("Library"), paper(), state.step === 0 ? begin() : beside()];
+        app.innerHTML = state.phone ? parts[2] + parts[0] : parts.join("");
+        document.getElementById("caption").textContent = STEPS[state.step][1];
+        document.getElementById("steps").innerHTML = STEPS.map(
+          ([name], i) =>
+            '<button data-go="' +
+            i +
+            '" aria-pressed="' +
+            (i === state.step) +
+            '">' +
+            (i + 1) +
+            ". " +
+            name +
+            "</button>",
+        ).join("");
+      }
+      document.addEventListener("click", ({ target }) => {
+        const button = target.closest("button");
+        if (!button) return;
+        const { go, who } = button.dataset;
+        if (go !== undefined) state.step = Number(go);
+        else if (who)
+          state.chosen.has(who)
+            ? state.chosen.delete(who)
+            : state.chosen.add(who);
+        else if ("missed" in button.dataset) state.summary = true;
+        else if ("size" in button.dataset) {
+          state.phone = !state.phone;
+          button.setAttribute("aria-pressed", state.phone);
+        } else if ("dark" in button.dataset) {
+          const dark = document.documentElement.dataset.theme !== "dark";
+          document.documentElement.dataset.theme = dark ? "dark" : "light";
+          button.setAttribute("aria-pressed", dark);
+        } else return;
+        draw();
+      });
+      document.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const field = event.target.querySelector("textarea");
+        const text = field.value.trim();
+        if (!text) return;
+        const safe = document.createElement("i");
+        safe.textContent = text;
+        if (state.step < 3) state.said.push(msg("you", "now", safe.innerHTML));
+        draw();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (
+          event.key === "Enter" &&
+          !event.shiftKey &&
+          event.target.matches("textarea")
+        ) {
+          event.preventDefault();
+          event.target.form.requestSubmit();
+        }
+      });
+      draw();
+    </script>
+  </body>
+</html>

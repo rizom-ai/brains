@@ -15,6 +15,8 @@ import type {
   RoomOpenRequest,
   RoomPageView,
   RoomPerson,
+  RoomMissedRequest,
+  RoomMissedView,
   RoomReadRequest,
   RoomSeenRequest,
   RoomSendRequest,
@@ -101,6 +103,8 @@ const EVERYONE = "Everyone";
 /** As many as the list counts as new. */
 const GLIMPSE_SIZE = 20;
 const PAGE_SIZE = 50;
+/** How far back what someone missed goes, in pages. */
+const MISSED_PAGES = 5;
 /** Well under the time after which a proxy gives up on a silent request. */
 const WAIT_MS = 25_000;
 const LINGER_MS = 60_000;
@@ -401,6 +405,80 @@ export class TeamRooms {
     return messages.length === 0 && page.before
       ? this.read({ userId, roomId, before: page.before })
       : { messages, before: page.before };
+  }
+
+  /** What was said since they last read, unless the brain is not there. */
+  async missed(input: RoomMissedRequest): Promise<RoomMissedView> {
+    const { userId, roomId, after } = input;
+    const matrixUserId = await this.enter(userId);
+    const asker = this.personOf(userId);
+    const listed = (await this.deps.accountRooms(userId)).find(
+      ({ id, joined }) => id === roomId && joined,
+    );
+    const isTeams = this.deps.everyone()?.roomId === roomId;
+    const people = listed ? (this.describe(listed, asker)?.people ?? []) : [];
+    const hasBrain = isTeams || people.some(({ is }) => is === "brain");
+    if (!listed || !hasBrain)
+      return { hasBrain, you: asker.name, said: [], isAll: true };
+    const { events, isAll } = await this.since(matrixUserId, roomId, after);
+    const names = [
+      { ...this.deps.brain(), is: undefined },
+      ...this.deps.people().map((person) => viewOf(person, asker)),
+      ...people,
+    ];
+    return {
+      hasBrain,
+      you: asker.name,
+      said: messagesOf(events, this.deps.people()).flatMap(
+        ({ from, sentAt, body }) => {
+          const text =
+            body.kind === "text"
+              ? body.text
+              : body.kind === "file"
+                ? `[file: ${body.name}]`
+                : undefined;
+          const who = names.find(({ id }) => id === from);
+          return text === undefined
+            ? []
+            : [
+                {
+                  from: who?.name ?? localpart(from),
+                  sentAt,
+                  text,
+                },
+              ];
+        },
+      ),
+      isAll,
+    };
+  }
+
+  /** Newest first, back to an event, or as far as is worth telling. */
+  private async since(
+    matrixUserId: string,
+    roomId: string,
+    after: string | undefined,
+    before?: string,
+    pagesLeft = MISSED_PAGES,
+  ): Promise<{ events: RoomMessage[]; isAll: boolean }> {
+    const page = await this.deps.devices.read({
+      matrixUserId,
+      roomId,
+      limit: PAGE_SIZE,
+      before,
+    });
+    const end = page.messages.findIndex(({ eventId }) => eventId === after);
+    if (end >= 0) return { events: page.messages.slice(0, end), isAll: true };
+    if (!page.before) return { events: page.messages, isAll: true };
+    if (pagesLeft <= 1) return { events: page.messages, isAll: false };
+    const older = await this.since(
+      matrixUserId,
+      roomId,
+      after,
+      page.before,
+      pagesLeft - 1,
+    );
+    return { ...older, events: [...page.messages, ...older.events] };
   }
 
   async send(input: RoomSendRequest): Promise<string> {

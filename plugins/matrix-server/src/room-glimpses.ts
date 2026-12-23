@@ -7,6 +7,9 @@ import { messagesOf } from "./room-messages";
 export interface RoomGlimpse {
   last?: RoomMessageView | undefined;
   unread?: number | undefined;
+  /** While something is new: how far they read, and the first new message. */
+  readTo?: string | undefined;
+  firstNew?: string | undefined;
 }
 
 export interface RoomGlimpsesDeps {
@@ -67,7 +70,19 @@ export class RoomGlimpses {
           );
           kept.isSeen = read === 0;
           const since = read < 0 ? kept.events : kept.events.slice(0, read);
-          return [id, { last, unread: since.filter((e) => e.isSaid).length }];
+          const fresh = since.filter((event) => event.isSaid);
+          const readTo = kept.events[read]?.id ?? mark;
+          // Further back than was looked, the first one is not known.
+          const isKnown = read >= 0 || mark === undefined;
+          return [
+            id,
+            {
+              last,
+              unread: fresh.length,
+              ...(fresh.length > 0 && readTo && { readTo }),
+              ...(isKnown && { firstNew: fresh.at(-1)?.id }),
+            },
+          ];
         } catch {
           // Opening the room says why it cannot be reached; it is still
           // worth listing without a glimpse.

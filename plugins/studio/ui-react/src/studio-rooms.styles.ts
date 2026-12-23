@@ -41,6 +41,10 @@ export const roomStyles: Record<
   | "form"
   | "reply"
   | "marked"
+  | "missed"
+  | "missedText"
+  | "missedPoints"
+  | "newLine"
   | "picking"
   | "pickingText",
   stylex.StyleXStyles
@@ -251,6 +255,42 @@ export const roomStyles: Record<
     borderRadius: 10,
     backgroundColor: "var(--console-card-soft)",
     boxShadow: "0 0 0 8px var(--console-card-soft)",
+  },
+  missed: {
+    display: "flex",
+    alignItems: "start",
+    gap: 8,
+    maxHeight: "45%",
+    overflowY: "auto",
+    paddingBlock: 10,
+    paddingInline: { default: 24, [PHONE]: 14 },
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: "var(--console-rule)",
+    backgroundColor: "var(--console-card-soft)",
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    lineHeight: 1.5,
+    color: "var(--console-text)",
+  },
+  missedText: { flex: 1, margin: 0, alignSelf: "center" },
+  missedPoints: { marginBlock: 4, paddingInlineStart: 18 },
+  newLine: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    marginBlock: "0 14px",
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    fontWeight: 600,
+    color: "var(--console-accent)",
+    "::after": {
+      content: '""',
+      flex: 1,
+      height: 1,
+      backgroundColor: "currentColor",
+      opacity: 0.4,
+    },
   },
   picking: {
     display: "flex",

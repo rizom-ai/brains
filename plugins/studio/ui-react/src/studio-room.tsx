@@ -24,6 +24,7 @@ import {
 import { flushSync } from "react-dom";
 import { Face, Faces } from "./room-face";
 import { isNotable, roomNote, type RoomNote } from "./room-note";
+import { newsOf, RoomMissed } from "./room-missed";
 import { RoomPeople } from "./room-people";
 import { bodyText, firstName, whoReads } from "./room-words";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
@@ -198,6 +199,8 @@ function RoomTalk({
   const api = useStudioApi();
   const open = useRoom(api, room.id);
   const [answering, setAnswering] = useState<string>();
+  // As it was on opening: reading the room makes nothing in it new.
+  const [news] = useState(() => newsOf(room));
   /** The messages picked for a note, while someone is picking. */
   const [picked, setPicked] = useState<ReadonlySet<string>>();
   const { messages, outgoing } = open;
@@ -256,6 +259,7 @@ function RoomTalk({
   }, [api, room.id, seen]);
   return (
     <>
+      {news && <RoomMissed room={room} news={news} />}
       <div
         ref={ref}
         onScroll={onScroll}
@@ -296,6 +300,7 @@ function RoomTalk({
               from={personOf(message.from)}
               fileUrl={api.roomFileUrl(room.id, message.id)}
               answers={message.replyTo && quoteOf(message.replyTo)}
+              isFirstNew={message.id === news?.first}
               isSought={message.id === messageId}
               isPicked={picked?.has(message.id)}
               onPick={
@@ -427,6 +432,8 @@ function RoomMessage(props: {
   fileUrl: string;
   /** What it answers, in short. */
   answers: string | undefined;
+  /** Whether everything from here on was new when they came. */
+  isFirstNew: boolean;
   /** Whether a link led here. */
   isSought: boolean;
   /** Undefined while nobody is picking messages. */
@@ -440,76 +447,82 @@ function RoomMessage(props: {
   const { body, sentAt } = props.message;
   const at = new Date(sentAt);
   const isToday = at.toDateString() === new Date().toDateString();
+  const line = props.isFirstNew && (
+    <p className={chatClass("studio-room-new", roomStyles.newLine)}>New</p>
+  );
   return (
-    <article
-      className={chatClass(
-        "studio-room-message",
-        chatLayout.turn,
-        roomStyles.message,
-        (props.isSought || props.isPicked) && roomStyles.marked,
-      )}
-      data-sought={props.isSought || undefined}
-    >
-      <Face person={from} />
-      <div className={chatClass("", roomStyles.messageBody)}>
-        <header className={chatClass("", chatLayout.speaker)}>
-          {isOwn ? "You" : from.name}
-          <time
-            dateTime={at.toISOString()}
-            className={chatClass("", chatLayout.timestamp)}
-          >
-            {at.toLocaleString(undefined, {
-              ...(!isToday && { dateStyle: "medium" }),
-              timeStyle: "short",
-            })}
-          </time>
-          {!isOwn && body.kind !== "removed" && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              xstyle={roomStyles.reply}
-              aria-label={`Reply to ${from.name}`}
-              onClick={props.onAnswer}
-            >
-              Reply
-            </Button>
-          )}
-          {props.onPick && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              xstyle={roomStyles.reply}
-              aria-pressed={props.isPicked === true}
-              aria-label={`Note what ${isOwn ? "you" : from.name} said`}
-              onClick={props.onPick}
-            >
-              {props.isPicked ? "✓ Noted" : "Note"}
-            </Button>
-          )}
-        </header>
-        {props.answers && <Quote text={props.answers} />}
-        {body.kind === "file" ? (
-          <RoomFileView file={body} url={props.fileUrl} />
-        ) : (
-          <p
-            className={chatClass(
-              "",
-              chatLayout.paragraph,
-              body.kind !== "text" && chatLayout.sessionNote,
-            )}
-          >
-            {bodyText(body)}
-            {body.kind === "text" &&
-              body.edited &&
-              // The brain writes its answer in parts, which is no edit to people.
-              from.is !== "brain" &&
-              " (edited)"}
-          </p>
+    <>
+      {line}
+      <article
+        className={chatClass(
+          "studio-room-message",
+          chatLayout.turn,
+          roomStyles.message,
+          (props.isSought || props.isPicked) && roomStyles.marked,
         )}
-      </div>
-    </article>
+        data-sought={props.isSought || undefined}
+      >
+        <Face person={from} />
+        <div className={chatClass("", roomStyles.messageBody)}>
+          <header className={chatClass("", chatLayout.speaker)}>
+            {isOwn ? "You" : from.name}
+            <time
+              dateTime={at.toISOString()}
+              className={chatClass("", chatLayout.timestamp)}
+            >
+              {at.toLocaleString(undefined, {
+                ...(!isToday && { dateStyle: "medium" }),
+                timeStyle: "short",
+              })}
+            </time>
+            {!isOwn && body.kind !== "removed" && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                xstyle={roomStyles.reply}
+                aria-label={`Reply to ${from.name}`}
+                onClick={props.onAnswer}
+              >
+                Reply
+              </Button>
+            )}
+            {props.onPick && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                xstyle={roomStyles.reply}
+                aria-pressed={props.isPicked === true}
+                aria-label={`Note what ${isOwn ? "you" : from.name} said`}
+                onClick={props.onPick}
+              >
+                {props.isPicked ? "✓ Noted" : "Note"}
+              </Button>
+            )}
+          </header>
+          {props.answers && <Quote text={props.answers} />}
+          {body.kind === "file" ? (
+            <RoomFileView file={body} url={props.fileUrl} />
+          ) : (
+            <p
+              className={chatClass(
+                "",
+                chatLayout.paragraph,
+                body.kind !== "text" && chatLayout.sessionNote,
+              )}
+            >
+              {bodyText(body)}
+              {body.kind === "text" &&
+                body.edited &&
+                // The brain writes its answer in parts, which is no edit to people.
+                from.is !== "brain" &&
+                " (edited)"}
+            </p>
+          )}
+        </div>
+      </article>
+    </>
   );
 }
 

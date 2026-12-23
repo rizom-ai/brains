@@ -10,6 +10,8 @@ import {
   ROOM_IMAGE_TYPES,
   roomFileContract,
   roomFileSendContract,
+  roomMissedContract,
+  roomMissedInputSchema,
   roomReadContract,
   roomSeenContract,
   roomSeenInputSchema,
@@ -22,6 +24,7 @@ import {
 } from "@brains/contracts";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { jsonResponse } from "./editor-response";
+import { tellMissed } from "./room-missed";
 import type { ApiRoute } from "./editor-route-guard";
 import type { StudioContext } from "./studio-context";
 
@@ -60,6 +63,31 @@ export function roomsRoutes({
         return parsed.success
           ? answer(await ask().request(roomReadContract, parsed.data))
           : invalid();
+      },
+    ),
+    api(
+      "POST",
+      "room-missed",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access) => {
+        const parsed = roomMissedInputSchema.safeParse(
+          await request.json().catch(() => null),
+        );
+        if (!parsed.success) return invalid();
+        const { userId } = access.principal;
+        const missed = await ask().request(roomMissedContract, {
+          ...parsed.data,
+          userId,
+        });
+        if (missed.status !== "answered") return answer(missed);
+        // Nothing said where the brain is not reaches the model.
+        if (!missed.data.hasBrain)
+          return jsonResponse({ error: "The brain is not in this room" }, 409);
+        return tellMissed(getContext(), missed.data, request.signal).then(
+          (told) => jsonResponse(told),
+          () =>
+            jsonResponse({ error: "The brain could not answer just now" }, 502),
+        );
       },
     ),
     api("GET", "room-news", { level: "trusted" }, async (request, access) => {

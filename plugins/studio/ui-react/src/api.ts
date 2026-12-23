@@ -33,6 +33,7 @@ import {
   type RoomOpenInput,
   type RoomsView,
   type RoomPageView,
+  type RoomMissedInput,
   type RoomSeenInput,
   type RoomSendInput,
 } from "@brains/contracts";
@@ -47,6 +48,10 @@ import {
 } from "../../src/collection-query";
 import type { StudioMediaCounts } from "../../src/editor-contracts";
 import type { SourceNote } from "../../src/note-draft-contract";
+import {
+  roomMissedAnswerSchema,
+  type RoomMissedAnswer,
+} from "../../src/room-missed";
 import type {
   PublishedDetail,
   PublishedRecord,
@@ -777,6 +782,15 @@ export class StudioApi {
   }
 
   /** Everything up to this message was seen, here and in other apps. */
+  async missedInRoom(
+    input: RoomMissedInput,
+    signal: AbortSignal,
+  ): Promise<RoomMissedAnswer> {
+    return roomMissedAnswerSchema.parse(
+      await this.sendJson<unknown>(this.path("room-missed"), input, { signal }),
+    );
+  }
+
   async markRoomSeen(input: RoomSeenInput): Promise<void> {
     await this.sendJson<unknown>(this.path("room-seen"), input);
   }
