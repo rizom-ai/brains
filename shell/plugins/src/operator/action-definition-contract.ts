@@ -1,7 +1,7 @@
 import type { UserPermissionLevel } from "@brains/templates";
 import type { z } from "@brains/utils/zod";
 import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
-import type { OperationSignature } from "../contracts/operation";
+import type { AgentRequest, OperationSignature } from "../contracts/operation";
 import { assertIdentifier } from "../package-definition";
 import type { AnyAccountSettingsDefinition } from "./account-settings-definition-contract";
 import { assertPermission, assertText } from "./contract-assertions";
@@ -39,7 +39,7 @@ export interface ActionDefinition<
   readonly kind: "rizom-action";
   /** An explicit request to check independently before a chat tool runs.
    * Does not change permission, approval, Studio or direct MCP behaviour. */
-  readonly agentRequest?: string;
+  readonly agentRequest?: AgentRequest;
   /**
    * What confirming means. The agent confirms every batch; Studio asks as
    * declared. A `conditional` prepared confirmation lets Studio run it
@@ -110,6 +110,11 @@ export type ActionExecute<
  * summary the caller confirms and a revision the run is held to. It also
  * refuses an item the action cannot run on, before anything runs.
  */
+type PreparedAction = WorkspacePreparedConfirmation & {
+  /** Require approval for an agent proposal even when one direct item runs immediately. */
+  readonly confirmInChat?: boolean;
+};
+
 export type ActionPrepare<
   TDefinition extends AnyActionDefinition,
   TConfig,
@@ -119,7 +124,7 @@ export type ActionPrepare<
   context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
     readonly input: z.output<TDefinition["input"]>;
   },
-) => WorkspacePreparedConfirmation | Promise<WorkspacePreparedConfirmation>;
+) => PreparedAction | Promise<PreparedAction>;
 
 const actionExecutor: unique symbol = Symbol("rizom.action-executor");
 
@@ -188,7 +193,7 @@ export function defineAction<
   readonly name: TName;
   readonly description: string;
   readonly permission: UserPermissionLevel;
-  readonly agentRequest?: string;
+  readonly agentRequest?: AgentRequest;
   readonly confirmation?: WorkspaceActionConfirmation | undefined;
   readonly destructive?: true | undefined;
   readonly lifecycle?: EntityLifecycleInput | undefined;

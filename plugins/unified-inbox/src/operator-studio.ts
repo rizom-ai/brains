@@ -65,7 +65,21 @@ export const inboxItemAction: ActionDefinition<
 > = defineAction({
   name: "run",
   description:
-    "Run one of an Inbox item's own actions (archive, dismiss and the like), as unified-inbox_list lists them for the item.",
+    "Run an Inbox item's listed action only when requested. For blocked cards, taking care of work is not permission to resume, finish or drop it. Ask what help is needed instead.",
+  agentRequest: (items) => {
+    const batch = z.array(inboxActionInputSchema).safeParse(items);
+    if (!batch.success) return undefined; // The operation rejects invalid batches.
+    const moves = new Set(
+      batch.data
+        .filter((item) => item.sourceId === "action-items")
+        .map((item) => item.actionId),
+    );
+    const requested = ["resume", "done", "drop"].filter((move) =>
+      moves.has(move),
+    );
+    if (!requested.length) return undefined;
+    return `Does the person explicitly ask for all these Board status changes: ${requested.join(", ")}? Resume means moving work to Doing, not continuing a conversation. Accept clear equivalents in any language. A request to handle work or follow up, or news about a blocker, does not authorize changing a card's status.`;
+  },
   permission: "admin",
   // Studio asks only where the source's action confirms; the agent asks
   // for every batch.

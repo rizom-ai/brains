@@ -74,12 +74,14 @@ export function createActTool(
             : [],
         ),
       );
-      if (!modelInput && !routed && !prefix && !checks.size) return undefined;
       return {
-        handler: routed ? agentHandler : tool.handler,
+        handler: agentHandler,
         ...(checks.size && {
-          agentRequest: ({ action }) =>
-            typeof action === "string" ? checks.get(action) : undefined,
+          agentRequest: ({ action, items }): string | undefined => {
+            const check =
+              typeof action === "string" ? checks.get(action) : undefined;
+            return typeof check === "function" ? check(items) : check;
+          },
         }),
         description: prefix + describe(permitted, routed || !!prefix),
         inputSchema: inputShape(permitted),
@@ -128,7 +130,7 @@ export function createActTool(
           actionResponse(
             name,
             action,
-            await operation.run({ items, confirmationToken }, given),
+            await operation.run({ items, confirmationToken, agent }, given),
           ),
       );
     } catch (error) {

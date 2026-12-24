@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  createAgentCapabilityTools,
   createServicePluginContext,
   type Plugin,
   type PluginCapabilities,
@@ -107,8 +108,16 @@ describe("the action board's registered surface", () => {
     }
   });
 
-  it("checks note intent only on the chat route, not for a move or a direct action", async () => {
-    const { capabilities } = await installed();
+  it("checks note and move intent on their respective chat routes only", async () => {
+    const { capabilities, shell } = await installed();
+    const transitions = createAgentCapabilityTools(
+      shell.getAgentCapabilityRegistry(),
+    ).find((t) => t.name === "system_transition");
+    const move = transitions?.agentVariant?.("trusted")?.agentRequest;
+    if (!move) throw new Error("Missing Board move check");
+    expect(move({ action: "start" })).toContain("resume");
+    expect(move({ action: "finish" })).toContain("done");
+    expect(move({ action: "block" })).toBeUndefined();
     const tool = capabilities
       .flatMap((c) => c.tools)
       .find((t) => t.name === "action-board_act");

@@ -192,6 +192,11 @@ function stepAction<const TName extends string>(
   return defineAction({
     name,
     description: `${description} Takes the card as { entityType: "action-item", entityId }.`,
+    ...(name === "start" || name === "finish"
+      ? {
+          agentRequest: `Does the person explicitly ask to ${name === "start" ? "start or resume work on a Board card (move to Doing)" : "mark a Board card done or close it out"}? Accept clear equivalents in any language. Handling an item, checking on a blocker or resuming a review does not request a card move.`,
+        }
+      : {}),
     permission: "trusted",
     lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
     input: stepInput,
@@ -356,7 +361,7 @@ export const boardCreate: ActionDefinition<
   output: moveResultSchema,
 });
 
-// The agent's ordinary single create runs immediately. A membership must be reviewed.
+// Adding a project membership always requires review, regardless of audience.
 export const createInProject: ActionDefinition<
   "create-in-project",
   typeof createInput,
