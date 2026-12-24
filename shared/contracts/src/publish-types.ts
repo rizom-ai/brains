@@ -16,6 +16,8 @@ export type PublishMediaData =
       /** The provider names what it made: a PDF, or an EPUB. */
       mimeType: "application/pdf" | "application/epub+zip";
       filename: string;
+      /** What the platform shows as the document's title, if anything. */
+      title?: string;
     }
   | {
       type: "image";
