@@ -4,7 +4,11 @@ import type {
   OpenedStatus,
   RunningDeviceStatus,
 } from "../../src/devices/protocol";
-import { channelAccount, DoorAccounts } from "../../src/doors/door-accounts";
+import {
+  channelAccount,
+  DoorAccounts,
+  writerAccount,
+} from "../../src/doors/door-accounts";
 import type { PersonState } from "../../src/person-devices";
 
 const ACCOUNT = channelAccount("discord", "1001");
@@ -69,4 +73,9 @@ it("takes an account up again after it was let go", async () => {
     matrixUserId: first.matrixUserId,
   });
   expect(locked.size).toBe(1);
+});
+
+it("names Slack's accounts as a homeserver allows", () => {
+  expect(channelAccount("slack", "C0TEAM0001")).toBe("_door_slack_cc0team0001");
+  expect(writerAccount("slack", "U0INES0001")).toBe("_door_slack_u0ines0001");
 });

@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import {
   DOOR_PLATFORM_NAMES,
+  type DoorPlatform,
   type Room,
   type RoomDoorChange,
   type RoomDoorOutcome,
@@ -72,10 +73,10 @@ export function RoomDoor(props: {
   }
   const { door, channels, shut } = doors;
   const [first] = channels;
-  const platform = door?.platform ?? first?.platform;
+  const apps = door ? [door.platform] : appsOf(channels);
   // A brain that is in no other chat app has nothing to connect.
-  if (!platform) return null;
-  const app = DOOR_PLATFORM_NAMES[platform];
+  if (apps.length === 0) return null;
+  const app = apps.map((one) => DOOR_PLATFORM_NAMES[one]).join(" or ");
   const change = async (what: RoomDoorChange): Promise<RoomDoorOutcome> => {
     try {
       return await api.changeRoomDoor({ roomId: room.id, change: what });
@@ -160,11 +161,11 @@ export function RoomDoor(props: {
       {open === "disconnect" && door && (
         <Disconnect door={door} app={app} change={change} onClose={close} />
       )}
-      {typeof open === "object" && (
+      {typeof open === "object" && door && (
         <RemovePerson
           room={room}
           person={open}
-          app={app}
+          platform={door.platform}
           change={change}
           onClose={close}
         />
@@ -172,6 +173,10 @@ export function RoomDoor(props: {
     </>
   );
 }
+
+const appsOf = (channels: RoomDoorsView["channels"]): DoorPlatform[] => [
+  ...new Set(channels.map(({ platform }) => platform)),
+];
 
 const connected = (channel: string): string =>
   `#${channel} is connected. What is said here is said there too.`;
@@ -197,6 +202,20 @@ const SHUT: Record<NonNullable<RoomDoorsView["shut"]>, string> = {
 
 type Change = (change: RoomDoorChange) => Promise<RoomDoorOutcome>;
 
+/** What the bot lacks where an app does not let it take part. */
+const PERMISSIONS: Record<DoorPlatform, string> = {
+  discord:
+    "Give it “Manage Webhooks” and “Read Message History” in Discord, then try again.",
+  slack:
+    "Give its Slack app the bot scope “chat:write.customize” and the one to read the channel’s history, install the app again, then try again.",
+};
+/** What an app's rules say of what its bots took over. */
+const RULES: Record<DoorPlatform, string> = {
+  discord:
+    "Discord’s rules for bots ask you to delete what the bot collected once you stop using it. ",
+  slack: "",
+};
+
 /** One question, and what to do about it. */
 function Ask(props: {
   title: string;
@@ -207,10 +226,10 @@ function Ask(props: {
   isReady?: boolean;
   what: RoomDoorChange | undefined;
   change: Change;
-  app: string;
+  platform: DoorPlatform;
   onClose: () => void;
 }): ReactElement {
-  const { what, app } = props;
+  const { what, platform } = props;
   const [state, setState] = useState<
     "idle" | "working" | "failed" | Exclude<RoomDoorOutcome, "done">
   >("idle");
@@ -230,7 +249,7 @@ function Ask(props: {
     idle: undefined,
     working: undefined,
     failed: "This did not work. Try it again.",
-    "not-allowed": `The brain's bot may not post under people's names there. Give it “Manage Webhooks” and “Read Message History” in ${app}, then try again.`,
+    "not-allowed": `The brain's bot may not post under people's names there. ${PERMISSIONS[platform]}`,
     closed: "This channel cannot be connected to this room.",
     partly:
       "Some messages could not be removed yet. Try again to remove the rest.",
@@ -276,12 +295,14 @@ function Connect(props: {
   change: Change;
   onClose: () => void;
 }): ReactElement {
-  const { room, app, channels } = props;
+  const { room, channels } = props;
   const free = channels.filter(({ isTeams, isTaken }) => isTeams && !isTaken);
   const [chosenId, setChosenId] = useState(free[0]?.channelId);
   const [isSure, setSure] = useState(false);
   const chosen = free.find(({ channelId }) => channelId === chosenId);
   const name = chosen ? `#${chosen.name}` : "the channel";
+  const hasMany = appsOf(channels).length > 1;
+  const app = chosen ? DOOR_PLATFORM_NAMES[chosen.platform] : props.app;
   const readers = {
     team: "people on our team",
     group: `people in the group ${room.name}`,
@@ -291,7 +312,7 @@ function Connect(props: {
   }[room.kind];
   return (
     <Ask
-      title={`Connect a ${app} channel`}
+      title={`Connect a ${props.app} channel`}
       description={`To the room ${room.name}`}
       action={chosen ? `Connect ${name}` : "Connect"}
       isReady={isSure}
@@ -303,7 +324,7 @@ function Connect(props: {
         }
       }
       change={props.change}
-      app={app}
+      platform={chosen?.platform ?? "discord"}
       onClose={props.onClose}
     >
       <div
@@ -313,9 +334,13 @@ function Connect(props: {
       >
         {channels.map((channel) => (
           <Choice
-            key={channel.channelId}
+            key={`${channel.platform}:${channel.channelId}`}
             face={<SquareFace name="#" />}
-            title={channel.name}
+            title={
+              hasMany
+                ? `${channel.name} on ${DOOR_PLATFORM_NAMES[channel.platform]}`
+                : channel.name
+            }
             note={
               !channel.isTeams
                 ? "Guests can read this one, so it cannot be connected here"
@@ -367,11 +392,12 @@ function Connect(props: {
 function RemovePerson(props: {
   room: Room;
   person: Writer;
-  app: string;
+  platform: DoorPlatform;
   change: Change;
   onClose: () => void;
 }): ReactElement {
-  const { room, person, app } = props;
+  const { room, person, platform } = props;
+  const app = DOOR_PLATFORM_NAMES[platform];
   const api = useStudioApi();
   const { data: notes } = useQuery({
     queryKey: ["studio", "room-door-notes", room.id, person.name],
@@ -388,7 +414,7 @@ function RemovePerson(props: {
       action="Remove"
       what={{ kind: "remove-person", person: person.id }}
       change={props.change}
-      app={app}
+      platform={platform}
       onClose={props.onClose}
     >
       <Points>
@@ -442,7 +468,7 @@ function Disconnect(props: {
       action={hasEnded ? "Delete" : "Disconnect"}
       what={{ kind: "disconnect", keep }}
       change={props.change}
-      app={app}
+      platform={door.platform}
       onClose={props.onClose}
     >
       {!hasEnded && (
@@ -468,8 +494,8 @@ function Disconnect(props: {
         </div>
       )}
       <p className={chatClass("", roomStyles.asideText)}>
-        {app}’s rules for bots ask you to delete what the bot collected once you
-        stop using it. What you do with your team’s messages is your decision.
+        {RULES[door.platform]}
+        What you do with your team’s messages is your decision.
       </p>
     </Ask>
   );

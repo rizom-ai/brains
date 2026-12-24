@@ -4,12 +4,7 @@ import {
 } from "@chat-adapter/discord";
 import { z } from "@brains/utils/zod";
 import type { EventEmitter } from "node:events";
-
-/** Tells of something in a channel; whether that channel is a room's. */
-export type TellDoor = (
-  channelId: string,
-  changed?: string[],
-) => Promise<boolean>;
+import type { TellDoor } from "./door-answers";
 
 const newsSchema = z.object({
   t: z.enum([

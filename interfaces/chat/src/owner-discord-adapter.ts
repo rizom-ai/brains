@@ -1,6 +1,7 @@
 import type { DiscordAdapter } from "@chat-adapter/discord";
 import type { Logger } from "chat";
-import { DoorDiscordAdapter, type TellDoor } from "./door-discord-adapter";
+import type { TellDoor } from "./door-answers";
+import { DoorDiscordAdapter } from "./door-discord-adapter";
 import type { DiscordChatAdapterConfig } from "./config";
 
 /** The upstream gateway logs part of each message and creates a thread on

@@ -8,24 +8,28 @@ import type {
   DoorWords,
   RoomFile,
 } from "@brains/contracts";
-import { ROOM_FILE_MAX_BYTES } from "@brains/contracts";
+import { DOOR_PLATFORM_NAMES, ROOM_FILE_MAX_BYTES } from "@brains/contracts";
 import { chunkMessage } from "@brains/utils/chunk-message";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import { z } from "@brains/utils/zod";
+import {
+  excerpt,
+  sendParts,
+  withMentions,
+  type ChannelDoor,
+} from "./channel-door";
 import type { DiscordChatAdapterConfig } from "./config";
 import { discordMessageSchema, readDiscordMessage } from "./discord-message";
+import { DoorGate, type OpenChannel as Entered } from "./door-gate";
 
 const API = "https://discord.com/api/v10";
 /** By which the brain knows its own webhook in a channel. */
 const WEBHOOK_NAME = "Brain room";
 const MESSAGE_LENGTH = 2000;
 const PAGE = 100;
-/** How long a channel's name counts as known. */
-const CHANNEL_MS = 60_000;
 const TRIES = 4;
 /** The longest to wait where Discord asks to slow down. */
 const SLOW_DOWN_CAP_MS = 5_000;
-const EXCERPT_LENGTH = 80;
 /** Where Discord keeps what people attach. */
 const FILE_HOSTS = ["cdn.discordapp.com", "media.discordapp.net"];
 
@@ -78,10 +82,7 @@ class DiscordError extends Error {
 const isGone = (error: unknown): boolean =>
   error instanceof DiscordError && [403, 404].includes(error.status);
 
-interface OpenChannel {
-  bot: Bot;
-  channel: Channel;
-}
+type OpenChannel = Entered<Bot, Channel>;
 
 /**
  * The brain's Discord bot as a room's door: it reads and writes one channel
@@ -90,47 +91,35 @@ interface OpenChannel {
  *
  * Every call looks first whether the channel is still the team's.
  */
-export class DiscordDoor {
+export class DiscordDoor implements ChannelDoor {
   private readonly deps: DiscordDoorDeps;
-  private readonly channelsKnown = new Map<
-    string,
-    { channel: Channel; at: number }
-  >();
+  private readonly gate: DoorGate<Bot, Channel>;
   private readonly webhooks = new Map<string, Webhook>();
   private readonly botUsers = new Map<string, string>();
 
   constructor(deps: DiscordDoorDeps) {
     this.deps = deps;
+    this.gate = new DoorGate({
+      ...deps,
+      platform: "discord",
+      app: DOOR_PLATFORM_NAMES.discord,
+      look: (bot, id): Promise<Channel | undefined> => this.look(bot, id),
+      isTeams: ({ guild_id: guildId }, channelId): Promise<boolean> =>
+        deps.isTeams({ guildId, channelId }),
+      isGone: (error): boolean => {
+        // The channel may still be there, and its webhook gone.
+        if (isGone(error)) this.webhooks.clear();
+        return isGone(error);
+      },
+    });
   }
 
-  async channels(): Promise<DoorChannel[]> {
-    const found = await Promise.all(
-      this.deps.channelIds().map(async (id): Promise<DoorChannel[]> => {
-        try {
-          const bot = this.deps.botOf(id);
-          const channel = bot && (await this.channelOf(bot, id));
-          return channel
-            ? [
-                {
-                  platform: "discord",
-                  channelId: id,
-                  name: channel.name,
-                  isTeams: await this.isTeams(channel),
-                },
-              ]
-            : [];
-        } catch (error) {
-          // Its bot is not running or not answering; the others may be.
-          this.deps.failed("Could not look at a Discord channel", error);
-          return [];
-        }
-      }),
-    );
-    return found.flat();
+  channels(): Promise<DoorChannel[]> {
+    return this.gate.channels();
   }
 
   async open(place: DoorPlace): Promise<DoorOpenAnswer> {
-    const open = await this.enter(place, true);
+    const open = await this.gate.enter(place, true);
     if (!open) return { status: "closed" };
     try {
       await this.webhookOf(open);
@@ -149,7 +138,7 @@ export class DiscordDoor {
   read(
     input: DoorReadRequest,
   ): Promise<DoorAnswer<{ messages: DoorMessage[] }>> {
-    return this.at(input, async (open) => {
+    return this.gate.at(input, async (open) => {
       const query = new URLSearchParams({
         limit: String(PAGE),
         ...(input.after && { after: input.after }),
@@ -177,7 +166,7 @@ export class DiscordDoor {
   find(
     input: DoorPlace & { messageId: string },
   ): Promise<DoorAnswer<{ message?: DoorMessage | undefined }>> {
-    return this.at(input, async (open) => {
+    return this.gate.at(input, async (open) => {
       const raw = await this.messageOf(open, input.messageId);
       if (!raw) return {};
       const userId = await this.botUserOf(open.bot);
@@ -188,7 +177,7 @@ export class DiscordDoor {
   file(
     input: DoorPlace & { messageId: string; fileId: string },
   ): Promise<DoorAnswer<{ file?: RoomFile | undefined }>> {
-    return this.at(input, async (open) => {
+    return this.gate.at(input, async (open) => {
       const message = await this.messageOf(open, input.messageId);
       const attachment = message?.attachments.find(
         ({ id }) => id === input.fileId,
@@ -215,7 +204,7 @@ export class DiscordDoor {
   write(
     input: DoorPlace & DoorWords & { file?: RoomFile | undefined },
   ): Promise<DoorAnswer<{ messageIds: string[] }>> {
-    return this.at(input, async (open) => {
+    return this.gate.at(input, async (open) => {
       const { file } = input;
       try {
         if (file)
@@ -234,7 +223,7 @@ export class DiscordDoor {
   edit(
     input: DoorPlace & DoorWords & { messageIds: string[] },
   ): Promise<DoorAnswer<{ messageIds: string[] }>> {
-    return this.at(input, async (open) => {
+    return this.gate.at(input, async (open) => {
       const texts = wordsOf(input, open.channel);
       const kept = input.messageIds.slice(0, texts.length);
       for (const [index, id] of kept.entries()) {
@@ -258,64 +247,22 @@ export class DiscordDoor {
   delete(
     input: DoorPlace & { as?: string | undefined; messageIds: string[] },
   ): Promise<DoorAnswer<{ messageIds: string[] }>> {
-    return this.at(input, async (open) => {
+    return this.gate.at(input, async (open) => {
       await this.takeBack(open, input.as, input.messageIds);
       return { messageIds: input.messageIds };
     });
   }
 
-  /** Do something in a channel that is still the team's to read. */
-  private async at<T extends object>(
-    place: DoorPlace,
-    work: (open: OpenChannel) => Promise<T>,
-  ): Promise<DoorAnswer<T>> {
-    const open = await this.enter(place);
-    if (!open) return { status: "closed" };
-    try {
-      return { status: "open", ...(await work(open)) };
-    } catch (error) {
-      if (!isGone(error)) throw error;
-      // The channel, or the bot's place in it, may be what is gone.
-      this.webhooks.delete(place.channelId);
-      if (!(await this.enter(place, true))) return { status: "closed" };
-      throw error;
-    }
-  }
-
-  private async enter(
-    { channelId }: DoorPlace,
-    anew = false,
-  ): Promise<OpenChannel | undefined> {
-    const bot = this.deps.botOf(channelId);
-    if (!bot) return undefined;
-    const channel = await this.channelOf(bot, channelId, anew);
-    return channel && (await this.isTeams(channel))
-      ? { bot, channel }
-      : undefined;
-  }
-
-  private isTeams({ id, guild_id: guildId }: Channel): Promise<boolean> {
-    return this.deps.isTeams({ guildId, channelId: id });
-  }
-
-  private async channelOf(
-    bot: Bot,
-    id: string,
-    anew = false,
-  ): Promise<Channel | undefined> {
-    const known = this.channelsKnown.get(id);
-    if (known && !anew && this.deps.now() - known.at < CHANNEL_MS)
-      return known.channel;
+  private async look(bot: Bot, id: string): Promise<Channel | undefined> {
     try {
       const { data: channel } = channelSchema.safeParse(
         await this.asBot(bot, "GET", `/channels/${id}`),
       );
-      if (!channel || !TEXT_CHANNELS.includes(channel.type)) return undefined;
-      this.channelsKnown.set(id, { channel, at: this.deps.now() });
-      return channel;
+      return channel && TEXT_CHANNELS.includes(channel.type)
+        ? channel
+        : undefined;
     } catch (error) {
       if (!isGone(error)) throw error;
-      this.channelsKnown.delete(id);
       return undefined;
     }
   }
@@ -370,28 +317,14 @@ export class DiscordDoor {
     return webhook;
   }
 
-  /**
-   * One after the other. What was sent stays sent when a later part fails:
-   * saying it all again would say the first part twice.
-   */
-  private async sendAll(
+  private sendAll(
     open: OpenChannel,
     words: DoorWords,
     texts: string[],
   ): Promise<string[]> {
-    return texts.reduce<Promise<string[]>>(async (before, content, index) => {
-      const sent = await before;
-      if (sent.length < index) return sent;
-      try {
-        return [
-          ...sent,
-          await this.send(open, words, { content }, index === 0),
-        ];
-      } catch (error) {
-        if (index === 0) throw error;
-        return sent;
-      }
-    }, Promise.resolve([]));
+    return sendParts(texts, (content, isFirst) =>
+      this.send(open, words, { content }, isFirst),
+    );
   }
 
   private async send(
@@ -575,24 +508,11 @@ function wordsOf(
   { as, text, answers, mentions }: DoorWords,
   { id, guild_id: guildId }: Channel,
 ): string[] {
-  const named = [...mentions]
-    .sort((a, b) => b.name.length - a.name.length)
-    .reduce(
-      (said, one) => said.replaceAll(`@${one.name}`, `<@${one.id}>`),
-      text,
-    );
+  const named = withMentions(text, mentions);
   // A webhook cannot answer a message, so it says which one it is about.
   const about =
     as && answers
-      ? `-# ↪ [${plain(`${answers.name}: ${answers.text}`)}](https://discord.com/channels/${guildId}/${id}/${answers.messageId})\n`
+      ? `-# ↪ [${excerpt(`${answers.name}: ${answers.text}`)}](https://discord.com/channels/${guildId}/${id}/${answers.messageId})\n`
       : "";
   return chunkMessage(`${about}${named}`, MESSAGE_LENGTH);
-}
-
-function plain(text: string): string {
-  const line = text.replace(/\s+/g, " ").replace(/[[\]()<>*_`~|\\]/g, "");
-  const characters = [...line];
-  return characters.length > EXCERPT_LENGTH
-    ? `${characters.slice(0, EXCERPT_LENGTH).join("")}…`
-    : line;
 }

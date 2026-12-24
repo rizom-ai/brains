@@ -51,6 +51,7 @@ describe("Matrix in the chat interface", () => {
         accept: expect.any(Function),
         joined: expect.any(Function),
       },
+      annotate: expect.any(Function),
       isDirect: expect.any(Function),
       encryption: expect.any(Function),
       media: {

@@ -335,7 +335,7 @@ plugins:
 
 Discord supports direct gateway operation and webhook delivery.
 
-### Slack adapter
+### <a name="slack-adapter"></a>Slack adapter
 
 Slack supports one workspace through either Socket Mode or a public webhook. `mode` defaults to `webhook`, which needs `signingSecret`; `socket` needs `appToken`.
 
@@ -367,7 +367,7 @@ For webhook mode, replace `appToken` with `signingSecret: ${SLACK_SIGNING_SECRET
 POST /api/webhooks/chat/slack
 ```
 
-Grant `app_mentions:read`, `chat:write`, `users:read`, `channels:read` and `channels:history` for mentions and public channels. Add `groups:read` and `groups:history` for private channels, `im:read`, `im:history` and `im:write` for DMs, `files:read` and `files:write` for attachments, and `reactions:write` to mark messages that wait their turn. Reinstall the app after changing its scopes. Testing does not establish that two opaque tokens belong to the same Slack app; verify the app in Slack and check an actual mention after setup.
+Grant `app_mentions:read`, `chat:write`, `users:read`, `channels:read` and `channels:history` for mentions and public channels. Add `groups:read` and `groups:history` for private channels, `im:read`, `im:history` and `im:write` for DMs, `files:read` and `files:write` for attachments, `chat:write.customize` to [connect a channel to a room](#what-the-brain-shows-in-a-shared-place), and `reactions:write` to mark messages that wait their turn. Reinstall the app after changing its scopes. Testing does not establish that two opaque tokens belong to the same Slack app; verify the app in Slack and check an actual mention after setup.
 
 ### <a name="matrix-adapter"></a>Matrix adapter
 
@@ -445,7 +445,7 @@ This covers everything it posts: answers, recalled memory, cards, links, files, 
 
 **Discord and Slack** don't tell the brain reliably who can read a channel, so an admin does. Under **Studio → Brain → Connections**, open the connection and enter the **Team channel IDs**: the channels only your team can read. An operator-managed adapter has `teamChannels` for the same list. While the list is empty, channels in the brain's `spaces` count as the team's. Once it has an entry, only the channels in it do. Leave a channel out when guests can read it.
 
-**A Discord channel can lead into a room.** With the brain's own homeserver, an admin connects one of the team's channels to a room in Studio: open the room in Chat, select who is in it and choose **Connect a channel**. New messages then go both ways, and everyone who reads the channel reads the room. The bot needs **Manage Webhooks** and **Read Message History** in that channel, besides Message Content Intent: it posts what people write in Studio under their own names. An admin can remove what one person wrote on Discord from the room and the brain's memory, or disconnect the channel and keep or delete what came from it.
+**A Discord or Slack channel can lead into a room.** With the brain's own homeserver, an admin connects one of the team's channels to a room in Studio: open the room in Chat, select who is in it and choose **Connect a channel**. New messages then go both ways, and everyone who reads the channel reads the room. The brain posts what people write in Studio under their own names. On Discord, the bot needs **Manage Webhooks** and **Read Message History** in that channel for this, besides Message Content Intent. On Slack, the app needs the bot scope `chat:write.customize`, besides those for [reading channels and files](#slack-adapter); an answer goes into the thread it belongs to, and a channel shared with another organization cannot be connected. An admin can remove what one person wrote there from the room and the brain's memory, or disconnect the channel and keep or delete what came from it.
 
 **Matrix** says who is in a room, and the brain looks again for every answer. People who are only invited count too. Someone from another server, or another team's brain, is unknown until linked to a person here. A room people can join by themselves, or whose history anyone can read, is public. Inviting someone the brain does not know lowers the room from the next answer on, and earlier answers written for the team are not used there again. Asked about them, the brain says that others can read along now.
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import {
   createExternalActorId,
+  ROOM_ANSWER_MARK,
   ROOM_DOOR_MARK,
   type ActorRef,
 } from "@brains/contracts";
@@ -198,6 +199,19 @@ describe("while connected", () => {
       "m.mentions": { user_ids: [TOMAS] },
       "m.relates_to": { "m.in_reply_to": { event_id: expect.any(String) } },
     });
+  });
+
+  it("puts what the brain answers where it was asked", async () => {
+    const asked = world.say("Rover, when?");
+    await round();
+    const question = world.events.at(-1)?.eventId;
+    world.write(BOT, "At seven", { [ROOM_ANSWER_MARK]: question });
+    world.write(BOT, "Also this", { [ROOM_ANSWER_MARK]: "$gone" });
+    await round();
+    expect(world.written).toMatchObject([
+      { as: undefined, text: "At seven", answers: asked },
+      { text: "Also this", answers: undefined },
+    ]);
   });
 
   it("carries files", async () => {

@@ -11,6 +11,7 @@ import type {
   MatrixChatAdapterConfig,
   SlackChatAdapterConfig,
 } from "./config";
+import { answeringTo } from "./answering";
 import type { ChatInputBuilder } from "./chat-input-builder";
 import { roomEntryAttachment, type ReadEntry } from "./room-entry";
 import { resolveSpeaker } from "./chat-identity";
@@ -538,7 +539,18 @@ export class ChatTurnController {
     }
   }
 
-  private async routeToAgent(
+  private routeToAgent(
+    platform: ChatPlatform,
+    thread: ChatThread,
+    message: Message,
+    context?: MessageContext,
+  ): Promise<void> {
+    return answeringTo(message.id, () =>
+      this.takeTurn(platform, thread, message, context),
+    );
+  }
+
+  private async takeTurn(
     platform: ChatPlatform,
     thread: ChatThread,
     message: Message,

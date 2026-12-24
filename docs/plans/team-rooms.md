@@ -63,10 +63,10 @@ Built for Discord, Slack and Matrix ([Interface Setup](../interface-setup.md#wha
 
 The brain is already in those channels through `@brains/chat`, so it relays between a channel and a room itself. A separate bridge would add a second bot and a second service to run.
 
-|             | Into the room                                                                                           | Out to the channel                                                                                |
-| ----------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| **Slack**   | as the person, when their Slack account is connected to them; otherwise named, and marked as from Slack | as the person, with their own Slack authorization (`chat:write` on a user token)                  |
-| **Discord** | the same                                                                                                | under their name through a webhook; a reply or mention there does not reach their Discord account |
+|             | Into the room                                                                                           | Out to the channel                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Slack**   | as the person, when their Slack account is connected to them; otherwise named, and marked as from Slack | under their name through the team's own Slack app (`chat:write.customize`); an answer goes into its thread |
+| **Discord** | the same                                                                                                | under their name through a webhook; a reply or mention there does not reach their Discord account          |
 
 **Their rules.** Slack's API terms (effective October 10, 2025) forbid persistent copies for apps offered to other organizations, and do not clearly settle it for an app a team makes for its own workspace. So each team uses its own Slack app, never one shared by all brains. Discord's Developer Terms and Developer Policy (both effective July 8, 2024) don't mention relaying to another chat. What a bot collects may be kept as long as the app's stated function needs it, on these conditions:
 
@@ -136,7 +136,7 @@ A conversation opens beside the entry it is about. Selected messages become a no
 
 Discord, then Slack: the Rizom team already uses Discord, and no fleet brain has Slack. Both use the same way of connecting, relaying and removing. Mockup: [team-rooms-discord-mockup.html](./team-rooms-discord-mockup.html).
 
-**Discord is built** (`plugins/matrix-server/README.md`, _A channel of another chat app_); Slack follows. What was found on the way: reactions and Discord threads do not go over, and the connection also stops when someone from outside the team enters the room.
+**Both are built** (`plugins/matrix-server/README.md`, _A channel of another chat app_), Slack only tried against a stand-in. What was found on the way: reactions and Discord threads do not go over, Slack threads do, and the connection also stops when someone from outside the team enters the room. Nobody has to authorize anything on Slack themselves: the team's app posts under their names. Slack says itself when another organization reads a channel, and then it cannot be connected.
 
 **Connecting.** An admin who is in a room connects a channel to it, from _Who is here_. It is a channel the brain's bot is already in and that is marked as the team's (_Team channel IDs_ under Connections); the admin confirms that only the team can read it. A channel guests can read cannot be connected. The brain has to be in the room, a channel belongs to one room, and a direct message or a room about an entry takes none. The channel is told what is kept and how to have it removed.
 

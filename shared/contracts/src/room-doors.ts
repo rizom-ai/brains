@@ -8,13 +8,14 @@ import { ROOM_FILE_MAX_BYTES, type RoomFile } from "./rooms";
  * whoever has the bot in that app reads and writes the channel for it.
  */
 
-export type DoorPlatform = "discord";
+export type DoorPlatform = "discord" | "slack";
 export const doorPlatformSchema: z.ZodType<DoorPlatform, DoorPlatform> = z.enum(
-  ["discord"],
+  ["discord", "slack"],
 );
 /** What people call each app. */
 export const DOOR_PLATFORM_NAMES: Record<DoorPlatform, string> = {
   discord: "Discord",
+  slack: "Slack",
 };
 
 export interface DoorPlace {
@@ -436,6 +437,12 @@ export const doorSpeakerContract: BusContract<
   }),
   delivery: "request",
 });
+
+/**
+ * On what the brain says in a room: the message it answers. No Matrix app
+ * shows it; a door puts the answer where the question was asked.
+ */
+export const ROOM_ANSWER_MARK = "ai.rizom.answers";
 
 /** Marks a room's message as one that came through a door. */
 export const ROOM_DOOR_MARK = "ai.rizom.door";

@@ -1,5 +1,9 @@
 import type { DoorMessage } from "@brains/contracts";
-import { ROOM_DOOR_MARK, type RoomDoorMark } from "@brains/contracts";
+import {
+  ROOM_ANSWER_MARK,
+  ROOM_DOOR_MARK,
+  type RoomDoorMark,
+} from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type { RoomMessage } from "../devices/protocol";
 
@@ -12,6 +16,7 @@ const schema = z.object({
     .object({ user_ids: z.array(z.string()).default([]) })
     .optional()
     .catch(undefined),
+  [ROOM_ANSWER_MARK]: z.string().optional().catch(undefined),
   "m.relates_to": z
     .object({
       rel_type: z.string().optional(),
@@ -51,9 +56,10 @@ export function newsOf({ type, content }: RoomMessage): RoomNews {
       ? { kind: "edited", target: relation.event_id, text, mentions }
       : { kind: "nothing" };
   }
-  const answers = relation?.["m.in_reply_to"]?.event_id;
+  const quoted = relation?.["m.in_reply_to"]?.event_id;
+  const answers = quoted ?? data[ROOM_ANSWER_MARK];
   // Older apps begin an answer with a copy of what it answers.
-  const said = answers ? data.body.replace(/^(?:>.*\n)+\n?/, "") : data.body;
+  const said = quoted ? data.body.replace(/^(?:>.*\n)+\n?/, "") : data.body;
   return {
     kind: "said",
     text: data.msgtype === "m.emote" ? `*${said}*` : said,
