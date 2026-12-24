@@ -9,6 +9,7 @@ import { serviceRuntime } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import {
   DEFAULT_PROJECT_GROUPING,
+  agentContextContract,
   projectGroupingContract,
 } from "@brains/contracts";
 import { boardContextOf, type BoardContext } from "./board-context";
@@ -32,6 +33,7 @@ import {
   trackHref,
   type BoardHandlers,
 } from "./board-workspace";
+import { boardConfirmationEvidence } from "./confirmation-evidence";
 import { ActionItemInboxSource } from "./inbox-source";
 
 export const actionBoardConfigSchema: z.ZodObject<{
@@ -60,7 +62,7 @@ export interface ActionBoardState {
 
 /** Where the agent adds and moves cards: the Board's own tools. */
 const BOARD_INSTRUCTIONS =
-  "List the Board once for ids. When the card is unambiguous, move it or append a note directly from the list without opening the card. If both are requested, use separate calls with the same listed id. Open the card to get its revision for owner, date or project changes. Use card operations, not generic creation or editing. An Inbox Action item is already a card; never duplicate it. If it already matches, say so. Finish directly even from Blocked. Only act on explicit decisions, not suggestions or hypotheticals. A request to take care of blockers is not a status change: ask which follow-up they want. Avoid copying private details onto wider cards. A plain-text record ID is not a clickable link.";
+  "List the Board once for ids. When the card is unambiguous, move it or append a note directly from the list without opening the card. If both are requested, use separate calls with the same listed id. Open the card to get its revision for owner, date or project changes. If also asked what the change means, propose the edit; explain the impact in chat after approval, not as a note or another review. Use card operations, not generic creation or editing. An Inbox Action item is already a card; never duplicate it. If it already matches, say so. Finish directly even from Blocked. Only act on explicit decisions, not suggestions or hypotheticals. A request to take care of blockers is not a status change: ask which follow-up they want. Avoid copying private details onto wider cards. A plain-text record ID is not a clickable link.";
 
 /**
  * The team's working surfaces over action items: the Studio Board, blocked
@@ -79,6 +81,12 @@ export const actionBoardPackage: ServicePackageDefinition<
       const runtime = serviceRuntime(context);
       runtime.answer(projectGroupingContract, () => config.projectGrouping);
       const board = boardContextOf(runtime);
+      runtime.answer(agentContextContract, async ({ request, sender }) => ({
+        items:
+          sender === "shell:agent-service"
+            ? await boardConfirmationEvidence(board, runtime.ai, request)
+            : [],
+      }));
       const members = (): Promise<readonly { id: string; name: string }[]> =>
         runtime.assignableMembers();
       const deps = {

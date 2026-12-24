@@ -15,6 +15,13 @@ export type AgentContextPermissionLevel = z.output<
 >;
 
 type AgentContextRequestSchema = z.ZodObject<{
+  confirmedAction: z.ZodOptional<
+    z.ZodObject<{
+      toolName: z.ZodString;
+      action: z.ZodString;
+      itemId: z.ZodString;
+    }>
+  >;
   phase: z.ZodOptional<z.ZodLiteral<"confirmation">>;
   conversationId: z.ZodString;
   message: z.ZodString;
@@ -27,6 +34,14 @@ type AgentContextRequestSchema = z.ZodObject<{
 export const agentContextRequestSchema: AgentContextRequestSchema = z.object({
   /** An approved action just succeeded. Supply conversational guidance, not work to execute. */
   phase: z.literal("confirmation").optional(),
+  /** A single applied item. `message` is its original request. Never include approval tokens or raw arguments. */
+  confirmedAction: z
+    .object({
+      toolName: z.string().min(1),
+      action: z.string().min(1),
+      itemId: z.string().min(1),
+    })
+    .optional(),
   conversationId: z.string().min(1),
   message: z.string(),
   interfaceType: z.string().min(1),

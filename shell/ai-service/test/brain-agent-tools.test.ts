@@ -70,6 +70,7 @@ describe("tools offered to the agent", () => {
     const agent = createBrainAgentFactory({
       model,
       modelId,
+      webSearch: true,
       messageBus: createMockMessageBus(),
     })({
       identity: {
@@ -168,6 +169,16 @@ describe("tools offered to the agent", () => {
     expect(JSON.stringify(model.doGenerateCalls.at(-1)?.tools)).not.toContain(
       "Manage access",
     );
+  });
+
+  it("keeps provider web search off during tool-free approval replies", async () => {
+    const hosted = "anthropic:claude-sonnet-4-5";
+    expect((await modelCall([], hosted)).providerOptions).toMatchObject({
+      anthropic: { webSearch: true },
+    });
+    expect(
+      (await modelCall([], hosted, true)).providerOptions ?? {},
+    ).not.toHaveProperty("anthropic.webSearch");
   });
 
   it("does not list unavailable specialists or interfere with local and disabled tools", async () => {

@@ -152,6 +152,7 @@ export interface ProcessMessageInput {
  * Input for the executeConfirmedAction actor
  */
 export interface ExecuteActionInput {
+  originalMessage?: string;
   conversationId: string;
   pendingConfirmation: PendingConfirmation;
   interfaceType: string;
@@ -393,6 +394,11 @@ export const agentMachine: AgentMachine = setup({
             target: "awaitingConfirmation",
             actions: assign(({ context, event }) => ({
               response: event.output,
+              // Only one proposal can own a follow-up question unambiguously.
+              message:
+                event.output.pendingConfirmations?.length === 1
+                  ? context.message
+                  : "",
               pendingConfirmations: withRequester(
                 event.output.pendingConfirmations ?? [],
                 context,
@@ -529,7 +535,13 @@ export const agentMachine: AgentMachine = setup({
           if (!context.activeConfirmation) {
             throw new Error("No pending confirmation in executing state");
           }
+          const { requester } = context.activeConfirmation;
           return {
+            ...(context.message &&
+              requester.shownAt === context.userPermissionLevel &&
+              requester.actorKey === actorKey(context.actor) && {
+                originalMessage: context.message,
+              }),
             conversationId: context.conversationId,
             pendingConfirmation: context.activeConfirmation,
             interfaceType: context.interfaceType,
@@ -551,6 +563,7 @@ export const agentMachine: AgentMachine = setup({
             target: "awaitingConfirmation",
             actions: assign(({ context, event }) => ({
               response: event.output,
+              message: "",
               pendingConfirmations: [
                 ...context.pendingConfirmations,
                 ...withRequester(
