@@ -22,7 +22,12 @@ import { createToolExecuteWrapper, type ToolEventEmitter } from "./tool-events";
 import { definedFields } from "@brains/utils/strip-undefined";
 import { dropModelNulls, toStrictModelSchema } from "./strict-model-schema";
 import { publishedSourceUrl, type EntityLinks } from "./entity-citation";
-import { guestEntityTarget, guestPeerTarget } from "./guest-citations";
+import {
+  guestEntityTarget,
+  guestPeerTarget,
+  type GuestPageRead,
+} from "./guest-citations";
+import { getToolDataSchema } from "./tool-data-schemas";
 import type { IAIService } from "./types";
 
 const GUEST_RETRIEVAL_UNAVAILABLE = {
@@ -423,6 +428,7 @@ export function convertToSDKTools(
     localReads?: boolean;
     entityLinks?: EntityLinks;
     isGuestPage?: ToolContext["isGuestPage"];
+    guestPageRead?: GuestPageRead;
   } = {},
 ): SDKToolSet {
   assertGuestPermission(contextInfo);
@@ -438,11 +444,13 @@ export function convertToSDKTools(
   }
   const sdkTools: SDKToolSet = {};
   const readCache = new Map<string, unknown>();
-  const { userText, judge, isGuestPage } = options;
+  const { userText, judge, isGuestPage, entityLinks } = options;
   const requests = new Map<string, Promise<boolean>>();
 
   for (const t of pluginTools) {
     if (guest && !isGuestToolAllowed(t)) continue;
+    const page =
+      guest && t.name === "system_get" ? options.guestPageRead : undefined;
     const wrappedExecute = createToolExecuteWrapper(
       t.name,
       async (
@@ -546,6 +554,18 @@ export function convertToSDKTools(
         }
         if (guest && !isPlainRecord(result))
           result = GUEST_RETRIEVAL_UNAVAILABLE;
+        // A get can resolve a slug or title as well as an ID. Never pass a
+        // fallback record off as the explicitly requested page.
+        if (page && isPlainRecord(result) && result["success"] === true) {
+          const entity = getToolDataSchema.safeParse(result["data"]).data
+            ?.entity;
+          if (
+            entity?.id !== page.id ||
+            entity.entityType !== page.entityType ||
+            !guestEntityTarget(entity, entityLinks)
+          )
+            return GUEST_RETRIEVAL_UNAVAILABLE;
+        }
         if (!guest) readCache.set(cacheKey, result);
         return result;
       },
@@ -555,10 +575,12 @@ export function convertToSDKTools(
     );
 
     const strictTools = options.strictTools ?? false;
-    // A model input exists for strict mode, which cannot hold the tool's own
-    // form; a model not held to strict tools writes that form.
-    const modelInput =
-      strictTools && t.modelInput
+    // The named read needs no model-supplied storage key. It still goes
+    // through the normal input validator, handler, policy and tool history.
+    // Other tools use their alternate model input only in strict mode.
+    const modelInput: ModelInputView | undefined = page
+      ? { shape: {}, toToolInput: () => ({ ...page }) }
+      : strictTools && t.modelInput
         ? {
             ...t.modelInput,
             shape: toModelVisibleInputSchema(t.modelInput.inputSchema()),
@@ -570,14 +592,16 @@ export function convertToSDKTools(
       modelInput,
     );
     sdkTools[t.name] = dynamicTool({
-      description: t.description,
+      description: page
+        ? "Read the public page named in the visitor's latest question. No arguments."
+        : t.description,
       inputSchema,
       ...(strict && { strict: true }),
       execute: wrappedExecute,
       toModelOutput: ({ output }) =>
         toModelToolOutput(
           guest || options.localReads
-            ? modelReadOutput(t.name, output, guest, options.entityLinks)
+            ? modelReadOutput(t.name, output, guest, entityLinks)
             : output,
         ),
     });

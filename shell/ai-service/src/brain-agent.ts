@@ -26,7 +26,7 @@ import {
 } from "./guest-execution";
 import { guestTurnSettlement, type GuestPricing } from "./openai-guest-pricing";
 import { judgeGuestQuestion, neutralGuestRefusal } from "./guest-screening";
-import { guestEntityTarget } from "./guest-citations";
+import { guestEntityTarget, namedGuestPage } from "./guest-citations";
 import { reasoningProviderOptions } from "./generation-options";
 import { toolConfirmationSchema, type Tool } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
@@ -284,8 +284,16 @@ export function createBrainAgentFactory(
     );
 
     const stepLimit = config.stepLimit ?? 10;
-    const isGuestPage = (entity: unknown): boolean =>
-      guestEntityTarget(entity, config.entityLinks) !== undefined;
+    // The candidate window and the retry decision must agree, including
+    // when a named page can only be reached through search.
+    const pageMatcher =
+      (id: unknown) =>
+      (entity: unknown): boolean =>
+        guestEntityTarget(
+          entity,
+          config.entityLinks,
+          typeof id === "string" ? id : undefined,
+        ) !== undefined;
     const agent = new ToolLoopAgent({
       model,
       callOptionsSchema: brainCallOptionsSchema.extend({
@@ -305,8 +313,9 @@ export function createBrainAgentFactory(
                 steps,
                 stepLimit,
                 runtimeContext["guestSourceRequested"] === true
-                  ? isGuestPage
+                  ? pageMatcher(runtimeContext["guestPageId"])
                   : undefined,
+                runtimeContext["guestPageRead"] === true,
               )
             : {};
         const last = steps.at(-1);
@@ -361,6 +370,20 @@ export function createBrainAgentFactory(
         const guestSearch = guest && allowedToolNames.includes("system_search");
         const guestSourceRequested =
           guestSearch && callOptions.guestSourceRequested === true;
+        const visitorMessages = guest
+          ? guestModelMessages(settings.messages)
+          : undefined;
+        const latest = visitorMessages?.at(-1);
+        const page =
+          guestSourceRequested &&
+          latest?.role === "user" &&
+          typeof latest.content === "string"
+            ? namedGuestPage(latest.content, config.entityLinks)
+            : undefined;
+        const guestPageId = page && `${page.entityType}:${page.id}`;
+        const guestPageRead = allowedToolNames.includes("system_get")
+          ? page
+          : undefined;
 
         const guideSearch =
           capabilities.provider === "local" &&
@@ -394,7 +417,10 @@ export function createBrainAgentFactory(
             ...toolOptions,
             userText: callOptions.userText,
             judge: options.judge,
-            ...(guestSourceRequested && { isGuestPage }),
+            ...(guestSourceRequested && {
+              isGuestPage: pageMatcher(guestPageId),
+            }),
+            ...(guestPageRead && { guestPageRead }),
             ...(capabilities.provider === "local" &&
               !guest && { localReads: true }),
             ...((guest || capabilities.provider === "local") &&
@@ -431,13 +457,15 @@ export function createBrainAgentFactory(
             incomingPeer: callOptions.interfaceType === "a2a",
             guestSearch,
             guestSourceRequested,
+            guestPageId,
+            guestPageRead: !!guestPageRead,
             memberSearch: personalSearch,
             publicPeerSearch,
           },
           // A visitor is a public user of the same agent: text-only history,
           // no system messages from the conversation.
-          ...(guest && {
-            messages: guestModelMessages(settings.messages),
+          ...(visitorMessages && {
+            messages: visitorMessages,
             allowSystemInMessages: false,
             // Only the options set below reach the provider for a guest.
             providerOptions: {},

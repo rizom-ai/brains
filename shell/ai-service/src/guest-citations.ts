@@ -8,6 +8,40 @@ import {
   type EntityLinks,
 } from "./entity-citation";
 
+export interface GuestPageRead {
+  entityType: string;
+  id: string;
+}
+
+/** A declared title is a routing hint, never evidence. Only an unambiguous
+ * multi-word name in the latest question can narrow an already allowed get. */
+export function namedGuestPage(
+  question: string,
+  links: EntityLinks | undefined,
+): GuestPageRead | undefined {
+  if (!links?.siteBaseUrl || !links.citationPages) return undefined;
+  const words = (text: string): string =>
+    text
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+      .trim();
+  const asked = ` ${words(question)} `;
+  let match: GuestPageRead | undefined;
+  for (const entityType of links.citationPageTypes ?? []) {
+    if (entityType === "agent" || !links.isCitable(entityType)) continue;
+    for (const [id, page] of Object.entries(
+      links.citationPages(entityType) ?? {},
+    )) {
+      const title = words(page.title);
+      if (!title.includes(" ") || !asked.includes(` ${title} `)) continue;
+      if (match) return undefined;
+      match = { entityType, id };
+    }
+  }
+  return match;
+}
+
 interface GuestTarget {
   citationId: string;
   citationTitle: string;
@@ -38,8 +72,11 @@ function target(source: SourceCitation | undefined): GuestTarget | undefined {
 export function guestEntityTarget(
   entity: unknown,
   links?: EntityLinks,
+  requestedId?: string,
 ): GuestTarget | undefined {
-  return target(publishedGuestSource(entity, links));
+  const source = publishedGuestSource(entity, links);
+  if (requestedId && source?.id !== requestedId) return undefined;
+  return target(source);
 }
 
 export function guestPeerTarget(value: unknown): GuestTarget | undefined {
@@ -47,48 +84,75 @@ export function guestPeerTarget(value: unknown): GuestTarget | undefined {
   return source?.brain ? target(source) : undefined;
 }
 
-/** A final row of citations should be usable as navigation. In prose, a
- * rejected link must still keep its label. Never treat the answer itself,
- * examples, or sentences containing links as a source footer. */
-function renderGuestLinks(
+/** The projected evidence card is the source list. Read the model's citations
+ * first, then remove duplicate navigation, never a sentence that uses a link.
+ * A model sometimes attaches its list to the last sentence with a space. */
+function withoutSourceRow(
   answer: string,
   parsed: ReturnType<typeof markdownLinks>,
   candidates: SourceCandidate[],
-  resolve: (url: string) => string | undefined,
-): string {
-  const row = parsed.trailingParagraph;
-  if (!row) return parsed.rewrite(resolve);
-  const text = answer.slice(row.start, row.end);
-  const prefix =
-    /^(?:sources?:|\*\*sources?:\*\*|\*\*sources?\*\*:)[ \t]+/i.exec(
-      text,
-    )?.[0] ?? "";
-  const separator = /[ \t]+[·•][ \t]+/.exec(text)?.[0];
-  if ((!prefix && !separator) || /[\r\n]/.test(text))
-    return parsed.rewrite(resolve);
-  const list = text.slice(prefix.length);
-  const items = separator ? list.split(separator) : [list];
-  const kept: string[] = [];
-  for (const item of items) {
-    const url = row.links.get(item);
-    if (url) {
-      if (resolve(url)) kept.push(item);
-    } else {
-      // Never guess whether unmarked plain text is a title or advice.
-      const knownTitle = candidates.some(
-        ({ citation }) => citation.title === item,
-      );
-      const labeledTitle =
-        prefix && /^[\p{L}\p{N}][\p{L}\p{M}\p{N}’' :–-]*$/u.test(item);
-      if (!knownTitle && !labeledTitle) return parsed.rewrite(resolve);
-    }
+  replacements: EntityLinks["guestLinkReplacements"],
+  absolute: (url: string) => string,
+): ReturnType<typeof markdownLinks> {
+  const row = parsed.trailingBlock;
+  if (!row?.links.length) return parsed;
+  let start = row.start;
+  let labeled: boolean;
+  let items: string[];
+  if (row.type === "list") {
+    // Only a standalone, explicit source heading can own a bullet list.
+    if (
+      row.introStart === undefined ||
+      !/^(?:#{1,6} )?(?:sources?:?|\*\*sources?:?\*\*:?)$/i.test(
+        answer.slice(row.introStart, start).trim(),
+      )
+    )
+      return parsed;
+    items = answer
+      .slice(start, row.end)
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^(?:[-*+]|\d+[.)])[ \t]+/, ""));
+    if (items.length !== row.links.length) return parsed;
+    start = row.introStart;
+    labeled = false;
+  } else {
+    const first = row.links.find(({ start }) =>
+      /[.!?][ \t]+$/u.test(answer.slice(row.start, start)),
+    );
+    if (!first && !row.separate) return parsed;
+    start = first?.start ?? row.start;
+    const text = answer.slice(start, row.end);
+    if (/[\r\n]/.test(text)) return parsed;
+    const prefix =
+      /^(?:sources?:|\*\*sources?:\*\*|\*\*sources?\*\*:)[ \t]+/i.exec(
+        text,
+      )?.[0];
+    items = text.slice(prefix?.length ?? 0).split(/[ \t]+[·•|][ \t]+/);
+    labeled = !!prefix;
+    if (!labeled && items.length < 2) return parsed;
   }
-  if (kept.length === items.length) return parsed.rewrite(resolve);
-  const before = answer.slice(0, row.start);
-  const cleaned = kept.length
-    ? before + prefix + kept.join(separator)
-    : before.trimEnd();
-  return markdownLinks(cleaned + answer.slice(row.end)).rewrite(resolve);
+  const links = new Map(
+    row.links
+      .filter((link) => link.start >= start)
+      .map((link) => [answer.slice(link.start, link.end), link.url]),
+  );
+  if (!links.size) return parsed;
+  for (const item of items) {
+    const url = links.get(item);
+    if (url) {
+      // A site-owned correction may be useful without being evidence.
+      if (replacements && Object.hasOwn(replacements, absolute(url)))
+        return parsed;
+      continue;
+    }
+    if (candidates.some(({ citation }) => citation.title === item)) continue;
+    // Don't mistake advice beside a link for an unmarked title.
+    if (!labeled || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N}’' :–-]*$/u.test(item))
+      return parsed;
+  }
+  return markdownLinks(
+    answer.slice(0, start).trimEnd() + answer.slice(row.end),
+  );
 }
 
 /** Build the lookup table from successful reads in this answer, never the
@@ -127,18 +191,25 @@ export function guestCitations(
         choices.set(key, null);
     }
   }
+  const body = withoutSourceRow(
+    answer,
+    parsed,
+    candidates,
+    links?.guestLinkReplacements,
+    absolute,
+  );
   const cited = new Set<SourceCitation>();
   for (const ref of choices.values()) if (ref) cited.add(ref.source);
   return {
     // A failed explicit citation must not fall back to matching its label.
     cited: requested.size ? cited : undefined,
-    prose: parsed.prose,
+    prose: body.prose,
     render(cards): string {
       // Only link to what survived peer/profile deduplication and the guest
       // source budget. Site-owned corrections do not create attribution.
       const shown = getGuestSourceCards(cards).flatMap((card) => card.sources);
       const replacements = links?.guestLinkReplacements;
-      return renderGuestLinks(answer, parsed, candidates, (url) => {
+      const rendered = body.rewrite((url) => {
         const key = absolute(url);
         if (replacements && Object.hasOwn(replacements, key))
           return replacements[key];
@@ -152,6 +223,7 @@ export function guestCitations(
           ? replacements[ref.page]
           : ref.page;
       });
+      return body === parsed ? rendered : rendered.trimEnd();
     },
   };
 }

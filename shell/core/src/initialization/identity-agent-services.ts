@@ -250,6 +250,9 @@ export function initializeIdentityAndAgentServices(
       entityUrls.isCitable(entityType),
     urlFor: (entityType: string, slug: string): string =>
       entityUrls.generateUrl(entityType, slug),
+    citationPageTypes: Object.keys(config.entityDisplay ?? {}).filter(
+      (type) => config.entityDisplay?.[type]?.citationPages,
+    ),
     citationPages: (entityType: string) =>
       config.entityDisplay?.[entityType]?.citationPages,
     siteBaseUrl: config.siteBaseUrl,

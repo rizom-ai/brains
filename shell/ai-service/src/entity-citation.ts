@@ -8,6 +8,8 @@ export interface EntityLinks {
   isCitable: (entityType: string) => boolean;
   /** The site path of an entity of this type. */
   urlFor: (entityType: string, slug: string) => string;
+  /** Types whose declared page titles can route a request to a public read. */
+  citationPageTypes?: readonly string[];
   /** An explicit allowlist for records published as sections, not detail pages. */
   citationPages?: (
     entityType: string,
