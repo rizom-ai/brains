@@ -5,6 +5,9 @@ import {
   mentionedIn,
   mentionOf,
   mentionSuggestions,
+  roomAudience,
+  roomSuggestions,
+  splitMentions,
 } from "./room-mentions";
 
 const people: RoomPerson[] = [
@@ -47,6 +50,48 @@ describe("mentions in a room", () => {
     expect(mentionOf(theirs, all, teams)).toBe("Willow");
     expect(mentionOf(same, [...people, same], teams)).toBe("Marrow Quay");
     expect(mentionedIn("@Rover", [...people, same], teams)).toEqual(["brain"]);
+  });
+
+  it("keeps broad mentions deliberate and out of direct messages, names and quotes", () => {
+    const room = {
+      id: "r",
+      kind: "group" as const,
+      name: "Team",
+      access: "ready" as const,
+      people,
+    };
+    expect(roomSuggestions(room, "@he", 3).map((p) => p.name)).toEqual([
+      "here",
+    ]);
+    expect(roomAudience(room, "Hi @HERE! ")).toBe("here");
+    expect(splitMentions("Hi @HERE, @Rover", room)).toEqual([
+      "Hi ",
+      "@HERE",
+      ", ",
+      "@Rover",
+      "",
+    ]);
+    expect(splitMentions("See a@here.now", room)).toEqual(["See a@here.now"]);
+    expect(roomAudience(room, "@here and @everyone.")).toBe("everyone");
+    for (const text of [
+      "> @everyone",
+      "hi@everyone.com",
+      "@here-now",
+      "@here:brain",
+      "@everyoneElse",
+      "`@here`",
+    ]) {
+      expect(roomAudience(room, text)).toBeUndefined();
+    }
+    expect(
+      roomAudience({ ...room, kind: "person" }, "@everyone"),
+    ).toBeUndefined();
+    expect(
+      roomAudience(
+        { ...room, people: [{ id: "a", name: "Everyone" }] },
+        "@everyone",
+      ),
+    ).toBeUndefined();
   });
 
   it("writes the name out where it is typed", () => {

@@ -26,6 +26,8 @@ import type {
   RoomMissedRequest,
   RoomMissedView,
   RoomReadRequest,
+  RoomActivityInput,
+  RoomActivityView,
   RoomSeenRequest,
   RoomSendRequest,
   RoomsView,
@@ -49,6 +51,7 @@ import {
 import { fileOf, fileType, messagesOf } from "./room-messages";
 import { withoutHearts } from "./display-names";
 import type { TeamPerson } from "./team-person";
+import { RoomActivity } from "./room-activity";
 import { isBrainBot, serverOf, type VisitingTeams } from "./visiting-teams";
 
 export type { TeamPerson };
@@ -139,6 +142,7 @@ const RETRY_MS = 1_000;
 export class TeamRooms {
   private readonly deps: TeamRoomsDeps;
   private readonly feeds = new Map<string, RoomFeed>();
+  private readonly live = new RoomActivity();
   private readonly glimpses: RoomGlimpses;
   private readonly opening = new KeyedSerialQueue();
 
@@ -692,6 +696,77 @@ export class TeamRooms {
     return { ...older, events: [...page.messages, ...older.events] };
   }
 
+  /** Invitations count for the roster but never for notifications or activity. */
+  private async joinedPeople(
+    userId: string,
+    roomId: string,
+    matrixUserId: string,
+    broadcast = false,
+  ): Promise<{ joined: Set<string>; newest: string | undefined }> {
+    const room = (await this.deps.accountRooms(userId)).find(
+      (r) => r.id === roomId && r.joined,
+    );
+    if (!room) throw new Error(CLOSED);
+    const kind = this.describe(room, this.personOf(userId))?.kind;
+    if (
+      broadcast &&
+      this.deps.everyone()?.roomId !== roomId &&
+      kind !== "group" &&
+      kind !== "room"
+    )
+      throw new Error(CLOSED);
+    const inRoom = new Set(
+      room.members.filter((m) => m.present && !m.invited).map((m) => m.id),
+    );
+    if (!inRoom.has(matrixUserId)) throw new Error(CLOSED);
+    const brain = this.deps.brain().id;
+    return {
+      newest: room.newest?.id,
+      joined: new Set(
+        [...inRoom].filter(
+          (id) => id !== brain && !isBrainBot(id) && !this.deps.isDoor(id),
+        ),
+      ),
+    };
+  }
+
+  async activity({
+    userId,
+    roomId,
+    expectedPerson,
+    update,
+  }: RoomActivityInput & { userId: string }): Promise<RoomActivityView[]> {
+    const account = await this.enter(userId);
+    const { joined, newest } = await this.joinedPeople(userId, roomId, account);
+    if (
+      !joined.has(account) ||
+      viewOf(this.personOf(userId)).id !== expectedPerson
+    )
+      throw new Error(CLOSED);
+    if (update)
+      this.live.update(roomId, account, {
+        ...update,
+        read: update.read === newest ? newest : undefined,
+      });
+    const own = this.personOf(userId).accounts;
+    return this.live
+      .list(roomId, joined)
+      .filter(({ id }) => !own.includes(id))
+      .filter(
+        (entry) =>
+          entry.status !== undefined ||
+          entry.typing === true ||
+          (entry.read !== undefined && entry.read === newest),
+      )
+      .map(({ read, ...entry }) => ({
+        ...entry,
+        ...(read && read === newest && { read }),
+        id:
+          this.deps.people().find((p) => p.accounts.includes(entry.id))
+            ?.accounts[0] ?? entry.id,
+      }));
+  }
+
   async send(input: RoomSendRequest): Promise<string> {
     const { userId, roomId, sendId, text, mentions = [], replyTo } = input;
     const matrixUserId = await this.enter(userId);
@@ -700,6 +775,28 @@ export class TeamRooms {
         this.deps.people().find(({ accounts }) => accounts.includes(id))
           ?.accounts ?? id,
     );
+    if (input.audience) {
+      const { joined } = await this.joinedPeople(
+        userId,
+        roomId,
+        matrixUserId,
+        true,
+      );
+      const own = this.personOf(userId).accounts;
+      const active = new Set(
+        this.live
+          .list(roomId, joined)
+          .filter((p) => p.status === "active")
+          .map((p) => p.id),
+      );
+      for (const id of joined) {
+        if (
+          !own.includes(id) &&
+          (input.audience === "everyone" || active.has(id))
+        )
+          mentioned.push(id);
+      }
+    }
     return this.deps.devices.send({
       matrixUserId,
       roomId,
@@ -709,7 +806,8 @@ export class TeamRooms {
         msgtype: "m.text",
         body: text,
         // Also when there is nobody: without it, apps guess from the text.
-        "m.mentions": mentioned.length > 0 ? { user_ids: mentioned } : {},
+        "m.mentions":
+          mentioned.length > 0 ? { user_ids: [...new Set(mentioned)] } : {},
         ...(replyTo && {
           "m.relates_to": { "m.in_reply_to": { event_id: replyTo } },
         }),

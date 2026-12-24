@@ -229,6 +229,8 @@ export interface RoomSendInput {
   /** Made once per message: sent again with it, a message arrives once. */
   sendId: string;
   text: string;
+  /** Resolved by the server against the sender's joined room at send time. */
+  audience?: "everyone" | "here" | undefined;
   /** The ids of the room's people it is meant for. */
   mentions?: string[] | undefined;
   /** The message it answers. */
@@ -238,6 +240,7 @@ const sendShape = {
   roomId,
   sendId: z.uuid(),
   text: z.string().trim().min(1).max(ROOM_MESSAGE_MAX_LENGTH),
+  audience: z.enum(["everyone", "here"]).optional(),
   mentions: z.array(z.string().min(1).max(300)).max(100).optional(),
   replyTo: messageId.optional(),
 };
@@ -663,6 +666,46 @@ export const roomSeenContract: BusContract<
   channel: "rooms:seen",
   request: z.object({ userId, ...seenShape }),
   response: z.object({ marked: z.literal(true) }),
+  delivery: "request",
+});
+
+const liveFields = {
+  status: z.enum(["active", "away"]).optional(),
+  typing: z.literal(true).optional(),
+  read: messageId.optional(),
+};
+const activityShape = {
+  roomId,
+  expectedPerson: z.string().min(1).max(300),
+  update: z.object({ tab: z.uuid(), ...liveFields }).optional(),
+};
+export interface RoomActivityState {
+  status?: "active" | "away" | undefined;
+  typing?: true | undefined;
+  read?: string | undefined;
+}
+export type RoomActivityView = RoomActivityState & { id: string };
+export interface RoomActivityInput {
+  roomId: string;
+  expectedPerson: string;
+  /** Omit to observe. An empty tab update withdraws all its signals. */
+  update?: (RoomActivityState & { tab: string }) | undefined;
+}
+export const roomActivityInputSchema: z.ZodType<
+  RoomActivityInput,
+  RoomActivityInput
+> = z.object(activityShape);
+export const roomActivityContract: BusContract<
+  z.ZodType<
+    RoomActivityInput & { userId: string },
+    RoomActivityInput & { userId: string }
+  >,
+  z.ZodType<RoomActivityView[], RoomActivityView[]>,
+  "request"
+> = defineBusContract({
+  channel: "rooms:activity",
+  request: z.object({ userId, ...activityShape }),
+  response: z.array(z.object({ id: z.string().min(1), ...liveFields })),
   delivery: "request",
 });
 

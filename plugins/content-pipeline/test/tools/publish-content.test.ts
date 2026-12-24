@@ -389,6 +389,70 @@ Post with PDF carousel.`),
     );
   });
 
+  describe("a document's title", () => {
+    const titleOf = async (
+      metadata: Record<string, string>,
+      visibility: "public" | "restricted" = "public",
+    ): Promise<string | undefined> => {
+      mockShell
+        .getEntityRegistry()
+        .registerEntityType(
+          "pamphlet",
+          baseEntitySchema,
+          createStubAdapter("pamphlet"),
+        );
+      await context.entityService.createEntity({
+        entity: {
+          id: "common-sense",
+          entityType: "pamphlet",
+          content: "Text",
+          metadata: { title: "Common Sense" },
+          visibility,
+        },
+      });
+      await context.entityService.createEntity({
+        entity: {
+          id: "pamphlet-pdf",
+          entityType: "document",
+          content: "data:application/pdf;base64,JVBERi0xLjc=",
+          metadata: { filename: "common-sense-printable.pdf", ...metadata },
+        },
+      });
+      const result = await preparePublishContent(
+        context,
+        createPublishableEntity(
+          "---\ndocuments:\n  - id: pamphlet-pdf\n---\nPost.",
+        ),
+      );
+      const document = result.documentData?.[0];
+      return document?.type === "document" ? document.title : undefined;
+    };
+    const made = {
+      sourceEntityType: "pamphlet",
+      sourceEntityId: "common-sense",
+    };
+
+    it("is that of the entry it was made from", async () => {
+      expect(await titleOf(made)).toBe("Common Sense");
+    });
+
+    it("is its own when it has one", async () => {
+      expect(await titleOf({ ...made, title: "Pocket edition" })).toBe(
+        "Pocket edition",
+      );
+    });
+
+    it("never names an entry that is not public", async () => {
+      expect(await titleOf(made, "restricted")).toBeUndefined();
+    });
+
+    it("is left out when the entry's type is not in this brain", async () => {
+      expect(
+        await titleOf({ sourceEntityType: "gone", sourceEntityId: "x" }),
+      ).toBeUndefined();
+    });
+  });
+
   it("publishes no document that is not public, even when a public one shares its bytes", async () => {
     const asset = await context.entityService.stageAsset(
       Buffer.from("%PDF-1.7"),

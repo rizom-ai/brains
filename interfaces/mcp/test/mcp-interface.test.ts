@@ -537,21 +537,24 @@ describe("MCPInterface", () => {
       }
     });
 
-    it("refuses debug startup for a non-Admin stdio identity", async () => {
-      const calls = installMockHttpTransport();
-      harness.setPermissionService(
-        new PermissionService({
-          rules: [{ pattern: "mcp:stdio", level: "trusted" }],
-        }),
-      );
-      await harness.installPlugin(
-        createMcpPlugin({ transport: "stdio", mode: "debug" }),
-      );
-      await expect(
-        harness.getMockShell().getDaemonRegistry().startPlugin("mcp"),
-      ).rejects.toThrow("MCP debug mode requires admin permissions");
-      expect(calls.protocolModes).toEqual([]);
-    });
+    it.each(["trusted", "public"] as const)(
+      "refuses debug startup for a %s stdio identity",
+      async (level) => {
+        const calls = installMockHttpTransport();
+        harness.setPermissionService(
+          new PermissionService({
+            rules: [{ pattern: "mcp:stdio", level }],
+          }),
+        );
+        await harness.installPlugin(
+          createMcpPlugin({ transport: "stdio", mode: "debug" }),
+        );
+        await expect(
+          harness.getMockShell().getDaemonRegistry().startPlugin("mcp"),
+        ).rejects.toThrow("MCP debug mode requires admin permissions");
+        expect(calls.protocolModes).toEqual([]);
+      },
+    );
 
     it("should reject debug mode for unauthenticated HTTP transport", async () => {
       installMockHttpTransport();

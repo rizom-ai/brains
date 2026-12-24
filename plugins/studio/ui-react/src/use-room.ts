@@ -7,7 +7,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { StudioApi } from "./api";
 
 /** What a person says: the text, who it is meant for and what it answers. */
-export type RoomDraft = Pick<RoomSendInput, "text" | "mentions" | "replyTo"> & {
+export type RoomDraft = Pick<
+  RoomSendInput,
+  "text" | "mentions" | "replyTo" | "audience"
+> & {
   /** Sent on its own; the text is its name. */
   file?: File;
 };
@@ -167,9 +170,10 @@ export function useRoom(
     retry: (sendId): void => {
       const message = outgoing.find((one) => one.sendId === sendId);
       if (!message) return;
-      const { text, mentions, replyTo, file } = message;
+      const { text, mentions, replyTo, file, audience } = message;
       void deliver(sendId, {
         text,
+        ...(audience && { audience }),
         mentions,
         replyTo,
         ...(file && { file }),

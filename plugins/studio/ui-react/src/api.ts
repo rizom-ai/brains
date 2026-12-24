@@ -32,6 +32,9 @@ import {
   roomPageSchema,
   spaceNoticeContentSchema,
   type SpaceNoticeContent,
+  roomActivityContract,
+  type RoomActivityInput,
+  type RoomActivityView,
   roomSendContract,
   roomReadersContract,
   roomsListContract,
@@ -872,6 +875,12 @@ export class StudioApi {
   ): Promise<RoomMissedAnswer> {
     return roomMissedAnswerSchema.parse(
       await this.sendJson<unknown>(this.path("room-missed"), input, { signal }),
+    );
+  }
+
+  async roomActivity(input: RoomActivityInput): Promise<RoomActivityView[]> {
+    return roomActivityContract.response.parse(
+      await this.sendJson<unknown>(this.path("room-activity"), input),
     );
   }
 

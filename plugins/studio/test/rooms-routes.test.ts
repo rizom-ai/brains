@@ -12,6 +12,7 @@ import {
   roomOpenContract,
   roomReadContract,
   projectNoticesContract,
+  roomActivityContract,
   roomSeenContract,
   roomSendContract,
   roomsListContract,
@@ -268,6 +269,7 @@ describe("rooms in Studio", () => {
     carries(roomReadContract.name, { messages: [], before: "older" });
     carries(roomWaitContract.name, { seen: "2" });
     carries(roomSendContract.name, { messageId: "$1" });
+    carries(roomActivityContract.name, []);
     carries(roomSeenContract.name, { marked: true });
     const message = {
       roomId: ROOM,
@@ -289,12 +291,26 @@ describe("rooms in Studio", () => {
       (await call("room-messages", { body: { ...message, userId: "bob" } }))
         .body,
     ).toEqual({ messageId: "$1" });
+    await call("room-activity", {
+      body: {
+        roomId: ROOM,
+        userId: "bob",
+        expectedPerson: "@ada:brain",
+        update: { tab: SEND_ID, status: "active" },
+      },
+    });
     await call("room-seen", { body: { roomId: ROOM, messageId: "$1" } });
     expect(asked).toEqual([
       { userId: "ada" },
       { userId: "ada", roomId: ROOM, before: "x" },
       { userId: "ada", roomId: ROOM, seen: "1" },
       { ...message, userId: "ada" },
+      {
+        userId: "ada",
+        roomId: ROOM,
+        expectedPerson: "@ada:brain",
+        update: { tab: SEND_ID, status: "active" },
+      },
       { userId: "ada", roomId: ROOM, messageId: "$1" },
     ]);
   });

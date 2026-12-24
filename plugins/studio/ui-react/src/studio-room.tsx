@@ -23,7 +23,8 @@ import {
   completeMention,
   mentionedIn,
   mentionOf,
-  mentionSuggestions,
+  roomAudience,
+  roomSuggestions,
   splitMentions,
 } from "./room-mentions";
 import { brainsAsked, isTheirBrainHere } from "./room-waiting";
@@ -46,6 +47,7 @@ import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 import { usePublishPhoneBar } from "./phone-bar";
 import { useStudioApi } from "./studio-api-context";
+import { RoomActivity } from "./room-activity";
 import { invalidateProjectPickup } from "./queries";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { useRoom, type RoomDraft } from "./use-room";
@@ -161,7 +163,11 @@ export function StudioRoom(props: {
         <div className={chatClass("", roomStyles.talk)}>
           {room.access === "ready" || room.access === "over" ? (
             <RoomTalk
-              key={`${room.id} ${props.messageId}`}
+              key={JSON.stringify([
+                room.id,
+                props.messageId,
+                room.people.find((p) => p.is === "you")?.id,
+              ])}
               room={room}
               messageId={props.messageId}
               hidden={props.phoneHidden}
@@ -537,6 +543,8 @@ export function RoomTalk({
           )}
           <RoomComposer
             room={room}
+            visible={isVisible && !hidden}
+            seen={seen}
             passage={passage}
             onDropPassage={onDropPassage}
             answering={answering && quoteOf(answering)}
@@ -553,8 +561,10 @@ export function RoomTalk({
               );
               // Whoever is answered hears of it, the brain included.
               if (answered && answered !== you) mentions.add(answered);
+              const audience = roomAudience(room, written);
               open.send({
                 text,
+                ...(audience && { audience }),
                 ...(mentions.size > 0 && { mentions: [...mentions] }),
                 ...(answering && { replyTo: answering }),
               });
@@ -823,21 +833,20 @@ function Words(props: {
       {(rest || props.isEdited) && (
         <p className={chatClass("", chatLayout.paragraph)}>
           {room
-            ? splitMentions(rest, room.people, room.teams).map(
-                (piece, index) =>
-                  index % 2 === 1 ? (
-                    <strong
-                      key={index}
-                      className={chatClass(
-                        "studio-room-mention",
-                        roomStyles.mention,
-                      )}
-                    >
-                      {piece}
-                    </strong>
-                  ) : (
-                    piece
-                  ),
+            ? splitMentions(rest, room).map((piece, index) =>
+                index % 2 === 1 ? (
+                  <strong
+                    key={index}
+                    className={chatClass(
+                      "studio-room-mention",
+                      roomStyles.mention,
+                    )}
+                  >
+                    {piece}
+                  </strong>
+                ) : (
+                  piece
+                ),
               )
             : rest}
           {props.isEdited && " (edited)"}
@@ -929,6 +938,8 @@ function usePageVisible(): boolean {
 
 function RoomComposer(props: {
   room: Room;
+  visible: boolean;
+  seen: string | undefined;
   /** What the message answers, in short. */
   answering: string | undefined;
   onStopAnswering: () => void;
@@ -938,7 +949,7 @@ function RoomComposer(props: {
   /** Without text, only the files are sent. */
   onSend: (text: RoomDraft["text"], files: File[]) => void;
 }): ReactElement {
-  const { id, name, kind, people } = props.room;
+  const { id, name, kind } = props.room;
   const prompt = {
     brain: `Ask ${name}`,
     person: `Message ${firstName(name)}`,
@@ -949,6 +960,13 @@ function RoomComposer(props: {
   const [text, setText] = useState(() => drafts.get(id) ?? "");
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const audience = roomAudience(props.room, text);
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    if (!typing) return;
+    const timer = setTimeout(() => setTyping(false), 4000);
+    return (): void => clearTimeout(timer);
+  }, [text, typing]);
   const [suggested, setSuggested] = useState<RoomPerson[]>([]);
   const [chosen, setChosen] = useState(0);
   const [files, setFiles] = useState<File[]>([]);
@@ -962,7 +980,7 @@ function RoomComposer(props: {
     if (props.answering) field.current?.focus();
   }, [props.answering]);
   const suggest = (value: string, cursor: number): void => {
-    setSuggested(mentionSuggestions(value, cursor, people, props.room.teams));
+    setSuggested(roomSuggestions(props.room, value, cursor));
     setChosen(0);
   };
   const pick = (person: RoomPerson): void => {
@@ -970,7 +988,7 @@ function RoomComposer(props: {
     const next = completeMention(
       text,
       cursor,
-      mentionOf(person, people, props.room.teams),
+      mentionOf(person, props.room.people, props.room.teams),
     );
     // At once, or what is typed next lands in the wrong place.
     flushSync(() => {
@@ -1012,6 +1030,7 @@ function RoomComposer(props: {
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     if (!text.trim() && files.length === 0) return;
+    setTyping(false);
     props.onSend(text.trim(), files);
     change("");
     setFiles([]);
@@ -1020,6 +1039,21 @@ function RoomComposer(props: {
   };
   return (
     <div className={chatClass("", chatLayout.composer)}>
+      {kind !== "brain" && (
+        <RoomActivity
+          room={props.room}
+          visible={props.visible}
+          seen={props.seen}
+          typing={typing}
+        />
+      )}
+      {audience && (
+        <small role="status">
+          {audience === "everyone"
+            ? "Mentions everyone in this room, including other teams."
+            : "Mentions people sharing active status in this Studio room."}
+        </small>
+      )}
       {suggested.length > 0 && (
         <div
           id="room-people"
@@ -1137,6 +1171,7 @@ function RoomComposer(props: {
           rows={1}
           className={chatClass("", chatLayout.input)}
           onChange={({ target }) => {
+            setTyping(Boolean(target.value));
             change(target.value);
             suggest(target.value, target.selectionStart);
           }}

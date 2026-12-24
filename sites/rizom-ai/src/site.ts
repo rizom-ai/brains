@@ -13,6 +13,7 @@ import { writingTemplate } from "./writing";
 import { writingDataSource } from "./writing-datasource";
 import { workSections } from "./work";
 import { methodSections } from "./method/sections";
+import { checkSection } from "./method/check";
 import methodStyles from "./method/method.css" with { type: "text" };
 import methodScript from "./method/method.boot.js" with { type: "text" };
 import { hubsSections } from "./hubs/sections";
@@ -107,7 +108,7 @@ export const rizomAiSite: SitePackage = createRizomSite({
           title: "Research behind the method",
           path: "/method#science",
         },
-        "method:check": { title: "Team exercise", path: "/method#exercise" },
+        "method:check": { title: checkSection.title, path: "/method#exercise" },
         "method:audit": { title: "Knowledge audit", path: "/method#method" },
         "method:memory": {
           title: "Living memory",

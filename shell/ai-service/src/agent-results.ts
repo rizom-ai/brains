@@ -275,30 +275,23 @@ export function confirmationFrom(params: {
   toolResult: StepToolResult;
   /** What the call sent, shown on the card. */
   args: Record<string, unknown> | undefined;
-  /** Names the approval when its call has no id. */
-  toolCallsSoFar: number;
-  /** An ambiguous provider ID cannot identify the input or bind a decision. */
+  /** An ambiguous provider ID cannot identify the input on the card. */
   reusedCallId?: boolean;
 }): RequestedConfirmation | undefined {
   const { toolResult } = params;
   const parsed = toolConfirmationSchema.safeParse(toolResult.output);
   if (!parsed.success) return undefined;
   const request = parsed.data;
-  // A provider may reuse call ids, including after a decline. A stale
-  // Send button must never authorize a different message.
+  // Provider call IDs can repeat across turns. Only a fresh server ID
+  // may authorize this proposal, even if the same action is requested again.
+  const id = `approval:${crypto.randomUUID()}`;
   const peer = isPeerMessageTool(request.toolName);
-  const ownId = peer || params.reusedCallId;
-  const id = ownId
-    ? `approval:${crypto.randomUUID()}`
-    : toolResult.toolCallId
-      ? `approval:${toolResult.toolCallId}`
-      : `approval:${toolResult.toolName}:${params.toolCallsSoFar}`;
   const shared = {
     id,
     toolName: request.toolName,
     summary: request.summary,
     ...definedFields({
-      toolCallId: ownId ? id : toolResult.toolCallId,
+      toolCallId: peer || params.reusedCallId ? id : toolResult.toolCallId,
       completionSummary: request.completionSummary,
       preview: request.preview,
     }),
@@ -418,7 +411,6 @@ export function extractToolResults(
         toolResult,
         args: reusedCallId ? undefined : callArgs,
         reusedCallId,
-        toolCallsSoFar: totalToolCalls,
       });
       if (requested) {
         const { confirmation, card } = requested;

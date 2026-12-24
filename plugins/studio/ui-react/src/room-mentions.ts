@@ -1,4 +1,62 @@
-import type { RoomPerson, RoomTeam } from "@brains/contracts";
+import type {
+  Room,
+  RoomPerson,
+  RoomSendInput,
+  RoomTeam,
+} from "@brains/contracts";
+
+const audiences = ["everyone", "here"] as const;
+
+function available(room: Room, name: string): boolean {
+  return (
+    room.kind !== "person" &&
+    room.kind !== "brain" &&
+    !room.people.some(
+      (person) => person.name.toLowerCase().split(/\s/u)[0] === name,
+    )
+  );
+}
+
+/** Never expand quoted lines, addresses, or a name that belongs to a person. */
+export function roomAudience(
+  room: Room,
+  text: string,
+): RoomSendInput["audience"] {
+  let fenced = false;
+  const lines = text.split("\n").filter((line) => {
+    if (/^\s*(?:```|~~~)/u.test(line)) {
+      fenced = !fenced;
+      return false;
+    }
+    return !fenced && !line.trimStart().startsWith(">") && !line.includes("`");
+  });
+  return audiences.find((name) => {
+    const token = new RegExp(
+      `(?:^|[\\s(])@${name}(?=$|[\\s),!?;]|[.:](?:\\s|$))`,
+      "iu",
+    );
+    return available(room, name) && lines.some((line) => token.test(line));
+  });
+}
+
+export function roomSuggestions(
+  room: Room,
+  text: string,
+  cursor: number,
+): RoomPerson[] {
+  const typed = typedName(text, cursor)?.toLowerCase();
+  const names = mentionSuggestions(text, cursor, room.people, room.teams);
+  if (typed === undefined) return names;
+  return [
+    ...names,
+    ...audiences
+      .filter(
+        (name) =>
+          name !== typed && name.startsWith(typed) && available(room, name),
+      )
+      .map((name) => ({ id: `audience:${name}`, name })),
+  ];
+}
 
 /** The people whose name is being typed after an @ right before the cursor. */
 export function mentionSuggestions(
@@ -103,13 +161,12 @@ function namesOf(
   ].sort((one, other) => other.name.length - one.name.length);
 }
 
-/** The text in pieces, every other one an @name of someone here. */
-export function splitMentions(
-  text: string,
-  people: readonly RoomPerson[],
-  teams: readonly RoomTeam[] = [],
-): string[] {
-  const names = namesOf(people, teams).map(({ name }) => RegExp.escape(name));
+/** The text in pieces, every other one an @name of someone here, or of all. */
+export function splitMentions(text: string, room: Room): string[] {
+  const names = [
+    ...namesOf(room.people, room.teams ?? []).map(({ name }) => name),
+    ...(roomAudience(room, text) ? audiences : []),
+  ].map((name) => RegExp.escape(name));
   return names.length === 0
     ? [text]
     : text.split(

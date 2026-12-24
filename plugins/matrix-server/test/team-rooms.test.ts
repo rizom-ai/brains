@@ -423,6 +423,115 @@ describe("the team's room, for one person", () => {
     expect(room?.unread).toBeUndefined();
   });
 
+  it("limits @here and live activity to opted-in, joined accounts of this room", async () => {
+    const members = [ADA, BOB, BOT].map((id) => ({ id, present: true }));
+    listed = [ROOM, "!other:brain"].map((id) => ({
+      id,
+      name: "Group",
+      joined: true,
+      newest: { id: "$1", sentAt: 1 },
+      members,
+    }));
+    const observer = { userId: "bob", roomId: ROOM, expectedPerson: BOB };
+    await expect(
+      rooms.activity({ ...observer, expectedPerson: ADA }),
+    ).rejects.toThrow();
+    const message = {
+      ...observer,
+      sendId: "here",
+      text: "@here",
+      audience: "here" as const,
+    };
+    await rooms.send(message);
+    expect(asked).toMatchObject([{ content: { "m.mentions": {} } }]);
+    const sharing = {
+      userId: "ada",
+      roomId: ROOM,
+      expectedPerson: ADA,
+      update: {
+        tab: crypto.randomUUID(),
+        status: "active" as const,
+        typing: true as const,
+        read: "$1",
+      },
+    };
+    await rooms.activity(sharing);
+    expect(await rooms.activity(observer)).toEqual([
+      { id: ADA, status: "active", typing: true, read: "$1" },
+    ]);
+    expect(
+      await rooms.activity({ ...observer, roomId: "!other:brain" }),
+    ).toEqual([]);
+    listed = listed.map((room) => ({
+      ...room,
+      newest: { id: "$2", sentAt: 2 },
+    }));
+    expect(await rooms.activity(observer)).toEqual([
+      { id: ADA, status: "active", typing: true },
+    ]);
+    await rooms.send({ ...message, sendId: "now" });
+    expect(asked[1]).toMatchObject({
+      content: { "m.mentions": { user_ids: [ADA] } },
+    });
+    await rooms.activity({
+      ...sharing,
+      update: { tab: sharing.update.tab, status: "away" },
+    });
+    expect(await rooms.activity(observer)).toEqual([
+      { id: ADA, status: "away" },
+    ]);
+    await rooms.send({ ...message, sendId: "away" });
+    expect(asked[2]).toMatchObject({ content: { "m.mentions": {} } });
+    listed = [];
+    await expect(rooms.activity(observer)).rejects.toThrow();
+  });
+
+  it("addresses joined people, not invitations, doors, brains, the author or absent accounts", async () => {
+    listed = [
+      {
+        id: ROOM,
+        joined: true,
+        name: "Project",
+        members: [
+          ...[
+            BOB,
+            ADA,
+            BOT,
+            "@_brain:else",
+            "@visitor:else",
+            "@_door_a:brain",
+          ].map((id) => ({ id, present: true })),
+          { id: "@old:else", present: false },
+          { id: "@new:else", present: true, invited: true },
+        ],
+      },
+    ];
+    const message = {
+      userId: "bob",
+      roomId: ROOM,
+      sendId: "group",
+      text: "@everyone hi",
+      audience: "everyone" as const,
+    };
+    await rooms.send(message);
+    expect(asked).toMatchObject([
+      { content: { "m.mentions": { user_ids: [ADA, "@visitor:else"] } } },
+    ]);
+    listed = [{ id: ROOM, joined: false, members: [] }];
+    await expect(rooms.send(message)).rejects.toThrow();
+    listed = [
+      {
+        id: "!direct:brain",
+        joined: true,
+        members: [BOB, ADA].map((id) => ({ id, present: true })),
+      },
+    ];
+    await expect(
+      rooms.send({ ...message, roomId: "!direct:brain" }),
+    ).rejects.toThrow();
+    expect(asked).toHaveLength(1);
+  });
+
   it("tells every account of who is mentioned, and what is answered", async () => {
     await rooms.send({
       userId: "bob",

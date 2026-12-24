@@ -2446,7 +2446,13 @@ describe("AgentService", () => {
   });
 
   describe("confirmation flow", () => {
-    // Helper: make the agent return a tool result with needsConfirmation
+    function approvalIdOf(response: AgentResponse, index = 0): string {
+      return expectDefined(
+        response.pendingConfirmations?.[index],
+        "pending approval",
+      ).id;
+    }
+
     const adminConfirmationContext = {
       userPermissionLevel: "admin" as const,
       interfaceType: "evaluation",
@@ -2749,7 +2755,7 @@ describe("AgentService", () => {
           metadata: expect.objectContaining({
             cards: [
               expect.objectContaining({
-                id: "approval:call-1",
+                id: approvalIdOf(pending),
                 state: "output-denied",
               }),
             ],
@@ -2893,15 +2899,19 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation", {
-        userPermissionLevel: "admin",
-        interfaceType: "evaluation",
-        actor: {
-          identity: { kind: "user", userId: "alice", canonicalId: "alice" },
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        {
+          userPermissionLevel: "admin",
           interfaceType: "evaluation",
-          role: "user",
+          actor: {
+            identity: { kind: "user", userId: "alice", canonicalId: "alice" },
+            interfaceType: "evaluation",
+            role: "user",
+          },
         },
-      });
+      );
 
       mockAgentGenerateResult = {
         text: "answer for bob",
@@ -2930,14 +2940,14 @@ describe("AgentService", () => {
         "A pending action is awaiting confirmation. Please try again once it has been resolved.",
       );
       expect(bobResponse.pendingConfirmations?.map(({ id }) => id)).toEqual([
-        "approval:call-1",
+        approvalIdOf(request),
       ]);
       expect(mockGenerate).toHaveBeenCalledTimes(1);
 
       const cancelResponse = await service.confirmPendingAction(
         "test-conversation",
         false,
-        "approval:call-1",
+        approvalIdOf(request),
         {
           userPermissionLevel: "admin",
           interfaceType: "evaluation",
@@ -3188,6 +3198,7 @@ describe("AgentService", () => {
     const requestShortApproval = async (
       idleTtlMs?: number,
     ): Promise<{
+      id: string;
       service: AgentService;
       handler: ReturnType<typeof mock>;
     }> => {
@@ -3222,20 +3233,19 @@ describe("AgentService", () => {
         "test-conversation",
         adminConfirmationContext,
       );
-      expect(request.pendingConfirmations?.[0]?.id).toBe("approval:call-1");
-      return { service, handler };
+      return { service, handler, id: approvalIdOf(request) };
     };
 
     for (const route of ["button", "yes"] as const) {
       it(`refuses an expired approval via ${route} without executing or asking the model`, async () => {
-        const { service, handler } = await requestShortApproval();
+        const { service, handler, id } = await requestShortApproval();
         await pastIdleActorTtl();
         const response =
           route === "button"
             ? await service.confirmPendingAction(
                 "test-conversation",
                 true,
-                "approval:call-1",
+                id,
                 adminConfirmationContext,
               )
             : await service.chat(
@@ -3251,7 +3261,7 @@ describe("AgentService", () => {
             metadata: expect.objectContaining({
               cards: [
                 expect.objectContaining({
-                  id: "approval:call-1",
+                  id,
                   state: "output-denied",
                 }),
               ],
@@ -3296,7 +3306,7 @@ describe("AgentService", () => {
     });
 
     it("releases an abandoned approval even when the idle timeout comes first", async () => {
-      const { service, handler } = await requestShortApproval(1);
+      const { service, handler, id } = await requestShortApproval(1);
       await waitUntil(
         () => getConversationActorCount(service) === 0,
         "the abandoned approval to expire and its actor to be evicted",
@@ -3308,7 +3318,7 @@ describe("AgentService", () => {
           metadata: expect.objectContaining({
             cards: [
               expect.objectContaining({
-                id: "approval:call-1",
+                id,
                 state: "output-denied",
               }),
             ],
@@ -3379,15 +3389,19 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation", {
-        userPermissionLevel: "admin",
-        interfaceType: "evaluation",
-        actor: {
-          identity: { kind: "external", externalActorId: "eval-admin-alice" },
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        {
+          userPermissionLevel: "admin",
           interfaceType: "evaluation",
-          role: "user",
+          actor: {
+            identity: { kind: "external", externalActorId: "eval-admin-alice" },
+            interfaceType: "evaluation",
+            role: "user",
+          },
         },
-      });
+      );
       // Deliberately under-arity: the point is what happens when a caller
       // omits the context the signature requires, which a direct call cannot
       // express. The annotation states the expected result rather than
@@ -3395,7 +3409,7 @@ describe("AgentService", () => {
       const response: AgentResponse = await Reflect.apply(
         service.confirmPendingAction,
         service,
-        ["test-conversation", true, "approval:call-1"],
+        ["test-conversation", true, approvalIdOf(request)],
       );
 
       expect(response.text).toBe("Confirmation requires caller context.");
@@ -3426,20 +3440,25 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation", {
-        userPermissionLevel: "admin",
-        interfaceType: "evaluation",
-        actor: {
-          identity: { kind: "user", userId: "alice", canonicalId: "alice" },
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        {
+          userPermissionLevel: "admin",
           interfaceType: "evaluation",
-          role: "user",
+          actor: {
+            identity: { kind: "user", userId: "alice", canonicalId: "alice" },
+            interfaceType: "evaluation",
+            role: "user",
+          },
         },
-      });
+      );
 
+      const id = approvalIdOf(request);
       const publicResponse = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         {
           userPermissionLevel: "public",
           interfaceType: "evaluation",
@@ -3454,15 +3473,15 @@ describe("AgentService", () => {
       expect(publicResponse.text).toBe(
         "You are not authorized to confirm this pending action.",
       );
-      expect(publicResponse.pendingConfirmations?.map(({ id }) => id)).toEqual([
-        "approval:call-1",
-      ]);
+      expect(
+        publicResponse.pendingConfirmations?.map((item) => item.id),
+      ).toEqual([id]);
       expect(deleteHandler).not.toHaveBeenCalled();
 
       const adminResponse = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         {
           userPermissionLevel: "admin",
           interfaceType: "evaluation",
@@ -3502,15 +3521,19 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation", {
-        userPermissionLevel: "admin",
-        interfaceType: "evaluation",
-        actor: {
-          identity: { kind: "user", userId: "alice", canonicalId: "alice" },
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        {
+          userPermissionLevel: "admin",
           interfaceType: "evaluation",
-          role: "user",
+          actor: {
+            identity: { kind: "user", userId: "alice", canonicalId: "alice" },
+            interfaceType: "evaluation",
+            role: "user",
+          },
         },
-      });
+      );
 
       // A public bystander sends an arbitrary (non-yes/no) message while a
       // confirmation is pending. It must not block the serialized queue while
@@ -3545,7 +3568,7 @@ describe("AgentService", () => {
       );
       expect(
         bystanderResponse.pendingConfirmations?.map(({ id }) => id),
-      ).toEqual(["approval:call-1"]);
+      ).toEqual([approvalIdOf(request)]);
       const denied = await service.chat("yes", "test-conversation", {
         userPermissionLevel: "public",
         interfaceType: "evaluation",
@@ -3557,7 +3580,7 @@ describe("AgentService", () => {
       const adminResponse = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        approvalIdOf(request),
         {
           userPermissionLevel: "admin",
           interfaceType: "evaluation",
@@ -3592,9 +3615,11 @@ describe("AgentService", () => {
         "test-conversation",
       );
 
+      const id = approvalIdOf(response);
+      expect(id).toStartWith("approval:");
       expect(response.pendingConfirmations).toEqual([
         {
-          id: "approval:call-1",
+          id,
           toolCallId: "call-1",
           toolName: "delete_note",
           summary: "Delete note 'Meeting Notes'?",
@@ -3604,7 +3629,7 @@ describe("AgentService", () => {
       expect(response.cards).toEqual([
         {
           kind: "tool-approval",
-          id: "approval:call-1",
+          id,
           toolCallId: "call-1",
           toolName: "delete_note",
           input: { noteId: "123" },
@@ -3649,11 +3674,13 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation");
+      const id = approvalIdOf(
+        await service.chat("delete my note", "test-conversation"),
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         adminConfirmationContext,
       );
 
@@ -3669,7 +3696,7 @@ describe("AgentService", () => {
       expect(response.cards).toEqual([
         {
           kind: "tool-approval",
-          id: "approval:call-1",
+          id,
           toolCallId: "call-1",
           toolName: "delete_note",
           input: { noteId: "123" },
@@ -3749,11 +3776,14 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("give it a title", "test-conversation");
+      const request = await service.chat(
+        "give it a title",
+        "test-conversation",
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        approvalIdOf(request),
         adminConfirmationContext,
       );
 
@@ -3852,18 +3882,20 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("generate an image", "test-conversation");
+      const id = approvalIdOf(
+        await service.chat("generate an image", "test-conversation"),
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         adminConfirmationContext,
       );
 
       expect(response.cards).toEqual([
         {
           kind: "tool-approval",
-          id: "approval:call-1",
+          id,
           toolCallId: "call-1",
           toolName: "system_create",
           input: { entityType: "image", prompt: "Generate a mossy robot" },
@@ -3978,11 +4010,14 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("generate a post outline", "test-conversation");
+      const request = await service.chat(
+        "generate a post outline",
+        "test-conversation",
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-generate-post",
+        approvalIdOf(request),
         { userPermissionLevel: "admin", interfaceType: "evaluation" },
       );
 
@@ -4056,11 +4091,14 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("save https://example.com", "test-conversation");
+      const request = await service.chat(
+        "save https://example.com",
+        "test-conversation",
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-save-note",
+        approvalIdOf(request),
         { userPermissionLevel: "admin", interfaceType: "evaluation" },
       );
 
@@ -4090,11 +4128,11 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("save image", "test-conversation");
+      const request = await service.chat("save image", "test-conversation");
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        approvalIdOf(request),
         adminConfirmationContext,
       );
 
@@ -4140,7 +4178,7 @@ describe("AgentService", () => {
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        approvalIdOf(pending),
         adminConfirmationContext,
       );
 
@@ -4249,11 +4287,15 @@ describe("AgentService", () => {
           userPermissionLevel: "admin" as const,
           interfaceType: "evaluation",
         };
-        await service.chat(question, "test-conversation", user);
+        const proposal = await service.chat(
+          question,
+          "test-conversation",
+          user,
+        );
         const response = await service.confirmPendingAction(
           "test-conversation",
           true,
-          "approval:change",
+          approvalIdOf(proposal),
           {
             ...user,
             ...(scenario === "other caller"
@@ -4386,11 +4428,13 @@ describe("AgentService", () => {
         },
       );
 
-      await service.chat("update my note", "test-conversation");
+      const id = approvalIdOf(
+        await service.chat("update my note", "test-conversation"),
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-update-note",
+        id,
         { userPermissionLevel: "admin", interfaceType: "evaluation" },
       );
 
@@ -4413,7 +4457,7 @@ describe("AgentService", () => {
       expect(response.cards).toEqual([
         {
           kind: "tool-approval",
-          id: "approval:call-update-note",
+          id,
           toolCallId: "call-update-note",
           toolName: "update_note",
           input: { noteId: "123", title: "New title" },
@@ -4438,6 +4482,7 @@ describe("AgentService", () => {
       signal?: AbortSignal,
       save: () => Promise<{ success: true }> = async () => ({ success: true }),
     ): Promise<{
+      id: string;
       response: Promise<AgentResponse>;
       service: AgentService;
       saveHandler: ReturnType<typeof mock>;
@@ -4511,13 +4556,16 @@ describe("AgentService", () => {
         },
       );
 
-      await service.chat("save my note", "test-conversation");
+      const id = approvalIdOf(
+        await service.chat("save my note", "test-conversation"),
+      );
       return {
+        id,
         service,
         response: service.confirmPendingAction(
           "test-conversation",
           true,
-          "approval:call-save-note",
+          id,
           { userPermissionLevel: "admin", interfaceType: "evaluation" },
           signal,
         ),
@@ -4537,11 +4585,13 @@ describe("AgentService", () => {
       ["is declined by the provider", new AIProviderDeclinedError("refusal")],
     ] as const) {
       it(`reports the confirmed action's success when its follow-up reply ${label}`, async () => {
-        const { response: pending, saveHandler } = await confirmSaveNote(
-          async () => {
-            throw followUpError;
-          },
-        );
+        const {
+          id,
+          response: pending,
+          saveHandler,
+        } = await confirmSaveNote(async () => {
+          throw followUpError;
+        });
         const response = await pending;
 
         expect(mockGenerate).toHaveBeenCalledTimes(2);
@@ -4551,7 +4601,7 @@ describe("AgentService", () => {
         expect(response.cards).toEqual([
           expect.objectContaining({
             kind: "tool-approval",
-            id: "approval:call-save-note",
+            id,
             state: "output-available",
           }),
         ]);
@@ -4568,7 +4618,7 @@ describe("AgentService", () => {
       it(`records ${state} when the caller leaves during the confirmed action`, async () => {
         const controller = new AbortController();
         const disconnected = new Error("caller disconnected");
-        const { response, service, saveHandler } = await confirmSaveNote(
+        const { id, response, service, saveHandler } = await confirmSaveNote(
           undefined,
           controller.signal,
           async () => {
@@ -4597,7 +4647,7 @@ describe("AgentService", () => {
             metadata: expect.objectContaining({
               cards: [
                 expect.objectContaining({
-                  id: "approval:call-save-note",
+                  id,
                   state,
                 }),
               ],
@@ -4610,10 +4660,13 @@ describe("AgentService", () => {
     it("still stops a confirmed action's turn stopped during its follow-up reply", async () => {
       const controller = new AbortController();
       const stopReason = new Error("caller disconnected");
-      const { response, service } = await confirmSaveNote(async (params) => {
-        controller.abort(stopReason);
-        throw params.abortSignal?.reason;
-      }, controller.signal);
+      const { id, response, service } = await confirmSaveNote(
+        async (params) => {
+          controller.abort(stopReason);
+          throw params.abortSignal?.reason;
+        },
+        controller.signal,
+      );
 
       let receivedError: unknown;
       try {
@@ -4632,7 +4685,7 @@ describe("AgentService", () => {
           metadata: expect.objectContaining({
             cards: [
               expect.objectContaining({
-                id: "approval:call-save-note",
+                id,
                 state: "output-available",
               }),
             ],
@@ -4668,11 +4721,13 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation");
+      const id = approvalIdOf(
+        await service.chat("delete my note", "test-conversation"),
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         adminConfirmationContext,
       );
 
@@ -4691,7 +4746,7 @@ describe("AgentService", () => {
       expect(response.cards).toEqual([
         {
           kind: "tool-approval",
-          id: "approval:call-1",
+          id,
           toolCallId: "call-1",
           toolName: "delete_note",
           input: { noteId: "123" },
@@ -4737,18 +4792,20 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation");
+      const id = approvalIdOf(
+        await service.chat("delete my note", "test-conversation"),
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         adminConfirmationContext,
       );
 
       expect(response.cards).toContainEqual(
         expect.objectContaining({
           kind: "tool-approval",
-          id: "approval:call-1",
+          id,
           state: "output-error",
           error: "Database unavailable",
         }),
@@ -4760,7 +4817,7 @@ describe("AgentService", () => {
           metadata: expect.objectContaining({
             cards: [
               expect.objectContaining({
-                id: "approval:call-1",
+                id,
                 state: "output-error",
               }),
             ],
@@ -4794,13 +4851,17 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation", {
-        userPermissionLevel: "trusted",
-      });
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        {
+          userPermissionLevel: "trusted",
+        },
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        approvalIdOf(request),
         adminConfirmationContext,
       );
 
@@ -4836,13 +4897,14 @@ describe("AgentService", () => {
       expect(chatResponse.pendingConfirmations?.[0]?.toolName).toBe(
         "delete_note",
       );
-      expect(chatResponse.cards?.[0]?.id).toBe("approval:call-1");
+      const id = approvalIdOf(chatResponse);
+      expect(chatResponse.cards?.[0]?.id).toBe(id);
 
       // Confirm the action
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        id,
         adminConfirmationContext,
       );
 
@@ -4919,11 +4981,14 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("update my profile", "test-conversation");
+      const request = await service.chat(
+        "update my profile",
+        "test-conversation",
+      );
       const response = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-update-profile",
+        approvalIdOf(request),
         { userPermissionLevel: "admin", interfaceType: "evaluation" },
       );
 
@@ -5113,15 +5178,17 @@ describe("AgentService", () => {
         "test-conversation",
       );
 
+      const deleteId = approvalIdOf(pending);
+      const updateId = approvalIdOf(pending, 1);
       expect(pending.cards?.map((card) => card.id)).toEqual([
-        "approval:call-delete",
-        "approval:call-update",
+        deleteId,
+        updateId,
       ]);
 
       const updateResponse = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-update",
+        updateId,
         adminConfirmationContext,
       );
       expect(updateResponse.text).toBe("Completed: Update note 'Roadmap'");
@@ -5134,7 +5201,7 @@ describe("AgentService", () => {
       const deleteResponse = await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-delete",
+        deleteId,
         adminConfirmationContext,
       );
       expect(deleteResponse.text).toBe(
@@ -5159,13 +5226,15 @@ describe("AgentService", () => {
       );
 
       // Chat triggers a tool that needs confirmation
-      await service.chat("delete my note", "test-conversation");
+      const id = approvalIdOf(
+        await service.chat("delete my note", "test-conversation"),
+      );
 
       // Cancel it
       const response = await service.confirmPendingAction(
         "test-conversation",
         false,
-        "approval:call-1",
+        id,
         adminConfirmationContext,
       );
 
@@ -5179,7 +5248,7 @@ describe("AgentService", () => {
             cards: [
               expect.objectContaining({
                 kind: "tool-approval",
-                id: "approval:call-1",
+                id,
                 state: "output-denied",
               }),
             ],
@@ -5212,26 +5281,30 @@ describe("AgentService", () => {
         { agentFactory: mockAgentFactory },
       );
 
-      await service.chat("delete my note", "test-conversation", {
-        userPermissionLevel: "trusted",
-        interfaceType: "matrix",
-        channelId: "!room:example.org",
-        channelName: "Ops",
-        actor: {
-          identity: {
-            kind: "user",
-            userId: "usr_mira",
-            canonicalId: "user:mira",
-          },
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        {
+          userPermissionLevel: "trusted",
           interfaceType: "matrix",
-          role: "user",
-          displayName: "Mira",
+          channelId: "!room:example.org",
+          channelName: "Ops",
+          actor: {
+            identity: {
+              kind: "user",
+              userId: "usr_mira",
+              canonicalId: "user:mira",
+            },
+            interfaceType: "matrix",
+            role: "user",
+            displayName: "Mira",
+          },
         },
-      });
+      );
       await service.confirmPendingAction(
         "test-conversation",
         true,
-        "approval:call-1",
+        approvalIdOf(request),
         {
           userPermissionLevel: "trusted",
           interfaceType: "matrix",

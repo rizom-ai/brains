@@ -85,6 +85,8 @@ export class FakeHomeserver {
   private inbox: { at: number; to: Session; event: Json }[] = [];
   private readonly keyChanges: { at: number; userId: string }[] = [];
   private clock = 0;
+  /** The point each device last asked for news since. */
+  private readonly read = new Map<string, number>();
   private waiting: (() => void)[] = [];
 
   constructor() {
@@ -164,6 +166,16 @@ export class FakeHomeserver {
     this.setState(roomId, userId, "m.room.member", userId, {
       membership: "leave",
     });
+  }
+
+  /**
+   * Whether every device of the account has taken in all there is: a device
+   * asks for what came after a point once it has handled what came before.
+   */
+  hasCaughtUp(userId: string): boolean {
+    return this.deviceIds(userId).every(
+      (deviceId) => (this.read.get(deviceId) ?? -1) >= this.clock,
+    );
   }
 
   /** The events of a room as the homeserver has them. */
@@ -555,6 +567,7 @@ export class FakeHomeserver {
 
   private async sync({ session, query }: Request): Promise<Json> {
     const since = Number(query.get("since") ?? 0);
+    this.read.set(session.deviceId, since);
     this.inbox = this.inbox.filter(
       ({ at, to }) => at > since || !sameDevice(to, session),
     );

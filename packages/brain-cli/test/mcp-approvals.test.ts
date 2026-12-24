@@ -1,7 +1,11 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, setSystemTime } from "bun:test";
 import { AgentService, createBrainAgentFactory } from "@brains/ai-service";
 import { mcpProtocol } from "@brains/mcp";
-import { MCPService, toolConfirmationSchema } from "@brains/mcp-service";
+import {
+  MCPService,
+  toolConfirmationSchema,
+  type ToolVisibility,
+} from "@brains/mcp-service";
 import {
   defineServicePlugin,
   defineTool,
@@ -14,25 +18,24 @@ import { Client, type CallToolResult } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { MockLanguageModelV3 } from "ai/test";
 
-// Script only the provider. The SDK runs three calls, including a retry of
-// Alpha with a fresh confirmation token, through the real service tool gate.
-function proposalModel(): MockLanguageModelV3 {
-  return new MockLanguageModelV3({
-    doGenerate: {
-      content: ["Alpha", "Beta", "Alpha"].map((title, index) => ({
-        type: "tool-call" as const,
-        toolCallId: `create-${index}`,
-        toolName: "notes_create",
-        input: JSON.stringify({ title }),
-      })),
-      finishReason: { unified: "tool-calls", raw: "tool-calls" },
-      usage: {
-        inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
-        outputTokens: { total: 1, text: 1, reasoning: 0 },
-      },
-      warnings: [],
+// Each turn starts numbering calls at zero, as a provider may do.
+function proposals(
+  ...titles: string[]
+): Awaited<ReturnType<MockLanguageModelV3["doGenerate"]>> {
+  return {
+    content: titles.map((title, index) => ({
+      type: "tool-call" as const,
+      toolCallId: `create-${index}`,
+      toolName: "notes_create",
+      input: JSON.stringify({ title }),
+    })),
+    finishReason: { unified: "tool-calls", raw: "tool-calls" },
+    usage: {
+      inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+      outputTokens: { total: 1, text: 1, reasoning: 0 },
     },
-  });
+    warnings: [],
+  };
 }
 
 const handle = z.object({
@@ -40,9 +43,11 @@ const handle = z.object({
   conversationId: z.string().min(1),
 });
 
+type Handle = z.infer<typeof handle>;
+
 function decide(
   client: Client,
-  approval: z.infer<typeof handle>,
+  approval: Handle,
   confirmed: boolean,
 ): Promise<CallToolResult> {
   return client.callTool({
@@ -51,8 +56,15 @@ function decide(
   });
 }
 
-async function withNoteClients(
-  run: (client: Client, downgraded: Client, saved: string[]) => Promise<void>,
+async function withPendingNotes(
+  run: (fixture: {
+    client: Client;
+    connect: (userId: string, level: ToolVisibility) => Promise<Client>;
+    alpha: Handle;
+    beta: Handle;
+    saved: string[];
+    model: MockLanguageModelV3;
+  }) => Promise<void>,
 ): Promise<void> {
   const saved: string[] = [];
   const note = z.object({ title: z.string() });
@@ -81,25 +93,61 @@ async function withNoteClients(
   const messageBus = shell.getMessageBus();
   const service = MCPService.createFresh(messageBus, logger);
   shell.getMCPService = (): MCPService => service;
+  const conversations = shell.getConversationService();
+  const messages: Awaited<ReturnType<typeof conversations.getMessages>> = [];
+  conversations.addMessage = async ({
+    conversationId,
+    role,
+    content,
+    metadata,
+  }): Promise<void> => {
+    messages.push({
+      id: `msg-${messages.length}`,
+      conversationId,
+      role,
+      content,
+      timestamp: new Date().toISOString(),
+      metadata: metadata ? JSON.stringify(metadata) : null,
+    });
+  };
+  conversations.getMessages = async (id): Promise<typeof messages> =>
+    messages.filter((message) => message.conversationId === id);
+  // The first turn retries Alpha with a fresh gate token.
+  const model = new MockLanguageModelV3({
+    doGenerate: [proposals("Alpha", "Beta", "Alpha"), proposals("Gamma")],
+  });
   const agent = AgentService.createFresh(
     service,
-    shell.getConversationService(),
+    conversations,
     { getCharacter: () => shell.getIdentity() },
     { getProfile: () => shell.getProfile() },
     logger,
     {
-      agentFactory: createBrainAgentFactory({
-        model: proposalModel(),
-        messageBus,
-      }),
+      pendingApprovalTtlMs: 60_000,
+      agentFactory: createBrainAgentFactory({ model, messageBus }),
     },
   );
   harness.setAgentService(agent);
   const connections: Array<() => Promise<void>> = [];
-  async function connect(level: "trusted" | "public"): Promise<Client> {
+  async function connect(
+    userId: string,
+    level: ToolVisibility,
+  ): Promise<Client> {
     const server = service.createMcpServer(level);
     const client = new Client({ name: "approval-test", version: "1" });
     const [local, remote] = InMemoryTransport.createLinkedPair();
+    // Supply the verified identity as transport context, not tool arguments.
+    const send = local.send.bind(local);
+    local.send = (message, options): Promise<void> =>
+      send(message, {
+        ...options,
+        authInfo: {
+          clientId: "approval-test",
+          token: "test",
+          scopes: ["mcp"],
+          extra: { actor: { kind: "user", userId } },
+        },
+      });
     connections.push(async () => {
       await client.close();
       await server.close();
@@ -128,8 +176,22 @@ async function withNoteClients(
       const { tools } = await harness.installPlugin(plugin);
       for (const tool of tools) service.registerTool(plugin.id, tool);
     }
-    // Both connections have the same in-memory subject, but different roles.
-    await run(await connect("trusted"), await connect("public"), saved);
+    const client = await connect("alice", "trusted");
+    const reply = await client.callTool({
+      name: "chat",
+      arguments: { message: "Create Alpha and Beta" },
+    });
+    const first = toolConfirmationSchema.parse(reply.structuredContent);
+    expect(first.summary).toBe("Create Alpha?");
+    expect(first.additionalConfirmations).toHaveLength(1);
+    const second = first.additionalConfirmations?.[0];
+    expect(second?.summary).toBe("Create Beta?");
+    const alpha = handle.parse(first.args);
+    const beta = handle.parse(second?.args);
+    expect(beta.conversationId).toBe(alpha.conversationId);
+    expect(beta.approvalId).not.toBe(alpha.approvalId);
+    expect(saved).toEqual([]);
+    await run({ client, connect, alpha, beta, saved, model });
   } finally {
     await Promise.all(connections.map((close) => close()));
     await agent.shutdown();
@@ -141,58 +203,178 @@ describe("MCP approvals through the agent", () => {
   it.each([false, true])(
     "cancels Beta before deciding Alpha (approved: %s) without replaying the retry",
     async (approveAlpha) => {
-      await withNoteClients(async (client, downgraded, saved) => {
-        const reply = await client.callTool({
-          name: "chat",
-          arguments: { message: "Create Alpha and Beta" },
-        });
-        const first = toolConfirmationSchema.parse(reply.structuredContent);
-        expect(first.summary).toBe("Create Alpha?");
-        expect(first.additionalConfirmations).toHaveLength(1);
-        const second = first.additionalConfirmations?.[0];
-        expect(second?.summary).toBe("Create Beta?");
-        const alpha = handle.parse(first.args);
-        const beta = handle.parse(second?.args);
-        expect(beta.conversationId).toBe(alpha.conversationId);
-        expect(beta.approvalId).not.toBe(alpha.approvalId);
-        expect(saved).toEqual([]);
+      await withPendingNotes(
+        async ({ client, connect, alpha, beta, saved }) => {
+          // Losing the role must neither disclose nor consume pending requests.
+          const downgraded = await connect("alice", "public");
+          const denied = await decide(downgraded, beta, true);
+          expect(denied.isError).toBe(true);
+          expect(denied.structuredContent).toEqual({
+            success: false,
+            code: "approval_waiting",
+            error: "You are not authorized to confirm this pending action.",
+          });
+          expect(
+            (await decide(client, beta, false)).structuredContent,
+          ).toMatchObject({
+            success: true,
+            data: {
+              approvalState: "cancelled",
+              conversationId: beta.conversationId,
+            },
+          });
+          // A stale decision cannot be redirected to the remaining sibling.
+          const stale = await decide(client, beta, true);
+          expect(stale.isError).toBe(true);
+          expect(stale.structuredContent).toMatchObject({
+            success: false,
+            code: "approval_expired",
+          });
+          expect(saved).toEqual([]);
+          expect(
+            (await decide(client, alpha, approveAlpha)).structuredContent,
+          ).toMatchObject({
+            success: true,
+            data: {
+              approvalState: approveAlpha ? "approved" : "cancelled",
+              conversationId: alpha.conversationId,
+            },
+          });
+          expect(saved).toEqual(approveAlpha ? ["Alpha"] : []);
+        },
+      );
+    },
+  );
 
-        // Losing the role must neither disclose nor consume pending requests.
-        const denied = await decide(downgraded, beta, true);
-        expect(denied.isError).toBe(true);
-        expect(denied.structuredContent).toEqual({
-          success: false,
-          code: "approval_waiting",
-          error: "You are not authorized to confirm this pending action.",
-        });
+  it.each(["trusted", "admin"] as const)(
+    "isolates the same conversation handle from another %s caller",
+    async (level) => {
+      await withPendingNotes(
+        async ({ client, connect, alpha, saved, model }) => {
+          const other = await connect("bob", level);
+          const denied = await decide(other, alpha, true);
+          expect(denied.isError).toBe(true);
+          expect(denied.structuredContent).toEqual({
+            success: false,
+            code: "approval_expired",
+            error: "No pending action to confirm.",
+          });
+          // A fresh turn using the same handle must not replace Alice's pending actions.
+          const reply = await other.callTool({
+            name: "chat",
+            arguments: {
+              message: "Create Gamma",
+              conversationId: alpha.conversationId,
+            },
+          });
+          expect(reply.structuredContent).toMatchObject({
+            needsConfirmation: true,
+            summary: "Create Gamma?",
+          });
+          const prompt = JSON.stringify(model.doGenerateCalls[1]?.prompt);
+          expect(prompt).toContain("Create Gamma");
+          expect(prompt).not.toContain("Create Alpha and Beta");
+          expect(saved).toEqual([]);
+          expect(
+            (await decide(client, alpha, true)).structuredContent,
+          ).toMatchObject({ data: { approvalState: "approved" } });
+          expect(saved).toEqual(["Alpha"]);
+        },
+      );
+    },
+  );
+
+  it("does not extend Alpha's lifetime when Beta is cancelled", async () => {
+    await withPendingNotes(async ({ client, alpha, beta, saved }) => {
+      const start = Date.now();
+      try {
+        setSystemTime(start + 45_000);
         expect(
           (await decide(client, beta, false)).structuredContent,
-        ).toMatchObject({
-          success: true,
-          data: {
-            approvalState: "cancelled",
-            conversationId: beta.conversationId,
-          },
-        });
-        // A stale decision cannot be redirected to the remaining sibling.
-        const stale = await decide(client, beta, true);
-        expect(stale.isError).toBe(true);
-        expect(stale.structuredContent).toMatchObject({
+        ).toMatchObject({ data: { approvalState: "cancelled" } });
+        setSystemTime(start + 61_000);
+        const late = await decide(client, alpha, true);
+        expect(late.isError).toBe(true);
+        expect(late.structuredContent).toMatchObject({
           success: false,
           code: "approval_expired",
         });
         expect(saved).toEqual([]);
-        expect(
-          (await decide(client, alpha, approveAlpha)).structuredContent,
-        ).toMatchObject({
-          success: true,
-          data: {
-            approvalState: approveAlpha ? "approved" : "cancelled",
-            conversationId: alpha.conversationId,
-          },
-        });
-        expect(saved).toEqual(approveAlpha ? ["Alpha"] : []);
-      });
+      } finally {
+        setSystemTime();
+      }
+    });
+  });
+
+  it.each([
+    [true, true],
+    [true, false],
+    [false, true],
+  ] as const)(
+    "accepts only one concurrent decision for Alpha (%s vs %s) without affecting Beta",
+    async (a, b) => {
+      await withPendingNotes(
+        async ({ client, connect, alpha, beta, saved }) => {
+          const second = await connect("alice", "trusted");
+          const [first, other, sibling] = await Promise.all([
+            decide(client, alpha, a),
+            decide(second, alpha, b),
+            decide(second, beta, false),
+          ]);
+          // Either connection may win. Only that decision may affect storage.
+          const [winner, loser, approved] = first.isError
+            ? ([other, first, b] as const)
+            : ([first, other, a] as const);
+          expect(winner.structuredContent).toMatchObject({
+            success: true,
+            data: { approvalState: approved ? "approved" : "cancelled" },
+          });
+          expect(loser.isError).toBe(true);
+          expect(loser.structuredContent).toMatchObject({
+            success: false,
+            code: "approval_expired",
+          });
+          expect(sibling.structuredContent).toMatchObject({
+            data: { approvalState: "cancelled" },
+          });
+          expect(saved).toEqual(approved ? ["Alpha"] : []);
+        },
+      );
     },
   );
+
+  it("does not apply an old decision when the provider reuses a call ID in a later turn", async () => {
+    await withPendingNotes(async ({ client, alpha, beta, saved, model }) => {
+      await decide(client, beta, false);
+      await decide(client, alpha, false);
+      const next = await client.callTool({
+        name: "chat",
+        arguments: {
+          message: "Create Gamma",
+          conversationId: alpha.conversationId,
+        },
+      });
+      const gamma = handle.parse(
+        toolConfirmationSchema.parse(next.structuredContent).args,
+      );
+      for (const confirmed of [true, false]) {
+        const replay = await decide(client, alpha, confirmed);
+        expect(saved).toEqual([]);
+        expect(replay.isError).toBe(true);
+        expect(replay.structuredContent).toMatchObject({
+          success: false,
+          code: "approval_expired",
+        });
+      }
+      expect(gamma.approvalId).not.toBe(alpha.approvalId);
+      // Positive control: unlike Bob's turn, Alice's next turn has her history.
+      expect(JSON.stringify(model.doGenerateCalls[1]?.prompt)).toContain(
+        "Create Alpha and Beta",
+      );
+      expect(
+        (await decide(client, gamma, true)).structuredContent,
+      ).toMatchObject({ data: { approvalState: "approved" } });
+      expect(saved).toEqual(["Gamma"]);
+    });
+  });
 });

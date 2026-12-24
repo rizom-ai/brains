@@ -171,8 +171,6 @@ function offerPlaybookSave(
     );
     if (card?.kind !== "tool-approval" || card.state !== "approval-requested")
       continue;
-    // A provider can reuse tool-call ids. A stale button must never approve a new write.
-    action.id = card.id = `approval:${crypto.randomUUID()}`;
     action.playbookStep = offer.step;
     action.playbookLabel = card.playbookLabel = offer.label;
   }
