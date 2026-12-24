@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1189
+
+### Patch Changes
+
+- [#1897](https://github.com/rizom-ai/brains/pull/1897) [`8b5e2f3`](https://github.com/rizom-ai/brains/commit/8b5e2f321154042370fcea27f5b18231ff8cfc45) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Talk beside a project in Studio. When starting a team-readable project's room, explicitly opt in to collecting decisions, insights and tasks under the project. Undo a pickup from the room, see overturned decisions on the project page and filter Memory by project.
+- Updated dependencies [[`8b5e2f3`](https://github.com/rizom-ai/brains/commit/8b5e2f321154042370fcea27f5b18231ff8cfc45)]:
+  - @brains/contracts@0.2.0-alpha.1189
+  - @brains/sdk@0.2.0-alpha.1189
+  - @brains/document@0.2.0-alpha.1189
+  - @brains/operator-view-react@0.2.0-alpha.1189
+  - @brains/app-ui-react@0.2.0-alpha.1189
+  - @brains/brand-rizom@0.2.0-alpha.1189
+  - @brains/console-theme@0.2.0-alpha.1189
+  - @brains/installable@0.2.0-alpha.1189
+  - @brains/utils@0.2.0-alpha.1189
+
 ## 0.2.0-alpha.1188
 
 ### Patch Changes

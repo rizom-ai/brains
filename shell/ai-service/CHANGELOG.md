@@ -1,5 +1,21 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1189
+
+### Patch Changes
+
+- [#1898](https://github.com/rizom-ai/brains/pull/1898) [`2c53e9f`](https://github.com/rizom-ai/brains/commit/2c53e9fc6b19c26dca0e419bc60620540d66c98f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the assistant proposes two different actions with the same tool, you can now approve or cancel each one separately. For example, a request to save two notes can offer both notes for review. Retrying the same action in that step does not add a second approval. Outgoing messages to other Brains still need a decision for each send.
+- Updated dependencies [[`8b5e2f3`](https://github.com/rizom-ai/brains/commit/8b5e2f321154042370fcea27f5b18231ff8cfc45)]:
+  - @brains/contracts@0.2.0-alpha.1189
+  - @brains/document@0.2.0-alpha.1189
+  - @brains/conversation-service@0.2.0-alpha.1189
+  - @brains/entity-service@0.2.0-alpha.1189
+  - @brains/identity-service@0.2.0-alpha.1189
+  - @brains/mcp-service@0.2.0-alpha.1189
+  - @brains/messaging-service@0.2.0-alpha.1189
+  - @brains/templates@0.2.0-alpha.1189
+  - @brains/utils@0.2.0-alpha.1189
+
 ## 0.2.0-alpha.1188
 
 ### Patch Changes

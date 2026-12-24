@@ -1,5 +1,13 @@
 # @brains/media-renderer
 
+## 0.2.0-alpha.1189
+
+### Patch Changes
+
+- [#1899](https://github.com/rizom-ai/brains/pull/1899) [`936b178`](https://github.com/rizom-ai/brains/commit/936b1780e2d53e8780f3e522b1454668420c2cc7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - PDFs and images the brain makes now place every letter at its exact width. Words in small print no longer run together or drift apart.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1189
+
 ## 0.2.0-alpha.1188
 
 ### Patch Changes

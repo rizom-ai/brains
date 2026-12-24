@@ -1,5 +1,17 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1189
+
+### Patch Changes
+
+- [#1901](https://github.com/rizom-ai/brains/pull/1901) [`f147fb7`](https://github.com/rizom-ai/brains/commit/f147fb7aff83c174464ac72646fb3d85456e5cdc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When someone accepts an invitation through their own brain, the page for a failed sign-in no longer shows the invitation link to a browser that did not start it. Before, whoever runs the other brain could have used that link to register a passkey on the invited account. A brain now also names itself when it answers a sign-in, and an answer from another brain than the one asked is refused.
+- Updated dependencies [[`8b5e2f3`](https://github.com/rizom-ai/brains/commit/8b5e2f321154042370fcea27f5b18231ff8cfc45)]:
+  - @brains/contracts@0.2.0-alpha.1189
+  - @brains/plugins@0.2.0-alpha.1189
+  - @brains/notifications@0.2.0-alpha.1189
+  - @brains/db@0.2.0-alpha.1189
+  - @brains/utils@0.2.0-alpha.1189
+
 ## 0.2.0-alpha.1188
 
 ### Patch Changes

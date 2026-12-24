@@ -1,5 +1,21 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1189
+
+### Minor Changes
+
+- [#1900](https://github.com/rizom-ai/brains/pull/1900) [`51ba81c`](https://github.com/rizom-ai/brains/commit/51ba81c2794bae4cc69bf56b7d8a22a2eec7cc46) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain backup upload`, `brain backup list` and `brain backup download` keep encrypted recovery points in an S3 bucket such as Cloudflare R2, so a brain can be restored after its server is gone. Each stored object is read back and compared, a point is listed only once it is complete, and an interrupted upload can be run again. The commands never delete or replace anything in the bucket; its own rules decide how long copies are locked and kept. Nothing uploads on its own yet.
+
+### Patch Changes
+
+- [#1898](https://github.com/rizom-ai/brains/pull/1898) [`2c53e9f`](https://github.com/rizom-ai/brains/commit/2c53e9fc6b19c26dca0e419bc60620540d66c98f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the assistant proposes two different actions with the same tool, you can now approve or cancel each one separately. For example, a request to save two notes can offer both notes for review. Retrying the same action in that step does not add a second approval. Outgoing messages to other Brains still need a decision for each send.
+
+- [#1901](https://github.com/rizom-ai/brains/pull/1901) [`f147fb7`](https://github.com/rizom-ai/brains/commit/f147fb7aff83c174464ac72646fb3d85456e5cdc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When someone accepts an invitation through their own brain, the page for a failed sign-in no longer shows the invitation link to a browser that did not start it. Before, whoever runs the other brain could have used that link to register a passkey on the invited account. A brain now also names itself when it answers a sign-in, and an answer from another brain than the one asked is refused.
+
+- [#1899](https://github.com/rizom-ai/brains/pull/1899) [`936b178`](https://github.com/rizom-ai/brains/commit/936b1780e2d53e8780f3e522b1454668420c2cc7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - PDFs and images the brain makes now place every letter at its exact width. Words in small print no longer run together or drift apart.
+
+- [#1897](https://github.com/rizom-ai/brains/pull/1897) [`8b5e2f3`](https://github.com/rizom-ai/brains/commit/8b5e2f321154042370fcea27f5b18231ff8cfc45) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Talk beside a project in Studio. When starting a team-readable project's room, explicitly opt in to collecting decisions, insights and tasks under the project. Undo a pickup from the room, see overturned decisions on the project page and filter Memory by project.
+
 ## 0.2.0-alpha.1188
 
 ### Patch Changes
