@@ -103,6 +103,16 @@ function apiRouteRequests(): RouteRequest[] {
       request: (cookie) => request("/studio/api/room-messages", { cookie }),
     },
     {
+      routePath: "/studio/api/room-pickup",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-pickup", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/room-missed",
       method: "POST",
       request: (cookie) =>

@@ -4,6 +4,8 @@ const narrow = "@media (max-width: 900px)";
 const phone = "@media (max-width: 640px)";
 export const home: Record<
   | "page"
+  | "talking"
+  | "beside"
   | "heading"
   | "headline"
   | "eyebrow"
@@ -35,6 +37,15 @@ export const home: Record<
   | "wrap",
   stylex.StyleXStyles
 > = stylex.create({
+  talking: { marginRight: { default: 400, [narrow]: 0 } },
+  beside: {
+    position: "fixed",
+    right: 0,
+    top: 0,
+    bottom: 0,
+    zIndex: 60,
+    display: "flex",
+  },
   page: {
     boxSizing: "border-box",
     maxWidth: 1260,

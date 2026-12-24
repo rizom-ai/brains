@@ -6,7 +6,18 @@ import { runDeclarativeWorkspaceAction } from "./mutations";
 import { invalidateAfterWorkspaceAction } from "./queries";
 import { noteAudienceLabel } from "./studio-home-model";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactElement, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
+import { studioRoomPath } from "../../src/chat-workspace";
+import type { StudioChatDraftStore } from "./studio-chat-drafts";
+const Talk = lazy(async () => ({
+  default: (await import("./studio-ask-beside")).StudioAskBeside,
+}));
 import { isRecord } from "@brains/utils/is-record";
 import { studioEntityPath, studioWorkspacePath } from "../../src/studio-paths";
 import {
@@ -21,6 +32,7 @@ import { isPlainLinkClick } from "./link-click";
 import {
   readBriefs,
   readProjectMembers,
+  overturned,
   projectNextStep,
   projectProgress,
   type Progress,
@@ -43,6 +55,7 @@ const order = ["take", "todo", "doing", "done"] as const;
 type Row = EntitySummary;
 type Navigate = (url: string) => void;
 interface Props {
+  chat: { apiPath: string; draftStore: StudioChatDraftStore } | undefined;
   navigation: StudioNavigation;
   search: string;
   navigate: Navigate;
@@ -128,6 +141,7 @@ function Bar({ counts }: { counts: Progress }): ReactElement {
 }
 
 export default function ProjectHome({
+  chat,
   navigation,
   search,
   navigate,
@@ -192,6 +206,11 @@ export default function ProjectHome({
   });
   const rosterRows = roster.isError ? [] : (roster.data ?? []);
   const detail = !!id || params.has("value");
+  const [talking, setTalking] = useState<string>();
+  const current =
+    detail && !creating && !page.isError ? page.data?.[0]?.brief : undefined;
+  const talkKey = JSON.stringify([principal, current?.id]);
+  const showTalk = !!current && talking === talkKey && !!chat;
   const carried =
     page.data?.filter(({ brief }) => people(brief, "carrier").length) ?? [];
   const free =
@@ -221,7 +240,31 @@ export default function ProjectHome({
     </>
   );
   return (
-    <div className={css("", s.page)}>
+    <div className={css("", s.page, showTalk && s.talking)}>
+      {showTalk && (
+        <div className={css("", s.beside)}>
+          <Suspense fallback={<p role="status">Opening conversation…</p>}>
+            <Talk
+              key={talkKey}
+              chatApiPath={chat.apiPath}
+              draftStore={chat.draftStore}
+              entityType="project"
+              entityId={current.id}
+              title={entityTitle(current)}
+              typeLabel="project"
+              savedBody={text(current, "goal")}
+              unsaved={false}
+              selection={null}
+              onClearSelection={() => undefined}
+              fields={[]}
+              agents={[]}
+              onApply={() => "Open the brief to edit it."}
+              onClose={() => setTalking(undefined)}
+              onOpenInChat={(room) => navigate(studioRoomPath(room))}
+            />
+          </Suspense>
+        </div>
+      )}
       {detail || creating ? (
         <div className={css("", s.eyebrow)}>
           <Link to={projectUrl()} navigate={navigate}>
@@ -291,7 +334,15 @@ export default function ProjectHome({
       ) : detail ? (
         page.data[0] ? (
           <Project
-            key={page.data[0].brief.id}
+            key={talkKey}
+            talk={
+              chat
+                ? (): void => setTalking(showTalk ? undefined : talkKey)
+                : undefined
+            }
+            memory={navigation.workspaces.some(
+              (w) => w.id === "conversation-memory:memory",
+            )}
             {...common}
             {...page.data[0]}
             detail
@@ -392,6 +443,8 @@ function NewTask({
 }
 
 interface ProjectProps {
+  talk?: (() => void) | undefined;
+  memory?: boolean;
   brief: Row;
   rows: Row[];
   detail: boolean;
@@ -402,6 +455,8 @@ interface ProjectProps {
   navigate: Navigate;
 }
 function Project({
+  talk,
+  memory,
   brief,
   rows,
   detail,
@@ -570,6 +625,11 @@ function Project({
       <div className={css("", s.headline)}>
         <h1 className={css("", s.heading)}>{title}</h1>
         <div className={css("", s.line)}>
+          {talk && (
+            <Button data-studio-ask-toggle="" variant="outline" onClick={talk}>
+              Talk about this project
+            </Button>
+          )}
           <Button variant="ghost" onClick={() => navigate(entry(brief))}>
             Open brief
           </Button>
@@ -653,8 +713,22 @@ function Project({
                     key={`${item.entityType}:${item.id}`}
                     className={css("", s.task)}
                   >
-                    <Link navigate={navigate} to={entry(item)}>
-                      {entityTitle(item)}
+                    <Link
+                      navigate={navigate}
+                      to={
+                        memory &&
+                        ["decision", "insight"].includes(item.entityType)
+                          ? `${studioWorkspacePath(getStudioRouterBasePath(), "conversation-memory:memory")}?${new URLSearchParams({ project, selected: item.id, ...(overturned(item) && { standing: "all" }) })}`
+                          : entry(item)
+                      }
+                    >
+                      {overturned(item) ? (
+                        <>
+                          <s>{entityTitle(item)}</s> · Overturned
+                        </>
+                      ) : (
+                        entityTitle(item)
+                      )}
                     </Link>
                   </div>
                 ))

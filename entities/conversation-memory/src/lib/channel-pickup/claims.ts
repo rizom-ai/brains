@@ -1,3 +1,5 @@
+import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
+import type { PickupProject } from "../memory-projects";
 import { flatId } from "@brains/action-items";
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
 import {
@@ -51,6 +53,7 @@ export interface ChannelBatch {
 }
 
 export interface ClaimPickupDeps {
+  project?: PickupProject;
   extractor: Pick<ChannelClaimExtractor, "extract">;
   /** Whether insights are picked up beside decisions. */
   insights: boolean;
@@ -186,7 +189,13 @@ async function writeClaim(
   );
   const said = claim.source.timestamp;
   const text = claim.text.trim();
-  const content = text ? `# ${claim.title}\n\n${text}` : `# ${claim.title}`;
+  const body = text ? `# ${claim.title}\n\n${text}` : `# ${claim.title}`;
+  const project = deps.project?.types.includes(claimEntityType(claim.kind))
+    ? deps.project
+    : undefined;
+  const content = project
+    ? generateMarkdown({ [project.field]: [project.value] }, body)
+    : body;
   const source = {
     ...origin,
     timeRange: { start: said, end: said },
@@ -198,6 +207,7 @@ async function writeClaim(
       ? { mentionedBy: [speaker] }
       : {};
   const options = {
+    ...(project && { contentForm: "document" as const }),
     eventContext: { actor: speaker?.identity ?? UNKNOWN_SPEAKER },
   };
   await deps.entityService.createEntity(

@@ -13,5 +13,5 @@ maturity:
     tag: Shipped
   - part: decisions, insights
     tag: Pilot
-checkedAt: 0.2.0-alpha.1143 # Memory excerpt review: excerpts and list items keep the text between two horizontal rules; this capability's surface is unchanged.
+checkedAt: 0.2.0-alpha.1185 # Project pickup writes the grouping with the record.  Memory excerpt review: excerpts and list items keep the text between two horizontal rules; this capability's surface is unchanged.
 ---

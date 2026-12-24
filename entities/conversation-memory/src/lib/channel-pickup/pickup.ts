@@ -20,6 +20,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import type { MemoryEntityService } from "../memory-context";
 import { z } from "@brains/utils/zod";
+import type { PickupProject } from "../memory-projects";
 import type { ChannelClaimExtractor } from "./claim-extractor";
 import { chatMessageIdOf, groupOf, sourcePositionOf } from "./messages";
 import { claimEntityType, pickUpClaims } from "./claims";
@@ -62,6 +63,7 @@ type ChannelNoticeSchema = z.ZodObject<{
   >;
   postingAt: z.ZodOptional<z.ZodString>;
   failedAt: z.ZodOptional<z.ZodString>;
+  projectRoom: z.ZodOptional<z.ZodBoolean>;
   postedMessageId: z.ZodOptional<z.ZodString>;
 }>;
 
@@ -100,6 +102,7 @@ const channelNoticeSchema: ChannelNoticeSchema = z.object({
   /** When a post last failed; the channel has not been told since. */
   failedAt: z.string().optional(),
   /** Set once the chat interface has posted it. */
+  projectRoom: z.boolean().optional(),
   postedMessageId: z.string().min(1).optional(),
 });
 
@@ -190,6 +193,7 @@ export function channelBookmarks(
 }
 
 export interface ChannelPickupDeps {
+  project?: (id: string) => Promise<PickupProject | undefined>;
   conversations: Pick<
     ServiceConversations,
     "get" | "getMessages" | "countMessages"
@@ -454,8 +458,23 @@ export async function pickUpChannel(
   // One batch is for one audience: up to where the room changed hands.
   const [first] = read.filter(({ position }) => position >= from);
   const groupId = first && groupOf(first.message);
+  // Only the transport of a kept Matrix room can stamp this explicit choice.
+  const projectOf = (item: PositionedMessage): string | undefined => {
+    if (conversation.interfaceType !== "matrix" || item.withBrain)
+      return undefined;
+    const metadata = conversationMessageMetadataSchema.safeParse(
+      item.message.metadata,
+    ).data;
+    const id = metadata?.["projectPickupId"];
+    return metadata?.keptRoom && typeof id === "string" && id.length <= 512
+      ? id
+      : undefined;
+  };
+  const projectId = first && projectOf(first);
   const next = read.find(
-    ({ position, message }) => position > from && groupOf(message) !== groupId,
+    (item) =>
+      item.position > from &&
+      (groupOf(item.message) !== groupId || projectOf(item) !== projectId),
   );
   const through = next ? next.position - 1 : count;
   const group = groupId ? await teamDeps.group(groupId) : undefined;
@@ -467,8 +486,10 @@ export async function pickUpChannel(
     groupId && !group
       ? []
       : read.filter(
-          ({ position, message }) =>
-            position <= through && groupOf(message) === groupId,
+          (item) =>
+            item.position <= through &&
+            groupOf(item.message) === groupId &&
+            projectOf(item) === projectId,
         );
   const key = batchKey(conversationId, groupId);
   const context = positioned.filter(({ position }) => position < from);
@@ -492,6 +513,7 @@ export async function pickUpChannel(
     deps.conversations,
   );
   if (!(await stillClaimed())) return { status: "claimed-elsewhere" };
+  const project = projectId ? await deps.project?.(projectId) : undefined;
   const origin = {
     kind: "conversation",
     conversationId,
@@ -527,6 +549,9 @@ export async function pickUpChannel(
         {
           id,
           projected: true,
+          ...(project?.types.includes(ACTION_ITEM_ENTITY_TYPE) && {
+            membership: { field: project.field, values: [project.value] },
+          }),
           title: item.title,
           text: item.text,
           assignee: item.owner?.assignee,
@@ -611,6 +636,7 @@ export async function pickUpChannel(
     deps.claims && fresh.length
       ? await pickUpClaims(
           {
+            ...(project && { project }),
             extractor: deps.claims.extractor,
             insights: deps.claims.insights,
             entityService: deps.entityService,
@@ -710,6 +736,7 @@ export async function pickUpChannel(
       { length: Math.ceil(fresh.length / SPACE_NOTICE_ITEM_LIMIT) },
       (_, index) => ({
         ...(groupId && { forGroup: true, groupId }),
+        ...(projectId && !groupId && { projectRoom: true }),
         key: `${from}-${through}${index > 0 ? `-${index + 1}` : ""}`,
         cards: fresh.slice(
           index * SPACE_NOTICE_ITEM_LIMIT,

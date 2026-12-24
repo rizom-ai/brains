@@ -725,6 +725,8 @@ export class ChatTurnController {
         }),
         {
           kept,
+          projectPickupId:
+            place.kind === "shared" ? place.projectPickupId : undefined,
           groupId: place.kind === "shared" ? place.audience.groupId : undefined,
         },
       ),

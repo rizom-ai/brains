@@ -9,6 +9,7 @@ import {
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import {
+  projectNoticesContract,
   inboxChangedChannel,
   spaceNoticeActionContract,
   spaceNoticeContract,
@@ -25,6 +26,7 @@ import {
 import {
   postAllPendingNotices,
   postPendingNotices,
+  noticeContent,
   type ChannelNoticeDeps,
 } from "./notice";
 import { channelNoticeInboxSource } from "./notice-inbox";
@@ -34,6 +36,7 @@ import {
   type ChannelPickupResult,
   type PickupGroup,
 } from "./pickup";
+import type { PickupProject } from "../memory-projects";
 import {
   CHANNEL_ACTION_ITEMS_JOB_TYPE,
   catchUpChannels,
@@ -152,7 +155,7 @@ export function channelPickupJobHandler(
   >,
   context: Pick<
     MemoryContext,
-    "logger" | "entityService" | "conversations" | "ai"
+    "logger" | "entityService" | "conversations" | "ai" | "projects"
   >,
   options: {
     visibility: ContentVisibility;
@@ -163,6 +166,28 @@ export function channelPickupJobHandler(
   const deps = {
     conversations: context.conversations,
     bookmarks: channelBookmarks(runtime.classRuntimeState),
+    project: async (id: string): Promise<PickupProject | undefined> => {
+      const grouping = await context.projects?.();
+      if (!grouping) return undefined;
+      // A conversation's group is not permission to reveal a restricted brief.
+      const brief = await context.entityService.getEntity({
+        entityType: "project",
+        id,
+        visibilityScope: "shared",
+      });
+      const fields = brief?.metadata;
+      const value = fields?.["value"];
+      if (
+        fields?.["grouping"] !== grouping.key ||
+        fields["phase"] === "archived" ||
+        typeof value !== "string" ||
+        !value.trim() ||
+        value.length > 160 ||
+        (grouping.values && !grouping.values.includes(value))
+      )
+        return undefined;
+      return { field: grouping.field, value, types: grouping.types };
+    },
     members: (): Promise<BrainMember[]> => runtime.assignableMembers(),
     group: (groupId: string): Promise<PickupGroup | undefined> =>
       runtime.peopleGroup(groupId),
@@ -252,6 +277,37 @@ export function registerChannelActionItems(
   if (!runtime.executionOnly) {
     runtime.inboxSource(channelNoticeInboxSource(notices));
   }
+  // Only posted notices for the exact Matrix event ids read as the signed-in member.
+  runtime.answer(projectNoticesContract, async ({ request }) => {
+    const conversationId = `matrix-matrix:${encodeURIComponent(request.roomId)}`;
+    const bookmark = await bookmarks.get(conversationId);
+    const results = [];
+    for (const notice of bookmark?.notices ?? []) {
+      const id = notice.postedMessageId;
+      if (!notice.projectRoom || !id || !request.messageIds.includes(id))
+        continue;
+      const content = noticeContent(notice);
+      if (!request.undo) {
+        results.push({ id, notice: content });
+        continue;
+      }
+      if (
+        request.messageIds.length !== 1 ||
+        !content.actions.some((item) => item.value === request.undo?.value)
+      )
+        return [];
+      const result = await undoNoticeCard(
+        {
+          bookmarks,
+          entityService: context.entityService,
+          visibility: options.visibility,
+        },
+        { conversationId, noticeMessageId: id, ...request.undo },
+      );
+      return result ? [{ id, notice: result }] : [];
+    }
+    return results;
+  });
   // Every plugin hears the click; only the notice's poster has new content.
   runtime.answer(
     spaceNoticeActionContract,

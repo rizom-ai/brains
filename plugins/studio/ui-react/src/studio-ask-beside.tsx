@@ -251,6 +251,9 @@ function BringIn(
     queryFn: () => api.roomReaders(about),
   });
   const [chosen, setChosen] = useState<string[]>([]);
+  const [pickup, setPickup] = useState(false);
+  const canPickUp =
+    entityType === "project" && readers.data?.brainReads === true;
   const [state, setState] = useState<"idle" | "opening" | "failed">("idle");
   const people = readers.data?.people;
   const start = async (): Promise<void> => {
@@ -261,7 +264,7 @@ function BringIn(
         name: name.trim(),
         people: chosen,
         brain: true,
-        about,
+        about: canPickUp && pickup ? { ...about, projectPickup: true } : about,
       });
       await props.onOpened(roomId);
     } catch {
@@ -306,6 +309,19 @@ function BringIn(
               chosen={chosen}
               onChange={setChosen}
             />
+            {canPickUp && (
+              <label {...stylex.props(s.notice)}>
+                <input
+                  name="project-pickup"
+                  type="checkbox"
+                  checked={pickup}
+                  onChange={(e) => setPickup(e.target.checked)}
+                />{" "}
+                Let the brain remember this room and add decisions, insights and
+                tasks to this project. People outside this room on the team may
+                see those records.
+              </label>
+            )}
             <p {...stylex.props(s.notice)}>
               Only people who can read this {typeLabel} are listed. This starts
               a new conversation, with the brain in it too

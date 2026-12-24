@@ -91,7 +91,7 @@ const settle = async (): Promise<void> => {
   for (const _ of [1, 2, 3]) await act(async () => Bun.sleep(5));
 };
 async function show(
-  more: { roomId?: string; selection?: AskSelection } = {},
+  more: { roomId?: string; selection?: AskSelection; project?: boolean } = {},
 ): Promise<void> {
   await act(async () =>
     root.render(
@@ -103,7 +103,7 @@ async function show(
             <StudioAskBeside
               chatApiPath="/api/chat"
               draftStore={new StudioChatDraftStore()}
-              entityType={ABOUT.entityType}
+              entityType={more.project ? "project" : ABOUT.entityType}
               entityId={ABOUT.entityId}
               title="Lantern night"
               typeLabel="note"
@@ -150,6 +150,26 @@ describe("the conversations beside an entry", () => {
     expect(find("Bring in people")).toBeTruthy();
   });
 
+  it("project membership pickup requires a separate explicit choice", async () => {
+    await show({ project: true });
+    await press("Bring in people");
+    await press("Bob Reed");
+    const opt = document.querySelector<HTMLInputElement>(
+      'input[name="project-pickup"]',
+    );
+    expect(opt?.checked).toBe(false);
+    await act(async () => opt?.click());
+    await press("Start talking");
+    expect(posted.at(-1)).toMatchObject({
+      body: {
+        about: {
+          entityType: "project",
+          entityId: ABOUT.entityId,
+          projectPickup: true,
+        },
+      },
+    });
+  });
   it("start a new one with people who can read the entry", async () => {
     await show();
     await press("Bring in people");

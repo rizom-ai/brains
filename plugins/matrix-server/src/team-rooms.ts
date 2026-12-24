@@ -86,6 +86,7 @@ export interface TeamRoomsDeps {
   /** Every room their account is in or invited to. */
   accountRooms(userId: string): Promise<AccountRoom[]>;
   /** Whether an entry is there to read for people of a level. */
+  keepProject?(roomId: string, projectId: string): Promise<void>;
   isReadable(about: RoomEntry, level: TeamPerson["level"]): Promise<boolean>;
   /** Told of what did not work out and is tried again later. */
   failed(error: unknown): void;
@@ -243,6 +244,17 @@ export class TeamRooms {
       };
     const { about, teams = [] } = open;
     if (about) await this.requireReaders(about, userId, open.people);
+    if (
+      about?.projectPickup &&
+      (teams.length > 0 ||
+        !this.deps.keepProject ||
+        !open.brain ||
+        about.entityType !== "project" ||
+        !(await this.deps.isReadable(about, "trusted")))
+    )
+      throw new Error(
+        "Project pickup needs a team-readable project with the brain and only this team.",
+      );
     const by = await this.actor(userId);
     const roomId = await makeNamedRoom({
       by,
@@ -253,6 +265,8 @@ export class TeamRooms {
       ...((open.brain || teams.length > 0) && { brain: this.deps.brain().id }),
       failed: this.deps.failed,
     });
+    if (about?.projectPickup)
+      await this.deps.keepProject?.(roomId, about.entityId);
     const unreached =
       teams.length > 0
         ? await this.deps.visiting.invite(by, roomId, teams)

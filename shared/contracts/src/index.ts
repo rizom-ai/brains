@@ -777,6 +777,7 @@ export {
   roomGroupContract,
   roomFileSendContract,
   roomPageSchema,
+  projectNoticesContract,
   ROOM_ENTRY_STATE,
   roomEntrySchema,
   type RoomEntry,

@@ -1,3 +1,5 @@
+import { undoNoticeCard } from "../../../src/lib/channel-pickup/undo";
+import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import type { Conversation, Message } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
@@ -172,6 +174,56 @@ describe("picking up a channel's decisions", () => {
         { identity: { kind: "user", userId: "usr_jo" }, displayName: "Jo" },
       ],
     });
+  });
+
+  it("keeps an opted-in room's exact project on a new decision and removes the record and membership on Undo", async () => {
+    deps.conversations.get = async (): Promise<Conversation> => ({
+      ...conversation,
+      interfaceType: "matrix",
+    });
+    said = channel.map((message) => ({
+      ...message,
+      metadata: {
+        ...message.metadata,
+        keptRoom: true,
+        projectPickupId: "work-harbor",
+      },
+    }));
+    deps.project = async (
+      id,
+    ): ReturnType<NonNullable<ChannelPickupDeps["project"]>> =>
+      id === "work-harbor"
+        ? { field: "initiatives", value: "Harbor #2", types: ["decision"] }
+        : undefined;
+    found = [decided(3, "Drop the company field", said)];
+    await pickUpChannel(deps, CONVERSATION, "project");
+    const [saved] = await decisions();
+    const source = await deps.entityService.getEntity({
+      id: saved?.id ?? "",
+      entityType: "decision",
+      visibilityScope: "shared",
+      source: true,
+    });
+    expect(
+      parseMarkdown(source?.content ?? "").frontmatter["initiatives"],
+    ).toEqual(["Harbor #2"]);
+    const bookmark = await deps.bookmarks.get(CONVERSATION);
+    const notice = bookmark?.notices?.[0];
+    if (!bookmark || !notice || !saved) throw new Error("Missing pickup");
+    await deps.bookmarks.set(CONVERSATION, {
+      ...bookmark,
+      notices: [{ ...notice, postedMessageId: "notice" }],
+    });
+    await undoNoticeCard(deps, {
+      conversationId: CONVERSATION,
+      noticeMessageId: "notice",
+      value: saved.id,
+      by: "Jo",
+    });
+    expect(await decisions()).toEqual([]);
+    expect((await deps.bookmarks.get(CONVERSATION))?.rejected).toContain(
+      saved.id,
+    );
   });
 
   it("records a notice for the decision and what it wrote, for Undo", async () => {

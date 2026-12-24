@@ -1,3 +1,5 @@
+import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
+import { projectNoticesContract } from "@brains/contracts";
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import type { Conversation, Message } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
@@ -128,6 +130,99 @@ describe("picking up a channel's insights", () => {
       contextSize: 2,
     };
     deps = base;
+  });
+
+  it("scopes a project's insight and task to the posted Matrix notice and undoes only the selected record", async () => {
+    const roomId = "!harbor:team.example";
+    const channelId = `matrix:${encodeURIComponent(roomId)}`;
+    const id = `matrix-${channelId}`;
+    said = channel.map((m) => ({
+      ...m,
+      conversationId: id,
+      metadata: { ...m.metadata, keptRoom: true, projectPickupId: "work-h" },
+    }));
+    const insight = learned(3, "Most applicants work alone", said);
+    found = [insight];
+    const result = await pickUpChannel(
+      {
+        ...pickup(true),
+        conversations: {
+          ...deps.conversations,
+          get: async () => ({
+            ...conversation,
+            id,
+            sessionId: id,
+            interfaceType: "matrix",
+            channelId,
+          }),
+        },
+        project: async () => ({
+          field: "projects",
+          value: "Harbor #2",
+          types: ["action-item", "insight"],
+        }),
+        extractor: {
+          extract: async () => ({
+            items: [
+              {
+                source: insight.source,
+                sourcePosition: 3,
+                title: "Review form",
+                text: "Review form.",
+              },
+            ],
+            updates: [],
+            withdrawals: [],
+          }),
+        },
+      },
+      id,
+      "job-1",
+    );
+    expect(result.status).toBe("processed");
+    const bookmark = await deps.bookmarks.get(id);
+    const notice = bookmark?.notices?.[0];
+    if (!bookmark || !notice) throw new Error("Missing project room receipt");
+    expect(notice.projectRoom).toBe(true);
+    expect(notice.cards).toHaveLength(2);
+    for (const card of notice.cards) {
+      const source = await deps.entityService.getEntity({
+        id: card.id,
+        entityType: card.kind ?? "action-item",
+        source: true,
+        visibilityScope: "shared",
+      });
+      expect(
+        parseMarkdown(source?.content ?? "").frontmatter["projects"],
+      ).toEqual(["Harbor #2"]);
+    }
+    await deps.bookmarks.set(id, {
+      ...bookmark,
+      notices: [{ ...notice, postedMessageId: "$event" }],
+    });
+    const value = notice.cards.find((card) => card.kind === "insight")?.id;
+    const request = {
+      roomId,
+      messageIds: ["$event"],
+      undo: { value, by: "Jo" },
+    };
+    expect(
+      await harness.sendMessage(
+        projectNoticesContract.name,
+        { ...request, roomId: "!other:team.example" },
+        "studio",
+      ),
+    ).toEqual([]);
+    expect(await insights()).toHaveLength(1);
+    expect(
+      await harness.sendMessage(projectNoticesContract.name, request, "studio"),
+    ).toMatchObject([
+      { id: "$event", notice: { actions: [{ label: "Undo: Review form" }] } },
+    ]);
+    expect(await insights()).toEqual([]);
+    expect(
+      await harness.sendMessage(projectNoticesContract.name, request, "studio"),
+    ).toEqual([]);
   });
 
   it("stores a shared, active insight named by its message, by who stated it, and announces it", async () => {
