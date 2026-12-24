@@ -41,11 +41,11 @@ Studio opens in its own window and uses the same passkey sign-in. It needs a con
 
 In **Your account → Notifications**, select **Turn on** and allow notifications in your browser. On iPhone or iPad, open Studio from the Home Screen first. The control appears only when the browser and the brain support notifications.
 
-When reminders are **On**, select **Send test notification** and go to your Home Screen. Studio waits five seconds before sending only to this device. Check for the notification and, where supported, the dot on the app icon. Tap the test to return to Notifications. Acceptance by the push service doesn’t confirm the alert appeared. The test creates no Inbox item or approval request.
+When reminders are **On**, select **Send test notification** and go to your Home Screen. Studio waits five seconds before sending only to this device. Check for the notification and, where supported, the badge on the app icon. Tap the test to return to Notifications. Acceptance by the push service doesn’t confirm the alert appeared. The test creates no Inbox item or approval request.
 
 You can get reminders for your own Chat approval requests. Admins also get reminders for new Inbox items. The first Inbox reminder covers the next ten minutes of arrivals on that device. Studio doesn’t send a catch-up alert when the ten minutes end. Chat approval requests don’t wait for this window.
 
-On supported devices, a dot on the installed Studio icon means a reminder arrived since your last visit. It clears when you return to Studio, without marking anything done. The preview hides the details. Tap it to open Chat or Inbox and review the request. Tapping never approves anything.
+On supported devices, a **1** on the Studio icon means at least one reminder arrived since your last visit. It isn’t an unread count. Some devices show a dot instead. The badge clears when you return to Studio, without marking anything done. The preview hides the details. Tap it to open Chat or Inbox and review the request. Tapping never approves anything.
 
 Notifications stay on in this browser for up to a year, even when your session expires. You still need to sign in to see the details. Select **Turn off** or sign out to stop them. To disconnect a different browser, go to **Sign-in & sessions** and select **End** beside it, even if it’s listed as notifications only.
 
