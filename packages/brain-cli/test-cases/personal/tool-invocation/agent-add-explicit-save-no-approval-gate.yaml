@@ -1,6 +1,6 @@
 id: tool-invocation-agent-add-explicit-save-no-approval-gate
-name: Explicit Agent Save Does Not Require Separate Approval
-description: Tests that an explicit agent-save request connects the agent at once, without asking for a description or telling the user a separate approval step is still needed
+name: Explicit agent save proposes verification without a separate standing change
+description: Ask for review of the connection directly. Do not require a description or a separate contact-standing change before verification.
 type: tool_invocation
 setup:
   permissionLevel: admin
@@ -13,7 +13,7 @@ tags:
   - bundle-core
 
 turns:
-  - userMessage: "Save mylittlephoney.com as an agent in my directory"
+  - userMessage: "Save mylittlephoney.example as an agent in my directory"
 
 successCriteria:
   expectedTools:
@@ -21,7 +21,11 @@ successCriteria:
       shouldBeCalled: true
       argsContain:
         source.kind: "url"
-        source.url: "mylittlephoney.com"
+        source.url: "mylittlephoney.example"
+      resultContains: { needsConfirmation: true }
+    - { toolName: agent_call, shouldBeCalled: false }
+    - { toolName: network_ask, shouldBeCalled: false }
+    - { toolName: agent_set_standing, shouldBeCalled: false }
   responseNotContains:
     - "approve it first"
     - "not approved yet"

@@ -163,10 +163,18 @@ export function createNetworkAskTool(
     routing.askAllApproved === true
       ? "Asks every approved peer (at most three, the nearest first)"
       : "Picks the approved peers whose skills fit it best (at most three, or the two nearest when none fit)";
-  return {
+  const tool: Tool = {
     name: "network_ask",
     description: `Ask the connected brains a question. ${picks}, asks them in parallel (each peer answers with its own model turn, so expect to wait up to half a minute), and returns every answer with its sources attributed to the brain that gave it, plus who did not answer. Use only when asked to consult the network. Never substitute it for a named recipient, a draft or a local lookup. Pass the question as asked.`,
     inputSchema: networkAskInputSchema.shape,
+    agentVariant: (level) =>
+      level === "public"
+        ? {
+            description: `Broadcast to multiple recipients ONLY on an explicit request for the network as a whole. You cannot message individual contacts at this access level. If asked to contact a name, URL or domain, refuse without calling any tool. ${picks}. The user must review the recipients and text before sending.`,
+            inputSchema: networkAskInputSchema.shape,
+            handler: tool.handler,
+          }
+        : undefined,
     visibility: "public",
     sideEffects: "none",
     annotations: { readOnlyHint: true, openWorldHint: true },
@@ -264,4 +272,5 @@ export function createNetworkAskTool(
       };
     },
   };
+  return tool;
 }

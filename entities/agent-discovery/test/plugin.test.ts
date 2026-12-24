@@ -834,6 +834,9 @@ describe("AgentDiscoveryPlugin", () => {
     expect(tool?.sideEffects).toBe("external");
     expect(tool?.description).toContain("/.well-known/agent-card.json");
     expect(tool?.description).toContain(
+      "preserve the full URL including its path",
+    );
+    expect(tool?.description).toContain(
       "ask what to connect before calling any tool",
     );
     expect(tool?.description).toContain(
