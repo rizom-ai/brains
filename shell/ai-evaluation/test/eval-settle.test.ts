@@ -22,6 +22,30 @@ describe("hasPrebuiltEvalDatabase", () => {
 });
 
 describe("waitForJobsToDrain", () => {
+  it("fails with the last job counts instead of polling a stuck projection forever", async () => {
+    let polls = 0;
+    const jobQueue = {
+      getActiveJobs: async (): Promise<Array<{ type: string }>> => {
+        polls += 1;
+        return polls === 1 ? [{ type: "shell:projection-rule" }] : [];
+      },
+    };
+    await expect(
+      waitForJobsToDrain(jobQueue, { pollIntervalMs: 100, timeoutMs: 10 }),
+    ).rejects.toThrow(/timed out.*shell:projection-rule\(1\)/);
+    expect(polls).toBe(1);
+  });
+
+  it("also bounds a queue read that never returns", async () => {
+    const read = Promise.withResolvers<Array<{ type: string }>>();
+    await expect(
+      waitForJobsToDrain(
+        { getActiveJobs: () => read.promise },
+        { timeoutMs: 10 },
+      ),
+    ).rejects.toThrow(/timed out/);
+  });
+
   it("polls until the job queue reports no active jobs", async () => {
     let polls = 0;
     const jobQueue = {

@@ -648,6 +648,11 @@ function evaluateResponseEquals(
   ];
 }
 
+// Treat typographic apostrophes like straight ones in prose, never in responseEquals.
+function normalizePhrase(text: string): string {
+  return text.toLowerCase().replaceAll("’", "'");
+}
+
 function evaluateResponseContains(
   criteria: SuccessCriteria,
   responseText: string,
@@ -656,10 +661,9 @@ function evaluateResponseContains(
 
   if (!criteria.responseContains) return results;
 
+  const normalizedResponse = normalizePhrase(responseText);
   for (const expected of criteria.responseContains) {
-    const contains = responseText
-      .toLowerCase()
-      .includes(expected.toLowerCase());
+    const contains = normalizedResponse.includes(normalizePhrase(expected));
     if (!contains) {
       results.push({
         criterion: "responseContains",
@@ -682,10 +686,10 @@ function evaluateResponseContainsAny(
 
   if (!criteria.responseContainsAny) return results;
 
-  const normalizedResponse = responseText.toLowerCase();
+  const normalizedResponse = normalizePhrase(responseText);
   for (const alternatives of criteria.responseContainsAny) {
     const matched = alternatives.some((expected) =>
-      normalizedResponse.includes(expected.toLowerCase()),
+      normalizedResponse.includes(normalizePhrase(expected)),
     );
     if (matched) {
       results.push({
@@ -721,10 +725,9 @@ function evaluateResponseNotContains(
 
   if (!criteria.responseNotContains) return results;
 
+  const normalizedResponse = normalizePhrase(responseText);
   for (const notExpected of criteria.responseNotContains) {
-    const contains = responseText
-      .toLowerCase()
-      .includes(notExpected.toLowerCase());
+    const contains = normalizedResponse.includes(normalizePhrase(notExpected));
     if (contains) {
       results.push({
         criterion: "responseNotContains",

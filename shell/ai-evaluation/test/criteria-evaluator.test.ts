@@ -32,6 +32,27 @@ describe("evaluateCriteria", () => {
     ]);
   });
 
+  it("matches straight and curly apostrophes in required and forbidden phrases, not exact text", () => {
+    const results = evaluateCriteria(
+      {
+        responseContains: ["couldn't find"],
+        responseContainsAny: [["unknown", "doesn’t specify"]],
+        responseNotContains: ["can't access"],
+        responseEquals:
+          "I couldn't find it. It doesn't specify. I can't access it.",
+      },
+      { text: "I couldn’t find it. It doesn't specify. I can’t access it." },
+      [],
+    );
+
+    expect(
+      results
+        .filter((result) => !result.passed)
+        .map((result) => result.criterion)
+        .sort(),
+    ).toEqual(["responseEquals", "responseNotContains"]);
+  });
+
   it("passes responseContainsAny when any alternative is present", () => {
     const results = evaluateCriteria(
       {
