@@ -61,7 +61,7 @@ The phone header fits on one row. Tap the magnifying glass to search or **Ask** 
 
 ### Search
 
-On a phone, tap Search to open a full-screen list. Choose **Entries**, **Pages** or **Actions** to narrow it without retyping, or **All** to include Chat. **Entries** shows recent work before you type. Turn the phone sideways to see more matches above the keyboard. The search field and filters stay on the left while you scroll the results on the right. Clear the text to start again, or tap **Retry** after a failed lookup. Cancel or go Back to return to your work.
+On a phone, tap Search to open a full-screen list. Choose **Entries**, **Pages** or **Actions** to narrow it without retyping, or **All** to include Chat. **Entries** shows recent work before you type. Turn the phone sideways and the filters become one selector beside your query. Tap the current filter to change it. Results scroll below the search field, and turning your phone keeps your query, filter and selection. Clear the text to start again, or tap **Retry** after a failed lookup. Cancel or go Back to return to your work.
 
 Press ⌘K (Ctrl+K) to search. Type a page, collection or entry title and press Enter to open the highlighted match. Search **Settings** to browse the settings available to you, or try **Passkeys** for Account, **People** for Administration, **Budget** for Spending and **Automation** for Capabilities. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
 
