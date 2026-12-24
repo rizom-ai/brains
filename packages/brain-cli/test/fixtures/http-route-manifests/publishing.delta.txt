@@ -146,6 +146,7 @@
 + studio|handler|POST|/studio/api/record-sharing|exact|true
 + studio|handler|POST|/studio/api/refine|exact|true
 + studio|handler|POST|/studio/api/related-entries|exact|true
++ studio|handler|POST|/studio/api/room-activity|exact|true
 + studio|handler|POST|/studio/api/room-doors|exact|true
 + studio|handler|POST|/studio/api/room-files|exact|true
 + studio|handler|POST|/studio/api/room-invitation|exact|true

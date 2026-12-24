@@ -21,6 +21,8 @@ import {
   roomReadContract,
   projectNoticesContract,
   roomReadersContract,
+  roomActivityContract,
+  roomActivityInputSchema,
   roomSeenContract,
   roomSeenInputSchema,
   roomSendContract,
@@ -347,6 +349,25 @@ export function roomsRoutes({
         return parsed.success
           ? answer(
               await ask().request(roomDoorChangeContract, {
+                ...parsed.data,
+                userId,
+              }),
+            )
+          : invalid();
+      },
+    ),
+    api(
+      "POST",
+      "room-activity",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access) => {
+        const parsed = roomActivityInputSchema.safeParse(
+          await request.json().catch(() => null),
+        );
+        const { userId } = access.principal;
+        return parsed.success
+          ? answer(
+              await ask().request(roomActivityContract, {
                 ...parsed.data,
                 userId,
               }),

@@ -51,6 +51,7 @@ let sent: {
 let seen: string[];
 let missed: unknown[];
 let sentFiles: string[];
+let signals: unknown[];
 let changes: string[];
 
 const said = (id: string, from: string, text: string): RoomMessageView => ({
@@ -123,6 +124,12 @@ const api = new StudioApi({
         return refuse
           ? Response.json({ error: "no" }, { status: 503 })
           : Response.json({ unreached: [] });
+      }
+      if (url.pathname.endsWith("/room-activity")) {
+        signals.push(message);
+        return Response.json([
+          { id: "@bob:brain", status: "active", typing: true, read: "$1" },
+        ]);
       }
       if (url.pathname.endsWith("/room-seen")) {
         seen.push(message.messageId);
@@ -208,6 +215,7 @@ async function write(text: string): Promise<void> {
 }
 
 beforeEach(() => {
+  signals = [];
   windowInstance = new Window({ url: "http://brain.test/chat" });
   restoreGlobals = installDomGlobals(windowInstance, {
     Event: windowInstance.Event,
@@ -430,6 +438,56 @@ describe("a room in Studio", () => {
     await settle();
     expect(shown()).toContain("Newer");
     expect(shown()).not.toContain("Long ago");
+  });
+
+  it("observes without sharing, and only shares the chosen signals, never draft text", async () => {
+    await show();
+    expect(signals).toEqual([]);
+    await act(async () => button("Live activity").click());
+    await settle();
+    expect(signals).toEqual([
+      { roomId: ROOM.id, expectedPerson: "@ada:brain" },
+    ]);
+    expect(shown()).toContain("Bob is typing");
+    const toggle = async (label: string): Promise<void> => {
+      const input = document.querySelector<HTMLInputElement>(
+        `input[aria-label="${label}"]`,
+      );
+      expect(input?.checked).toBe(false);
+      await act(async () => input?.click());
+      await settle();
+    };
+    await toggle("Share presence");
+    expect(signals.at(-1)).toMatchObject({ update: { status: "active" } });
+    await toggle("Share read receipts");
+    expect(signals.at(-1)).toMatchObject({ update: { read: "$1" } });
+    await toggle("Share typing");
+    await type("sensitive draft");
+    await settle();
+    expect(signals.at(-1)).toMatchObject({ update: { typing: true } });
+    expect(JSON.stringify(signals)).not.toContain("sensitive draft");
+    await act(async () => button("Stop live activity").click());
+    await settle();
+    expect(signals.at(-1)).toEqual({
+      roomId: ROOM.id,
+      expectedPerson: "@ada:brain",
+      update: { tab: expect.any(String) },
+    });
+  });
+
+  it("completes @everyone without sending and leaves expansion to the room", async () => {
+    await show();
+    const field = await type("Hi @eve");
+    const pick = document.querySelector<HTMLButtonElement>('[role="option"]');
+    expect(pick?.textContent).toContain("@everyone");
+    await act(async () => pick?.click());
+    expect(field.value).toBe("Hi @everyone ");
+    expect(sent).toEqual([]);
+    await write("Hi @everyone!");
+    expect(sent).toMatchObject([
+      { text: "Hi @everyone!", audience: "everyone" },
+    ]);
+    expect(sent[0]?.mentions).toBeUndefined();
   });
 
   it("suggests names after an @, and tells who is meant", async () => {
