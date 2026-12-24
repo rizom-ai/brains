@@ -43,6 +43,7 @@ import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 import { usePublishPhoneBar } from "./phone-bar";
 import { useStudioApi } from "./studio-api-context";
+import { invalidateProjectPickup } from "./queries";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { useRoom, type RoomDraft } from "./use-room";
 
@@ -683,7 +684,7 @@ function PickupNotice({
       ? changed
       : receipt;
   useEffect(() => {
-    void cache.invalidateQueries({ queryKey: ["studio", "project-home"] });
+    void invalidateProjectPickup(cache);
   }, [cache, message.id, notice.actions.length]);
   return (
     <div>

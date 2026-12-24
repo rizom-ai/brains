@@ -174,14 +174,35 @@ export function workspaceQueryOptions(
   };
 }
 
+const boardId = "action-board:board";
+const agendaId = "opportunity-agenda:opportunities";
+
+/** A room receipt may change tasks or claims. Refresh the views, never replay the action. */
+export async function invalidateProjectPickup(
+  client: QueryClient,
+): Promise<void> {
+  await Promise.all([
+    invalidateAfterWorkspaceAction(client, boardId),
+    client.invalidateQueries({
+      queryKey: studioKeys.workspaceScope("conversation-memory:memory"),
+    }),
+    client.invalidateQueries({ queryKey: ["studio", "project-home"] }),
+  ]);
+}
+
 export async function invalidateAfterWorkspaceAction(
   queryClient: QueryClient,
   workspaceId: string,
 ): Promise<void> {
+  // The agenda also shows how many Board cards are still available to take.
+  const affected =
+    workspaceId === boardId ? [boardId, agendaId] : [workspaceId];
   await Promise.all([
-    queryClient.invalidateQueries({
-      queryKey: studioKeys.workspaceScope(workspaceId),
-    }),
+    ...affected.map((id) =>
+      queryClient.invalidateQueries({
+        queryKey: studioKeys.workspaceScope(id),
+      }),
+    ),
     // Rail badges ride the navigation payload, so any workspace action can
     // stale them.
     queryClient.invalidateQueries({ queryKey: studioKeys.navigation() }),
