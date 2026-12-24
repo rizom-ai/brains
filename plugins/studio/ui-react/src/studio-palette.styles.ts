@@ -15,12 +15,8 @@ export const paletteStyles: Record<
   | "touchTitle"
   | "touchSub"
   | "shortField"
-  | "contents"
-  | "split"
-  | "controls"
-  | "matches"
-  | "shortScopes"
-  | "redundantLabel"
+  | "scopePicker"
+  | "shortCancel"
   | "shortMessage"
   | "shortList"
   | "shortSection"
@@ -113,55 +109,59 @@ export const paletteStyles: Record<
     fontSize: 16,
   },
   touchInput: { minWidth: 0, flex: 1, height: 44 },
-  contents: { display: "contents" },
-  // In landscape even one toolbar can cost half the visible matches.
-  split: {
-    display: "grid",
-    gridTemplateColumns: "clamp(232px, 42%, 320px) minmax(0, 1fr)",
-    gridTemplateRows: "minmax(0, 1fr)",
-    flex: 1,
-    minHeight: 0,
-  },
-  controls: {
-    overflowY: "auto",
-    borderInlineEndStyle: "solid",
-    borderInlineEndWidth: 1,
-    borderInlineEndColor: "var(--console-rule)",
-  },
-  matches: { display: "flex", flexDirection: "column", minWidth: 0 },
   shortField: {
     paddingBlock: 0,
-    paddingInline: 8,
-    gap: 2,
+    paddingInlineStart: 12,
+    paddingInlineEnd: 8,
     borderBottomColor: {
       default: "var(--console-rule)",
       ":focus-within": "var(--console-accent)",
     },
   },
-  shortScopes: { paddingInline: 4 },
+  shortCancel: { paddingInline: 10 },
+  scopePicker: {
+    flexShrink: 0,
+    width: "auto",
+    minHeight: 44,
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    borderRadius: 0,
+    paddingInlineStart: 16,
+    fontWeight: 600,
+    boxShadow: "inset 1px 0 var(--console-rule)",
+    outlineStyle: { default: "none", ":focus-visible": "solid" },
+    outlineWidth: 2,
+    outlineColor: "var(--console-accent)",
+    outlineOffset: -2,
+  },
   // Only the list gives up space to the keyboard, never Retry or the
   // explanation of what a search from Chat found.
   shortMessage: {
-    paddingBlock: 2,
+    paddingBlock: 1,
     flexShrink: 0,
     maxHeight: "max(48px, 25dvh)",
   },
-  shortList: { paddingBlock: 0, flex: "1 1 0%", minHeight: 0 },
-  // Put the section name beside its first match instead of taking a row.
-  shortSection: {
-    display: "grid",
-    gridTemplateColumns: "auto minmax(0, 1fr)",
+  shortList: {
     paddingBlock: 0,
+    flex: "1 1 0%",
+    minHeight: { default: 44, ":empty": 0 },
+    containerType: "size",
   },
-  shortLabel: {
-    display: "flex",
-    alignItems: "center",
-    boxSizing: "border-box",
-    width: 68,
-    paddingInline: 8,
+  shortSection: { paddingBlock: 0 },
+  shortLabel: { display: "none" },
+  shortItem: {
+    // Line titles up with the query. Share spare space between the first
+    // two rows without ever sacrificing a complete 44px target.
+    paddingInlineStart: 38,
+    paddingInlineEnd: 18,
+    paddingBlock: 4,
+    lineHeight: 1.25,
+    minHeight: {
+      default: 44,
+      "@container (height < 88px)": "min(100cqh, 56px)",
+      "@container (88px <= height < 132px)": "min(50cqh, 56px)",
+    },
   },
-  redundantLabel: { display: "none" },
-  shortItem: { gridColumn: "2", paddingInline: 10, paddingBlock: 4 },
   list: {
     overscrollBehavior: "contain",
     overflowY: "auto",
