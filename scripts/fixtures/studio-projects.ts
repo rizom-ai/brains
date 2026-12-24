@@ -55,7 +55,13 @@ const cards = tasks.map((title, index) =>
 const harbor = [
   ...cards,
   row("opportunity", "offer", "Harbor town: from reports to insight", {}),
-  row("decision", "commit", "We go ahead with the tender.", {}),
+  row("decision", "commit", "We go ahead with the tender.", {
+    status: "active",
+  }),
+  row("decision", "wait", "Wait for the next round.", {
+    status: "superseded",
+    supersededBy: "commit",
+  }),
   row("insight", "learn", "They may want to run the brain in-house.", {}),
   row("note", "approach", "Pitch and approach, draft 2", {}),
 ];

@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
 import {
+  overturned,
   projectNextStep,
   projectProgress,
   readProjectMembers,
@@ -14,6 +15,15 @@ function row(
 ): EntitySummary {
   return { id, entityType, frontmatter, updated: "2026-11-01T00:00:00Z" };
 }
+
+it("marks superseded decisions and insights as overturned but not active ones", () => {
+  expect(overturned(row("d", "decision", { status: "superseded" }))).toBe(true);
+  expect(overturned(row("i", "insight", { status: "superseded" }))).toBe(true);
+  expect(overturned(row("new", "decision", { status: "active" }))).toBe(false);
+  expect(overturned(row("other", "note", { status: "superseded" }))).toBe(
+    false,
+  );
+});
 
 it("takes the next step from the nearest in-play opportunity, not a watched, submitted or unrelated record", () => {
   const brief = row("p", "project", { nextStep: "Review the brief" });

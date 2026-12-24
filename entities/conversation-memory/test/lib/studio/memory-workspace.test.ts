@@ -177,6 +177,77 @@ describe("the Memory page", () => {
     registration = await registeredMemory(harness);
   });
 
+  it("filters exact project memberships and names them on an opened memory without exposing hidden projects", async () => {
+    const group = {
+      key: "initiatives",
+      field: "initiatives",
+      types: ["decision", "insight"],
+      label: "Projects",
+      multiple: true,
+    };
+    const service = harness.getEntityService();
+    spyOn(service, "queryGroupingCatalog").mockImplementation(
+      async (request) => {
+        expect(request.visibilityScope).toBe("shared");
+        expect(request.grouping).toBe("initiatives");
+        return {
+          values: [
+            { value: "H", count: 1 },
+            { value: "H + 2", count: 1 },
+          ],
+          total: 2,
+        };
+      },
+    );
+    spyOn(service, "queryGroupingMembers").mockImplementation(
+      async (request) => {
+        expect(request.visibilityScope).toBe("shared");
+        const entities = (
+          await Promise.all(
+            request.entityTypes.map((entityType) =>
+              service.listEntities({
+                entityType,
+                options: {
+                  filter: { visibilityScope: request.visibilityScope },
+                },
+              }),
+            ),
+          )
+        )
+          .flat()
+          .filter((entry) => entry.content.includes(`["${request.value}"]`));
+        return { entities, total: entities.length };
+      },
+    );
+    registration = await registeredMemory(harness, { projectKey: group.key });
+    for (const [id, value] of [
+      ["first", "H + 2"],
+      ["second", "H"],
+      ["secret", "Hidden"],
+    ] as const) {
+      await harness.getEntityService().createEntity({
+        entity: {
+          id,
+          entityType: id === "second" ? "insight" : "decision",
+          visibility: id === "secret" ? "restricted" : "shared",
+          metadata: { status: "active" },
+          content: `---\ninitiatives: ["${value}"]\n---\n\n# Harbor\n\nTerms`,
+        },
+      });
+    }
+    const shown = await page({ project: "H + 2", selected: "first" });
+    expect(shown.items.map((item) => item.id)).toEqual(["first"]);
+    expect(
+      shown.filters
+        .find((control) => control.key === "project")
+        ?.options.map((item) => item.value)
+        .sort(),
+    ).toEqual(["H", "H + 2"]);
+    expect(JSON.stringify(shown.open)).toContain("H + 2");
+    expect(await ids({ project: "Hidden" })).toEqual([]);
+    expect(await ids({ project: "H", kind: "decision" })).toEqual([]);
+  });
+
   describe("with what a team decided and found", () => {
     beforeEach(async () => {
       await stored({

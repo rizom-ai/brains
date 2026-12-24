@@ -1,3 +1,7 @@
+import {
+  spaceNoticeContentSchema,
+  type SpaceNoticeContent,
+} from "./space-notice";
 import { z } from "@brains/utils/zod";
 import { defineBusContract, type BusContract } from "./bus-contract";
 import { studioEntryContextRequestSchema } from "./studio-entry-context";
@@ -41,10 +45,13 @@ export type RoomKind = "team" | "group" | "room" | "person" | "brain";
 
 /** The entry a room is about. */
 export interface RoomEntry {
+  /** Explicitly chosen when opening a project room, never inferred from an entry. */
+  projectPickup?: true | undefined;
   entityType: string;
   entityId: string;
 }
 export const roomEntrySchema: z.ZodType<RoomEntry, RoomEntry> = z.object({
+  projectPickup: z.literal(true).optional(),
   entityType: studioEntryContextRequestSchema.shape.entityType,
   entityId: studioEntryContextRequestSchema.shape.entityId,
 });
@@ -82,6 +89,8 @@ export interface Room {
   firstNew?: string | undefined;
 }
 export interface RoomMessageView {
+  pickup?: SpaceNoticeContent | undefined;
+  pickupBefore?: string | undefined;
   id: string;
   /** A person's id; someone not among the room's people has left it. */
   from: string;
@@ -111,6 +120,8 @@ const roomMessageSchema: z.ZodType<RoomMessageView, RoomMessageView> = z.object(
   {
     id: z.string().min(1),
     from: z.string().min(1),
+    pickup: spaceNoticeContentSchema.optional(),
+    pickupBefore: z.string().optional(),
     name: z.string().optional(),
     via: z.string().optional(),
     sentAt: z.number(),
@@ -146,6 +157,33 @@ export const roomSchema: z.ZodType<Room, Room> = z.object({
   unread: z.number().int().min(0).optional(),
   readTo: z.string().optional(),
   firstNew: z.string().optional(),
+});
+
+export interface ProjectNoticeRequest {
+  roomId: string;
+  messageIds: string[];
+  undo?: { by: string; value: string } | undefined;
+}
+export const projectNoticesContract: BusContract<
+  z.ZodType<ProjectNoticeRequest, ProjectNoticeRequest>,
+  z.ZodType<
+    { id: string; notice: SpaceNoticeContent }[],
+    { id: string; notice: SpaceNoticeContent }[]
+  >,
+  "request"
+> = defineBusContract({
+  channel: "conversation-memory:project-notices",
+  delivery: "request",
+  request: z.object({
+    roomId: z.string().min(1),
+    messageIds: z.array(z.string().min(1)).min(1).max(500),
+    undo: z
+      .object({ value: z.string().min(1), by: z.string().min(1) })
+      .optional(),
+  }),
+  response: z.array(
+    z.object({ id: z.string().min(1), notice: spaceNoticeContentSchema }),
+  ),
 });
 
 export interface RoomPageView {
@@ -215,6 +253,7 @@ export interface RoomGroupRequest {
 type RoomGroupAnswer = z.ZodObject<
   {
     groupId: z.ZodOptional<z.ZodString>;
+    projectPickupId: z.ZodOptional<z.ZodString>;
     kept: z.ZodBoolean;
     doorAccounts: z.ZodArray<z.ZodString>;
   },
@@ -222,7 +261,7 @@ type RoomGroupAnswer = z.ZodObject<
 >;
 /**
  * The people group a room belongs to, only while everyone in it is in it; and
- * whether it is a room the brain keeps, the team's or such a group's. Only
+ * whether the team, a group or a confirmed project keeps the room. Only
  * what is said in those becomes memory. `doorAccounts` are those of the
  * present that stand for a connected channel, which only the team reads, and
  * for people who write from it.
@@ -239,6 +278,7 @@ export const roomGroupContract: BusContract<
   }),
   response: z.strictObject({
     groupId: z.string().min(1).optional(),
+    projectPickupId: z.string().min(1).max(512).optional(),
     kept: z.boolean(),
     doorAccounts: z.array(z.string()),
   }),

@@ -30,7 +30,9 @@ import {
   type InsightEntity,
 } from "../../schemas/conversation-memory";
 import { DECISION_ENTITY_TYPE, INSIGHT_ENTITY_TYPE } from "../constants";
-import type { MemoryEntityService } from "../memory-context";
+import type { MemoryEntityService, MemoryContext } from "../memory-context";
+import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
+import { projectsOf, projectMemory } from "../memory-projects";
 import { sourcePositionOf } from "../channel-pickup/messages";
 import { headingAndText } from "../channel-pickup/own-claims";
 
@@ -52,12 +54,14 @@ const memoryQuerySchema: z.ZodObject<{
   q: z.ZodOptional<z.ZodString>;
   kind: z.ZodOptional<z.ZodString>;
   channel: z.ZodOptional<z.ZodString>;
+  project: z.ZodOptional<z.ZodString>;
   standing: z.ZodOptional<z.ZodString>;
   selected: z.ZodOptional<z.ZodString>;
 }> = z.object({
   q: z.string().optional(),
   kind: z.string().optional(),
   channel: z.string().optional(),
+  project: z.string().optional(),
   standing: z.string().optional(),
   selected: z.string().optional(),
 });
@@ -99,6 +103,9 @@ const dataSchema = z.object({
   /** How many of each kind hold, whatever kind is asked for. */
   kinds: z.object({ decision: z.number(), insight: z.number() }),
   /** The channels what holds came from, by name. */
+  projects: z
+    .array(z.object({ value: z.string(), label: z.string() }))
+    .optional(),
   channels: z.array(
     z.object({ value: z.string(), label: z.string(), count: z.number() }),
   ),
@@ -106,6 +113,7 @@ const dataSchema = z.object({
   selected: z
     .object({
       ...entryShape,
+      projects: z.array(z.string()).optional(),
       /** What this entry overturned. */
       replaces: z.array(relatedSchema),
       /**
@@ -279,28 +287,47 @@ async function pickedUpAlongside(
  */
 async function loadMemory(
   deps: {
+    projects?: MemoryContext["projects"];
     entityService: Pick<MemoryEntityService, "listEntities" | "search">;
   },
   visibilityScope: ContentVisibility,
   query: MemoryQuery,
   since: string | undefined,
 ): Promise<MemoryData> {
+  const grouping = await deps.projects?.();
+  const projects = await projectMemory(
+    grouping,
+    visibilityScope,
+    query.project,
+  );
   const options = {
+    ...(grouping && { source: true }),
     filter: { visibilityScope },
     sortFields: [{ field: "created" as const, direction: "desc" as const }],
     limit: KIND_LIMIT,
   };
-  const [decisions, insights] = await Promise.all([
-    deps.entityService.listEntities(
-      { entityType: DECISION_ENTITY_TYPE, options },
-      decisionSchema,
-    ),
-    deps.entityService.listEntities(
-      { entityType: INSIGHT_ENTITY_TYPE, options },
-      insightSchema,
-    ),
-  ]);
-  const claims: Claim[] = [...decisions, ...insights];
+  const originals: Claim[] =
+    projects.members ??
+    (
+      await Promise.all([
+        deps.entityService.listEntities(
+          { entityType: DECISION_ENTITY_TYPE, options },
+          decisionSchema,
+        ),
+        deps.entityService.listEntities(
+          { entityType: INSIGHT_ENTITY_TYPE, options },
+          insightSchema,
+        ),
+      ])
+    ).flat();
+  // Only the membership lookup needs frontmatter. Never render it as an excerpt.
+  const original = originals.find((claim) => claim.id === query.selected);
+  const claims = grouping
+    ? originals.map((claim) => ({
+        ...claim,
+        content: parseMarkdown(claim.content).content,
+      }))
+    : originals;
   const holding = claims.filter((claim) => claim.metadata.status === "active");
 
   // What each entry overturned, by the title of what it overturned.
@@ -319,8 +346,15 @@ async function loadMemory(
 
   const kind = kindSchema.safeParse(query.kind).data;
   const everything = standingSchema.safeParse(query.standing).data === "all";
+  const memberIds =
+    projects.members &&
+    new Set(projects.members.map((item) => `${item.entityType}:${item.id}`));
   const narrowed = (candidates: readonly Claim[]): Claim[] =>
     candidates
+      .filter(
+        (claim) =>
+          !memberIds || memberIds.has(`${claim.entityType}:${claim.id}`),
+      )
       .filter((claim) => !kind || claim.entityType === kind)
       .filter(
         (claim) => !query.channel || claim.metadata.channelId === query.channel,
@@ -392,11 +426,14 @@ async function loadMemory(
       ).length,
     },
     channels,
+    ...(projects.options.length && { projects: projects.options }),
     entries: shown,
     ...(opened
       ? {
           selected: {
             ...entryOf(opened, since, replaced),
+            ...(grouping &&
+              original && { projects: projectsOf(grouping, original) }),
             replaces: claims
               .filter((claim) => claim.metadata.supersededBy === opened.id)
               .map(related),
@@ -542,6 +579,20 @@ const memoryWorkspace = defineStudioWorkspace({
               allLabel: "All channels",
               options: data.channels,
             },
+            ...(data.projects
+              ? [
+                  {
+                    key: "project",
+                    label: "Project",
+                    allLabel: "All projects",
+                    value:
+                      data.query.project === ""
+                        ? undefined
+                        : data.query.project,
+                    options: data.projects,
+                  },
+                ]
+              : []),
             // A search answers with what holds and what no longer does, so it
             // offers no choice between them.
             ...(data.query.q?.trim()
@@ -644,6 +695,10 @@ const memoryWorkspace = defineStudioWorkspace({
                             ]
                           : []),
                         { label: "Came from", value: selected.origin },
+                        ...(selected.projects ?? []).map((value) => ({
+                          label: "Project",
+                          value,
+                        })),
                         {
                           label: "When",
                           value: day.format(new Date(selected.at)),
@@ -771,6 +826,7 @@ type MemoryListInput = z.ZodObject<{
   q: z.ZodOptional<z.ZodString>;
   kind: z.ZodOptional<z.ZodEnum<{ decision: "decision"; insight: "insight" }>>;
   channel: z.ZodOptional<z.ZodString>;
+  project: z.ZodOptional<z.ZodString>;
   standing: z.ZodOptional<z.ZodEnum<{ holds: "holds"; all: "all" }>>;
   selected: z.ZodOptional<z.ZodString>;
 }>;
@@ -784,12 +840,17 @@ export const memoryList: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "Read the decisions and insights the brain picked up from its channels, as Studio's Memory page shows them: what still holds, newest first, or what a search finds (what holds first, then what no longer does). Narrow by kind or channel id; standing \"all\" includes what was overturned. Name an entry's id in selected for what it overturned and what was picked up alongside it.",
+    "Read the decisions and insights the brain picked up from its channels, as Studio's Memory page shows them: what still holds, newest first, or what a search finds (what holds first, then what no longer does). Narrow by kind, channel id or exact project value; standing \"all\" includes what was overturned. Name an entry's id in selected for what it overturned and what was picked up alongside it.",
   permission: "trusted",
   input: z.object({
     q: z.string().optional().describe("Words to search for"),
     kind: kindSchema.optional(),
     channel: z.string().optional().describe("A channel id, from channels"),
+    project: z
+      .string()
+      .max(160)
+      .optional()
+      .describe("Exact project value from projects"),
     standing: standingSchema.optional(),
     selected: z.string().optional().describe("An entry's id, to read in full"),
   }),
@@ -830,6 +891,7 @@ export const MEMORY_WORKSPACE_ID = "conversation-memory:memory";
 export async function registerMemoryWorkspace(
   runtime: Pick<ServiceRuntime, "studio" | "classRuntimeState">,
   context: {
+    projects?: MemoryContext["projects"];
     readonly entityService: Pick<
       MemoryEntityService,
       "listEntities" | "search"

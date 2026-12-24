@@ -2,6 +2,13 @@ import type { EntitySummary, StudioApi } from "./api";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
 import { studioGroupingQuerySchema } from "../../src/grouping-query";
 
+export function overturned(row: EntitySummary): boolean {
+  return (
+    (row.entityType === "decision" || row.entityType === "insight") &&
+    row.frontmatter["status"] === "superseded"
+  );
+}
+
 /** Match the agenda's In and Drafting lanes. Dated opportunities come first. */
 export function projectNextStep(
   brief: EntitySummary,

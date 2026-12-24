@@ -86,6 +86,7 @@ export interface TeamRoomsDeps {
   accountRooms(userId: string): Promise<AccountRoom[]>;
   /** Whether an entry is there to read for people of a level. */
   isReadable(about: RoomEntry, level: TeamPerson["level"]): Promise<boolean>;
+  keepProject?(roomId: string, projectId: string): Promise<void>;
   /** Told of what did not work out and is tried again later. */
   failed(error: unknown): void;
   devices: Pick<DeviceProcess, "send" | "read" | "find" | "watch">;
@@ -195,7 +196,17 @@ export class TeamRooms {
     if (open.kind === "room") {
       const { about } = open;
       if (about) await this.requireReaders(about, userId, open.people);
-      return makeNamedRoom({
+      if (
+        about?.projectPickup &&
+        (!this.deps.keepProject ||
+          !open.brain ||
+          about.entityType !== "project" ||
+          !(await this.deps.isReadable(about, "trusted")))
+      )
+        throw new Error(
+          "Only a team-readable project with the brain can collect work from a room.",
+        );
+      const roomId = await makeNamedRoom({
         by,
         name: open.name,
         ...(about && { about }),
@@ -203,6 +214,9 @@ export class TeamRooms {
         ...(open.brain && { brain: this.deps.brain().id }),
         failed,
       });
+      if (about?.projectPickup)
+        await this.deps.keepProject?.(roomId, about.entityId);
+      return roomId;
     }
     const [person] = await this.newcomers(userId, [open.person]);
     if (!person) throw new Error("A chat with someone needs someone else");

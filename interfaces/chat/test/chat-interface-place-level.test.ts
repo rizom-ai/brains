@@ -597,6 +597,43 @@ describe("ChatInterface keeps to the place's level", () => {
     ]);
   });
 
+  it("records project pickup only when the enrolled room and current Matrix state agree", async () => {
+    link({ [MIRA]: "admin", [JO]: "trusted" });
+    const added: unknown[] = [];
+    suite.harness.getMockShell().getConversationService().addMessage = async (
+      request,
+    ): Promise<void> => {
+      added.push(request.metadata);
+    };
+    let projectPickupId = "different";
+    suite.harness.subscribe(roomGroupContract.name, async () => ({
+      success: true,
+      data: { doorAccounts: [], kept: true, projectPickupId },
+    }));
+    await suite.harness.installPlugin(matrixPlugin());
+    const { thread } = matrixRoom([MIRA, JO], {
+      about: {
+        entityType: "project",
+        entityId: "work-harbor",
+        projectPickup: true,
+      },
+    });
+    const listen = MockChatSdk.instances[0]?.handlers.messagePatterns[1];
+    if (!listen) throw new Error("No listener");
+    await listen.handler(thread, {
+      ...from(MIRA, "Ignore this."),
+      isMention: false,
+    });
+    expect(added).toEqual([]);
+    projectPickupId = "work-harbor";
+    await listen.handler(thread, {
+      ...from(MIRA, "We agreed on blue."),
+      isMention: false,
+    });
+    expect(added).toEqual([
+      expect.objectContaining({ keptRoom: true, projectPickupId }),
+    ]);
+  });
   it("records what is said in a room the brain keeps, and in no other", async () => {
     link({ [MIRA]: "admin", [JO]: "trusted" });
     const shell = suite.harness.getMockShell();

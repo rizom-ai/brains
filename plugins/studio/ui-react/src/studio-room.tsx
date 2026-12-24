@@ -8,7 +8,7 @@ import {
   type RoomPerson,
 } from "@brains/contracts";
 import { Button, useFollowTail } from "@brains/app-ui-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
   useRef,
@@ -190,7 +190,14 @@ export function StudioRoom(props: {
 }
 
 /** What someone writing here should know of the brain. */
-function brainNotice({ kind, people }: Room): ReactElement | null {
+function brainNotice({ kind, people, about }: Room): ReactElement | null {
+  if (about?.entityType === "project" && about.projectPickup)
+    return (
+      <p className={chatClass("", roomStyles.notice)}>
+        The brain remembers this room. Decisions, insights and tasks it picks up
+        may be visible to the team outside this room.
+      </p>
+    );
   if (kind === "brain") {
     return (
       <p className={chatClass("", roomStyles.notice)}>
@@ -346,6 +353,7 @@ export function RoomTalk({
               key={message.id}
               message={message}
               from={senderOf(message)}
+              roomId={room.id}
               fileUrl={api.roomFileUrl(room.id, message.id)}
               answers={message.replyTo && quoteOf(message.replyTo)}
               isFirstNew={message.id === news?.first}
@@ -487,6 +495,7 @@ function RoomMessage(props: {
   message: RoomMessageView;
   from: RoomPerson;
   /** Where its file is, if it has one. */
+  roomId: string;
   fileUrl: string;
   /** What it answers, in short. */
   answers: string | undefined;
@@ -570,7 +579,13 @@ function RoomMessage(props: {
               )}
             </header>
             {props.answers && <Quote text={props.answers} />}
-            {body.kind === "file" ? (
+            {props.message.pickup && body.kind === "text" ? (
+              <PickupNotice
+                roomId={props.roomId}
+                message={props.message}
+                receipt={props.message.pickup}
+              />
+            ) : body.kind === "file" ? (
               <RoomFileView file={body} url={props.fileUrl} />
             ) : body.kind === "text" ? (
               <Words
@@ -593,6 +608,73 @@ function RoomMessage(props: {
         </article>
       )}
     </>
+  );
+}
+
+function PickupNotice({
+  roomId,
+  message,
+  receipt,
+}: {
+  roomId: string;
+  message: RoomMessageView;
+  receipt: NonNullable<RoomMessageView["pickup"]>;
+}): ReactElement {
+  const api = useStudioApi();
+  const cache = useQueryClient();
+  const [changed, setChanged] = useState<typeof receipt>();
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const notice =
+    changed && changed.actions.length < receipt.actions.length
+      ? changed
+      : receipt;
+  useEffect(() => {
+    void cache.invalidateQueries({ queryKey: ["studio", "project-home"] });
+  }, [cache, message.id, notice.actions.length]);
+  return (
+    <div>
+      <strong>{notice.title}</strong>
+      <div role="status">
+        {notice.lines.map((line, i) => (
+          <Words key={i} text={line} />
+        ))}
+      </div>
+      {notice.actions.map((action) => (
+        <Button
+          key={action.value}
+          disabled={pending || failed}
+          size="sm"
+          variant="outline"
+          onClick={async () => {
+            if (pending || failed) return;
+            setPending(true);
+            try {
+              setChanged(
+                await api.undoRoomPickup(
+                  roomId,
+                  message.id,
+                  action.value,
+                  message.pickupBefore,
+                ),
+              );
+            } catch {
+              // A lost response can mean Undo already ran. Require a fresh read rather than replaying it.
+              setFailed(true);
+            } finally {
+              setPending(false);
+            }
+          }}
+        >
+          {action.label}
+        </Button>
+      ))}
+      {failed && (
+        <p role="alert">
+          Couldn’t confirm Undo. Reopen the room to check the notice.
+        </p>
+      )}
+    </div>
   );
 }
 

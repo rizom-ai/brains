@@ -1,3 +1,4 @@
+import { z } from "@brains/utils/zod";
 import { formatContentDispositionHeader } from "@brains/sdk/internal/interface-runtime";
 import {
   roomAddContract,
@@ -16,6 +17,7 @@ import {
   roomMissedContract,
   roomMissedInputSchema,
   roomReadContract,
+  projectNoticesContract,
   roomReadersContract,
   roomSeenContract,
   roomSeenInputSchema,
@@ -67,9 +69,78 @@ export function roomsRoutes({
           roomId: query.get("room"),
           before: query.get("before") ?? undefined,
         });
-        return parsed.success
-          ? answer(await ask().request(roomReadContract, parsed.data))
-          : invalid();
+        if (!parsed.success) return invalid();
+        const page = await ask().request(roomReadContract, parsed.data);
+        if (page.status !== "answered") return answer(page);
+        const messageIds = page.data.messages
+          .filter((m) => m.body.kind === "text")
+          .map((m) => m.id);
+        if (!messageIds.length) return answer(page);
+        const response = await ask().request(projectNoticesContract, {
+          roomId: parsed.data.roomId,
+          messageIds,
+        });
+        if (response.status !== "answered" || !response.data.length)
+          return answer(page);
+        const notices = new Map(
+          response.data.map((item) => [item.id, item.notice]),
+        );
+        return jsonResponse({
+          ...page.data,
+          messages: page.data.messages.map((message) =>
+            notices.has(message.id)
+              ? {
+                  ...message,
+                  pickup: notices.get(message.id),
+                  pickupBefore: parsed.data.before,
+                }
+              : message,
+          ),
+        });
+      },
+    ),
+    api(
+      "POST",
+      "room-pickup",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access) => {
+        const parsed = z
+          .object({
+            roomId: z.string().min(1),
+            messageId: z.string().min(1),
+            before: z.string().optional(),
+            value: z.string().min(1).max(512),
+          })
+          .safeParse(await request.json().catch(() => null));
+        if (!parsed.success) return invalid();
+        const { roomId, messageId, before, value } = parsed.data;
+        const { userId, displayName } = access.principal;
+        const page = await ask().request(roomReadContract, {
+          roomId,
+          userId,
+          ...(before && { before }),
+        });
+        if (
+          page.status !== "answered" ||
+          !page.data.messages.some(
+            (m) => m.id === messageId && m.body.kind === "text",
+          )
+        )
+          return jsonResponse({ error: "Notice not available" }, 404);
+        const result = await ask().request(projectNoticesContract, {
+          roomId,
+          messageIds: [messageId],
+          undo: { by: displayName || "a member", value },
+        });
+        const found =
+          result.status === "answered" &&
+          result.data.find((item) => item.id === messageId);
+        return found
+          ? jsonResponse(found.notice)
+          : jsonResponse(
+              { error: "Refresh the room to check this notice." },
+              409,
+            );
       },
     ),
     api(

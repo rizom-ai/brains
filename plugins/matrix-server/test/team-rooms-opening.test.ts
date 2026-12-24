@@ -141,7 +141,11 @@ beforeEach(() => {
   const unused = async (): Promise<never> => {
     throw new Error("Not used here");
   };
+  keptProjects.clear();
   rooms = new TeamRooms({
+    keepProject: async (roomId, id): Promise<void> => {
+      keptProjects.set(roomId, id);
+    },
     isDoor: (): boolean => false,
     doors: async (): Promise<Map<string, never>> => new Map<string, never>(),
     brain: (): RoomPerson => ({ id: BOT, name: "Rover" }),
@@ -348,7 +352,27 @@ describe("the list", () => {
   });
 });
 
+const keptProjects = new Map<string, string>();
 describe("a room about an entry", () => {
+  it("only keeps an explicitly opted-in team-readable project room with the brain", async () => {
+    const about = { entityType: "project", entityId: "work-harbor" };
+    await openRoom({ about });
+    expect(keptProjects.size).toBe(0);
+    const confirmed = { ...about, projectPickup: true as const };
+    const id = await openRoom({ about: confirmed });
+    expect(keptProjects.get(id)).toBe(about.entityId);
+    await expect(
+      openRoom({ about: confirmed, brain: false }),
+    ).rejects.toThrow();
+    await expect(
+      openRoom({ about: { ...confirmed, entityType: "note" } }),
+    ).rejects.toThrow();
+    readers = ["admin"];
+    await expect(
+      openRoom({ about: confirmed, people: [CY] }),
+    ).rejects.toThrow();
+    expect(keptProjects.size).toBe(1);
+  });
   const refusal = "Not everyone reads this entry";
 
   it("says which, to everyone in it", async () => {

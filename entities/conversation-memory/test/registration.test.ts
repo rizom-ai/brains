@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   agentContextContract,
   spaceNoticeActionContract,
+  projectNoticesContract,
 } from "@brains/contracts";
 import {
   SYSTEM_CHANNELS,
@@ -67,6 +68,7 @@ function heard(shell: MockShell): Record<string, number> {
       jobProgressChannel.name,
       agentContextContract.name,
       spaceNoticeActionContract.name,
+      projectNoticesContract.name,
     ].map((channel) => [channel, bus.getHandlerCount(channel)]),
   );
 }
@@ -231,6 +233,7 @@ describe("the conversation-memory package's registered surface", () => {
       [jobProgressChannel.name]: 1,
       [agentContextContract.name]: 1,
       [spaceNoticeActionContract.name]: 1,
+      [projectNoticesContract.name]: 1,
     });
     expect(heard((await installed({ executionOnly: true })).shell)).toEqual({
       [SYSTEM_CHANNELS.startupContentSettled]: 0,
@@ -238,6 +241,7 @@ describe("the conversation-memory package's registered surface", () => {
       [jobProgressChannel.name]: 0,
       [agentContextContract.name]: 0,
       [spaceNoticeActionContract.name]: 0,
+      [projectNoticesContract.name]: 0,
     });
   });
 });

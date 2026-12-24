@@ -14,7 +14,7 @@ import { registerMemoryWorkspace } from "../../../src/lib/studio/memory-workspac
  */
 export async function registeredMemory(
   harness: ReturnType<typeof createPluginHarness>,
-  options: { now?: () => Date } = {},
+  options: { now?: () => Date; projectKey?: string } = {},
 ): Promise<StudioWorkspaceRegistration> {
   const shell = harness.getMockShell();
   const context = createServicePluginContext(shell, "conversation-memory");
@@ -33,7 +33,18 @@ export async function registeredMemory(
       },
       classRuntimeState: shell.getRuntimeState(),
     },
-    { entityService: harness.getEntityService() },
+    {
+      entityService: harness.getEntityService(),
+      projects: async () =>
+        options.projectKey
+          ? {
+              key: options.projectKey,
+              field: options.projectKey,
+              types: ["decision", "insight"],
+              reads: harness.getEntityService(),
+            }
+          : undefined,
+    },
     options,
   );
   if (!registration) throw new Error("Memory was not registered");

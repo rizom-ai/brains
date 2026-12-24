@@ -41,11 +41,13 @@ export type Place = {
       audience: ChatAudience;
       /** A room the brain keeps: what is said there becomes memory. */
       kept?: true;
+      projectPickupId?: string;
     }
 );
 
 /** Whose room this is, as the homeserver's plugin says. */
 export interface KeptRoom {
+  projectPickupId?: string | undefined;
   groupId?: string | undefined;
   kept: boolean;
   /**
@@ -175,7 +177,17 @@ export class PlaceLevels {
         mayBeTeam &&
         strangers.every((userId) => kept?.doorAccounts.includes(userId));
       return {
-        ...shared(policy, isTeam, isTeam ? kept : undefined),
+        ...shared(
+          policy,
+          isTeam,
+          isTeam &&
+            (!kept?.projectPickupId ||
+              (room.about?.projectPickup &&
+                room.about.entityType === "project" &&
+                room.about.entityId === kept.projectPickupId))
+            ? kept
+            : undefined,
+        ),
         ...about,
       };
     } catch (error) {
@@ -238,6 +250,8 @@ function shared(
       ...(groupId && { groupId }),
     },
     ...(room?.kept && { kept: true }),
+    ...(room?.kept &&
+      room.projectPickupId && { projectPickupId: room.projectPickupId }),
   };
 }
 

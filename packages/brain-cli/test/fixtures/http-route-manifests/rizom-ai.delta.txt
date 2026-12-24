@@ -142,6 +142,7 @@
 + studio|handler|POST|/studio/api/room-messages|exact|true
 + studio|handler|POST|/studio/api/room-missed|exact|true
 + studio|handler|POST|/studio/api/room-people|exact|true
++ studio|handler|POST|/studio/api/room-pickup|exact|true
 + studio|handler|POST|/studio/api/room-seen|exact|true
 + studio|handler|POST|/studio/api/rooms|exact|true
 + studio|handler|POST|/studio/api/shared-chat|exact|true

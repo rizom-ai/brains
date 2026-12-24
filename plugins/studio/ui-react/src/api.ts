@@ -30,6 +30,8 @@ import {
   type RoomDoorsView,
   roomFileSendContract,
   roomPageSchema,
+  spaceNoticeContentSchema,
+  type SpaceNoticeContent,
   roomSendContract,
   roomReadersContract,
   roomsListContract,
@@ -800,6 +802,22 @@ export class StudioApi {
     return roomNoteLinksSchema.parse(
       await this.requestJson<unknown>(this.path(`room-notes?${query}`)),
     ).notes;
+  }
+
+  async undoRoomPickup(
+    roomId: string,
+    messageId: string,
+    value: string,
+    before?: string,
+  ): Promise<SpaceNoticeContent> {
+    return spaceNoticeContentSchema.parse(
+      await this.sendJson<unknown>(this.path("room-pickup"), {
+        roomId,
+        messageId,
+        value,
+        before,
+      }),
+    );
   }
 
   async readRoom(

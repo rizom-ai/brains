@@ -105,7 +105,11 @@ export function buildChatSpaceMessageMetadata(
   message: ChatMetadataMessage,
   principal: AuthPrincipal | undefined,
   placeLevel: UserPermissionLevel,
-  room: { groupId?: string | undefined; kept: boolean },
+  room: {
+    groupId?: string | undefined;
+    kept: boolean;
+    projectPickupId?: string | undefined;
+  },
 ): Record<string, unknown> {
   const ids = getThreadIdParts(thread.id);
   return {
@@ -115,6 +119,9 @@ export function buildChatSpaceMessageMetadata(
     spaceId: getSpaceId(platform, thread),
     ...(room.groupId && { groupId: room.groupId }),
     ...(room.kept && { keptRoom: true }),
+    ...(room.kept &&
+      platform === "matrix" &&
+      room.projectPickupId && { projectPickupId: room.projectPickupId }),
     actor: buildChatActorMetadata(
       platform,
       {

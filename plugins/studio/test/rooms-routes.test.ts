@@ -9,6 +9,7 @@ import {
   roomLeaveContract,
   roomOpenContract,
   roomReadContract,
+  projectNoticesContract,
   roomSeenContract,
   roomSendContract,
   roomsListContract,
@@ -104,6 +105,36 @@ async function respond(
 const query = `room=${encodeURIComponent(ROOM)}`;
 
 describe("rooms in Studio", () => {
+  test("only forwards Undo for a visible room message and uses the authenticated name", async () => {
+    const message = {
+      id: "$1",
+      sentAt: 1,
+      from: "bot",
+      body: { kind: "text", text: "Decision" },
+    };
+    const notice = { title: "Picked up", lines: ["Decision"], actions: [] };
+    carries(roomReadContract.name, { messages: [message] });
+    carries(projectNoticesContract.name, [{ id: "$1", notice }]);
+    const body = { roomId: ROOM, messageId: "$1", value: "d" };
+    expect(
+      (await call("room-pickup", { body, origin: "https://evil.test" })).status,
+    ).toBe(403);
+    expect(
+      (await call("room-pickup", { body: { ...body, messageId: "$2" } }))
+        .status,
+    ).toBe(404);
+    expect(await call("room-pickup", { body: { ...body, by: "Bob" } })).toEqual(
+      { status: 200, body: notice },
+    );
+    expect(asked.at(-1)).toEqual({
+      roomId: ROOM,
+      messageIds: ["$1"],
+      undo: { value: "d", by: "Ada" },
+    });
+    expect((await call(`room-messages?${query}`)).body).toEqual({
+      messages: [{ ...message, pickup: notice }],
+    });
+  });
   test("are none in a brain that carries none", async () => {
     expect(await call("rooms")).toEqual({
       status: 200,

@@ -5,6 +5,7 @@ import {
   type ServiceConversations,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
+import { projectDefinition, type MemoryProjects } from "./memory-projects";
 import type { Logger } from "@brains/utils/logger";
 
 /**
@@ -27,6 +28,7 @@ export type MemoryEntityService = Pick<
  * entity service, the brain's conversations and template generation.
  */
 export interface MemoryContext {
+  readonly projects?: () => Promise<MemoryProjects | undefined>;
   readonly logger: Logger;
   readonly entityService: MemoryEntityService;
   readonly conversations: ServiceConversations;
@@ -36,6 +38,7 @@ export interface MemoryContext {
 /** Conversation memory's context over the package's runtime. */
 export function memoryContextOf(runtime: ServiceRuntime): MemoryContext {
   return {
+    projects: () => projectDefinition(runtime),
     logger: runtime.logger,
     entityService: classEntityServiceOf(runtime),
     conversations: runtime.conversations,

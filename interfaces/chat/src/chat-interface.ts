@@ -749,7 +749,8 @@ export function createChatInterface(
         placeOf,
         readEntry: async (about, level): Promise<StudioEntryContext> => {
           const entry = await runtime.request(studioEntryContextContract, {
-            ...about,
+            entityId: about.entityId,
+            entityType: about.entityType,
             visibilityScope: permissionToVisibilityScope(level),
           });
           return entry.status === "answered" ? entry.data : null;

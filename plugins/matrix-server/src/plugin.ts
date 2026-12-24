@@ -933,6 +933,10 @@ export function createMatrixServerPackage(
             namespace: "matrix-server.everyone-room",
             schema: roomClaimSchema,
           });
+          const projectRooms = runtime.classRuntimeState.scoped({
+            namespace: "matrix-server.project-rooms",
+            schema: z.string().min(1).max(512),
+          });
           const keptGroupRooms = runtime.classRuntimeState.scoped({
             namespace: "matrix-server.group-rooms",
             schema: groupRoomSchema,
@@ -1013,11 +1017,15 @@ export function createMatrixServerPackage(
                 ),
               ),
             isGroupRoom: (roomId): boolean => groupRooms.has(roomId),
+            keepProject: async (roomId, projectId): Promise<void> => {
+              await projectRooms.set(roomId, projectId);
+            },
             isReadable: async (about, level): Promise<boolean> => {
               const entry = await runtime.messaging.request(
                 studioEntryContextContract,
                 {
-                  ...about,
+                  entityId: about.entityId,
+                  entityType: about.entityType,
                   visibilityScope: permissionToVisibilityScope(level),
                 },
               );
@@ -1112,8 +1120,14 @@ export function createMatrixServerPackage(
                 doorAccounts.isOurs(id),
               ),
             };
-            if (!groupId)
-              return { ...accounts, kept: everyone?.roomId === request.roomId };
+            if (!groupId) {
+              if (everyone?.roomId === request.roomId)
+                return { ...accounts, kept: true };
+              const projectPickupId = await projectRooms.get(request.roomId);
+              return projectPickupId
+                ? { ...accounts, kept: true, projectPickupId }
+                : { ...accounts, kept: false };
+            }
             // Read anew: the room may be a moment behind the group.
             const [groups, users] = await Promise.all([
               auth.peopleGroups.list(),
