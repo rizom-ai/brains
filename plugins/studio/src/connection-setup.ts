@@ -71,7 +71,7 @@ export const connectionSetup: ReadDefinition<
 > = defineRead({
   name: "connection-setup",
   description:
-    "Get a link to the Studio form that sets up a shared connection, such as LinkedIn posting, outgoing email or a chat service, with the details the person already gave filled in. It changes nothing: an Admin opens the link, enters any secret there and saves. Never ask for a password, key, token or secret in chat, and never pass one here.",
+    "List shared Studio connection setup forms (LinkedIn posting, email, chat) or get a setup link. Call without arguments first to match the person's details to field keys, then prefill the link. Nothing changes until an Admin saves in Studio. Never request or pass passwords, keys, tokens or secrets in chat.",
   permission: "admin",
   input: setupInput,
   output: setupOutput,
@@ -103,7 +103,9 @@ export function connectionSetupLink(
   // refused here. Name no value: it may be a secret passed by mistake.
   const accepted = readConnectionSetup(query, [type])?.values ?? {};
   if (Object.keys(values).some((key) => !Object.hasOwn(accepted, key))) {
-    const allowed = prefillFields(type).map(({ key }) => key);
+    const allowed = prefillFields(type).map(
+      ({ key, label }) => `${key} (${label})`,
+    );
     if (type.variants) allowed.push("provider");
     return refuse(
       `A link for ${type.title} can only fill in: ${allowed.join(", ") || "nothing"}. The person enters everything else in Studio.`,

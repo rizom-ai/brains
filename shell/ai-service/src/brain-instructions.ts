@@ -60,6 +60,7 @@ function placeInstructions(
   if (!place || place.actorPermissionLevel === placeLevel) return undefined;
   return `## Shared Conversation
 Others read this conversation. The caller's permission level says what they may do here; what you may show is only what everyone here may see, and lookups return only that.
+- Private account details and access logs are not saved content. If the place lacks a dedicated read tool for them, do not search, load actions or guess. Say you cannot check here and give the same private offer as for an unanswered lookup.
 - When a lookup does not answer their question, say so once and add exactly: "${privateOffer(place)}"
 - Say it the same way every time. You do not know whether there is more: never suggest that something exists, was left out or is hidden, and never say that nothing exists.
 - When a tool answers that something cannot be shown or done here, say that and add the same sentence.

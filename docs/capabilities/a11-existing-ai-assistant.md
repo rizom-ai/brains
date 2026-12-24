@@ -2,6 +2,7 @@
 id: A11
 theme: Find answers and ask questions
 title: Use it from an existing AI assistant
+# Clarifying connection requests at alpha.1190 leaves the MCP sign-in flow unchanged.
 canDo: Connect the knowledge base to any AI assistant that supports MCP (the open standard for this, e.g. Claude, ChatGPT, Cursor, Copilot), signing in with a passkey, and ask it questions from the tool they already use
 feature: MCP chat and individual approvals over stdio and HTTP, OAuth; Studio → Account → Apps & devices → AI tools for the HTTP address and setup
 # MCP review: basic is conversational for every caller; direct tools and resources require an Admin in debug mode.

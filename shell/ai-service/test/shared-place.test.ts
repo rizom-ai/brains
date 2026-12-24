@@ -475,6 +475,12 @@ describe("what the brain says about a shared place", () => {
     expect(text).toContain(offer);
     expect(text).toContain("permission level is **Admin**");
     expect(text).not.toContain("reading restricted/private content");
+    expect(text).toContain(
+      "Private account details and access logs are not saved content",
+    );
+    expect(instructions("admin")).not.toContain(
+      "Private account details and access logs",
+    );
   });
 
   it("names a private chat where there are no direct messages", () => {

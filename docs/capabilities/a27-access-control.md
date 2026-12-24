@@ -1,5 +1,6 @@
 ---
 id: A27
+# At alpha.1190 shared chat directs private account requests to a private place without changing access.
 theme: Multiple people on one brain
 title: Access control per item and per action
 canDo: Control who can read, create, update, delete, extract and publish. Give one person read-only access to any content record, such as a note, post, Board card, image, PDF or EPUB, without changing their role or the item’s visibility.
