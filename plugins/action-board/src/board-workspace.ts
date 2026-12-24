@@ -146,9 +146,11 @@ export interface BoardHandlers {
     caller: OperatorCaller | null,
     input: z.output<typeof trackInput>,
   ): Promise<{ summary: string; revision: string }>;
-  prepareProjectCard(
+  prepareCard(
+    caller: OperatorCaller | null,
     input: z.output<typeof createInput>,
-  ): Promise<{ summary: string; revision: string }>;
+    inProject: boolean,
+  ): Promise<{ summary: string; revision: string; confirmInChat: boolean }>;
   track(
     caller: OperatorCaller | null,
     input: z.output<typeof trackInput>,
@@ -383,17 +385,44 @@ export function createBoardHandlers(
         });
       return {};
     },
-    async prepareProjectCard(
+    async prepareCard(
+      caller,
       input,
-    ): Promise<{ summary: string; revision: string }> {
-      if (!input.project)
+      inProject,
+    ): ReturnType<BoardHandlers["prepareCard"]> {
+      if (!!input.project !== inProject)
         throw new SdkError("invalid_input", {
-          publicMessage: "Choose a project.",
+          publicMessage: inProject
+            ? "Choose a project."
+            : "Use create-in-project to confirm the project.",
         });
-      const membership = projectChange(await definition(), [], input);
+      const membership = input.project
+        ? projectChange(await definition(), [], input)
+        : undefined;
+      // Free text may quote an earlier read. Never trust the model to declare
+      // every source: require a decision before widening the chat audience.
+      const scope = permissionToVisibilityScope(caller?.permission);
+      const confirmInChat = !isVisibleWithinScope(scope, deps.visibility);
+      const audience =
+        deps.visibility === "shared"
+          ? "shared with trusted members and admins"
+          : deps.visibility === "public"
+            ? "public"
+            : "restricted to admins";
+      // Keep the audience visible even when the approval preview is clipped.
+      const summary = [
+        `${confirmInChat ? "Wider audience: " : ""}${audience}`,
+        `Add ${truncateText(input.title, 80)}`,
+        input.dueDate && `due ${input.dueDate}`,
+        input.project && `project: ${input.project}`,
+        input.text && truncateText(input.text, 140),
+      ]
+        .filter(Boolean)
+        .join(" — ");
       return {
-        summary: `Add ${truncateText(input.title, 80)} to ${input.project} (${deps.visibility})`,
+        summary,
         revision: JSON.stringify([membership, deps.visibility]),
+        confirmInChat,
       };
     },
     async prepareTrack(

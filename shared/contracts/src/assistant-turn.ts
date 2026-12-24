@@ -25,20 +25,22 @@ type TurnToolCallSchema = z.ZodObject<
     ok: z.ZodBoolean;
     code: z.ZodOptional<z.ZodString>;
     startedRunId: z.ZodOptional<z.ZodString>;
+    checkedRunId: z.ZodOptional<z.ZodString>;
   },
   z.core.$strict
 >;
 
 /**
  * A tool the turn called and whether it answered: a refused or failed call
- * keeps its public error code. For a successful playbook start, keep only
- * the run reference, never the tool arguments or raw result.
+ * keeps its public error code. For a successful playbook start or named
+ * lookup, keep only the active run reference, never arguments or raw results.
  */
 const turnToolCallSchema: TurnToolCallSchema = z.strictObject({
   toolName: z.string().min(1),
   ok: z.boolean(),
   code: z.string().min(1).optional(),
   startedRunId: z.string().min(1).optional(),
+  checkedRunId: z.string().min(1).optional(),
 });
 
 /**

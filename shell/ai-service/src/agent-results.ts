@@ -483,7 +483,7 @@ export function extractToolResults(
   };
 }
 
-const startedRunSchema = z.object({
+const activeRunSchema = z.object({
   activeRun: z.object({ id: z.string().min(1), status: z.literal("active") }),
 });
 
@@ -495,17 +495,24 @@ const startedRunSchema = z.object({
 export function buildTurnToolCalls(
   toolResults: ToolResultData[],
 ): NonNullable<AssistantTurn["toolCalls"]> {
-  return toolResults.slice(0, 50).map((result) => ({
-    toolName: result.toolName,
-    ok: result.error === undefined,
-    ...definedFields({
-      code: result.error?.code,
-      startedRunId:
-        result.toolName === "playbook_manage" &&
-        !result.error &&
-        result.args?.["action"] === "start"
-          ? startedRunSchema.safeParse(result.data).data?.activeRun.id
-          : undefined,
-    }),
-  }));
+  return toolResults.slice(0, 50).map((result) => {
+    const runId =
+      result.toolName === "playbook_manage" && !result.error
+        ? activeRunSchema.safeParse(result.data).data?.activeRun.id
+        : undefined;
+    const action = result.args?.["action"];
+    return {
+      toolName: result.toolName,
+      ok: result.error === undefined,
+      ...definedFields({
+        code: result.error?.code,
+        startedRunId: action === "start" ? runId : undefined,
+        checkedRunId:
+          action === "status" &&
+          (result.args?.["playbookId"] || result.args?.["runId"])
+            ? runId
+            : undefined,
+      }),
+    };
+  });
 }

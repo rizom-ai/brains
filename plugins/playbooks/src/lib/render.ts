@@ -135,7 +135,7 @@ export function renderAgentContextItem(input: {
       ? `An unfinished ${playbookTitle} is in the background. Follow the latest request only.
 Answer separate advice questions directly, even when they ask what comes first. If they set something aside, just acknowledge the exclusion. Neither needs tools, a status check or an edit. Don't repeat an earlier request to start, count or list. For a factual lookup use the verified ID or find the item in an unfiltered list. Don't guess a project or status: a blocked card isn't in the To do column.
 For questions about review progress check status only. Recap where you left off and what's undecided, without step titles or new research. For a simple completion question adapt “${review}” to actual progress and the person's language.
-When asked to resume, get this review's instructions from status (currentState already has the procedure; don't fetch the playbook). Follow them using live records. Respect exclusions. Deliver the answer in chat without an event. Exit only on explicit request.`
+When asked to finish or resume a review, get that review's instructions from status with its playbookId (currentState already has the procedure; don't fetch the playbook). Always refresh its live list this turn before recommending, even if you remember the answer. Respect exclusions. Deliver the answer in chat without an event. Exit only on explicit request.`
       : `Current playbook: ${playbookTitle}
 Purpose: ${body.purpose}
 Run ID: ${run.id}

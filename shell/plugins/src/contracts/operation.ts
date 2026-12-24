@@ -70,10 +70,13 @@ export type ActionOutcome =
   | ActionProposal
   | { readonly kind: "completed"; readonly results: ActionItemResult[] };
 
+/** Select an independent request check for a whole chat batch, before execution. */
+export type AgentRequest = string | ((items: unknown) => string | undefined);
+
 /** A route can submit a batch or redeem its proposal, never set `confirmed`. */
 export interface ActionOperation {
   readonly definition: OperationSignature & {
-    readonly agentRequest?: string;
+    readonly agentRequest?: AgentRequest;
     readonly confirmation?:
       { readonly kind: "static" | "prepared" } | undefined;
     readonly destructive?: true | undefined;
@@ -84,6 +87,8 @@ export interface ActionOperation {
   run(
     request: {
       readonly items: unknown;
+      /** Set by the agent projection, never parsed from model input. */
+      readonly agent?: boolean;
       readonly confirmationToken?: string | undefined;
     },
     call: OperationCall,
