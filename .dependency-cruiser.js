@@ -252,7 +252,7 @@ module.exports = {
         path: "^((?!shell/|shared/|interfaces/|packages/brain-sdk/|node_modules/).)*$",
         pathNot: [
           "\\.(test|spec)\\.(ts|tsx|js|jsx)$", // Allow test files
-          "^(bun:test|path|fs|fs/promises|crypto|os|url|events|net|tls)$", // Allow Node.js/Bun builtins
+          "^(bun:test|path|fs|fs/promises|crypto|os|url|events|net|tls|async_hooks)$", // Allow Node.js/Bun builtins
         ],
       },
     },
