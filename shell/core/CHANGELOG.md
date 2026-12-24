@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.1194
+
+### Patch Changes
+
+- [#1916](https://github.com/rizom-ai/brains/pull/1916) [`8778dfa`](https://github.com/rizom-ai/brains/commit/8778dfa3ba839467a823f823fe647b0a3a791829) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Use verified source cards instead of duplicate visitor citation lists. Read a uniquely named public section directly when a visitor requests its link, and match search retries to that section.
+- Updated dependencies [[`3c64e6b`](https://github.com/rizom-ai/brains/commit/3c64e6b67126529558824658dbbfaedea4be1bb2), [`8778dfa`](https://github.com/rizom-ai/brains/commit/8778dfa3ba839467a823f823fe647b0a3a791829), [`2cbd04e`](https://github.com/rizom-ai/brains/commit/2cbd04e1daf5cd3c14a2c5c724492b421d739e3e), [`eef6bca`](https://github.com/rizom-ai/brains/commit/eef6bcae218846d2edd27305e24d80d8d52aa3df)]:
+  - @brains/contracts@0.2.0-alpha.1194
+  - @brains/utils@0.2.0-alpha.1194
+  - @brains/plugins@0.2.0-alpha.1194
+  - @brains/atproto-contracts@0.2.0-alpha.1194
+  - @brains/operation-context@0.2.0-alpha.1194
+  - @brains/site-composition@0.2.0-alpha.1194
+  - @brains/http-host@0.2.0-alpha.1194
+  - @brains/templates@0.2.0-alpha.1194
+  - @brains/image@0.2.0-alpha.1194
+  - @brains/recurring-checks@0.2.0-alpha.1194
+  - @brains/runtime-state@0.2.0-alpha.1194
+  - @brains/scheduler@0.2.0-alpha.1194
+
 ## 0.2.0-alpha.1193
 
 ### Patch Changes
