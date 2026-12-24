@@ -40,6 +40,12 @@ describe("getAgentDiscoveryInstructions", () => {
       "agent_connect only to verify and save a new domain/URL",
     );
     expect(instructions).toContain("returned entity id/domain");
+    expect(instructions).toContain(
+      "Without agent_call, refuse individual contact without tools",
+    );
+    expect(instructions).not.toContain(
+      "first resolve it with one system_search",
+    );
     expect(instructions).toContain("never recommend archived contacts");
     expect(instructions).toContain("using only the requested topic verbatim");
     // A recommendation is one search; listing the directory first only adds a
