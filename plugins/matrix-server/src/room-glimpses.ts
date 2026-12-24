@@ -17,6 +17,7 @@ export interface RoomGlimpsesDeps {
   read(matrixUserId: string, roomId: string): Promise<RoomMessage[]>;
   /** How far they read a room, which all their Matrix apps share. */
   readMark(userId: string, roomId: string): Promise<string | undefined>;
+  isDoor(matrixUserId: string): boolean;
 }
 
 interface Kept {
@@ -101,7 +102,7 @@ export class RoomGlimpses {
     people: readonly { accounts: string[] }[],
   ): Promise<Kept> {
     const page = await this.deps.read(matrixUserId, roomId);
-    const views = messagesOf(page, people);
+    const views = messagesOf(page, people, this.deps.isDoor);
     const said = new Set(views.map(({ id }) => id));
     return {
       newest,

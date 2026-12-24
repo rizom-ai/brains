@@ -43,6 +43,13 @@ export function RoomPeople(props: {
   const doors = useRoomDoors(room, props.isAdmin);
   const { teams: here = [] } = room;
   const hasTeams = here.length > 0;
+  // Also when their team is no longer one the brain trusts.
+  const hasOthers = room.people.some(
+    ({ id, is, team: inTeam }) =>
+      is !== "you" &&
+      is !== "brain" &&
+      (inTeam !== undefined || !team.some((one) => one.id === id)),
+  );
   const others = props.teams.filter(
     ({ id }) => !here.some((one) => one.id === id),
   );
@@ -240,11 +247,11 @@ export function RoomPeople(props: {
           </Button>
         </>
       )}
-      {isOwn && hasTeams && props.isAdmin && (
+      {isOwn && hasOthers && props.isAdmin && (
         <>
           <Part
             title="Leaving with your team"
-            text={`Everyone of your team and the brain leave. You can all still read what was said until then, and so can ${teamNames(room)}. To come back, they have to invite you.`}
+            text={`Everyone of your team and the brain leave. You can all still read what was said until then, and so can ${teamNames(room) || "the others"}. To come back, they have to invite you.`}
           />
           <Button
             type="button"

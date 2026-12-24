@@ -6,6 +6,8 @@ import type {
   DoorPlace,
   DoorReadRequest,
   DoorWords,
+  DoorWriteRequest,
+  DoorWritten,
   RoomFile,
 } from "@brains/contracts";
 import { DOOR_PLATFORM_NAMES, ROOM_FILE_MAX_BYTES } from "@brains/contracts";
@@ -15,14 +17,21 @@ import { z } from "@brains/utils/zod";
 import { sendParts, withMentions, type ChannelDoor } from "./channel-door";
 import type { SlackChatAdapterConfig } from "./config";
 import { DoorGate, type OpenChannel as Entered } from "./door-gate";
-import { isSlackError, SlackApi, SlackError } from "./slack-api";
+import {
+  isRefusedBySlack,
+  isSlackError,
+  SlackApi,
+  SlackError,
+} from "./slack-api";
 import {
   fileName,
   given,
+  markPerson,
   peopleIn,
   readSlackMessage,
   slackMessageSchema,
   toSlackText,
+  withoutMarks,
   type SlackMessage,
 } from "./slack-message";
 
@@ -31,9 +40,14 @@ const PAGE = 200;
  * a request more, and Slack allows some 50 a minute. */
 const RECENT = 50;
 /** How many pages back it looks for where it was. */
-const PAGES = 20;
+const PAGES = 200;
+/** How many threads it looks at again, those last written in first. */
+const RECENT_THREADS = 15;
+/** Whether another organization reads along has to be known soon. */
+const CHANNEL_MS = 10_000;
 /** Slack advises to keep a message under 4000; marks and signs take room. */
 const MESSAGE_LENGTH = 3500;
+const SENT_LENGTH = 3900;
 /** How long a person's name counts as known. */
 const NAME_MS = 60 * 60_000;
 /** How many threads a channel keeps in mind that something was said in. */
@@ -73,6 +87,7 @@ const channelSchema = z.object({
 type Channel = z.output<typeof channelSchema>["channel"];
 const pageSchema = z.object({
   messages: z.array(slackMessageSchema),
+  has_more: z.boolean().optional(),
   response_metadata: z.object({ next_cursor: z.string().optional() }).nullish(),
 });
 type Page = z.output<typeof pageSchema>;
@@ -109,6 +124,16 @@ const isGone = (error: unknown): boolean =>
 const isMessageGone = (error: unknown): boolean =>
   isSlackError(error, "message_not_found", "thread_not_found");
 
+const UNSAYABLE = [
+  "no_text",
+  "msg_too_long",
+  "msg_blocks_too_long",
+  "invalid_arguments",
+];
+/** The app may do without the right to files. */
+const isFileRefused = (error: unknown): boolean =>
+  isRefusedBySlack(error) || isSlackError(error, "missing_scope");
+
 type OpenChannel = Entered<Bot, Channel>;
 
 /**
@@ -124,14 +149,18 @@ export class SlackDoor implements ChannelDoor {
   private readonly gate: DoorGate<Bot, Channel>;
   private readonly bots = new Map<string, z.output<typeof botSchema>>();
   private readonly names = new Map<string, { name: string; at: number }>();
-  /** Threads to look in, however old the message they are about. */
-  private readonly threads = new Map<string, string[]>();
+  /**
+   * Threads to look in, however old the message they are about, with the
+   * last answer found there: until that was taken over, it is looked for.
+   */
+  private readonly threads = new Map<string, Map<string, string | undefined>>();
 
   constructor(deps: SlackDoorDeps) {
     this.deps = deps;
     this.api = new SlackApi(deps);
     this.gate = new DoorGate({
       ...deps,
+      channelMs: CHANNEL_MS,
       platform: "slack",
       app: DOOR_PLATFORM_NAMES.slack,
       look: (bot, id): Promise<Channel | undefined> => this.look(bot, id),
@@ -146,10 +175,12 @@ export class SlackDoor implements ChannelDoor {
 
   /** Something was said in a thread, which may be about an old message. */
   heardIn(channelId: string, threadId: string): void {
-    const known = this.threads.get(channelId) ?? [];
+    const known = [...(this.threads.get(channelId) ?? [])].filter(
+      ([id]) => id !== threadId,
+    );
     this.threads.set(
       channelId,
-      [threadId, ...known.filter((id) => id !== threadId)].slice(0, THREADS),
+      new Map([...known.slice(1 - THREADS), [threadId, undefined]]),
     );
   }
 
@@ -209,9 +240,10 @@ export class SlackDoor implements ChannelDoor {
       if (url.protocol !== "https:" || url.hostname !== FILE_HOST) return {};
       const response = await this.deps.fetch(url.href, {
         headers: { Authorization: `Bearer ${open.bot.botToken}` },
-        redirect: "error",
+        // Slack sends whoever may not have it to its sign-in page.
+        redirect: "manual",
       });
-      if (response.status === 404) return {};
+      if (response.status >= 300 && response.status < 500) return {};
       if (!response.ok)
         throw new SlackError("a file", `http_${response.status}`);
       const mediaType = file.mimetype ?? "application/octet-stream";
@@ -227,24 +259,30 @@ export class SlackDoor implements ChannelDoor {
     });
   }
 
-  write(
-    input: DoorPlace & DoorWords & { file?: RoomFile | undefined },
-  ): Promise<DoorAnswer<{ messageIds: string[] }>> {
+  write(input: DoorWriteRequest): Promise<DoorAnswer<DoorWritten>> {
     return this.gate.at(input, async (open) => {
-      const { file, answers } = input;
+      const { file, answers, sent = 0 } = input;
       const threadId =
         answers && (await this.threadOf(open, answers.messageId));
+      const texts = partsOf(input);
+      const send = this.partSender(open, input, threadId);
       try {
-        return {
-          messageIds: file
-            ? [await this.sendFile(open, input, file, threadId)]
-            : await this.sendAll(open, input, partsOf(input), threadId),
-        };
+        if (file && sent === 0) {
+          const id = await this.sendFile(
+            open,
+            input,
+            file,
+            texts[0] ?? "",
+            threadId,
+          );
+          return { messageIds: [id], isAll: texts.length <= 1 };
+        }
+        return await sendParts(texts, send, sent);
       } catch (error) {
-        // Slack will not take it, however often it is asked.
-        if (isSlackError(error, "no_text", "msg_too_long", "invalid_arguments"))
-          return { messageIds: [] };
-        throw error;
+        // Slack will not take these words. Any other no is about the app or
+        // the channel, and would swallow whatever is said after it too.
+        if (!isSlackError(error, ...UNSAYABLE)) throw error;
+        return { messageIds: [], isAll: true };
       }
     });
   }
@@ -260,23 +298,24 @@ export class SlackDoor implements ChannelDoor {
           ts,
           text: texts[index],
         }).catch((error: unknown) => {
-          // Somebody deleted it there; there is nothing to change.
-          if (!isMessageGone(error)) throw error;
+          // Somebody deleted it there, or Slack lets nobody change it any more.
+          if (isGone(error) || !isRefusedBySlack(error)) throw error;
         });
       }
       await this.takeBack(open, input.messageIds.slice(texts.length));
-      const more = texts.slice(kept.length);
       const [first] = kept;
       const threadId =
-        more.length > 0 && first ? await this.threadOf(open, first) : undefined;
+        texts.length > kept.length && first
+          ? await this.threadOf(open, first)
+          : undefined;
       // Outside a thread, a later part stands on its own.
       const inThread = threadId === first ? undefined : threadId;
-      return {
-        messageIds: [
-          ...kept,
-          ...(await this.sendAll(open, input, more, inThread)),
-        ],
-      };
+      const { messageIds } = await sendParts(
+        texts,
+        this.partSender(open, input, inThread),
+        kept.length,
+      );
+      return { messageIds: [...kept, ...messageIds] };
     });
   }
 
@@ -308,33 +347,66 @@ export class SlackDoor implements ChannelDoor {
    * What was said after a message, or lately, oldest first. Slack keeps what
    * is said in threads apart; the message a thread is about says when
    * something last was.
+   *
+   * Reading takes several requests, and people go on writing. Whatever is
+   * passed on moves the reader past everything before it, so once there are
+   * answers from threads it is all read again, up to the newest of the first
+   * time: nothing from before that can be missing then.
    */
   private async pageOf(
     open: OpenChannel,
     after?: string,
   ): Promise<SlackMessage[]> {
-    const channelId = open.channel.id;
+    const first = await this.lookOver(open, after);
+    const newest = first.messages.at(-1)?.ts;
+    if (!newest || !first.hasAnswers) return first.messages;
+    const { messages } = await this.lookOver(open, after);
+    return messages.filter(({ ts }) => !isLater(ts, newest));
+  }
+
+  private async lookOver(
+    open: OpenChannel,
+    after: string | undefined,
+  ): Promise<{ messages: SlackMessage[]; hasAnswers: boolean }> {
     const main = await this.history(open, after);
     const from = after ?? main.at(0)?.ts ?? "0";
-    const about = main.flatMap(({ ts, latest_reply: latest }) =>
-      latest && isLater(latest, from) ? [ts] : [],
-    );
-    const heard = after ? (this.threads.get(channelId) ?? []) : [];
-    const threads = [...new Set([...about, ...heard])];
-    const replies: SlackMessage[] = [];
-    for (const threadId of threads)
-      replies.push(...(await this.repliesIn(open, threadId, from)));
-    // Looked in now; the next thing said there is told again.
-    const later = this.threads.get(channelId) ?? [];
-    this.threads.set(
-      channelId,
-      later.filter((id) => !heard.includes(id)),
-    );
-    const all = new Map([...replies, ...main].map((one) => [one.ts, one]));
-    return [...all.values()]
-      .filter((one) => !isGoneFrom(one))
-      .filter(({ ts }) => after === undefined || isLater(ts, after))
-      .sort((a, b) => (isLater(a.ts, b.ts) ? 1 : -1));
+    const about = main
+      .flatMap(({ ts, latest_reply: latest }) =>
+        latest && isLater(latest, from) ? [{ ts, latest }] : [],
+      )
+      .sort((a, b) => (isLater(b.latest, a.latest) ? 1 : -1))
+      .slice(0, after ? undefined : RECENT_THREADS)
+      .map(({ ts }) => ts);
+    const heard = after ? this.heardSince(open.channel.id, after) : [];
+    const answers: SlackMessage[] = [];
+    for (const threadId of new Set([...about, ...heard])) {
+      const found = await this.repliesIn(open, threadId, from);
+      answers.push(...found);
+      if (heard.includes(threadId))
+        this.threads.get(open.channel.id)?.set(
+          threadId,
+          found
+            .map(({ ts }) => ts)
+            .sort(byTime)
+            .at(-1),
+        );
+    }
+    const all = new Map([...answers, ...main].map((one) => [one.ts, one]));
+    return {
+      hasAnswers: answers.length > 0,
+      messages: [...all.values()]
+        .filter((one) => !isGoneFrom(one))
+        .filter(({ ts }) => after === undefined || isLater(ts, after))
+        .sort((a, b) => byTime(a.ts, b.ts)),
+    };
+  }
+
+  /** The threads something may still be in that was not taken over. */
+  private heardSince(channelId: string, after: string): string[] {
+    const known = this.threads.get(channelId) ?? new Map();
+    for (const [id, last] of known)
+      if (last !== undefined && !isLater(last, after)) known.delete(id);
+    return [...known.keys()];
   }
 
   /** The channel's own messages, oldest first, back to one at least. */
@@ -351,13 +423,17 @@ export class SlackDoor implements ChannelDoor {
     });
     const messages = [...page.messages].reverse();
     const [oldest] = messages;
+    // A page can be shorter than asked for and still not be the last.
     const isEnough =
-      after === undefined ||
-      !oldest ||
-      !isLater(oldest.ts, after) ||
-      page.messages.length < PAGE ||
-      pagesLeft <= 1;
-    if (isEnough) return messages;
+      after === undefined || !oldest || !isLater(oldest.ts, after);
+    if (isEnough || !page.has_more) return messages;
+    if (pagesLeft <= 1) {
+      this.deps.failed(
+        "More was said on Slack than can be taken over; the oldest is left out",
+        new Error(`Nothing before ${oldest.ts}`),
+      );
+      return messages;
+    }
     const before = await this.history(open, after, oldest.ts, pagesLeft - 1);
     return [...before, ...messages];
   }
@@ -474,13 +550,12 @@ export class SlackDoor implements ChannelDoor {
     }
   }
 
-  private sendAll(
+  private partSender(
     open: OpenChannel,
     { as }: DoorWords,
-    texts: string[],
     threadId: string | undefined,
-  ): Promise<string[]> {
-    return sendParts(texts, async (text) => {
+  ): (text: string) => Promise<string> {
+    return async (text) => {
       const sent = await this.asBot(open, "chat.postMessage", {
         text,
         username: as && nameFor(as),
@@ -488,13 +563,34 @@ export class SlackDoor implements ChannelDoor {
         unfurl_links: false,
       });
       return sentSchema.parse(sent).ts;
-    });
+    };
   }
 
+  /** As a file, or by its name where Slack or its admins refuse it. */
   private async sendFile(
+    open: OpenChannel,
+    words: DoorWords,
+    file: RoomFile,
+    caption: string,
+    threadId: string | undefined,
+  ): Promise<string> {
+    try {
+      return await this.upload(open, words, file, caption, threadId);
+    } catch (error) {
+      if (isGone(error) || !isFileRefused(error)) throw error;
+      const note = `${file.name} (Slack did not take this file; it is in the room)`;
+      const text = [toSlackText(withoutMarks(note)), caption]
+        .filter(Boolean)
+        .join("\n");
+      return this.partSender(open, words, threadId)(text);
+    }
+  }
+
+  private async upload(
     open: OpenChannel,
     { as }: DoorWords,
     { name, mediaType, data }: RoomFile,
+    caption: string,
     threadId: string | undefined,
   ): Promise<string> {
     const { bot, channel } = open;
@@ -519,6 +615,7 @@ export class SlackDoor implements ChannelDoor {
       channel_id: channel.id,
       thread_ts: threadId,
       username: as && nameFor(as),
+      initial_comment: caption || undefined,
     });
     // The file stands for its message where Slack does not say which it is.
     return (await this.sharedAs(open, fileId)) ?? fileId;
@@ -555,7 +652,7 @@ export class SlackDoor implements ChannelDoor {
       if (!isFile)
         await this.asBot(open, "chat.delete", { ts: id }).catch(
           (error: unknown) => {
-            if (!isMessageGone(error)) throw error;
+            if (isGone(error) || !isRefusedBySlack(error)) throw error;
           },
         );
       // A file outlives its message, for everyone who has its link.
@@ -563,8 +660,7 @@ export class SlackDoor implements ChannelDoor {
         await this.api
           .call(open.bot.botToken, "files.delete", { file })
           .catch((error: unknown) => {
-            if (!isSlackError(error, "file_not_found", "file_deleted"))
-              throw error;
+            if (!isFileRefused(error)) throw error;
           });
     }
   }
@@ -585,6 +681,8 @@ export class SlackDoor implements ChannelDoor {
 const isGoneFrom = ({ subtype }: SlackMessage): boolean =>
   subtype === "tombstone";
 
+const byTime = (a: string, b: string): number => (isLater(a, b) ? 1 : -1);
+
 /** Slack's ids say when, to the microsecond, in seconds. */
 function isLater(one: string, other: string): boolean {
   const [a = "0", aRest = ""] = one.split(".");
@@ -596,7 +694,13 @@ const nameFor = (name: string): string => given(name.slice(0, 80)) ?? "Someone";
 
 /** The words as Slack shows them, in as many messages as they take. */
 function partsOf({ text, mentions }: DoorWords): string[] {
-  return chunkMessage(withMentions(text, mentions), MESSAGE_LENGTH).map(
-    toSlackText,
-  );
+  const marked = withMentions(withoutMarks(text), mentions, markPerson);
+  // Escaping makes some texts longer, those with code in them most.
+  const cut = (length: number): string[] => {
+    const parts = chunkMessage(marked, length).map(toSlackText);
+    return length > 500 && parts.some((part) => part.length > SENT_LENGTH)
+      ? cut(Math.floor(length / 2))
+      : parts;
+  };
+  return cut(MESSAGE_LENGTH);
 }

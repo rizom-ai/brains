@@ -98,6 +98,8 @@ interface ChatTurnControllerDeps {
   responseCoordinator: ChatResponseCoordinator;
   /** Resolved per call so production reads the auth service mounted at boot. */
   identityAccess: () => ChatIdentityAccess | undefined;
+  /** Whether a message was removed for good, and may not be stored again. */
+  isForgotten: (messageId: string) => Promise<boolean>;
   /** Who speaks through a connected channel's account in a room. */
   doorSpeaker: (
     roomId: string,
@@ -439,6 +441,14 @@ export class ChatTurnController {
     });
   }
 
+  /** Those nobody had removed while they waited for their turn. */
+  private async notForgotten(messages: Message[]): Promise<Message[]> {
+    const gone = await Promise.all(
+      messages.map(({ id }) => this.deps.isForgotten(id)),
+    );
+    return messages.filter((_, index) => !gone[index]);
+  }
+
   private async handleRoutedMessage(
     thread: ChatThread,
     message: Message,
@@ -449,7 +459,18 @@ export class ChatTurnController {
 
     const platformConfig = this.getPlatformConfig(thread);
     if (!platformConfig) return;
-    const batch = batchToAnswer(thread, message, context, platformConfig);
+    const waited = await this.notForgotten([
+      ...(context?.skipped ?? []),
+      message,
+    ]);
+    const latest = waited.at(-1);
+    if (!latest) return;
+    const batch = batchToAnswer(
+      thread,
+      latest,
+      context && { ...context, skipped: waited.slice(0, -1) },
+      platformConfig,
+    );
     if (!batch) return;
 
     await this.routeToAgent(platform, thread, batch.message, batch.context);
@@ -675,6 +696,7 @@ export class ChatTurnController {
     if (thread.isDM) return;
     if (message.author.isMe || isKnownBot(message.author)) return;
     if (!isAllowedChannel(thread, platformConfig)) return;
+    if (await this.deps.isForgotten(message.id)) return;
 
     const spaceId = getSpaceId(platform, thread);
     const place = await this.deps.placeOf(thread);

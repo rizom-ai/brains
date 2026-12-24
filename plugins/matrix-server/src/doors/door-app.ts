@@ -14,6 +14,8 @@ import {
   type DoorPlace,
   type DoorReadRequest,
   type DoorWords,
+  type DoorWriteRequest,
+  type DoorWritten,
   type RoomFile,
 } from "@brains/contracts";
 import type { BusResult } from "@brains/sdk/services";
@@ -37,9 +39,7 @@ export interface DoorApp {
   file(
     input: DoorPlace & { messageId: string; fileId: string },
   ): Promise<RoomFile | undefined>;
-  write(
-    input: DoorPlace & DoorWords & { file?: RoomFile | undefined },
-  ): Promise<string[]>;
+  write(input: DoorWriteRequest): Promise<DoorWritten>;
   edit(
     input: DoorPlace & DoorWords & { messageIds: string[] },
   ): Promise<string[]>;
@@ -106,7 +106,7 @@ export function doorApp(
     file: async (input) =>
       entered(await messaging.request(doorFileContract, input)).file,
     write: async (input) =>
-      entered(await messaging.request(doorWriteContract, input)).messageIds,
+      entered(await messaging.request(doorWriteContract, input)),
     edit: async (input) =>
       entered(await messaging.request(doorEditContract, input)).messageIds,
     delete: async (input) =>

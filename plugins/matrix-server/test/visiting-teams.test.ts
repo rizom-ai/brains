@@ -21,6 +21,7 @@ const ALDER = "alder.test";
 interface HeldRoom {
   name: string;
   members: Map<string, { membership: string; by: string }>;
+  maker: string;
 }
 const createSchema = z.looseObject({
   name: z.string(),
@@ -32,6 +33,8 @@ class Federation {
   readonly rooms = new Map<string, HeldRoom>();
   readonly said: string[] = [];
   readonly away = new Set<string>();
+  /** Accounts nobody can invite. */
+  readonly shut = new Set<string>();
   now = 0;
 
   as(id: string): ActingAccount {
@@ -45,20 +48,32 @@ class Federation {
         ]);
         for (const one of invite)
           members.set(one, { membership: "invite", by: id });
-        this.rooms.set(roomId, { name, members });
+        this.rooms.set(roomId, { name, members, maker: id });
         return { room_id: roomId };
       }
       const [, room = "", step] =
         /^\/(?:rooms|join)\/([^/?]+)(?:\/(\w+))?(?:\?.*)?$/.exec(path) ?? [];
       const via = path.split("?")[1];
-      const members = this.rooms.get(decodeURIComponent(room))?.members;
+      const held = this.rooms.get(decodeURIComponent(room));
+      const members = held?.members;
       const own = members?.get(id)?.membership;
       if (!members || !own) throw new Error(`403 ${method} ${path}`);
-      if (step === "invite") {
-        if (own !== "join") throw new Error("403");
-        const { user_id: other } = z
-          .object({ user_id: z.string() })
-          .parse(body);
+      const target = z.object({ user_id: z.string() }).safeParse(body).data;
+      const other = target?.user_id ?? "";
+      if (step === "members") {
+        const chunk = [...members].map(([state_key, { membership }]) => ({
+          state_key,
+          content: { membership },
+        }));
+        return { chunk };
+      }
+      if (step === "kick") {
+        if (held.maker !== id) return undefined;
+        members.set(other, { membership: "leave", by: id });
+      } else if (step === "invite") {
+        if (own !== "join" || this.shut.has(other)) throw new Error("403");
+        if (members.get(other)?.membership === "join")
+          throw new Error("403: already joined");
         if (this.away.has(other.split(":")[1] ?? "")) throw new Error("500");
         members.set(other, { membership: "invite", by: id });
       } else if (step === "leave") {
@@ -115,10 +130,14 @@ class Federation {
           name,
           joined,
           ...(!joined && { invitedBy: own.by }),
-          members: [...members].map(([member, { membership }]) => ({
-            id: member,
-            present: membership !== "leave",
-          })),
+          // Of a room one is only invited to, a homeserver tells just this.
+          members: [...members]
+            .filter(([member]) => joined || member === id || member === own.by)
+            .map(([member, { membership }]) => ({
+              id: member,
+              present: membership !== "leave",
+              ...(membership === "invite" && { invited: true }),
+            })),
         },
       ];
     });
@@ -135,6 +154,8 @@ let net: Federation;
 /** One team's brain. */
 class Side {
   readonly failures: unknown[] = [];
+  /** Those the brain cannot act for. */
+  readonly elsewhere = new Set<string>();
   readonly left = new Map<string, LeftRoom>();
   readonly visiting: VisitingTeams;
   readonly rooms: TeamRooms;
@@ -153,8 +174,8 @@ class Side {
       level: index === 0 ? "admin" : "trusted",
     }));
     const bot = `@_brain:${domain}`;
-    const actAs = async (userId: string): Promise<ActingAccount> =>
-      net.as(`@${userId}:${domain}`);
+    const actAs = async (userId: string): Promise<ActingAccount | undefined> =>
+      this.elsewhere.has(userId) ? undefined : net.as(`@${userId}:${domain}`);
     const failed = (error: unknown): void => void this.failures.push(error);
     const unused = (): Promise<never> => Promise.reject(new Error("Unused"));
     const devices = {
@@ -176,6 +197,9 @@ class Side {
       },
     };
     this.visiting = new VisitingTeams({
+      accountRooms: async (userId): Promise<AccountRoom[]> =>
+        net.roomsOf(`@${userId}:${domain}`),
+      wait: async (): Promise<void> => undefined,
       bot: async (): Promise<ActingAccount> => net.as(bot),
       brainName: (): string => brain,
       people: (): TeamPerson[] => this.people,
@@ -333,6 +357,79 @@ describe("a room with another team", () => {
     expect(await juniper.rooms.add(again)).toEqual({ unreached: [] });
     await accept(roomId, [LENA]);
     expect(net.inRoom(roomId)).toContain(LENA);
+  });
+
+  it("lets others in when one of them cannot come, or is there already", async () => {
+    const { roomId } = await invite();
+    net.rooms.get(roomId)?.members.set(LENA, { membership: "join", by: LENA });
+    net.shut.add(SAM);
+    await accept(roomId, [LENA, SAM]);
+    expect(net.inRoom(roomId)).toContain(LENA);
+    expect(net.said.at(-1)).toBe("@lena:alder.test joined with Alder");
+  });
+
+  it("is not where the brain stays by itself", async () => {
+    const { roomId } = await invite();
+    net.shut.add(LENA);
+    await expect(accept(roomId, [LENA])).rejects.toThrow("Nobody");
+    expect(net.inRoom(roomId)).not.toContain("@_brain:alder.test");
+  });
+
+  it("is there later for whoever could not come in at once", async () => {
+    const { roomId } = await invite();
+    alder.elsewhere.add("sam");
+    await accept(roomId, [LENA, SAM]);
+    expect(net.inRoom(roomId)).not.toContain(SAM);
+    alder.elsewhere.clear();
+    expect((await alder.room("sam"))?.id).toBe(roomId);
+  });
+
+  it("is no more a question once the trust ends", async () => {
+    const { roomId } = await invite();
+    await juniper.visiting.withdraw(ALDER);
+    net.now += 60_000;
+    expect(await alder.visiting.invitations()).toEqual([]);
+    // Who is in one by then stays.
+    const again = { userId: "mara", roomId, people: [], teams: [ALDER] };
+    await juniper.rooms.add(again);
+    await accept(roomId, [LENA]);
+    await juniper.visiting.withdraw(ALDER);
+    expect(net.inRoom(roomId)).toContain("@_brain:alder.test");
+  });
+
+  it("is not what a colleague's other account makes of a room", async () => {
+    juniper.people[1]?.accounts.push("@noor:alder.test");
+    await juniper.rooms.open({
+      userId: "mara",
+      open: {
+        kind: "room",
+        name: "Ours",
+        people: ["@noor:juniper.test"],
+        brain: true,
+      },
+    });
+    expect(await juniper.room("mara")).toMatchObject({ name: "Ours" });
+    expect((await juniper.room("mara"))?.teams ?? []).toEqual([]);
+  });
+
+  it("leaves no room behind when the team is not trusted", async () => {
+    juniper.teams = new Map();
+    await expect(invite()).rejects.toThrow("Not a team");
+    expect(net.rooms.size).toBe(0);
+  });
+
+  it("is not left by the brain while someone of the team is still in it", async () => {
+    const { roomId } = await invite();
+    await accept(roomId, [LENA, SAM]);
+    alder.elsewhere.add("sam");
+    const leave = { roomId, withTeam: true, userId: "lena" };
+    await expect(alder.rooms.leave(leave)).rejects.toThrow(SAM);
+    expect(net.inRoom(roomId)).toContain(LENA);
+    expect(net.inRoom(roomId)).toContain("@_brain:alder.test");
+    // Whoever made the room can take them out.
+    juniper.elsewhere.add("noor");
+    await juniper.rooms.leave({ roomId, withTeam: true, userId: "mara" });
+    expect(net.inRoom(roomId).join()).not.toContain("juniper");
   });
 
   it("is left by a whole team at once, which can still read it", async () => {

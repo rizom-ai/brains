@@ -39,6 +39,9 @@ export class FakeSlack {
   members: Set<string> = new Set([TEAM, GUESTS, PARTNERS]);
   /** Answers instead of Slack, once, where it answers at all. */
   instead: ((call: Call) => Response | undefined) | undefined;
+  /** What a page holds at most, whatever is asked for. */
+  mostOnPage = 1000;
+  fileAnswer: () => Response = () => new Response("a file");
   private at = 1_700_000_000;
 
   say(text: string, more: Partial<Said> = {}): string {
@@ -62,7 +65,7 @@ export class FakeSlack {
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.hostname === "files.slack.com") {
       const upload = this.uploads.get(url.pathname.slice(1));
-      if (!upload) return new Response("a file", { status: 200 });
+      if (!upload) return this.fileAnswer();
       upload.body = await new Response(init?.body).text();
       return new Response("OK");
     }
@@ -138,11 +141,16 @@ export class FakeSlack {
         return ok({ upload_url: `https://files.slack.com/${id}`, file_id: id });
       }
       case "files.completeUploadExternal": {
-        const { username, thread_ts: thread, files = "[]" } = values;
+        const {
+          username,
+          thread_ts: thread,
+          files = "[]",
+          initial_comment: comment = "",
+        } = values;
         const [file] = z
           .array(z.object({ id: z.string(), title: z.string() }))
           .parse(JSON.parse(files));
-        const shared = this.fromBrain("", username, thread);
+        const shared = this.fromBrain(comment, username, thread);
         const message = this.said.at(-1);
         if (message)
           message["files"] = [{ id: file?.id, name: file?.title, size: 6 }];
@@ -194,7 +202,12 @@ export class FakeSlack {
       (inclusive === "true"
         ? Number(ts) >= Number(oldest) && Number(ts) <= end
         : Number(ts) > Number(oldest) && Number(ts) < end);
-    return ok({ messages: messages.filter(isIn).slice(0, Number(limit)) });
+    const found = messages.filter(isIn);
+    const size = Math.min(Number(limit), this.mostOnPage);
+    return ok({
+      messages: found.slice(0, size),
+      has_more: found.length > size,
+    });
   }
 }
 

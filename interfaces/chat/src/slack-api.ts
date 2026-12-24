@@ -22,6 +22,31 @@ export class SlackError extends Error {
 export const isSlackError = (error: unknown, ...codes: string[]): boolean =>
   error instanceof SlackError && codes.includes(error.code);
 
+/** What may be different a moment later, or once an admin saw to it. */
+const PASSING = [
+  "ratelimited",
+  "rate_limited",
+  "internal_error",
+  "fatal_error",
+  "service_unavailable",
+  "request_timeout",
+  "unknown_error",
+  "invalid_auth",
+  "not_authed",
+  "account_inactive",
+  "token_revoked",
+  "token_expired",
+  "org_login_required",
+  "ekm_access_denied",
+  "team_added_to_org",
+  "missing_scope",
+];
+/** Whether Slack will not do what it is asked, however often. */
+export const isRefusedBySlack = (error: unknown): boolean =>
+  error instanceof SlackError &&
+  !error.code.startsWith("http_") &&
+  !PASSING.includes(error.code);
+
 export interface SlackApiDeps {
   fetch: FetchLike;
   wait(ms: number): Promise<void>;

@@ -26,6 +26,16 @@ export interface SlackMessage {
   latest_reply?: string | undefined;
   edited?: { ts: string } | undefined;
   files?: SlackFile[] | undefined;
+  /** Messages passed on, what other apps say in a card, and link previews. */
+  attachments?: SlackAttachment[] | undefined;
+}
+interface SlackAttachment {
+  is_share?: boolean | undefined;
+  author_name?: string | undefined;
+  pretext?: string | undefined;
+  title?: string | undefined;
+  text?: string | undefined;
+  fallback?: string | undefined;
 }
 
 const slackFileSchema: z.ZodType<SlackFile> = z.object({
@@ -46,6 +56,19 @@ export const slackMessageSchema: z.ZodType<SlackMessage> = z.object({
   latest_reply: z.string().optional(),
   edited: z.object({ ts: z.string() }).optional(),
   files: z.array(slackFileSchema).optional(),
+  attachments: z
+    .array(
+      z.object({
+        is_share: z.boolean().optional().catch(undefined),
+        author_name: z.string().optional().catch(undefined),
+        pretext: z.string().optional().catch(undefined),
+        title: z.string().optional().catch(undefined),
+        text: z.string().optional().catch(undefined),
+        fallback: z.string().optional().catch(undefined),
+      }),
+    )
+    .optional()
+    .catch(undefined),
 });
 
 /** What people write; the others say that somebody joined, left and such. */
@@ -90,7 +113,7 @@ export function readSlackMessage(
       name: given(username) ?? (user ? nameOf(user) : "An app"),
       isOwn: user === bot.userId || botId === bot.botId,
     },
-    text: said ? textOf(message.text, nameOf) : "",
+    text: said ? textOf(wordsIn(message), nameOf) : "",
     ...(edited && { edited: edited.ts }),
     ...(threadTs && threadTs !== ts && { replyTo: threadTs }),
     mentions: said
@@ -109,6 +132,25 @@ export function readSlackMessage(
         }))
       : [],
   };
+}
+
+/** Its words, with those of a message it passes on, or of a card. */
+function wordsIn({ text, files, attachments = [] }: SlackMessage): string {
+  const passedOn = attachments
+    .filter(({ is_share: isShare }) => isShare)
+    .map((one) => {
+      const who = given(one.author_name);
+      return `Forwarded${who ? ` from ${who}` : ""}: ${one.text ?? one.fallback ?? ""}`;
+    });
+  // Beside words of its own, the rest only previews its links.
+  const isCard = text.trim() === "" && !files?.length;
+  const cards = attachments
+    .filter(({ is_share: isShare }) => isCard && !isShare)
+    .map(({ pretext, title, text: body, fallback }) => {
+      const words = [pretext, title, body].filter(Boolean).join("\n");
+      return words === "" ? (fallback ?? "") : words;
+    });
+  return [text, ...passedOn, ...cards].filter(Boolean).join("\n");
 }
 
 /** Change what is written, and leave code in it as it is. */
@@ -136,6 +178,12 @@ function textOf(text: string, nameOf: (id: string) => string): string {
   return outsideCode(named, slackMrkdwnToMarkdown, unescapeSlackText).trim();
 }
 
+/** Around a person's id, until the rest is escaped; nobody types these. */
+const MARK = ["\uE000", "\uE001"] as const;
+export const markPerson = (id: string): string => `${MARK[0]}${id}${MARK[1]}`;
+export const withoutMarks = (text: string): string =>
+  text.replace(/[\uE000\uE001]/g, "");
+
 /** What a room says, as Slack formats it; its people are marked already. */
 export function toSlackText(text: string): string {
   return outsideCode(
@@ -144,8 +192,8 @@ export function toSlackText(text: string): string {
       markdownBoldToSlackMrkdwn(escapeSlackText(part))
         .replace(/~~(.+?)~~/g, "~$1~")
         .replace(/\[([^\]\n|]+)\]\((https?:\/\/[^\s)|]+)\)/g, "<$2|$1>")
-        // The marks for people, which escaping took for ordinary signs.
-        .replace(/&lt;@([A-Z0-9]+)&gt;/g, "<@$1>"),
-    escapeSlackText,
+        .replace(/\uE000([A-Z0-9]+)\uE001/g, "<@$1>"),
+    // In code, a name is only a name.
+    (code) => escapeSlackText(code.replace(/\uE000([A-Z0-9]+)\uE001/g, "@$1")),
   );
 }

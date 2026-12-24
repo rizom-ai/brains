@@ -12,6 +12,7 @@ import {
   type ActorRef,
 } from "@brains/contracts";
 import { KeyedSerialQueue } from "@brains/utils/serial-queue";
+import { z } from "@brains/utils/zod";
 import type { AccountRoom } from "../account-rooms";
 import type { ActingAccount } from "../room-making";
 import {
@@ -26,7 +27,7 @@ import type { Door, DoorStore } from "./door-store";
 
 export interface RoomDoorsDeps extends Pick<
   DoorRelayDeps,
-  "app" | "devices" | "people" | "actAs" | "now"
+  "app" | "brain" | "devices" | "people" | "actAs" | "now"
 > {
   relay: Pick<
     DoorRelay,
@@ -43,6 +44,11 @@ export interface RoomDoorsDeps extends Pick<
   ): AsyncIterable<unknown>;
   failed(message: string, error: unknown): void;
 }
+
+const powerSchema = z.looseObject({
+  users: z.record(z.string(), z.number()).default({}),
+  redact: z.number().optional(),
+});
 
 /** How often the newest page of a channel is compared with the room. */
 const COMPARE_MS = 5 * 60_000;
@@ -263,6 +269,7 @@ export class RoomDoors {
       title,
     );
     await relay.bringIn(roomId, account);
+    await this.letBrainRemove(by, roomId);
     const heard = await devices.send({
       matrixUserId: by.matrixUserId,
       roomId,
@@ -288,6 +295,7 @@ export class RoomDoors {
         text: `This channel is now connected to the room ${room.name}. ${LEFT_TO_READ}`,
         mentions: [],
       })
+      .then(({ messageIds }) => store.setNotices(roomId, messageIds))
       .catch(async (error: unknown) => {
         await store.setDoor(roomId, {
           state: "ended",
@@ -300,6 +308,27 @@ export class RoomDoors {
       });
     void this.tend();
     return "done";
+  }
+
+  /**
+   * In a room somebody made, the brain can remove nobody's messages but its
+   * own. What comes through the door has to be removable, also when its
+   * writer left. Only who made the room can give that right.
+   */
+  private async letBrainRemove(
+    by: ActingAccount,
+    roomId: string,
+  ): Promise<void> {
+    const path = `/rooms/${encodeURIComponent(roomId)}/state/m.room.power_levels/`;
+    const brain = this.deps.brain.matrixUserId;
+    try {
+      const levels = powerSchema.parse(await by.request("GET", path));
+      if ((levels.users[brain] ?? 0) >= (levels.redact ?? 50)) return;
+      const users = { ...levels.users, [brain]: levels.redact ?? 50 };
+      await by.request("PUT", path, { ...levels, users }, [403]);
+    } catch (error) {
+      this.deps.failed("The brain may not remove messages in a room", error);
+    }
   }
 
   private async disconnect(

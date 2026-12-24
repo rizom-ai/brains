@@ -204,10 +204,21 @@ const written = z.discriminatedUnion("status", [
   z.object({ status: z.literal("open"), messageIds: z.array(z.string()) }),
 ]);
 
+export interface DoorWriteRequest extends DoorPlace, DoorWords {
+  file?: RoomFile | undefined;
+  /** How many of the messages it becomes are there already. */
+  sent?: number | undefined;
+}
+export interface DoorWritten {
+  /** Those written now, in order. */
+  messageIds: string[];
+  /** Whether that was the rest of it; if not, ask again for what is left. */
+  isAll: boolean;
+}
 /** Say something in the channel; a long text becomes several messages. */
 export const doorWriteContract: BusContract<
-  Request<DoorPlace & DoorWords & { file?: RoomFile | undefined }>,
-  Request<DoorAnswer<{ messageIds: string[] }>>,
+  Request<DoorWriteRequest>,
+  Request<DoorAnswer<DoorWritten>>,
   "request"
 > = defineBusContract({
   channel: "doors:write",
@@ -215,8 +226,16 @@ export const doorWriteContract: BusContract<
     ...placeShape,
     ...wordsShape,
     file: fileSchema.optional(),
+    sent: z.number().int().min(0).optional(),
   }),
-  response: written,
+  response: z.discriminatedUnion("status", [
+    closed,
+    z.object({
+      status: z.literal("open"),
+      messageIds: z.array(z.string()),
+      isAll: z.boolean(),
+    }),
+  ]),
   delivery: "request",
 });
 

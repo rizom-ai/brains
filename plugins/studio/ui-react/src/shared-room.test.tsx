@@ -198,6 +198,19 @@ describe("a room with another team", () => {
     ]);
   });
 
+  it("can be left with the whole team once the trust has ended too", async () => {
+    const { teams: _, ...room } = SHARED;
+    const people = room.people.map(({ id, name, is, team }) =>
+      team ? { id, name } : { id, name, is },
+    );
+    await show({ ...room, people });
+    await act(async () =>
+      document.querySelector<HTMLElement>(".studio-room-who")?.click(),
+    );
+    await press("Leave with your team");
+    expect(shown()).toContain("and so can the others");
+  });
+
   it("can still be read after they left, and not written in", async () => {
     await show({ ...SHARED, access: "over" });
     expect(shown()).toContain("Hello");

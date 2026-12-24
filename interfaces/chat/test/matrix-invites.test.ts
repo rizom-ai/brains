@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { matrixInviteDecision } from "../src/matrix-invites";
+import { isCrowd, isForTwo, matrixInviteDecision } from "../src/matrix-invites";
+
+const member = (id: string, membership: string): object => ({
+  type: "m.room.member",
+  state_key: id,
+  content: { membership },
+});
 
 const trust = {
   getA2APeerTrust: async (
@@ -18,6 +24,22 @@ function decide(
     isTeammate: async (userId) => userId === "@mira:brain.example",
   })({ roomID: "!r:host.example", ...invite });
 }
+
+describe("a room said to be for two", () => {
+  it("is one of two people, or two brains, and no more", async () => {
+    const invite = { roomID: "!r", isDirect: true, inviter: "@a:x" };
+    expect(isForTwo(invite)).toBe(true);
+    expect(isForTwo({ ...invite, isDirect: false })).toBe(false);
+    expect(isForTwo({ ...invite, isDirect: false, inviter: "@_brain:x" })).toBe(
+      true,
+    );
+    const crowd = (...members: object[]): Promise<boolean> =>
+      isCrowd({ roomState: async () => members }, "!r");
+    const two = [member("@a:x", "join"), member("@_brain:y", "join")];
+    expect(await crowd(...two, member("@gone:x", "leave"))).toBe(false);
+    expect(await crowd(...two, member("@b:x", "invite"))).toBe(true);
+  });
+});
 
 describe("which Matrix invites the bot accepts", () => {
   it("accepts a direct invite from anyone while DMs are allowed", async () => {

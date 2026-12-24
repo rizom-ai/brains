@@ -1,7 +1,6 @@
 import type { MatrixMediaSource } from "@brains/utils/matrix-media";
 import {
   DOOR_PLATFORM_NAMES,
-  isDoorAccount,
   ROOM_DOOR_MARK,
   ROOM_NOTE_MARK,
   roomDoorMarkSchema,
@@ -76,12 +75,20 @@ export function fileOf({ type, content }: RoomMessage):
   };
 }
 
+/** What another team's brain says of a room; other words are a message. */
+const TEAM_NOTE =
+  /^(?:joined with|invited|left this room with everyone from) [^\n]{1,300}$/;
+
 /** A page of the homeserver's, newest first, as people read it. */
 export function messagesOf(
   page: RoomMessage[],
   /** Everyone with several accounts is one person. */
   people: readonly { accounts: string[] }[],
+  /** Whether an account is one the brain holds for a connected channel. */
+  isDoor: (matrixUserId: string) => boolean,
 ): RoomMessageView[] {
+  const isOurs = (sender: string): boolean =>
+    isDoor(sender) || people.some(({ accounts }) => accounts.includes(sender));
   const from = (sender: string): string =>
     people.find(({ accounts }) => accounts.includes(sender))?.accounts[0] ??
     sender;
@@ -89,7 +96,8 @@ export function messagesOf(
   const shown = page.flatMap((message): RoomMessageView[] => {
     const { eventId: id, sender, sentAt, type } = message;
     const { data } = contentSchema.safeParse(message.content);
-    const mark = data?.[ROOM_DOOR_MARK];
+    // Anyone can put a mark on what they send; only ours is true.
+    const mark = isOurs(sender) ? data?.[ROOM_DOOR_MARK] : undefined;
     const view = (
       body: RoomMessageView["body"],
       replyTo?: string,
@@ -98,7 +106,7 @@ export function messagesOf(
         id,
         from: from(sender),
         // Its own account there has no person behind it to name.
-        ...(isDoorAccount(sender) && {
+        ...(isDoor(sender) && {
           name: mark?.name ?? "Someone elsewhere",
         }),
         ...(mark &&
@@ -110,7 +118,7 @@ export function messagesOf(
     ];
     // What a connected channel lost is gone here too, without a trace.
     const removed = (): RoomMessageView[] =>
-      isDoorAccount(sender) ? [] : view({ kind: "removed" });
+      isDoor(sender) ? [] : view({ kind: "removed" });
     if (type === "m.room.encrypted")
       // One that cannot be read has no content; a removed one an empty one.
       return message.content ? removed() : view({ kind: "unreadable" });
@@ -126,8 +134,9 @@ export function messagesOf(
       return [];
     }
     if (data?.body === undefined) return removed();
-    if (mark?.isNote || data[ROOM_NOTE_MARK])
-      return view({ kind: "note", text: data.body });
+    const isNote =
+      data[ROOM_NOTE_MARK] && (isOurs(sender) || TEAM_NOTE.test(data.body));
+    if (mark?.isNote || isNote) return view({ kind: "note", text: data.body });
     const file = fileOf(message);
     if (file) return view(file.view);
     // Only its writer can edit a message.

@@ -574,6 +574,7 @@ export function createMatrixServerPackage(
             }),
         );
         let tendRooms: (() => Promise<void>) | undefined;
+        let withdrawFrom: ((teamId: string) => Promise<void>) | undefined;
         // Answered from the start: until its room is reached, a connected
         // channel would otherwise be answered in the other app itself.
         const doorStore = new DoorStore((options) =>
@@ -600,6 +601,8 @@ export function createMatrixServerPackage(
               await (payload.level === "trusted"
                 ? rooms.trusted(payload.domain)
                 : rooms.revoked(payload.domain));
+              if (payload.level !== "trusted")
+                await withdrawFrom?.(payload.domain);
               // Whom people can share a room with.
               void tendRooms?.();
             } catch (error) {
@@ -1023,6 +1026,8 @@ export function createMatrixServerPackage(
             people: (): TeamPerson[] => team,
             teams: (): ReadonlyMap<string, string> => otherTeams,
             actAs,
+            accountRooms: roomsOf,
+            wait: (ms): Promise<void> => Bun.sleep(ms),
             devices: deviceProcess,
             left: leftRooms,
             failed: (error): void =>
@@ -1300,6 +1305,7 @@ export function createMatrixServerPackage(
               mediaAs,
             });
           tendRooms = tendKeptRooms;
+          withdrawFrom = (teamId): Promise<void> => visiting.withdraw(teamId);
           people = devices;
           runtime.operationalHealth("matrix-devices", () => devices.health());
           const round = async (): Promise<void> => {

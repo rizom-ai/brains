@@ -6,6 +6,8 @@ import type {
   DoorPlace,
   DoorReadRequest,
   DoorWords,
+  DoorWriteRequest,
+  DoorWritten,
   RoomFile,
 } from "@brains/contracts";
 import { DOOR_PLATFORM_NAMES, ROOM_FILE_MAX_BYTES } from "@brains/contracts";
@@ -69,6 +71,10 @@ interface Webhook {
   token: string;
 }
 const sentSchema = z.object({ id: z.string() });
+const postedSchema = z.object({
+  id: z.string(),
+  channel_id: z.string().optional(),
+});
 const slowDownSchema = z.object({ retry_after: z.number() });
 
 class DiscordError extends Error {
@@ -79,6 +85,11 @@ class DiscordError extends Error {
     this.status = status;
   }
 }
+const isMissing = (error: unknown): boolean =>
+  error instanceof DiscordError && error.status === 404;
+/** Discord says no to what it is asked, and will again. */
+const isRefused = (error: unknown): boolean =>
+  error instanceof DiscordError && error.status === 400;
 const isGone = (error: unknown): boolean =>
   error instanceof DiscordError && [403, 404].includes(error.status);
 
@@ -128,11 +139,39 @@ export class DiscordDoor implements ChannelDoor {
       throw error;
     }
     const newest = open.channel.last_message_id;
+    // Without the right to read back, Discord answers that there is nothing.
+    if (newest && !(await this.canRead(open))) return { status: "not-allowed" };
     return {
       status: "open",
       name: open.channel.name,
       ...(newest && { newest }),
     };
+  }
+
+  private async canRead({ bot, channel }: OpenChannel): Promise<boolean> {
+    const page = await this.asBot(
+      bot,
+      "GET",
+      `/channels/${channel.id}/messages?limit=1`,
+    );
+    if (z.array(z.unknown()).parse(page).length > 0) return true;
+    // Or everything in it was deleted, where the right itself tells.
+    return this.isReadable({ bot, channel });
+  }
+
+  /** Whether the bot's own look at a message there says it is not there. */
+  private async isReadable({ bot, channel }: OpenChannel): Promise<boolean> {
+    try {
+      await this.asBot(
+        bot,
+        "GET",
+        `/channels/${channel.id}/messages/${channel.last_message_id}`,
+      );
+      return true;
+    } catch (error) {
+      if (!(error instanceof DiscordError)) throw error;
+      return error.status === 404;
+    }
   }
 
   read(
@@ -201,20 +240,19 @@ export class DiscordDoor implements ChannelDoor {
     });
   }
 
-  write(
-    input: DoorPlace & DoorWords & { file?: RoomFile | undefined },
-  ): Promise<DoorAnswer<{ messageIds: string[] }>> {
+  write(input: DoorWriteRequest): Promise<DoorAnswer<DoorWritten>> {
     return this.gate.at(input, async (open) => {
-      const { file } = input;
+      const { file, sent = 0 } = input;
+      const texts = wordsOf(input, open.channel);
       try {
-        if (file)
-          return { messageIds: [await this.sendFile(open, input, file)] };
-        const texts = wordsOf(input, open.channel);
-        return { messageIds: await this.sendAll(open, input, texts) };
+        if (file && sent === 0) {
+          const id = await this.sendFile(open, input, file, texts[0] ?? "");
+          return { messageIds: [id], isAll: texts.length <= 1 };
+        }
+        return await sendParts(texts, this.partSender(open, input), sent);
       } catch (error) {
         // Discord will not take it, however often it is asked.
-        if (error instanceof DiscordError && error.status === 400)
-          return { messageIds: [] };
+        if (isRefused(error)) return { messageIds: [], isAll: true };
         throw error;
       }
     });
@@ -231,16 +269,17 @@ export class DiscordDoor implements ChannelDoor {
           content: texts[index],
           allowed_mentions: { parse: [] },
         }).catch((error: unknown) => {
-          // Somebody deleted it there; there is nothing to change.
-          if (!(error instanceof DiscordError) || error.status !== 404)
-            throw error;
+          // Somebody deleted it there, or it cannot say this: it stays.
+          if (!isMissing(error) && !isRefused(error)) throw error;
         });
       }
       await this.takeBack(open, input.as, input.messageIds.slice(texts.length));
-      const more = texts.slice(kept.length);
-      return {
-        messageIds: [...kept, ...(await this.sendAll(open, input, more))],
-      };
+      const { messageIds } = await sendParts(
+        texts,
+        this.partSender(open, input),
+        kept.length,
+      );
+      return { messageIds: [...kept, ...messageIds] };
     });
   }
 
@@ -317,14 +356,11 @@ export class DiscordDoor implements ChannelDoor {
     return webhook;
   }
 
-  private sendAll(
+  private partSender(
     open: OpenChannel,
     words: DoorWords,
-    texts: string[],
-  ): Promise<string[]> {
-    return sendParts(texts, (content, isFirst) =>
-      this.send(open, words, { content }, isFirst),
-    );
+  ): Parameters<typeof sendParts>[1] {
+    return (content, isFirst) => this.send(open, words, { content }, isFirst);
   }
 
   private async send(
@@ -362,7 +398,19 @@ export class DiscordDoor implements ChannelDoor {
     const attempt = async (): Promise<string> => {
       const { id, token } = await this.webhookOf(open);
       const path = `/webhooks/${id}/${token}?wait=true`;
-      return sentSchema.parse(await this.request("POST", path, {}, payload)).id;
+      const posted = postedSchema.parse(
+        await this.request("POST", path, {}, payload),
+      );
+      if (!posted.channel_id || posted.channel_id === open.channel.id)
+        return posted.id;
+      // Somebody moved the webhook: nothing may stay in that other channel.
+      this.webhooks.delete(open.channel.id);
+      await this.request(
+        "DELETE",
+        `/webhooks/${id}/${token}/messages/${posted.id}`,
+        {},
+      );
+      throw new DiscordError(404, "POST");
     };
     try {
       return await attempt();
@@ -378,13 +426,20 @@ export class DiscordDoor implements ChannelDoor {
     open: OpenChannel,
     words: DoorWords,
     file: RoomFile,
+    caption: string,
   ): Promise<string> {
     try {
-      return await this.send(open, words, { content: "" }, true, file);
+      return await this.send(open, words, { content: caption }, true, file);
     } catch (error) {
       if (!(error instanceof DiscordError) || error.status !== 413) throw error;
-      const content = `${file.name} (too large for Discord; it is in the room)`;
-      return this.send(open, words, { content }, true);
+      const note = `${file.name} (too large for Discord; it is in the room)`;
+      const content = [note, caption].filter(Boolean).join("\n");
+      return this.send(
+        open,
+        words,
+        { content: content.slice(0, MESSAGE_LENGTH) },
+        true,
+      );
     }
   }
 
