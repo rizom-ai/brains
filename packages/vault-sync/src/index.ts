@@ -21,6 +21,11 @@ export {
   type OtherBrainFound,
   type EntryLinkAnswer,
   type LinkableBrain,
+  type CommentAction,
+  type CommentMark,
+  type CommentPassage,
+  type CommentRemark,
+  type CommentThread,
 } from "./drive-client";
 export {
   ChangeFollower,
@@ -33,6 +38,8 @@ export { DELETE_LIMIT, SyncEngine } from "./engine";
 export type {
   AskAnswer,
   BrainsAnswer,
+  CommentAnswer,
+  CommentsAnswer,
   FoundNote,
   PublishAnswer,
   RelatedAnswer,
@@ -52,6 +59,7 @@ export type {
 } from "./sync-report";
 export { imagesDown, imagesUp } from "./images";
 export {
+  COMMENT_TYPE,
   CONFLICTS_FOLDER,
   IMAGE_FOLDER,
   conflictCopyPath,

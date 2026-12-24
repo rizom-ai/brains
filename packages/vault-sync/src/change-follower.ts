@@ -14,6 +14,12 @@ export interface ChangeFollowerOptions {
     onChange: (types: string[]) => void,
     onReset: () => void,
   ) => Watching;
+  /**
+   * Every type the brain said changed, as it is heard: the brain's own too,
+   * which no vault holds and no sync fetches, such as `COMMENT_TYPE`. For
+   * whoever shows something of the brain beside the files and reads it again.
+   */
+  onChanged?: (types: string[]) => void;
   /** Fetch what changed in these types. */
   syncTypes: (types: string[]) => Promise<void>;
   /** Changes may have been missed: compare everything. */
@@ -62,7 +68,9 @@ export class ChangeFollower {
     watching.current = this.options.watch(
       key,
       (types) => {
-        if (mine()) this.gather(types);
+        if (!mine()) return;
+        this.options.onChanged?.(types);
+        this.gather(types);
       },
       () => {
         if (mine()) this.options.fullSync();
