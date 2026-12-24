@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1188
+
+### Patch Changes
+
+- [#1895](https://github.com/rizom-ai/brains/pull/1895) [`b8d644c`](https://github.com/rizom-ai/brains/commit/b8d644cc4703f8299852644e74b2a3fd5b338e3b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Someone invited to a brain can come in through a brain they already have. The page the invitation opens offers **Use your brain** beside creating a passkey: they approve on their own brain, are in with the role they were invited with, and sign in through that brain from then on. It works for a replacement setup link too.
+
+- [#1896](https://github.com/rizom-ai/brains/pull/1896) [`16d631c`](https://github.com/rizom-ai/brains/commit/16d631c1228df1c89f9771a8408c424ae0009a5f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Inbox, Board and opportunity reviews now check what you asked before counting a recommendation as the result. You can ask a side question or get a recap, then pick up the same review without starting over. Chat also checks for a request to change an expected decision date so a suggested check-in doesn't get recorded as a funder's deadline.
+
+- [#1895](https://github.com/rizom-ai/brains/pull/1895) [`7552b5f`](https://github.com/rizom-ai/brains/commit/7552b5fadf8d6b330a7ac6e41d10534d2b8a14f6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Two teams can share a room, each from its own brain. Someone opens a room and invites a team whose brain theirs trusts. An admin of that team sees the invitation in their own Studio and chooses who takes part. Both brains are in the room and say there only what both teams may see. Studio shows people under their own team. An admin can leave with the whole team, who can still read what was said until then.
+
 ## 0.2.0-alpha.1187
 
 ### Patch Changes

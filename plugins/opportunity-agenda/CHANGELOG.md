@@ -1,5 +1,16 @@
 # @brains/opportunity-agenda
 
+## 0.2.0-alpha.1188
+
+### Patch Changes
+
+- [#1896](https://github.com/rizom-ai/brains/pull/1896) [`16d631c`](https://github.com/rizom-ai/brains/commit/16d631c1228df1c89f9771a8408c424ae0009a5f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Inbox, Board and opportunity reviews now check what you asked before counting a recommendation as the result. You can ask a side question or get a recap, then pick up the same review without starting over. Chat also checks for a request to change an expected decision date so a suggested check-in doesn't get recorded as a funder's deadline.
+- Updated dependencies [[`7552b5f`](https://github.com/rizom-ai/brains/commit/7552b5fadf8d6b330a7ac6e41d10534d2b8a14f6)]:
+  - @brains/contracts@0.2.0-alpha.1188
+  - @brains/sdk@0.2.0-alpha.1188
+  - @brains/opportunity-pipeline@0.2.0-alpha.1188
+  - @brains/utils@0.2.0-alpha.1188
+
 ## 0.2.0-alpha.1187
 
 ### Patch Changes

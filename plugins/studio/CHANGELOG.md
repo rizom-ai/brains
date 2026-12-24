@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1188
+
+### Patch Changes
+
+- [#1895](https://github.com/rizom-ai/brains/pull/1895) [`7552b5f`](https://github.com/rizom-ai/brains/commit/7552b5fadf8d6b330a7ac6e41d10534d2b8a14f6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Two teams can share a room, each from its own brain. Someone opens a room and invites a team whose brain theirs trusts. An admin of that team sees the invitation in their own Studio and chooses who takes part. Both brains are in the room and say there only what both teams may see. Studio shows people under their own team. An admin can leave with the whole team, who can still read what was said until then.
+- Updated dependencies [[`7552b5f`](https://github.com/rizom-ai/brains/commit/7552b5fadf8d6b330a7ac6e41d10534d2b8a14f6)]:
+  - @brains/contracts@0.2.0-alpha.1188
+  - @brains/sdk@0.2.0-alpha.1188
+  - @brains/document@0.2.0-alpha.1188
+  - @brains/operator-view-react@0.2.0-alpha.1188
+  - @brains/app-ui-react@0.2.0-alpha.1188
+  - @brains/brand-rizom@0.2.0-alpha.1188
+  - @brains/console-theme@0.2.0-alpha.1188
+  - @brains/installable@0.2.0-alpha.1188
+  - @brains/utils@0.2.0-alpha.1188
+
 ## 0.2.0-alpha.1187
 
 ### Patch Changes
