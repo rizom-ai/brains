@@ -17,6 +17,7 @@ import type {
   RoomInvitedView,
   RoomKind,
   RoomLeaveRequest,
+  RoomWithdrawRequest,
   RoomOpenedView,
   RoomTeam,
   RoomOpenRequest,
@@ -48,6 +49,7 @@ import {
   type Newcomer,
 } from "./room-making";
 import { fileOf, fileType, messagesOf } from "./room-messages";
+import { withoutHearts } from "./display-names";
 import type { TeamPerson } from "./team-person";
 import { RoomActivity } from "./room-activity";
 import { isBrainBot, serverOf, type VisitingTeams } from "./visiting-teams";
@@ -81,7 +83,7 @@ export interface TeamRoomsDeps {
   /** Rooms shared with them. */
   visiting: Pick<
     VisitingTeams,
-    "require" | "invite" | "invitations" | "leave" | "leftBy"
+    "require" | "invite" | "takeBack" | "invitations" | "leave" | "leftBy"
   >;
   /** Whether a room follows who is in a group. */
   isGroupRoom(roomId: string): boolean;
@@ -377,6 +379,13 @@ export class TeamRooms {
     };
   }
 
+  /** Whoever may invite a team here may also take that back. */
+  async withdraw(input: RoomWithdrawRequest): Promise<void> {
+    const { userId, roomId, teamId } = input;
+    const { by, room } = await this.ownRoom(userId, roomId);
+    await this.deps.visiting.takeBack({ userId, by, room, teamId });
+  }
+
   async leave({ userId, roomId, withTeam }: RoomLeaveRequest): Promise<void> {
     const { by, room } = await this.ownRoom(userId, roomId);
     if (!withTeam) return leaveRoom(by, roomId);
@@ -582,7 +591,8 @@ export class TeamRooms {
   }
 
   /** Someone from another team, or from who knows where. */
-  private stranger(id: string, name: string | undefined): RoomPerson {
+  private stranger(id: string, shown: string | undefined): RoomPerson {
+    const name = shown && withoutHearts(shown);
     const team = serverOf(id);
     const teamName = this.deps.teams().get(team);
     if (!teamName) return { id, name: name ?? localpart(id) };

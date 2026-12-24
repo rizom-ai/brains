@@ -72,6 +72,7 @@ let root: Root;
 let doors: RoomDoorsView;
 let messages: RoomMessageView[];
 let outcome: RoomDoorOutcome | undefined;
+let missing: string[];
 let asked: string[];
 let changes: RoomDoorChangeInput["change"][];
 
@@ -100,7 +101,10 @@ const api = new StudioApi({
     if (init?.method !== "POST") return Response.json(doors);
     changes.push(JSON.parse(String(init.body)).change);
     return outcome
-      ? Response.json({ outcome })
+      ? Response.json({
+          outcome,
+          ...(outcome === "not-allowed" && { missing }),
+        })
       : Response.json({ error: "no" }, { status: 503 });
   },
 });
@@ -160,6 +164,7 @@ beforeEach(() => {
   };
   messages = [];
   outcome = "done";
+  missing = ["Manage Webhooks"];
   asked = [];
   changes = [];
   const container = document.createElement("div");
@@ -183,11 +188,17 @@ describe("a channel of another chat app", () => {
     expect(team?.getAttribute("aria-checked")).toBe("true");
     expect(welcome?.disabled).toBe(true);
     expect(button("Connect #team")?.disabled).toBe(true);
+    expect(shown()).toContain(
+      "Tick the box first, if only your team can read #team",
+    );
     expect(shown()).toContain("Only people on our team can read #team");
     await press(document.querySelector<HTMLElement>('[type="checkbox"]'));
     outcome = "not-allowed";
     await press(button("Connect #team"));
-    expect(shown()).toContain("Manage Webhooks");
+    expect(shown()).not.toContain("Tick the box first");
+    expect(shown()).toContain(
+      "still missing “Manage Webhooks” in this channel",
+    );
     outcome = "done";
     await press(button("Connect #team"));
     expect(changes.at(-1)).toEqual({
@@ -216,6 +227,7 @@ describe("a channel of another chat app", () => {
     expect(shown()).toContain("Slack keeps its own copy");
     await press(document.querySelector<HTMLElement>('[type="checkbox"]'));
     outcome = "not-allowed";
+    missing = ["chat:write.customize"];
     await press(button("Connect #plans"));
     expect(shown()).toContain("chat:write.customize");
     expect(changes.at(-1)).toEqual({
@@ -274,8 +286,29 @@ describe("a channel of another chat app", () => {
     );
     expect(button("Reply")?.getAttribute("aria-label")).toBe("Reply to ines.m");
     expect(shown()).toContain("On the team, also writes from Discord");
-    expect(shown()).toContain("ines.mNot linked to anyone here");
+    expect(shown()).toContain("ines.mNot linked");
     expect(shown()).not.toContain("tomas_l");
+  });
+
+  it("lets an admin say who somebody from there is", async () => {
+    doors = OPEN;
+    await show(CONNECTED);
+    await press(button("Link…"));
+    expect(shown()).toContain("Discord ID 77");
+    expect(button("Link")?.disabled).toBe(true);
+    const people = [
+      ...document.querySelectorAll<HTMLElement>('[role="radio"]'),
+    ];
+    // Tomas has an account there already, and the brain is nobody.
+    expect(people).toHaveLength(1);
+    await press(people[0]);
+    await press(button("Link to you"));
+    expect(changes.at(-1)).toEqual({
+      kind: "link-person",
+      person: "77",
+      account: "@mara:brain",
+    });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it("loses what one person wrote, after saying which notes stay", async () => {

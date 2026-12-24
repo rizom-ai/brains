@@ -27,6 +27,7 @@ import {
   roomFileSendContract,
   roomInvitationContract,
   roomLeaveContract,
+  roomWithdrawContract,
   roomOpenContract,
   doorNewsContract,
   doorSpeakerContract,
@@ -111,7 +112,7 @@ import {
   personStateSchema,
 } from "./person-devices";
 import { leftRoomSchema, VisitingTeams } from "./visiting-teams";
-import { trustedTeams } from "./trusted-teams";
+import { introductions, trustedTeams } from "./trusted-teams";
 import {
   TeamRooms,
   type EveryoneRoom,
@@ -954,6 +955,7 @@ export function createMatrixServerPackage(
           let groupRooms: ReadonlyMap<string, string> = new Map();
           let team: TeamPerson[] = [];
           let otherTeams: ReadonlyMap<string, string> = new Map();
+          const introduced = introductions((url, init) => fetch(url, init));
           const leftRooms = runtime.classRuntimeState.scoped({
             namespace: "matrix-server.left-rooms",
             schema: leftRoomSchema,
@@ -1197,6 +1199,10 @@ export function createMatrixServerPackage(
             await rooms.leave(request);
             return { left: true as const };
           });
+          runtime.answer(roomWithdrawContract, async ({ request }) => {
+            await rooms.withdraw(request);
+            return { withdrawn: true as const };
+          });
           runtime.answer(roomReadContract, ({ request }) =>
             rooms.read(request),
           );
@@ -1231,7 +1237,7 @@ export function createMatrixServerPackage(
                   },
                 );
               // The team's own rooms do not wait for the others.
-              void trustedTeams(auth, runtime).then(
+              void trustedTeams(auth, runtime, introduced).then(
                 (teams) => {
                   otherTeams = teams;
                 },
@@ -1305,6 +1311,25 @@ export function createMatrixServerPackage(
                 return access.state === "resolved"
                   ? access.principal.userId
                   : undefined;
+              },
+              link: async ({
+                by,
+                userId,
+                platform,
+                account,
+                name,
+              }): Promise<void> => {
+                await auth.attachIdentity(
+                  {
+                    userId,
+                    type: platform,
+                    subject: account,
+                    label: name,
+                    verifiedAt: Date.now(),
+                    source: { kind: "admin", id: by },
+                  },
+                  { actorUserId: by },
+                );
               },
               mediaAs,
             });

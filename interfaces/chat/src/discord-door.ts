@@ -79,12 +79,18 @@ const slowDownSchema = z.object({ retry_after: z.number() });
 
 class DiscordError extends Error {
   readonly status: number;
-  constructor(status: number, method: string) {
+  /** Discord's own number for what is wrong. */
+  readonly code: number | undefined;
+  constructor(status: number, method: string, code?: number) {
     // The path can hold a webhook's token.
     super(`Discord refused a ${method} request (${status})`);
     this.status = status;
+    this.code = code;
   }
 }
+const refusalSchema = z.object({ code: z.number() });
+/** The server asks two-factor sign-in of whoever may change things there. */
+const NEEDS_TWO_FACTOR = 60003;
 const isMissing = (error: unknown): boolean =>
   error instanceof DiscordError && error.status === 404;
 /** Discord says no to what it is asked, and will again. */
@@ -132,15 +138,22 @@ export class DiscordDoor implements ChannelDoor {
   async open(place: DoorPlace): Promise<DoorOpenAnswer> {
     const open = await this.gate.enter(place, true);
     if (!open) return { status: "closed" };
+    const missing: string[] = [];
     try {
       await this.webhookOf(open);
     } catch (error) {
-      if (isGone(error)) return { status: "not-allowed" };
-      throw error;
+      if (!isGone(error)) throw error;
+      missing.push(
+        error instanceof DiscordError && error.code === NEEDS_TWO_FACTOR
+          ? "two-factor authentication for the bot’s owner"
+          : "Manage Webhooks",
+      );
     }
     const newest = open.channel.last_message_id;
     // Without the right to read back, Discord answers that there is nothing.
-    if (newest && !(await this.canRead(open))) return { status: "not-allowed" };
+    if (newest && !(await this.canRead(open)))
+      missing.push("Read Message History");
+    if (missing.length > 0) return { status: "not-allowed", missing };
     return {
       status: "open",
       name: open.channel.name,
@@ -529,7 +542,12 @@ export class DiscordDoor implements ChannelDoor {
       await this.deps.wait(Math.min(asked, SLOW_DOWN_CAP_MS));
       return this.request(method, path, headers, body, triesLeft - 1);
     }
-    if (!response.ok) throw new DiscordError(response.status, method);
+    if (!response.ok) {
+      const refusal = refusalSchema.safeParse(
+        await response.json().catch(() => undefined),
+      );
+      throw new DiscordError(response.status, method, refusal.data?.code);
+    }
     return response.status === 204 ? undefined : response.json();
   }
 }

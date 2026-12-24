@@ -24,6 +24,8 @@ export const roomStyles: Record<
   | "count"
   | "who"
   | "whoText"
+  | "whoMore"
+  | "mention"
   | "message"
   | "messageBody"
   | "body"
@@ -43,6 +45,7 @@ export const roomStyles: Record<
   | "reply"
   | "marked"
   | "missed"
+  | "elsewhere"
   | "entry"
   | "entryLink"
   | "passage"
@@ -110,6 +113,14 @@ export const roomStyles: Record<
     paddingInlineEnd: 12,
   },
   rowCopy: { display: "grid", minWidth: 0 },
+  elsewhere: {
+    margin: 0,
+    padding: "4px 12px 12px",
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    lineHeight: 1.5,
+    color: "var(--console-text-muted)",
+  },
   preview: {
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -149,6 +160,8 @@ export const roomStyles: Record<
     },
     cursor: "pointer",
   },
+  whoMore: { flexShrink: 0, textDecoration: "underline" },
+  mention: { fontWeight: 650, color: "var(--console-accent-text)" },
   whoText: {
     overflow: "hidden",
     textOverflow: "ellipsis",

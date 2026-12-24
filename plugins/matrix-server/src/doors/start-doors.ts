@@ -20,7 +20,7 @@ import { doorApp } from "./door-app";
 import { channelAccount, type DoorAccounts } from "./door-accounts";
 import { DoorRelay, type RoomMember } from "./door-relay";
 import type { DoorStore } from "./door-store";
-import { RoomDoors } from "./room-doors";
+import { RoomDoors, type RoomDoorsDeps } from "./room-doors";
 
 export interface StartDoorsInput {
   runtime: Pick<
@@ -39,6 +39,7 @@ export interface StartDoorsInput {
   accountRooms(userId: string): Promise<AccountRoom[]>;
   /** Who here has this account of another chat app. */
   userOf(platform: string, account: string): Promise<string | undefined>;
+  link: RoomDoorsDeps["link"];
   mediaAs(userId: string): Promise<MatrixMediaSession & { fetch: MatrixFetch }>;
 }
 
@@ -133,6 +134,8 @@ export function startDoors(input: StartDoorsInput): RoomDoors {
     brain,
     relay,
     actAs,
+    userOf: input.userOf,
+    link: input.link,
     accountRooms: input.accountRooms,
     follow: (room, signal): ReturnType<typeof devices.watch> =>
       devices.watch(room, signal),
@@ -141,7 +144,7 @@ export function startDoors(input: StartDoorsInput): RoomDoors {
     doors.view(request.userId, request.roomId),
   );
   runtime.answer(roomDoorChangeContract, async ({ request }) => ({
-    outcome: await doors.change(request.userId, request.roomId, request.change),
+    ...(await doors.change(request.userId, request.roomId, request.change)),
   }));
   runtime.operationalHealth("matrix-doors", () => doors.health());
   const every = (ms: number, work: () => Promise<void>): void => {

@@ -76,7 +76,10 @@ describe("the Slack channels a door can lead to", () => {
 
   it("says when the app may not write under people's names", async () => {
     slack.scopes = "chat:write,users:read,channels:history";
-    expect(await door.open(at)).toEqual({ status: "not-allowed" });
+    expect(await door.open(at)).toEqual({
+      status: "not-allowed",
+      missing: ["chat:write.customize"],
+    });
   });
 
   it("is closed once the bot is out, or the channel is not the team's", async () => {

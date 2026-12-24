@@ -697,6 +697,9 @@ export function StudioChatWorkspace(
                   invitation={invitation}
                   team={[...you, ...team]}
                   brainName={brainName}
+                  readsElsewhere={rooms.some(
+                    ({ access }) => access === "keys-elsewhere",
+                  )}
                   onAnswer={async (people) => {
                     const { roomId } = invitation;
                     await api.answerRoomInvitation({ roomId, people });

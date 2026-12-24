@@ -578,6 +578,7 @@ export const chatThreadStyles: Record<
   },
   speaker: {
     display: "inline-flex",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 6,
     paddingTop: 0,

@@ -193,6 +193,13 @@ export function NewConversation(props: {
                 onChoose={() => setBrain(!brain)}
               />
             </div>
+            {!isReady && (
+              <p className={chatClass("", roomStyles.asideText)}>
+                {name.trim() === ""
+                  ? "Give the room a name first."
+                  : "Choose at least one person or team."}
+              </p>
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={props.onClose}>
                 Cancel

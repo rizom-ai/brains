@@ -26,7 +26,7 @@ import {
   roomDoorChangeContract,
   roomDoorsContract,
   type RoomDoorChangeInput,
-  type RoomDoorOutcome,
+  type RoomDoorChanged,
   type RoomDoorsView,
   roomFileSendContract,
   roomPageSchema,
@@ -44,6 +44,7 @@ import {
   type RoomInvitationInput,
   type RoomInvitedView,
   type RoomLeaveInput,
+  type RoomWithdrawInput,
   type RoomOpenedView,
   type RoomAddInput,
   type RoomOpenInput,
@@ -792,6 +793,10 @@ export class StudioApi {
     await this.sendJson<unknown>(this.path("room-leave"), input);
   }
 
+  async withdrawInvitation(input: RoomWithdrawInput): Promise<void> {
+    await this.sendJson<unknown>(this.path("room-withdraw"), input);
+  }
+
   /** Come into another team's room with some of the team, or decline. */
   async answerRoomInvitation(input: RoomInvitationInput): Promise<void> {
     await this.sendJson<unknown>(this.path("room-invitation"), input);
@@ -805,10 +810,10 @@ export class StudioApi {
     );
   }
 
-  async changeRoomDoor(input: RoomDoorChangeInput): Promise<RoomDoorOutcome> {
+  async changeRoomDoor(input: RoomDoorChangeInput): Promise<RoomDoorChanged> {
     return roomDoorChangeContract.response.parse(
       await this.sendJson<unknown>(this.path("room-doors"), input),
-    ).outcome;
+    );
   }
 
   /** The notes made from what someone said in a room. */

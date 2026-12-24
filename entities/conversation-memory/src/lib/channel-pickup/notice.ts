@@ -50,12 +50,14 @@ function claimNoun(kind: NonNullable<NoticeCard["kind"]>): string {
 function claimLine(
   card: NoticeCard,
   kind: NonNullable<NoticeCard["kind"]>,
+  /** Whether the title says already what it is. */
+  isNamed: boolean,
 ): string {
   if (card.undo?.outcome === "removed") {
     return `~~${card.title}~~ · removed by ${card.undo.by}`;
   }
   if (card.change === "superseded") return `Superseded: ~~${card.title}~~`;
-  const named = `${claimNoun(kind)}: ${card.title}`;
+  const named = isNamed ? card.title : `${claimNoun(kind)}: ${card.title}`;
   return card.undo?.outcome === "kept"
     ? `${named} · kept: edited since`
     : named;
@@ -87,8 +89,11 @@ function noticeTitle({ cards, forGroup }: ChannelNotice): string {
   return claims === 1 ? `${noun} recorded` : `${noun}s recorded`;
 }
 
-function cardLine(card: NoticeCard): string {
-  if (card.kind) return claimLine(card, card.kind);
+function cardLine(card: NoticeCard, title: string): string {
+  if (card.kind) {
+    const isNamed = title.startsWith(claimNoun(card.kind));
+    return claimLine(card, card.kind, isNamed);
+  }
   const named = [
     card.title,
     card.owner,
@@ -113,9 +118,10 @@ function cardLine(card: NoticeCard): string {
  * is listed without one.
  */
 export function noticeContent(notice: ChannelNotice): SpaceNoticeContent {
+  const title = noticeTitle(notice);
   return {
-    title: noticeTitle(notice),
-    lines: notice.cards.map(cardLine),
+    title,
+    lines: notice.cards.map((card) => cardLine(card, title)),
     actions: notice.cards
       .filter(
         (card) =>

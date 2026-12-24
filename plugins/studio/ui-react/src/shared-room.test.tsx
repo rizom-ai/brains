@@ -152,14 +152,18 @@ afterEach(async () => {
 describe("a room with another team", () => {
   it("says at the top, beside each name and where one writes who reads it", async () => {
     await show(SHARED);
-    expect(shown()).toContain("Your team’s 2, Marrow Quay’s 1 and both brains");
+    expect(shown()).toContain(
+      "2 from your team, 1 from Marrow Quay and both brains",
+    );
     expect(whoReads(SHARED, true)).toBe("Your team and Marrow Quay");
     expect(
       [...document.querySelectorAll(".studio-room-via")].map(
         ({ textContent }) => textContent,
       ),
     ).toEqual(["Marrow Quay"]);
-    expect(shown()).toContain("People from Marrow Quay see this too.");
+    expect(shown()).toContain(
+      "People from Marrow Quay see this too. To ask their brain, write @Alder.",
+    );
   });
 
   it("shows people under their own team, and invites one more", async () => {
@@ -195,6 +199,68 @@ describe("a room with another team", () => {
     await press("Yes, leave with everyone");
     expect(posted).toEqual([
       ["room-leave", { roomId: "!lantern", withTeam: true }],
+    ]);
+  });
+
+  it("marks who a message is for, and waits for the brain it asks", async () => {
+    messages = [
+      {
+        ...said("$1", "@mara:juniper.test", "@Alder and @nobody, hi"),
+        sentAt: Date.now(),
+      },
+    ];
+    await show(SHARED);
+    const marked = [...document.querySelectorAll(".studio-room-mention")];
+    expect(marked.map(({ textContent }) => textContent)).toEqual(["@Alder"]);
+    expect(shown()).toContain("Waiting for Alder…");
+  });
+
+  it("says where the rooms are of someone whose Matrix app holds their keys", async () => {
+    const everyone: Room = {
+      id: "!all",
+      kind: "team",
+      name: "Everyone",
+      access: "keys-elsewhere",
+      people: [],
+    };
+    await render(
+      <RoomList rooms={[everyone]} activeRoomId={null} onSelect={() => {}} />,
+    );
+    expect(shown()).toContain("In your Matrix app");
+    expect(shown()).toContain("Your other rooms are there too");
+    expect(shown()).not.toContain("Nothing said yet");
+    await render(
+      <AnswerInvitation
+        invitation={INVITATION}
+        team={[]}
+        brainName="Alder"
+        readsElsewhere
+        onAnswer={async () => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    expect(shown()).toContain("in your Matrix app, not here");
+  });
+
+  it("takes an invitation back until the other team answers it", async () => {
+    await show(SHARED);
+    const openPeople = (): Promise<void> =>
+      act(async () =>
+        document.querySelector<HTMLElement>(".studio-room-who")?.click(),
+      );
+    await openPeople();
+    expect(shown()).not.toContain("Withdraw invitation");
+    const people = SHARED.people.filter(({ id }) => !id.startsWith("@lena"));
+    await show({ ...SHARED, people });
+    expect(shown()).toContain(
+      "Marrow Quay has not answered the invitation yet",
+    );
+    expect(shown()).toContain("and the brain · Marrow Quay invited");
+    expect(shown()).not.toContain("see this too");
+    await press("Withdraw invitation");
+    expect(posted).toContainEqual([
+      "room-withdraw",
+      { roomId: SHARED.id, teamId: ALDER.id },
     ]);
   });
 

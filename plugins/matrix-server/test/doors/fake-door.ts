@@ -13,7 +13,7 @@ import type { TeamPerson } from "../../src/team-rooms";
 import { DoorClosedError, type DoorApp } from "../../src/doors/door-app";
 import { DoorRelay, type DoorRelayDeps } from "../../src/doors/door-relay";
 import { DoorStore, type OpenRows } from "../../src/doors/door-store";
-import { RoomDoors } from "../../src/doors/room-doors";
+import { RoomDoors, type RoomDoorsDeps } from "../../src/doors/room-doors";
 
 export const ROOM = "!team:brain";
 export const BOT = "@_brain:brain";
@@ -95,6 +95,8 @@ export class DoorWorld {
   ];
   /** Accounts of the other app that are someone's here. */
   linked: Map<string, string> = new Map();
+  /** What an admin linked from the room. */
+  links: Parameters<RoomDoorsDeps["link"]>[0][] = [];
   /** Teammates whose device does not run yet. */
   starting: Set<string> = new Set();
   about: AccountRoom["about"];
@@ -119,6 +121,12 @@ export class DoorWorld {
     this.doors = new RoomDoors({
       ...deps,
       relay: this.relay,
+      userOf: async (_platform, account): Promise<string | undefined> =>
+        this.linked.get(account),
+      link: async (input): Promise<void> => {
+        this.links.push(input);
+        this.linked.set(input.account, input.userId);
+      },
       accountRooms: async (): Promise<AccountRoom[]> => [
         {
           id: ROOM,
@@ -244,7 +252,7 @@ export class DoorWorld {
           !this.isTeams
             ? { status: "closed" }
             : !this.mayWrite
-              ? { status: "not-allowed" }
+              ? { status: "not-allowed", missing: ["Manage Webhooks"] }
               : {
                   status: "open",
                   name: "team",
@@ -332,7 +340,7 @@ export class DoorWorld {
         idOf: (account) => `@${account}:brain`,
       },
       people: () => this.team,
-      personOf: async (_platform, person) =>
+      personOf: async (_platform, person): Promise<TeamPerson | undefined> =>
         this.team.find(({ userId }) => userId === this.linked.get(person)),
       actAs: async (userId): Promise<ActingAccount | undefined> => {
         const [id] =

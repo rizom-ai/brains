@@ -8,6 +8,7 @@ import {
   roomFileSendContract,
   roomInvitationContract,
   roomLeaveContract,
+  roomWithdrawContract,
   roomOpenContract,
   roomReadContract,
   projectNoticesContract,
@@ -148,6 +149,7 @@ describe("rooms in Studio", () => {
     carries(roomOpenContract.name, { roomId: "!new", unreached: [] });
     carries(roomAddContract.name, { unreached: [] });
     carries(roomLeaveContract.name, { left: true });
+    carries(roomWithdrawContract.name, { withdrawn: true });
     const open = {
       kind: "room",
       name: "Festival",
@@ -162,14 +164,24 @@ describe("rooms in Studio", () => {
       body: { roomId: ROOM, people: ["@bob:brain"], userId: "bob" },
     });
     await call("room-leave", { body: { roomId: ROOM } });
+    const invited = { roomId: ROOM, teamId: "alder.test" };
+    expect((await call("room-withdraw", { body: invited })).body).toEqual({
+      withdrawn: true,
+    });
     expect(asked).toEqual([
       { userId: "ada", open },
       { userId: "ada", roomId: ROOM, people: ["@bob:brain"] },
       { userId: "ada", roomId: ROOM },
+      { userId: "ada", ...invited },
     ]);
     const nobody = { body: { ...open, people: [] } };
     expect((await call("rooms", nobody)).status).toBe(400);
-    for (const path of ["rooms", "room-people", "room-leave"]) {
+    for (const path of [
+      "rooms",
+      "room-people",
+      "room-leave",
+      "room-withdraw",
+    ]) {
       const other = { body: open, origin: "https://evil.example" };
       expect((await call(path, other)).status).toBe(403);
     }

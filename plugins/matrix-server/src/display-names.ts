@@ -6,6 +6,10 @@ const displayNameSchema = z.object({ displayname: z.string().optional() });
 /** What Tuwunel puts after a new account's name unless told otherwise. */
 const ADDED_SUFFIX = " 💕";
 
+/** Someone else's name, without what their homeserver added to it. */
+export const withoutHearts = (name: string): string =>
+  name.endsWith(ADDED_SUFFIX) ? name.slice(0, -ADDED_SUFFIX.length) : name;
+
 /**
  * Give a Matrix account the display name `name` returns for the one it shows
  * now. Nothing is written when that is the same name, or none.

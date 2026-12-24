@@ -145,7 +145,10 @@ describe("the channels a door can lead to", () => {
           ? new Response("{}", { status: 403 })
           : undefined,
     ];
-    expect(await door().open(at)).toEqual({ status: "not-allowed" });
+    expect(await door().open(at)).toEqual({
+      status: "not-allowed",
+      missing: ["Read Message History"],
+    });
     // Or everything in it was deleted, which is no reason.
     handlers = handlers.slice(0, 1);
     expect((await door().open(at)).status).toBe("open");
@@ -158,7 +161,23 @@ describe("the channels a door can lead to", () => {
           ? new Response("{}", { status: 403 })
           : undefined,
     ];
-    expect(await door().open(at)).toEqual({ status: "not-allowed" });
+    expect(await door().open(at)).toEqual({
+      status: "not-allowed",
+      missing: ["Manage Webhooks"],
+    });
+  });
+
+  it("says when Discord wants two-factor sign-in of the bot's owner", async () => {
+    handlers = [
+      ({ path }): Response | undefined =>
+        path.endsWith("/webhooks")
+          ? Response.json({ code: 60003 }, { status: 403 })
+          : undefined,
+    ];
+    expect(await door().open(at)).toEqual({
+      status: "not-allowed",
+      missing: ["two-factor authentication for the bot’s owner"],
+    });
   });
 
   it("does nothing any more once the channel is not the team's", async () => {

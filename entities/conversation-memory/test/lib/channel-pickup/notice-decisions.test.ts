@@ -12,7 +12,7 @@ describe("a notice that announces decisions", () => {
       }),
     ).toEqual({
       title: "Decision recorded",
-      lines: ["Decision: Drop the company field"],
+      lines: ["Drop the company field"],
       actions: [{ label: "Undo: Drop the company field", value: "d-1" }],
     });
   });
@@ -62,7 +62,7 @@ describe("a notice that announces decisions", () => {
     ).toEqual({
       title: "Decisions updated",
       lines: [
-        "Decision: Keep the company field",
+        "Keep the company field",
         "Superseded: ~~Drop the company field~~",
       ],
       actions: [{ label: "Undo: Keep the company field", value: "d-2" }],
@@ -83,7 +83,7 @@ describe("a notice that announces decisions", () => {
       }),
     ).toEqual({
       title: "Insight recorded",
-      lines: ["Insight: Freelancers leave at the company field"],
+      lines: ["Freelancers leave at the company field"],
       actions: [
         {
           label: "Undo: Freelancers leave at the company field",
@@ -141,6 +141,6 @@ describe("a notice that announces decisions", () => {
           },
         ],
       }).lines,
-    ).toEqual(["Decision: Drop the company field · kept: edited since"]);
+    ).toEqual(["Drop the company field · kept: edited since"]);
   });
 });
