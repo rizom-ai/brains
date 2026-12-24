@@ -31,6 +31,7 @@ import {
   doorNewsContract,
   doorSpeakerContract,
   type RoomDoorPlate,
+  roomActivityContract,
   roomSeenContract,
   roomSendContract,
   roomsListContract,
@@ -1138,6 +1139,9 @@ export function createMatrixServerPackage(
           runtime.answer(roomFileContract, async ({ request }) => ({
             file: await rooms.file(request),
           }));
+          runtime.answer(roomActivityContract, ({ request }) =>
+            rooms.activity(request),
+          );
           runtime.answer(roomSeenContract, async ({ request }) => {
             await rooms.seen(request);
             return { marked: true as const };
