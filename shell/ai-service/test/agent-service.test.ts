@@ -4155,6 +4155,154 @@ describe("AgentService", () => {
       expect(resolvedCard.preview).toBeUndefined();
     });
 
+    for (const scenario of [
+      "answered",
+      "partial",
+      "stale",
+      "other caller",
+      "wrong item",
+    ]) {
+      it(`binds confirmation evidence to one successful action and its request: ${scenario}`, async () => {
+        const question =
+          "Give Mina until Friday and explain what changes for registration.";
+        const toolName = "action-board_act";
+        const action = "update";
+        const items = [{ id: "room", revision: "rev" }];
+        if (scenario === "partial")
+          items.push({ id: "second", revision: "rev2" });
+        const call = {
+          toolName,
+          toolCallId: "change",
+          input: { action, items },
+        };
+        mockGenerate.mockResolvedValueOnce({
+          text: "",
+          usage: mockAgentGenerateResult.usage,
+          steps: [
+            {
+              toolCalls: [call],
+              toolResults: [
+                {
+                  ...call,
+                  output: {
+                    needsConfirmation: true,
+                    toolName,
+                    summary: "Change deadline?",
+                    args: {
+                      action,
+                      items,
+                      confirmed: true,
+                      confirmationToken: "private-token",
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        });
+        const answer = "Registration still needs venue confirmation.";
+        mockGenerate.mockResolvedValue({
+          text: answer,
+          steps: [],
+          usage: mockAgentGenerateResult.usage,
+        });
+        const handler = mock(async () => ({
+          success: true as const,
+          data: {
+            done: scenario === "stale" ? 0 : 1,
+            skipped: 0,
+            failed: scenario === "stale" || scenario === "partial" ? 1 : 0,
+            results: items.map((_, index) =>
+              scenario === "stale" || index
+                ? { item: index + 1, status: "failed", message: "Changed" }
+                : { item: 1, status: "done" },
+            ),
+          },
+        }));
+        mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+          {
+            pluginId: "action-board",
+            tool: {
+              name: toolName,
+              description: "Change",
+              inputSchema: {},
+              handler,
+            },
+          },
+        ]);
+        const agentContextProvider = mock(async () => [
+          {
+            source: "confirmation-evidence",
+            id: scenario === "wrong item" ? "other" : "room",
+            content: "Waiting for venue confirmation",
+          },
+        ]);
+        const service = AgentService.createFresh(
+          mockMCPService,
+          mockConversationService,
+          mockCharacterService,
+          mockProfileService,
+          logger,
+          { agentFactory: mockAgentFactory, agentContextProvider },
+        );
+        const user = {
+          userPermissionLevel: "admin" as const,
+          interfaceType: "evaluation",
+        };
+        await service.chat(question, "test-conversation", user);
+        const response = await service.confirmPendingAction(
+          "test-conversation",
+          true,
+          "approval:change",
+          {
+            ...user,
+            ...(scenario === "other caller"
+              ? {
+                  actor: {
+                    identity: { kind: "user" as const, userId: "other" },
+                    interfaceType: "evaluation",
+                    role: "user" as const,
+                  },
+                }
+              : {}),
+          },
+        );
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(response.toolResults).toHaveLength(1);
+        if (scenario !== "answered") {
+          expect(mockGenerate).toHaveBeenCalledTimes(1);
+          expect(response.confirmationFollowUp).toBeUndefined();
+          if (scenario !== "wrong item")
+            expect(
+              JSON.stringify(agentContextProvider.mock.calls.slice(1)),
+            ).not.toContain(question);
+          return;
+        }
+        expect(agentContextProvider).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            phase: "confirmation",
+            message: question,
+            confirmedAction: { toolName, action, itemId: "room" },
+          }),
+        );
+        const followUp = mockGenerate.mock.calls[1]?.[0];
+        expect(followUp?.options.disableTools).toBe(true);
+        expect(followUp?.messages).toHaveLength(1);
+        const prompt = JSON.stringify(followUp?.messages);
+        expect(prompt).toContain(question);
+        expect(prompt).toContain("Waiting for venue confirmation");
+        expect(prompt).not.toContain("private-token");
+        expect(response.confirmationFollowUp).toBe(answer);
+        expect(response.text).toBe(`Completed: Change deadline\n\n${answer}`);
+        expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            role: "assistant",
+            content: response.text,
+          }),
+        );
+      });
+    }
+
     it("runs a follow-up assistant turn after a successful confirmed action", async () => {
       mockGenerate.mockImplementationOnce(
         async (_params: {

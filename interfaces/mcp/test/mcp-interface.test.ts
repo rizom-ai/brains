@@ -1,3 +1,4 @@
+import { PLUGIN_CHANNELS } from "@brains/contracts";
 import { createMockMCPService } from "@brains/mcp-service/test";
 import { describe, expect, it, beforeEach, afterEach } from "bun:test";
 import { McpServer } from "@modelcontextprotocol/server";
@@ -18,6 +19,7 @@ import {
 import {
   MCPService,
   type IMCPService,
+  type MCPProtocolMode,
   type ToolVisibility,
 } from "@brains/mcp-service";
 import { createSilentLogger } from "@brains/test-utils";
@@ -290,7 +292,11 @@ describe("MCPInterface", () => {
       expect(calls.permissionLevels).toEqual(["admin"]);
     });
 
-    it("rechecks Admin debug access on every OAuth request, including calls after a downgrade", async () => {
+    async function connectOAuthClient(
+      mode: MCPProtocolMode,
+      era: "legacy" | "modern",
+      caller: { level: ToolVisibility },
+    ): Promise<Client> {
       serveHttp();
       const shell = harness.getMockShell();
       const service = MCPService.createFresh(
@@ -298,7 +304,13 @@ describe("MCPInterface", () => {
         createSilentLogger(),
       );
       shell.getMCPService = (): MCPService => service;
-      let level: ToolVisibility = "admin";
+      harness.setAgentService({
+        ...shell.getAgentService(),
+        chat: async (_message, _conversation, context) => ({
+          text: context?.userPermissionLevel ?? "missing",
+          usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        }),
+      });
       shell.getAuthRegistry().bindBackend(
         createMockAuthBackend({
           resolveBearerGrant: async () => ({
@@ -313,15 +325,15 @@ describe("MCPInterface", () => {
               userId: "operator",
               personId: "person",
               displayName: "Operator",
-              role: level,
+              role: caller.level,
               status: "active",
-              permissionLevel: level,
+              permissionLevel: caller.level,
               isAnchor: false,
             },
           }),
         }),
       );
-      const plugin = createMcpPlugin({ transport: "http", mode: "debug" });
+      const plugin = createMcpPlugin({ transport: "http", mode });
       const { tools } = await harness.installPlugin(plugin);
       for (const tool of tools) service.registerTool(plugin.id, tool);
       service.registerTool("system", {
@@ -331,6 +343,12 @@ describe("MCPInterface", () => {
         inputSchema: {},
         handler: async () => ({ success: true, data: [] }),
       });
+      shell
+        .getMessageBus()
+        .subscribe(PLUGIN_CHANNELS.toolExecute("system"), async () => ({
+          success: true,
+          data: { success: true, data: [] },
+        }));
       service.registerResource("system", {
         name: "types",
         uri: "entity://types",
@@ -338,14 +356,31 @@ describe("MCPInterface", () => {
           contents: [{ uri: "entity://types", text: "note" }],
         }),
       });
+      service.registerResourceTemplate("system", {
+        name: "detail",
+        uriTemplate: "entity://note/{id}",
+        handler: async ({ id }) => ({
+          contents: [{ uri: `entity://note/${id}`, text: "detail" }],
+        }),
+      });
+      service.registerPrompt("system", {
+        name: "show",
+        visibility: "public",
+        args: {},
+        handler: async () => ({ messages: [] }),
+      });
       await shell.getDaemonRegistry().startPlugin("mcp");
       const route = routesOf(plugin).find(
         ({ method, path }) => method === "POST" && path === "/mcp",
       );
       if (!route) throw new Error("Missing MCP route");
       const client = new Client(
-        { name: "debug-test", version: "1" },
-        { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+        { name: "oauth-test", version: "1" },
+        {
+          versionNegotiation: {
+            mode: era === "modern" ? { pin: "2026-07-28" } : "legacy",
+          },
+        },
       );
       await client.connect(
         new StreamableHTTPClientTransport(
@@ -357,30 +392,92 @@ describe("MCPInterface", () => {
           },
         ),
       );
-      try {
-        // Force a request rather than using the SDK's private discovery cache.
-        const names = async (): Promise<string[]> =>
-          (await client.listTools({}, { cacheMode: "refresh" })).tools
-            .map(({ name }) => name)
-            .sort();
-        expect(await names()).toEqual(["chat", "confirm", "system_list"]);
-        expect(
-          (await client.readResource({ uri: "entity://types" })).contents,
-        ).toHaveLength(1);
-        for (level of ["trusted", "public"] as const) {
-          // Call using the previous discovery result before refreshing it.
-          await expect(
-            client.callTool({ name: "system_list", arguments: {} }),
-          ).rejects.toThrow("Tool system_list not found");
-          await expect(
-            client.readResource({ uri: "entity://types" }),
-          ).rejects.toThrow();
-          expect(await names()).toEqual(["chat", "confirm"]);
+      return client;
+    }
+
+    it.each([
+      ["basic", "legacy"],
+      ["basic", "modern"],
+      ["debug", "legacy"],
+      ["debug", "modern"],
+    ] as const)(
+      "enforces %s access per OAuth request over %s HTTP, including after a downgrade",
+      async (mode, era) => {
+        const caller: { level: ToolVisibility } = { level: "admin" };
+        const client = await connectOAuthClient(mode, era, caller);
+        try {
+          const refresh = { cacheMode: "refresh" } as const;
+          const names = async (): Promise<string[]> =>
+            (await client.listTools({}, refresh)).tools
+              .map(({ name }) => name)
+              .sort();
+          const raw = { name: "system_list", arguments: {} };
+          const uris = ["entity://types", "entity://note/1"];
+          const prompt = { name: "show", arguments: {} };
+          for (const level of ["admin", "trusted", "public"] as const) {
+            caller.level = level;
+            const chat = await client.callTool({
+              name: "chat",
+              arguments: { message: "What is my role?" },
+            });
+            expect(chat.structuredContent).toMatchObject({
+              success: true,
+              data: { text: level },
+            });
+            if (mode === "debug" && level === "admin") {
+              expect(await names()).toEqual(["chat", "confirm", "system_list"]);
+              expect((await client.callTool(raw)).structuredContent).toEqual({
+                success: true,
+                data: [],
+              });
+              expect(
+                (await client.listResources()).resources.map((r) => r.uri),
+              ).toEqual(["entity://types"]);
+              expect(
+                (await client.listResourceTemplates()).resourceTemplates.map(
+                  (t) => t.uriTemplate,
+                ),
+              ).toEqual(["entity://note/{id}"]);
+              expect(
+                (await client.listPrompts()).prompts.map((p) => p.name),
+              ).toEqual(["show"]);
+              for (const uri of uris) {
+                expect(
+                  (await client.readResource({ uri }, refresh)).contents,
+                ).toHaveLength(1);
+              }
+              expect((await client.getPrompt(prompt)).messages).toEqual([]);
+              continue;
+            }
+            // Use known names before refreshing the private discovery cache.
+            await expect(client.callTool(raw)).rejects.toThrow(
+              "Tool system_list not found",
+            );
+            for (const uri of uris) {
+              await expect(
+                client.readResource({ uri }, refresh),
+              ).rejects.toThrow("Method not found");
+            }
+            await expect(client.getPrompt(prompt)).rejects.toThrow(
+              "Method not found",
+            );
+            expect(await names()).toEqual(["chat", "confirm"]);
+            // Send the discovery requests even when the SDK would return empty lists locally.
+            for (const method of [
+              "resources/list",
+              "resources/templates/list",
+              "prompts/list",
+            ] as const) {
+              await expect(
+                client.request({ method, params: {} }),
+              ).rejects.toThrow("Method not found");
+            }
+          }
+        } finally {
+          await client.close();
         }
-      } finally {
-        await client.close();
-      }
-    });
+      },
+    );
 
     it("refuses HTTP without authentication before exposing shared-host routes", async () => {
       installMockHttpTransport();

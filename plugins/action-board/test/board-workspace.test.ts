@@ -1,4 +1,4 @@
-import { describe, expect, it, spyOn } from "bun:test";
+import { describe, expect, it, mock, spyOn } from "bun:test";
 import {
   createMockAuthBackend,
   createServicePluginContext,
@@ -15,6 +15,7 @@ import type {
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import { actionItemAdapter } from "@brains/action-items";
+import { boardConfirmationEvidence } from "../src/confirmation-evidence";
 import { registerBoardWorkspace } from "../src/board-workspace";
 import type { Tool, ToolContext } from "@brains/plugins";
 import { openCardSchema, type OpenCard } from "../src/board-actions";
@@ -48,6 +49,8 @@ interface Card {
   id: string;
   text: string;
   status: ActionItemStatus;
+  conversationId?: string;
+  visibility?: "restricted";
   /** When the conversation it came from ended. */
   capturedDaysAgo?: number;
   assignee?: string;
@@ -73,7 +76,7 @@ async function brain(cards: Card[]): Promise<ServicePluginContext> {
   context.entities.register("action-item", actionItemSchema, adapter);
   for (const card of cards) {
     const metadata: ActionItemMetadata = {
-      conversationId: "conv-1",
+      conversationId: card.conversationId ?? "conv-1",
       channelId: "events",
       channelName: "events",
       interfaceType: "discord",
@@ -86,7 +89,7 @@ async function brain(cards: Card[]): Promise<ServicePluginContext> {
       entity: {
         id: card.id,
         entityType: "action-item",
-        visibility: "shared",
+        visibility: card.visibility ?? "shared",
         // Synced files keep a blank line between frontmatter and heading.
         content: adapter
           .composeContent(
@@ -965,6 +968,102 @@ async function openRoom(list: Tool): Promise<OpenCard> {
 }
 
 describe("the agent's Board tools", () => {
+  it("grounds requested consequences in the visible updated card and unfinished work from its source conversation", async () => {
+    const context = await brain([
+      {
+        id: "room",
+        text: "Venue must confirm access",
+        assignee: "Mina",
+        status: "blocked",
+        dueDate: "2027-01-08",
+      },
+      { id: "posters", text: "Need room number", status: "blocked" },
+      { id: "done", text: "Old plans", status: "done" },
+      {
+        id: "other",
+        text: "Another launch",
+        status: "open",
+        conversationId: "conv-2",
+      },
+      {
+        id: "secret",
+        text: "Private detail",
+        status: "blocked",
+        visibility: "restricted",
+      },
+    ]);
+    const shell = shells.get(context);
+    if (!shell) throw new Error("No brain");
+    const judge = mock(async () => ({ verdict: { explain: true } }));
+    Object.assign(shell, { judge });
+    const request = {
+      phase: "confirmation" as const,
+      confirmedAction: {
+        toolName: "action-board_act",
+        action: "update",
+        itemId: "room",
+      },
+      userPermissionLevel: "trusted" as const,
+      conversationId: "chat",
+      interfaceType: "web-chat",
+      message:
+        "Give Mina until Friday and explain what changes for everyone else.",
+    };
+    const board = boardContextFor(context);
+    const read = spyOn(board.entityService, "listEntities");
+    const evidence = await boardConfirmationEvidence(board, shell, request);
+    expect(evidence).toMatchObject([
+      { id: "room", source: "confirmation-evidence" },
+    ]);
+    const facts = evidence[0]?.content;
+    for (const value of [
+      "2027-01-08",
+      "Mina",
+      "blocked",
+      "Venue must confirm access",
+      "Need room number",
+    ])
+      expect(facts).toContain(value);
+    for (const value of ["Private detail", "Another launch", "Old plans"])
+      expect(facts).not.toContain(value);
+    expect(judge).toHaveBeenCalledWith(
+      expect.objectContaining({ material: request.message }),
+    );
+    expect(
+      await boardConfirmationEvidence(board, shell, {
+        ...request,
+        confirmedAction: { ...request.confirmedAction, itemId: "secret" },
+      }),
+    ).toEqual([]);
+    judge.mockResolvedValue({ verdict: { explain: false } });
+    expect(
+      await boardConfirmationEvidence(board, shell, {
+        ...request,
+        message: "Change the date only.",
+      }),
+    ).toEqual([]);
+    expect(read).toHaveBeenCalledTimes(1);
+    judge.mockClear();
+    for (const change of [
+      { phase: undefined },
+      { userPermissionLevel: "public" as const },
+      { confirmedAction: { ...request.confirmedAction, action: "create" } },
+      {
+        confirmedAction: {
+          ...request.confirmedAction,
+          toolName: "unrelated_act",
+        },
+      },
+    ])
+      expect(
+        await boardConfirmationEvidence(board, shell, {
+          ...request,
+          ...change,
+        }),
+      ).toEqual([]);
+    expect(judge).not.toHaveBeenCalled();
+  });
+
   function withProjects(context: ServicePluginContext): void {
     const shell = shells.get(context);
     if (!shell) throw new Error("No brain");
