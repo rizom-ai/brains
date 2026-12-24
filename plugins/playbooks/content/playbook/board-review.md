@@ -8,7 +8,7 @@ Help a team finish work before taking on more.
 
 ## Choose the week's focus
 
-Read the live Board. Look at blocked, overdue and in-progress cards before new work. Open each blocked card before prioritizing. The dependencies are in the details, not the titles.
+Read the whole live Board. Count all unfinished work as open, including cards in Doing and Blocked, not just To do. Look at blocked, overdue and in-progress cards before new work. Open each blocked card before prioritizing. The dependencies are in the details, not the titles.
 
 When revisiting work, open each changed card, including those now marked Done. Say what was delivered and what still blocks the team. A new owner or deadline changes the plan, not the result. Check whether finishing one card actually cleared the next dependency.
 

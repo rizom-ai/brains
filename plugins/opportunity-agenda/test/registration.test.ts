@@ -78,6 +78,20 @@ describe("the opportunity agenda's registered surface", () => {
     expect(shell.getEntityRegistry().getAllEntityTypes()).toEqual([]);
   });
 
+  it("checks requests for a decision date in chat, not on direct actions or moves", async () => {
+    const { capabilities } = await installed();
+    const tool = capabilities
+      .flatMap((c) => c.tools)
+      .find((t) => t.name === "opportunity-agenda_act");
+    if (!tool) throw new Error("Missing opportunity action tool");
+    const check = tool.agentVariant?.("admin")?.agentRequest;
+    if (!check) throw new Error("Missing decision date request check");
+    expect(check({ action: "decide-by" })).toContain("expected decision date");
+    expect(check({ action: "submit" })).toBeUndefined();
+    expect(check({ action: "pass" })).toBeUndefined();
+    expect(tool.agentRequest).toBeUndefined();
+  });
+
   it("opens the agenda in Studio once ready, for admins, and takes it off at shutdown", async () => {
     const { shell, plugins } = await installed();
     const { registered, withdrawn } = recordStudioWorkspaces(shell);

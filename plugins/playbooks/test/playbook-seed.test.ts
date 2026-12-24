@@ -155,7 +155,13 @@ describe("operational reviews", () => {
         },
       });
       expect(unstarted).not.toHaveProperty("data.activeRun");
-      await start();
+      expect(await start()).toMatchObject({
+        data: {
+          guidance: expect.stringContaining(
+            "Never send an event to record a read",
+          ),
+        },
+      });
       expect(await status()).toMatchObject({
         success: true,
         data: {
@@ -231,12 +237,24 @@ describe("operational reviews", () => {
       await Promise.all([start(id), start(id)]);
       const runs = await store.list();
       expect(runs).toHaveLength(2);
-      expect(runs.find((row) => row.value.id !== id)?.value.status).toBe(
-        "active",
-      );
-      expect((await context("admin"))[0]).toContain(
-        "Not yet. We still need to",
-      );
+      const resumed = runs.find((row) => row.value.id !== id)?.value;
+      if (!resumed) throw new Error("Missing repeated review");
+      expect(resumed.status).toBe("active");
+      // The agent can pick the procedure back up, but it isn't a standing
+      // instruction to read records on unrelated turns.
+      const [pending] = await context("admin");
+      expect(pending).toContain("Not yet. We still need to");
+      expect(pending).toContain("instructions from status");
+      expect(pending).not.toContain("State instructions:");
+      expect(pending).not.toContain("Goal status:");
+      expect(await status()).toMatchObject({
+        data: {
+          activeRun: { id: resumed.id, playbookId },
+          currentState: {
+            instructions: expect.arrayContaining([expect.any(String)]),
+          },
+        },
+      });
       await reply("second");
       expect(await start(id)).toMatchObject({ success: false });
       expect(await store.list()).toHaveLength(2);

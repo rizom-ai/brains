@@ -47,6 +47,8 @@ When playbooks are enabled, each of these capabilities adds an admin guide. Ask 
 
 The reviews use live records. Give a constraint or correct the first suggestion to shape the plan. Finishing a review means the plan was delivered in chat, not that items were cleared, opportunities pursued or cards moved. Ask for those actions separately; normal permissions and approvals apply.
 
+You can interrupt a review. Ask “Who owns that card?” or “Where were we?” without asking for a recommendation. To pick up where you left off, try “I have five minutes. What should I do first?” The completion check considers the request that prompted the answer, so advice about a separate task doesn't count toward the review.
+
 A follow-up question doesn't reopen a completed review. Ask “Run the Board review again” for a fresh look at live records. In the same conversation, `playbook_manage` returns a `completedReview` summary on a plain `start`; to deliberately repeat it, pass `completedReview.id` as `repeatAfter` with `action: start` and the same `playbookId`.
 
 On a fresh review in the same conversation, ask “What's changed since last time?” The comparison uses the last completed run of that review, not its recommendations. It covers up to 12 Board cards (including Inbox Action items) or opportunities opened in the answer that finished the review. It checks status, dates and changes to card owners or notes. The assistant still reads the live records for the details. A missing item isn't proof of completion.
