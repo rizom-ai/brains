@@ -46,6 +46,7 @@ beforeEach(() => {
     visiting: {
       require: (): void => undefined,
       invite: unused,
+      takeBack: unused,
       invitations: unused,
       leave: unused,
       leftBy: async (): Promise<[]> => [],

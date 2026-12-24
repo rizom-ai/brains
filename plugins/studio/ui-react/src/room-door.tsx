@@ -4,8 +4,10 @@ import {
   type DoorPlatform,
   type Room,
   type RoomDoorChange,
+  type RoomDoorChanged,
   type RoomDoorOutcome,
   type RoomDoorsView,
+  type RoomPerson,
 } from "@brains/contracts";
 import {
   Button,
@@ -63,6 +65,7 @@ export function RoomDoor(props: {
   const api = useStudioApi();
   const queries = useQueryClient();
   const [open, setOpen] = useState<"connect" | "disconnect" | Writer>();
+  const [linking, setLinking] = useState<Writer>();
   if (!doors) {
     return room.door ? (
       <Part
@@ -77,7 +80,7 @@ export function RoomDoor(props: {
   // A brain that is in no other chat app has nothing to connect.
   if (apps.length === 0) return null;
   const app = apps.map((one) => DOOR_PLATFORM_NAMES[one]).join(" or ");
-  const change = async (what: RoomDoorChange): Promise<RoomDoorOutcome> => {
+  const change = async (what: RoomDoorChange): Promise<RoomDoorChanged> => {
     try {
       return await api.changeRoomDoor({ roomId: room.id, change: what });
     } finally {
@@ -87,7 +90,15 @@ export function RoomDoor(props: {
       ]);
     }
   };
-  const close = (): void => setOpen(undefined);
+  const close = (): void => {
+    setOpen(undefined);
+    setLinking(undefined);
+  };
+  const taken = new Set(door?.people.map(({ linkedTo }) => linkedTo));
+  const unlinked = room.people.filter(
+    ({ id, is, team }) =>
+      !team && is !== "brain" && is !== "their-brain" && !taken.has(id),
+  );
   const others =
     door?.people.filter(({ linkedTo, hasAsked }) => !linkedTo || hasAsked) ??
     [];
@@ -109,9 +120,21 @@ export function RoomDoor(props: {
             >
               {person.hasAsked
                 ? "Asked to have their messages removed"
-                : "Not linked to anyone here"}
+                : "Not linked"}
             </small>
           </span>
+          {!person.linkedTo && unlinked.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              xstyle={roomStyles.personAction}
+              aria-label={`Say who ${person.name} is`}
+              onClick={() => setLinking(person)}
+            >
+              Link…
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -161,6 +184,15 @@ export function RoomDoor(props: {
       {open === "disconnect" && door && (
         <Disconnect door={door} app={app} change={change} onClose={close} />
       )}
+      {linking && door && (
+        <LinkPerson
+          person={linking}
+          people={unlinked}
+          platform={door.platform}
+          change={change}
+          onClose={close}
+        />
+      )}
       {typeof open === "object" && door && (
         <RemovePerson
           room={room}
@@ -200,14 +232,14 @@ const SHUT: Record<NonNullable<RoomDoorsView["shut"]>, string> = {
     "Someone here is not on this team, so no channel can be connected.",
 };
 
-type Change = (change: RoomDoorChange) => Promise<RoomDoorOutcome>;
+type Change = (change: RoomDoorChange) => Promise<RoomDoorChanged>;
 
 /** What the bot lacks where an app does not let it take part. */
-const PERMISSIONS: Record<DoorPlatform, string> = {
-  discord:
-    "Give it “Manage Webhooks” and “Read Message History” in Discord, then try again.",
-  slack:
-    "Give its Slack app the bot scope “chat:write.customize” and the one to read the channel’s history, install the app again, then try again.",
+const notAllowed = (platform: DoorPlatform, missing: string[]): string => {
+  const what = missing.map((one) => `“${one}”`).join(" and ");
+  return platform === "slack"
+    ? `The brain's Slack app is still missing ${what}. Add it to the bot scopes, install the app again, then try again.`
+    : `The brain's bot is still missing ${what} in this channel. In Discord, open Edit Channel → Permissions, allow it for the bot, save, then try again.`;
 };
 /** What an app's rules say of what its bots took over. */
 const RULES: Record<DoorPlatform, string> = {
@@ -223,7 +255,8 @@ function Ask(props: {
   children?: ReactNode;
   /** What the button that does it says. */
   action: string;
-  isReady?: boolean;
+  /** What has to be done first, while it has not been. */
+  first?: string | undefined;
   what: RoomDoorChange | undefined;
   change: Change;
   platform: DoorPlatform;
@@ -233,13 +266,15 @@ function Ask(props: {
   const [state, setState] = useState<
     "idle" | "working" | "failed" | Exclude<RoomDoorOutcome, "done">
   >("idle");
+  const [missing, setMissing] = useState<string[]>([]);
   const submit = async (): Promise<void> => {
     if (!what) return;
     setState("working");
     try {
-      const outcome = await props.change(what);
-      if (outcome === "done") props.onClose();
-      else setState(outcome);
+      const changed = await props.change(what);
+      setMissing(changed.missing ?? []);
+      if (changed.outcome === "done") props.onClose();
+      else setState(changed.outcome);
     } catch {
       // The brain's log has the reason; here they can try it again.
       setState("failed");
@@ -249,7 +284,7 @@ function Ask(props: {
     idle: undefined,
     working: undefined,
     failed: "This did not work. Try it again.",
-    "not-allowed": `The brain's bot may not post under people's names there. ${PERMISSIONS[platform]}`,
+    "not-allowed": notAllowed(platform, missing),
     closed: "This channel cannot be connected to this room.",
     partly:
       "Some messages could not be removed yet. Try again to remove the rest.",
@@ -267,13 +302,16 @@ function Ask(props: {
             {problem}
           </p>
         )}
+        {what && props.first && (
+          <p className={chatClass("", roomStyles.asideText)}>{props.first}</p>
+        )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={props.onClose}>
             Cancel
           </Button>
           <Button
             type="button"
-            disabled={!what || props.isReady === false || state === "working"}
+            disabled={!what || props.first !== undefined || state === "working"}
             onClick={() => void submit()}
           >
             {state === "working" ? "One moment…" : props.action}
@@ -315,7 +353,11 @@ function Connect(props: {
       title={`Connect a ${props.app} channel`}
       description={`To the room ${room.name}`}
       action={chosen ? `Connect ${name}` : "Connect"}
-      isReady={isSure}
+      first={
+        isSure
+          ? undefined
+          : `Tick the box first, if only your team can read ${name}.`
+      }
       what={
         chosen && {
           kind: "connect",
@@ -385,6 +427,65 @@ function Connect(props: {
           Mark a channel as your team’s under Connections first.
         </p>
       )}
+    </Ask>
+  );
+}
+
+function LinkPerson(props: {
+  person: Writer;
+  people: RoomPerson[];
+  platform: DoorPlatform;
+  change: Change;
+  onClose: () => void;
+}): ReactElement {
+  const { person, people, platform } = props;
+  const app = DOOR_PLATFORM_NAMES[platform];
+  const [chosenId, setChosenId] = useState<string>();
+  const chosen = people.find(({ id }) => id === chosenId);
+  const isYou = chosen?.is === "you";
+  return (
+    <Ask
+      title={`Who is ${person.name} on ${app}?`}
+      description={`${app} ID ${person.id}`}
+      action={chosen ? `Link to ${isYou ? "you" : chosen.name}` : "Link"}
+      what={
+        chosen && {
+          kind: "link-person",
+          person: person.id,
+          account: chosen.id,
+        }
+      }
+      change={props.change}
+      platform={platform}
+      onClose={props.onClose}
+    >
+      <div
+        role="radiogroup"
+        aria-label="People"
+        className={chatClass("", roomStyles.choices)}
+      >
+        {people.map((one) => (
+          <Choice
+            key={one.id}
+            face={<Face person={one} />}
+            title={one.is === "you" ? `${one.name} (you)` : one.name}
+            checked={one.id === chosenId}
+            isRadio
+            onChoose={() => setChosenId(one.id)}
+          />
+        ))}
+      </div>
+      <Points>
+        <li>
+          What {person.name} writes on {app} from now on is said here as{" "}
+          {chosen ? (isYou ? "you" : chosen.name) : "the person you choose"}.
+        </li>
+        <li>
+          The brain also gives that {app} account the same rights as the person
+          has here, so be sure it is theirs.
+        </li>
+        <li>An admin can undo this under Administration, People.</li>
+      </Points>
     </Ask>
   );
 }

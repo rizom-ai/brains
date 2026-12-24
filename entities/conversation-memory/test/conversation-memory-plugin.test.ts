@@ -290,7 +290,7 @@ describe("the conversation-memory package", () => {
       expect(posted.mock.calls[0]?.[0]).toMatchObject({
         payload: {
           title: "Decision recorded",
-          lines: ["Decision: Drop the company field"],
+          lines: ["Drop the company field"],
           actions: [
             { label: "Undo: Drop the company field", value: "decision-kept" },
           ],

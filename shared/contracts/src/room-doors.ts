@@ -111,10 +111,14 @@ export const doorChannelsContract: BusContract<
   delivery: "request",
 });
 
-/** `not-allowed`: the bot may not write there under people's names. */
+/**
+ * `not-allowed`: the bot may not write there under people's names, or not
+ * read it back. `missing` is what to give it, in the app's own words.
+ */
 export type DoorOpenAnswer =
   | DoorAnswer<{ name: string; newest?: string | undefined }>
-  | { status: "not-allowed" };
+  | { status: "not-allowed"; missing: string[] };
+const missing = z.array(z.string().min(1).max(100)).max(20);
 /** Make a channel ready; answers where it is now, so only news goes over. */
 export const doorOpenContract: BusContract<
   Request<DoorPlace>,
@@ -125,7 +129,7 @@ export const doorOpenContract: BusContract<
   request: z.object(placeShape),
   response: z.discriminatedUnion("status", [
     closed,
-    z.object({ status: z.literal("not-allowed") }),
+    z.object({ status: z.literal("not-allowed"), missing }),
     z.object({
       status: z.literal("open"),
       name: z.string().min(1),
@@ -397,7 +401,9 @@ export type RoomDoorChange =
   /** What came from there stays in the room, or all of it goes. */
   | { kind: "disconnect"; keep: boolean }
   /** Everything one person wrote there. */
-  | { kind: "remove-person"; person: string };
+  | { kind: "remove-person"; person: string }
+  /** That account there is this person's, who has the Matrix account here. */
+  | { kind: "link-person"; person: string; account: string };
 export interface RoomDoorChangeInput {
   roomId: string;
   change: RoomDoorChange;
@@ -407,6 +413,11 @@ const changeShape = {
   change: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("connect"), ...placeShape }),
     z.object({ kind: z.literal("disconnect"), keep: z.boolean() }),
+    z.object({
+      kind: z.literal("link-person"),
+      person: z.string().min(1).max(200),
+      account: z.string().min(1).max(500),
+    }),
     z.object({
       kind: z.literal("remove-person"),
       person: z.string().min(1).max(200),
@@ -423,15 +434,21 @@ export const roomDoorChangeInputSchema: z.ZodType<
  * - `partly`: some messages could not be removed yet; ask again.
  */
 export type RoomDoorOutcome = "done" | "not-allowed" | "closed" | "partly";
+export interface RoomDoorChanged {
+  outcome: RoomDoorOutcome;
+  /** What the bot is not allowed, in the other app's own words. */
+  missing?: string[] | undefined;
+}
 export const roomDoorChangeContract: BusContract<
   Request<RoomDoorChangeInput & { userId: string }>,
-  Request<{ outcome: RoomDoorOutcome }>,
+  Request<RoomDoorChanged>,
   "request"
 > = defineBusContract({
   channel: "rooms:change-door",
   request: z.object({ userId, ...changeShape }),
   response: z.object({
     outcome: z.enum(["done", "not-allowed", "closed", "partly"]),
+    missing: missing.optional(),
   }),
   delivery: "request",
 });

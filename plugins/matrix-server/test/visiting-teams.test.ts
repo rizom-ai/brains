@@ -384,6 +384,31 @@ describe("a room with another team", () => {
     expect((await alder.room("sam"))?.id).toBe(roomId);
   });
 
+  it("can be taken back until the other team answers", async () => {
+    const { roomId } = await invite();
+    const people = ["@noor:juniper.test"];
+    await juniper.rooms.add({ userId: "mara", roomId, people });
+    // Noor did not make the room, and is in it.
+    const noor = { userId: "noor", roomId, teamId: ALDER };
+    await juniper.rooms.list("noor");
+    await juniper.rooms.withdraw(noor);
+    net.now += 60_000;
+    expect(await alder.visiting.invitations()).toEqual([]);
+    expect(net.said.at(-1)).toBe(
+      "@noor:juniper.test withdrew the invitation to Marrow Quay",
+    );
+    await expect(juniper.rooms.withdraw(noor)).rejects.toThrow("no open");
+    await juniper.rooms.add({
+      userId: "mara",
+      roomId,
+      people: [],
+      teams: [ALDER],
+    });
+    await accept(roomId, [LENA]);
+    await expect(juniper.rooms.withdraw(noor)).rejects.toThrow("no open");
+    expect(net.inRoom(roomId)).toContain("@_brain:alder.test");
+  });
+
   it("is no more a question once the trust ends", async () => {
     const { roomId } = await invite();
     await juniper.visiting.withdraw(ALDER);

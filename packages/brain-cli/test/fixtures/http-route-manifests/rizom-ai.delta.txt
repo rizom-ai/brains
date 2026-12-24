@@ -146,6 +146,7 @@
 + studio|handler|POST|/studio/api/room-people|exact|true
 + studio|handler|POST|/studio/api/room-pickup|exact|true
 + studio|handler|POST|/studio/api/room-seen|exact|true
++ studio|handler|POST|/studio/api/room-withdraw|exact|true
 + studio|handler|POST|/studio/api/rooms|exact|true
 + studio|handler|POST|/studio/api/shared-chat|exact|true
 + studio|handler|POST|/studio/api/shared-search|exact|true

@@ -2,6 +2,7 @@ import type {
   DoorPlace,
   DoorSpeaker,
   RoomDoorChange,
+  RoomDoorChanged,
   RoomDoorOutcome,
   RoomDoorPlate,
   RoomDoorsView,
@@ -35,6 +36,16 @@ export interface RoomDoorsDeps extends Pick<
   >;
   store: DoorStore;
   accounts: Pick<DoorAccounts, "ready" | "idOf">;
+  /** Who here has this account of another chat app. */
+  userOf(platform: string, account: string): Promise<string | undefined>;
+  /** Make that account one of theirs, as an admin does under People. */
+  link(input: {
+    by: string;
+    userId: string;
+    platform: string;
+    account: string;
+    name: string;
+  }): Promise<void>;
   /** Every room their account is in or invited to. */
   accountRooms(userId: string): Promise<AccountRoom[]>;
 
@@ -196,15 +207,21 @@ export class RoomDoors {
     userId: string,
     roomId: string,
     change: RoomDoorChange,
-  ): Promise<RoomDoorOutcome> {
+  ): Promise<RoomDoorChanged> {
     return this.turns.run(roomId, async () => {
       const { by, room } = await this.enter(userId, roomId);
       if (change.kind === "connect") return this.connect(by, room, change);
       const door = await this.deps.store.door(roomId);
-      if (!door) return "done";
-      return change.kind === "disconnect"
-        ? this.disconnect(by, roomId, door, change.keep)
-        : this.removePerson(by, roomId, door, change.person);
+      if (!door) return { outcome: "done" };
+      if (change.kind === "link-person") {
+        await this.linkPerson(userId, room, door, change);
+        return { outcome: "done" };
+      }
+      return {
+        outcome: await (change.kind === "disconnect"
+          ? this.disconnect(by, roomId, door, change.keep)
+          : this.removePerson(by, roomId, door, change.person)),
+      };
     });
   }
 
@@ -244,7 +261,7 @@ export class RoomDoors {
     by: ActingAccount,
     room: AccountRoom,
     { platform, channelId }: DoorPlace,
-  ): Promise<RoomDoorOutcome> {
+  ): Promise<RoomDoorChanged> {
     const { store, app, relay, accounts, devices } = this.deps;
     const { id: roomId } = room;
     const doors = await store.doors();
@@ -254,12 +271,15 @@ export class RoomDoors {
       isTaken(doors, roomId, { platform, channelId }) ||
       (await relay.reasonToStop(roomId))
     )
-      return "closed";
+      return { outcome: "closed" };
     const opened = await app.open({ platform, channelId });
-    if (opened.status !== "open") return opened.status;
+    if (opened.status === "closed") return { outcome: "closed" };
+    if (opened.status === "not-allowed")
+      return { outcome: "not-allowed", missing: opened.missing };
     // What another channel left here can no longer be told apart from this one.
     if (before && before.channelId !== channelId) {
-      if ((await store.writers(roomId)).length > 0) return "closed";
+      if ((await store.writers(roomId)).length > 0)
+        return { outcome: "closed" };
       await store.drop(roomId);
     }
     const { name: channel, newest: after } = opened;
@@ -307,7 +327,7 @@ export class RoomDoors {
         throw error;
       });
     void this.tend();
-    return "done";
+    return { outcome: "done" };
   }
 
   /**
@@ -372,6 +392,23 @@ export class RoomDoors {
       await this.note(by, roomId, door, `deleted the messages of ${title}`);
     await this.end(roomId);
     return isAll ? "done" : "partly";
+  }
+
+  private async linkPerson(
+    by: string,
+    room: AccountRoom,
+    { platform }: Door,
+    { person, account }: { person: string; account: string },
+  ): Promise<void> {
+    const { store, people, userOf, link } = this.deps;
+    const writer = await store.writer(room.id, person);
+    const teammate = people().find((one) => one.accounts.includes(account));
+    if (!writer || !teammate)
+      throw new Error("Only someone on the team can be linked, to a writer");
+    const { userId } = teammate;
+    if ((await userOf(platform, person)) !== userId)
+      await link({ by, userId, platform, account: person, name: writer.name });
+    await store.setWriter(room.id, person, { ...writer, userId });
   }
 
   private async removePerson(

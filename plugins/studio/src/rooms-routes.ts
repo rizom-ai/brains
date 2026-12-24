@@ -7,6 +7,8 @@ import {
   roomInvitationInputSchema,
   roomLeaveContract,
   roomLeaveInputSchema,
+  roomWithdrawContract,
+  roomWithdrawInputSchema,
   roomOpenContract,
   roomOpenInputSchema,
   ROOM_FILE_MAX_BYTES,
@@ -307,6 +309,25 @@ export function roomsRoutes({
         return parsed.success
           ? answer(
               await ask().request(roomLeaveContract, {
+                ...parsed.data,
+                userId,
+              }),
+            )
+          : invalid();
+      },
+    ),
+    api(
+      "POST",
+      "room-withdraw",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access) => {
+        const parsed = roomWithdrawInputSchema.safeParse(
+          await request.json().catch(() => null),
+        );
+        const { userId } = access.principal;
+        return parsed.success
+          ? answer(
+              await ask().request(roomWithdrawContract, {
                 ...parsed.data,
                 userId,
               }),
