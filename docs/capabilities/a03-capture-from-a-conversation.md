@@ -6,6 +6,7 @@ canDo: Sit with someone, talk through what they know, and have the brain turn th
 feature: Chat + `system_create` (text, URL, upload, prior reply); Studio Home saves a note for the selected audience without sending it to Chat and keeps the save result across navigation. Team Studio starts new notes at Shared. Find them under Library → Your content → Notes.
 # Guide review: Save only captures a separate note without submitting it for an outcome check.
 # Ask review at alpha.1181: looking for a requested source does not capture search hits as notes.
+# Projection cancellation at alpha.1190 does not cancel the original save.
 packages:
   - "@brains/core"
   - "@brains/chat"

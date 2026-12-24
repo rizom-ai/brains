@@ -91,15 +91,23 @@ export function boundProjectionInput(
   });
 }
 
+/** A rule may shorten its own request, but cannot outlive the worker attempt. */
 export function boundProjectionExecution(
   context: ProjectionExecutionContext,
+  attempt: AbortSignal,
 ): ProjectionExecutionContext {
-  const ai = context.ai;
+  const signalFor = (request?: AbortSignal): AbortSignal =>
+    request && request !== attempt
+      ? AbortSignal.any([attempt, request])
+      : attempt;
+  const ai: ProjectionExecutionContext["ai"] = {
+    generate: (config, schema, signal) =>
+      context.ai.generate(config, schema, signalFor(signal)),
+    generateObject: (prompt, schema, signal) =>
+      context.ai.generateObject(prompt, schema, signalFor(signal)),
+  };
   return Object.freeze({
-    ai: Object.freeze({
-      generate: ai.generate.bind(ai),
-      generateObject: ai.generateObject.bind(ai),
-    }),
+    ai: Object.freeze(ai),
     logger: context.logger,
   });
 }

@@ -6,6 +6,7 @@ canDo: Control who can read, create, update, delete, extract and publish. Give o
 feature: Built-in visibility (`public` / `shared` / `restricted`) and roles (Public / Trusted / Admin), plus Studio read grants for active accounts
 # Guide review: confirmation still checks the caller and preserves the record's visibility.
 # Ask review at alpha.1181: asking for a source never widens the visitor's public, published-only access.
+# Projection cancellation at alpha.1190 preserves access checks and target visibility.
 packages:
   - "@brains/entity-service"
   - "@brains/core"
