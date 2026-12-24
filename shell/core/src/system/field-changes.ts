@@ -128,14 +128,16 @@ export function fieldChangeListSchema(
     const owners = names
       .map((field) => {
         const owning = takenBy.get(field) ?? [];
-        return `${field} (${owning.length === types.length ? "every type" : owning.join(", ")})`;
+        const typesForField =
+          owning.length === types.length ? "every type" : owning.join(", ");
+        return others.length ? `${field} (${typesForField})` : typesForField;
       })
       .join("; ");
     return z.strictObject({
       name: (others.length > 0 && name !== undefined
         ? z.enum([name, ...others])
         : z.literal(name ?? "")
-      ).describe(`The field, set only on the entity types named: ${owners}.`),
+      ).describe(owners),
       value: options.on === "update" ? value.nullable() : value,
     });
   });
@@ -236,7 +238,7 @@ export function createModelInput(
               fields: changes
                 .optional()
                 .describe(
-                  "Field changes the user stated for this file alone, one { name, value } per field, such as the date and address it was first published at: [{ name: 'publishedAt', value }, { name: 'canonicalUrl', value }]; facts shared by every file go in the top-level fields.",
+                  "Only user-stated facts for this file. Each field name lists its allowed entity types. Put shared facts in top-level fields.",
                 ),
             }),
           )
@@ -257,7 +259,7 @@ export function createModelInput(
         fields: changes
           .optional()
           .describe(
-            "Field changes for facts the user states outside the source text, one { name, value } per field, e.g. a post first published elsewhere: [{ name: 'status', value: 'published' }, { name: 'publishedAt', value: '2025-03-12' }, { name: 'canonicalUrl', value }]; the section a doc goes in, named exactly as the user names it: [{ name: 'section', value }]; the year a project began: [{ name: 'year', value }]. Never copy values from the text or its frontmatter; omit when nothing extra is stated, and never fill in one the user did not state, such as a default section: leave it out, and the tool asks for it.",
+            "Only facts the user states outside the source text and frontmatter. Omit absent fields; never fill in one the user did not state, such as a default section: leave it out, and the tool asks for it. Each name lists its allowed entity types. Use the exact section named. Example for a post published elsewhere: [{ name: 'status', value: 'published' }, { name: 'publishedAt', value: '2025-03-12' }, { name: 'canonicalUrl', value }].",
           ),
       };
     },
@@ -307,7 +309,7 @@ export function updateModelInput(
               on: "update",
               ...(neverWrites && { neverWrites }),
             }).describe(
-              "Change frontmatter or metadata fields, one { name, value } per field changed. Use this for status, title, visibility, coverImageId, ogImageId, and metadata changes such as approving an agent. Who may see an entity, as in 'make it visible to the team', is visibility, not status. To set an existing image as an entity cover, change coverImageId to that image id. To remove a field, such as a cover image, give it the value null, not an empty string. Do not use fields for anchor-profile; anchor-profile updates require the document operation.",
+              "Change frontmatter or metadata (including agent approval). Each name lists its allowed entity types. Use visibility, not status, for who can see an entity; coverImageId for an existing image. Null removes a field; an empty string does not. Use document instead for anchor-profile.",
             ),
           }),
           z.strictObject({ content: required(content) }),

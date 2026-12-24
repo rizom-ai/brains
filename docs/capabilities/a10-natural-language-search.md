@@ -1,5 +1,6 @@
 ---
 id: A10
+# Answers should leave out unrelated contact details even within one search hit.
 theme: Find answers and ask questions
 title: Natural-language search
 # Pending saves are not indexed. Search and citations use saved content.
