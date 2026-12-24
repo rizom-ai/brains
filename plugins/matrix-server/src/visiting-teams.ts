@@ -9,6 +9,7 @@ import {
   type RoomTeam,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
+import type { AccountRoom } from "./account-rooms";
 import type { DeviceProcess } from "./devices/device-client";
 import {
   bringInto,
@@ -53,7 +54,10 @@ export interface VisitingTeamsDeps {
     list(): Promise<{ key: string; value: LeftRoom }[]>;
   };
   failed(error: unknown): void;
+  /** Every room their account is in or invited to. */
+  accountRooms(userId: string): Promise<AccountRoom[]>;
   now(): number;
+  wait(ms: number): Promise<void>;
 }
 
 const strippedSchema = z.object({
@@ -65,18 +69,25 @@ const strippedSchema = z.object({
 const syncSchema = z.object({
   rooms: z
     .object({
-      invite: z
-        .record(
-          z.string(),
-          z.object({
-            invite_state: z
-              .object({ events: z.array(strippedSchema).default([]) })
-              .default({ events: [] }),
-          }),
-        )
-        .default({}),
+      invite: z.record(z.string(), z.unknown()).default({}),
     })
     .default({ invite: {} }),
+});
+/** What another server sends; an event that is no event is left out. */
+const inviteSchema = z
+  .object({
+    invite_state: z.object({ events: z.array(z.unknown()).default([]) }),
+  })
+  .transform(({ invite_state: state }) =>
+    state.events.flatMap((one) => strippedSchema.safeParse(one).data ?? []),
+  );
+const membersSchema = z.object({
+  chunk: z.array(
+    z.object({
+      state_key: z.string(),
+      content: z.object({ membership: z.string().optional() }),
+    }),
+  ),
 });
 /** Nothing but the invitations. */
 const FILTER = encodeURIComponent(
@@ -91,6 +102,8 @@ const FILTER = encodeURIComponent(
     },
   }),
 );
+const BRING_IN_TRIES = 2;
+const BRING_IN_WAIT_MS = 2_000;
 /** Studio asks again every few seconds; the homeserver need not. */
 const INVITATIONS_MS = 10_000;
 
@@ -113,15 +126,21 @@ export class VisitingTeams {
     this.deps = deps;
   }
 
+  /** Throws unless this brain trusts the brain of each. */
+  require(teamIds: string[]): void {
+    const teams = this.deps.teams();
+    if (!teamIds.every((id) => teams.has(id)))
+      throw new Error("Not a team whose brain this one trusts");
+  }
+
   /** Those whose brain could not be reached. */
   async invite(
     by: ActingAccount,
     roomId: string,
     teamIds: string[],
   ): Promise<string[]> {
+    this.require(teamIds);
     const teams = this.deps.teams();
-    if (!teamIds.every((id) => teams.has(id)))
-      throw new Error("Not a team whose brain this one trusts");
     const path = `/rooms/${encodeURIComponent(roomId)}/invite`;
     const unreached = await Promise.all(
       teamIds.map(async (id) => {
@@ -155,12 +174,13 @@ export class VisitingTeams {
     );
     const trusted = teams();
     const invitations = Object.entries(rooms.invite).flatMap(
-      ([roomId, { invite_state: state }]): RoomInvitation[] => {
+      ([roomId, invite]): RoomInvitation[] => {
+        const events = inviteSchema.safeParse(invite).data ?? [];
         const find = (
           type: string,
           key: string,
         ): z.output<typeof strippedSchema> | undefined =>
-          state.events.find(
+          events.find(
             (event) => event.type === type && event.state_key === key,
           );
         const own = find("m.room.member", account.matrixUserId);
@@ -217,21 +237,75 @@ export class VisitingTeams {
     );
     // Whoever asks is in the room; nobody here may be.
     await joinRoom(bot, roomId, invitation.team.id);
-    await bringInto({
-      by: bot,
-      roomId,
-      people: newcomers,
-      present: new Set(),
-      failed: this.deps.failed,
-    });
-    const teller = newcomers.findIndex(({ account }) => account);
+    const came = await Promise.all(
+      newcomers.map((one) => this.bringIn(bot, roomId, one)),
+    );
+    if (!came.some(Boolean)) {
+      // The brain does not stay where nobody of the team is.
+      await leaveRoom(bot, roomId).catch(this.deps.failed);
+      throw new Error("Nobody of the team could be brought in");
+    }
+    const teller = newcomers.findIndex(({ account }, i) => account && came[i]);
     const account = newcomers[teller]?.account;
     if (!account) return;
     const others = coming
-      .filter((_, index) => index !== teller)
+      .filter((_, index) => index !== teller && came[index])
       .map(({ name }) => name);
     const with_ = inWords([...others, this.deps.brainName()]);
     await this.note(account, roomId, `joined with ${with_}`);
+  }
+
+  /** One person, whoever else could not come; whether they are in or asked. */
+  private async bringIn(
+    by: ActingAccount,
+    roomId: string,
+    person: Newcomer,
+    triesLeft = BRING_IN_TRIES,
+  ): Promise<boolean> {
+    const { failed, wait } = this.deps;
+    try {
+      const present = await presentIn(by, roomId);
+      await bringInto({ by, roomId, people: [person], present, failed });
+      return true;
+    } catch (error) {
+      failed(error);
+      if (triesLeft <= 1) return false;
+      await wait(BRING_IN_WAIT_MS);
+      return this.bringIn(by, roomId, person, triesLeft - 1);
+    }
+  }
+
+  /**
+   * Take back what a team was asked and did not answer: its brain is not
+   * trusted any more. Whoever is in a room by then stays.
+   */
+  async withdraw(teamId: string): Promise<void> {
+    const { people, accountRooms, actAs, failed } = this.deps;
+    const bot = `@${BRAIN_BOT_LOCALPART}:${teamId}`;
+    const done = new Set<string>();
+    for (const { userId } of people()) {
+      const by = await actAs(userId);
+      const asked = by ? await accountRooms(userId) : [];
+      for (const { id, joined, members } of asked) {
+        const isAsked = members.some(
+          (one) => one.id === bot && one.invited === true,
+        );
+        if (!by || !joined || !isAsked || done.has(id)) continue;
+        try {
+          // Refused to all but whoever made the room.
+          const path = `/rooms/${encodeURIComponent(id)}/kick`;
+          const answer = await by.request(
+            "POST",
+            path,
+            { user_id: bot },
+            [403],
+          );
+          if (answer !== undefined) done.add(id);
+        } catch (error) {
+          failed(error);
+        }
+      }
+    }
   }
 
   /** Everyone of this team and the brain leave a room together. */
@@ -267,20 +341,38 @@ export class VisitingTeams {
         ]),
       ],
     });
-    await this.note(
-      by,
-      roomId,
-      `left this room with everyone from ${this.deps.brainName()}`,
-    );
     await Promise.all(
       ours
         .filter((person) => person !== asker)
         .map(async (person) => {
           const account = await actAs(person.userId);
           if (account && present.has(account.matrixUserId))
-            await leaveRoom(account, roomId);
+            await leaveRoom(account, roomId).catch(failed);
         }),
-    ).catch(failed);
+    );
+    // Accounts the brain cannot act for: an app holds their keys, or another
+    // server runs them. Whoever made the room can still take them out.
+    const still = await presentIn(by, roomId);
+    const left_ = ours
+      .filter((person) => person !== asker)
+      .flatMap(({ accounts }) => accounts.filter((id) => still.has(id)));
+    const path = `/rooms/${encodeURIComponent(roomId)}/kick`;
+    const stayed = await Promise.all(
+      left_.map(async (user_id) => {
+        const answer = await by
+          .request("POST", path, { user_id }, [403])
+          .catch(failed);
+        return answer === undefined ? [user_id] : [];
+      }),
+    );
+    if (stayed.flat().length > 0)
+      // The one who asked and the brain stay with them, and can ask again.
+      throw new Error(`Still in the room: ${stayed.flat().join(", ")}`);
+    await this.note(
+      by,
+      roomId,
+      `left this room with everyone from ${this.deps.brainName()}`,
+    );
     const brain = await bot();
     if (brain && present.has(brain.matrixUserId))
       await leaveRoom(brain, roomId).catch(failed);
@@ -322,6 +414,22 @@ export class VisitingTeams {
       })
       .catch(this.deps.failed);
   }
+}
+
+/** The accounts in a room or invited to it, as someone in it sees them. */
+async function presentIn(
+  by: ActingAccount,
+  roomId: string,
+): Promise<ReadonlySet<string>> {
+  const path = `/rooms/${encodeURIComponent(roomId)}/members`;
+  const { chunk } = membersSchema.parse(await by.request("GET", path));
+  return new Set(
+    chunk
+      .filter(({ content: { membership = "" } }) =>
+        ["join", "invite"].includes(membership),
+      )
+      .map(({ state_key: id }) => id),
+  );
 }
 
 /** A name from another server, as long as one here may be. */

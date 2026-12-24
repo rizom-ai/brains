@@ -11,6 +11,8 @@ export interface AccountRoomMember {
   name?: string | undefined;
   /** In the room, or invited to it. */
   present: boolean;
+  /** Only invited so far. */
+  invited?: boolean | undefined;
 }
 
 /** A room as the homeserver lists it for one account. */
@@ -39,22 +41,22 @@ const stateEventSchema = z.object({
   sender: z.string(),
   content: z.record(z.string(), z.unknown()),
 });
+/** What other servers send is looked at one by one: the rest still counts. */
+const events = z
+  .array(z.unknown())
+  .transform((all) =>
+    all.flatMap((one) => stateEventSchema.safeParse(one).data ?? []),
+  );
+const roomSchema = z.object({
+  membership: z.string().optional(),
+  required_state: events.default([]),
+  invite_state: events.optional(),
+  timeline: z
+    .array(z.object({ event_id: z.string(), origin_server_ts: z.number() }))
+    .default([]),
+});
 const answerSchema = z.object({
-  rooms: z
-    .record(
-      z.string(),
-      z.object({
-        membership: z.string().optional(),
-        required_state: z.array(stateEventSchema).default([]),
-        invite_state: z.array(stateEventSchema).optional(),
-        timeline: z
-          .array(
-            z.object({ event_id: z.string(), origin_server_ts: z.number() }),
-          )
-          .default([]),
-      }),
-    )
-    .default({}),
+  rooms: z.record(z.string(), z.unknown()).default({}),
 });
 
 /**
@@ -86,7 +88,9 @@ export async function accountRooms(
       },
     }),
   );
-  return Object.entries(rooms).flatMap(([id, room]): AccountRoom[] => {
+  return Object.entries(rooms).flatMap(([id, answer]): AccountRoom[] => {
+    const { data: room } = roomSchema.safeParse(answer);
+    if (!room) return [];
     const state = room.invite_state ?? room.required_state;
     const content = (type: string): Record<string, unknown> | undefined =>
       state.find((event) => event.type === type)?.content;
@@ -118,6 +122,7 @@ export async function accountRooms(
             present: ["join", "invite"].includes(
               String(event.content["membership"]),
             ),
+            ...(event.content["membership"] === "invite" && { invited: true }),
           })),
         ...(newest && {
           newest: { id: newest.event_id, sentAt: newest.origin_server_ts },

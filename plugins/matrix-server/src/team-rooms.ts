@@ -76,7 +76,10 @@ export interface TeamRoomsDeps {
   /** Other teams' brains this one trusts: their names by domain. */
   teams(): ReadonlyMap<string, string>;
   /** Rooms shared with them. */
-  visiting: Pick<VisitingTeams, "invite" | "invitations" | "leave" | "leftBy">;
+  visiting: Pick<
+    VisitingTeams,
+    "require" | "invite" | "invitations" | "leave" | "leftBy"
+  >;
   /** Whether a room follows who is in a group. */
   isGroupRoom(roomId: string): boolean;
   /** The person's account here, and whether the brain can read with it. */
@@ -140,6 +143,7 @@ export class TeamRooms {
   constructor(deps: TeamRoomsDeps) {
     this.deps = deps;
     this.glimpses = new RoomGlimpses({
+      isDoor: (id): boolean => deps.isDoor(id),
       read: async (matrixUserId, roomId): Promise<RoomMessage[]> =>
         (await deps.devices.read({ matrixUserId, roomId, limit: GLIMPSE_SIZE }))
           .messages,
@@ -243,6 +247,8 @@ export class TeamRooms {
         unreached: [],
       };
     const { about, teams = [] } = open;
+    // Before there is a room: an attempt that fails leaves none behind.
+    this.deps.visiting.require(teams);
     if (about) await this.requireReaders(about, userId, open.people);
     if (
       about?.projectPickup &&
@@ -346,6 +352,7 @@ export class TeamRooms {
 
   async add(input: RoomAddRequest): Promise<RoomInvitedView> {
     const { userId, roomId, people, teams = [] } = input;
+    this.deps.visiting.require(teams);
     const { by, room } = await this.ownRoom(userId, roomId);
     if (room.about) {
       if (teams.length > 0) throw new Error("Only this team reads the entry");
@@ -375,7 +382,14 @@ export class TeamRooms {
       roomId,
       name: view?.name ?? roomId,
       teams: view?.teams ?? [],
-      others: view?.people.filter(({ team }) => team) ?? [],
+      // Also those whose team is no longer trusted.
+      others:
+        view?.people.filter(
+          ({ id, is }) =>
+            is !== "you" &&
+            is !== "brain" &&
+            !this.deps.people().some(({ accounts }) => accounts.includes(id)),
+        ) ?? [],
       present: presentIn(room),
     });
   }
@@ -435,14 +449,13 @@ export class TeamRooms {
     const rooms = await this.deps.accountRooms(userId);
     const joined = rooms.filter((room) => room.joined);
     const invited = rooms.filter(
-      ({ invitedBy, members }) =>
+      ({ invitedBy }) =>
         invitedBy !== undefined &&
-        (this.deps
-          .people()
-          .some(({ accounts }) => accounts.includes(invitedBy)) ||
-          // The brain, into a room an admin accepted for the team.
-          (invitedBy === this.deps.brain().id &&
-            this.teamsOf(members).length > 0)),
+        // The brain invites into rooms an admin said they take part in.
+        (invitedBy === this.deps.brain().id ||
+          this.deps
+            .people()
+            .some(({ accounts }) => accounts.includes(invitedBy))),
     );
     const account = invited.length > 0 && (await this.deps.actAs(userId));
     if (!account) return joined;
@@ -493,8 +506,14 @@ export class TeamRooms {
   /** The other teams with someone in the room, or invited to it. */
   private teamsOf(members: AccountRoomMember[]): RoomTeam[] {
     const teams = this.deps.teams();
+    // Someone of this team may have an account there too.
+    const ours = new Set(
+      this.deps.people().flatMap(({ accounts }) => accounts),
+    );
     const present = new Set(
-      members.filter((one) => one.present).map(({ id }) => serverOf(id)),
+      members
+        .filter((one) => one.present && !ours.has(one.id))
+        .map(({ id }) => serverOf(id)),
     );
     return [...teams]
       .filter(([id]) => present.has(id))
@@ -580,7 +599,9 @@ export class TeamRooms {
       limit: PAGE_SIZE,
       before,
     });
-    const messages = messagesOf(page.messages, this.deps.people());
+    const messages = messagesOf(page.messages, this.deps.people(), (id) =>
+      this.deps.isDoor(id),
+    );
     // A page of nothing but people coming and going shows nothing.
     return messages.length === 0 && page.before
       ? this.read({ userId, roomId, before: page.before })
@@ -609,26 +630,26 @@ export class TeamRooms {
     return {
       hasBrain,
       you: asker.name,
-      said: messagesOf(events, this.deps.people()).flatMap(
-        ({ from, name, sentAt, body }) => {
-          const text =
-            body.kind === "text"
-              ? body.text
-              : body.kind === "file"
-                ? `[file: ${body.name}]`
-                : undefined;
-          const who = names.find(({ id }) => id === from);
-          return text === undefined
-            ? []
-            : [
-                {
-                  from: name ?? who?.name ?? localpart(from),
-                  sentAt,
-                  text,
-                },
-              ];
-        },
-      ),
+      said: messagesOf(events, this.deps.people(), (id) =>
+        this.deps.isDoor(id),
+      ).flatMap(({ from, name, sentAt, body }) => {
+        const text =
+          body.kind === "text"
+            ? body.text
+            : body.kind === "file"
+              ? `[file: ${body.name}]`
+              : undefined;
+        const who = names.find(({ id }) => id === from);
+        return text === undefined
+          ? []
+          : [
+              {
+                from: name ?? who?.name ?? localpart(from),
+                sentAt,
+                text,
+              },
+            ];
+      }),
       isAll,
     };
   }

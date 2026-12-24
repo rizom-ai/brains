@@ -66,8 +66,10 @@ export interface WentOut {
   as?: string | undefined;
   /** When it was first tried, before it could have arrived. */
   startedAt: number;
-  /** Absent until it is known to have arrived. */
+  /** Absent until all of it is known to have arrived. */
   messages?: string[] | undefined;
+  /** What of it arrived, while there is more. */
+  partly?: string[] | undefined;
 }
 const crossingSchema: z.ZodType<CameIn | WentOut, CameIn | WentOut> =
   z.discriminatedUnion("way", [
@@ -85,6 +87,7 @@ const crossingSchema: z.ZodType<CameIn | WentOut, CameIn | WentOut> =
       as: z.string().optional(),
       startedAt: z.number(),
       messages: z.array(z.string()).optional(),
+      partly: z.array(z.string()).optional(),
     }),
   ]);
 const linkSchema = z.object({ id: z.string() });
@@ -109,6 +112,8 @@ export type OpenRows = <T>(options: {
 /** Message ids of a channel grow in number; so do these keys. */
 const inOrder = (messageId: string): string => messageId.padStart(24, "0");
 const PAGE = 500;
+/** In the place of the event a message is. */
+const NOTICE = "";
 
 /** What the brain keeps of its doors, and which message is which on each side. */
 export class DoorStore {
@@ -262,7 +267,17 @@ export class DoorStore {
     roomId: string,
     messageId: string,
   ): Promise<string | undefined> {
-    return (await this.links.get(`${roomId}|message|${messageId}`))?.id;
+    const link = await this.links.get(`${roomId}|message|${messageId}`);
+    return link && link.id !== NOTICE ? link.id : undefined;
+  }
+  /** Whether a message of the channel is one the brain can account for. */
+  async isKnown(roomId: string, messageId: string): Promise<boolean> {
+    return (await this.links.get(`${roomId}|message|${messageId}`)) !== null;
+  }
+  /** What the brain said of the door itself, which is nothing of the room. */
+  async setNotices(roomId: string, messageIds: string[]): Promise<void> {
+    for (const id of messageIds)
+      await this.links.set(`${roomId}|message|${id}`, { id: NOTICE });
   }
   /** The message an event of the room is in the channel. */
   async messageOf(

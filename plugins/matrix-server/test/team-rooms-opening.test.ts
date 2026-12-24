@@ -148,6 +148,7 @@ beforeEach(() => {
     },
     teams: (): ReadonlyMap<string, string> => new Map(),
     visiting: {
+      require: (): void => undefined,
       invite: unused,
       invitations: unused,
       leave: unused,

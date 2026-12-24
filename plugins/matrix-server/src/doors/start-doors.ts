@@ -17,7 +17,7 @@ import type { DeviceProcess } from "../devices/device-client";
 import type { ActingAccount } from "../room-making";
 import type { TeamPerson } from "../team-rooms";
 import { doorApp } from "./door-app";
-import type { DoorAccounts } from "./door-accounts";
+import { channelAccount, type DoorAccounts } from "./door-accounts";
 import { DoorRelay, type RoomMember } from "./door-relay";
 import type { DoorStore } from "./door-store";
 import { RoomDoors } from "./room-doors";
@@ -59,10 +59,20 @@ const membersSchema = z.object({
 /** Keep the doors in step from now on, and answer Studio about them. */
 export function startDoors(input: StartDoorsInput): RoomDoors {
   const { runtime, store, accounts, devices, brain, people, actAs } = input;
+  const seenByDoor = async (roomId: string, path: string): Promise<unknown> => {
+    const door = await store.door(roomId);
+    const account =
+      door &&
+      (await accounts.act(channelAccount(door.platform, door.channelId)));
+    return account?.request("GET", path, undefined, [403, 404]);
+  };
   const members = async (roomId: string): Promise<RoomMember[]> => {
     const path = `/rooms/${encodeURIComponent(roomId)}/members`;
     // Refused where the brain is not in the room: it sees nobody there.
-    const answer = await brain.request("GET", path, undefined, [403, 404]);
+    const answer =
+      (await brain.request("GET", path, undefined, [403, 404])) ??
+      // The channel's own account may still be there, and has to get out.
+      (await seenByDoor(roomId, path));
     return membersSchema
       .parse(answer ?? { chunk: [] })
       .chunk.flatMap(({ state_key: id, content: { membership } }) =>
@@ -86,6 +96,8 @@ export function startDoors(input: StartDoorsInput): RoomDoors {
     devices,
     people,
     now: Date.now,
+    failed: (message: string, error: unknown): void =>
+      runtime.logger.warn(message, { error }),
   };
   const relay = new DoorRelay({
     ...shared,
@@ -118,12 +130,12 @@ export function startDoors(input: StartDoorsInput): RoomDoors {
   });
   const doors = new RoomDoors({
     ...shared,
+    brain,
     relay,
     actAs,
     accountRooms: input.accountRooms,
     follow: (room, signal): ReturnType<typeof devices.watch> =>
       devices.watch(room, signal),
-    failed: (message, error): void => runtime.logger.warn(message, { error }),
   });
   runtime.answer(roomDoorsContract, ({ request }) =>
     doors.view(request.userId, request.roomId),

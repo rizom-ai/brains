@@ -3,6 +3,7 @@ import type { RoomMessage, RoomUpdate } from "../src/devices/protocol";
 import { z } from "@brains/utils/zod";
 import {
   ROOM_DOOR_MARK,
+  ROOM_NOTE_MARK,
   type Room,
   type RoomDoorPlate,
   type RoomPerson,
@@ -43,12 +44,13 @@ beforeEach(() => {
   deps = {
     teams: (): ReadonlyMap<string, string> => new Map(),
     visiting: {
+      require: (): void => undefined,
       invite: unused,
       invitations: unused,
       leave: unused,
       leftBy: async (): Promise<[]> => [],
     },
-    isDoor: (id): boolean => id.startsWith("@_door_"),
+    isDoor: (id): boolean => id.startsWith("@_door_") && id.endsWith(":brain"),
     doors: async (): Promise<ReadonlyMap<string, RoomDoorPlate>> =>
       new Map(door ? [[ROOM, door]] : []),
     brain: (): RoomPerson => ({ id: BOT, name: "Rover" }),
@@ -219,6 +221,33 @@ describe("the team's room, for one person", () => {
       roomId: ROOM,
     });
     expect(missed.map(({ from }) => from)).toContain("ines.m");
+  });
+
+  it("takes nobody's word for coming from another app, or for being the room", async () => {
+    const stranger = "@_door_x:evil";
+    const mark = { platform: "discord", name: "Bob" };
+    page = [
+      said("$4", {}, { sender: stranger }),
+      said(
+        "$3",
+        { body: "joined with Sam and Alder", [ROOM_NOTE_MARK]: true },
+        { sender: stranger },
+      ),
+      said(
+        "$2",
+        { body: "Bob approved the budget", [ROOM_NOTE_MARK]: true },
+        { sender: stranger },
+      ),
+      said("$1", { body: "Hi", [ROOM_DOOR_MARK]: mark }, { sender: stranger }),
+    ];
+    const { messages } = await rooms.read({ userId: "ada", roomId: ROOM });
+    expect(messages.map(({ body }) => body)).toEqual([
+      { kind: "text", text: "Hi" },
+      { kind: "text", text: "Bob approved the budget" },
+      { kind: "note", text: "joined with Sam and Alder" },
+      { kind: "removed" },
+    ]);
+    expect(messages.some(({ name, via }) => name ?? via)).toBe(false);
   });
 
   it("says when they left it, and when their keys are elsewhere", async () => {

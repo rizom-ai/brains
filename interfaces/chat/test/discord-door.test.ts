@@ -48,6 +48,7 @@ function discord({ method, path }: Call): Response {
     return found ? Response.json(found) : new Response("{}", { status: 404 });
   }
   if (path === "/users/@me") return Response.json({ id: "bot-user" });
+  if (path.endsWith("/messages?limit=1")) return Response.json([{ id: "50" }]);
   if (path.endsWith("/webhooks") && method === "GET") return Response.json([]);
   if (path.endsWith("/webhooks"))
     return Response.json({ id: "hook", name: "Brain room", token: "secret" });
@@ -133,6 +134,21 @@ describe("the channels a door can lead to", () => {
     expect(await door().open({ ...at, channelId: GUESTS })).toEqual({
       status: "closed",
     });
+  });
+
+  it("says when the bot may not read back what was said", async () => {
+    handlers = [
+      ({ path }): Response | undefined =>
+        path.endsWith("/messages?limit=1") ? Response.json([]) : undefined,
+      ({ path }): Response | undefined =>
+        path.endsWith("/messages/50")
+          ? new Response("{}", { status: 403 })
+          : undefined,
+    ];
+    expect(await door().open(at)).toEqual({ status: "not-allowed" });
+    // Or everything in it was deleted, which is no reason.
+    handlers = handlers.slice(0, 1);
+    expect((await door().open(at)).status).toBe("open");
   });
 
   it("says when the bot may not write under people's names", async () => {
@@ -281,6 +297,53 @@ describe("reading the channel", () => {
 });
 
 describe("writing in the channel", () => {
+  const words = { ...at, as: "Mira", mentions: [] };
+
+  it("says how far it came with a long message, and goes on from there", async () => {
+    let posts = 0;
+    handlers = [
+      ({ method, path }): Response | undefined =>
+        method === "POST" && path.includes("wait=true") && ++posts === 2
+          ? new Response("{}", { status: 503 })
+          : undefined,
+    ];
+    const text = "word ".repeat(900);
+    const first = await door().write({ ...words, text });
+    expect(first).toMatchObject({ messageIds: ["500"], isAll: false });
+    const rest = await door().write({ ...words, text, sent: 1 });
+    expect(rest).toMatchObject({ messageIds: ["501", "502"], isAll: true });
+  });
+
+  it("takes back what a moved webhook wrote elsewhere", async () => {
+    let posts = 0;
+    handlers = [
+      ({ method, path }): Response | undefined =>
+        method === "POST" && path.includes("wait=true") && ++posts === 1
+          ? Response.json({ id: "400", channel_id: GUESTS })
+          : undefined,
+    ];
+    const answer = await door().write({ ...words, text: "Our plans" });
+    expect(answer).toMatchObject({ messageIds: ["500"], isAll: true });
+    expect(
+      calls.some(
+        ({ method, path }) =>
+          method === "DELETE" && path.endsWith("/messages/400"),
+      ),
+    ).toBe(true);
+  });
+
+  it("goes on after an edit Discord refuses", async () => {
+    handlers = [
+      ({ method }): Response | undefined =>
+        method === "PATCH" ? new Response("{}", { status: 400 }) : undefined,
+    ];
+    const edit = { ...words, text: "", messageIds: ["500"] };
+    expect(await door().edit(edit)).toEqual({
+      status: "open",
+      messageIds: ["500"],
+    });
+  });
+
   it("writes as a person through the webhook, about what they answer", async () => {
     const answer = await door().write({
       ...at,
@@ -289,7 +352,11 @@ describe("writing in the channel", () => {
       answers: { messageId: "40", name: "ines.m", text: "Is it\n[on](x)?" },
       mentions: [{ id: "77", name: "ines.m" }],
     });
-    expect(answer).toEqual({ status: "open", messageIds: ["500"] });
+    expect(answer).toEqual({
+      status: "open",
+      messageIds: ["500"],
+      isAll: true,
+    });
     expect(sent()).toEqual([
       {
         method: "POST",

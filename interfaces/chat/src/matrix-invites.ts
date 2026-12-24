@@ -1,4 +1,6 @@
 import { BRAIN_BOT_LOCALPART } from "@brains/contracts";
+import type { MatrixRoomClient } from "./matrix-client";
+import { matrixStateSchema } from "./matrix-room";
 
 /** The slice of the auth backend that says how far a peer brain is trusted. */
 export interface MatrixPeerTrust {
@@ -40,6 +42,27 @@ export function matrixInviteDecision(options: {
     // From another team: an admin here says who of this one takes part.
     return isTrusted ? false : options.isTeammate(invite.inviter);
   };
+}
+
+/**
+ * Whether an invite is accepted for being between two: someone and the bot,
+ * or the bots of two brains. Whoever sends it says so, true or not.
+ */
+export const isForTwo = ({ inviter, isDirect }: MatrixInvite): boolean =>
+  isDirect || (inviter?.startsWith(`@${BRAIN_BOT_LOCALPART}:`) ?? false);
+
+/** Whether more than two are in a room, or invited to it. */
+export async function isCrowd(
+  client: Pick<MatrixRoomClient, "roomState">,
+  roomId: string,
+): Promise<boolean> {
+  const state = matrixStateSchema.parse(await client.roomState(roomId));
+  const present = state.filter(
+    ({ type, content }) =>
+      type === "m.room.member" &&
+      ["join", "invite"].includes(String(content["membership"])),
+  );
+  return present.length > 2;
 }
 
 function splitUserId(userId: string): [string, string | undefined] {

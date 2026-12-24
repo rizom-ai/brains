@@ -99,7 +99,7 @@ export class RoomReader {
     const { event_id: eventId, sender, origin_server_ts: sentAt } = event;
     const clear =
       event.type === "m.room.encrypted" && event.content["ciphertext"]
-        ? await this.decrypt(roomId, event)
+        ? known(await this.decrypt(roomId, event))
         : event;
     return {
       eventId,
@@ -158,4 +158,14 @@ export class RoomReader {
 /** Messages from devices their owner did not confirm are read all the same. */
 export function decryptionSettings(): DecryptionSettings {
   return new DecryptionSettings(TrustRequirement.Untrusted);
+}
+
+/**
+ * The homeserver decides who may remove a message, and cannot look inside an
+ * encrypted event: one that says so in there removes nothing.
+ */
+function known<T extends { type: string }>(
+  clear: T | undefined,
+): T | undefined {
+  return clear?.type === "m.room.redaction" ? undefined : clear;
 }

@@ -5,6 +5,7 @@ import {
   type DoorPlatform,
   type DoorWords,
 } from "@brains/contracts";
+import { chunkMessage } from "@brains/utils/chunk-message";
 import { encryptMatrixMedia } from "@brains/utils/matrix-media";
 import type { MatrixMediaSource } from "@brains/utils/matrix-media";
 import type { DeviceProcess } from "../devices/device-client";
@@ -68,11 +69,23 @@ export interface DoorRelayDeps {
   /** Take what events of the room said out of what the brain remembers. */
   forget(eventIds: string[]): Promise<void>;
   now(): number;
+  /** Told of what is left out, or tried again later. */
+  failed(message: string, error: unknown): void;
 }
 
 const PAGE = 50;
 /** How far back it looks for the last event it saw, in pages. */
-const PAGES = 40;
+const PAGES = 200;
+/** How long a message that cannot cross holds up the ones after it. */
+const STUCK_MS = 30 * 60_000;
+/** After this long, a file that does not come over is only named. */
+const FILE_WAIT_MS = 2 * 60_000;
+/** How long people's own devices may take after the brain starts. */
+const START_MS = 2 * 60_000;
+/** An event may hold 64 KB, encrypted and written out as text. */
+const EVENT_LENGTH = 10_000;
+/** How many messages a comparison asks for by themselves. */
+const LOOKS = 20;
 /** How long a message whose key has not come holds up the ones after it. */
 const KEY_WAIT_MS = 2 * 60_000;
 /** How far apart the clocks of the two sides may be. */
@@ -103,9 +116,13 @@ interface Round {
  */
 export class DoorRelay {
   private readonly deps: DoorRelayDeps;
+  private readonly startedAt: number;
+  /** Since when a message has not come across, by which it is. */
+  private readonly stuck = new Map<string, number>();
 
   constructor(deps: DoorRelayDeps) {
     this.deps = deps;
+    this.startedAt = deps.now();
   }
 
   /**
@@ -117,6 +134,8 @@ export class DoorRelay {
     roomId: string,
     { changed = [], anew = false }: { changed?: string[]; anew?: boolean } = {},
   ): Promise<void> {
+    // Until the team is known, everyone in the room is a stranger.
+    if (this.deps.people().length === 0) return;
     const door = await this.deps.store.door(roomId);
     if (door?.untold) await this.tellStopped(roomId, door, door.untold);
     if (door?.state !== "open") return;
@@ -133,10 +152,24 @@ export class DoorRelay {
           channelTitle(platform, channel),
         ),
       };
-      const isBehind = await this.takeIn(round);
-      if (changed.length > 0) await this.follow(round, changed);
-      if (anew) await this.compare(round);
-      const isAlso = await this.sendOut(round);
+      // What is wrong with one direction does not hold up the other.
+      const problems: unknown[] = [];
+      const attempt = async (
+        work: () => Promise<boolean | void>,
+      ): Promise<boolean> => {
+        try {
+          return (await work()) ?? false;
+        } catch (error) {
+          if (error instanceof DoorClosedError) throw error;
+          problems.push(error);
+          return false;
+        }
+      };
+      const isBehind = await attempt(() => this.takeIn(round));
+      if (changed.length > 0) await attempt(() => this.follow(round, changed));
+      if (anew) await attempt(() => this.compare(round));
+      const isAlso = await attempt(() => this.sendOut(round));
+      if (problems.length > 0) throw problems[0];
       if (isBehind || isAlso) return await this.round(roomId);
     } catch (error) {
       if (!(error instanceof DoorClosedError)) throw error;
@@ -214,11 +247,53 @@ export class DoorRelay {
     });
     await messages.reduce(async (before, message) => {
       await before;
-      await this.takeOne(round, message);
+      await this.orLeaveOut(round, `in ${message.id}`, () =>
+        this.takeOne(round, message),
+      );
       round.door = { ...round.door, after: message.id };
       await store.setDoor(roomId, round.door);
     }, Promise.resolve());
     return messages.length > 0;
+  }
+
+  /**
+   * A message that cannot cross waits, with those after it, so they keep
+   * their order. When both sides answer and it still does not, it is left
+   * out after a while, and the room is told.
+   */
+  private async orLeaveOut(
+    round: Round,
+    which: string,
+    work: () => Promise<void>,
+  ): Promise<void> {
+    const key = `${round.roomId} ${which}`;
+    try {
+      await work();
+      this.stuck.delete(key);
+    } catch (error) {
+      if (error instanceof DoorClosedError) throw error;
+      const since = this.stuck.get(key) ?? this.deps.now();
+      this.stuck.set(key, since);
+      if (this.deps.now() - since < STUCK_MS) throw error;
+      const name = channelTitle(round.door.platform, round.door.channel);
+      await this.deps.devices.send({
+        matrixUserId: round.channel.matrixUserId,
+        roomId: round.roomId,
+        transactionId: `door-left-out-${which}`,
+        type: "m.room.message",
+        content: noteContent(
+          round.door.platform,
+          name,
+          "is missing a message, or this room is: one could not be brought over",
+        ),
+      });
+      this.deps.failed("Left out a message that could not cross", error);
+      this.stuck.delete(key);
+    }
+  }
+  private hasWaited(round: Round, which: string, ms: number): boolean {
+    const since = this.stuck.get(`${round.roomId} ${which}`);
+    return since !== undefined && this.deps.now() - since >= ms;
   }
 
   private async takeOne(round: Round, message: DoorMessage): Promise<void> {
@@ -246,9 +321,23 @@ export class DoorRelay {
         type: "m.room.message",
         content: { ...content, ...mark },
       });
-    const said = text
-      ? await send(`door-${id}`, textContent({ message, ...relation }))
-      : undefined;
+    const [first, ...rest] = text ? chunkMessage(text, EVENT_LENGTH) : [];
+    const said =
+      first &&
+      (await send(
+        `door-${id}`,
+        textContent({ message: { ...message, text: first }, ...relation }),
+      ));
+    const further = await rest.reduce<Promise<string[]>>(
+      async (before, part, index) => [
+        ...(await before),
+        await send(
+          `door-${id}-part-${index + 2}`,
+          textContent({ message: { ...message, text: part }, mentioned: [] }),
+        ),
+      ],
+      Promise.resolve([]),
+    );
     const events = await files.reduce<Promise<string[]>>(
       async (before, file, index) => {
         const sent = await before;
@@ -258,7 +347,7 @@ export class DoorRelay {
         };
         return [...sent, await send(`door-${id}-${file.id}`, content)];
       },
-      Promise.resolve(said ? [said] : []),
+      Promise.resolve(said ? [said, ...further] : []),
     );
     await store.setCameIn(roomId, id, {
       way: "in",
@@ -281,6 +370,9 @@ export class DoorRelay {
     const person = await this.deps.personOf(platform, author.id);
     const known = await store.writer(roomId, author.id);
     const own = person && (await this.deps.actAs(person.userId));
+    // Under another account now, it would come in a second time after a crash.
+    if (person && !own && this.deps.now() - this.startedAt < START_MS)
+      throw new Error("The device of a teammate is still starting");
     const isIn =
       own &&
       (await this.deps.members(roomId)).some(
@@ -370,11 +462,23 @@ export class DoorRelay {
     const { roomId, place } = round;
     await messageIds.reduce(async (before, messageId) => {
       await before;
-      const row = await this.deps.store.cameIn(roomId, messageId);
-      if (!row) return;
-      const message = await this.deps.app.find({ ...place, messageId });
-      await this.update(round, messageId, row, message);
+      await this.orLater(async () => {
+        const row = await this.deps.store.cameIn(roomId, messageId);
+        if (!row) return;
+        const message = await this.deps.app.find({ ...place, messageId });
+        await this.update(round, messageId, row, message);
+      });
     }, Promise.resolve());
+  }
+
+  /** One change that does not work out holds up nothing else. */
+  private async orLater(work: () => Promise<void>): Promise<void> {
+    try {
+      await work();
+    } catch (error) {
+      if (error instanceof DoorClosedError) throw error;
+      this.deps.failed("Could not follow a change in a channel yet", error);
+    }
   }
 
   private async compare(round: Round): Promise<void> {
@@ -383,12 +487,18 @@ export class DoorRelay {
     const [oldest] = page;
     if (!oldest) return;
     const rows = await this.deps.store.allCameIn(roomId, oldest.id);
+    const here = new Map(page.map((message) => [message.id, message]));
     await rows.reduce(async (before, { messageId, row }) => {
       await before;
-      const message = page.find(({ id }) => id === messageId);
-      if (!message) return this.follow(round, [messageId]);
-      return this.update(round, messageId, row, message);
+      const message = here.get(messageId);
+      if (message)
+        await this.orLater(() => this.update(round, messageId, row, message));
     }, Promise.resolve());
+    // The newest of those that are not where they were; each is a request.
+    const missing = rows
+      .map(({ messageId }) => messageId)
+      .filter((id) => !here.has(id));
+    await this.follow(round, missing.slice(-LOOKS));
   }
 
   private async update(
@@ -403,14 +513,27 @@ export class DoorRelay {
     }
     if (!message.edited || message.edited === row.edited) return;
     const sender = row.text && (await this.accountOf(row.sender));
-    if (sender) {
-      if (this.deps.accounts.isOurs(row.sender))
-        await this.deps.accounts.ready(
-          writerAccount(door.platform, row.person),
-          writerTitle(door.platform, message.author.name),
-        );
-      const content = { msgtype: "m.text", body: message.text };
-      await this.deps.devices.send({
+    const isHeld = this.deps.accounts.isOurs(row.sender);
+    if (sender && isHeld) {
+      await this.deps.accounts.ready(
+        writerAccount(door.platform, row.person),
+        writerTitle(door.platform, message.author.name),
+      );
+      await this.bringIn(roomId, sender);
+    }
+    // Someone who left the room cannot change what they said there.
+    const mayEdit =
+      isHeld ||
+      (await this.deps.members(roomId)).some(
+        ({ id, isJoined }) => isJoined && id === row.sender,
+      );
+    const events = [...row.events];
+    if (sender && mayEdit) {
+      const content = {
+        msgtype: "m.text",
+        body: message.text.slice(0, EVENT_LENGTH),
+      };
+      const edit = await this.deps.devices.send({
         matrixUserId: row.sender,
         roomId,
         transactionId: `door-${messageId}-${message.edited}`,
@@ -423,9 +546,12 @@ export class DoorRelay {
           ...markOf(door.platform, message.author.name),
         },
       });
+      // It holds the new words, so it has to go when they do.
+      events.push(edit);
     }
     await this.deps.store.setCameIn(roomId, messageId, {
       ...row,
+      events,
       edited: message.edited,
     });
   }
@@ -433,12 +559,13 @@ export class DoorRelay {
   /** Take a message out of the room and out of what the brain remembers. */
   async remove(roomId: string, messageId: string, row: CameIn): Promise<void> {
     const sender = await this.accountOf(row.sender);
+    // Whatever becomes of the room's copy, the brain forgets it first.
+    await this.deps.forget(row.events);
     if (sender && this.deps.accounts.isOurs(row.sender))
       await this.bringIn(roomId, sender);
     await Promise.all(
       row.events.map((eventId) => this.redact(roomId, eventId, sender)),
     );
-    await this.deps.forget(row.events);
     await this.deps.store.dropCameIn(roomId, messageId, row);
   }
 
@@ -500,7 +627,10 @@ export class DoorRelay {
               next.target === one.target &&
               later.sender === event.sender,
           );
-      if (!isOutdone) await this.sendOne(round, event, one);
+      if (!isOutdone)
+        await this.orLeaveOut(round, `out ${event.eventId}`, () =>
+          this.sendOne(round, event, one),
+        );
       round.door = { ...round.door, heard: event.eventId };
       await this.deps.store.setDoor(roomId, round.door);
     }, Promise.resolve());
@@ -522,7 +652,14 @@ export class DoorRelay {
     });
     const end = page.messages.findIndex(({ eventId }) => eventId === heard);
     if (end >= 0) return page.messages.slice(0, end);
-    if (!page.before || pagesLeft <= 1) return page.messages;
+    if (!page.before) return page.messages;
+    if (pagesLeft <= 1) {
+      this.deps.failed(
+        "More was said in a room than can be sent on; the oldest is left out",
+        new Error(`Nothing before ${page.messages.at(-1)?.eventId}`),
+      );
+      return page.messages;
+    }
     const older = await this.since(
       { roomId, channel },
       heard,
@@ -550,14 +687,16 @@ export class DoorRelay {
     if (news.kind === "removed") {
       const row = await store.wentOut(roomId, news.target);
       if (!row) return;
-      const { as, messages: messageIds = [] } = row;
+      const { as, messages } = row;
+      const messageIds = messages ?? (await this.thereOf(round, row));
       await app.delete({ ...place, as, messageIds });
       await store.dropWentOut(roomId, news.target, row);
       return;
     }
     if (news.kind === "edited") {
       const row = await store.wentOut(roomId, news.target);
-      if (!row?.messages?.length) return;
+      // Only its writer can edit a message; apps ignore anyone else's.
+      if (!row?.messages?.length || row.sender !== event.sender) return;
       const messages = await app.edit({
         ...place,
         as: row.as,
@@ -581,12 +720,8 @@ export class DoorRelay {
     const { eventId } = event;
     const tried = await store.wentOut(roomId, eventId);
     if (tried?.messages) return;
-    // It may have arrived although nothing said so.
-    const arrived = tried && (await this.arrivedSince(round, tried));
-    if (tried && arrived?.length) {
-      await store.setWentOut(roomId, eventId, { ...tried, messages: arrived });
-      return;
-    }
+    // Some or all may have arrived although nothing said so.
+    const there = tried ? await this.thereOf(round, tried) : [];
     const as = this.nameOf(event.sender);
     const row: WentOut = tried ?? {
       way: "out",
@@ -596,17 +731,30 @@ export class DoorRelay {
     };
     if (!tried) await store.setWentOut(roomId, eventId, row);
     const file = await this.fileIn(round, event);
-    const messages = await app.write({
+    const { messageIds, isAll } = await app.write({
       ...place,
       as: row.as,
-      text: file && !file.data ? file.text : news.text,
+      sent: there.length,
+      text: file ? (file.data ? file.caption : file.text) : news.text,
       mentions: await this.namesIn(round, news.mentions),
       ...(news.answers && {
         answers: await this.answered(round, news.answers),
       }),
       ...(file?.data && { file: file.data }),
     });
-    await store.setWentOut(roomId, eventId, { ...row, messages });
+    const { partly: _, ...rest } = row;
+    const all = [...there, ...messageIds];
+    await store.setWentOut(roomId, eventId, {
+      ...rest,
+      ...(isAll ? { messages: all } : { partly: all }),
+    });
+    if (!isAll) throw new Error("Only a part of a message was sent yet");
+  }
+
+  /** What of a message is in the channel, in order. */
+  private async thereOf(round: Round, row: WentOut): Promise<string[]> {
+    const arrived = await this.arrivedSince(round, row);
+    return [...new Set([...(row.partly ?? []), ...arrived])];
   }
 
   private async arrivedSince(
@@ -618,7 +766,7 @@ export class DoorRelay {
     );
     const unknown = await Promise.all(
       recent.map(async ({ id, author }) =>
-        (await this.deps.store.eventOf(roomId, id)) === undefined &&
+        !(await this.deps.store.isKnown(roomId, id)) &&
         (as === undefined || author.name === as)
           ? [id]
           : [],
@@ -677,11 +825,13 @@ export class DoorRelay {
   }
 
   private async fileIn(
-    { channel }: Round,
+    round: Round,
     event: RoomMessage,
   ): Promise<
     | {
         text: string;
+        /** What its sender says about it. */
+        caption: string;
         data?: {
           name: string;
           mediaType: string;
@@ -690,12 +840,25 @@ export class DoorRelay {
       }
     | undefined
   > {
+    const { channel } = round;
     const file = fileOf(event);
     if (!file) return undefined;
     const { name, mediaType = "application/octet-stream", bytes } = file.view;
-    const text = `${name} (too large to come over; it is in the room)`;
-    if ((bytes ?? 0) > ROOM_FILE_MAX_BYTES) return { text };
-    const data = await this.deps.media.download(channel, file.source);
-    return { text, data: { name, mediaType, data } };
+    const words = wordsIn(event);
+    const caption = words === name ? "" : words;
+    const named = (why: string): string =>
+      [`${name} (${why}; it is in the room)`, caption]
+        .filter(Boolean)
+        .join("\n");
+    const text = named("too large to come over");
+    if ((bytes ?? 0) > ROOM_FILE_MAX_BYTES) return { text, caption };
+    try {
+      const data = await this.deps.media.download(channel, file.source);
+      return { text, caption, data: { name, mediaType, data } };
+    } catch (error) {
+      if (!this.hasWaited(round, `out ${event.eventId}`, FILE_WAIT_MS))
+        throw error;
+      return { text: named("this file could not come over"), caption };
+    }
   }
 }

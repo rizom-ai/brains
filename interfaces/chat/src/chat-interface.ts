@@ -79,6 +79,7 @@ import { ChannelNames } from "./channel-names";
 import { answerDoors, tellDoorOf } from "./door-answers";
 import { DiscordDoor } from "./discord-door";
 import { SlackDoor } from "./slack-door";
+import { openForgottenMessages } from "./forgotten-messages";
 import type { TellSlackDoor } from "./door-slack-adapter";
 import {
   MATRIX_USER_ID_PATTERN,
@@ -355,6 +356,9 @@ export function createChatInterface(
       const placeOf = (thread: PlacedThread): Promise<Place> =>
         places.of(thread);
       const progressPlaces = new ProgressPlaces(placeOf);
+      const forgottenMessages = openForgottenMessages(
+        runtime.classRuntimeState,
+      );
       const tellDoor = tellDoorOf(runtime, "discord");
       const tellSlack = tellDoorOf(runtime, "slack");
       const tellSlackDoor: TellSlackDoor = (channelId, changed, threadId) => {
@@ -736,6 +740,8 @@ export function createChatInterface(
 
       const turnDeps: ConstructorParameters<typeof ChatTurnController>[0] = {
         identityAccess,
+        isForgotten: (messageId): Promise<boolean> =>
+          forgottenMessages.has(messageId),
         doorSpeaker: async (
           roomId,
           account,
@@ -908,12 +914,17 @@ export function createChatInterface(
           ...(hasSlack && { slack: slackDoor }),
         });
       if (config.adapters.matrix)
-        runtime.answer(roomForgetContract, async ({ request }) => ({
-          forgotten: await runtime.conversations.forgetMessages({
-            interfaceType: "matrix",
-            messageIds: request.messageIds,
-          }),
-        }));
+        runtime.answer(roomForgetContract, async ({ request }) => {
+          const { messageIds } = request;
+          // First, so none is stored between the two.
+          await forgottenMessages.add(messageIds);
+          return {
+            forgotten: await runtime.conversations.forgetMessages({
+              interfaceType: "matrix",
+              messageIds,
+            }),
+          };
+        });
       // Delivery's messages in encrypted rooms, from here and from the job
       // worker: only this process holds the bot's crypto.
       if (config.adapters.matrix) {

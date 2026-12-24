@@ -170,6 +170,162 @@ describe("while connected", () => {
     expect(await speaker(INES)).toBeUndefined();
   });
 
+  it("takes an edit's words away with the message", async () => {
+    const id = world.say("Meet at my place");
+    await round();
+    world.change(id, { text: "Meet at 12 Pier Lane", edited: "1" });
+    await round([id]);
+    expect(world.said.at(-1)).toContain("12 Pier Lane");
+    const events = world.events
+      .filter(({ sender }) => sender === INES)
+      .map(({ eventId }) => eventId);
+    expect(events).toHaveLength(2);
+    const remove = { kind: "remove-person", person: "77" } as const;
+    expect(await world.doors.change("mira", ROOM, remove)).toBe("done");
+    expect(world.said.join()).not.toContain("Pier Lane");
+    expect(world.forgotten).toEqual(events);
+  });
+
+  it("goes on when one change does not work out", async () => {
+    world.linked.set("88", "tomas");
+    const theirs = world.say("I bring the boats", {
+      author: { id: "88", name: "tomas_l", isOwn: false },
+    });
+    await round();
+    // He left the room, and changes his mind on Discord.
+    world.members.delete(TOMAS);
+    world.change(theirs, { text: "I bring one boat", edited: "1" });
+    world.write(MIRA, "Who brings the boats?");
+    await round([theirs]);
+    expect(texts()).toEqual(["Who brings the boats?"]);
+    world.refused.add(TOMAS).add(world.events[1]?.eventId ?? "");
+    world.drop(theirs);
+    world.write(MIRA, "Anyone?");
+    await round([theirs]);
+    expect(texts().at(-1)).toBe("Anyone?");
+    expect(world.forgotten).toHaveLength(1);
+  });
+
+  it("leaves out a message that can never cross, and says so", async () => {
+    world.breaks = [{ call: "write", when: "before", times: 1000 }];
+    world.write(MIRA, "Cursed");
+    await round();
+    world.write(MIRA, "Fine");
+    world.now += 29 * 60_000;
+    await round();
+    expect(world.written).toEqual([]);
+    world.now += 2 * 60_000;
+    await round();
+    world.breaks = [];
+    await round();
+    expect(texts()).toEqual(["Fine"]);
+    expect(world.said.join()).toContain("could not be brought over");
+    expect(world.reported).toContain("Left out a message that could not cross");
+  });
+
+  it("names a file that cannot be fetched, and goes on", async () => {
+    world.lostFiles = true;
+    world.write(MIRA, "Our map", {
+      msgtype: "m.image",
+      filename: "map.png",
+      url: "mxc://brain/1",
+    });
+    world.write(MIRA, "Did you get it?");
+    await round();
+    expect(world.written).toEqual([]);
+    world.now += 3 * 60_000;
+    await round();
+    expect(texts()).toEqual([
+      "map.png (this file could not come over; it is in the room)\nOur map",
+      "Did you get it?",
+    ]);
+  });
+
+  it("sends what a file's sender says about it", async () => {
+    world.write(MIRA, "Our map", {
+      msgtype: "m.image",
+      filename: "map.png",
+      url: "mxc://brain/1",
+    });
+    world.write(MIRA, "plain.png", {
+      msgtype: "m.image",
+      url: "mxc://brain/2",
+    });
+    await round();
+    expect(world.written).toMatchObject([
+      { file: "map.png", text: "Our map" },
+      { file: "plain.png", text: "" },
+    ]);
+  });
+
+  it("lets nobody change what someone else said there", async () => {
+    const target = world.write(MIRA, "The boats are booked");
+    await round();
+    world.write(TOMAS, "* The boats are cancelled", {
+      "m.new_content": { body: "The boats are cancelled" },
+      "m.relates_to": { rel_type: "m.replace", event_id: target },
+    });
+    await round();
+    expect(texts()).toEqual(["The boats are booked"]);
+  });
+
+  it("sends all of a long message, wherever it was cut off", async () => {
+    world.parts = 3;
+    world.write(BOT, "A long answer");
+    await round();
+    expect(world.written).toHaveLength(1);
+    world.breaks = [{ call: "write", when: "after", times: 1 }];
+    await round();
+    world.restart();
+    await round();
+    await round();
+    expect(world.written).toHaveLength(3);
+    world.write(MIRA, "Thanks");
+    world.parts = 1;
+    await round();
+    expect(texts().at(-1)).toBe("Thanks");
+    expect(world.written).toHaveLength(4);
+  });
+
+  it("removes what arrived although the brain never heard so", async () => {
+    world.breaks = [{ call: "write", when: "after", times: 1 }];
+    const target = world.write(MIRA, "Oops");
+    await round();
+    expect(world.written).toHaveLength(1);
+    world.redact(MIRA, target);
+    world.restart();
+    await round();
+    expect(world.written).toEqual([]);
+  });
+
+  it("waits for a teammate's own device after a start", async () => {
+    world.linked.set("88", "tomas");
+    world.starting.add("tomas");
+    world.restart();
+    world.say("On my way", {
+      author: { id: "88", name: "tomas_l", isOwn: false },
+    });
+    await round();
+    expect(world.said.join()).not.toContain("On my way");
+    world.starting.clear();
+    await round();
+    expect(world.said.at(-1)).toBe("tomas: On my way");
+  });
+
+  it("brings in a message longer than an event may be, in parts", async () => {
+    world.say("word ".repeat(5000));
+    await round();
+    const parts = world.events.filter(({ sender }) => sender === INES);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(
+      await world.doors.change("mira", ROOM, {
+        kind: "remove-person",
+        person: "77",
+      }),
+    ).toBe("done");
+    expect(world.said.join()).not.toContain("word word");
+  });
+
   it("does not write as someone who is not in the room", async () => {
     world.linked.set("77", "tomas");
     world.members.delete(TOMAS);

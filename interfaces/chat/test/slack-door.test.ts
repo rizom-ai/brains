@@ -119,14 +119,22 @@ describe("reading Slack", () => {
     const caught = await texts(after);
     expect(caught).toHaveLength(450);
     expect(caught[0]).toBe("New 0");
+    // Slack may give less than it is asked for, and says so.
+    slack.mostOnPage = 15;
+    expect(await texts(after)).toHaveLength(450);
+    slack.mostOnPage = 1000;
     const last = (await read()).at(-1)?.id;
     slack.say("About long ago", { thread_ts: old });
     expect(await texts(last)).toEqual([]);
     door.heardIn(TEAM, old);
+    const [found] = await read(last);
+    expect(found?.text).toBe("About long ago");
+    // Not taken over yet, as when the room could not be reached.
     expect(await texts(last)).toEqual(["About long ago"]);
-    // Every request counts: it is not looked in again until told.
+    // Every request counts: then it is not looked in again until told.
+    await read(found?.id);
     const before = slack.sent("conversations.replies").length;
-    await read(last);
+    await read(found?.id);
     expect(slack.sent("conversations.replies")).toHaveLength(before);
   });
 
@@ -171,6 +179,57 @@ describe("reading Slack", () => {
     ]);
     const got = await door.file({ ...at, messageId: id, fileId: "F9" });
     expect(got).toMatchObject({ status: "open", file: { name: "map.txt" } });
+  });
+
+  it("misses nothing that is said while it reads", async () => {
+    const first = slack.say("One");
+    const after = slack.say("Seen");
+    slack.say("On one", { thread_ts: first });
+    let said = 0;
+    slack.instead = ({ method }): undefined => {
+      // Between looking at the channel and at its threads.
+      if (method !== "conversations.replies" || said++ > 0) return;
+      slack.say("In between");
+      slack.say("On one again", { thread_ts: first });
+    };
+    const taken = await read(after);
+    slack.instead = undefined;
+    const rest = await read(taken.at(-1)?.id);
+    expect([...taken, ...rest].map(({ text }) => text)).toEqual([
+      "On one",
+      "In between",
+      "On one again",
+    ]);
+  });
+
+  it("brings messages people pass on, and what apps say in a card", async () => {
+    slack.say("Look at this", {
+      attachments: [{ is_share: true, author_name: "Tomas", text: "Boats!" }],
+    });
+    slack.say("", { attachments: [{ title: "Build", text: "All green" }] });
+    slack.say("See https://x.org", { attachments: [{ title: "X" }] });
+    expect(await texts()).toEqual([
+      "Look at this\nForwarded from Tomas: Boats!",
+      "Build\nAll green",
+      "See https://x.org",
+    ]);
+  });
+
+  it("does without a file Slack does not give it", async () => {
+    const id = slack.say("", {
+      files: [
+        {
+          id: "F9",
+          name: "a.txt",
+          url_private_download: "https://files.slack.com/a",
+        },
+      ],
+    });
+    slack.fileAnswer = (): Response =>
+      new Response(null, { status: 302, headers: { location: "https://x" } });
+    expect(await door.file({ ...at, messageId: id, fileId: "F9" })).toEqual({
+      status: "open",
+    });
   });
 
   it("finds an answer by itself, and says when a message is gone", async () => {
@@ -224,6 +283,43 @@ describe("writing on Slack", () => {
     expect(slack.said[0]?.ts).toBe(id ?? "");
   });
 
+  it("calls only whom a name was chosen for", async () => {
+    await written({
+      as: "Mira",
+      text: `<@${TOMAS}> @Ines \`@Ines\``,
+      mentions: [{ id: INES, name: "Ines" }],
+    });
+    expect(slack.said.at(-1)?.text).toBe(
+      `&lt;@${TOMAS}&gt; <@${INES}> \`@${INES}\``,
+    );
+  });
+
+  it("keeps each message as short as Slack takes it, code included", async () => {
+    await written({ text: `\`\`\`\n${"a<b>&c;\n".repeat(420)}\`\`\`` });
+    expect(slack.said.length).toBeGreaterThan(1);
+    for (const { text } of slack.said) expect(text.length).toBeLessThan(4000);
+  });
+
+  it("goes on after what Slack will not change or take", async () => {
+    const messageIds = await written({ text: "One" });
+    const refuse =
+      (method: string, error: string) =>
+      (call: { method: string }): Response | undefined =>
+        call.method === method
+          ? Response.json({ ok: false, error })
+          : undefined;
+    slack.instead = refuse("chat.update", "edit_window_closed");
+    const edit = { ...at, text: "Two", mentions: [], messageIds };
+    expect(await door.edit(edit)).toEqual({ status: "open", messageIds });
+    slack.instead = refuse("files.getUploadURLExternal", "missing_scope");
+    await written({ as: "Mira", file: FILE, text: "Our plan" });
+    expect(slack.said.at(-1)?.text).toBe(
+      "plan.txt (Slack did not take this file; it is in the room)\nOur plan",
+    );
+    slack.instead = refuse("chat.postMessage", "posting_to_channel_denied");
+    await expect(written({ text: "Three" })).rejects.toThrow("denied");
+  });
+
   it("answers in the thread of what it answers", async () => {
     const first = slack.say("One");
     const reply = slack.say("On one", { thread_ts: first });
@@ -260,6 +356,7 @@ describe("writing on Slack", () => {
     const first = slack.say("One");
     const messageIds = await written({
       as: "Mira",
+      text: "Our **plan**",
       file: FILE,
       answers: { messageId: first, name: "Ines", text: "One" },
     });
@@ -271,6 +368,7 @@ describe("writing on Slack", () => {
       ts: messageIds[0],
       username: "Mira",
       thread_ts: first,
+      text: "Our *plan*",
     });
     await door.delete({ ...at, as: "Mira", messageIds });
     expect(slack.said).toHaveLength(1);

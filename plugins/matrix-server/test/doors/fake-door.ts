@@ -84,12 +84,19 @@ export class DoorWorld {
   /** Accounts the homeserver refuses to redact with. */
   refused: Set<string> = new Set();
   forgotten: string[] = [];
+  /** How many messages one of the room becomes in the channel. */
+  parts: number = 1;
+  /** Files of the room that cannot be fetched. */
+  lostFiles: boolean = false;
+  captions: string[] = [];
   team: TeamPerson[] = [
     { userId: "mira", name: "Mira", accounts: [MIRA], level: "admin" },
     { userId: "tomas", name: "Tomas", accounts: [TOMAS], level: "trusted" },
   ];
   /** Accounts of the other app that are someone's here. */
   linked: Map<string, string> = new Map();
+  /** Teammates whose device does not run yet. */
+  starting: Set<string> = new Set();
   about: AccountRoom["about"];
   reported: string[] = [];
   store: DoorStore;
@@ -122,7 +129,6 @@ export class DoorWorld {
         },
       ],
       follow: async function* (): AsyncGenerator<never> {},
-      failed: (message): void => void this.reported.push(message),
     });
   }
 
@@ -265,10 +271,13 @@ export class DoorWorld {
           mediaType: "application/pdf",
           data: new Uint8Array([1, 2]),
         })),
-      write: ({ file, ...words }) =>
+      write: ({ file, sent = 0, ...words }) =>
         this.call("write", () => {
           this.entered();
-          return [this.post(words, file)];
+          if (sent >= this.parts) return { messageIds: [], isAll: true };
+          // One at a time, as when the next one fails.
+          const isAll = sent + 1 === this.parts;
+          return { messageIds: [this.post(words, file)], isAll };
         }),
       edit: ({ messageIds, text }) =>
         this.call("edit", () => {
@@ -328,7 +337,9 @@ export class DoorWorld {
       actAs: async (userId): Promise<ActingAccount | undefined> => {
         const [id] =
           this.team.find((one) => one.userId === userId)?.accounts ?? [];
-        return id === undefined ? undefined : this.account(id);
+        return id === undefined || this.starting.has(userId)
+          ? undefined
+          : this.account(id);
       },
       members: async () =>
         [...this.members].map(([id, state]) => ({
@@ -374,9 +385,13 @@ export class DoorWorld {
         },
       },
       media: {
-        upload: async () => "mxc://brain/kept",
-        download: async () => new Uint8Array([1]),
+        upload: async (): Promise<string> => "mxc://brain/kept",
+        download: async (): Promise<Uint8Array<ArrayBuffer>> => {
+          if (this.lostFiles) throw new Error("The file is gone");
+          return new Uint8Array([1]);
+        },
       },
+      failed: (message) => void this.reported.push(message),
       forget: async (ids) => void this.forgotten.push(...ids),
       now: () => this.now,
     };

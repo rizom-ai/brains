@@ -7,6 +7,7 @@ import {
 import { messageUploadLargestMaxBytes } from "@brains/sdk/internal/interface-runtime";
 import { Chat, type Adapter, type Message } from "chat";
 import { answerMark } from "./answering";
+import { isCrowd, isForTwo } from "./matrix-invites";
 import type { TellDoor } from "./door-answers";
 import { DoorDiscordAdapter } from "./door-discord-adapter";
 import { DoorSlackAdapter, type TellSlackDoor } from "./door-slack-adapter";
@@ -166,6 +167,8 @@ export function createChatSdkApp(
   // The Matrix adapter syncs from initialize() onward, reconnecting on its
   // own, so it needs no listener loop. It logs in with the bot's password
   // once and keeps the session in the chat state, which persists its keys.
+  /** Rooms joined because they were said to be between two. */
+  const forTwo = new Set<string>();
   const createdMatrixAdapter: MatrixAdapter | undefined = matrix
     ? createMatrixAdapter({
         baseURL: matrix.baseUrl,
@@ -204,15 +207,26 @@ export function createChatSdkApp(
         // Joining on invite is how a person opens a DM with the bot and how
         // a trusted peer's bot reaches the room its brain keeps for this one.
         inviteAutoJoin: {
-          accept:
-            options.acceptMatrixInvite ??
-            ((invite): Promise<boolean> =>
-              Promise.resolve(invite.isDirect && matrix.allowDMs)),
+          accept: async (invite): Promise<boolean> => {
+            const accept =
+              options.acceptMatrixInvite ??
+              (({ isDirect }): Promise<boolean> =>
+                Promise.resolve(isDirect && matrix.allowDMs));
+            const isAccepted = await accept(invite);
+            if (isAccepted && isForTwo(invite)) forTwo.add(invite.roomID);
+            return isAccepted;
+          },
           // At once, before the person writes their first question there.
           joined: async (roomID): Promise<void> => {
             const client =
               createdMatrixAdapter && matrixClientOf(createdMatrixAdapter);
-            if (client) await limitRoomHistory(client, roomID, matrix.userId);
+            if (!client) return;
+            // Whoever invites says it is for two; the room says if it is.
+            if (forTwo.delete(roomID) && (await isCrowd(client, roomID))) {
+              await client.leave?.(roomID);
+              return;
+            }
+            await limitRoomHistory(client, roomID, matrix.userId);
           },
         },
         annotate: answerMark,

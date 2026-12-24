@@ -56,6 +56,20 @@ describe("an account's rooms", () => {
     ]);
   });
 
+  it("are there when another server sends one that makes no sense", async () => {
+    const rooms = await list({
+      "!bad": 7,
+      "!odd": {
+        invite_state: [{ type: "m.room.name" }, member(ADA, "invite", BOB)],
+      },
+      "!fine": {
+        membership: "join",
+        required_state: [event("m.room.create", {}), member(ADA, "join")],
+      },
+    });
+    expect(rooms.map(({ id }) => id)).toEqual(["!odd", "!fine"]);
+  });
+
   it("include invitations, with who sent them", async () => {
     expect(
       await list({

@@ -5,7 +5,7 @@ import type {
   DoorPlatform,
 } from "@brains/contracts";
 
-/** How long what is known of a channel counts. */
+/** How long what is known of a channel counts, unless its app says other. */
 const CHANNEL_MS = 60_000;
 
 export interface DoorGateDeps<Bot, Channel extends { name: string }> {
@@ -23,6 +23,7 @@ export interface DoorGateDeps<Bot, Channel extends { name: string }> {
   /** Whether a failure means that the bot may no longer be there. */
   isGone(error: unknown): boolean;
   now(): number;
+  channelMs?: number | undefined;
   failed(message: string, error: unknown): void;
 }
 
@@ -98,7 +99,11 @@ export class DoorGate<Bot, Channel extends { name: string }> {
     anew = false,
   ): Promise<Channel | undefined> {
     const known = this.known.get(channelId);
-    if (known && !anew && this.deps.now() - known.at < CHANNEL_MS)
+    if (
+      known &&
+      !anew &&
+      this.deps.now() - known.at < (this.deps.channelMs ?? CHANNEL_MS)
+    )
       return known.channel;
     const channel = await this.deps.look(bot, channelId);
     if (channel) this.known.set(channelId, { channel, at: this.deps.now() });

@@ -10,6 +10,7 @@ export interface MatrixRoomClient extends MatrixHistoryClient {
     isTyping: boolean,
     timeoutMs: number,
   ): Promise<unknown>;
+  leave?(roomId: string): Promise<unknown>;
 }
 
 const METHODS = [
