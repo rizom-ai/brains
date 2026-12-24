@@ -11,7 +11,10 @@ import type {
   SetupFlow,
 } from "./setup-flow";
 import { setupTokenId } from "./setup-state-store";
-import type { TargetedSetupService } from "./targeted-setup-service";
+import type {
+  SetupIdentity,
+  TargetedSetupService,
+} from "./targeted-setup-service";
 import type { AuthUserStore } from "./user-store";
 
 export interface PasskeySetupCoordinatorOptions {
@@ -102,12 +105,16 @@ export class PasskeySetupCoordinator {
 
   async completeTargetedRegistration(
     setup: ResolvedSetupToken & { targetUserId: string },
+    signsInWith?: SetupIdentity,
   ): Promise<void> {
     const before = await this.users.getUser(setup.targetUserId);
-    const completed = await this.targetedSetup.complete({
-      userId: setup.targetUserId,
-      setupTokenId: setupTokenId(setup.token),
-    });
+    const completed = await this.targetedSetup.complete(
+      {
+        userId: setup.targetUserId,
+        setupTokenId: setupTokenId(setup.token),
+      },
+      signsInWith,
+    );
     if (before?.status === "invited" && completed.user.status === "active") {
       await this.audit.append({
         actorUserId: completed.user.id,

@@ -3,6 +3,7 @@ import {
   ROOM_NAME_MAX_LENGTH,
   type RoomOpenInput,
   type RoomPerson,
+  type RoomTeam,
 } from "@brains/contracts";
 import {
   Button,
@@ -17,6 +18,7 @@ import {
 import { useState, type FormEvent, type ReactElement } from "react";
 import { Choice, PeoplePicker } from "./people-picker";
 import { Face, SquareFace } from "./room-face";
+import { TeamPicker, unreachedText } from "./team-picker";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 
@@ -30,37 +32,72 @@ const TITLES: Record<Step, [title: string, description: string]> = {
 /** Everything one can start: with someone, with some, or with the brain. */
 export function NewConversation(props: {
   people: RoomPerson[];
+  /** Other teams, to invite into a room. */
+  teams?: RoomTeam[] | undefined;
   brainName: string;
-  /** Resolves once the conversation is there and shown. */
-  open: (input: RoomOpenInput) => Promise<void>;
+  /**
+   * Resolves once the conversation is there and shown, with the teams that
+   * could not be reached.
+   */
+  open: (input: RoomOpenInput) => Promise<string[]>;
   onAskBrain: () => void;
   onClose: () => void;
 }): ReactElement {
-  const { people, brainName } = props;
+  const { people, brainName, teams = [] } = props;
   const [step, setStep] = useState<Step>("what");
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
+  const [invited, setInvited] = useState<string[]>([]);
+  const [unreached, setUnreached] = useState<string[]>([]);
   const [brain, setBrain] = useState(true);
+  const hasTeams = invited.length > 0;
   const [state, setState] = useState<"idle" | "opening" | "failed">("idle");
   const brainPerson: RoomPerson = { id: "brain", name: brainName, is: "brain" };
   const isOpening = state === "opening";
   const open = async (input: RoomOpenInput): Promise<void> => {
     setState("opening");
     try {
-      await props.open(input);
-      props.onClose();
+      const missed = await props.open(input);
+      if (missed.length === 0) return props.onClose();
+      setUnreached(missed);
+      setState("idle");
     } catch {
       // The brain's log has the reason; here they can try it again.
       setState("failed");
     }
   };
+  const isReady = name.trim() !== "" && (chosen.length > 0 || hasTeams);
   const submit = (event: FormEvent): void => {
     event.preventDefault();
-    if (!name.trim() || chosen.length === 0 || isOpening) return;
-    void open({ kind: "room", name: name.trim(), people: chosen, brain });
+    if (!isReady || isOpening) return;
+    void open({
+      kind: "room",
+      name: name.trim(),
+      people: chosen,
+      brain: brain || hasTeams,
+      ...(hasTeams && { teams: invited }),
+    });
   };
   const [title, description] = TITLES[step];
   const [first] = people;
+  if (unreached.length > 0)
+    return (
+      <Dialog open onOpenChange={(isOpen) => !isOpen && props.onClose()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>The room is open</DialogTitle>
+            <DialogDescription>
+              {unreachedText(teams, unreached)}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" onClick={props.onClose}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && props.onClose()}>
       <DialogContent>
@@ -83,7 +120,7 @@ export function NewConversation(props: {
                 onChoose={() => setStep("person")}
               />
             )}
-            {first && (
+            {(first ?? teams[0]) && (
               <Choice
                 face={<SquareFace name="#" />}
                 title="Open a room"
@@ -126,23 +163,33 @@ export function NewConversation(props: {
               />
             </label>
             <div>
-              <span className={chatClass("", roomStyles.field)}>
-                Who is in it
-              </span>
+              {first && (
+                <span className={chatClass("", roomStyles.field)}>
+                  Who is in it
+                </span>
+              )}
               <PeoplePicker
                 people={people}
                 chosen={chosen}
                 onChange={setChosen}
               />
+              <TeamPicker
+                teams={teams}
+                chosen={invited}
+                onChange={setInvited}
+              />
               <Choice
                 face={<Face person={brainPerson} />}
                 title={`${brainName}, the brain`}
                 note={
-                  brain
-                    ? "Answers when asked, with what everyone here may see"
-                    : "Left out: nothing said here is remembered"
+                  hasTeams
+                    ? "Comes along, and says only what both teams may see"
+                    : brain
+                      ? "Answers when asked, with what everyone here may see"
+                      : "Left out: nothing said here is remembered"
                 }
-                checked={brain}
+                checked={brain || hasTeams}
+                disabled={hasTeams}
                 onChoose={() => setBrain(!brain)}
               />
             </div>
@@ -150,10 +197,7 @@ export function NewConversation(props: {
               <Button type="button" variant="outline" onClick={props.onClose}>
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                disabled={!name.trim() || chosen.length === 0 || isOpening}
-              >
+              <Button type="submit" disabled={!isReady || isOpening}>
                 {isOpening ? "Opening…" : "Open room"}
               </Button>
             </DialogFooter>

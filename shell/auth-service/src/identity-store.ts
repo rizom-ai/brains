@@ -5,7 +5,7 @@ import type {
 import { sha256Hex } from "@brains/utils/hash";
 import { createPrefixedId } from "@brains/utils/id";
 import { and, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
-import type { AuthRuntimeDB } from "./runtime-db";
+import type { AuthRuntimeDB, AuthTransaction } from "./runtime-db";
 import { requireAuthUser } from "./user-store";
 import {
   authIdentities,
@@ -122,8 +122,19 @@ export class AuthIdentityStore {
   async attachIdentity(
     input: AttachAuthIdentityInput,
   ): Promise<AuthIdentityRecord> {
+    const claimId = await this.db.transaction((tx) =>
+      this.attachIdentityIn(tx, input),
+    );
+    return this.getIdentity(claimId);
+  }
+
+  /** As part of a larger change, which it stands or falls with. */
+  async attachIdentityIn(
+    tx: AuthTransaction,
+    input: AttachAuthIdentityInput,
+  ): Promise<string> {
     assertValidIdentityType(input.type, this.isChannelTypeRegistered);
-    const user = await requireAuthUser(this.db, input.userId);
+    const user = await requireAuthUser(tx, input.userId);
     const identityKeyHash = hashIdentityKey(normalizeIdentityKey(input));
     const sourceKind = input.source?.kind ?? "admin";
     const sourceId = input.source?.id ?? null;
@@ -131,91 +142,87 @@ export class AuthIdentityStore {
       sourceKind === "agent" ? null : (input.verifiedAt ?? null);
     const assurance = verifiedAt === null ? "asserted" : "verified";
 
-    const claimId = await this.db.transaction(async (tx) => {
-      const [existing] = await tx
-        .select()
-        .from(authIdentities)
-        .where(
-          and(
-            eq(authIdentities.identityKeyHash, identityKeyHash),
-            isNull(authIdentities.revokedAt),
-          ),
-        )
-        .limit(1);
+    const [existing] = await tx
+      .select()
+      .from(authIdentities)
+      .where(
+        and(
+          eq(authIdentities.identityKeyHash, identityKeyHash),
+          isNull(authIdentities.revokedAt),
+        ),
+      )
+      .limit(1);
 
-      if (existing && existing.personId !== user.personId) {
-        throw new Error(
-          "Canonical identity claim belongs to another person; reconciliation required",
-        );
-      }
-
-      let currentClaimId: string;
-      if (existing) {
-        if (
-          input.deliverySubject &&
-          existing.deliverySubject &&
-          input.deliverySubject.trim().toLowerCase() !==
-            existing.deliverySubject.trim().toLowerCase()
-        ) {
-          throw new Error("Identity delivery subject does not match the claim");
-        }
-        if (
-          (!existing.deliverySubject && input.deliverySubject) ||
-          (!existing.label && input.label)
-        ) {
-          await tx
-            .update(authIdentities)
-            .set({
-              ...(!existing.deliverySubject && input.deliverySubject
-                ? { deliverySubject: input.deliverySubject }
-                : {}),
-              ...(!existing.label && input.label ? { label: input.label } : {}),
-            })
-            .where(eq(authIdentities.id, existing.id));
-        }
-        currentClaimId = existing.id;
-      } else {
-        const claim = {
-          id: createPrefixedId("aid"),
-          personId: user.personId,
-          type: input.type,
-          issuer: input.issuer ?? null,
-          identityKeyHash,
-          deliverySubject: input.deliverySubject ?? null,
-          label: input.label ?? null,
-          visibility: input.visibility ?? "private",
-          revokedAt: null,
-          createdAt: Date.now(),
-        } satisfies typeof authIdentities.$inferInsert;
-        await tx.insert(authIdentities).values(claim);
-        currentClaimId = claim.id;
-      }
-
-      const evidence = await tx
-        .select()
-        .from(authIdentityEvidence)
-        .where(eq(authIdentityEvidence.claimId, currentClaimId));
-      const duplicate = evidence.some(
-        (item) =>
-          item.sourceKind === sourceKind &&
-          item.sourceId === sourceId &&
-          item.assurance === assurance,
+    if (existing && existing.personId !== user.personId) {
+      throw new Error(
+        "Canonical identity claim belongs to another person; reconciliation required",
       );
-      if (!duplicate) {
-        await tx.insert(authIdentityEvidence).values({
-          id: createPrefixedId("aev"),
-          claimId: currentClaimId,
-          sourceKind,
-          sourceId,
-          assurance,
-          verifiedAt,
-          createdAt: Date.now(),
-        });
-      }
-      return currentClaimId;
-    });
+    }
 
-    return this.getIdentity(claimId);
+    let currentClaimId: string;
+    if (existing) {
+      if (
+        input.deliverySubject &&
+        existing.deliverySubject &&
+        input.deliverySubject.trim().toLowerCase() !==
+          existing.deliverySubject.trim().toLowerCase()
+      ) {
+        throw new Error("Identity delivery subject does not match the claim");
+      }
+      if (
+        (!existing.deliverySubject && input.deliverySubject) ||
+        (!existing.label && input.label)
+      ) {
+        await tx
+          .update(authIdentities)
+          .set({
+            ...(!existing.deliverySubject && input.deliverySubject
+              ? { deliverySubject: input.deliverySubject }
+              : {}),
+            ...(!existing.label && input.label ? { label: input.label } : {}),
+          })
+          .where(eq(authIdentities.id, existing.id));
+      }
+      currentClaimId = existing.id;
+    } else {
+      const claim = {
+        id: createPrefixedId("aid"),
+        personId: user.personId,
+        type: input.type,
+        issuer: input.issuer ?? null,
+        identityKeyHash,
+        deliverySubject: input.deliverySubject ?? null,
+        label: input.label ?? null,
+        visibility: input.visibility ?? "private",
+        revokedAt: null,
+        createdAt: Date.now(),
+      } satisfies typeof authIdentities.$inferInsert;
+      await tx.insert(authIdentities).values(claim);
+      currentClaimId = claim.id;
+    }
+
+    const evidence = await tx
+      .select()
+      .from(authIdentityEvidence)
+      .where(eq(authIdentityEvidence.claimId, currentClaimId));
+    const duplicate = evidence.some(
+      (item) =>
+        item.sourceKind === sourceKind &&
+        item.sourceId === sourceId &&
+        item.assurance === assurance,
+    );
+    if (!duplicate) {
+      await tx.insert(authIdentityEvidence).values({
+        id: createPrefixedId("aev"),
+        claimId: currentClaimId,
+        sourceKind,
+        sourceId,
+        assurance,
+        verifiedAt,
+        createdAt: Date.now(),
+      });
+    }
+    return currentClaimId;
   }
 
   async listIdentities(userId: string): Promise<AuthIdentityRecord[]> {

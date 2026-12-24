@@ -142,6 +142,13 @@ beforeEach(() => {
     throw new Error("Not used here");
   };
   rooms = new TeamRooms({
+    teams: (): ReadonlyMap<string, string> => new Map(),
+    visiting: {
+      invite: unused,
+      invitations: unused,
+      leave: unused,
+      leftBy: async (): Promise<[]> => [],
+    },
     isDoor: (): boolean => false,
     doors: async (): Promise<Map<string, never>> => new Map<string, never>(),
     brain: (): RoomPerson => ({ id: BOT, name: "Rover" }),
@@ -179,10 +186,10 @@ beforeEach(() => {
 
 const opened = async (userId: string): Promise<Room[]> =>
   (await rooms.list(userId)).rooms.filter(({ kind }) => kind !== "team");
-const openRoom = (
+const openRoom = async (
   more: { people?: string[]; brain?: boolean; about?: RoomEntry } = {},
-): Promise<string> =>
-  rooms.open({
+): Promise<string> => {
+  const { roomId } = await rooms.open({
     userId: "ada",
     open: {
       kind: "room",
@@ -192,8 +199,10 @@ const openRoom = (
       ...more,
     },
   });
-const write = (userId: string, person: string): Promise<string> =>
-  rooms.open({ userId, open: { kind: "person", person } });
+  return roomId;
+};
+const write = async (userId: string, person: string): Promise<string> =>
+  (await rooms.open({ userId, open: { kind: "person", person } })).roomId;
 
 describe("a direct message", () => {
   it("is a chat of two, each seeing the other, without the brain", async () => {

@@ -487,7 +487,7 @@
     "status": 200,
     "headers": {
       "cache-control": "no-store",
-      "content-length": "11074",
+      "content-length": "11062",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>",
       "x-content-type-options": "nosniff",
@@ -499,7 +499,7 @@
     "status": 200,
     "headers": {
       "cache-control": "no-store",
-      "content-length": "11074",
+      "content-length": "11062",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>",
       "x-content-type-options": "nosniff",

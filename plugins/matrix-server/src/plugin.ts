@@ -25,6 +25,7 @@ import {
   roomFileContract,
   roomGroupContract,
   roomFileSendContract,
+  roomInvitationContract,
   roomLeaveContract,
   roomOpenContract,
   doorNewsContract,
@@ -108,6 +109,8 @@ import {
   PersonDevices,
   personStateSchema,
 } from "./person-devices";
+import { leftRoomSchema, VisitingTeams } from "./visiting-teams";
+import { trustedTeams } from "./trusted-teams";
 import {
   TeamRooms,
   type EveryoneRoom,
@@ -597,6 +600,8 @@ export function createMatrixServerPackage(
               await (payload.level === "trusted"
                 ? rooms.trusted(payload.domain)
                 : rooms.revoked(payload.domain));
+              // Whom people can share a room with.
+              void tendRooms?.();
             } catch (error) {
               runtime.logger.warn("Could not update the peer's Matrix room", {
                 error,
@@ -940,6 +945,11 @@ export function createMatrixServerPackage(
           let everyone: EveryoneRoom | undefined;
           let groupRooms: ReadonlyMap<string, string> = new Map();
           let team: TeamPerson[] = [];
+          let otherTeams: ReadonlyMap<string, string> = new Map();
+          const leftRooms = runtime.classRuntimeState.scoped({
+            namespace: "matrix-server.left-rooms",
+            schema: leftRoomSchema,
+          });
           const mediaAs = async (
             userId: string,
           ): Promise<MatrixMediaSession & { fetch: MatrixFetch }> => {
@@ -995,7 +1005,31 @@ export function createMatrixServerPackage(
             fetch: fetchFn,
             logger: runtime.logger,
           });
+          const visiting = new VisitingTeams({
+            bot: async (): Promise<ActingAccount | undefined> => {
+              const bot = await botSession;
+              return (
+                bot && {
+                  matrixUserId: botUserId,
+                  request: bot.request.bind(bot),
+                }
+              );
+            },
+            brainName: (): string => runtime.identity.get().name,
+            people: (): TeamPerson[] => team,
+            teams: (): ReadonlyMap<string, string> => otherTeams,
+            actAs,
+            devices: deviceProcess,
+            left: leftRooms,
+            failed: (error): void =>
+              runtime.logger.warn("Could not do all of it in a shared room", {
+                error,
+              }),
+            now: Date.now,
+          });
           const rooms = new TeamRooms({
+            teams: (): ReadonlyMap<string, string> => otherTeams,
+            visiting,
             brain: (): RoomPerson => ({
               id: botUserId,
               name: runtime.identity.get().name,
@@ -1125,16 +1159,17 @@ export function createMatrixServerPackage(
               ? { ...accounts, groupId, kept: true }
               : { ...accounts, kept: false };
           });
-          runtime.answer(roomOpenContract, async ({ request }) => ({
-            roomId: await rooms.open(request),
-          }));
+          runtime.answer(roomOpenContract, ({ request }) =>
+            rooms.open(request),
+          );
+          runtime.answer(roomInvitationContract, async ({ request }) => {
+            await visiting.answer(request);
+            return { answered: true as const };
+          });
           runtime.answer(roomReadersContract, ({ request }) =>
             rooms.readers(request),
           );
-          runtime.answer(roomAddContract, async ({ request }) => {
-            await rooms.add(request);
-            return { added: true as const };
-          });
+          runtime.answer(roomAddContract, ({ request }) => rooms.add(request));
           runtime.answer(roomLeaveContract, async ({ request }) => {
             await rooms.leave(request);
             return { left: true as const };
@@ -1172,6 +1207,17 @@ export function createMatrixServerPackage(
                     error,
                   },
                 );
+              // The team's own rooms do not wait for the others.
+              void trustedTeams(auth, runtime).then(
+                (teams) => {
+                  otherTeams = teams;
+                },
+                (error: unknown) =>
+                  runtime.logger.warn(
+                    "Could not tell which teams to share rooms with",
+                    { error },
+                  ),
+              );
               try {
                 const bot = await botSession;
                 if (!bot) return;

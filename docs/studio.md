@@ -11,7 +11,7 @@ This page describes what Studio shows. For how content is stored and synced, see
 Studio has no passwords. People sign in at `/login` with a passkey:
 
 - The first Admin registers a passkey through the one-time `/setup` link a new brain prints on first boot (see [Interface Setup](./interface-setup.md#http-mcp)).
-- Everyone else is invited from **Brain → Administration → Invitations** and registers a passkey from the invitation link.
+- Everyone else is invited from **Brain → Administration → Invitations** and opens the invitation link. There they register a passkey, or use a brain they already have: they approve on that brain, and sign in here through it from then on.
 
 Any signed-in person can open Studio, but what they see depends on their role:
 
@@ -189,6 +189,8 @@ Open **Home → Projects** for the work overview. Each row shows who carries the
 - **History** lists past conversations. A conversation can be renamed, archived or deleted.
 
 **Rooms and people** stand above your chats on a brain with a Matrix homeserver. The line under a conversation's name says who can read it and whether the brain is there; select it to see everyone. An admin can also [connect a Discord or Slack channel](./interface-setup.md#what-the-brain-shows-in-a-shared-place) there, so people take part in the room without leaving that app.
+
+**A room with another team.** With **+ New → Open a room** you can also invite a team whose brain yours trusts. One of their admins sees the invitation in their own Studio and chooses who takes part. Everyone stays in their own Studio; people stand under their own team, and both brains are there. Each brain says there only what both teams may see. An admin can leave with the whole team: you can still read what was said until then, and so can they.
 
 - **Everyone** holds the brain and every active Trusted and Admin person. It follows the People page.
 - **A room** is for a few people, about one thing. Select **New**, then **Open a room**, name it and choose who is in it, with or without the brain. Anyone in it can add people from the team, who read from the moment they come in, and anyone can leave.

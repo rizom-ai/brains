@@ -6,6 +6,9 @@ import { toneOf } from "./room-words";
 import { chatClass } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 
+const isBrain = ({ is }: RoomPerson): boolean =>
+  is === "brain" || is === "their-brain";
+
 const TONES = [
   roomStyles.tone0,
   roomStyles.tone1,
@@ -30,13 +33,16 @@ export function Face({
       className={chatClass(
         "",
         roomStyles.face,
-        ...(person.is === "brain"
-          ? [roomStyles.brainFace]
+        ...(isBrain(person)
+          ? [
+              roomStyles.brainFace,
+              ...(person.team ? [roomStyles.theirBrainFace] : []),
+            ]
           : [TONES[toneOf(person)] ?? roomStyles.tone0]),
         ...(small ? [roomStyles.small] : []),
       )}
     >
-      {small || person.is === "brain" ? letters.slice(0, 1) : letters}
+      {small || isBrain(person) ? letters.slice(0, 1) : letters}
     </span>
   );
 }
@@ -65,8 +71,8 @@ const SHOWN = 4;
 
 /** Who is there, at a glance: some people, and always the brain if it is. */
 export function Faces({ people }: { people: RoomPerson[] }): ReactElement {
-  const brain = people.filter(({ is }) => is === "brain");
-  const persons = people.filter(({ is }) => is !== "brain").slice(0, SHOWN);
+  const brain = people.filter(isBrain);
+  const persons = people.filter((one) => !isBrain(one)).slice(0, SHOWN);
   return (
     <span className={chatClass("", roomStyles.faces)}>
       {[...persons, ...brain].map((person) => (

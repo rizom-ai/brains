@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
-import type { Room } from "@brains/contracts";
+import type { Room, RoomInvitation } from "@brains/contracts";
 import type { ReactElement } from "react";
-import { RoomFace } from "./room-face";
+import { RoomFace, SquareFace } from "./room-face";
 import { roomPreview } from "./room-words";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
@@ -28,18 +28,58 @@ const ALWAYS = "With the brain";
 /** Rooms and people, above the chats. Nothing in a brain without rooms. */
 export function RoomList(props: {
   rooms: Room[];
+  /** Of other teams, for an admin to answer. */
+  invitations?: RoomInvitation[] | undefined;
+  onAnswer?: ((invitation: RoomInvitation) => void) | undefined;
   activeRoomId: string | null;
   onSelect: (id: string) => void;
 }): ReactElement | null {
-  if (props.rooms.length === 0) return null;
+  const { invitations = [] } = props;
+  if (props.rooms.length + invitations.length === 0) return null;
   return (
     <>
       {GROUPS.map(({ label, has }) => {
         const rooms = props.rooms.filter(has);
-        if (rooms.length === 0 && label !== ALWAYS) return null;
+        const asked = label === "Rooms" ? invitations : [];
+        if (rooms.length + asked.length === 0 && label !== ALWAYS) return null;
         return (
           <section key={label} aria-label={label}>
             <h3 className={chatClass("", chatLayout.dayLabel)}>{label}</h3>
+            {asked.map((invitation) => (
+              <button
+                key={invitation.roomId}
+                type="button"
+                className={chatClass(
+                  "studio-room-invitation",
+                  chatLayout.session,
+                  roomStyles.row,
+                )}
+                onClick={() => props.onAnswer?.(invitation)}
+              >
+                <SquareFace name={invitation.name} />
+                <span className={chatClass("", roomStyles.rowCopy)}>
+                  <strong
+                    className={chatClass(
+                      "",
+                      chatLayout.sessionTitle,
+                      roomStyles.fresh,
+                    )}
+                  >
+                    {invitation.name}
+                  </strong>
+                  <small className={chatClass("", roomStyles.preview)}>
+                    {invitation.team.name} invites your team
+                  </small>
+                </span>
+                <span
+                  className={chatClass("", roomStyles.count)}
+                  role="img"
+                  aria-label="Waits for your answer"
+                >
+                  1
+                </span>
+              </button>
+            ))}
             {rooms.map((room) => (
               <RoomRow
                 key={room.id}

@@ -175,7 +175,9 @@ export const startAnswerSchema: z.ZodObject<{ location: z.ZodURL }> = z.object({
  */
 export async function roundTrip(
   browser: Browser,
-  input: { mode: "link" | "sign-in"; domain: string; returnTo?: string },
+  input:
+    | { mode: "link" | "sign-in"; domain: string; returnTo?: string }
+    | { mode: "join"; domain: string; setupToken: string },
 ): Promise<{
   start: Response;
   location?: string;

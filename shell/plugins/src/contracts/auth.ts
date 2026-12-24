@@ -147,6 +147,7 @@ export interface AuthBackend {
   queryAuditEvents(query: AuthAuditQuery): Promise<AuthAuditQueryResult>;
 
   getA2APeerTrust(domain: string): Promise<A2APeerTrustRecord | undefined>;
+  listA2APeerTrust(): Promise<A2APeerTrustRecord[]>;
   grantA2APeerTrust(
     input: GrantA2APeerTrustInput,
     context?: AuthMutationContext,

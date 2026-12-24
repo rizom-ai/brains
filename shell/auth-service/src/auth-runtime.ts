@@ -63,7 +63,11 @@ import {
 } from "./session-store";
 import { DEFAULT_SETUP_TOKEN_TTL_SECONDS, SetupFlow } from "./setup-flow";
 import { RuntimeSetupStateStore } from "./setup-state-store";
-import { TargetedSetupService } from "./targeted-setup-service";
+import {
+  targetedSetupFailureDescription,
+  TargetedSetupService,
+  type SetupIdentity,
+} from "./targeted-setup-service";
 import type { JwksResponse } from "./types";
 import { AuthUserManagementService } from "./user-management-service";
 import { AuthUserStore } from "./user-store";
@@ -258,21 +262,10 @@ export class AuthRuntime {
       link: async (userId, account): Promise<void> => {
         await this.ensureStarted();
         await required(this.identityStore).attachIdentity({
+          ...linkedBrainIdentity(account),
           userId,
-          type: "oauth",
-          issuer: account.issuer,
-          subject: account.subject,
-          label: account.label,
-          verifiedAt: Date.now(),
-          source: { kind: "provider", id: account.issuer },
         });
-        await this.getAuditStore().append({
-          actorUserId: userId,
-          action: "auth.brain_sign_in.linked",
-          targetType: "user",
-          targetId: userId,
-          metadata: { issuer: account.issuer },
-        });
+        await this.recordLinked(userId, account.issuer);
       },
       resolveLinked: async (
         issuer,
@@ -312,6 +305,41 @@ export class AuthRuntime {
           targetId: userId,
         });
         return { cookie: session.cookie };
+      },
+      invitations: {
+        open: async (
+          request,
+          token,
+        ): Promise<{ userId: string } | { refused: string }> => {
+          await this.ensureStarted();
+          const setup = await this.setupFlow.resolveToken(token);
+          if (!setup?.targetUserId)
+            return { refused: "This invitation is no longer active" };
+          if (await this.setupFlow.hasConflictingAccountSession(request, setup))
+            return {
+              refused: "Sign out before using someone else's invitation",
+            };
+          const { targetUserId: userId } = setup;
+          try {
+            await this.getPasskeySetupCoordinator().validateTargetedRegistration(
+              { ...setup, targetUserId: userId },
+            );
+          } catch (error) {
+            return { refused: targetedSetupFailureDescription(error) };
+          }
+          return { userId };
+        },
+        accept: async (token, userId, account): Promise<void> => {
+          const setup = await this.setupFlow.resolveToken(token);
+          if (setup?.targetUserId !== userId)
+            throw new Error("The invitation is no longer active");
+          await this.getPasskeySetupCoordinator().completeTargetedRegistration(
+            { ...setup, targetUserId: userId },
+            linkedBrainIdentity(account),
+          );
+          await this.recordLinked(userId, account.issuer);
+        },
+        homePath: (): string => this.setupFlow.homePath(),
       },
       recordFailure: async (reason, issuer): Promise<void> => {
         await this.ensureStarted();
@@ -728,6 +756,16 @@ export class AuthRuntime {
     }
   }
 
+  private async recordLinked(userId: string, issuer: string): Promise<void> {
+    await this.getAuditStore().append({
+      actorUserId: userId,
+      action: "auth.brain_sign_in.linked",
+      targetType: "user",
+      targetId: userId,
+      metadata: { issuer },
+    });
+  }
+
   /** Part of the same side effect: failing to audit fails no sign-in. */
   private async recordMatrixIgnored(
     reason: MatrixIgnoredReason | "taken",
@@ -1003,4 +1041,16 @@ export class AuthRuntime {
 function required<T>(value: T | undefined): T {
   if (!value) throw new Error("Auth service has not been initialized");
   return value;
+}
+
+/** An account on another brain, as the way in it is here. */
+function linkedBrainIdentity(account: LinkedBrainAccount): SetupIdentity {
+  return {
+    type: "oauth",
+    issuer: account.issuer,
+    subject: account.subject,
+    label: account.label,
+    verifiedAt: Date.now(),
+    source: { kind: "provider", id: account.issuer },
+  };
 }

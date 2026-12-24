@@ -3,6 +3,7 @@ import {
   DOOR_PLATFORM_NAMES,
   type Room,
   type RoomPerson,
+  type RoomTeam,
 } from "@brains/contracts";
 import { Button } from "@brains/app-ui-react";
 import { useState, type ReactElement } from "react";
@@ -10,6 +11,8 @@ import { PeoplePicker } from "./people-picker";
 import { RoomDoor, useRoomDoors } from "./room-door";
 import { Face } from "./room-face";
 import { Part } from "./room-part";
+import { teamNames } from "./room-words";
+import { TeamPicker, unreachedText } from "./team-picker";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 
@@ -18,31 +21,47 @@ export function RoomPeople(props: {
   room: Room;
   /** The others on the team. */
   team: RoomPerson[];
+  /** Other teams, who can be invited. */
+  teams: RoomTeam[];
   /** Those of them who can come in: all, but in a room about an entry. */
   allowed: RoomPerson[];
   isAdmin: boolean;
   /** Who reads the room changed. */
   onChanged: () => Promise<unknown>;
-  onAdd: (people: string[]) => Promise<void>;
-  onLeave: () => Promise<void>;
+  /** Answers which teams could not be reached. */
+  onAdd: (added: { people: string[]; teams?: string[] }) => Promise<string[]>;
+  onLeave: (withTeam: boolean) => Promise<void>;
   onClose: () => void;
 }): ReactElement {
   const { room, team, allowed } = props;
   const [chosen, setChosen] = useState<string[]>();
-  const [confirming, setConfirming] = useState(false);
+  const [invited, setInvited] = useState<string[]>();
+  const [unreached, setUnreached] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState<"alone" | "team">();
   const [state, setState] = useState<"idle" | "working" | "failed">("idle");
   const isWorking = state === "working";
   const doors = useRoomDoors(room, props.isAdmin);
+  const { teams: here = [] } = room;
+  const hasTeams = here.length > 0;
+  const others = props.teams.filter(
+    ({ id }) => !here.some((one) => one.id === id),
+  );
+  const sorted = [
+    ...room.people.filter(({ is }) => is !== "brain" && is !== "their-brain"),
+    ...room.people.filter(({ is }) => is === "brain" || is === "their-brain"),
+  ];
   const missing = allowed.filter(
     ({ id }) => !room.people.some((person) => person.id === id),
   );
   // People from outside choose their own name, which may be a colleague's.
-  const noteOf = ({ id, is }: RoomPerson): string | undefined => {
+  const noteOf = ({ id, is, team: inTeam }: RoomPerson): string | undefined => {
     const writes =
       doors?.door?.state === "open" &&
       doors.door.people.some(({ linkedTo }) => linkedTo === id) &&
       `also writes from ${DOOR_PLATFORM_NAMES[doors.door.platform]}`;
-    if (is === "brain") return "The brain";
+    if (is === "brain") return hasTeams ? "Your brain" : "The brain";
+    if (is === "their-brain") return "Their brain";
+    if (inTeam) return `On their team, ${id}`;
     if (is) return writes ? `You, ${writes}` : "You";
     if (!team.some((person) => person.id === id))
       return `Not on this team, ${id}`;
@@ -66,7 +85,9 @@ export function RoomPeople(props: {
       aria-label="Who is here"
     >
       <div className={chatClass("", roomStyles.asideHead)}>
-        <h2 className={chatClass("", roomStyles.asideTitle)}>Who is here</h2>
+        <h2 className={chatClass("", roomStyles.asideTitle)}>
+          {room.access === "over" ? "Who was here" : "Who is here"}
+        </h2>
         <Button
           type="button"
           variant="ghost"
@@ -78,22 +99,52 @@ export function RoomPeople(props: {
         </Button>
       </div>
       <p className={chatClass("", roomStyles.asideText)}>{meaning(room)}</p>
-      {[
-        ...room.people.filter(({ is }) => is !== "brain"),
-        ...room.people.filter(({ is }) => is === "brain"),
-      ].map((person) => (
-        <div key={person.id} className={chatClass("", roomStyles.person)}>
-          <Face person={person} />
-          <span className={chatClass("", roomStyles.rowCopy)}>
-            {person.name}
-            {noteOf(person) && (
-              <small className={chatClass("", chatLayout.sessionNote)}>
-                {noteOf(person)}
-              </small>
+      {[undefined, ...here].map((group) => {
+        const people = sorted.filter(({ team: id }) => id === group?.id);
+        return (
+          <section
+            key={group?.id ?? ""}
+            aria-label={group ? group.name : "Your team"}
+          >
+            {hasTeams && (
+              <h3 className={chatClass("", roomStyles.asideHeading)}>
+                {group ? group.name : "Your team"}
+              </h3>
             )}
-          </span>
-        </div>
-      ))}
+            {people.map((person) => (
+              <div key={person.id} className={chatClass("", roomStyles.person)}>
+                <Face person={person} />
+                <span className={chatClass("", roomStyles.rowCopy)}>
+                  {person.name}
+                  {noteOf(person) && (
+                    <small
+                      className={chatClass(
+                        "",
+                        chatLayout.sessionNote,
+                        roomStyles.wholeNote,
+                      )}
+                    >
+                      {noteOf(person)}
+                    </small>
+                  )}
+                </span>
+              </div>
+            ))}
+            {group && room.access !== "over" && (
+              <p className={chatClass("", roomStyles.asideText)}>
+                {people.every(({ is }) => is === "their-brain")
+                  ? `Invited. An admin of ${group.name} says who takes part.`
+                  : `${group.name} decides who is here for them.`}
+              </p>
+            )}
+          </section>
+        );
+      })}
+      {unreached.length > 0 && (
+        <p role="alert" className={chatClass("", chatLayout.error)}>
+          {unreachedText(props.teams, unreached)}
+        </p>
+      )}
       {room.kind === "team" && (
         <Part
           title="Who gets in"
@@ -130,10 +181,42 @@ export function RoomPeople(props: {
             variant="outline"
             disabled={isWorking || chosen?.length === 0}
             onClick={() =>
-              chosen ? void attempt(() => props.onAdd(chosen)) : setChosen([])
+              chosen
+                ? void attempt(async () => {
+                    await props.onAdd({ people: chosen });
+                  })
+                : setChosen([])
             }
           >
             {chosen ? "Add to the room" : "Add people"}
+          </Button>
+        </>
+      )}
+      {isOwn && !room.about && !room.door && others.length > 0 && (
+        <>
+          <Part
+            title="Another team"
+            text="They choose who takes part, and read from the moment they come in. From then on the brain says here only what they may see too."
+          />
+          {invited && (
+            <TeamPicker teams={others} chosen={invited} onChange={setInvited} />
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isWorking || invited?.length === 0}
+            onClick={() =>
+              invited
+                ? void attempt(async () => {
+                    setUnreached(
+                      await props.onAdd({ people: [], teams: invited }),
+                    );
+                    setInvited(undefined);
+                  })
+                : setInvited([])
+            }
+          >
+            {invited ? "Invite them" : "Invite a team"}
           </Button>
         </>
       )}
@@ -148,10 +231,34 @@ export function RoomPeople(props: {
             variant="outline"
             disabled={isWorking}
             onClick={() =>
-              confirming ? void attempt(props.onLeave) : setConfirming(true)
+              confirming === "alone"
+                ? void attempt(() => props.onLeave(false))
+                : setConfirming("alone")
             }
           >
-            {confirming ? "Yes, leave this room" : "Leave room"}
+            {confirming === "alone" ? "Yes, leave this room" : "Leave room"}
+          </Button>
+        </>
+      )}
+      {isOwn && hasTeams && props.isAdmin && (
+        <>
+          <Part
+            title="Leaving with your team"
+            text={`Everyone of your team and the brain leave. You can all still read what was said until then, and so can ${teamNames(room)}. To come back, they have to invite you.`}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isWorking}
+            onClick={() =>
+              confirming === "team"
+                ? void attempt(() => props.onLeave(true))
+                : setConfirming("team")
+            }
+          >
+            {confirming === "team"
+              ? "Yes, leave with everyone"
+              : "Leave with your team"}
           </Button>
         </>
       )}
@@ -159,7 +266,11 @@ export function RoomPeople(props: {
   );
 }
 
-function meaning({ kind, people }: Room): string {
+function meaning({ kind, people, access, teams }: Room): string {
+  if (access === "over")
+    return "Your team left. You can read what was said until then.";
+  if (teams?.length)
+    return "Each brain answers here with what all teams may see. Ask yours alone for the rest.";
   if (kind === "person") return "Only the two of you read this.";
   if (kind === "brain") return "Only you read this chat.";
   return people.some(({ is }) => is === "brain")

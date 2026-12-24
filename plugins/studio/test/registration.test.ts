@@ -120,6 +120,7 @@ describe("the Studio package's registered surface", () => {
       "GET /studio/api/room-file exact",
       "POST /studio/api/room-files exact",
       "POST /studio/api/rooms exact",
+      "POST /studio/api/room-invitation exact",
       "POST /studio/api/room-people exact",
       "POST /studio/api/room-leave exact",
       "GET /studio/api/room-doors exact",

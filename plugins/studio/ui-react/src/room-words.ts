@@ -5,11 +5,15 @@ import type {
   RoomPerson,
 } from "@brains/contracts";
 
+const isOther = ({ is }: RoomPerson): boolean => is !== "you" && is !== "brain";
 export const firstName = (name: string): string => name.split(" ")[0] ?? name;
 
 /** Who can read this, in one line; shorter on a phone. */
-export function whoReads({ kind, people, door }: Room, phone = false): string {
-  const others = people.filter(({ is }) => !is);
+export function whoReads(room: Room, phone = false): string {
+  const { kind, people, door, teams } = room;
+  if (room.access === "over") return "Your team left this room";
+  if (teams?.length) return teamsIn(room, phone);
+  const others = people.filter(isOther);
   const brain = people.some(({ is }) => is === "brain");
   if (kind === "brain") return "Only you";
   if (kind === "person") {
@@ -27,6 +31,34 @@ export function whoReads({ kind, people, door }: Room, phone = false): string {
   if (brain && door) return `${who}, the brain and ${channelName(door)}`;
   return brain ? `${who} and the brain` : `${who}, without the brain`;
 }
+
+/** How many each team has here; the brains come along. */
+function teamsIn({ people, teams = [] }: Room, phone: boolean): string {
+  const count = (team: string | undefined): number =>
+    people.filter(
+      (one) =>
+        one.team === team && one.is !== "brain" && one.is !== "their-brain",
+    ).length;
+  const names = teams.map(({ name }) => name);
+  if (phone) return `Your team and ${names.join(" and ")}`;
+  const parts = [
+    `Your team’s ${count(undefined)}`,
+    ...teams.map(({ id, name }) =>
+      count(id) === 0 ? `${name}, invited` : `${name}’s ${count(id)}`,
+    ),
+  ];
+  const isAll = teams.every(({ id }) => count(id) > 0);
+  const brains = !isAll
+    ? "the brain"
+    : teams.length === 1
+      ? "both brains"
+      : "their brains";
+  return `${parts.join(", ")} and ${brains}`;
+}
+
+/** The other teams, as people speak of them. */
+export const teamNames = ({ teams = [] }: Room): string =>
+  teams.map(({ name }) => name).join(" and ");
 
 /** The connected channel, as people speak of it. */
 export const channelName = ({ app, channel }: RoomDoorPlate): string =>
@@ -77,9 +109,7 @@ export function withQuote(passage: string, text: string): string {
 
 /** The others in a room, as few words as tell it apart. */
 export function othersIn({ people }: Room): string {
-  const names = people
-    .filter(({ is }) => !is)
-    .map(({ name }) => firstName(name));
+  const names = people.filter(isOther).map(({ name }) => firstName(name));
   if (names.length === 0) return "Nobody else";
   return names.length > 3
     ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`
@@ -87,9 +117,12 @@ export function othersIn({ people }: Room): string {
 }
 
 /** The line under a room's name in the list. */
-export function roomPreview({ kind, people, last }: Room): string {
+export function roomPreview(room: Room): string {
+  const { kind, people, last } = room;
   if (kind === "brain") return "Your ongoing chat, also in Element";
-  if (!last) return "Nothing said yet";
+  if (room.access === "over") return "Your team left";
+  if (!last)
+    return room.teams?.length ? `With ${teamNames(room)}` : "Nothing said yet";
   const said = splitQuote(bodyText(last.body));
   const text = said.rest === "" ? (said.quote ?? "") : said.rest;
   const from = people.find(({ id }) => id === last.from);
