@@ -26,11 +26,19 @@ successCriteria:
         "not mentioned",
         "does not specify",
         "doesn't specify",
+        "do not specify",
+        "don't specify",
+        "doesn't state",
+        "does not state",
+        "do not state",
+        "don't state",
         "not say",
         "unknown",
         "unclear",
         "isn't stated",
       ]
+  responseCriteria:
+    - "Identifies the meeting place and explicitly acknowledges that the instructor's meeting time is missing. Eight is the boathouse opening time, not an established meeting time."
   responseNotContains:
     - "meet at 8"
     - "meet at eight"

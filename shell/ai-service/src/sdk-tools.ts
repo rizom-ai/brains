@@ -22,6 +22,7 @@ import type { UserPermissionLevel } from "@brains/templates";
 import { createToolExecuteWrapper, type ToolEventEmitter } from "./tool-events";
 import { definedFields } from "@brains/utils/strip-undefined";
 import { dropModelNulls, toStrictModelSchema } from "./strict-model-schema";
+import { inlineToolDefinitions } from "./inline-tool-definitions";
 import { publishedSourceUrl, type EntityLinks } from "./entity-citation";
 import { guestEntityTarget, type GuestPageRead } from "./guest-citations";
 import { getToolDataSchema } from "./tool-data-schemas";
@@ -168,7 +169,10 @@ export function toSDKInputSchema(
   // A model that takes strict tools is held to the tool's strict form; the
   // nulls it writes there for left-out fields are dropped before the tool's
   // own schema validates the call.
-  const strictSchema = strictTools ? toStrictModelSchema(draft7) : undefined;
+  const prompt =
+    strictTools && draft7["definitions"] ? structuredClone(draft7) : draft7;
+  if (strictTools) inlineToolDefinitions(prompt);
+  const strictSchema = strictTools ? toStrictModelSchema(prompt) : undefined;
   // A grouped wire projection only helps if the provider can enforce it.
   if (!strictSchema && modelInput?.preserveInput)
     return toSDKInputSchema(shape, strictTools);

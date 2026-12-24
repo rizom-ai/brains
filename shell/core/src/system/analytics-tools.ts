@@ -99,11 +99,8 @@ function describe(definitions: Report[]): string {
 
 export function createAnalyticsTools(services: SystemServices): Tool[] {
   const direct = analyticsTool(services, false);
-  if (
-    services.analytics
-      .getDefinitions("admin", true)
-      .some((report) => report.agentOnly)
-  ) {
+  const ownerReports = services.analytics.getDefinitions("admin", true);
+  if (ownerReports.some((report) => report.agentOnly)) {
     const { handler } = analyticsTool(services, true);
     direct.agentVariant = (
       level,
@@ -117,6 +114,10 @@ export function createAnalyticsTools(services: SystemServices): Tool[] {
         modelInput: reportModelInput(visible),
       };
     };
+  } else if (ownerReports.some((report) => report.minVisibility === "admin")) {
+    // Keep ordinary reports and grouped read operations one call away.
+    // Only the owner sees the full administrative report catalog.
+    direct.agentSpecialty = `Aggregate metrics and reports: ${ownerReports.map(({ type }) => type).join(", ")}.`;
   }
   return [direct];
 }

@@ -209,6 +209,10 @@ export function createContentPipelinePackage(
     {
       id: "content-pipeline",
       config: contentPipelineConfigSchema,
+      agentSpecialties: {
+        "content-pipeline_act":
+          "Reorder the publishing queue, schedule or unschedule publication.",
+      },
       setup: (context): ContentPipelineServices => {
         const services = setUpContentPipeline(
           serviceRuntime(context),
