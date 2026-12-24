@@ -2216,6 +2216,352 @@ test("asks about the lines selected, quoted under the question", function()
   brain.setup({})
 end)
 
+-- Comments on a passage of a note.
+local commenting
+local NOTE = { "# Tea", "", "café — 茶 steeps for three minutes.", "The end." }
+
+local function sent_comments(type_name)
+  return vim.tbl_filter(function(line)
+    return line.type == type_name
+  end, received(commenting))
+end
+
+--- The list of comments in this tab: its text, its window and its lines.
+local function comments_list()
+  for _, window in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local buffer = vim.api.nvim_win_get_buf(window)
+    if vim.api.nvim_buf_get_name(buffer) == "brain://comments" then
+      local lines = vim.api.nvim_buf_get_lines(buffer, 0, -1, false)
+      return table.concat(lines, "\n"), window, lines
+    end
+  end
+  return nil
+end
+
+local function listed(text)
+  return (comments_list() or ""):find(text, 1, true) ~= nil
+end
+
+--- The passages marked in a buffer: { row, col, end_row, end_col, highlight }.
+local function marked(buffer)
+  local namespace = vim.api.nvim_get_namespaces().rizom_brain_comments
+  return vim.tbl_map(function(mark)
+    return { mark[2], mark[3], mark[4].end_row, mark[4].end_col, mark[4].hl_group }
+  end, vim.api.nvim_buf_get_extmarks(buffer, namespace, 0, -1, { details = true }))
+end
+
+--- Select from a byte of a line over as many characters more, as v does.
+local function select_characters(line, col, more)
+  vim.api.nvim_win_set_cursor(0, { line, col })
+  vim.cmd("normal! v" .. (more > 0 and (more .. "l") or "") .. "\27")
+end
+
+--- Answer what is asked for with this, and keep what it asked.
+local function typing(text)
+  local prompts = {}
+  vim.ui.input = function(options, on_confirm)
+    table.insert(prompts, options.prompt)
+    on_confirm(text)
+  end
+  return prompts
+end
+
+--- Press a key in the list, on the line that holds this text.
+local function press(key, on)
+  local _, window, lines = comments_list()
+  vim.api.nvim_set_current_win(window)
+  for number, line in ipairs(lines) do
+    if line:find(on, 1, true) then
+      vim.api.nvim_win_set_cursor(window, { number, 0 })
+      break
+    end
+  end
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(key, true, false, true), "x", false)
+end
+
+test("comments on the words selected, and lists the thread beside the note with its passage marked", function()
+  commenting = made_folder("commenting")
+  restart(commenting)
+  vim.cmd("edit " .. commenting .. "/tea.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  local note = vim.api.nvim_get_current_buf()
+  -- Not saved: a passage is kept by its words, wherever they are by then.
+  vim.api.nvim_buf_set_lines(note, 0, -1, false, NOTE)
+  select_characters(3, 25, 12)
+  local prompts = typing("Long enough?")
+  vim.cmd("'<,'>Brain comment")
+  wait_for("the comment sent", function()
+    return #sent_comments("comment") == 1
+  end)
+  assert(vim.deep_equal(prompts, { "Comment on these words: " }), vim.inspect(prompts))
+  local sent_now = sent_comments("comment")[1]
+  assert(sent_now.path == "tea.md", vim.inspect(sent_now))
+  assert(
+    vim.deep_equal(sent_now.action, {
+      act = "open",
+      buffer = table.concat(NOTE, "\n") .. "\n",
+      -- Bytes of the line: "café — 茶 steeps for " is 25 of them.
+      selection = { line = 3, col = 25, endLine = 3, endCol = 38 },
+      text = "Long enough?",
+    }),
+    vim.inspect(sent_now.action)
+  )
+  wait_for("the thread listed", function()
+    return listed("> three minutes")
+  end)
+  local _, window, lines = comments_list()
+  assert(lines[1] == "# Comments on tea.md", lines[1])
+  assert(lines[2]:find("<CR> go to the passage · r reply · x resolve or reopen", 1, true), lines[2])
+  assert(listed("Writer · " .. os.date("%H:")), comments_list())
+  assert(listed("\n  Long enough?"), comments_list())
+  assert(vim.bo[vim.api.nvim_win_get_buf(window)].buftype == "nofile")
+  -- The list is beside the note, which keeps the cursor.
+  assert(vim.api.nvim_get_current_buf() == note, "the list took the cursor")
+  assert(vim.deep_equal(marked(note), { { 2, 25, 2, 38, "RizomBrainComment" } }), vim.inspect(marked(note)))
+  local highlight = vim.api.nvim_get_hl(0, { name = "RizomBrainComment" })
+  assert(highlight.link == "DiffText" and highlight.default, vim.inspect(highlight))
+end)
+
+test("counts a selection in bytes, to the end of its last character, and whole lines when lines were selected", function()
+  -- "— 茶": three characters, seven bytes, from byte 6 of the line.
+  select_characters(3, 6, 2)
+  typing(nil)
+  vim.cmd("'<,'>Brain comment What is this?")
+  wait_for("the second comment sent", function()
+    return #sent_comments("comment") == 2
+  end)
+  local second = sent_comments("comment")[2].action
+  assert(vim.deep_equal(second.selection, { line = 3, col = 6, endLine = 3, endCol = 13 }), vim.inspect(second.selection))
+  assert(second.text == "What is this?", second.text)
+  wait_for("both listed, in the order of their passages", function()
+    local text = comments_list() or ""
+    local first = text:find("> — 茶", 1, true)
+    local last = text:find("> three minutes", 1, true)
+    return first and last and first < last
+  end)
+
+  -- Lines selected, or named: whole lines.
+  vim.api.nvim_win_set_cursor(0, { 3, 4 })
+  vim.cmd("normal! Vj\27")
+  typing("Both lines?")
+  vim.cmd("'<,'>Brain comment")
+  vim.cmd("4,4Brain comment The last line?")
+  wait_for("the lines sent", function()
+    return #sent_comments("comment") == 4
+  end)
+  local all = sent_comments("comment")
+  assert(vim.deep_equal(all[3].action.selection, { line = 3, col = 0, endLine = 4, endCol = 8 }), vim.inspect(all[3].action.selection))
+  assert(vim.deep_equal(all[4].action.selection, { line = 4, col = 0, endLine = 4, endCol = 8 }), vim.inspect(all[4].action.selection))
+  wait_for("four threads marked", function()
+    return #marked(0) == 4
+  end)
+end)
+
+test("goes from a thread to its passage, where it is now", function()
+  local note = vim.api.nvim_get_current_buf()
+  -- Typed above since the list was read: the mark went along.
+  vim.api.nvim_buf_set_lines(note, 0, 0, false, { "Above." })
+  press("<CR>", "> three minutes")
+  assert(vim.api.nvim_get_current_buf() == note, "not in the note")
+  assert(vim.deep_equal(vim.api.nvim_win_get_cursor(0), { 4, 25 }), vim.inspect(vim.api.nvim_win_get_cursor(0)))
+  vim.api.nvim_buf_set_lines(note, 0, 1, false, {})
+end)
+
+test("replies in a thread, resolves it and reopens it, reading the list again each time", function()
+  local note = vim.api.nvim_get_current_buf()
+  local prompts = typing("For green tea, yes.")
+  press("r", "Long enough?")
+  wait_for("the reply listed", function()
+    return listed("\n  For green tea, yes.")
+  end)
+  assert(vim.deep_equal(prompts, { "Reply: " }), vim.inspect(prompts))
+  local answers_sent = vim.tbl_filter(function(line)
+    return line.action.act == "answer"
+  end, sent_comments("comment"))
+  assert(vim.deep_equal(answers_sent[1].action, { act = "answer", threadId = "t1", text = "For green tea, yes." }), vim.inspect(answers_sent))
+
+  press("x", "> three minutes")
+  wait_for("listed as resolved", function()
+    return listed("## Resolved (1)") and listed("_Resolved by Writer · ")
+  end)
+  -- Under its own heading, after the open ones, and no longer shown in the note.
+  local text = comments_list()
+  assert(text:find("## Resolved (1)", 1, true) < text:find("> three minutes", 1, true), text)
+  assert(text:find("> — 茶", 1, true) < text:find("## Resolved (1)", 1, true), text)
+  local shown = vim.tbl_filter(function(mark)
+    return mark[5] == "RizomBrainComment"
+  end, marked(note))
+  assert(#marked(note) == 4 and #shown == 3, vim.inspect(marked(note)))
+
+  press("x", "> three minutes")
+  wait_for("open again", function()
+    return not listed("## Resolved")
+  end)
+  -- Nothing typed: nothing sent.
+  local before = #sent_comments("comment")
+  typing("  ")
+  press("r", "Long enough?")
+  typing(nil)
+  press("r", "Long enough?")
+  vim.wait(200)
+  assert(#sent_comments("comment") == before, "an empty reply was sent")
+end)
+
+test("removes a thread after a yes, and passes on the brain's reason when it refuses", function()
+  local confirm = vim.fn.confirm
+  local asked_now = {}
+  local choice = 2
+  vim.fn.confirm = function(question, choices, default)
+    table.insert(asked_now, { question, choices, default })
+    return choice
+  end
+  local before = #sent_comments("comment")
+  press("D", "Both lines?")
+  vim.wait(200)
+  assert(#sent_comments("comment") == before, "removed on Keep")
+  assert(vim.deep_equal(asked_now[1], { "Remove this thread for everyone?", "&Remove\n&Keep", 2 }), vim.inspect(asked_now))
+
+  choice = 1
+  press("D", "Both lines?")
+  wait_for("the thread gone", function()
+    return not listed("Both lines?")
+  end)
+  press("D", "The last line?")
+  wait_for("that one gone", function()
+    return not listed("The last line?")
+  end)
+
+  -- A colleague's thread, as the brain tells it: read again, not removed.
+  local threads = vim.json.decode(table.concat(vim.fn.readfile(commenting .. "/.rizom-brain/threads.json"), "\n"))
+  table.insert(threads, {
+    id = "t9",
+    entityType = "note",
+    entityId = "tea",
+    passage = { quote = "The end", before = "", after = "" },
+    created = "2026-01-02T10:00:00.000Z",
+    remarks = { { by = "usr_colleague", name = "Colleague", at = "2026-01-02T10:00:00.000Z", text = "Is it?\nReally?" } },
+  })
+  vim.fn.writefile({ vim.json.encode(threads) }, commenting .. "/.rizom-brain/threads.json")
+  vim.fn.writefile({ vim.json.encode({ events = { { type = "comments-changed" } } }) }, commenting .. "/.rizom-brain/next.json")
+  brain.sync()
+  wait_for("the colleague's thread listed when the brain says comments changed", function()
+    return listed("> The end") and listed("\n  Is it?\n  Really?")
+  end)
+  -- Made another day: the day, not the time.
+  assert((comments_list() or ""):find("Colleague · %d+ %a+"), comments_list())
+  notices = {}
+  press("D", "> The end")
+  wait_for("the brain's reason", function()
+    return told("Only who opened this thread, or an admin, removes it.")
+  end)
+  assert(listed("> The end"), "removed all the same")
+  vim.fn.confirm = confirm
+end)
+
+test("lists a thread whose words are gone as lost, and attaches it to the words selected", function()
+  local note = vim.fn.bufnr(commenting .. "/tea.md")
+  vim.api.nvim_set_current_win(vim.fn.win_findbuf(note)[1])
+  vim.api.nvim_buf_set_lines(note, 2, 3, false, { "café — 茶 steeps for a while." })
+  vim.cmd("Brain comments")
+  wait_for("listed as lost", function()
+    return listed("_These words are no longer in the note. Select the words this is about now, then press a here._")
+  end)
+  -- After the threads that are still in the note, and not marked.
+  local text = comments_list()
+  assert(text:find("> The end", 1, true) < text:find("> three minutes", 1, true), text)
+  assert(#marked(note) == 2, vim.inspect(marked(note)))
+  notices = {}
+  press("<CR>", "> three minutes")
+  wait_for("told the words are gone", function()
+    return told("These words are no longer in the note.")
+  end)
+  -- Only a lost thread is attached again.
+  press("a", "> The end")
+  wait_for("told it is not lost", function()
+    return told("Its words are still in the note")
+  end)
+
+  vim.api.nvim_set_current_win(vim.fn.win_findbuf(note)[1])
+  select_characters(3, 25, 6)
+  press("a", "> three minutes")
+  wait_for("attached to the words selected", function()
+    return listed("> a while") and not listed("no longer in the note")
+  end)
+  local attached = vim.tbl_filter(function(line)
+    return line.action.act == "attach"
+  end, sent_comments("comment"))
+  assert(attached[1].action.threadId == "t1", vim.inspect(attached))
+  assert(vim.deep_equal(attached[1].action.selection, { line = 3, col = 25, endLine = 3, endCol = 32 }), vim.inspect(attached))
+  assert(#marked(note) == 3, vim.inspect(marked(note)))
+end)
+
+test("closes the list with q, and takes the marks out of the note", function()
+  local note = vim.fn.bufnr(commenting .. "/tea.md")
+  press("q", "# Comments on")
+  assert(comments_list() == nil, "the list stayed")
+  assert(#marked(note) == 0, vim.inspect(marked(note)))
+  -- Closed as any window is: the same.
+  vim.api.nvim_set_current_win(vim.fn.win_findbuf(note)[1])
+  vim.cmd("Brain comments")
+  wait_for("listed again", function()
+    return #marked(note) == 3
+  end)
+  local _, window = comments_list()
+  vim.api.nvim_win_close(window, true)
+  wait_for("the marks gone", function()
+    return #marked(note) == 0
+  end)
+  vim.cmd("set nomodified")
+end)
+
+test("says why a note cannot be commented on", function()
+  -- Nothing selected, and a selection without words.
+  notices = {}
+  vim.cmd("Brain comment")
+  wait_for("told to select", function()
+    return told("Select the words to comment on first, then :'<,'>Brain comment.")
+  end)
+  typing("About nothing")
+  vim.cmd("2,2Brain comment")
+  wait_for("told it holds no words", function()
+    return told("The passage holds no words.")
+  end)
+  -- A note the brain does not hold yet.
+  vim.cmd("edit " .. commenting .. "/new.md")
+  vim.cmd("Brain comments")
+  wait_for("the list says why", function()
+    return listed("# Comments on new.md") and listed("> Your brain does not hold this note yet: comment on it once it has gone up.")
+  end)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "New words." })
+  vim.cmd("1,1Brain comment Which?")
+  wait_for("told why", function()
+    return told("Your brain does not hold this note yet")
+  end)
+  vim.cmd("set nomodified")
+  -- Outside the folders, and a file that is no note.
+  notices = {}
+  vim.cmd("edit " .. vim.fn.tempname() .. ".md")
+  vim.cmd("Brain comments")
+  wait_for("told to open a note", function()
+    return told("Open a note in one of the folders first.")
+  end)
+  -- A brain command from before comments.
+  local old = made_folder("old")
+  restart(old)
+  vim.cmd("edit " .. old .. "/tea.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  vim.cmd("Brain comments")
+  wait_for("the list says to update", function()
+    return listed("Your brain command is too old to ask this: update it with bun add -g @rizom/brain.")
+  end)
+  press("q", "# Comments on")
+  brain.setup({})
+end)
+
 -- The brain command itself failing: told, never silent.
 local version = require("rizom-brain.version")
 

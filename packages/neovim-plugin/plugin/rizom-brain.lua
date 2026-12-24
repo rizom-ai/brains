@@ -64,6 +64,13 @@ local actions = {
   new = function()
     require("rizom-brain.chat").new()
   end,
+  comments = function()
+    require("rizom-brain.comments").open()
+  end,
+  -- On a range, as from a visual selection: a thread on those words.
+  comment = function(_, _, rest, command)
+    require("rizom-brain.comments").comment(rest, command)
+  end,
   status = function(brain)
     -- Outside the folders, or before a start: every folder's, one line each.
     local status = brain.status()
@@ -78,7 +85,7 @@ local actions = {
 vim.api.nvim_create_user_command("Brain", function(command)
   local action = actions[command.fargs[1] or "status"]
   if not action then
-    vim.notify("Brain: start, stop, sync, status, connect, conflicts, keep, ask, approve, decline, new, capture, publish, backlinks, create, related, search or search!", vim.log.levels.ERROR, { title = "Brain" })
+    vim.notify("Brain: start, stop, sync, status, connect, conflicts, keep, ask, approve, decline, new, capture, publish, backlinks, create, related, search, search!, comments or comment", vim.log.levels.ERROR, { title = "Brain" })
     return
   end
   -- What follows the action, as typed: a question keeps its own spacing.
@@ -91,7 +98,7 @@ end, {
     if line:match("^%s*Brain%s+keep%s+") then
       return { "mine", "brain" }
     end
-    return { "start", "stop", "sync", "status", "connect", "conflicts", "keep", "ask", "approve", "decline", "new", "capture", "publish", "backlinks", "create", "related", "search", "search!" }
+    return { "start", "stop", "sync", "status", "connect", "conflicts", "keep", "ask", "approve", "decline", "new", "capture", "publish", "backlinks", "create", "related", "search", "search!", "comments", "comment" }
   end,
-  desc = "Rizom Brain: start, stop, sync, status, connect, conflicts, keep mine|brain, ask, approve, decline, new, capture, publish, backlinks, create, related, search, search!",
+  desc = "Rizom Brain: start, stop, sync, status, connect, conflicts, keep mine|brain, ask, approve, decline, new, capture, publish, backlinks, create, related, search, search!, comments, comment",
 })

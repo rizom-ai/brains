@@ -1,7 +1,8 @@
 -- Neovim's side of the end-to-end test (test/e2e.test.ts): the plugin runs
 -- the real `brain vault --json` against a served brain. It opens a note, says
--- yes to the first sync, waits for the brain's text, edits and saves, then
--- quits, which stops brain. Exits 0 when all of that was seen.
+-- yes to the first sync, waits for the brain's text, edits and saves,
+-- comments on words of the note, then quits, which stops brain. Exits 0
+-- when all of that was seen.
 
 local root = os.getenv("RB_ROOT")
 local folder = os.getenv("RB_FOLDER")
@@ -47,6 +48,28 @@ if not vim.wait(2000, function()
   return vim.uv.fs_stat(os.getenv("RB_ARRIVED")) ~= nil
 end, 20) then
   fail("the save never reached the brain within two seconds")
+end
+
+-- A comment on a word of the note: kept by the brain, then listed beside
+-- the note with the word marked where brain vault found it.
+vim.ui.input = function(_, on_confirm)
+  on_confirm("Where else?")
+end
+vim.api.nvim_win_set_cursor(0, { 3, 11 })
+vim.cmd("normal! ve\27")
+vim.cmd("'<,'>Brain comment")
+local note = vim.api.nvim_get_current_buf()
+if
+  not vim.wait(10000, function()
+    local marks = vim.api.nvim_buf_get_extmarks(note, vim.api.nvim_get_namespaces().rizom_brain_comments, 0, -1, { details = true })
+    return #marks == 1 and marks[1][2] == 2 and marks[1][3] == 11 and marks[1][4].end_col == 17
+  end, 50)
+then
+  fail("the comment on Neovim was never marked in the note")
+end
+local list = table.concat(vim.api.nvim_buf_get_lines(vim.fn.bufnr("brain://comments"), 0, -1, false), "\n")
+if not (list:find("> Neovim", 1, true) and list:find("\n  Where else?", 1, true)) then
+  fail("the comment was never listed: " .. list)
 end
 
 brain.stop()
