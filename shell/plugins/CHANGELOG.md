@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1197
+
+### Patch Changes
+
+- [#1928](https://github.com/rizom-ai/brains/pull/1928) [`b85dd62`](https://github.com/rizom-ai/brains/commit/b85dd620b03c5b724ff3f9ad51acc4b90d6d0647) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review the exact outgoing message and recipients before an assistant asks another brain. Only the original requester can send it, once. Guest questions stay local. Seminars that generate later messages require a direct operator call. Direct MCP and CLI tools keep their existing permissions.
+- Updated dependencies [[`bee5d8a`](https://github.com/rizom-ai/brains/commit/bee5d8aaca92cc4114a44b962c2ff6c7b3c98e96), [`b85dd62`](https://github.com/rizom-ai/brains/commit/b85dd620b03c5b724ff3f9ad51acc4b90d6d0647), [`e760d02`](https://github.com/rizom-ai/brains/commit/e760d021dd7e35590c69fccea7e757f5612e6e91)]:
+  - @brains/ai-service@0.2.0-alpha.1197
+  - @brains/contracts@0.2.0-alpha.1197
+  - @brains/mcp-service@0.2.0-alpha.1197
+  - @brains/content-service@0.2.0-alpha.1197
+  - @brains/atproto-contracts@0.2.0-alpha.1197
+  - @brains/content-formatters@0.2.0-alpha.1197
+  - @brains/site-composition@0.2.0-alpha.1197
+  - @brains/conversation-service@0.2.0-alpha.1197
+  - @brains/entity-service@0.2.0-alpha.1197
+  - @brains/identity-service@0.2.0-alpha.1197
+  - @brains/job-queue@0.2.0-alpha.1197
+  - @brains/messaging-service@0.2.0-alpha.1197
+  - @brains/templates@0.2.0-alpha.1197
+  - @brains/recurring-checks@0.2.0-alpha.1197
+  - @brains/utils@0.2.0-alpha.1197
+  - @brains/runtime-state@0.2.0-alpha.1197
+
 ## 0.2.0-alpha.1196
 
 ### Patch Changes

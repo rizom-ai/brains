@@ -1,5 +1,17 @@
 # @brains/webdav
 
+## 0.2.0-alpha.1197
+
+### Patch Changes
+
+- Updated dependencies [[`b85dd62`](https://github.com/rizom-ai/brains/commit/b85dd620b03c5b724ff3f9ad51acc4b90d6d0647)]:
+  - @brains/contracts@0.2.0-alpha.1197
+  - @brains/sdk@0.2.0-alpha.1197
+  - @brains/document@0.2.0-alpha.1197
+  - @brains/image@0.2.0-alpha.1197
+  - @brains/entity-placement@0.2.0-alpha.1197
+  - @brains/utils@0.2.0-alpha.1197
+
 ## 0.2.0-alpha.1196
 
 ### Patch Changes

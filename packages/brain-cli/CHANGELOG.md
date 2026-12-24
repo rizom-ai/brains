@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1197
+
+### Patch Changes
+
+- [#1927](https://github.com/rizom-ai/brains/pull/1927) [`2b1b965`](https://github.com/rizom-ai/brains/commit/2b1b9657efa544b884a59f40df948c413e276765) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note file placed directly in `brain-data/note/` is moved to the top level of `brain-data/` and kept. It was imported and then deleted from the Brain by the next cleanup.
+
 ## 0.2.0-alpha.1196
 
 ### Patch Changes

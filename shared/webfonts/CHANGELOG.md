@@ -1,5 +1,12 @@
 # @brains/webfonts
 
+## 0.2.0-alpha.1197
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1197
+
 ## 0.2.0-alpha.1196
 
 ### Patch Changes

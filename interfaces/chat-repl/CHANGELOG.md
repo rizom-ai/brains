@@ -1,5 +1,15 @@
 # @brains/chat-repl
 
+## 0.2.0-alpha.1197
+
+### Patch Changes
+
+- [#1928](https://github.com/rizom-ai/brains/pull/1928) [`b85dd62`](https://github.com/rizom-ai/brains/commit/b85dd620b03c5b724ff3f9ad51acc4b90d6d0647) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review the exact outgoing message and recipients before an assistant asks another brain. Only the original requester can send it, once. Guest questions stay local. Seminars that generate later messages require a direct operator call. Direct MCP and CLI tools keep their existing permissions.
+- Updated dependencies [[`b85dd62`](https://github.com/rizom-ai/brains/commit/b85dd620b03c5b724ff3f9ad51acc4b90d6d0647)]:
+  - @brains/contracts@0.2.0-alpha.1197
+  - @brains/sdk@0.2.0-alpha.1197
+  - @brains/utils@0.2.0-alpha.1197
+
 ## 0.2.0-alpha.1196
 
 ### Patch Changes
