@@ -55,6 +55,8 @@ import {
   type RoomMissedInput,
   type RoomSeenInput,
   type RoomSendInput,
+  type RoomMarkInput,
+  roomMarkContract,
 } from "@brains/contracts";
 import {
   formFileResponseSchema,
@@ -71,6 +73,11 @@ import {
   roomNoteLinksSchema,
   type RoomNoteLink,
 } from "../../src/room-notes-contract";
+import {
+  roomAssignmentView,
+  type RoomAssignmentAction,
+  type RoomAssignmentView,
+} from "../../src/room-assignment-contract";
 import {
   roomMissedAnswerSchema,
   type RoomMissedAnswer,
@@ -869,6 +876,34 @@ export class StudioApi {
   }
 
   /** Everything up to this message was seen, here and in other apps. */
+  async checkRoomTopic(
+    roomId: string,
+    expectedUserId: string,
+    watch: { topic: string; ids: string[] },
+    signal: AbortSignal,
+  ): Promise<string | null> {
+    const response = await this.sendJson<{ id: string | null }>(
+      this.path("room-missed"),
+      { roomId, expectedUserId, watch },
+      { signal },
+    );
+    return response.id && watch.ids.includes(response.id) ? response.id : null;
+  }
+
+  async roomAssignment(
+    roomId: string,
+    expectedUserId: string,
+    assignment: RoomAssignmentAction,
+  ): Promise<RoomAssignmentView> {
+    return roomAssignmentView.parse(
+      await this.sendJson<unknown>(this.path("room-missed"), {
+        roomId,
+        expectedUserId,
+        assignment,
+      }),
+    );
+  }
+
   async missedInRoom(
     input: RoomMissedInput,
     signal: AbortSignal,
@@ -886,6 +921,12 @@ export class StudioApi {
 
   async markRoomSeen(input: RoomSeenInput): Promise<void> {
     await this.sendJson<unknown>(this.path("room-seen"), input);
+  }
+
+  async markInRoom(input: RoomMarkInput): Promise<string> {
+    return roomMarkContract.response.parse(
+      await this.sendJson<unknown>(this.path("room-messages"), input),
+    ).messageId;
   }
 
   async sendToRoom(message: RoomSendInput): Promise<string> {

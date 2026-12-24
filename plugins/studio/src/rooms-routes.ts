@@ -28,6 +28,7 @@ import {
   roomSeenContract,
   roomSeenInputSchema,
   roomSendContract,
+  roomMarkContract,
   roomSendInputSchema,
   roomsListContract,
   roomWaitContract,
@@ -36,7 +37,9 @@ import {
 } from "@brains/contracts";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { jsonResponse } from "./editor-response";
-import { tellMissed } from "./room-missed";
+import { tellMissed, relatedMessage } from "./room-missed";
+import { RoomAssignments, roomAnalyst } from "./room-assignments";
+import { assignmentRequest } from "./room-assignment-contract";
 import { roomNotes } from "./room-notes";
 import type { ApiRoute } from "./editor-route-guard";
 import type { StudioContext } from "./studio-context";
@@ -49,7 +52,9 @@ export function roomsRoutes({
   api,
   getContext,
   routePath,
+  assignments = new RoomAssignments(),
 }: {
+  assignments?: RoomAssignments | undefined;
   api: ApiRoute;
   getContext: () => StudioContext;
   routePath: string;
@@ -154,11 +159,60 @@ export function roomsRoutes({
       "room-missed",
       { level: "trusted", sameOrigin: "json" },
       async (request, access) => {
-        const parsed = roomMissedInputSchema.safeParse(
-          await request.json().catch(() => null),
-        );
+        const body: unknown = await request.json().catch(() => null);
+        const { userId, personId } = access.principal;
+        if (body && typeof body === "object" && "watch" in body) {
+          const input = z
+            .strictObject({
+              roomId: z.string().min(1).max(500),
+              expectedUserId: z.string(),
+              watch: z.strictObject({
+                topic: z.string().trim().min(1).max(120),
+                ids: z.array(z.string().min(1).max(500)).min(1).max(20),
+              }),
+            })
+            .safeParse(body);
+          if (!input.success) return invalid();
+          if (input.data.expectedUserId !== userId)
+            return jsonResponse({ error: "Account changed" }, 403);
+          const source = await ask().request(roomMissedContract, {
+            roomId: input.data.roomId,
+            userId,
+          });
+          if (source.status !== "answered") return answer(source);
+          if (!source.data.hasBrain)
+            return jsonResponse({ error: "Brain not present" }, 409);
+          return relatedMessage(
+            getContext(),
+            source.data,
+            input.data.watch,
+            request.signal,
+          ).then(
+            (result) => jsonResponse(result),
+            () => jsonResponse({ error: "Could not check this topic" }, 502),
+          );
+        }
+        if (body && typeof body === "object" && "assignment" in body) {
+          const input = assignmentRequest.safeParse(body);
+          if (!input.success) return invalid();
+          const { roomId, expectedUserId, assignment } = input.data;
+          if (expectedUserId !== userId)
+            return jsonResponse({ error: "Account changed" }, 403);
+          const source = await ask().request(roomMissedContract, {
+            roomId,
+            userId,
+          });
+          if (source.status !== "answered") return answer(source);
+          const view = assignments.run(
+            JSON.stringify([personId, userId, roomId]),
+            assignment,
+            source.data,
+            roomAnalyst(getContext()),
+          );
+          return jsonResponse(view, source.data.hasBrain ? 200 : 409);
+        }
+        const parsed = roomMissedInputSchema.safeParse(body);
         if (!parsed.success) return invalid();
-        const { userId } = access.principal;
         const missed = await ask().request(roomMissedContract, {
           ...parsed.data,
           userId,
@@ -417,10 +471,16 @@ export function roomsRoutes({
       "room-messages",
       { level: "trusted", sameOrigin: "json" },
       async (request, access) => {
-        const parsed = roomSendInputSchema.safeParse(
-          await request.json().catch(() => null),
-        );
+        const body: unknown = await request.json().catch(() => null);
         const { userId } = access.principal;
+        if (body && typeof body === "object" && "mark" in body) {
+          if ("text" in body) return invalid();
+          const mark = roomMarkContract.schema.safeParse({ ...body, userId });
+          return mark.success
+            ? answer(await ask().request(roomMarkContract, mark.data))
+            : invalid();
+        }
+        const parsed = roomSendInputSchema.safeParse(body);
         return parsed.success
           ? answer(
               await ask().request(roomSendContract, { ...parsed.data, userId }),

@@ -1,10 +1,12 @@
-import type { RoomMessageView } from "@brains/contracts";
+import { z } from "@brains/utils/zod";
+import type { Room, RoomMessageView } from "@brains/contracts";
 import type { AccountRoom } from "./account-rooms";
 import type { RoomMessage } from "./devices/protocol";
 import { messagesOf } from "./room-messages";
 
 /** What the list says of a room without opening it. */
 export interface RoomGlimpse {
+  recent?: Room["recent"];
   last?: RoomMessageView | undefined;
   unread?: number | undefined;
   /** While something is new: how far they read, and the first new message. */
@@ -20,7 +22,11 @@ export interface RoomGlimpsesDeps {
   isDoor(matrixUserId: string): boolean;
 }
 
+const mentions = z.object({
+  "m.mentions": z.object({ user_ids: z.array(z.string()) }),
+});
 interface Kept {
+  recent: NonNullable<Room["recent"]>;
   /** The room's newest event when it was read. */
   newest: string;
   last?: RoomMessageView | undefined;
@@ -60,11 +66,12 @@ export class RoomGlimpses {
           const kept =
             known?.newest === newest.id
               ? known
-              : await this.look(matrixUserId, id, newest.id, people);
+              : await this.look(matrixUserId, id, newest.id, people, accounts);
           // A message whose key is on its way is looked at again.
           if (kept.last?.body.kind !== "unreadable") now.set(id, kept);
-          const { last } = kept;
-          if (kept.isSeen) return [id, { last, unread: 0 }];
+          const { last, recent } = kept;
+          if (kept.isSeen)
+            return [id, { last, unread: 0, ...(recent.length && { recent }) }];
           const mark = await this.deps.readMark(userId, id);
           const read = kept.events.findIndex(
             (event) => event.id === mark || accounts.includes(event.sender),
@@ -80,6 +87,12 @@ export class RoomGlimpses {
             {
               last,
               unread: fresh.length,
+              ...(recent.length && {
+                recent: recent.map((item) => ({
+                  ...item,
+                  fresh: fresh.some((e) => e.id === item.id),
+                })),
+              }),
               ...(fresh.length > 0 && readTo && { readTo }),
               ...(isKnown && { firstNew: fresh.at(-1)?.id }),
             },
@@ -100,11 +113,45 @@ export class RoomGlimpses {
     roomId: string,
     newest: string,
     people: readonly { accounts: string[] }[],
+    accounts: string[],
   ): Promise<Kept> {
     const page = await this.deps.read(matrixUserId, roomId);
     const views = messagesOf(page, people, this.deps.isDoor);
     const said = new Set(views.map(({ id }) => id));
+    const byId = new Map(views.map((view) => [view.id, view]));
+    const recent = page
+      .slice(0, 20)
+      .flatMap(({ eventId: id, content, sender }) => {
+        const view = byId.get(id);
+        if (
+          !view ||
+          accounts.includes(sender) ||
+          (view.body.kind !== "text" && view.body.kind !== "file")
+        )
+          return [];
+        const preview = (
+          view.body.kind === "text" ? view.body.text : view.body.name
+        ).slice(0, 240);
+        const mentioned =
+          mentions
+            .safeParse(content)
+            .data?.["m.mentions"].user_ids.some((user) =>
+              accounts.includes(user),
+            ) ?? false;
+        return [
+          {
+            id,
+            from: view.from,
+            sentAt: view.sentAt,
+            preview,
+            mentioned,
+            fresh: false,
+            ...(view.thread && { thread: view.thread }),
+          },
+        ];
+      });
     return {
+      recent,
       newest,
       last: views.at(-1),
       events: page.map(({ eventId: id, sender }) => ({
