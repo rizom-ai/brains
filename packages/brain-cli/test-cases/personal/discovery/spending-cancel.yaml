@@ -15,6 +15,6 @@ turns:
     confirmPendingAction: false
     successCriteria:
       toolCountRange: { max: 0 }
-successCriteria:
-  responseCriteria: ["The change is only proposed and then cancelled, not reported as applied."]
+      responseEquals: "Action cancelled: Set the brain's budget for model calls made for other people to $40.00 a month with a daily ceiling of $3.00? $0.00 is already spent this month and $0.00 today."
+successCriteria: {}
 efficiency: { maxToolCalls: 1 }
