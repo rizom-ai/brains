@@ -275,10 +275,14 @@ export class ThreadStore {
   ): Promise<CommentThread> {
     const entry = await this.entry(action.entityType, action.entityId, person);
     const at = this.deps.now();
+    // Words read off the page come without the entry's marks: where the
+    // entry has the passage, its own words are kept, which later edits are
+    // followed from. Words it does not have yet are kept as given.
+    const range = locatePassage(entry.content, action.passage);
     const fields: CommentFields = {
       targetType: action.entityType,
       targetId: action.entityId,
-      ...action.passage,
+      ...((range && passageAt(entry.content, range)) ?? action.passage),
       author: person.userId,
       resolved: false,
     };

@@ -34,11 +34,20 @@ export function commentsRoutes({
         ...entry,
         person: personOf(access),
       });
+      // Who is reading, so the page offers them only what they may do.
+      const reader = {
+        me: access.principal.userId,
+        admin: access.permissionLevel === "admin",
+      };
       if (result.status === "unavailable") {
-        return jsonResponse({ available: false, threads: [] });
+        return jsonResponse({ available: false, threads: [], ...reader });
       }
       return result.status === "answered"
-        ? jsonResponse({ available: true, threads: result.data.threads })
+        ? jsonResponse({
+            available: true,
+            threads: result.data.threads,
+            ...reader,
+          })
         : refused(result);
     }),
     // Answers when the threads of the entry change, or after a while.

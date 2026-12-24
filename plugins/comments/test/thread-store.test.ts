@@ -103,6 +103,44 @@ describe("the thread store", () => {
       expect(await list(tomas)).toEqual([thread]);
     });
 
+    it("keeps the entry's own words for a passage read off the page", async () => {
+      await rewrite(
+        brain,
+        "lantern-night",
+        doc(BODY.replace("at eleven", "at **eleven**")),
+      );
+      // The page shows no marks: the reader selected what it reads as.
+      const thread = await brain.store.act(
+        {
+          act: "open",
+          entityType: "note",
+          entityId: "lantern-night",
+          passage: { quote: PASSAGE, before: "", after: "" },
+          text: "Is eleven right?",
+        },
+        noor,
+      );
+      expect(thread?.passage.quote).toBe(
+        "The lanterns go out at **eleven**, before the last ferry.",
+      );
+      expect(thread?.passage.before).toContain("on the quay at eight.");
+    });
+
+    it("keeps the words as given when the entry does not have them yet", async () => {
+      const passage = { quote: "A line not saved yet", before: "", after: "" };
+      const thread = await brain.store.act(
+        {
+          act: "open",
+          entityType: "note",
+          entityId: "lantern-night",
+          passage,
+          text: "Keep this?",
+        },
+        noor,
+      );
+      expect(thread?.passage).toEqual(passage);
+    });
+
     it("keeps a thread as a file a person can read", async () => {
       const thread = await open();
       const file = await brain.service.getEntity({

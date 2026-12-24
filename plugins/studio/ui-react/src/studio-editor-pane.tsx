@@ -53,6 +53,7 @@ import { StudioEditorFields } from "./studio-editor-fields";
 import { editorLayoutStyles as layout } from "./studio-editor-layout.styles";
 import { StudioEditorSaveBar } from "./studio-editor-save-bar";
 import { StudioAskToggle } from "./studio-ask-toggle";
+import { StudioCommentsToggle } from "./studio-comments-toggle";
 import {
   editorClassName as editorClass,
   editorStyles,
@@ -143,11 +144,30 @@ export function StudioEditorPane(
   // One side panel at a time: Ask open beside the entry puts Details away,
   // without changing whether Details comes back when Ask closes.
   const asking = props.ask?.open === true && canAsk;
-  const inspectorHidden = inspectorPutAway || asking;
+  const commenting = props.comments?.open === true && mode.kind === "edit";
+  const inspectorHidden = inspectorPutAway || asking || commenting;
   const setInspectorHidden = (hidden: boolean): void => {
     if (!hidden && asking) props.ask?.setOpen(false);
+    if (!hidden && commenting) props.comments?.setOpen(false);
     setInspectorPutAway(hidden);
   };
+  // An entry that is stored can be commented on, where it has a body.
+  const comments =
+    mode.kind === "edit" && entitySchema.hasBody ? props.comments : undefined;
+  const bodyComments = useMemo(
+    () =>
+      comments && {
+        threads: comments.threads,
+        active: comments.active,
+        onActivate: (threadId: string): void => {
+          comments.setActive(threadId);
+          comments.setOpen(true);
+        },
+        onSelect: comments.setSelected,
+        onBegin: comments.begin,
+      },
+    [comments],
+  );
   const docked = usePhoneLayout() && entitySchema.hasBody;
   const rawNote = entitySchema.format === "raw";
   const header = useMemo(
@@ -612,6 +632,9 @@ export function StudioEditorPane(
                 {props.ask && canAsk && (
                   <StudioAskToggle ask={props.ask} placement="head" />
                 )}
+                {comments && (
+                  <StudioCommentsToggle comments={comments} placement="head" />
+                )}
                 {inspecting && (
                   <Button
                     type="button"
@@ -632,8 +655,14 @@ export function StudioEditorPane(
                 )}
               </>
             ) : (
-              props.ask &&
-              canAsk && <StudioAskToggle ask={props.ask} placement="only" />
+              <>
+                {props.ask && canAsk && (
+                  <StudioAskToggle ask={props.ask} placement="only" />
+                )}
+                {comments && (
+                  <StudioCommentsToggle comments={comments} placement="only" />
+                )}
+              </>
             )
           }
         />
@@ -834,6 +863,7 @@ export function StudioEditorPane(
                   documentTitle={titleField ? titleValue : editorHead.title}
                   noteHeader={rawNote ? header : undefined}
                   onSelectionChange={props.ask?.setSelection}
+                  comments={bodyComments}
                 />
                 {/* A collection lists what it holds below its document. */}
                 {mode.kind === "edit" && props.model.activeType?.collection && (

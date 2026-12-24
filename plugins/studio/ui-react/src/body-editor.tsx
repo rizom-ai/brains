@@ -33,6 +33,14 @@ import {
   type LinkableEntry,
 } from "./body-link-picker";
 import { BodyFormatBar, BodySelectionBar } from "./body-format-bar";
+import {
+  commentMarkExtension,
+  OPEN_COMMENT_EVENT,
+  showCommentMarks,
+  type CommentMarks,
+} from "./comment-marks";
+import { commentMarks, selectedPassage } from "./comment-model";
+import { usePreviewComments, type BodyComments } from "./comment-preview";
 import { BodyImagePicker } from "./body-image-picker";
 import {
   imagePasteAndDrop,
@@ -44,7 +52,9 @@ import {
 import { tags } from "@lezer/highlight";
 import {
   useCallback,
+  useDeferredValue,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactElement,
@@ -188,6 +198,7 @@ const bodyEditorBaseExtensions: Extension[] = [
   // Undo and redo, and the keys every editor has. ⌘/ shows the Markdown, so
   // CodeMirror's comment toggle on it is left out.
   history(),
+  commentMarkExtension,
   formattingKeymap,
   keymap.of([
     ...historyKeymap,
@@ -253,6 +264,8 @@ function CodeMirrorBodySource(props: {
   loadImage?: LoadImage | undefined;
   /** The view, once made, for the formatting bar to act on. */
   onView?: ((view: EditorView | null) => void) | undefined;
+  /** The commented passages to mark, and the thread in view. */
+  comments?: CommentMarks | undefined;
   /** Called as the cursor, selection or focus moves, to redraw the bar. */
   onActivity?: (() => void) | undefined;
   /** Uploads a pasted or dropped image file as an image entry. */
@@ -375,6 +388,16 @@ function CodeMirrorBodySource(props: {
     replaceBodyEditorDocument(view, value);
   }, [value]);
 
+  // After the document: marks are places in the text that is shown now.
+  const { comments } = props;
+  const revealed = useRef<string | null>(null);
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !comments) return;
+    showCommentMarks(view, comments, revealed.current !== comments.active);
+    revealed.current = comments.active;
+  }, [comments]);
+
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
@@ -481,6 +504,8 @@ export function BodyEditor(props: {
   loadImage?: LoadImage | undefined;
   /** The brain's images and upload, to add images to the writing. */
   images?: BodyImageSource | undefined;
+  /** Comments on passages of the body, where the entry has them. */
+  comments?: BodyComments | undefined;
   /** Finding entries to link to, and opening one a link names. */
   links?:
     | {
@@ -528,6 +553,38 @@ export function BodyEditor(props: {
       host.removeEventListener(OPEN_WIKI_LINK_EVENT, open);
     };
   }, [links]);
+  // The text the editor shows, which the commented passages are found in.
+  const shown = crlf ? value.replaceAll("\r\n", "\n") : value;
+  const { comments } = props;
+  const commentThreads = comments?.threads;
+  // Finding a changed passage again is work: typing does not wait for it.
+  const markedText = useDeferredValue(shown);
+  const places = useMemo(
+    () =>
+      commentThreads ? commentMarks(markedText, commentThreads) : undefined,
+    [markedText, commentThreads],
+  );
+  const activeComment = comments?.active ?? null;
+  const marks = useMemo(
+    () => (places ? { marks: places, active: activeComment } : undefined),
+    [places, activeComment],
+  );
+  const onActivateComment = comments?.onActivate;
+  useEffect(() => {
+    const host = root.current;
+    if (!host || !onActivateComment) return;
+    const open = (event: Event): void => {
+      const detail: unknown =
+        event instanceof CustomEvent ? event.detail : undefined;
+      const id = isRecord(detail) ? detail["id"] : undefined;
+      if (typeof id === "string") onActivateComment(id);
+    };
+    host.addEventListener(OPEN_COMMENT_EVENT, open);
+    return (): void => host.removeEventListener(OPEN_COMMENT_EVENT, open);
+  }, [onActivateComment]);
+  const preview = useRef<HTMLDivElement | null>(null);
+  const reading = readOnly && mode === "write";
+  usePreviewComments(preview, reading ? comments : undefined);
   const [imageStatus, setImageStatus] = useState<string | null>(null);
   // The bar and the / menu ask for the picker from inside the editor.
   useEffect(() => {
@@ -589,11 +646,26 @@ export function BodyEditor(props: {
         </p>
       )}
       {editable && mode === "write" && (
-        <BodySelectionBar view={view} host={root} />
+        <BodySelectionBar
+          view={view}
+          host={root}
+          onComment={
+            comments && view
+              ? (): void => {
+                  const passage = selectedPassage(
+                    view.state.doc.toString(),
+                    view.state.selection.main,
+                  );
+                  if (passage) comments.onBegin(passage);
+                }
+              : undefined
+          }
+        />
       )}
       <div {...stylex.props(s.panes)}>
         {readOnly && mode === "write" ? (
           <div
+            ref={preview}
             {...stylex.props(s.preview)}
             data-studio-preview=""
             tabIndex={0}
@@ -609,7 +681,8 @@ export function BodyEditor(props: {
           </div>
         ) : (
           <CodeMirrorBodySource
-            value={crlf ? value.replaceAll("\r\n", "\n") : value}
+            value={shown}
+            comments={marks}
             header={mode === "write" ? header.replaceAll("\r\n", "\n") : ""}
             live={mode === "write"}
             loadImage={props.loadImage}
@@ -621,6 +694,8 @@ export function BodyEditor(props: {
               onChange(crlf ? nextValue.replaceAll("\n", "\r\n") : nextValue)
             }
             onSelectionChange={(range) => {
+              // A passage is kept by its words, as the editor shows them.
+              comments?.onSelect(selectedPassage(shown, range) ?? null);
               const selected =
                 range && crlf ? noteSelection(value, range) : range;
               onSelectionChange?.(
