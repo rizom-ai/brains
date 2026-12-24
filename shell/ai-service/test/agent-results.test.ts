@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { expectDefined } from "@brains/utils/expect-defined";
 
 import {
   buildAgentContactCandidateContext,
@@ -449,9 +450,11 @@ describe("extractToolResults", () => {
     ]);
 
     expect(results.toolResults).toEqual([]);
+    const { id } = expectDefined(results.pendingConfirmations[0]);
+    expect(id).toStartWith("approval:");
     expect(results.pendingConfirmations).toEqual([
       {
-        id: "approval:call-1",
+        id,
         toolCallId: "call-1",
         toolName: "system_delete",
         summary: "Delete plan?",
@@ -463,7 +466,7 @@ describe("extractToolResults", () => {
     expect(results.cards).toEqual([
       {
         kind: "tool-approval",
-        id: "approval:call-1",
+        id,
         toolCallId: "call-1",
         toolName: "system_delete",
         summary: "Delete plan?",
@@ -475,7 +478,7 @@ describe("extractToolResults", () => {
     ]);
   });
 
-  it("names an approval without a call id by its tool and the calls made so far", () => {
+  it("links an approval to its card even without a provider call ID", () => {
     const results = extractToolResults([
       {
         toolCalls: [{ toolCallId: "read", toolName: "system_get", input: {} }],
@@ -507,9 +510,11 @@ describe("extractToolResults", () => {
       },
     ]);
 
+    const { id } = expectDefined(results.pendingConfirmations[0]);
+    expect(id).toStartWith("approval:");
     expect(results.pendingConfirmations).toEqual([
       {
-        id: "approval:system_delete:3",
+        id,
         toolCallId: "",
         toolName: "system_delete",
         summary: "Delete a?",
@@ -519,7 +524,7 @@ describe("extractToolResults", () => {
     expect(results.cards).toEqual([
       {
         kind: "tool-approval",
-        id: "approval:system_delete:3",
+        id,
         toolCallId: "",
         toolName: "system_delete",
         summary: "Delete a?",
@@ -557,10 +562,12 @@ describe("extractToolResults", () => {
         toolResults[0]?.output.args,
         toolResults[2]?.output.args,
       ]);
-      expect(results.cards.map(({ id }) => id)).toEqual([
-        "approval:call-0",
-        "approval:call-2",
-      ]);
+      expect(
+        results.pendingConfirmations.map((item) => item.toolCallId),
+      ).toEqual(["call-0", "call-2"]);
+      expect(results.cards.map(({ id }) => id)).toEqual(
+        results.pendingConfirmations.map(({ id }) => id),
+      );
       expect(results.totalToolCalls).toBe(3);
     },
   );
@@ -659,12 +666,13 @@ describe("extractToolResults", () => {
     ]);
 
     expect(
-      results.pendingConfirmations.map((confirmation) => confirmation.id),
-    ).toEqual(["approval:del-1", "approval:upd-1"]);
-    expect(results.cards.map((card) => card.id)).toEqual([
-      "approval:del-1",
-      "approval:upd-1",
-    ]);
+      results.pendingConfirmations.map(
+        (confirmation) => confirmation.toolCallId,
+      ),
+    ).toEqual(["del-1", "upd-1"]);
+    expect(results.cards.map((card) => card.id)).toEqual(
+      results.pendingConfirmations.map(({ id }) => id),
+    );
     expect(results.toolResults).toEqual([
       { toolName: "system_get", args: {}, data: { ok: true } },
     ]);
@@ -950,12 +958,13 @@ describe("a confirmation request", () => {
         },
       },
       args: { id: "plan" },
-      toolCallsSoFar: 4,
     });
 
+    const { id } = expectDefined(requested).confirmation;
+    expect(id).toStartWith("approval:");
     expect(requested).toEqual({
       confirmation: {
-        id: "approval:call-1",
+        id,
         toolCallId: "call-1",
         toolName: "system_delete",
         summary: "Delete plan?",
@@ -965,7 +974,7 @@ describe("a confirmation request", () => {
       },
       card: {
         kind: "tool-approval",
-        id: "approval:call-1",
+        id,
         toolCallId: "call-1",
         toolName: "system_delete",
         summary: "Delete plan?",
@@ -977,32 +986,38 @@ describe("a confirmation request", () => {
     });
   });
 
-  it("is named by its tool and the calls so far when it has no call id", () => {
-    const requested = confirmationFrom({
-      toolResult: {
-        toolCallId: "",
-        toolName: "system_delete",
-        output: {
-          needsConfirmation: true,
+  it.each(["", "provider-call"])(
+    "uses a new approval ID on every turn even when the call ID repeats (%s)",
+    (toolCallId) => {
+      const proposal = {
+        toolResult: {
+          toolCallId,
           toolName: "system_delete",
-          summary: "Delete?",
-          args: {},
+          output: {
+            needsConfirmation: true,
+            toolName: "system_delete",
+            summary: "Delete?",
+            args: {},
+          },
         },
-      },
-      args: undefined,
-      toolCallsSoFar: 4,
-    });
-
-    expect(requested?.confirmation.id).toBe("approval:system_delete:4");
-    expect(requested?.card).toEqual({
-      kind: "tool-approval",
-      id: "approval:system_delete:4",
-      toolCallId: "",
-      toolName: "system_delete",
-      summary: "Delete?",
-      state: "approval-requested",
-    });
-  });
+        args: undefined,
+      };
+      const requested = expectDefined(confirmationFrom(proposal));
+      const { id } = requested.confirmation;
+      expect(id).toStartWith("approval:");
+      const next = expectDefined(confirmationFrom(proposal));
+      expect(next.confirmation.id).toStartWith("approval:");
+      expect(next.confirmation.id).not.toBe(id);
+      expect(requested.card).toEqual({
+        kind: "tool-approval",
+        id,
+        toolCallId,
+        toolName: "system_delete",
+        summary: "Delete?",
+        state: "approval-requested",
+      });
+    },
+  );
 
   it("is absent from an output that does not ask", () => {
     expect(
@@ -1013,7 +1028,6 @@ describe("a confirmation request", () => {
           output: { success: true, data: {} },
         },
         args: undefined,
-        toolCallsSoFar: 1,
       }),
     ).toBeUndefined();
   });
