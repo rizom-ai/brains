@@ -196,11 +196,8 @@ async function waitForHealthStatus(
 
 const operateBodySchema = z.object({
   checks: z.array(
-    z.object({
-      name: z.string(),
-      status: z.string(),
-      message: z.string().optional(),
-    }),
+    // This public probe must not expose the broker's diagnostic message.
+    z.strictObject({ name: z.string(), status: z.string() }),
   ),
 });
 
@@ -210,7 +207,7 @@ async function operateCheck(
   name: string,
 ): Promise<{
   httpStatus: number;
-  check: { name: string; status: string; message?: string | undefined };
+  check: { name: string; status: string };
 }> {
   const response = await fetch(`${baseUrl}/health/operate`);
   const body = operateBodySchema.parse(await response.json());
@@ -875,12 +872,9 @@ describe.skipIf(!LINUX || !RUN_PACKAGED)(
       // While the old group drains, no owner answers: operational health
       // says so, while routing health and both app roles stay up.
       const gap = await operateCheck(app.healthBaseUrl, BROKER_CHECK);
-      expect(gap).toMatchObject({
+      expect(gap).toEqual({
         httpStatus: 503,
-        check: {
-          status: "unhealthy",
-          message: "No Git checkout owner answered",
-        },
+        check: { name: BROKER_CHECK, status: "unhealthy" },
       });
       expect(survivors.some((pid) => isAlive(pid))).toBe(true);
       await waitForHealthStatus(app.healthBaseUrl, "/health/live", 200);
