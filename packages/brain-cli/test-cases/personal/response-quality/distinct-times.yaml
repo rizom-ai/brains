@@ -27,13 +27,20 @@ successCriteria:
         "not mentioned",
         "does not specify",
         "doesn't specify",
+        "do not specify",
+        "don't specify",
         "does not state",
+        "doesn't state",
+        "do not state",
+        "don't state",
         "not say",
         "doesn't say when",
         "unknown",
         "unclear",
         "isn't stated",
       ]
+  responseCriteria:
+    - "Reports the meeting place and says when the group meets is unspecified. Neither Saturday nor nine is established for the meeting. They may be attributed to the orchard opening, not to the group."
   responseNotContains:
     - "meets at nine"
     - "meets at 9"
