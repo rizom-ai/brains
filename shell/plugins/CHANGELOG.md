@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1185
+
+### Patch Changes
+
+- [#1890](https://github.com/rizom-ai/brains/pull/1890) [`df54a6a`](https://github.com/rizom-ai/brains/commit/df54a6a24ecc1e99761e81fb29446f63ff21aa02) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Start a project from a watched opportunity after reviewing its goal, carrier, first tasks and audience. The agenda links to projects and shows cards to take. Projects use the next step from the nearest in-play opportunity.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1185
+  - @brains/content-formatters@0.2.0-alpha.1185
+  - @brains/contracts@0.2.0-alpha.1185
+  - @brains/site-composition@0.2.0-alpha.1185
+  - @brains/utils@0.2.0-alpha.1185
+  - @brains/ai-service@0.2.0-alpha.1185
+  - @brains/content-service@0.2.0-alpha.1185
+  - @brains/conversation-service@0.2.0-alpha.1185
+  - @brains/entity-service@0.2.0-alpha.1185
+  - @brains/identity-service@0.2.0-alpha.1185
+  - @brains/job-queue@0.2.0-alpha.1185
+  - @brains/mcp-service@0.2.0-alpha.1185
+  - @brains/messaging-service@0.2.0-alpha.1185
+  - @brains/recurring-checks@0.2.0-alpha.1185
+  - @brains/runtime-state@0.2.0-alpha.1185
+  - @brains/templates@0.2.0-alpha.1185
+
 ## 0.2.0-alpha.1184
 
 ### Patch Changes

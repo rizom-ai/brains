@@ -34,6 +34,27 @@ describe("Markdown Utilities", () => {
     ).toBe("[**yes**](<https://site.test/a(b)>) no `never [code](cite:foo)`");
   });
 
+  it("locates literal links in the last paragraph before definitions, not in earlier prose or examples", () => {
+    const row = '[**Guide**][ref] · [Start](<cite:start> "title")';
+    const text = `See [earlier](cite:other).\n\n${row}\n\n[ref]: cite:guide`;
+    const { trailingParagraph } = markdownLinks(text);
+    expect(text.slice(trailingParagraph?.start, trailingParagraph?.end)).toBe(
+      row,
+    );
+    expect(trailingParagraph?.links).toEqual(
+      new Map([
+        ["[**Guide**][ref]", "cite:guide"],
+        ['[Start](<cite:start> "title")', "cite:start"],
+      ]),
+    );
+    expect(
+      markdownLinks(`[ref]: cite:guide\n\n${row}`).trailingParagraph,
+    ).toBeUndefined();
+    expect(
+      markdownLinks(`${text}\n\n\`\`\`\n${row}\n\`\`\``).trailingParagraph,
+    ).toBeUndefined();
+  });
+
   it("does not leave a GFM autolink after rejecting a destination", () => {
     const input =
       "See https://wrong.test/page, <https://wrong.test/> and [the page](/bad).";

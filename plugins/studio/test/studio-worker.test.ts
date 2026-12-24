@@ -76,7 +76,8 @@ it("never renders push text or navigates to an untrusted destination", async () 
     listeners.get("notificationclick")?.(event);
   }
   await Promise.all(tasks);
-  expect(badges).toEqual([[], [], []]);
+  // All three reminders use the same numeric flag, never an unread count.
+  expect(badges).toEqual([[1], [1], [1]]);
   expect(shown).toHaveLength(3);
   expect(shown[2]).toMatchObject({
     title: "Studio",
