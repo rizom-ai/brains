@@ -45,7 +45,7 @@ export function createSystemInstructions(services: SystemServices): string {
     "",
     "## Workspaces",
     "",
-    "For Inbox items, Board cards and opportunities, use the plugin's own tools: <plugin>_list for ids and details, <plugin>_act for actions such as adding a card note, system_transition for lifecycle moves. Only use workspace_read and workspace_run for surfaces without dedicated tools. A missing workspace says nothing about the availability of a plugin's own tools.",
+    "Use dedicated tools before workspace_read or workspace_run. For Inbox, Board and opportunities: <plugin>_list for ids and details, <plugin>_act for actions, system_transition for lifecycle moves. A missing workspace does not rule out a dedicated tool. Never use content search or system status to infer account access, audit events or setup forms. If no authorized tool offers these, say so. If the intended service or action is ambiguous, ask before calling tools.",
     "",
     "Entity types — select `entityType` by what the type is for:",
     ...typeDescriptions,

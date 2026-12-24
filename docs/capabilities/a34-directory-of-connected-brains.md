@@ -10,5 +10,5 @@ bundles: [core]
 docs: [docs/agent-discovery]
 maturity: Shipped
 note: few real peer brains exist yet
-checkedAt: 0.2.0-alpha.1155 # Skill matching does not modify directory records or approval. Public profiles link approved origins and show advertised skills, not trusted-only skills. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
+checkedAt: 0.2.0-alpha.1190 # A new connection needs a clear domain or URL; approving a saved contact is a different action. Skill matching does not modify directory records or approval. Public profiles link approved origins and show advertised skills, not trusted-only skills. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

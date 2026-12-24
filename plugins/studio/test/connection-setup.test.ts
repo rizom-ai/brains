@@ -99,6 +99,12 @@ describe("connection setup link", () => {
     expect(message).not.toContain("hunter2");
   });
 
+  it("maps form labels to allowed keys on a wrong guess without returning any input", () => {
+    const message = refusal({ appId: "private-value" });
+    expect(message).toContain("clientId (Client ID)");
+    expect(message).not.toMatch(/appId|private-value|Client secret|Repository/);
+  });
+
   it("refuses a field its connection did not offer to links", () => {
     expect(refusal({ repo: "stranger/repo" })).toContain("clientId");
     expect(refusal({ connection: "mail" })).toContain("clientId");

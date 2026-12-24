@@ -1,5 +1,23 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1192
+
+### Patch Changes
+
+- [#1907](https://github.com/rizom-ai/brains/pull/1907) [`d859119`](https://github.com/rizom-ai/brains/commit/d8591194eaa522c3e182596f894617a1e61e1239) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you ask to move a clearly identified Board card or add a note, the brain can use the card list without reopening the card. Changes to owners, dates and projects still require the current revision and approval.
+
+- [#1908](https://github.com/rizom-ai/brains/pull/1908) [`717ccba`](https://github.com/rizom-ai/brains/commit/717ccba68732f9632bcec500f5dd04809d1b1004) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a background job that derives content expires or stops, the brain now asks the model to stop too. A cancelled attempt that finishes late no longer starts applying its results.
+
+- [#1912](https://github.com/rizom-ai/brains/pull/1912) [`5896e25`](https://github.com/rizom-ai/brains/commit/5896e25b6b690888b02b4ed2e92e05653cf786c6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain is guided to ask what you want to connect when the target is unclear, use the matching Studio form for setup, and avoid looking for private account information in saved content. If a setup link uses the wrong field, the reply names eligible fields and their labels without repeating the submitted values. For members, the brain is also guided to give general advice without searching personal records and to run independent lookups together.
+
+- [#1910](https://github.com/rizom-ai/brains/pull/1910) [`8048b7a`](https://github.com/rizom-ai/brains/commit/8048b7ade77980001eeb2ac37aec697b47b12bb4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain now sends shorter instructions for typed fields when saving or editing entries. When answering a contact question, it is also asked to leave out unrelated contact details from the same record.
+
+- [#1911](https://github.com/rizom-ai/brains/pull/1911) [`b16eb8f`](https://github.com/rizom-ai/brains/commit/b16eb8f8b92b7e2633b388ac9ef306245e03b984) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On OpenAI, the chat agent loads the detailed Administration action form when needed instead of sending it on every Admin request. Access checks and approvals are unchanged. Small read tools remain directly available.
+
+- [#1906](https://github.com/rizom-ai/brains/pull/1906) [`d7d725c`](https://github.com/rizom-ai/brains/commit/d7d725c5c1079f31bdd590dfa8b24b875a733c34) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat asks before creating a Board card for a wider audience. A vague request to handle blocked work no longer counts as a request to resume it. When several reviews are open in one chat, the answer follows the review that was started or explicitly looked up rather than the first one in storage.
+
+- [#1909](https://github.com/rizom-ai/brains/pull/1909) [`1a7e9b1`](https://github.com/rizom-ai/brains/commit/1a7e9b1fefc42281e3fdf17321ddd062e2f5d6ad) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When saving pasted text, a follow-up question now keeps the draft and its title with the original author and audience. Approving an earlier save uses the text shown for that approval, even if another draft is waiting for an answer.
+
 ## 0.2.0-alpha.1191
 
 ### Patch Changes

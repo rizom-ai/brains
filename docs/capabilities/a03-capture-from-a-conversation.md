@@ -1,7 +1,9 @@
 ---
 id: A3
+# Setup guidance at alpha.1190 neither captures credentials nor changes note creation.
 theme: Capture and retain what people know
 title: Capture from a conversation
+# Field guidance at alpha.1190 still requires type-specific values supplied by the user.
 canDo: Sit with someone, talk through what they know, and have the brain turn that conversation into saved, searchable notes
 feature: Chat + `system_create` (text, URL, upload, prior reply); Studio Home saves a note for the selected audience without sending it to Chat and keeps the save result across navigation. Team Studio starts new notes at Shared. Find them under Library → Your content → Notes.
 # Guide review: Save only captures a separate note without submitting it for an outcome check.

@@ -2,6 +2,7 @@
 id: A45
 theme: Find answers and ask questions
 title: Ask where you work
+# At alpha.1190 shared-place guidance distinguishes account details from saved content.
 canDo: "Ask about what is open in front of them: in Studio (side panel, ⌘K, a text selection, a Memory search), in Obsidian or in Neovim"
 feature: Studio Ask panel on open Library entries and selection actions, ⌘K for Trusted members; Obsidian and Neovim plugins
 # Guide review: applying a field suggestion in Ask is not a guide submission.

@@ -1,5 +1,32 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1192
+
+### Patch Changes
+
+- [#1908](https://github.com/rizom-ai/brains/pull/1908) [`717ccba`](https://github.com/rizom-ai/brains/commit/717ccba68732f9632bcec500f5dd04809d1b1004) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a background job that derives content expires or stops, the brain now asks the model to stop too. A cancelled attempt that finishes late no longer starts applying its results.
+
+- [#1911](https://github.com/rizom-ai/brains/pull/1911) [`b16eb8f`](https://github.com/rizom-ai/brains/commit/b16eb8f8b92b7e2633b388ac9ef306245e03b984) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On OpenAI, the chat agent loads the detailed Administration action form when needed instead of sending it on every Admin request. Access checks and approvals are unchanged. Small read tools remain directly available.
+
+- [#1906](https://github.com/rizom-ai/brains/pull/1906) [`d7d725c`](https://github.com/rizom-ai/brains/commit/d7d725c5c1079f31bdd590dfa8b24b875a733c34) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat asks before creating a Board card for a wider audience. A vague request to handle blocked work no longer counts as a request to resume it. When several reviews are open in one chat, the answer follows the review that was started or explicitly looked up rather than the first one in storage.
+- Updated dependencies [[`5896e25`](https://github.com/rizom-ai/brains/commit/5896e25b6b690888b02b4ed2e92e05653cf786c6), [`b16eb8f`](https://github.com/rizom-ai/brains/commit/b16eb8f8b92b7e2633b388ac9ef306245e03b984), [`d7d725c`](https://github.com/rizom-ai/brains/commit/d7d725c5c1079f31bdd590dfa8b24b875a733c34)]:
+  - @brains/ai-service@0.2.0-alpha.1192
+  - @brains/mcp-service@0.2.0-alpha.1192
+  - @brains/contracts@0.2.0-alpha.1192
+  - @brains/content-service@0.2.0-alpha.1192
+  - @brains/job-queue@0.2.0-alpha.1192
+  - @brains/atproto-contracts@0.2.0-alpha.1192
+  - @brains/content-formatters@0.2.0-alpha.1192
+  - @brains/site-composition@0.2.0-alpha.1192
+  - @brains/conversation-service@0.2.0-alpha.1192
+  - @brains/entity-service@0.2.0-alpha.1192
+  - @brains/identity-service@0.2.0-alpha.1192
+  - @brains/messaging-service@0.2.0-alpha.1192
+  - @brains/templates@0.2.0-alpha.1192
+  - @brains/recurring-checks@0.2.0-alpha.1192
+  - @brains/utils@0.2.0-alpha.1192
+  - @brains/runtime-state@0.2.0-alpha.1192
+
 ## 0.2.0-alpha.1191
 
 ### Patch Changes

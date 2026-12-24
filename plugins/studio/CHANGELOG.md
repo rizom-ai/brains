@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1192
+
+### Patch Changes
+
+- [#1912](https://github.com/rizom-ai/brains/pull/1912) [`5896e25`](https://github.com/rizom-ai/brains/commit/5896e25b6b690888b02b4ed2e92e05653cf786c6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain is guided to ask what you want to connect when the target is unclear, use the matching Studio form for setup, and avoid looking for private account information in saved content. If a setup link uses the wrong field, the reply names eligible fields and their labels without repeating the submitted values. For members, the brain is also guided to give general advice without searching personal records and to run independent lookups together.
+- Updated dependencies [[`d7d725c`](https://github.com/rizom-ai/brains/commit/d7d725c5c1079f31bdd590dfa8b24b875a733c34)]:
+  - @brains/contracts@0.2.0-alpha.1192
+  - @brains/sdk@0.2.0-alpha.1192
+  - @brains/document@0.2.0-alpha.1192
+  - @brains/operator-view-react@0.2.0-alpha.1192
+  - @brains/app-ui-react@0.2.0-alpha.1192
+  - @brains/brand-rizom@0.2.0-alpha.1192
+  - @brains/console-theme@0.2.0-alpha.1192
+  - @brains/installable@0.2.0-alpha.1192
+  - @brains/utils@0.2.0-alpha.1192
+
 ## 0.2.0-alpha.1191
 
 ### Patch Changes

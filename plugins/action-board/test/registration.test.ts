@@ -61,6 +61,10 @@ describe("the action board's registered surface", () => {
       ({ instructions: text }) => text ?? "",
     );
     expect(instructions).toContain("separate calls");
+    expect(instructions).toContain("without opening the card");
+    expect(instructions).toContain(
+      "revision for owner, date or project changes",
+    );
     expect(instructions).not.toMatch(/action-board_|system_transition/);
     expect(
       shell
