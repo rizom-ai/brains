@@ -160,6 +160,38 @@ describe("while connected", () => {
     ]);
   });
 
+  it("links who writes from there to someone on the team, once an admin says who it is", async () => {
+    world.say("It is me");
+    await round();
+    const link = (account: string, person = "77"): Promise<unknown> =>
+      world.doors.change("mira", ROOM, {
+        kind: "link-person",
+        person,
+        account,
+      });
+    await expect(link("@guest:elsewhere")).rejects.toThrow("on the team");
+    await expect(link(TOMAS, "99")).rejects.toThrow("on the team");
+    expect(world.linked.size).toBe(0);
+    expect(await link(TOMAS)).toEqual({ outcome: "done" });
+    expect(world.links).toEqual([
+      {
+        by: "mira",
+        userId: "tomas",
+        platform: "discord",
+        account: "77",
+        name: "ines.m",
+      },
+    ]);
+    const { door } = await world.doors.view("mira", ROOM);
+    expect(door?.people).toMatchObject([{ id: "77", linkedTo: TOMAS }]);
+    // Once more changes nothing.
+    await link(TOMAS);
+    expect(world.links).toHaveLength(1);
+    world.say("And so is this");
+    await round();
+    expect(world.said.at(-1)).toBe("tomas: And so is this");
+  });
+
   it("says whom an account in the room speaks for, while the channel is open", async () => {
     world.say("One");
     await round();

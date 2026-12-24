@@ -1308,6 +1308,25 @@ export function createMatrixServerPackage(
                   ? access.principal.userId
                   : undefined;
               },
+              link: async ({
+                by,
+                userId,
+                platform,
+                account,
+                name,
+              }): Promise<void> => {
+                await auth.attachIdentity(
+                  {
+                    userId,
+                    type: platform,
+                    subject: account,
+                    label: name,
+                    verifiedAt: Date.now(),
+                    source: { kind: "admin", id: by },
+                  },
+                  { actorUserId: by },
+                );
+              },
               mediaAs,
             });
           tendRooms = tendKeptRooms;

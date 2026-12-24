@@ -286,8 +286,29 @@ describe("a channel of another chat app", () => {
     );
     expect(button("Reply")?.getAttribute("aria-label")).toBe("Reply to ines.m");
     expect(shown()).toContain("On the team, also writes from Discord");
-    expect(shown()).toContain("ines.mNot linked to anyone here");
+    expect(shown()).toContain("ines.mNot linked");
     expect(shown()).not.toContain("tomas_l");
+  });
+
+  it("lets an admin say who somebody from there is", async () => {
+    doors = OPEN;
+    await show(CONNECTED);
+    await press(button("Link…"));
+    expect(shown()).toContain("Discord ID 77");
+    expect(button("Link")?.disabled).toBe(true);
+    const people = [
+      ...document.querySelectorAll<HTMLElement>('[role="radio"]'),
+    ];
+    // Tomas has an account there already, and the brain is nobody.
+    expect(people).toHaveLength(1);
+    await press(people[0]);
+    await press(button("Link to you"));
+    expect(changes.at(-1)).toEqual({
+      kind: "link-person",
+      person: "77",
+      account: "@mara:brain",
+    });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it("loses what one person wrote, after saying which notes stay", async () => {

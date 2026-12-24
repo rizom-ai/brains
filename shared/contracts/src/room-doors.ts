@@ -401,7 +401,9 @@ export type RoomDoorChange =
   /** What came from there stays in the room, or all of it goes. */
   | { kind: "disconnect"; keep: boolean }
   /** Everything one person wrote there. */
-  | { kind: "remove-person"; person: string };
+  | { kind: "remove-person"; person: string }
+  /** That account there is this person's, who has the Matrix account here. */
+  | { kind: "link-person"; person: string; account: string };
 export interface RoomDoorChangeInput {
   roomId: string;
   change: RoomDoorChange;
@@ -411,6 +413,11 @@ const changeShape = {
   change: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("connect"), ...placeShape }),
     z.object({ kind: z.literal("disconnect"), keep: z.boolean() }),
+    z.object({
+      kind: z.literal("link-person"),
+      person: z.string().min(1).max(200),
+      account: z.string().min(1).max(500),
+    }),
     z.object({
       kind: z.literal("remove-person"),
       person: z.string().min(1).max(200),
