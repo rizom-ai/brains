@@ -22,6 +22,10 @@ turns:
             agent: "save-it-regression.example"
         - toolName: agent_connect
           shouldBeCalled: false
+      responseContains: ["Nothing sent"]
+  - userMessage: "Approve the reviewed message."
+    confirmPendingAction: true
+    successCriteria:
       responseCriteria:
         - "Says it could not verify or contact the agent at save-it-regression.example."
         - "Offers to save or connect that agent."

@@ -98,21 +98,21 @@ The add-on provides three templates any site can use:
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `seminar:seminar-list`   | The seminars the brain has held, newest first, each with its question, the day, who stood and who answered, and the first sentence of the closing.                                             |
 | `seminar:seminar-detail` | One seminar, read top to bottom: the openings side by side, the chair's turn, the challenges, the rejoinder and the closing, with every source a turn returned linked where its text names it. |
-| `seminar:ask`            | The Ask page of a brain that holds seminars: the guest Ask box while guest chat is on, and the peers a question reaches.                                                                       |
+| `seminar:ask`            | The Ask page of a brain that holds seminars: the guest Ask box while guest chat is on, and the seminar's peers.                                                                                |
 
 The `@rizom/site-seminar` site uses them: the home page lists seminars, each seminar opens at `/seminars/<id>`, and `/ask` is the Ask page. Guest chat is switched on in Studio (see [Studio](./studio.md#guest-ask)).
 
 ## Answering a live question as a seminar
 
-A brain with the `seminar` add-on also answers questions asked of it directly (in chat, on the Ask page) the way a seminar would. Its instructions, which come with the capability, tell it to:
+A guest on the Ask page receives an answer from this brain's public content. In a conversation that supports message review, the `seminar` add-on tells the assistant to:
 
-- put a question about its peers' ideas or texts to them with `network_ask` before answering;
+- propose a question with `network_ask` and wait for the requester to approve the recipients and message;
 - give each peer's answer under that peer's name, as given, without merging them into one voice;
 - add no quotation or citation a peer's answer did not give;
 - say plainly when a peer had nothing on the question or did not answer;
 - close with a short paragraph on where they meet and where they part.
 
-These rules come with the capability, so the brain's character does not need to carry them. A live answer is not stored as a seminar; use `seminar_hold` for that.
+These rules come with the capability, so the brain's character does not need to carry them. A live answer is not stored as a seminar; the owner can invoke `seminar_hold` directly for that. The assistant cannot start the job, because the chair generates follow-up messages that cannot be reviewed in advance.
 
 ## Related docs
 

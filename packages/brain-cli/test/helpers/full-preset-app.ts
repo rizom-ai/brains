@@ -31,10 +31,20 @@ export function createFullPresetApp(
   dataDir: string,
   presetYaml: string = fullPresetYaml,
 ): App {
+  const overrides = parseInstanceOverrides(presetYaml);
   const config = resolve(
     canonicalBrain,
     { OPENAI_API_KEY: "test-key" },
-    parseInstanceOverrides(presetYaml),
+    {
+      ...overrides,
+      plugins: {
+        ...overrides.plugins,
+        "auth-service": {
+          ...overrides.plugins?.["auth-service"],
+          storageDir: `${dataDir}/auth`,
+        },
+      },
+    },
   );
   return App.create({
     ...config,

@@ -65,8 +65,7 @@ describe("Invalid Entity Handling", () => {
   describe("Quarantine Invalid Files", () => {
     it("should rename invalid markdown files to .md.invalid", async () => {
       // Create a markdown file that will fail deserialization
-      const invalidFile = join(testDir, "note", "invalid-entity.md");
-      mkdirSync(join(testDir, "note"), { recursive: true });
+      const invalidFile = join(testDir, "invalid-entity.md");
       writeFileSync(invalidFile, "This is invalid markdown content");
 
       // Set up deserialization to fail with a validation error
@@ -75,7 +74,7 @@ describe("Invalid Entity Handling", () => {
       );
 
       // Attempt import
-      const result = await dirSync.importEntities(["note/invalid-entity.md"]);
+      const result = await dirSync.importEntities(["invalid-entity.md"]);
 
       // Check that file was renamed
       expect(existsSync(invalidFile)).toBe(false);
@@ -84,7 +83,7 @@ describe("Invalid Entity Handling", () => {
       // Check result counts
       expect(result.imported).toBe(0);
       expect(result.quarantined).toBe(1);
-      expect(result.quarantinedFiles).toContain("note/invalid-entity.md");
+      expect(result.quarantinedFiles).toContain("invalid-entity.md");
     });
 
     it("should handle multiple invalid files", async () => {
@@ -123,8 +122,7 @@ describe("Invalid Entity Handling", () => {
 
     it("should not re-process .invalid files", async () => {
       // Create an already quarantined file
-      const invalidFile = join(testDir, "note", "already-invalid.md.invalid");
-      mkdirSync(join(testDir, "note"), { recursive: true });
+      const invalidFile = join(testDir, "already-invalid.md.invalid");
       writeFileSync(invalidFile, "Already quarantined");
 
       // Import should skip it
@@ -139,11 +137,9 @@ describe("Invalid Entity Handling", () => {
     });
 
     it("should handle mixed valid and invalid entities", async () => {
-      mkdirSync(join(testDir, "note"), { recursive: true });
-
       // Create one valid and one invalid file
-      const validFile = join(testDir, "note", "valid.md");
-      const invalidFile = join(testDir, "note", "invalid.md");
+      const validFile = join(testDir, "valid.md");
+      const invalidFile = join(testDir, "invalid.md");
 
       writeFileSync(validFile, "# Valid Note\n\nValid content");
       writeFileSync(invalidFile, "Invalid content");
@@ -175,50 +171,46 @@ describe("Invalid Entity Handling", () => {
 
   describe("Error Logging", () => {
     it("should create .import-errors.log for failed imports", async () => {
-      mkdirSync(join(testDir, "note"), { recursive: true });
-      const invalidFile = join(testDir, "note", "broken.md");
+      const invalidFile = join(testDir, "broken.md");
       writeFileSync(invalidFile, "Broken content");
 
       deserializeError = createEntityValidationError(
         "Invalid frontmatter: Failed to parse",
       );
 
-      await dirSync.importEntities(["note/broken.md"]);
+      await dirSync.importEntities(["broken.md"]);
 
       const errorLog = join(testDir, ".import-errors.log");
       expect(existsSync(errorLog)).toBe(true);
 
       const logContent = readFileSync(errorLog, "utf-8");
-      expect(logContent).toContain("note/broken.md");
+      expect(logContent).toContain("broken.md");
       expect(logContent).toContain("Invalid frontmatter: Failed to parse");
     });
 
     it("should append to existing error log", async () => {
-      mkdirSync(join(testDir, "note"), { recursive: true });
-
       // Create initial error log
       const errorLog = join(testDir, ".import-errors.log");
       writeFileSync(errorLog, "=== Previous Errors ===\n");
 
       // Create and import invalid file
-      const invalidFile = join(testDir, "note", "new-error.md");
+      const invalidFile = join(testDir, "new-error.md");
       writeFileSync(invalidFile, "Invalid");
 
       deserializeError = createEntityValidationError(
         "Invalid frontmatter: New error",
       );
 
-      await dirSync.importEntities(["note/new-error.md"]);
+      await dirSync.importEntities(["new-error.md"]);
 
       const logContent = readFileSync(errorLog, "utf-8");
       expect(logContent).toContain("Previous Errors");
-      expect(logContent).toContain("note/new-error.md");
+      expect(logContent).toContain("new-error.md");
       expect(logContent).toContain("Invalid frontmatter: New error");
     });
 
     it("should include timestamp in error log", async () => {
-      mkdirSync(join(testDir, "note"), { recursive: true });
-      const invalidFile = join(testDir, "note", "timestamped.md");
+      const invalidFile = join(testDir, "timestamped.md");
       writeFileSync(invalidFile, "Invalid");
 
       deserializeError = createEntityValidationError(
@@ -226,7 +218,7 @@ describe("Invalid Entity Handling", () => {
       );
 
       const before = new Date();
-      await dirSync.importEntities(["note/timestamped.md"]);
+      await dirSync.importEntities(["timestamped.md"]);
       const after = new Date();
 
       const errorLog = join(testDir, ".import-errors.log");
@@ -272,17 +264,15 @@ describe("Invalid Entity Handling", () => {
 
   describe("Recovery Workflow", () => {
     it("should successfully import fixed files when renamed back", async () => {
-      mkdirSync(join(testDir, "note"), { recursive: true });
-
       // Create an invalid file
-      const originalPath = join(testDir, "note", "fixable.md");
+      const originalPath = join(testDir, "fixable.md");
       writeFileSync(originalPath, "Invalid content");
 
       // First import fails with validation error
       deserializeError = createEntityValidationError(
         "Invalid frontmatter: Parse error",
       );
-      let result = await dirSync.importEntities(["note/fixable.md"]);
+      let result = await dirSync.importEntities(["fixable.md"]);
 
       expect(result.quarantined).toBe(1);
       expect(existsSync(`${originalPath}.invalid`)).toBe(true);
@@ -295,7 +285,7 @@ describe("Invalid Entity Handling", () => {
       deserializeError = null;
 
       // Import should now succeed
-      result = await dirSync.importEntities(["note/fixable.md"]);
+      result = await dirSync.importEntities(["fixable.md"]);
 
       expect(result.imported).toBe(1);
       expect(result.quarantined).toBe(0);
@@ -304,10 +294,8 @@ describe("Invalid Entity Handling", () => {
     });
 
     it("should clear error log entries for successfully recovered files", async () => {
-      mkdirSync(join(testDir, "note"), { recursive: true });
-
-      const file1 = join(testDir, "note", "error1.md");
-      const file2 = join(testDir, "note", "error2.md");
+      const file1 = join(testDir, "error1.md");
+      const file2 = join(testDir, "error2.md");
 
       writeFileSync(file1, "Invalid 1");
       writeFileSync(file2, "Invalid 2");
@@ -323,18 +311,16 @@ describe("Invalid Entity Handling", () => {
 
       // Clear error and reimport
       deserializeError = null;
-      await dirSync.importEntities(["note/error1.md"]);
+      await dirSync.importEntities(["error1.md"]);
 
       const errorLog = join(testDir, ".import-errors.log");
       const logContent = readFileSync(errorLog, "utf-8");
-      const recoveryMarkers = logContent.match(
-        /\[RECOVERED\] note\/error1\.md/g,
-      );
+      const recoveryMarkers = logContent.match(/\[RECOVERED\] error1\.md/g);
 
       // Recovery is append-only: preserve complete diagnostics for both files,
       // add one marker, and retire only the recovered quarantine artifact.
-      expect(logContent).toContain("note/error1.md: Invalid entity data");
-      expect(logContent).toContain("note/error2.md: Invalid entity data");
+      expect(logContent).toContain("error1.md: Invalid entity data");
+      expect(logContent).toContain("error2.md: Invalid entity data");
       expect(logContent).toContain('"message": "Invalid option"');
       expect(recoveryMarkers).toHaveLength(1);
       expect(existsSync(`${file1}.invalid`)).toBe(false);
@@ -344,10 +330,8 @@ describe("Invalid Entity Handling", () => {
 
   describe("ImportResult Updates", () => {
     it("should include quarantined count in ImportResult", async () => {
-      mkdirSync(join(testDir, "note"), { recursive: true });
-
-      writeFileSync(join(testDir, "note", "valid.md"), "# Valid");
-      writeFileSync(join(testDir, "note", "invalid.md"), "Invalid");
+      writeFileSync(join(testDir, "valid.md"), "# Valid");
+      writeFileSync(join(testDir, "invalid.md"), "Invalid");
 
       mockEntityService.deserializeEntity = (
         content: string,
@@ -368,7 +352,7 @@ describe("Invalid Entity Handling", () => {
       expect(result).toHaveProperty("failed", 0);
       expect(result).toHaveProperty("quarantinedFiles");
       expect(result.quarantinedFiles).toHaveLength(1);
-      expect(result.quarantinedFiles[0]).toBe("note/invalid.md");
+      expect(result.quarantinedFiles[0]).toBe("invalid.md");
     });
 
     it("should track all quarantined files in result", async () => {
@@ -397,8 +381,7 @@ describe("Invalid Entity Handling", () => {
 
   describe("Transient Error Handling", () => {
     it("should NOT quarantine files when upsertEntity fails with database error", async () => {
-      mkdirSync(join(testDir, "note"), { recursive: true });
-      const validFile = join(testDir, "note", "valid-but-db-fails.md");
+      const validFile = join(testDir, "valid-but-db-fails.md");
       writeFileSync(validFile, "# Valid Note\n\nThis content is valid");
 
       // Make upsertEntity fail with a database error (transient)
@@ -408,9 +391,7 @@ describe("Invalid Entity Handling", () => {
         throw new Error('Failed query: insert into "job_queue" values...');
       };
 
-      const result = await dirSync.importEntities([
-        "note/valid-but-db-fails.md",
-      ]);
+      const result = await dirSync.importEntities(["valid-but-db-fails.md"]);
 
       // File should NOT be quarantined - it's valid, just DB failed
       expect(result.quarantined).toBe(0);
@@ -423,8 +404,7 @@ describe("Invalid Entity Handling", () => {
     });
 
     it("should NOT quarantine files when the admission recheck fails with database error", async () => {
-      mkdirSync(join(testDir, "note"), { recursive: true });
-      const validFile = join(testDir, "note", "valid-but-get-fails.md");
+      const validFile = join(testDir, "valid-but-get-fails.md");
       writeFileSync(validFile, "# Valid Note\n\nValid content");
 
       let reads = 0;
@@ -433,9 +413,7 @@ describe("Invalid Entity Handling", () => {
         throw new Error("SQLITE_BUSY: database is locked");
       };
 
-      const result = await dirSync.importEntities([
-        "note/valid-but-get-fails.md",
-      ]);
+      const result = await dirSync.importEntities(["valid-but-get-fails.md"]);
 
       // File should NOT be quarantined
       expect(result.quarantined).toBe(0);
@@ -445,8 +423,7 @@ describe("Invalid Entity Handling", () => {
     });
 
     it("should still quarantine files when deserialization fails with validation error", async () => {
-      mkdirSync(join(testDir, "note"), { recursive: true });
-      const invalidFile = join(testDir, "note", "invalid-schema.md");
+      const invalidFile = join(testDir, "invalid-schema.md");
       writeFileSync(invalidFile, "# Invalid\n\nContent with bad schema");
 
       // Make deserializeEntity fail with a validation error (must match isValidationError patterns)
@@ -454,7 +431,7 @@ describe("Invalid Entity Handling", () => {
         "Invalid frontmatter: Expected 'draft' | 'published', received 'invalid'",
       );
 
-      const result = await dirSync.importEntities(["note/invalid-schema.md"]);
+      const result = await dirSync.importEntities(["invalid-schema.md"]);
 
       // File SHOULD be quarantined - it's actually invalid
       expect(result.quarantined).toBe(1);
@@ -464,11 +441,9 @@ describe("Invalid Entity Handling", () => {
     });
 
     it("should handle mixed validation and transient errors correctly", async () => {
-      mkdirSync(join(testDir, "note"), { recursive: true });
-
-      const validFile = join(testDir, "note", "valid.md");
-      const invalidFile = join(testDir, "note", "invalid.md");
-      const dbFailFile = join(testDir, "note", "db-fail.md");
+      const validFile = join(testDir, "valid.md");
+      const invalidFile = join(testDir, "invalid.md");
+      const dbFailFile = join(testDir, "db-fail.md");
 
       writeFileSync(validFile, "# Valid\n\nGood content");
       writeFileSync(invalidFile, "Invalid schema content");
@@ -520,8 +495,7 @@ describe("Invalid Entity Handling", () => {
     });
 
     it("should preserve file content when transient error occurs", async () => {
-      mkdirSync(join(testDir, "note"), { recursive: true });
-      const validFile = join(testDir, "note", "important-data.md");
+      const validFile = join(testDir, "important-data.md");
       const originalContent = "# Important Note\n\nThis data must not be lost!";
       writeFileSync(validFile, originalContent);
 
@@ -531,7 +505,7 @@ describe("Invalid Entity Handling", () => {
         throw new Error("Network error: connection refused");
       };
 
-      await dirSync.importEntities(["note/important-data.md"]);
+      await dirSync.importEntities(["important-data.md"]);
 
       // File should still exist with original content
       expect(existsSync(validFile)).toBe(true);
@@ -539,8 +513,7 @@ describe("Invalid Entity Handling", () => {
     });
 
     it("should successfully import file on retry after transient error", async () => {
-      mkdirSync(join(testDir, "note"), { recursive: true });
-      const file = join(testDir, "note", "retry-success.md");
+      const file = join(testDir, "retry-success.md");
       writeFileSync(file, "# Will Succeed\n\nOn second try");
 
       let attemptCount = 0;
@@ -561,13 +534,13 @@ describe("Invalid Entity Handling", () => {
       };
 
       // First attempt fails
-      let result = await dirSync.importEntities(["note/retry-success.md"]);
+      let result = await dirSync.importEntities(["retry-success.md"]);
       expect(result.failed).toBe(1);
       expect(result.imported).toBe(0);
       expect(existsSync(file)).toBe(true); // File still exists
 
       // Second attempt succeeds
-      result = await dirSync.importEntities(["note/retry-success.md"]);
+      result = await dirSync.importEntities(["retry-success.md"]);
       expect(result.imported).toBe(1);
       expect(result.failed).toBe(0);
       expect(existsSync(file)).toBe(true);

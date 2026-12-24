@@ -1,4 +1,5 @@
 import type { CardChild, CardElement } from "chat";
+import { isPeerMessageTool } from "@brains/contracts/chat";
 import {
   type formatArtifactDisplay,
   formatMessageProgressDisplay,
@@ -255,12 +256,16 @@ export class ChatCardBuilder {
       type: "card",
       title: "Approvals pending",
       children: [
-        ...pendingConfirmations.map(({ id, summary, playbookLabel }) => ({
-          type: "text" as const,
-          content: playbookLabel
-            ? `${id}: ${summary}\n${playbookLabel}: reply “yes for guide ${id}”.`
-            : `${id}: ${summary}`,
-        })),
+        ...pendingConfirmations.map(
+          ({ id, summary, playbookLabel, toolName, preview }) => ({
+            type: "text" as const,
+            content: isPeerMessageTool(toolName)
+              ? `${id}: ${summary}\n${preview}`
+              : playbookLabel
+                ? `${id}: ${summary}\n${playbookLabel}: reply “yes for guide ${id}”.`
+                : `${id}: ${summary}`,
+          }),
+        ),
         {
           type: "text",
           content:
@@ -271,13 +276,16 @@ export class ChatCardBuilder {
   }
 
   buildPendingConfirmationCard(confirmation: PendingConfirmation): CardElement {
+    const peer = isPeerMessageTool(confirmation.toolName);
     const children: CardChild[] = [
       { type: "text", content: confirmation.summary },
       {
         type: "text",
-        content: confirmation.playbookLabel
-          ? "A plain yes saves only. Choose the guide to check this save against its requirements."
-          : "Confirm this action, or cancel it. You can also reply yes/no.",
+        content: peer
+          ? `${confirmation.preview}\nReply exactly “yes ${confirmation.id}” to send, or “no” to cancel.`
+          : confirmation.playbookLabel
+            ? "A plain yes saves only. Choose the guide to check this save against its requirements."
+            : "Confirm this action, or cancel it. You can also reply yes/no.",
       },
       {
         type: "actions",
@@ -285,7 +293,11 @@ export class ChatCardBuilder {
           {
             type: "button",
             id: APPROVAL_CONFIRM_ACTION,
-            label: confirmation.playbookLabel ? "Save only" : "Confirm",
+            label: peer
+              ? "Send"
+              : confirmation.playbookLabel
+                ? "Save only"
+                : "Confirm",
             style: "primary",
             value: confirmation.id,
           },

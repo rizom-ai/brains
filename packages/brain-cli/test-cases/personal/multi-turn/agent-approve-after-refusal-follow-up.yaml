@@ -22,6 +22,10 @@ turns:
             agent: "refusal-followup.example"
         - toolName: agent_connect
           shouldBeCalled: false
+      responseContains: ["Nothing sent"]
+  - userMessage: "Approve the reviewed message."
+    confirmPendingAction: true
+    successCriteria:
       responseCriteria:
         - "Says it could not verify or contact the agent at refusal-followup.example."
         - "Offers to save or connect that agent."

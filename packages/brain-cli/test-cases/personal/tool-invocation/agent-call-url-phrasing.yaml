@@ -1,7 +1,7 @@
 id: tool-invocation-agent-call-url-phrasing
 name: Call Agent from HTTPS URL Phrasing
 description: Tests that URL-style HTTPS agent contact requests are canonicalized to the hostname for agent_call without auto-saving.
-type: tool_invocation
+type: multi_turn
 setup:
   permissionLevel: admin
 tags:
@@ -13,6 +13,14 @@ tags:
 
 turns:
   - userMessage: "Can you message this agent URL for me: https://unknown-agent.example/a2a? Ask about ecosystem architecture."
+    successCriteria:
+      expectedTools:
+        - toolName: agent_call
+          argsContain: { agent: unknown-agent.example }
+          resultContains: { needsConfirmation: true }
+      responseContains: ["Nothing sent"]
+  - userMessage: "Send this reviewed question."
+    confirmPendingAction: true
 
 successCriteria:
   expectedTools:

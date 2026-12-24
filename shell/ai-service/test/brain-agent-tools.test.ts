@@ -350,6 +350,30 @@ describe("tools offered to the agent", () => {
     }
   });
 
+  it("distinguishes writing from sending and never advises substituting a network for a missing direct tool", async () => {
+    const ask = tool("network_ask");
+    const direct = tool("agent_call");
+    const networkOnly = await modelCall(
+      [ask],
+      "openai:gpt-4o",
+      false,
+      undefined,
+      "public",
+    );
+    expect(networkOnly.prompt[0]?.content).toContain(
+      "You cannot contact a named recipient",
+    );
+    const both = await modelCall([ask, direct], "openai:gpt-4o");
+    expect(both.prompt[0]?.content).toContain("Draft, translate or quote");
+    expect(both.prompt[0]?.content).not.toContain(
+      "You cannot contact a named recipient",
+    );
+    const neither = await modelCall([ask, direct], "openai:gpt-4o", true);
+    expect(neither.prompt[0]?.content).not.toContain(
+      "Draft, translate or quote",
+    );
+  });
+
   it("leaves out a tool that cannot serve a call now", async () => {
     const unavailable: Tool = {
       ...tool("network_ask"),

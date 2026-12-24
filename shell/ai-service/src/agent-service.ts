@@ -1,6 +1,7 @@
 import { type Logger } from "@brains/utils/logger";
 import { isRecord } from "@brains/utils/is-record";
 import { guestInterfaceType, isPeerMessageTool } from "@brains/contracts/chat";
+import { toApprovalCardInput } from "./confirmed-action";
 import {
   assertGuestPermission,
   isGuestToolAllowed,
@@ -419,7 +420,9 @@ export class AgentService implements IAgentService {
                 ? "You are not authorized to confirm this pending action."
                 : "A pending action is awaiting confirmation. Please try again once it has been resolved.",
               approvalState: "waiting" as const,
-              pendingConfirmations,
+              pendingConfirmations: pendingConfirmations.filter(
+                (item) => !isPeerMessageTool(item.toolName),
+              ),
               usage: emptyUsage,
             };
           }
@@ -439,7 +442,7 @@ export class AgentService implements IAgentService {
               isPeerMessageTool(confirmation.toolName)
             ) {
               return {
-                text: "Nothing sent. Review the recipient and message, then use the Send button to approve it.",
+                text: "Nothing sent. Review the recipient and message, then approve that specific request.",
                 pendingConfirmations,
                 usage: emptyUsage,
               };
@@ -582,7 +585,22 @@ export class AgentService implements IAgentService {
       conversationId,
       toolResults: response.toolResults ?? [],
     });
-    return response;
+    // Some transports serialize this response directly. Leave replay credentials
+    // only on the machine's pending action, never on its public copy.
+    if (
+      !response.pendingConfirmations?.some(({ toolName }) =>
+        isPeerMessageTool(toolName),
+      )
+    )
+      return response;
+    return {
+      ...response,
+      pendingConfirmations: response.pendingConfirmations.map((item) =>
+        isPeerMessageTool(item.toolName)
+          ? { ...item, args: toApprovalCardInput(item.args) ?? {} }
+          : item,
+      ),
+    };
   }
 
   public shutdown(): Promise<void> {

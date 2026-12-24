@@ -2,7 +2,7 @@ import { asJustOpened } from "../helpers/just-opened";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { act } from "react";
 import { createClient } from "@libsql/client";
-import { mkdir, writeFile, readFile } from "node:fs/promises";
+import { writeFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DirectorySync } from "@brains/directory-sync";
 import { computeContentHash } from "@brains/utils/hash";
@@ -1357,8 +1357,7 @@ describe("document-backed runtime definitions with real adapters", () => {
       });
       if (!before) throw new Error("Missing definitions");
       await sync.fileOps.writeEntity(before);
-      await mkdir(join(syncPath, "note"), { recursive: true });
-      await writeFile(join(syncPath, "note/first.md"), "# First imported note");
+      await writeFile(join(syncPath, "first.md"), "# First imported note");
       // The definitions' file, a YAML file in the stored form written now.
       const sourceFile = `${type}/${type}.yaml`;
       const sourcePath = join(syncPath, sourceFile);
@@ -1387,7 +1386,7 @@ describe("document-backed runtime definitions with real adapters", () => {
       const reader = spyOn(sync.fileOps, "readEntity").mockImplementation(
         async (path, maxBytes) => {
           const raw = await read(path, maxBytes);
-          if (path === (phase === "queued" ? "note/first.md" : sourceFile)) {
+          if (path === (phase === "queued" ? "first.md" : sourceFile)) {
             expect((await save(fixture, { areas }, "PUT")).status).toBe(200);
             const latest = await fixture.service.getEntityRaw({
               entityType: type,
@@ -1400,7 +1399,7 @@ describe("document-backed runtime definitions with real adapters", () => {
           return raw;
         },
       );
-      const result = await sync.importEntities(["note/first.md", sourceFile]);
+      const result = await sync.importEntities(["first.md", sourceFile]);
       expect(result).toMatchObject({
         imported: 1,
         skipped: 1,

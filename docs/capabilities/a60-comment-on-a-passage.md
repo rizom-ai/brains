@@ -14,5 +14,5 @@ maturity:
   - part: Obsidian and Neovim
     tag: Pilot
 note: Whoever can read an entry can comment on it; comments are never public. An edit made outside Studio that adds words inside a commented passage can leave the thread on the part before them. Nobody is notified of a comment or a reply yet.
-checkedAt: 0.2.0-alpha.1194
+checkedAt: 0.2.0-alpha.1196
 ---

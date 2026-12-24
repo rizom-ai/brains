@@ -1,6 +1,7 @@
 import type { ChatHost } from "./chat-host";
 import type { AgentResponse, StructuredChatCard } from "@brains/contracts";
 import { playbookProgressContract } from "@brains/contracts";
+import { isPeerMessageTool } from "@brains/contracts/chat";
 import { PlaybookNotices } from "./playbook-notices";
 import type { InterfaceRuntime } from "@brains/sdk/internal/interface-runtime";
 import {
@@ -407,8 +408,18 @@ export class ChatResponseCoordinator {
             userPermissionLevel,
           })
         : undefined;
-    // Native cards replace the receipt, not the guide's question or explanation.
+    // A native receipt must not replace the peer's answer or a guide's follow-up.
+    const peerReply =
+      input.confirmation?.confirmed &&
+      input.response.cards?.some(
+        (card) =>
+          card.kind === "tool-approval" &&
+          card.id === input.confirmation?.approvalId &&
+          card.state === "output-available" &&
+          isPeerMessageTool(card.toolName),
+      );
     const notice = [
+      peerReply && input.response.text,
       input.confirmation?.confirmed && input.response.confirmationFollowUp,
       progress?.status === "answered" &&
         this.notices.change(input.conversationId, progress.data),

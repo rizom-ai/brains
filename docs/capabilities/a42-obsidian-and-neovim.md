@@ -13,5 +13,5 @@ bundles: [web]
 docs: [docs/drive-and-obsidian]
 maturity: Pilot
 note: installed by hand; not yet in Obsidian's community directory
-checkedAt: 0.2.0-alpha.1194 # Comments review: people can comment on a passage of an entry from Studio, Obsidian and Neovim (A60); what this capability offers is unchanged.
+checkedAt: 0.2.0-alpha.1196 # Comments review: people can comment on a passage of an entry from Studio, Obsidian and Neovim (A60); what this capability offers is unchanged.
 ---
