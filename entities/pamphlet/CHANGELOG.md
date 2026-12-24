@@ -1,5 +1,27 @@
 # @brains/pamphlet
 
+## 0.2.0-alpha.1186
+
+### Patch Changes
+
+- Updated dependencies [[`2ccf956`](https://github.com/rizom-ai/brains/commit/2ccf9569923ef1893f7f75337e15019e7909803b)]:
+  - @brains/utils@0.2.0-alpha.1186
+  - @brains/sdk@0.2.0-alpha.1186
+  - @rizom/brain-ui@0.2.0-alpha.1186
+  - @brains/media-page-composer@0.2.0-alpha.1186
+  - @brains/media-renderer@0.2.0-alpha.1186
+
+## 0.2.0-alpha.1185
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1185
+  - @brains/media-page-composer@0.2.0-alpha.1185
+  - @rizom/brain-ui@0.2.0-alpha.1185
+  - @brains/media-renderer@0.2.0-alpha.1185
+  - @brains/utils@0.2.0-alpha.1185
+
 ## 0.2.0-alpha.1184
 
 ### Patch Changes

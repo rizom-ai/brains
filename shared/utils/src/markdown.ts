@@ -15,6 +15,11 @@ const linkProcessor = remark().use(remarkGfm);
 export function markdownLinks(markdown: string): {
   destinations: ReadonlySet<string>;
   prose: string;
+  /** A separate trailing paragraph with links, after at least one other
+   * visible block. Reference definitions don't count as visible blocks. */
+  trailingParagraph:
+    | { start: number; end: number; links: ReadonlyMap<string, string> }
+    | undefined;
   rewrite: (resolve: (url: string) => string | undefined) => string;
 } {
   const tree = linkProcessor.parse(markdown);
@@ -35,6 +40,20 @@ export function markdownLinks(markdown: string): {
       for (const child of node.children) visit(child);
   }
   for (const node of tree.children) visit(node);
+  const blocks = tree.children.filter((node) => node.type !== "definition");
+  const last = blocks.at(-1);
+  const range = last?.position;
+  const trailingParagraph =
+    blocks.length > 1 &&
+    last?.type === "paragraph" &&
+    range?.start.offset !== undefined &&
+    range.end.offset !== undefined
+      ? {
+          start: range.start.offset,
+          end: range.end.offset,
+          links: new Map<string, string>(),
+        }
+      : undefined;
   const destinations = new Set<string>();
   const spans = nodes.flatMap((node) => {
     const start = node.position?.start.offset;
@@ -44,12 +63,23 @@ export function markdownLinks(markdown: string): {
       node.type === "linkReference"
         ? definitions.get(node.identifier)
         : node.url;
-    if (node.type !== "definition" && url) destinations.add(url);
+    if (node.type !== "definition" && url) {
+      destinations.add(url);
+      if (
+        trailingParagraph &&
+        start >= trailingParagraph.start &&
+        end <= trailingParagraph.end
+      )
+        trailingParagraph.links.set(markdown.slice(start, end), url);
+    }
     return [{ start, end, url, node }];
   });
   return {
     destinations,
     prose: prose.join(" "),
+    trailingParagraph: trailingParagraph?.links.size
+      ? trailingParagraph
+      : undefined,
     rewrite(resolve): string {
       let result = "";
       let cursor = 0;

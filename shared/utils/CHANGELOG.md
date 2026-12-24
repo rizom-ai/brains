@@ -1,5 +1,15 @@
 # @brains/utils
 
+## 0.2.0-alpha.1186
+
+### Patch Changes
+
+- [#1893](https://github.com/rizom-ai/brains/pull/1893) [`2ccf956`](https://github.com/rizom-ai/brains/commit/2ccf9569923ef1893f7f75337e15019e7909803b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep usable links in visitor answers' source footers. Omit rejected links and identifiable unlinked titles from those rows without removing labels from ordinary prose or changing source attribution.
+
+## 0.2.0-alpha.1185
+
+No changes in this release.
+
 ## 0.2.0-alpha.1184
 
 No changes in this release.

@@ -67,10 +67,10 @@ function offline() {
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.put(page, offline())));
 });
-// A flag, not a count: a reminder can represent many items. Badging is
-// optional and must never prevent the user-visible notification.
+// Use a fixed 1, not an unread count: iOS can hide a numberless badge.
+// Badging is optional and must never prevent the visible notification.
 async function badge() {
-  try { await self.navigator?.setAppBadge?.(); } catch {}
+  try { await self.navigator?.setAppBadge?.(1); } catch {}
 }
 // An older worker can still be active while another Studio tab is open.
 self.addEventListener("message", event => {

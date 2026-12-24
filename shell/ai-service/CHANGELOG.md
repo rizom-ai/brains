@@ -1,5 +1,36 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1186
+
+### Patch Changes
+
+- [#1893](https://github.com/rizom-ai/brains/pull/1893) [`2ccf956`](https://github.com/rizom-ai/brains/commit/2ccf9569923ef1893f7f75337e15019e7909803b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep usable links in visitor answers' source footers. Omit rejected links and identifiable unlinked titles from those rows without removing labels from ordinary prose or changing source attribution.
+- Updated dependencies [[`2ccf956`](https://github.com/rizom-ai/brains/commit/2ccf9569923ef1893f7f75337e15019e7909803b)]:
+  - @brains/utils@0.2.0-alpha.1186
+  - @brains/contracts@0.2.0-alpha.1186
+  - @brains/document@0.2.0-alpha.1186
+  - @brains/conversation-service@0.2.0-alpha.1186
+  - @brains/entity-service@0.2.0-alpha.1186
+  - @brains/identity-service@0.2.0-alpha.1186
+  - @brains/mcp-service@0.2.0-alpha.1186
+  - @brains/messaging-service@0.2.0-alpha.1186
+  - @brains/templates@0.2.0-alpha.1186
+
+## 0.2.0-alpha.1185
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1185
+  - @brains/document@0.2.0-alpha.1185
+  - @brains/utils@0.2.0-alpha.1185
+  - @brains/conversation-service@0.2.0-alpha.1185
+  - @brains/entity-service@0.2.0-alpha.1185
+  - @brains/identity-service@0.2.0-alpha.1185
+  - @brains/mcp-service@0.2.0-alpha.1185
+  - @brains/messaging-service@0.2.0-alpha.1185
+  - @brains/templates@0.2.0-alpha.1185
+
 ## 0.2.0-alpha.1184
 
 ### Patch Changes
