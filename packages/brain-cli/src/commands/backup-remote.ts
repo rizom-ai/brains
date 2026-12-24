@@ -133,6 +133,14 @@ async function list(bucket: BackupBucket, keys: RecoveryKeys): Promise<string> {
     : "No recovery points in this bucket.";
 }
 
+/** The kind of failure, such as `TLSHandshakeFailed` or `AccessDenied`. */
+function failureCode(error: unknown): string {
+  const code = error instanceof Error && "code" in error ? error.code : "";
+  return typeof code === "string" && /^\w{1,64}$/.test(code)
+    ? ` (${code})`
+    : "";
+}
+
 export async function runRemoteBackup(
   command: "upload" | "download" | "list",
   cwd: string,
@@ -163,10 +171,11 @@ export async function runRemoteBackup(
     const run = command === "upload" ? upload : download;
     return { success: true, message: await run(bucket, local, id, keys) };
   } catch (error) {
-    // Provider and crypto errors may carry signed URLs or sealed data.
+    // Provider and crypto errors may carry signed URLs or sealed data, so
+    // only a plain code is shown.
     return {
       success: false,
-      message: `Backup ${command} failed. ${error instanceof RecoveryError ? error.message : "Check the bucket settings, the network, the keys and the recovery point."}`,
+      message: `Backup ${command} failed. ${error instanceof RecoveryError ? error.message : `Check the bucket settings, the network, the keys and the recovery point${failureCode(error)}.`}`,
     };
   }
 }

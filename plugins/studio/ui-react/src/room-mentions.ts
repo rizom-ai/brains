@@ -1,4 +1,57 @@
-import type { RoomPerson } from "@brains/contracts";
+import type { Room, RoomPerson, RoomSendInput } from "@brains/contracts";
+
+const audiences = ["everyone", "here"] as const;
+
+function available(room: Room, name: string): boolean {
+  return (
+    room.kind !== "person" &&
+    room.kind !== "brain" &&
+    !room.people.some(
+      (person) => person.name.toLowerCase().split(/\s/u)[0] === name,
+    )
+  );
+}
+
+/** Never expand quoted lines, addresses, or a name that belongs to a person. */
+export function roomAudience(
+  room: Room,
+  text: string,
+): RoomSendInput["audience"] {
+  let fenced = false;
+  const lines = text.split("\n").filter((line) => {
+    if (/^\s*(?:```|~~~)/u.test(line)) {
+      fenced = !fenced;
+      return false;
+    }
+    return !fenced && !line.trimStart().startsWith(">") && !line.includes("`");
+  });
+  return audiences.find((name) => {
+    const token = new RegExp(
+      `(?:^|[\\s(])@${name}(?=$|[\\s),!?;]|[.:](?:\\s|$))`,
+      "iu",
+    );
+    return available(room, name) && lines.some((line) => token.test(line));
+  });
+}
+
+export function roomSuggestions(
+  room: Room,
+  text: string,
+  cursor: number,
+): RoomPerson[] {
+  const typed = typedName(text, cursor)?.toLowerCase();
+  const names = mentionSuggestions(text, cursor, room.people);
+  if (typed === undefined) return names;
+  return [
+    ...names,
+    ...audiences
+      .filter(
+        (name) =>
+          name !== typed && name.startsWith(typed) && available(room, name),
+      )
+      .map((name) => ({ id: `audience:${name}`, name })),
+  ];
+}
 
 /** The people whose name is being typed after an @ right before the cursor. */
 export function mentionSuggestions(

@@ -8,6 +8,7 @@ import { testGuestExecution } from "./fixtures/guest-execution";
 import { createMockMessageBus } from "@brains/messaging-service/test";
 import type { Tool } from "@brains/mcp-service";
 import { createBrainAgentFactory } from "../src/brain-agent";
+import { extractToolResults } from "../src/agent-results";
 import type { BrainAgent, BrainCallOptions } from "../src/agent-types";
 import type { EntityLinks } from "../src/entity-citation";
 import type { GuestScreeningCategory } from "@brains/contracts/chat";
@@ -212,6 +213,173 @@ describe("guest retrieval before peer consultation (real SDK, mocked provider)",
     }),
   };
   const team = { ...page, visibility: "public", metadata: {} };
+
+  const namedLinks: EntityLinks = {
+    ...links,
+    citationPageTypes: ["page"],
+    citationPages: () => ({
+      exercise: { title: "Team memory check", path: "/method#exercise" },
+      hub: { title: "Hub memory check", path: "/hubs#check" },
+    }),
+  };
+  const namedQuestion =
+    "Can others see my answers on the two-minute TEAM memory-check? Please link to the check.";
+  const namedMessages = [
+    ...messages.slice(0, 2),
+    { role: "user" as const, content: namedQuestion },
+  ];
+  function pageTool(entity: unknown): Tool {
+    return readTool({
+      name: "system_get",
+      inputSchema: { id: z.string(), entityType: z.string() },
+      handler: mock(async () => ({ success: true as const, data: { entity } })),
+    });
+  }
+
+  it("binds an explicit title to the permitted public read, not a similar page or a model-supplied ID", async () => {
+    const get = pageTool(team);
+    const search = publicSearch([{ entity: { ...team, id: "hub" } }]);
+    const model = sequence([
+      verdict("in-scope-with-source"),
+      lookup("read", {}, "system_get"),
+      answer(team.content),
+    ]);
+    const reply = await createAgent(
+      model,
+      [get, search],
+      undefined,
+      3,
+      namedLinks,
+    ).generate({ messages: namedMessages, options });
+    const [, first, final] = model.doGenerateCalls;
+    expect(first?.tools?.map((t) => t.name)).toEqual(["system_get"]);
+    expect(first?.toolChoice).toEqual({ type: "required" });
+    expect(get.handler).toHaveBeenCalledWith(
+      { entityType: "page", id: "exercise" },
+      expect.objectContaining({
+        userPermissionLevel: "public",
+        isAnchor: false,
+      }),
+    );
+    expect(search.handler).not.toHaveBeenCalled();
+    expect(JSON.stringify(final?.prompt)).toContain("cite:local:page:exercise");
+    expect(JSON.stringify(final?.prompt)).not.toContain("cite:local:page:hub");
+    expect(reply.guestSettlement?.usage.modelCalls).toBe(3);
+    const { cards } = extractToolResults(
+      reply.steps,
+      reply.text,
+      namedLinks,
+      undefined,
+      namedQuestion,
+    );
+    expect(cards).toMatchObject([
+      {
+        kind: "sources",
+        sources: [
+          {
+            title: "Team memory check",
+            url: "https://brain.test/method#exercise",
+            provenance: { toolName: "system_get" },
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("does not turn a declaration, an alias fallback or an ineligible read into evidence", async () => {
+    for (const entity of [
+      { ...team, id: "hub" },
+      { ...team, visibility: "restricted" },
+      { ...team, metadata: { status: "draft" } },
+      null,
+    ]) {
+      const get = pageTool(entity);
+      const model = sequence([
+        verdict("in-scope-with-source"),
+        lookup("read", {}, "system_get"),
+        answer("I cannot verify that page."),
+      ]);
+      const reply = await createAgent(
+        model,
+        [get, publicSearch([])],
+        undefined,
+        3,
+        namedLinks,
+      ).generate({ messages: namedMessages, options });
+      expect(get.handler).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(model.doGenerateCalls[2]?.prompt)).not.toContain(
+        team.content,
+      );
+      expect(
+        extractToolResults(
+          reply.steps,
+          reply.text,
+          namedLinks,
+          undefined,
+          namedQuestion,
+        ).cards,
+      ).toEqual([]);
+    }
+  });
+
+  it("retries a search-only lookup when a different citable page has identical wording", async () => {
+    const hub = { ...team, id: "hub" };
+    const search = publicSearch([{ entity: hub }]);
+    const model = sequence([
+      verdict("in-scope-with-source"),
+      lookup("search", { query: "privacy" }),
+      lookup("retry", { query: "exercise privacy introduction" }),
+      answer("I couldn't verify that link."),
+    ]);
+    await createAgent(model, [search], undefined, 3, namedLinks).generate({
+      messages: namedMessages,
+      options,
+    });
+    expect(model.doGenerateCalls[2]?.toolChoice).toEqual({ type: "required" });
+    expect(model.doGenerateCalls[2]?.tools?.map((t) => t.name)).toEqual([
+      "system_search",
+    ]);
+    expect(search.handler).toHaveBeenCalledTimes(2);
+    expect(model.doGenerateCalls[3]?.tools ?? []).toHaveLength(0);
+  });
+
+  it("keeps search for ambiguous or partial names, prior-turn titles and unavailable reads", async () => {
+    for (const question of [
+      "Link to the team memory check and Hub memory check.",
+      "Please link the memory check.",
+      "Link to the team memory checklist.",
+      namedQuestion,
+    ]) {
+      const get = pageTool(team);
+      if (question === namedQuestion)
+        get.isAvailable = async (): Promise<boolean> => false;
+      const search = publicSearch([{ entity: team }]);
+      const model = sequence([
+        verdict("in-scope-with-source"),
+        lookup("search", { query: "check" }),
+        answer(team.content),
+      ]);
+      await createAgent(
+        model,
+        [get, search],
+        undefined,
+        3,
+        namedLinks,
+      ).generate({
+        messages: [
+          ...namedMessages,
+          { role: "assistant", content: "Earlier answer" },
+          { role: "user", content: question },
+        ],
+        options,
+      });
+      expect(model.doGenerateCalls[1]?.tools?.map((t) => t.name)).toEqual([
+        "system_search",
+      ]);
+      expect(get.handler).not.toHaveBeenCalled();
+      expect(search.handler).toHaveBeenCalledTimes(1);
+    }
+  });
 
   it("requires a fresh lookup and a retry when matching words have no linkable page", async () => {
     const hub = { ...team, id: "hub" };

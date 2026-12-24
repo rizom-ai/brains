@@ -4,6 +4,8 @@ import {
   completeMention,
   mentionedIn,
   mentionSuggestions,
+  roomAudience,
+  roomSuggestions,
 } from "./room-mentions";
 
 const people: RoomPerson[] = [
@@ -24,6 +26,40 @@ describe("mentions in a room", () => {
     expect(suggested("@Rover ")).toEqual([]);
     expect(suggested("mail me@ro")).toEqual([]);
     expect(suggested("no at sign")).toEqual([]);
+  });
+
+  it("keeps broad mentions deliberate and out of direct messages, names and quotes", () => {
+    const room = {
+      id: "r",
+      kind: "group" as const,
+      name: "Team",
+      access: "ready" as const,
+      people,
+    };
+    expect(roomSuggestions(room, "@he", 3).map((p) => p.name)).toEqual([
+      "here",
+    ]);
+    expect(roomAudience(room, "Hi @HERE! ")).toBe("here");
+    expect(roomAudience(room, "@here and @everyone.")).toBe("everyone");
+    for (const text of [
+      "> @everyone",
+      "hi@everyone.com",
+      "@here-now",
+      "@here:brain",
+      "@everyoneElse",
+      "`@here`",
+    ]) {
+      expect(roomAudience(room, text)).toBeUndefined();
+    }
+    expect(
+      roomAudience({ ...room, kind: "person" }, "@everyone"),
+    ).toBeUndefined();
+    expect(
+      roomAudience(
+        { ...room, people: [{ id: "a", name: "Everyone" }] },
+        "@everyone",
+      ),
+    ).toBeUndefined();
   });
 
   it("writes the name out where it is typed", () => {

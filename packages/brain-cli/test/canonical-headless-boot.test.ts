@@ -57,6 +57,36 @@ function successData(result: unknown): Record<string, unknown> {
   return payload["success"] === true && isRecord(data) ? data : payload;
 }
 
+const createPrompt = { name: "create", arguments: { type: "note" } };
+const noteUri = "entity://note/headless-proof";
+
+async function expectBasicSurface(client: Client): Promise<void> {
+  expect(
+    (await client.listTools()).tools.map(({ name }) => name).sort(),
+  ).toEqual(["chat", "confirm"]);
+  await expect(
+    client.callTool({ name: "system_list", arguments: { entityType: "note" } }),
+  ).rejects.toThrow("Tool system_list not found");
+  for (const uri of ["entity://types", noteUri]) {
+    await expect(client.readResource({ uri })).rejects.toThrow(
+      "Method not found",
+    );
+  }
+  await expect(client.getPrompt(createPrompt)).rejects.toThrow(
+    "Method not found",
+  );
+  // Exercise the server even if the SDK would return an empty list locally.
+  for (const method of [
+    "resources/list",
+    "resources/templates/list",
+    "prompts/list",
+  ] as const) {
+    await expect(client.request({ method, params: {} })).rejects.toThrow(
+      "Method not found",
+    );
+  }
+}
+
 describe("canonical headless walking skeleton", () => {
   test("hands seeded note content verbatim through canonical chat-only stdio MCP", async () => {
     const instanceDirectory = mkdtempSync(
@@ -112,11 +142,7 @@ plugins:
     try {
       await client.connect(transport);
       connected = true;
-      const tools = await client.listTools();
-      expect(tools.tools.map(({ name }) => name).sort()).toEqual([
-        "chat",
-        "confirm",
-      ]);
+      await expectBasicSurface(client);
 
       let responseData: Record<string, unknown> = {};
       await waitUntil(
@@ -346,6 +372,21 @@ plugins:
       const tools = await client.listTools();
       const toolNames = tools.tools.map(({ name }) => name);
       expect(toolNames).toContain("system_list");
+      expect(
+        (await client.listResources()).resources.map((r) => r.uri),
+      ).toContain("entity://types");
+      expect(
+        (await client.listResourceTemplates()).resourceTemplates.map(
+          (t) => t.uriTemplate,
+        ),
+      ).toContain("entity://{type}/{id}");
+      expect((await client.listPrompts()).prompts.map((p) => p.name)).toContain(
+        createPrompt.name,
+      );
+      expect((await client.getPrompt(createPrompt)).messages).toHaveLength(1);
+      expect(
+        (await client.readResource({ uri: "entity://types" })).contents,
+      ).toHaveLength(1);
       // Workspaces are the shell's, so a brain without Studio serves them too.
       expect(toolNames).toEqual(
         expect.arrayContaining(["workspace_read", "workspace_run"]),
@@ -365,6 +406,14 @@ plugins:
         { timeoutMs: 20_000, intervalMs: 100 },
       );
 
+      expect(
+        (await client.readResource({ uri: noteUri })).contents,
+      ).toMatchObject([
+        {
+          uri: noteUri,
+          text: expect.stringContaining("A headless brain imported this note"),
+        },
+      ]);
       const detail = await client.callTool({
         name: "system_get",
         arguments: { entityType: "note", id: "headless-proof" },

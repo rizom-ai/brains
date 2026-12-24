@@ -1,5 +1,25 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1194
+
+### Patch Changes
+
+- [#1915](https://github.com/rizom-ai/brains/pull/1915) [`3c64e6b`](https://github.com/rizom-ai/brains/commit/3c64e6b67126529558824658dbbfaedea4be1bb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you ask what a Board edit means for other work, the approval reply now explains the impact using visible cards. The explanation cannot take further actions.
+
+- [#1919](https://github.com/rizom-ai/brains/pull/1919) [`7ccbce2`](https://github.com/rizom-ai/brains/commit/7ccbce2b3aeee8c0212174c8ddd69dcb69f294ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each proposed action now gets a fresh approval ID from the Brain. Approving or cancelling a request applies only to the action you reviewed, even across multiple turns.
+
+- [#1916](https://github.com/rizom-ai/brains/pull/1916) [`8778dfa`](https://github.com/rizom-ai/brains/commit/8778dfa3ba839467a823f823fe647b0a3a791829) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Use verified source cards instead of duplicate visitor citation lists. Read a uniquely named public section directly when a visitor requests its link, and match search retries to that section.
+- Updated dependencies [[`3c64e6b`](https://github.com/rizom-ai/brains/commit/3c64e6b67126529558824658dbbfaedea4be1bb2), [`8778dfa`](https://github.com/rizom-ai/brains/commit/8778dfa3ba839467a823f823fe647b0a3a791829), [`2cbd04e`](https://github.com/rizom-ai/brains/commit/2cbd04e1daf5cd3c14a2c5c724492b421d739e3e), [`eef6bca`](https://github.com/rizom-ai/brains/commit/eef6bcae218846d2edd27305e24d80d8d52aa3df)]:
+  - @brains/contracts@0.2.0-alpha.1194
+  - @brains/utils@0.2.0-alpha.1194
+  - @brains/document@0.2.0-alpha.1194
+  - @brains/conversation-service@0.2.0-alpha.1194
+  - @brains/entity-service@0.2.0-alpha.1194
+  - @brains/identity-service@0.2.0-alpha.1194
+  - @brains/mcp-service@0.2.0-alpha.1194
+  - @brains/messaging-service@0.2.0-alpha.1194
+  - @brains/templates@0.2.0-alpha.1194
+
 ## 0.2.0-alpha.1193
 
 ### Patch Changes

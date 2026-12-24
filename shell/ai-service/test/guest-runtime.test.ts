@@ -629,32 +629,79 @@ describe("guest runtime boundary", () => {
       expect(stored).not.toContain("hubs:check");
     });
 
-    it("keeps only usable links in a guest source footer before history and related reading", async () => {
+    it("uses the verified card instead of a duplicate source row in history and related reading", async () => {
       const call = { toolName: "system_search", toolCallId: "search" };
       const guestAnswerSources = mock(async () => []);
-      const h = harness(conversation, [], { entityLinks, guestAnswerSources });
+      const h = harness(conversation, [], {
+        entityLinks: {
+          ...entityLinks,
+          guestLinkReplacements: {
+            "https://brain.example/old": "https://brain.example/new",
+          },
+        },
+        guestAnswerSources,
+      });
       const link = "[Why](cite:local:site-content:foundation:why)";
       const resolved = "[Why](https://brain.example/#why)";
-      const mission = "[Mission](https://brain.example/#mission)";
       const missing = "[Other](cite:local:site-content:not-read)";
       const body = "A commons.";
       for (const [row, expected, ids] of [
         [
           `Sources: ${link} · Living memory: two ways in · [Mission](/#mission)`,
-          `Sources: ${resolved} · ${mission}`,
+          "",
           ["site-content:foundation:mission", "site-content:foundation:why"],
         ],
-        [`${link} · ${missing}`, resolved, ["site-content:foundation:why"]],
-        [`${link} · Our mission`, resolved, ["site-content:foundation:why"]],
+        [`${link} · ${missing}`, "", ["site-content:foundation:why"]],
+        [`${link} · Our mission`, "", ["site-content:foundation:why"]],
+        [
+          `A useful explanation. ${link} | ${missing}`,
+          "A useful explanation.",
+          ["site-content:foundation:why"],
+        ],
+        [
+          `A useful explanation. ${link} | Do not share your password`,
+          `A useful explanation. ${resolved} | Do not share your password`,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `A useful explanation. ${link}`,
+          `A useful explanation. ${resolved}`,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `Sources: ${link} · [Workshop](/old)`,
+          `Sources: ${resolved} · [Workshop](https://brain.example/new)`,
+          ["site-content:foundation:why"],
+        ],
         [
           `**Sources:** ${missing} • ${link} • [No](https://example.org/)`,
-          `**Sources:** ${resolved}`,
+          "",
           ["site-content:foundation:why"],
         ],
         [`Sources: ${missing}`, "", []],
         [
+          `### Sources\n\n- ${link}\n- ${missing}`,
+          "",
+          ["site-content:foundation:why"],
+        ],
+        [
+          `**Sources:**\n1. ${link}\n2. ${missing}`,
+          "",
+          ["site-content:foundation:why"],
+        ],
+        [
+          `Sources:\n- ${link}\n- Read ${missing} first.`,
+          `Sources:\n- ${resolved}\n- Read Other first.`,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `Instructions:\n- ${link}\n- ${missing}`,
+          `Instructions:\n- ${resolved}\n- Other`,
+          ["site-content:foundation:why"],
+        ],
+        [
           `Sources: [**Why**][ref] · ${missing}\n\n[ref]: cite:local:site-content:foundation:why`,
-          `Sources: [**Why**][ref]\n\n[ref]: https://brain.example/#why`,
+          "",
           ["site-content:foundation:why"],
         ],
         [

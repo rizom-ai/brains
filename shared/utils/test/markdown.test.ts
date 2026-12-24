@@ -37,21 +37,30 @@ describe("Markdown Utilities", () => {
   it("locates literal links in the last paragraph before definitions, not in earlier prose or examples", () => {
     const row = '[**Guide**][ref] · [Start](<cite:start> "title")';
     const text = `See [earlier](cite:other).\n\n${row}\n\n[ref]: cite:guide`;
-    const { trailingParagraph } = markdownLinks(text);
-    expect(text.slice(trailingParagraph?.start, trailingParagraph?.end)).toBe(
-      row,
-    );
-    expect(trailingParagraph?.links).toEqual(
-      new Map([
-        ["[**Guide**][ref]", "cite:guide"],
-        ['[Start](<cite:start> "title")', "cite:start"],
+    const { trailingBlock } = markdownLinks(text);
+    expect(text.slice(trailingBlock?.start, trailingBlock?.end)).toBe(row);
+    expect(trailingBlock?.separate).toBe(true);
+    expect(
+      trailingBlock?.links.map(({ start, end, url }) => [
+        text.slice(start, end),
+        url,
       ]),
-    );
+    ).toEqual([
+      ["[**Guide**][ref]", "cite:guide"],
+      ['[Start](<cite:start> "title")', "cite:start"],
+    ]);
     expect(
-      markdownLinks(`[ref]: cite:guide\n\n${row}`).trailingParagraph,
+      markdownLinks(`[ref]: cite:guide\n\n${row}`).trailingBlock?.separate,
+    ).toBe(false);
+    expect(
+      markdownLinks(`${text}\n\n\`\`\`\n${row}\n\`\`\``).trailingBlock,
     ).toBeUndefined();
+    const list = `Body.\n\n## Reading\n\n- [Book](cite:book)`;
+    const block = markdownLinks(list).trailingBlock;
+    expect(block?.type).toBe("list");
+    expect(list.slice(block?.introStart, block?.start)).toBe("## Reading\n\n");
     expect(
-      markdownLinks(`${text}\n\n\`\`\`\n${row}\n\`\`\``).trailingParagraph,
+      markdownLinks(list.slice(7)).trailingBlock?.introStart,
     ).toBeUndefined();
   });
 

@@ -1,5 +1,18 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1194
+
+### Patch Changes
+
+- [#1915](https://github.com/rizom-ai/brains/pull/1915) [`3c64e6b`](https://github.com/rizom-ai/brains/commit/3c64e6b67126529558824658dbbfaedea4be1bb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you ask what a Board edit means for other work, the approval reply now explains the impact using visible cards. The explanation cannot take further actions.
+
+- [#1917](https://github.com/rizom-ai/brains/pull/1917) [`2cbd04e`](https://github.com/rizom-ai/brains/commit/2cbd04e1daf5cd3c14a2c5c724492b421d739e3e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A PDF posted to LinkedIn shows its title above the pages, not its file name. A PDF the brain made from a pamphlet, deck or other entry takes that entry's title.
+
+- [#1922](https://github.com/rizom-ai/brains/pull/1922) [`eef6bca`](https://github.com/rizom-ai/brains/commit/eef6bcae218846d2edd27305e24d80d8d52aa3df) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Mention joined people with @everyone or active participants with @here in Studio rooms. Live activity lets you share presence, typing and read receipts independently for the current room visit. Sharing is off by default.
+- Updated dependencies [[`8778dfa`](https://github.com/rizom-ai/brains/commit/8778dfa3ba839467a823f823fe647b0a3a791829)]:
+  - @brains/utils@0.2.0-alpha.1194
+  - @brains/assets@0.2.0-alpha.1194
+
 ## 0.2.0-alpha.1193
 
 ### Patch Changes

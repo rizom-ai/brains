@@ -1,5 +1,21 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1194
+
+### Patch Changes
+
+- [#1921](https://github.com/rizom-ai/brains/pull/1921) [`d5931b1`](https://github.com/rizom-ai/brains/commit/d5931b1a0c613c8bb2225e9d4a9aee1e33784da8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When `brain backup upload`, `list` or `download` cannot reach or use the bucket, the message now names the kind of failure, such as `AccessDenied` or `TLSHandshakeFailed`. The provider's own error text is still left out, because it can contain signed addresses.
+
+- [#1915](https://github.com/rizom-ai/brains/pull/1915) [`3c64e6b`](https://github.com/rizom-ai/brains/commit/3c64e6b67126529558824658dbbfaedea4be1bb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you ask what a Board edit means for other work, the approval reply now explains the impact using visible cards. The explanation cannot take further actions.
+
+- [#1919](https://github.com/rizom-ai/brains/pull/1919) [`7ccbce2`](https://github.com/rizom-ai/brains/commit/7ccbce2b3aeee8c0212174c8ddd69dcb69f294ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each proposed action now gets a fresh approval ID from the Brain. Approving or cancelling a request applies only to the action you reviewed, even across multiple turns.
+
+- [#1916](https://github.com/rizom-ai/brains/pull/1916) [`8778dfa`](https://github.com/rizom-ai/brains/commit/8778dfa3ba839467a823f823fe647b0a3a791829) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Use verified source cards instead of duplicate visitor citation lists. Read a uniquely named public section directly when a visitor requests its link, and match search retries to that section.
+
+- [#1917](https://github.com/rizom-ai/brains/pull/1917) [`2cbd04e`](https://github.com/rizom-ai/brains/commit/2cbd04e1daf5cd3c14a2c5c724492b421d739e3e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A PDF posted to LinkedIn shows its title above the pages, not its file name. A PDF the brain made from a pamphlet, deck or other entry takes that entry's title.
+
+- [#1922](https://github.com/rizom-ai/brains/pull/1922) [`eef6bca`](https://github.com/rizom-ai/brains/commit/eef6bcae218846d2edd27305e24d80d8d52aa3df) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Mention joined people with @everyone or active participants with @here in Studio rooms. Live activity lets you share presence, typing and read receipts independently for the current room visit. Sharing is off by default.
+
 ## 0.2.0-alpha.1193
 
 ### Patch Changes

@@ -204,6 +204,10 @@ You write as yourself, and people who use Element or another Matrix app are in t
 
 In a room, type **@** and a name to mention someone. Mention the brain, or reply to it, and it answers with what everyone there may see. In a room without the brain and in a direct message, the brain remembers nothing and finds nothing in a search; whoever runs the server could still read them.
 
+In a team, group or named room, **@everyone** mentions the people who have joined, including people from other teams, but not you or the brains. **@here** mentions only people sharing active status in this room on this Studio server. These mentions use normal notification settings. They do not call an entire connected Slack or Discord channel.
+
+Choose **Live activity** to see what others share. Presence, typing and read receipts each start off. You can share any combination for this visit. Presence changes to away after a minute of inactivity. Typing never sends your draft. A read receipt means the latest message was on screen, not that someone understood it. Hiding the room pauses sharing; leaving or choosing **Stop live activity** ends it. Signals expire within 20 seconds without an update. No shared status does not mean someone is offline.
+
 Attach files with **+** or paste them, up to 24 MB each. Images show in the conversation; select any other file to download it. A message that could not be sent stays with **Try again**.
 
 Chat opens your own conversations. Admins monitor [Guest Ask](#guest-ask) separately in **Brain → Access & visitors → Visitor questions**.

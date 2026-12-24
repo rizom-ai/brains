@@ -111,6 +111,7 @@ afterEach(() => {
 describe("The Rizom method", () => {
   test("Ask links to each rendered section, not its storage key", () => {
     const pages = site.entityDisplay["site-content"]?.citationPages;
+    expect(pages?.["method:check"]?.title).toBe("Team memory check");
     for (const [key, anchor] of Object.entries({
       research: "science",
       check: "exercise",

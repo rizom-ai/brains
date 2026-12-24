@@ -1,5 +1,11 @@
 # @brains/utils
 
+## 0.2.0-alpha.1194
+
+### Patch Changes
+
+- [#1916](https://github.com/rizom-ai/brains/pull/1916) [`8778dfa`](https://github.com/rizom-ai/brains/commit/8778dfa3ba839467a823f823fe647b0a3a791829) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Use verified source cards instead of duplicate visitor citation lists. Read a uniquely named public section directly when a visitor requests its link, and match search retries to that section.
+
 ## 0.2.0-alpha.1193
 
 No changes in this release.

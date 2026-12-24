@@ -1,5 +1,13 @@
 # @brains/refined-note
 
+## 0.2.0-alpha.1194
+
+### Patch Changes
+
+- Updated dependencies [[`8778dfa`](https://github.com/rizom-ai/brains/commit/8778dfa3ba839467a823f823fe647b0a3a791829)]:
+  - @brains/utils@0.2.0-alpha.1194
+  - @brains/sdk@0.2.0-alpha.1194
+
 ## 0.2.0-alpha.1193
 
 ### Patch Changes
