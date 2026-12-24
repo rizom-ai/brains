@@ -26,6 +26,7 @@ export interface PipelineContext {
     | "openAsset"
     | "getEntityTypeConfig"
     | "getEntityReadForm"
+    | "hasEntityType"
   > &
     Pick<ServiceEntityWrites, "updateEntity">;
   readonly permissions: ServicePermissions;

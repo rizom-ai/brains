@@ -252,7 +252,9 @@ export class LinkedInClient implements PublishProvider {
         author,
         content,
         documentUrn,
-        documentAttachment.filename,
+        ("title" in documentAttachment
+          ? documentAttachment.title
+          : undefined) ?? documentAttachment.filename,
       );
     } else if (imageData) {
       const assetUrn = await this.uploadImage(accessToken, author, imageData);
