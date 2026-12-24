@@ -1,5 +1,19 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1197
+
+### Patch Changes
+
+- [#1927](https://github.com/rizom-ai/brains/pull/1927) [`2b1b965`](https://github.com/rizom-ai/brains/commit/2b1b9657efa544b884a59f40df948c413e276765) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note file placed directly in `brain-data/note/` is moved to the top level of `brain-data/` and kept. It was imported and then deleted from the Brain by the next cleanup.
+- Updated dependencies [[`b85dd62`](https://github.com/rizom-ai/brains/commit/b85dd620b03c5b724ff3f9ad51acc4b90d6d0647)]:
+  - @brains/contracts@0.2.0-alpha.1197
+  - @brains/sdk@0.2.0-alpha.1197
+  - @brains/content-formatters@0.2.0-alpha.1197
+  - @brains/document@0.2.0-alpha.1197
+  - @brains/image@0.2.0-alpha.1197
+  - @brains/entity-placement@0.2.0-alpha.1197
+  - @brains/utils@0.2.0-alpha.1197
+
 ## 0.2.0-alpha.1196
 
 ### Patch Changes
