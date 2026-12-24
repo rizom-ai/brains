@@ -62,6 +62,7 @@ export function createMockAuthBackend(
     recordAuditEvent: unstubbed("recordAuditEvent"),
     queryAuditEvents: unstubbed("queryAuditEvents"),
     getA2APeerTrust: unstubbed("getA2APeerTrust"),
+    listA2APeerTrust: unstubbed("listA2APeerTrust"),
     grantA2APeerTrust: unstubbed("grantA2APeerTrust"),
     revokeA2APeerTrust: unstubbed("revokeA2APeerTrust"),
     getA2ASigningKey: unstubbed("getA2ASigningKey"),

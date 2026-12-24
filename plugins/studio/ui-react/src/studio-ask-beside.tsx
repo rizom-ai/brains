@@ -256,15 +256,14 @@ function BringIn(
   const start = async (): Promise<void> => {
     setState("opening");
     try {
-      await props.onOpened(
-        await api.openRoom({
-          kind: "room",
-          name: name.trim(),
-          people: chosen,
-          brain: true,
-          about,
-        }),
-      );
+      const { roomId } = await api.openRoom({
+        kind: "room",
+        name: name.trim(),
+        people: chosen,
+        brain: true,
+        about,
+      });
+      await props.onOpened(roomId);
     } catch {
       // The brain's log has the reason; here they can try it again.
       setState("failed");

@@ -18,7 +18,8 @@ import {
   pendingApprovalCount,
   resolvedApprovalRequests,
 } from "./chat-workspace-model";
-import type { Room } from "@brains/contracts";
+import type { Room, RoomInvitation } from "@brains/contracts";
+import { AnswerInvitation } from "./room-invitation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
@@ -257,7 +258,9 @@ export function StudioChatWorkspace(
   });
   const rooms = roomsQuery.data?.rooms ?? [];
   const team = roomsQuery.data?.people ?? [];
-  const canStartMore = team.length > 0;
+  const teams = roomsQuery.data?.teams ?? [];
+  const [invitation, setInvitation] = useState<RoomInvitation>();
+  const canStartMore = team.length + teams.length > 0;
   const [isStarting, setStarting] = useState(false);
   const showRoom = (id: string): void => {
     props.navigate(studioRoomPath(id));
@@ -268,6 +271,10 @@ export function StudioChatWorkspace(
     (type) => type.entityType === "note" && type.capabilities.canCreate,
   );
   const openRoom = rooms.find(({ id }) => id === props.roomId);
+  const everybody = rooms.flatMap(({ people }) => people);
+  const you = everybody.filter(({ is }) => is === "you").slice(0, 1);
+  const brainName =
+    everybody.find(({ is }) => is === "brain")?.name ?? "The brain";
   const entryOf = ({
     id,
     about,
@@ -636,6 +643,8 @@ export function StudioChatWorkspace(
                       )}
                     <RoomList
                       rooms={rooms}
+                      invitations={roomsQuery.data?.invitations}
+                      onAnswer={setInvitation}
                       activeRoomId={props.roomId ?? null}
                       onSelect={showRoom}
                     />
@@ -667,22 +676,35 @@ export function StudioChatWorkspace(
               {isStarting && (
                 <NewConversation
                   people={team}
-                  brainName={
-                    rooms
-                      .flatMap(({ people }) => people)
-                      .find(({ is }) => is === "brain")?.name ?? "The brain"
-                  }
+                  teams={teams}
+                  brainName={brainName}
                   open={async (input) => {
-                    const id = await api.openRoom(input);
+                    const { roomId, unreached } = await api.openRoom(input);
                     // Listed first, or the page would say it is not theirs.
                     await roomsQuery.refetch();
-                    showRoom(id);
+                    showRoom(roomId);
+                    return unreached;
                   }}
                   onAskBrain={() => {
                     setStarting(false);
                     navigateToSession();
                   }}
                   onClose={() => setStarting(false)}
+                />
+              )}
+              {invitation && (
+                <AnswerInvitation
+                  invitation={invitation}
+                  team={[...you, ...team]}
+                  brainName={brainName}
+                  onAnswer={async (people) => {
+                    const { roomId } = invitation;
+                    await api.answerRoomInvitation({ roomId, people });
+                    await roomsQuery.refetch();
+                    if (you.some(({ id }) => people.includes(id)))
+                      showRoom(roomId);
+                  }}
+                  onClose={() => setInvitation(undefined)}
                 />
               )}
               {props.roomId ? (
@@ -702,6 +724,7 @@ export function StudioChatWorkspace(
                         : undefined
                     }
                     team={team}
+                    teams={teams}
                     onChanged={() => roomsQuery.refetch()}
                     onLeft={() => {
                       navigateToSession();

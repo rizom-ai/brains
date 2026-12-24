@@ -2,6 +2,8 @@ import { formatContentDispositionHeader } from "@brains/sdk/internal/interface-r
 import {
   roomAddContract,
   roomAddInputSchema,
+  roomInvitationContract,
+  roomInvitationInputSchema,
   roomLeaveContract,
   roomLeaveInputSchema,
   roomOpenContract,
@@ -52,7 +54,7 @@ export function roomsRoutes({
       const { userId } = access.principal;
       const result = await ask().request(roomsListContract, { userId });
       return result.status === "unavailable"
-        ? jsonResponse({ rooms: [], people: [] })
+        ? jsonResponse({ rooms: [], people: [], teams: [], invitations: [] })
         : answer(result);
     }),
     api(
@@ -180,6 +182,25 @@ export function roomsRoutes({
               await ask().request(roomOpenContract, {
                 userId,
                 open: parsed.data,
+              }),
+            )
+          : invalid();
+      },
+    ),
+    api(
+      "POST",
+      "room-invitation",
+      { level: "admin", sameOrigin: "json" },
+      async (request, access) => {
+        const parsed = roomInvitationInputSchema.safeParse(
+          await request.json().catch(() => null),
+        );
+        const { userId } = access.principal;
+        return parsed.success
+          ? answer(
+              await ask().request(roomInvitationContract, {
+                ...parsed.data,
+                userId,
               }),
             )
           : invalid();

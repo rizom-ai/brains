@@ -3,6 +3,7 @@ import {
   DOOR_PLATFORM_NAMES,
   isDoorAccount,
   ROOM_DOOR_MARK,
+  ROOM_NOTE_MARK,
   roomDoorMarkSchema,
   type RoomMessageView,
 } from "@brains/contracts";
@@ -25,6 +26,7 @@ const contentSchema = z.object({
     .catch(undefined),
   "m.new_content": z.object({ body: z.string() }).optional().catch(undefined),
   [ROOM_DOOR_MARK]: roomDoorMarkSchema.optional().catch(undefined),
+  [ROOM_NOTE_MARK]: z.boolean().optional().catch(undefined),
   "m.relates_to": z
     .object({
       rel_type: z.string().optional(),
@@ -124,7 +126,8 @@ export function messagesOf(
       return [];
     }
     if (data?.body === undefined) return removed();
-    if (mark?.isNote) return view({ kind: "note", text: data.body });
+    if (mark?.isNote || data[ROOM_NOTE_MARK])
+      return view({ kind: "note", text: data.body });
     const file = fileOf(message);
     if (file) return view(file.view);
     // Only its writer can edit a message.

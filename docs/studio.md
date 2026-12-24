@@ -188,6 +188,8 @@ Open **Home → Projects** for the work overview. Each row shows who carries the
 
 **Rooms and people** stand above your chats on a brain with a Matrix homeserver. The line under a conversation's name says who can read it and whether the brain is there; select it to see everyone. An admin can also [connect a Discord or Slack channel](./interface-setup.md#what-the-brain-shows-in-a-shared-place) there, so people take part in the room without leaving that app.
 
+**A room with another team.** With **+ New → Open a room** you can also invite a team whose brain yours trusts. One of their admins sees the invitation in their own Studio and chooses who takes part. Everyone stays in their own Studio; people stand under their own team, and both brains are there. Each brain says there only what both teams may see. An admin can leave with the whole team: you can still read what was said until then, and so can they.
+
 - **Everyone** holds the brain and every active Trusted and Admin person. It follows the People page.
 - **A room** is for a few people, about one thing. Select **New**, then **Open a room**, name it and choose who is in it, with or without the brain. Anyone in it can add people from the team, who read from the moment they come in, and anyone can leave.
 - **A group's room** follows a [people group](#brain): whoever is in the group and has a Trusted or Admin account is in the room. An admin opens it under **Administration**, **Groups**, with **Give it a room**. **Let the room go** leaves it to the people in it, as a room of their own.

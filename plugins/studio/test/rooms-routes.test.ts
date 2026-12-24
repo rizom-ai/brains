@@ -6,6 +6,7 @@ import {
   roomDoorsContract,
   roomFileContract,
   roomFileSendContract,
+  roomInvitationContract,
   roomLeaveContract,
   roomOpenContract,
   roomReadContract,
@@ -107,13 +108,13 @@ describe("rooms in Studio", () => {
   test("are none in a brain that carries none", async () => {
     expect(await call("rooms")).toEqual({
       status: 200,
-      body: { rooms: [], people: [] },
+      body: { rooms: [], people: [], teams: [], invitations: [] },
     });
   });
 
   test("are opened, joined and left as the person who is signed in", async () => {
-    carries(roomOpenContract.name, { roomId: "!new" });
-    carries(roomAddContract.name, { added: true });
+    carries(roomOpenContract.name, { roomId: "!new", unreached: [] });
+    carries(roomAddContract.name, { unreached: [] });
     carries(roomLeaveContract.name, { left: true });
     const open = {
       kind: "room",
@@ -123,6 +124,7 @@ describe("rooms in Studio", () => {
     };
     expect((await call("rooms", { body: open })).body).toEqual({
       roomId: "!new",
+      unreached: [],
     });
     await call("room-people", {
       body: { roomId: ROOM, people: ["@bob:brain"], userId: "bob" },
@@ -139,6 +141,24 @@ describe("rooms in Studio", () => {
       const other = { body: open, origin: "https://evil.example" };
       expect((await call(path, other)).status).toBe(403);
     }
+  });
+
+  test("with another team are answered by an admin only, in their own name", async () => {
+    carries(roomInvitationContract.name, { answered: true });
+    const body = { roomId: ROOM, people: ["@bob:brain"], userId: "bob" };
+    const isAdmin = true;
+    expect((await call("room-invitation", { body, isAdmin })).body).toEqual({
+      answered: true,
+    });
+    expect(asked).toEqual([
+      { userId: "ada", roomId: ROOM, people: ["@bob:brain"] },
+    ]);
+    expect((await call("room-invitation", { body })).status).toBe(403);
+    const origin = "https://evil.example";
+    expect(
+      (await call("room-invitation", { body, isAdmin, origin })).status,
+    ).toBe(403);
+    expect(asked).toHaveLength(1);
   });
 
   test("are connected to a channel by an admin only, in their own name", async () => {
@@ -196,7 +216,12 @@ describe("rooms in Studio", () => {
   });
 
   test("are asked for as the person who is signed in", async () => {
-    carries(roomsListContract.name, { rooms: [], people: [] });
+    carries(roomsListContract.name, {
+      rooms: [],
+      people: [],
+      teams: [],
+      invitations: [],
+    });
     carries(roomReadContract.name, { messages: [], before: "older" });
     carries(roomWaitContract.name, { seen: "2" });
     carries(roomSendContract.name, { messageId: "$1" });

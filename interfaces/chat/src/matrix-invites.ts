@@ -19,7 +19,8 @@ export interface MatrixInvite {
  * the brain's own people with at least trusted access, and from a peer
  * brain's bot for the room that brain keeps for this one, when this brain
  * trusts the peer's domain at `trusted` at that moment, so a peer trusted
- * after the bot started is honored without a restart.
+ * after the bot started is honored without a restart. A room someone of a
+ * trusted peer invites the bot to is left for an admin to answer in Studio.
  */
 export function matrixInviteDecision(options: {
   allowDMs: boolean;
@@ -32,11 +33,12 @@ export function matrixInviteDecision(options: {
     if (!invite.inviter) return false;
     if (invite.isDirect) return options.allowDMs;
     const [localpart, domain] = splitUserId(invite.inviter);
-    if (localpart !== BRAIN_BOT_LOCALPART)
-      return options.isTeammate(invite.inviter);
-    if (!domain) return false;
-    const trust = await options.peerTrust()?.getA2APeerTrust(domain);
-    return trust?.grantedLevel === "trusted";
+    const trust =
+      domain && (await options.peerTrust()?.getA2APeerTrust(domain));
+    const isTrusted = trust && trust.grantedLevel === "trusted";
+    if (localpart === BRAIN_BOT_LOCALPART) return Boolean(isTrusted);
+    // From another team: an admin here says who of this one takes part.
+    return isTrusted ? false : options.isTeammate(invite.inviter);
   };
 }
 

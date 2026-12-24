@@ -94,7 +94,7 @@ describe("Administration Groups tab", () => {
     expect(JSON.stringify(joined)).not.toContain("Give it a room");
     shell.getMessageBus().subscribe("rooms:list", async () => ({
       success: true,
-      data: { rooms: [], people: [] },
+      data: { rooms: [], people: [], teams: [], invitations: [] },
     }));
     const offered = await workspace.dataProvider(actor, { selected: board.id });
     const group = { groupId: board.id };

@@ -13,6 +13,7 @@ export interface PeerTrustMutationContext {
 
 export interface A2APeerTrustPersistence {
   get(domain: string): Promise<A2APeerTrustRecord | undefined>;
+  list(): Promise<A2APeerTrustRecord[]>;
   grant(
     input: GrantA2APeerTrustInput,
     context?: PeerTrustMutationContext,
@@ -40,6 +41,18 @@ export class RuntimeA2APeerTrustStore implements A2APeerTrustPersistence {
           grantedLevel: row.grantedLevel,
         }
       : undefined;
+  }
+
+  async list(): Promise<A2APeerTrustRecord[]> {
+    const rows = await this.database.db
+      .select()
+      .from(a2aPeerTrust)
+      .orderBy(a2aPeerTrust.domain);
+    return rows.map(({ domain, keyFingerprint, grantedLevel }) => ({
+      domain,
+      keyFingerprint,
+      grantedLevel,
+    }));
   }
 
   async grant(

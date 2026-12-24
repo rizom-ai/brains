@@ -6,6 +6,7 @@ import {
   type Room,
   type RoomMessageView,
   type RoomPerson,
+  type RoomTeam,
 } from "@brains/contracts";
 import { Button, useFollowTail } from "@brains/app-ui-react";
 import { useQuery } from "@tanstack/react-query";
@@ -34,6 +35,7 @@ import {
   firstName,
   othersIn,
   splitQuote,
+  teamNames,
   whoReads,
   withQuote,
 } from "./room-words";
@@ -52,6 +54,8 @@ export function StudioRoom(props: {
   room: Room;
   /** The others on the team, who can be brought in. */
   team: RoomPerson[];
+  /** Other teams, who can be invited. */
+  teams?: RoomTeam[] | undefined;
   /** Hidden on a phone while the conversations are the screen. */
   phoneHidden: boolean;
   /** Whether they may connect a channel of another chat app. */
@@ -150,7 +154,7 @@ export function StudioRoom(props: {
       )}
       <div className={chatClass("", roomStyles.body)}>
         <div className={chatClass("", roomStyles.talk)}>
-          {room.access === "ready" ? (
+          {room.access === "ready" || room.access === "over" ? (
             <RoomTalk
               key={`${room.id} ${props.messageId}`}
               room={room}
@@ -158,6 +162,7 @@ export function StudioRoom(props: {
               hidden={props.phoneHidden}
               onMakeNote={props.onMakeNote}
               onSeen={props.onSeen}
+              teams={props.teams}
             />
           ) : (
             <p role="status" className={chatClass("", chatLayout.empty)}>
@@ -170,16 +175,25 @@ export function StudioRoom(props: {
             key={room.id}
             room={room}
             team={props.team}
+            teams={props.teams ?? []}
             isAdmin={props.isAdmin ?? false}
             onChanged={props.onChanged}
             allowed={about ? (readers.data?.people ?? []) : props.team}
-            onAdd={async (people) => {
-              await api.addToRoom({ roomId: room.id, people });
+            onAdd={async (added) => {
+              const { unreached } = await api.addToRoom({
+                roomId: room.id,
+                ...added,
+              });
               await props.onChanged();
+              return unreached;
             }}
-            onLeave={async () => {
-              await api.leaveRoom(room.id);
-              props.onLeft();
+            onLeave={async (withTeam) => {
+              await api.leaveRoom({
+                roomId: room.id,
+                ...(withTeam && { withTeam }),
+              });
+              if (withTeam) await props.onChanged();
+              else props.onLeft();
             }}
             onClose={togglePeople}
           />
@@ -213,7 +227,7 @@ function brainNotice({ kind, people }: Room): ReactElement | null {
   );
 }
 
-const CLOSED: Record<Exclude<Room["access"], "ready">, string> = {
+const CLOSED: Record<Exclude<Room["access"], "ready" | "over">, string> = {
   starting: "The room is being set up for you. This takes a moment.",
   left: "You left this room.",
   "keys-elsewhere":
@@ -227,11 +241,14 @@ export function RoomTalk({
   hidden,
   onMakeNote,
   onSeen,
+  teams = [],
   passage,
   onDropPassage,
   note: noteAbove,
 }: {
   room: Room;
+  /** Every team a message can be of. */
+  teams?: RoomTeam[] | undefined;
   /** Words from the entry the next message is about. */
   passage?: string | undefined;
   onDropPassage?: (() => void) | undefined;
@@ -263,6 +280,12 @@ export function RoomTalk({
   const senderOf = ({ from, name }: RoomMessageView): RoomPerson =>
     name ? { id: from, name } : personOf(from);
   const you = room.people.find(({ is }) => is === "you")?.id;
+  const isOver = room.access === "over";
+  // Also of who left: an id ends in the server of the team it is of.
+  const teamOf = ({ id, team }: RoomPerson): string | undefined =>
+    [...(room.teams ?? []), ...teams].find(
+      (one) => one.id === team || id.endsWith(`:${one.id}`),
+    )?.name;
   const quoteOf = (id: string): string => {
     const message = messages?.find((one) => one.id === id);
     return message
@@ -346,6 +369,7 @@ export function RoomTalk({
               key={message.id}
               message={message}
               from={senderOf(message)}
+              teamName={teamOf(senderOf(message))}
               fileUrl={api.roomFileUrl(room.id, message.id)}
               answers={message.replyTo && quoteOf(message.replyTo)}
               isFirstNew={message.id === news?.first}
@@ -356,7 +380,9 @@ export function RoomTalk({
                   ? (): void => setPicked(toggled(picked, message.id))
                   : undefined
               }
-              onAnswer={() => setAnswering(message.id)}
+              onAnswer={
+                isOver ? undefined : (): void => setAnswering(message.id)
+              }
             />
           ))}
           {outgoing.map(({ sendId, text, state, replyTo }) => (
@@ -447,29 +473,50 @@ export function RoomTalk({
           People in {channelName(room.door)} see this too.
         </p>
       )}
-      <RoomComposer
-        room={room}
-        passage={passage}
-        onDropPassage={onDropPassage}
-        answering={answering && quoteOf(answering)}
-        onStopAnswering={() => setAnswering(undefined)}
-        onSend={(written, files) => {
-          files.forEach((file) => open.send({ text: file.name, file }));
-          if (!written) return;
-          const text = passage ? withQuote(passage, written) : written;
-          const answered = messages?.find(({ id }) => id === answering)?.from;
-          const mentions = new Set(mentionedIn(written, room.people));
-          // Whoever is answered hears of it, the brain included.
-          if (answered && answered !== you) mentions.add(answered);
-          open.send({
-            text,
-            ...(mentions.size > 0 && { mentions: [...mentions] }),
-            ...(answering && { replyTo: answering }),
-          });
-          setAnswering(undefined);
-          if (passage) onDropPassage?.();
-        }}
-      />
+      {isOver ? (
+        <p
+          className={chatClass(
+            "studio-room-sees",
+            roomStyles.sees,
+            roomStyles.last,
+          )}
+        >
+          Your team can read this until where it left.
+        </p>
+      ) : (
+        <>
+          {room.teams && (
+            <p className={chatClass("studio-room-sees", roomStyles.sees)}>
+              People from {teamNames(room)} see this too.
+            </p>
+          )}
+          <RoomComposer
+            room={room}
+            passage={passage}
+            onDropPassage={onDropPassage}
+            answering={answering && quoteOf(answering)}
+            onStopAnswering={() => setAnswering(undefined)}
+            onSend={(written, files) => {
+              files.forEach((file) => open.send({ text: file.name, file }));
+              if (!written) return;
+              const text = passage ? withQuote(passage, written) : written;
+              const answered = messages?.find(
+                ({ id }) => id === answering,
+              )?.from;
+              const mentions = new Set(mentionedIn(written, room.people));
+              // Whoever is answered hears of it, the brain included.
+              if (answered && answered !== you) mentions.add(answered);
+              open.send({
+                text,
+                ...(mentions.size > 0 && { mentions: [...mentions] }),
+                ...(answering && { replyTo: answering }),
+              });
+              setAnswering(undefined);
+              if (passage) onDropPassage?.();
+            }}
+          />
+        </>
+      )}
     </>
   );
 }
@@ -486,6 +533,8 @@ function toggled(
 function RoomMessage(props: {
   message: RoomMessageView;
   from: RoomPerson;
+  /** Of another team: what it is called. */
+  teamName: string | undefined;
   /** Where its file is, if it has one. */
   fileUrl: string;
   /** What it answers, in short. */
@@ -498,7 +547,7 @@ function RoomMessage(props: {
   isPicked: boolean | undefined;
   /** Puts it in a note, or takes it out. */
   onPick: (() => void) | undefined;
-  onAnswer: () => void;
+  onAnswer: (() => void) | undefined;
 }): ReactElement {
   const { from } = props;
   const isOwn = from.is === "you";
@@ -538,12 +587,12 @@ function RoomMessage(props: {
                   timeStyle: "short",
                 })}
               </time>
-              {props.message.via && (
+              {(props.message.via ?? props.teamName) && (
                 <span className={chatClass("studio-room-via", roomStyles.via)}>
-                  {props.message.via}
+                  {props.message.via ?? props.teamName}
                 </span>
               )}
-              {!isOwn && body.kind !== "removed" && (
+              {!isOwn && props.onAnswer && body.kind !== "removed" && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -576,7 +625,11 @@ function RoomMessage(props: {
               <Words
                 text={body.text}
                 // The brain writes its answer in parts, which is no edit to people.
-                isEdited={body.edited === true && from.is !== "brain"}
+                isEdited={
+                  body.edited === true &&
+                  from.is !== "brain" &&
+                  from.is !== "their-brain"
+                }
               />
             ) : (
               <p
