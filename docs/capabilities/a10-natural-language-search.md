@@ -8,6 +8,7 @@ canDo: Ask in plain language about a decision or plan, including across language
 feature: SQLite index + embeddings + semantic search (`system_search`), with a separate saved-entry search for uncited Studio Chat replies
 # MCP review: search still runs through the agent at the caller's level. Only direct tool access changed.
 # Cancelled derivations stop before applying late results. Search still reads committed records.
+# Ask review at alpha.1193: For a uniquely named section, a different citable page no longer satisfies a visitor's search retry.
 packages:
   - "@brains/entity-service"
   - "@brains/ai-service"
