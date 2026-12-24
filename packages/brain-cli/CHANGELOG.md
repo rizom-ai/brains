@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1185
+
+### Patch Changes
+
+- [#1890](https://github.com/rizom-ai/brains/pull/1890) [`df54a6a`](https://github.com/rizom-ai/brains/commit/df54a6a24ecc1e99761e81fb29446f63ff21aa02) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Start a project from a watched opportunity after reviewing its goal, carrier, first tasks and audience. The agenda links to projects and shows cards to take. Projects use the next step from the nearest in-play opportunity.
+
 ## 0.2.0-alpha.1184
 
 ### Patch Changes
