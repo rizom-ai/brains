@@ -76,6 +76,8 @@ A request to help with a blocker doesn’t tell the brain to move the card. Ask 
 
 If the task is already on the Board, ask to change that card: “Assign the room booking to me and make it due Thursday.” Check the owner and date before approving. The card stays in its column and keeps its notes. If someone edits it while you’re deciding, open it again to review the latest version.
 
+You can also ask, “Give Mina until Friday on the room booking and tell me what that changes for everyone else.” After approval, the brain explains what still has to happen. For example, registration may still need the venue to confirm step-free access. Changing the deadline doesn’t open registration or notify the team.
+
 For a decision you already saved as a Shared note, open **More document actions → Create card from note**. Review the audience and wording, choose an assignee and date, then select **Add to To do**. Your teammate can choose **Assigned to me** on the Board and follow **Open source note** to see why the work matters.
 
 Exact steps: [Studio](../studio.md#home), [Entity types](../entity-types-reference.md).

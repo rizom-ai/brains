@@ -266,7 +266,7 @@ export const boardUpdate: ActionDefinition<
 > = defineAction({
   name: "update",
   description:
-    "For a dueDate (YYYY-MM-DD), owner (assigneeId from members; for me use `you`), or confirmed project membership. Use project to add an exact value, previousProject to remove one, both to replace one. Never guess from titles. To mark a card done use system_transition with finish instead. Open the card first for id and revision. To change only the date, omit assigneeId: the existing owner stays, even if not listed in members. If asked to assign to me but `you` is absent, or a requested owner is missing, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
+    "For a dueDate (YYYY-MM-DD), owner (assigneeId from members; for me use `you`), or confirmed project membership. Use project to add an exact value, previousProject to remove one, both to replace one. Never guess from titles. To mark a card done use system_transition with finish instead. Open the card first for id and revision. Giving the current owner until a date is a deadline change, not reassignment. Send only id, revision and dueDate: the existing owner stays even if not listed in members. Only for a requested reassignment: if `you` is absent for 'assign to me', or a new owner is missing from members, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
   permission: "trusted",
   confirmation: { kind: "prepared" },
   input: updateInput,

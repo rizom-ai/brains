@@ -1,4 +1,4 @@
-import type { AgentContextItem } from "@brains/contracts";
+import type { AgentContextItem, AgentContextRequest } from "@brains/contracts";
 import { guestInterfaceType } from "@brains/contracts/chat";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
@@ -17,6 +17,7 @@ export async function fetchAgentContext(
   deps: AgentContextFetchDeps,
   params: {
     phase?: "confirmation";
+    confirmedAction?: AgentContextRequest["confirmedAction"];
     conversationId: string;
     message: string;
     interfaceType: string;
@@ -31,6 +32,9 @@ export async function fetchAgentContext(
   try {
     return await deps.agentContextProvider({
       ...(params.phase ? { phase: params.phase } : {}),
+      ...(params.confirmedAction && {
+        confirmedAction: params.confirmedAction,
+      }),
       conversationId: params.conversationId,
       message: params.message,
       interfaceType: params.interfaceType,

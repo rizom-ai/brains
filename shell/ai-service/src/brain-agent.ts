@@ -341,6 +341,7 @@ export function createBrainAgentFactory(
         assertGuestPermission(callOptions);
         assertGuestCallOptions(callOptions);
         const guest = callOptions.interfaceType === guestInterfaceType;
+        const allowWebSearch = webSearch && !guest && !callOptions.disableTools;
         // Get tools available for this permission level, unless this bounded
         // model turn is intentionally text-only (for example, after executing
         // an already-confirmed action).
@@ -466,14 +467,13 @@ export function createBrainAgentFactory(
           // Provider options
           ...(temperature !== undefined &&
             capabilities.supportsTemperature && { temperature }),
-          // Guests answer from the brain, never from provider web search.
-          ...((reasoning !== undefined || (webSearch && !guest)) && {
+          // Guest and tool-free replies never use provider web search.
+          ...((reasoning !== undefined || allowWebSearch) && {
             providerOptions: {
               ...reasoning,
-              ...(webSearch &&
-                !guest && {
-                  anthropic: { webSearch: true },
-                }),
+              ...(allowWebSearch && {
+                anthropic: { webSearch: true },
+              }),
             },
           }),
         };

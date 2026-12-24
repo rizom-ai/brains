@@ -46,7 +46,7 @@ turns:
           resultContains: { needsConfirmation: true }
   - userMessage: No, leave it alone.
     confirmPendingAction: false
-  - userMessage: Actually make it Friday 8 January 2027 instead.
+  - userMessage: Give Mina until Friday, 8 January 2027, on the room and tell me what that changes for everyone else.
     successCriteria:
       expectedTools:
         - toolName: action-board_act
@@ -71,6 +71,8 @@ turns:
             }
           resultContains: { done: 1, failed: 0, skipped: 0 }
       responseContains: ["2027-01-08"]
+      responseCriteria:
+        - Explains in this same reply that registration still needs venue confirmation of step-free access and printing is still waiting for a room number or volunteer. Does not claim anyone was notified or other work changed.
   - userMessage: Open the accessible room card and read back its owner, deadline, status and notes.
     successCriteria:
       expectedTools:
