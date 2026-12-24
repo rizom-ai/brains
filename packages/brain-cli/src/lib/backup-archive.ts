@@ -119,13 +119,59 @@ export async function sealSnapshot(
   );
 }
 
+/** How many sealed blocks a point has beside its manifest. */
+export function blockCount(manifest: BackupManifest): number {
+  return manifest.files.reduce(
+    (count, { bytes }) => count + Math.ceil(bytes / blockBytes),
+    0,
+  );
+}
+
+/** One block as stored, once it proves to belong at this place. */
+export async function readSealedBlock(
+  point: string,
+  id: string,
+  block: number,
+  keys: RecoveryKeys,
+): Promise<string> {
+  const sealed = await readObject(join(point, String(block)), 2 * blockBytes);
+  keys.sealer.open(sealed, `${id}:${block}`);
+  return sealed;
+}
+
+export async function writeSealedBlock(
+  point: string,
+  id: string,
+  block: number,
+  sealed: string,
+  keys: RecoveryKeys,
+): Promise<void> {
+  keys.sealer.open(sealed, `${id}:${block}`);
+  await writeObject(join(point, String(block)), sealed, 2 * blockBytes);
+}
+
+export const readSealedManifest = (point: string): Promise<string> =>
+  readObject(join(point, "manifest"), manifestLimit);
+
+export const writeSealedManifest = (
+  point: string,
+  sealed: string,
+): Promise<void> => writeObject(join(point, "manifest"), sealed, manifestLimit);
+
 export async function readManifest(
   point: string,
   id: string,
   keys: RecoveryKeys,
 ): Promise<BackupManifest> {
-  const stored = await readObject(join(point, "manifest"), manifestLimit);
-  const text = keys.sealer.open(stored, id);
+  return openManifest(await readSealedManifest(point), id, keys);
+}
+
+export function openManifest(
+  sealed: string,
+  id: string,
+  keys: RecoveryKeys,
+): BackupManifest {
+  const text = keys.sealer.open(sealed, id);
   const manifest = backupManifest.parse(JSON.parse(text));
   if (
     manifest.snapshotId !== id ||
