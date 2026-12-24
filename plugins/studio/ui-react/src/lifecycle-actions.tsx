@@ -25,9 +25,14 @@ export function StepConfirmationDialog(props: {
   summary: string;
   confirming: boolean;
   error?: string | null;
+  onReview?: (() => void) | undefined;
+  unsaved?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }): ReactElement {
+  const review = props.error && !props.unsaved ? props.onReview : undefined;
+  const reviewLabel = props.confirming ? "Loading…" : "Review again";
+  const confirmLabel = props.confirming ? "Working…" : "Confirm";
   return (
     <ConfirmDialog
       mark={props.error ? "!" : "↑"}
@@ -37,19 +42,24 @@ export function StepConfirmationDialog(props: {
           : `${props.stepLabel}: ${props.title}?`
       }
       titleId="step-confirm-title"
-      cancelLabel="Review again"
-      confirmLabel={
-        props.error ? null : props.confirming ? "Working…" : "Confirm"
-      }
+      actionStyle={s.dialogAction}
+      cancelLabel={props.error && props.onReview ? "Close" : "Review again"}
+      confirmLabel={props.error ? (review ? reviewLabel : null) : confirmLabel}
       pending={props.confirming}
       confirmVariant="primary"
       onCancel={props.onCancel}
-      onConfirm={props.onConfirm}
+      onConfirm={review ?? props.onConfirm}
     >
       {props.error ? (
         <>
           <StudioStatus tone="error">{props.error}</StudioStatus>
-          <p>Check the entry’s status before trying again.</p>
+          <p>
+            {props.unsaved
+              ? "Resolve your unsaved changes before reviewing again."
+              : review
+                ? "Load the latest saved version to check its status before trying again."
+                : "Check the entry’s status before trying again."}
+          </p>
         </>
       ) : (
         <p {...stylex.props(s.confirmation)}>{props.summary}</p>
@@ -74,6 +84,8 @@ export function LifecycleActions(props: {
   missing?: readonly string[] | undefined;
   needsPublicAccess?: boolean;
   onStep: (request: LifecycleStepRequest) => Promise<LifecycleStepResult>;
+  /** Read the latest entry after a prepared confirmation fails. */
+  onReview?: () => Promise<void>;
 }): ReactElement {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -125,6 +137,21 @@ export function LifecycleActions(props: {
     },
     [props],
   );
+
+  // A failed confirmation is spent. Review only reads, never repeats the step.
+  const review = async (): Promise<void> => {
+    if (!confirmation || busy || props.unsaved || !props.onReview) return;
+    setBusy(confirmation.step.action);
+    try {
+      await props.onReview();
+      setConfirmation(null);
+      setError(null);
+    } catch (readError: unknown) {
+      setError(`Could not load the latest version. ${errorMessage(readError)}`);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   // ⌘K asks the open entry to take its primary step: the same button.
   const primary = steps.find((step) => step.primary);
@@ -208,6 +235,12 @@ export function LifecycleActions(props: {
           summary={confirmation.summary}
           confirming={busy === confirmation.step.action}
           error={error}
+          unsaved={props.unsaved}
+          onReview={
+            confirmation.token && props.onReview
+              ? (): void => void review()
+              : undefined
+          }
           onCancel={() => {
             setConfirmation(null);
             setError(null);

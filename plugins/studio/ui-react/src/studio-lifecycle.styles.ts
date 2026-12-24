@@ -11,6 +11,7 @@ export const lifecycleStyles: Record<
   | "actions"
   | "button"
   | "primary"
+  | "dialogAction"
   | "confirmation",
   stylex.StyleXStyles
 > = stylex.create({
@@ -68,6 +69,7 @@ export const lifecycleStyles: Record<
     backgroundColor: "var(--console-accent)",
     color: "var(--console-on-accent)",
   },
+  dialogAction: { minHeight: 44 },
   confirmation: {
     padding: "9px 11px",
     borderLeftWidth: 2,
