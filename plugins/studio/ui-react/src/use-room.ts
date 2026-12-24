@@ -1,4 +1,5 @@
 import type {
+  RoomMarkEvent,
   RoomMessageView,
   RoomPageView,
   RoomSendInput,
@@ -9,7 +10,7 @@ import type { StudioApi } from "./api";
 /** What a person says: the text, who it is meant for and what it answers. */
 export type RoomDraft = Pick<
   RoomSendInput,
-  "text" | "mentions" | "replyTo" | "audience"
+  "text" | "mentions" | "replyTo" | "audience" | "thread"
 > & {
   /** Sent on its own; the text is its name. */
   file?: File;
@@ -27,6 +28,8 @@ export interface OpenRoom {
   /** Oldest first; nothing before the room was first read. */
   messages: RoomMessageView[] | undefined;
   outgoing: OutgoingMessage[];
+  marks: RoomMarkEvent[];
+  acceptedMark: (mark: RoomMarkEvent) => void;
   hasOlder: boolean;
   readingOlder: boolean;
   /** Whether the room could not be reached the last time. */
@@ -37,6 +40,16 @@ export interface OpenRoom {
   retry: (sendId: string) => void;
 }
 
+/** Newest first. Keep an off event so paging back cannot resurrect it. */
+export function currentMarks(events: RoomMarkEvent[]): RoomMarkEvent[] {
+  const seen = new Set<string>();
+  return events.filter((m) => {
+    const key = JSON.stringify([m.target, m.symbol, m.from]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 const RETRY_MS = 3_000;
 
 type RoomApi = Pick<
@@ -52,6 +65,7 @@ export function useRoom(
 ): OpenRoom {
   const [messages, setMessages] = useState<RoomMessageView[]>();
   const [before, setBefore] = useState<string>();
+  const [marks, setMarks] = useState<RoomMarkEvent[]>([]);
   const [outgoing, setOutgoing] = useState<OutgoingMessage[]>([]);
   const [readingOlder, setReadingOlder] = useState(false);
   const [away, setAway] = useState(false);
@@ -70,6 +84,9 @@ export function useRoom(
         ({ id, body }) => body.kind === "note" && !known.current.has(id),
       );
     if (!isNext) setBefore(page.before);
+    setMarks((previous) =>
+      currentMarks([...(page.marks ?? []), ...(isNext ? previous : [])]),
+    );
     setMessages((shown) =>
       merged(
         isNext && shown ? shownBefore(shown, page.messages) : [],
@@ -142,6 +159,9 @@ export function useRoom(
 
   return {
     messages,
+    marks,
+    acceptedMark: (mark) =>
+      setMarks((previous) => currentMarks([mark, ...previous])),
     outgoing,
     hasOlder: before !== undefined,
     readingOlder,
@@ -153,6 +173,9 @@ export function useRoom(
         .readRoom(roomId, { before })
         .then((page) => {
           setMessages((shown) => merged(page.messages, shown ?? []));
+          setMarks((previous) =>
+            currentMarks([...previous, ...(page.marks ?? [])]),
+          );
           setBefore(page.before);
         })
         .catch(() => setAway(true))
@@ -170,10 +193,11 @@ export function useRoom(
     retry: (sendId): void => {
       const message = outgoing.find((one) => one.sendId === sendId);
       if (!message) return;
-      const { text, mentions, replyTo, file, audience } = message;
+      const { text, mentions, replyTo, file, audience, thread } = message;
       void deliver(sendId, {
         text,
         ...(audience && { audience }),
+        ...(thread && { thread }),
         mentions,
         replyTo,
         ...(file && { file }),

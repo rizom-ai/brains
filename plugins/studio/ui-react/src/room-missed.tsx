@@ -39,7 +39,7 @@ export function RoomMissed(props: {
   >("offered");
   useEffect(() => (): void => asked.current?.abort(), []);
   const isTellable =
-    news.count >= WORTH_TELLING &&
+    room.access === "ready" &&
     room.kind !== "brain" &&
     room.people.some(({ is }) => is === "brain");
   if (!isTellable || state === "closed") return null;
@@ -68,6 +68,12 @@ export function RoomMissed(props: {
     </Button>
   );
   if (typeof state === "string") {
+    if (news.count < WORTH_TELLING && state === "offered")
+      return (
+        <Button type="button" size="sm" variant="ghost" onClick={tell}>
+          Catch me up
+        </Button>
+      );
     const said =
       state === "failed"
         ? "The brain could not answer just now."
@@ -96,7 +102,9 @@ export function RoomMissed(props: {
       className={chatClass("studio-room-missed", roomStyles.missed)}
     >
       <div className={chatClass("", roomStyles.missedText)}>
-        <strong>While you were away</strong>
+        <strong>
+          {news.count ? "While you were away" : "Recent discussion"}
+        </strong>
         {state.points.length > 0 ? (
           <ul className={chatClass("", roomStyles.missedPoints)}>
             {state.points.map((point) => (
@@ -110,7 +118,8 @@ export function RoomMissed(props: {
         )}
         <small>
           Only you see this. Made from the {state.isAll ? "" : "last "}
-          {state.count} new {state.count === 1 ? "message" : "messages"}
+          {state.count} {news.count ? "new" : "recent"}{" "}
+          {state.count === 1 ? "message" : "messages"}
           {state.isAll ? "." : "; there were more."}
         </small>
       </div>

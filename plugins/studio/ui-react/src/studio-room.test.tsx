@@ -111,7 +111,20 @@ const api = new StudioApi({
         brainReads: true,
       });
     if (url.pathname.endsWith("/room-missed")) {
-      missed.push(JSON.parse(String(init?.body)));
+      const request = JSON.parse(String(init?.body));
+      missed.push(request);
+      if (request.assignment)
+        return Response.json(
+          request.assignment.action === "start"
+            ? {
+                state: "ready",
+                result: "Draft plan",
+                count: 1,
+                id: request.assignment.id,
+                instruction: request.assignment.instruction,
+              }
+            : { state: "idle" },
+        );
       return refuse
         ? Response.json({ error: "no" }, { status: 502 })
         : Response.json({ points: ["Decided: noon."], count: 6, isAll: true });
@@ -136,6 +149,7 @@ const api = new StudioApi({
         return Response.json({ marked: true });
       }
       sent.push(message);
+      if (message.mark) return Response.json({ messageId: "$marked" });
       if (refuse) return Response.json({ error: "no" }, { status: 503 });
       const id = `$${message.sendId}`;
       if (!messages.some((one) => one.id === id)) {
@@ -310,6 +324,45 @@ describe("a room in Studio", () => {
     expect(notes[0]?.body).toMatch(/Bob[^]*Morning[^]*Ada[^]*Noon it is$/);
     await act(async () => button("Cancel").click());
     expect(shown()).not.toContain("Make a note");
+  });
+
+  it("catches up on a quiet room and delegates only after an explicit request", async () => {
+    document.body.setAttribute("data-studio-root", "");
+    document.body.setAttribute("data-studio-principal-id", "ada");
+    await show();
+    await click("Catch me up");
+    expect(missed).toEqual([{ roomId: ROOM.id }]);
+    expect(shown()).toContain("Decided: noon.");
+    await click("Assignments");
+    expect(missed.at(-1)).toMatchObject({
+      expectedUserId: "ada",
+      assignment: { action: "check" },
+    });
+    await type("Draft a plan");
+    await click("Start assignment");
+    expect(missed.at(-1)).toMatchObject({
+      assignment: { action: "start", instruction: "Draft a plan" },
+    });
+    expect(shown()).toContain("Draft plan");
+    expect(sent).toEqual([]);
+  });
+
+  it("opens a distinct thread and sends its root; pin acknowledgements are not messages", async () => {
+    await show();
+    await click("React or pin");
+    await click("Pin to room");
+    expect(sent[0]).toMatchObject({
+      mark: { target: "$1", symbol: "pin", on: true },
+    });
+    expect(shown()).toContain("Pinned");
+    await type("For the room");
+    await click("Thread");
+    expect(document.querySelector("textarea")?.value).toBe("");
+    await write("See you");
+    expect(sent.at(-1)).toMatchObject({ text: "See you", thread: "$1" });
+    await click("Back to room");
+    expect(document.querySelector("textarea")?.value).toBe("For the room");
+    await type("");
   });
 
   describe("with news since they were here", () => {
@@ -665,12 +718,40 @@ describe("a room in Studio", () => {
     const count = (): string | null | undefined =>
       document.querySelector(".studio-room-unread")?.getAttribute("aria-label");
     expect(count()).toBeUndefined();
-    const link = document.querySelector("button");
+    const link = document.querySelector<HTMLButtonElement>(
+      "button.studio-room-link",
+    );
     expect(link?.getAttribute("aria-current")).toBe("true");
     await act(async () => link?.click());
     expect(opened).toEqual([ROOM.id]);
     await list([{ ...ROOM, id: "!other", unread: 2 }]);
     expect(count()).toBe("2 new messages");
+    await list([
+      {
+        ...ROOM,
+        id: "!other",
+        recent: [
+          {
+            id: "$1",
+            from: "@bob:brain",
+            sentAt: 1,
+            preview: "Found you",
+            mentioned: true,
+            fresh: true,
+          },
+        ],
+      },
+    ]);
+    await act(async () => button("Mentions").click());
+    expect(shown()).toContain("Found you");
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>(
+          '[aria-label="Recent mentions"] button',
+        )
+        ?.click(),
+    );
+    expect(opened).toEqual([ROOM.id, "!other"]);
   });
 
   const click = async (label: string): Promise<void> => {

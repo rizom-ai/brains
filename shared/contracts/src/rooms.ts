@@ -97,6 +97,18 @@ export interface Room {
   teams?: RoomTeam[] | undefined;
   /** Everyone who can read it; without the brain where it is left out. */
   people: RoomPerson[];
+  /** Bounded personal attention window, newest first. Never a room history count. */
+  recent?:
+    | {
+        id: string;
+        from: string;
+        sentAt: number;
+        preview: string;
+        mentioned: boolean;
+        fresh: boolean;
+        thread?: string | undefined;
+      }[]
+    | undefined;
   /** The newest thing said, where the brain can tell. */
   last?: RoomMessageView | undefined;
   /**
@@ -119,6 +131,7 @@ export interface RoomMessageView {
   /** The app it came from, if it was not written in the room. */
   via?: string | undefined;
   sentAt: number;
+  thread?: string | undefined;
   /** The message it answers. */
   replyTo?: string | undefined;
   body:
@@ -145,6 +158,7 @@ const roomMessageSchema: z.ZodType<RoomMessageView, RoomMessageView> = z.object(
     name: z.string().optional(),
     via: z.string().optional(),
     sentAt: z.number(),
+    thread: z.string().optional(),
     replyTo: z.string().optional(),
     body: z.discriminatedUnion("kind", [
       z.object({
@@ -174,6 +188,20 @@ export const roomSchema: z.ZodType<Room, Room> = z.object({
   door: z.object({ app: z.string(), channel: z.string() }).optional(),
   teams: z.array(roomTeamSchema).optional(),
   people: z.array(roomPersonSchema),
+  recent: z
+    .array(
+      z.object({
+        id: z.string(),
+        from: z.string(),
+        sentAt: z.number(),
+        preview: z.string().max(240),
+        mentioned: z.boolean(),
+        fresh: z.boolean(),
+        thread: z.string().optional(),
+      }),
+    )
+    .max(20)
+    .optional(),
   last: roomMessageSchema.optional(),
   unread: z.number().int().min(0).optional(),
   readTo: z.string().optional(),
@@ -207,13 +235,45 @@ export const projectNoticesContract: BusContract<
   ),
 });
 
+export const ROOM_MARKS: readonly ["👍", "❤️", "🎉", "👀", "✅", "pin"] = [
+  "👍",
+  "❤️",
+  "🎉",
+  "👀",
+  "✅",
+  "pin",
+];
+export interface RoomMark {
+  target: string;
+  symbol: (typeof ROOM_MARKS)[number];
+  on: boolean;
+}
+export type RoomMarkEvent = RoomMark & { id: string; from: string };
+const markFields = {
+  target: z.string().min(1).max(500),
+  symbol: z.enum(ROOM_MARKS),
+  on: z.boolean(),
+};
+export const roomMarkSchema: z.ZodType<RoomMark, RoomMark> =
+  z.object(markFields);
 export interface RoomPageView {
+  /** Studio reaction and pin changes, newest first. */
+  marks?: RoomMarkEvent[] | undefined;
   /** Oldest first. */
   messages: RoomMessageView[];
   /** Where the messages before these are; absent at the room's start. */
   before?: string | undefined;
 }
 export const roomPageSchema: z.ZodType<RoomPageView, RoomPageView> = z.object({
+  marks: z
+    .array(
+      z.object({
+        ...markFields,
+        id: z.string().min(1),
+        from: z.string().min(1),
+      }),
+    )
+    .optional(),
   messages: z.array(roomMessageSchema),
   before: z.string().optional(),
 });
@@ -231,6 +291,7 @@ export interface RoomSendInput {
   text: string;
   /** Resolved by the server against the sender's joined room at send time. */
   audience?: "everyone" | "here" | undefined;
+  thread?: string | undefined;
   /** The ids of the room's people it is meant for. */
   mentions?: string[] | undefined;
   /** The message it answers. */
@@ -242,6 +303,7 @@ const sendShape = {
   text: z.string().trim().min(1).max(ROOM_MESSAGE_MAX_LENGTH),
   audience: z.enum(["everyone", "here"]).optional(),
   mentions: z.array(z.string().min(1).max(300)).max(100).optional(),
+  thread: messageId.optional(),
   replyTo: messageId.optional(),
 };
 export const roomSendInputSchema: z.ZodType<RoomSendInput, RoomSendInput> =
@@ -375,7 +437,12 @@ export interface RoomMissedView {
   /** The name of the person who asks, as others write it. */
   you: string;
   /** What was said since, oldest first, by name. */
-  said: { from: string; sentAt: number; text: string }[];
+  said: {
+    id?: string | undefined;
+    from: string;
+    sentAt: number;
+    text: string;
+  }[];
   /** Whether that is everything since. */
   isAll: boolean;
 }
@@ -393,6 +460,7 @@ export const roomMissedContract: BusContract<
     you: z.string(),
     said: z.array(
       z.object({
+        id: z.string().optional(),
         from: z.string(),
         sentAt: z.number(),
         text: z.string(),
@@ -579,6 +647,25 @@ export const roomReadContract: BusContract<
   delivery: "request",
 });
 
+export interface RoomMarkInput {
+  roomId: string;
+  sendId: string;
+  mark: RoomMark;
+}
+const markShape = { roomId, sendId: z.uuid(), mark: roomMarkSchema };
+export const roomMarkContract: BusContract<
+  z.ZodType<
+    RoomMarkInput & { userId: string },
+    RoomMarkInput & { userId: string }
+  >,
+  z.ZodType<{ messageId: string }, { messageId: string }>,
+  "request"
+> = defineBusContract({
+  channel: "rooms:mark",
+  request: z.object({ userId, ...markShape }),
+  response: z.object({ messageId: z.string().min(1) }),
+  delivery: "request",
+});
 export type RoomSendRequest = RoomSendInput & { userId: string };
 export const roomSendContract: BusContract<
   z.ZodType<RoomSendRequest, RoomSendRequest>,

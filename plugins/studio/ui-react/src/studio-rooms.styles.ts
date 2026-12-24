@@ -22,6 +22,10 @@ export const roomStyles: Record<
   | "preview"
   | "fresh"
   | "count"
+  | "alert"
+  | "topicAlert"
+  | "preference"
+  | "control"
   | "who"
   | "whoText"
   | "whoMore"
@@ -113,6 +117,23 @@ export const roomStyles: Record<
     paddingInlineEnd: 12,
   },
   rowCopy: { display: "grid", minWidth: 0 },
+  alert: {
+    position: "fixed",
+    insetBlockStart: 60,
+    insetInlineEnd: 12,
+    zIndex: 20,
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    padding: 8,
+    maxWidth: "calc(100vw - 24px)",
+    backgroundColor: "var(--console-card)",
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: "var(--console-rule)",
+    borderRadius: 10,
+    boxShadow: "0 6px 18px rgba(0,0,0,.12)",
+  },
   elsewhere: {
     margin: 0,
     padding: "4px 12px 12px",
@@ -277,6 +298,31 @@ export const roomStyles: Record<
   },
   chosen: { backgroundColor: "var(--console-card-soft)" },
   form: { display: "grid", gap: 16 },
+  topicAlert: { insetBlockStart: 120 },
+  preference: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0,1fr)",
+    gap: 8,
+    marginBottom: 12,
+    overflowWrap: "anywhere",
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    lineHeight: 1.45,
+  },
+  control: {
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: "var(--console-rule)",
+    borderRadius: 8,
+    backgroundColor: "var(--console-card)",
+    color: "var(--console-text)",
+    minHeight: 40,
+    paddingInline: 10,
+    width: "100%",
+    boxSizing: "border-box",
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+  },
   // As tall as a finger needs, without pushing the message down.
   reply: { marginBlock: -10 },
   // Picked for a note, or where a link led.
@@ -314,6 +360,7 @@ export const roomStyles: Record<
   },
   missed: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "start",
     gap: 8,
     maxHeight: "45%",
@@ -329,7 +376,13 @@ export const roomStyles: Record<
     lineHeight: 1.5,
     color: "var(--console-text)",
   },
-  missedText: { flex: 1, margin: 0, alignSelf: "center" },
+  missedText: {
+    flex: 1,
+    minWidth: 0,
+    overflowWrap: "anywhere",
+    margin: 0,
+    alignSelf: "center",
+  },
   missedPoints: { marginBlock: 4, paddingInlineStart: 18 },
   newLine: {
     display: "flex",

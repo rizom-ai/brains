@@ -298,7 +298,12 @@ export function createEditorRoutes(
         );
       },
     ),
-    ...roomsRoutes({ api, getContext, routePath }),
+    ...roomsRoutes({
+      api,
+      getContext,
+      routePath,
+      assignments: options.assignments,
+    }),
     ...sharingRoutes({
       api,
       getContext,

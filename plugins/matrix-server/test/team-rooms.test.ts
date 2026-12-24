@@ -39,7 +39,14 @@ beforeEach(() => {
   marks = new Map();
   watching = [];
   door = undefined;
-  listed = [{ id: ROOM, joined: true, name: "Everyone", members: [] }];
+  listed = [
+    {
+      id: ROOM,
+      joined: true,
+      name: "Everyone",
+      members: [ADA, BOT, BOB].map((id) => ({ id, present: true })),
+    },
+  ];
   const unused = (): Promise<never> => Promise.reject(new Error("Unused"));
   deps = {
     teams: (): ReadonlyMap<string, string> => new Map(),
@@ -296,6 +303,75 @@ describe("the team's room, for one person", () => {
   const unread = async (): Promise<number | undefined> =>
     (await theRoom())?.unread;
 
+  it("keeps a personal recent mentions index from explicit Matrix recipients, not text", async () => {
+    page = [
+      spoke("$3", BOB, { body: "@Ada" }),
+      spoke("$2", BOB, {
+        body: "Hi",
+        "m.mentions": { user_ids: ["@ada:else", "@hidden:else"] },
+      }),
+      spoke("$1", ADA, { "m.mentions": { user_ids: [ADA] } }),
+    ];
+    const room = await theRoom();
+    expect(room?.recent?.filter((m) => m.mentioned).map((m) => m.id)).toEqual([
+      "$2",
+    ]);
+    expect(JSON.stringify(room?.recent)).not.toContain("hidden");
+    expect(room?.recent?.find((m) => m.id === "$2")?.fresh).toBe(true);
+    marks.set("ada", "$3");
+    expect((await theRoom())?.recent?.filter((m) => m.fresh)).toEqual([]);
+    expect(
+      (await theRoom())?.recent?.find((m) => m.id === "$2")?.mentioned,
+    ).toBe(true);
+  });
+
+  it("stores Studio marks as separate events and preserves thread roots, not extra unread text", async () => {
+    const root = spoke("$root", BOB);
+    deps.devices.find = async (): Promise<RoomMessage> => root;
+    const mark = { target: "$root", symbol: "👍" as const, on: true };
+    await rooms.mark({ userId: "ada", roomId: ROOM, sendId: "1", mark });
+    expect(asked[0]).toMatchObject({
+      matrixUserId: ADA,
+      type: "ai.rizom.room.mark",
+      content: mark,
+    });
+    await expect(
+      rooms.mark({
+        userId: "ada",
+        roomId: ROOM,
+        sendId: "2",
+        mark: { ...mark, target: "$no" },
+      }),
+    ).rejects.toThrow();
+    await rooms.send({
+      userId: "ada",
+      roomId: ROOM,
+      sendId: "3",
+      text: "Answer",
+      thread: "$root",
+    });
+    const relation = {
+      rel_type: "m.thread",
+      event_id: "$root",
+      "m.in_reply_to": { event_id: "$root" },
+    };
+    expect(asked[1]).toMatchObject({ content: { "m.relates_to": relation } });
+    page = [
+      {
+        ...spoke("$mark", BOB),
+        type: "ai.rizom.room.mark",
+        content: { ...mark, from: ADA },
+      },
+      spoke("$reply", BOB, { "m.relates_to": relation }),
+      root,
+    ];
+    const read = await rooms.read({ userId: "ada", roomId: ROOM });
+    expect(read.messages.map((m) => m.id)).toEqual(["$root", "$reply"]);
+    expect(read.messages[1]?.thread).toBe("$root");
+    expect(read.marks).toEqual([{ ...mark, from: BOB, id: "$mark" }]);
+    expect(await unread()).toBe(2);
+  });
+
   it("counts what others said since they last looked or wrote", async () => {
     page = [spoke("$3", BOB), spoke("$2", BOT), spoke("$1", BOB)];
     expect(await unread()).toBe(3);
@@ -360,6 +436,25 @@ describe("the team's room, for one person", () => {
     });
     expect(told.isAll).toBe(false);
     expect(asked).toHaveLength(5);
+  });
+
+  it("never sends excerpts to an invited or departed brain, even in the default team room", async () => {
+    for (const member of [
+      { id: BOT, present: true, invited: true },
+      { id: BOT, present: false },
+    ]) {
+      listed = [
+        {
+          id: ROOM,
+          joined: true,
+          members: [{ id: ADA, present: true }, member],
+        },
+      ];
+      expect(
+        (await rooms.missed({ userId: "ada", roomId: ROOM })).hasBrain,
+      ).toBe(false);
+    }
+    expect(asked).toEqual([]);
   });
 
   it("tells nothing of a room without the brain, nor of one they are not in", async () => {

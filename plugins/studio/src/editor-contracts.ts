@@ -11,6 +11,7 @@ import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contrac
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import type { StudioContext } from "./studio-context";
 import type { StudioHome } from "./home-contract";
+import type { RoomAssignments } from "./room-assignments";
 
 export const STUDIO_ENTITY_PAGE_LIMIT = 25;
 
@@ -89,6 +90,7 @@ export interface EditorRouteOptions {
   getContext: () => StudioContext;
   push?: (request: Request, principal: AuthPrincipal) => Promise<Response>;
   sharedChat?: SharedChatHandler | undefined;
+  assignments?: RoomAssignments | undefined;
   resolveAuthPrincipal: (
     request: Request,
   ) => Promise<AuthPrincipal | undefined>;

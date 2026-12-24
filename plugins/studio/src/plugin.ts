@@ -38,6 +38,7 @@ import {
   inboxSource,
 } from "./create-prefill-contract";
 import { createEditorRoutes } from "./editor-routes";
+import { RoomAssignments } from "./room-assignments";
 import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
 import { connectionSetup, connectionSetupLink } from "./connection-setup";
@@ -155,6 +156,7 @@ function entityBacklink(entityType: string, entityId: string): string {
 
 /** What Studio holds once set up, which its editor routes are built from. */
 interface StudioState {
+  readonly assignments: RoomAssignments;
   readonly context: StudioContext;
   readonly push: StudioPush | undefined;
   readonly sharedChat: SharedChatHandler | undefined;
@@ -188,6 +190,8 @@ const studioService = defineServicePlugin(
         }),
       );
       const { routePath } = slot.config;
+      const assignments = new RoomAssignments();
+      slot.lifecycle.onCleanup(() => assignments.stop());
       const chatSealer = runtime.sealer("studio-shared-chat");
       const sharedChat = chatSealer
         ? createSharedChat(
@@ -427,6 +431,7 @@ const studioService = defineServicePlugin(
         context,
         push,
         sharedChat,
+        assignments,
         workspaceRegistry,
         overviewRegistry,
         entityDisplay,
@@ -465,6 +470,7 @@ export function createStudioPackage(): ServicePackageDefinition<
         defaultNoteVisibility: config.defaultNoteVisibility,
         getContext: () => state.context,
         sharedChat: state.sharedChat,
+        assignments: state.assignments,
         push: async (request, principal) =>
           state.push?.handle(request, principal) ??
           jsonResponse({ available: false }),
