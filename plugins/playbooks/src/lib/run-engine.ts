@@ -39,6 +39,8 @@ import {
 // The event's snapshot travels only to this check, never into run history.
 interface GateTrigger {
   evidenceId: string;
+  reviewTurn?:
+    { startedAt: string; intent: string; readSource: boolean } | undefined;
   playbookStep?: string | undefined;
   entity?: EntityChangePayload["entity"];
 }
@@ -48,6 +50,7 @@ export interface GoalCheckInput {
   state: PlaybookState;
   goal: string[];
   evidence: PlaybookRunEvidence[];
+  reviewTurn?: GateTrigger["reviewTurn"];
   written?: { content: string; visibility: string };
 }
 
@@ -326,8 +329,9 @@ export class RunEngine {
 
     // A progress check can describe a plausible first move without delivering
     // the review. Keep management-only follow-ups out of the reply judge.
+    const definition = this.deps.reviews?.definitions.get(run.playbookId);
     if (
-      this.deps.reviews?.definitions.has(run.playbookId) &&
+      definition &&
       turn.toolCalls?.length &&
       turn.toolCalls.every(
         (call) => call.toolName === "playbook_manage" && !call.startedRunId,
@@ -367,7 +371,20 @@ export class RunEngine {
         reply: content.slice(0, MAX_REPLY_EVIDENCE_CHARACTERS),
       },
     });
-    await this.evaluateGateAfterEvidence(updatedRun.id, { evidenceId });
+    await this.evaluateGateAfterEvidence(updatedRun.id, {
+      evidenceId,
+      reviewTurn: definition
+        ? {
+            startedAt: turn.startedAt,
+            intent: definition.intent,
+            // List tools can show records without pinning an individual revision.
+            readSource:
+              turn.toolCalls?.some(
+                (call) => call.ok && call.toolName === definition.listTool,
+              ) ?? false,
+          }
+        : undefined,
+    });
     return { recorded: true };
   }
 
@@ -411,6 +428,7 @@ export class RunEngine {
           state,
           goal: state.doneWhen,
           evidence: [candidate],
+          reviewTurn: trigger?.reviewTurn,
         });
       } else if (state.verifyWrite) {
         if (

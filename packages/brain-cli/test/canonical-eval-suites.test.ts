@@ -123,7 +123,7 @@ const expectedCaseCounts: Record<SuiteName, number> = {
   paperstage: 2,
   "paperstage-reports": 2,
   providers: 2,
-  capabilities: 20,
+  capabilities: 22,
   network: 21,
   team: 54,
   docs: 8,
@@ -379,7 +379,7 @@ describe("canonical eval recipe ladder", () => {
         ),
       )
     ).flat();
-    expect(testCases.length).toBe(292);
+    expect(testCases.length).toBe(294);
     for (const testCase of testCases) {
       expect(
         testCase.tags?.filter(

@@ -152,7 +152,9 @@ export const agendaDecideBy: AgendaStep<
   StepShape & { decisionBy: z.ZodOptional<z.ZodString> }
 > = defineAction({
   name: "decide-by",
-  description: `Set when a submitted record expects its answer, decisionBy as YYYY-MM-DD. ${TAKES_RECORD}`,
+  description: `Set the expected decision date for a submitted record only when asked. Requires decisionBy as YYYY-MM-DD; cannot clear it. Never use it for a reminder or a suggested check-in. ${TAKES_RECORD}`,
+  agentRequest:
+    "Does the person ask to save or update an expected decision date and give the date? Accept this in any language, including when the date is in a separate sentence. They need not mention a submission, application or record name. If no specific date is given, return met=false even for “set a decision date”. A review, question, check-in, reminder or request not to change it does not count.",
   permission: "admin",
   input: stepInput.extend({ decisionBy: z.string().max(40).optional() }),
   output: moveResultSchema,

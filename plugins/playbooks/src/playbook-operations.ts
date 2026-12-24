@@ -229,7 +229,7 @@ export class PlaybookOperations {
           data.guidance =
             "If asked only whether the review is complete, say yes and name the review. Stop there. If also asked about the underlying work, check its live records separately. Give technical details only on explicit request.";
         } else if (run?.status === "active") {
-          data.guidance = `Suggested progress reply: “${review.progressExample}” If this fits, use it on its own in the person's language. Otherwise name only the concrete next action still needed and why. Do not recite the completion criteria or continue the review unless asked.`;
+          data.guidance = `For a recap, use only the conversation to say where you left off and what remains undecided, respecting anything set aside. No step titles. Stop there; don't look up more records. If asked whether it's finished, suggested progress reply: “${review.progressExample}” If this fits, use it on its own in the person's language. Otherwise name only the concrete next action still needed and why. Do not recite the completion criteria or continue the review unless asked.`;
         } else if (!run && conversationId && !input.runId && !input.lifecycle) {
           data.guidance =
             "There is no record of this review in this conversation. If asked about progress, say just that. The definition and its starting point do not mean a review is underway.";
@@ -316,6 +316,10 @@ export class PlaybookOperations {
           });
       // Other runs are this conversation's own, as status reports them.
       const data = await this.getStatus({ runId: run.id, conversationId });
+      if (this.reviews.definitions.has(run.playbookId)) {
+        data.guidance =
+          "Answer in chat, not with an event. Never send an event to record a read or a recommendation. If asked for only a count, list or fact, give just that and wait. For a recommendation, name the item and distinguish your advice from any decision already made.";
+      }
       if (completed) {
         const comparison = await this.reviews.compare(completed);
         if (comparison) {
@@ -784,7 +788,7 @@ export class PlaybookOperations {
         id: last.playbookId,
         source: "active-playbook",
         title: "Completed review (not active)",
-        content: `Last review in this conversation: ${last.playbookId}, finished. Answer follow-ups directly. Discuss hypothetical changes without acting; use the record's own tools for decisions and edits. Only start a review for a fresh request. If asked to repeat the review, use ${last.playbookId} unless they name another.`,
+        content: `Last review in this conversation: ${last.playbookId}, finished. Answer follow-ups directly. For a lookup, use the exact record or list without guessed filters. A channel isn't a project; an empty filtered list doesn't mean the record is missing. Discuss hypothetical changes without acting; use the record's own tools for decisions and edits. Only start a review for a fresh request. If asked to repeat the review, use ${last.playbookId} unless they name another.`,
       };
     }
     const playbook = await this.getPlaybook(run.playbookId);

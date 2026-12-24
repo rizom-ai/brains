@@ -11,5 +11,5 @@ bundles: [add-on]
 docs: [docs/feature-overview]
 maturity: Pilot
 note: opt-in; first on the board brain
-checkedAt: 0.2.0-alpha.1184 # A watched record can start a project after review. Go for it alone still moves it to In.
+checkedAt: 0.2.0-alpha.1186 # A watched record can start a project after review. Go for it alone still moves it to In.
 ---

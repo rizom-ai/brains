@@ -303,6 +303,7 @@ describe("PlaybooksPlugin", () => {
         sender?: string;
         role?: string;
         assistantTurn?: boolean;
+        toolCalls?: { toolName: string; ok: boolean }[];
       },
     ): Promise<void> {
       await harness.sendMessage(
@@ -318,6 +319,7 @@ describe("PlaybooksPlugin", () => {
               : {
                   assistantTurn: {
                     startedAt: options.startedAt,
+                    toolCalls: options.toolCalls,
                     retrieved: [{ entityType: "note", entityId: "seed" }],
                   },
                 },
@@ -418,6 +420,112 @@ describe("PlaybooksPlugin", () => {
         excerpts: [],
       });
       expect((await runState(harness, runId)).status).toBe("completed");
+    });
+
+    it("checks a review against only the request paired with the saved answer", async () => {
+      const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+      const judge = mock(
+        async (_input: { material: string; instruction: string }) => ({
+          verdict: {
+            requestScope: "separate_task",
+            met: true,
+            reason: "The reply recommends a first action.",
+          },
+          usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+        }),
+      );
+      const shell = harness.getMockShell();
+      Object.assign(shell, { judge });
+      const conversationId = "reply-evidence";
+      const startedAt = new Date(Date.now() + 1000).toISOString();
+      const request = "Unrelated: what should I pack first?";
+      const content =
+        "Pack your passport first because you'll need it to board.";
+      const question = {
+        id: "question",
+        conversationId,
+        role: "user",
+        content: request,
+        timestamp: startedAt,
+        metadata: null,
+      };
+      const answer = { ...question, id: "reply-1", role: "assistant", content };
+      const earlier = {
+        ...question,
+        id: "previous",
+        timestamp: "2020-01-01T00:00:00.000Z",
+        content: "Finish my review.",
+      };
+      let messages = [earlier, question, answer];
+      const getMessages = mock(async (_id: string) => messages);
+      Object.assign(shell.getConversationService(), { getMessages });
+      await installPlaybooks(harness);
+      addPlaybookEntity(
+        harness,
+        {
+          ...playbookBody,
+          states: [
+            {
+              ...transformState,
+              doneWhen: ["Recommend the first action and why."],
+            },
+            completeState,
+          ],
+        },
+        "board-review",
+      );
+      const runId = await startRun(harness, conversationId, "board-review");
+      await reply(harness, {
+        startedAt,
+        content,
+        toolCalls: [
+          { toolName: "opportunity-agenda_list", ok: true },
+          { toolName: "action-board_list", ok: false },
+        ],
+      });
+      expect(getMessages).toHaveBeenCalledWith(conversationId, { limit: 3 });
+      expect(judge).toHaveBeenCalledTimes(1);
+      const material = judge.mock.calls[0]?.[0].material ?? "";
+      expect(JSON.parse(material)).toMatchObject({
+        review: { id: "board-review", request },
+        reply: content,
+      });
+      expect(material).not.toContain(earlier.content);
+      const first = judge.mock.calls[0]?.[0];
+      if (!first) throw new Error("Missing review check");
+      expect(first.instruction).not.toContain("live source was read");
+      await reply(harness, {
+        startedAt,
+        content,
+        toolCalls: [{ toolName: "action-board_list", ok: true }],
+      });
+      expect(judge.mock.calls[1]?.[0].instruction).toContain(
+        "live source was read",
+      );
+      const saved = await harness
+        .getMockShell()
+        .getRuntimeState()
+        .scoped({ namespace: "playbooks.runs", schema: playbookRunSchema })
+        .list();
+      expect(saved).toHaveLength(1);
+      expect(saved[0]?.value).toMatchObject({
+        status: "active",
+        gateVerdicts: [{ met: false }],
+      });
+      expect(JSON.stringify(saved)).not.toContain(request);
+      for (messages of [
+        [],
+        [earlier, answer],
+        [question, { ...answer, id: "wrong" }],
+        [{ ...question, conversationId: "other" }, answer],
+        [{ ...question, content: "x".repeat(8001) }, answer],
+        [{ ...earlier, timestamp: startedAt }, question, answer],
+      ]) {
+        await reply(harness, { startedAt, content });
+      }
+      expect(getMessages).toHaveBeenCalledTimes(8);
+      expect(judge).toHaveBeenCalledTimes(2);
+      expect((await runState(harness, runId)).status).toBe("active");
     });
 
     it("offers a skip but not the automatic advance on a reply step", async () => {
