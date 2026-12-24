@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1186
+
+### Patch Changes
+
+- [#1893](https://github.com/rizom-ai/brains/pull/1893) [`2ccf956`](https://github.com/rizom-ai/brains/commit/2ccf9569923ef1893f7f75337e15019e7909803b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep usable links in visitor answers' source footers. Omit rejected links and identifiable unlinked titles from those rows without removing labels from ordinary prose or changing source attribution.
+
+- [#1892](https://github.com/rizom-ai/brains/pull/1892) [`eb32c42`](https://github.com/rizom-ai/brains/commit/eb32c42253d4ba3aa7c705fae24c5a8d0e0e147b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio now requests a fixed 1 on the app icon so reminders can appear on devices that hide numberless badges. It is not an unread count and clears when you return to Studio.
+
 ## 0.2.0-alpha.1185
 
 ### Patch Changes

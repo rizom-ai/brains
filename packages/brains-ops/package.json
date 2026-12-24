@@ -1,6 +1,6 @@
 {
   "name": "@rizom/ops",
-  "version": "0.2.0-alpha.1185",
+  "version": "0.2.0-alpha.1186",
   "description": "Operator CLI for managing private brain fleet registry repos",
   "keywords": [
     "brains",

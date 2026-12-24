@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1186
+
+### Patch Changes
+
+- [#1892](https://github.com/rizom-ai/brains/pull/1892) [`eb32c42`](https://github.com/rizom-ai/brains/commit/eb32c42253d4ba3aa7c705fae24c5a8d0e0e147b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio now requests a fixed 1 on the app icon so reminders can appear on devices that hide numberless badges. It is not an unread count and clears when you return to Studio.
+- Updated dependencies [[`2ccf956`](https://github.com/rizom-ai/brains/commit/2ccf9569923ef1893f7f75337e15019e7909803b)]:
+  - @brains/utils@0.2.0-alpha.1186
+  - @brains/sdk@0.2.0-alpha.1186
+  - @brains/contracts@0.2.0-alpha.1186
+  - @brains/document@0.2.0-alpha.1186
+  - @brains/operator-view-react@0.2.0-alpha.1186
+  - @brains/app-ui-react@0.2.0-alpha.1186
+  - @brains/console-theme@0.2.0-alpha.1186
+  - @brains/brand-rizom@0.2.0-alpha.1186
+  - @brains/installable@0.2.0-alpha.1186
+
 ## 0.2.0-alpha.1185
 
 ### Patch Changes
