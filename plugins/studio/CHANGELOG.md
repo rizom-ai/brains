@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1187
+
+### Patch Changes
+
+- [#1891](https://github.com/rizom-ai/brains/pull/1891) [`d8aaab0`](https://github.com/rizom-ai/brains/commit/d8aaab0e7d9adda94218c1287c190425116644e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Slack channel can lead into a room, as a Discord channel can. An admin connects it in Studio under **Who is here**: from then on messages, replies, files, edits and deletions go both ways, and everyone appears under their own name. What is said in a Slack thread answers the message the thread is about, and an answer from the room goes into that thread. The brain's answers now go where the question was asked, on Discord too. A channel shared with another organization cannot be connected. The Slack app needs the bot scope `chat:write.customize`.
+- Updated dependencies [[`d8aaab0`](https://github.com/rizom-ai/brains/commit/d8aaab0e7d9adda94218c1287c190425116644e0)]:
+  - @brains/contracts@0.2.0-alpha.1187
+  - @brains/sdk@0.2.0-alpha.1187
+  - @brains/document@0.2.0-alpha.1187
+  - @brains/operator-view-react@0.2.0-alpha.1187
+  - @brains/app-ui-react@0.2.0-alpha.1187
+  - @brains/brand-rizom@0.2.0-alpha.1187
+  - @brains/console-theme@0.2.0-alpha.1187
+  - @brains/installable@0.2.0-alpha.1187
+  - @brains/utils@0.2.0-alpha.1187
+
 ## 0.2.0-alpha.1186
 
 ### Patch Changes
