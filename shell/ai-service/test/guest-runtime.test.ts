@@ -629,6 +629,83 @@ describe("guest runtime boundary", () => {
       expect(stored).not.toContain("hubs:check");
     });
 
+    it("keeps only usable links in a guest source footer before history and related reading", async () => {
+      const call = { toolName: "system_search", toolCallId: "search" };
+      const guestAnswerSources = mock(async () => []);
+      const h = harness(conversation, [], { entityLinks, guestAnswerSources });
+      const link = "[Why](cite:local:site-content:foundation:why)";
+      const resolved = "[Why](https://brain.example/#why)";
+      const mission = "[Mission](https://brain.example/#mission)";
+      const missing = "[Other](cite:local:site-content:not-read)";
+      const body = "A commons.";
+      for (const [row, expected, ids] of [
+        [
+          `Sources: ${link} · Living memory: two ways in · [Mission](/#mission)`,
+          `Sources: ${resolved} · ${mission}`,
+          ["site-content:foundation:mission", "site-content:foundation:why"],
+        ],
+        [`${link} · ${missing}`, resolved, ["site-content:foundation:why"]],
+        [`${link} · Our mission`, resolved, ["site-content:foundation:why"]],
+        [
+          `**Sources:** ${missing} • ${link} • [No](https://example.org/)`,
+          `**Sources:** ${resolved}`,
+          ["site-content:foundation:why"],
+        ],
+        [`Sources: ${missing}`, "", []],
+        [
+          `Sources: [**Why**][ref] · ${missing}\n\n[ref]: cite:local:site-content:foundation:why`,
+          `Sources: [**Why**][ref]\n\n[ref]: https://brain.example/#why`,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `Sources: ${link} · \`${missing}\``,
+          `Sources: ${resolved} · \`${missing}\``,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `See ${missing} and ${link}.`,
+          `See Other and ${resolved}.`,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `${link} · Do not share your password`,
+          `${resolved} · Do not share your password`,
+          ["site-content:foundation:why"],
+        ],
+        [
+          `${link} · ${missing}\n\nAnother paragraph.`,
+          `${resolved} · Other\n\nAnother paragraph.`,
+          ["site-content:foundation:why"],
+        ],
+      ] as const) {
+        const text = `${body}\n\n${row}`;
+        h.generate.mockResolvedValue({
+          text,
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          steps: [
+            {
+              toolCalls: [{ ...call, input: {} }],
+              toolResults: [
+                { ...call, output: { success: true, data: { results } } },
+              ],
+            },
+          ],
+        });
+        const reply = await h.service.chat(
+          "Why?",
+          conversation.id,
+          guestContext,
+        );
+        const answer = expected ? `${body}\n\n${expected}` : body;
+        expect(reply.text).toBe(answer);
+        expect(sourceIds(reply.cards)).toEqual([...ids]);
+        expect(guestAnswerSources).toHaveBeenLastCalledWith({ answer });
+        expect(
+          JSON.stringify(h.conversations.addMessage.mock.calls.at(-1)),
+        ).toContain(JSON.stringify(answer));
+      }
+    });
+
     it("never resolves a guessed URL, unread section, failed read or a previous turn's ID", async () => {
       const h = harness(conversation, [], { entityLinks });
       const call = { toolName: "system_get", toolCallId: "get" };

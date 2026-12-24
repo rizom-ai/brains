@@ -5,6 +5,7 @@ title: Let visitors ask on the site
 canDo: Let visitors ask the brain on its site, answered from public content only, screened against the site's topics and kept under a monthly budget; reusable answers become FAQs the owner can publish
 feature: "`web-chat` guest Ask (`/ask` or embedded in Dashboard), editable drafts from public readings and skill examples, published `faq` answers; Brain → Spending sets the shared budget; Brain → Access & visitors → Visitor questions monitors activity separately from personal Chat"
 # Guide review: visitors are not offered admin guide submissions.
+# Ask review at alpha.1184: Generated source rows omit rejected links and identifiable unlinked titles. Ordinary prose and authored FAQ answers stay intact.
 # Ask review at alpha.1181: Ask looks for requested sources afresh and can retry when the first search returns text but no linkable page.
 packages:
   - "@brains/web-chat"
