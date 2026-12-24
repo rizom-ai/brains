@@ -1,5 +1,24 @@
 # @brains/site-professional
 
+## 0.2.0-alpha.1187
+
+### Patch Changes
+
+- Updated dependencies [[`d8aaab0`](https://github.com/rizom-ai/brains/commit/d8aaab0e7d9adda94218c1287c190425116644e0)]:
+  - @brains/contracts@0.2.0-alpha.1187
+  - @brains/blog@0.2.0-alpha.1187
+  - @brains/decks@0.2.0-alpha.1187
+  - @brains/faq@0.2.0-alpha.1187
+  - @brains/sdk@0.2.0-alpha.1187
+  - @rizom/brain-ui@0.2.0-alpha.1187
+  - @brains/knowledge-map@0.2.0-alpha.1187
+  - @brains/profile@0.2.0-alpha.1187
+  - @brains/content-formatters@0.2.0-alpha.1187
+  - @brains/site-atlas@0.2.0-alpha.1187
+  - @brains/site-composition@0.2.0-alpha.1187
+  - @brains/site-info@0.2.0-alpha.1187
+  - @brains/utils@0.2.0-alpha.1187
+
 ## 0.2.0-alpha.1186
 
 ### Patch Changes

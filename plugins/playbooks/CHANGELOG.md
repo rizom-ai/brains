@@ -1,5 +1,17 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1187
+
+### Patch Changes
+
+- Updated dependencies [[`d8aaab0`](https://github.com/rizom-ai/brains/commit/d8aaab0e7d9adda94218c1287c190425116644e0)]:
+  - @brains/contracts@0.2.0-alpha.1187
+  - @brains/sdk@0.2.0-alpha.1187
+  - @brains/action-items@0.2.0-alpha.1187
+  - @brains/content-formatters@0.2.0-alpha.1187
+  - @brains/opportunity-pipeline@0.2.0-alpha.1187
+  - @brains/utils@0.2.0-alpha.1187
+
 ## 0.2.0-alpha.1186
 
 ### Patch Changes
