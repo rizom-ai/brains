@@ -161,7 +161,9 @@ class WebViewMediaBrowser implements MediaBrowser {
   }
 
   private createView(viewport: ViewportOptions): Bun.WebView {
-    const args = [...(this.options.args ?? [])];
+    // Headless Chromium otherwise rounds every letter to whole pixels, so words
+    // run together or drift apart in small print.
+    const args = ["--font-render-hinting=none", ...(this.options.args ?? [])];
     if (process.getuid?.() === 0 && !args.includes("--no-sandbox")) {
       args.push("--no-sandbox");
     }
@@ -171,7 +173,7 @@ class WebViewMediaBrowser implements MediaBrowser {
       ...(this.options.executablePath
         ? { path: this.options.executablePath }
         : {}),
-      ...(args.length > 0 ? { argv: args } : {}),
+      argv: args,
     };
     return new Bun.WebView({
       width: viewport.width,

@@ -1,7 +1,9 @@
 import { expect, it } from "bun:test";
 import { readdir, readFile } from "node:fs/promises";
 import { basename } from "node:path";
-import { renderPdf, screenshotPng } from "../src";
+import { z } from "@brains/utils/zod";
+import { readWebfontFiles, WEBFONTS_PATH } from "@brains/webfonts";
+import { createChromiumBrowserFactory, renderPdf, screenshotPng } from "../src";
 
 const chromePath = process.env["BUN_WEBVIEW_TEST_CHROME_PATH"];
 
@@ -212,4 +214,30 @@ it.skipIf(!chromePath)(
     }
   },
   60_000,
+);
+
+it.skipIf(!chromePath)(
+  "places letters at their exact widths, not on whole pixels",
+  async () => {
+    if (!chromePath) throw new Error("WebView test Chrome path is missing");
+    const browser = await createChromiumBrowserFactory({
+      executablePath: chromePath,
+    }).launch();
+    try {
+      const page = await browser.newPage();
+      const fonts = await readWebfontFiles();
+      const barlow = fonts[`${WEBFONTS_PATH}/barlow-400.woff2`];
+      const width = await page.evaluate(`(async () => {
+        const face = new FontFace("Barlow", "url(data:font/woff2;base64,${barlow})");
+        document.fonts.add(await face.load());
+        document.body.innerHTML = '<span style="font:13px Barlow">by tools</span>';
+        return document.querySelector("span").getBoundingClientRect().width;
+      })()`);
+      // The letters' own widths add up to a fraction; rounded ones never do.
+      expect(Number.isInteger(z.number().parse(width))).toBe(false);
+    } finally {
+      await browser.close();
+    }
+  },
+  30_000,
 );
