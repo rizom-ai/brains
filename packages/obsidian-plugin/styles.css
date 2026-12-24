@@ -180,3 +180,79 @@
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
+
+/* Commented passages in the note; the thread being looked at stands out. */
+.rizom-brain-comment {
+  background-color: var(--text-highlight-bg);
+  cursor: pointer;
+}
+
+.rizom-brain-comment-active {
+  background-color: var(--text-highlight-bg-active, var(--text-highlight-bg));
+  box-shadow: 0 2px 0 var(--interactive-accent);
+}
+
+/* The Comments panel: a card per thread. */
+.rizom-brain-comment-thread {
+  margin-bottom: var(--size-4-3);
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  user-select: text;
+}
+
+.rizom-brain-comment-thread-active {
+  border-color: var(--interactive-accent);
+}
+
+/* The words a thread is about; pressing them shows them in the note. */
+.rizom-brain-comment-quote {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 0 var(--size-4-2);
+  padding: 0 0 0 var(--size-4-2);
+  border: 0;
+  border-left: 3px solid var(--text-highlight-bg);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-style: italic;
+  text-align: start;
+  white-space: normal;
+}
+
+button.rizom-brain-comment-quote {
+  cursor: pointer;
+}
+
+.rizom-brain-comment-remark {
+  margin-bottom: var(--size-4-2);
+}
+
+.rizom-brain-comment-who {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.rizom-brain-comment-said {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rizom-brain-comment-box {
+  width: 100%;
+  resize: vertical;
+}
+
+.rizom-brain-comments-resolved > summary {
+  margin-bottom: var(--size-4-2);
+  color: var(--text-muted);
+  cursor: pointer;
+}

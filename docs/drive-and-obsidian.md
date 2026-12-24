@@ -173,6 +173,12 @@ The drive answers both for a sync client: `.brain/brains` lists the brains its p
 
 A link to another brain's entry that stops resolving, because the entry is gone or the brain no longer answers, is flagged in the Inbox; the link stays as you wrote it. Your brain resolves an entry that brain shares with yours, not only its public ones, when that brain trusts yours.
 
+## Comment on a passage
+
+People who can read an entry comment on a passage of it and answer each other in a thread, in Studio and in Obsidian. In Obsidian, **Comment on selection** starts a thread on the selected words, the **Comments** panel lists the threads of the open note, and their passages are highlighted in the editor. [Writing in Obsidian](./guides/obsidian.md#comment-on-a-passage) has the steps.
+
+The drive answers for a sync client: `GET .brain/comments?path=<file>` lists the threads on the entry a file is, and `POST .brain/comments` opens a thread, answers, resolves, reopens, attaches a thread to another passage or removes one, as the person the app password belongs to. A passage is sent as its words and the words around it, never as a position, so the brain finds it in its own copy of the entry and a file with unsent edits needs no upload first. Threads are kept by the brain and are not files on the drive.
+
 ## Related docs
 
 - [Studio](./studio.md)
