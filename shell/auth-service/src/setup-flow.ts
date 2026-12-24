@@ -136,12 +136,20 @@ export class SetupFlow {
     const url = new URL(request.url);
     const token =
       url.searchParams.get("setup_token") ?? url.searchParams.get("token");
-    if (!token) return undefined;
+    return token ? this.resolveToken(token) : undefined;
+  }
+
+  async resolveToken(token: string): Promise<ResolvedSetupToken | undefined> {
     const target = await this.setupStateStore.getSetupTokenTarget(
       token,
       Math.floor(Date.now() / 1000),
     );
     return target ? { token, ...target } : undefined;
+  }
+
+  /** Where a person lands once they are in. */
+  homePath(): string {
+    return this.resolveHomePath();
   }
 
   async hasValidSetupToken(request: Request): Promise<boolean> {
@@ -256,7 +264,10 @@ export class SetupFlow {
     }
 
     return htmlResponse((nonce) =>
-      renderSetupPage(setup.token, nonce, this.resolveHomePath()),
+      renderSetupPage(setup.token, nonce, this.homePath(), {
+        // The first person here has nobody to be invited by.
+        throughBrain: setup.targetUserId !== null,
+      }),
     );
   }
 

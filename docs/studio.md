@@ -11,7 +11,7 @@ This page describes what Studio shows. For how content is stored and synced, see
 Studio has no passwords. People sign in at `/login` with a passkey:
 
 - The first Admin registers a passkey through the one-time `/setup` link a new brain prints on first boot (see [Interface Setup](./interface-setup.md#http-mcp)).
-- Everyone else is invited from **Brain → Administration → Invitations** and registers a passkey from the invitation link.
+- Everyone else is invited from **Brain → Administration → Invitations** and opens the invitation link. There they register a passkey, or use a brain they already have: they approve on that brain, and sign in here through it from then on.
 
 Any signed-in person can open Studio, but what they see depends on their role:
 

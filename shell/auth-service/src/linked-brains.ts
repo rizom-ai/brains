@@ -19,7 +19,7 @@ import {
   verifiedEvidence,
 } from "./identity-store";
 import type { RefreshTokenPersistence } from "./refresh-token-store";
-import type { AuthRuntimeDB } from "./runtime-db";
+import type { AuthRuntimeDB, AuthTransaction } from "./runtime-db";
 import {
   authIdentities,
   authIdentityEvidence,
@@ -28,10 +28,6 @@ import {
   type AuthIdentity,
 } from "./runtime-schema";
 import type { AuthSessionPersistence } from "./session-store";
-
-type AuthTransaction = Parameters<
-  Parameters<AuthRuntimeDB["transaction"]>[0]
->[0];
 
 /** What removing a linked brain ended. */
 export interface LinkedBrainRemoval {

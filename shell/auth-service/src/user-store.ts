@@ -22,7 +22,7 @@ import {
 
 /** The auth user with this id; throws when there is none. */
 export async function requireAuthUser(
-  db: AuthRuntimeDB,
+  db: Pick<AuthRuntimeDB, "select">,
   userId: string,
 ): Promise<AuthUser> {
   const user = await findAuthUser(db, userId);
