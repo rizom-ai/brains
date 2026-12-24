@@ -1,5 +1,14 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1192
+
+### Patch Changes
+
+- [#1906](https://github.com/rizom-ai/brains/pull/1906) [`d7d725c`](https://github.com/rizom-ai/brains/commit/d7d725c5c1079f31bdd590dfa8b24b875a733c34) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat asks before creating a Board card for a wider audience. A vague request to handle blocked work no longer counts as a request to resume it. When several reviews are open in one chat, the answer follows the review that was started or explicitly looked up rather than the first one in storage.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1192
+  - @brains/utils@0.2.0-alpha.1192
+
 ## 0.2.0-alpha.1191
 
 ### Patch Changes

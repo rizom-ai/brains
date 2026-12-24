@@ -1,5 +1,30 @@
 # @brains/core
 
+## 0.2.0-alpha.1192
+
+### Patch Changes
+
+- [#1908](https://github.com/rizom-ai/brains/pull/1908) [`717ccba`](https://github.com/rizom-ai/brains/commit/717ccba68732f9632bcec500f5dd04809d1b1004) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a background job that derives content expires or stops, the brain now asks the model to stop too. A cancelled attempt that finishes late no longer starts applying its results.
+
+- [#1912](https://github.com/rizom-ai/brains/pull/1912) [`5896e25`](https://github.com/rizom-ai/brains/commit/5896e25b6b690888b02b4ed2e92e05653cf786c6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain is guided to ask what you want to connect when the target is unclear, use the matching Studio form for setup, and avoid looking for private account information in saved content. If a setup link uses the wrong field, the reply names eligible fields and their labels without repeating the submitted values. For members, the brain is also guided to give general advice without searching personal records and to run independent lookups together.
+
+- [#1910](https://github.com/rizom-ai/brains/pull/1910) [`8048b7a`](https://github.com/rizom-ai/brains/commit/8048b7ade77980001eeb2ac37aec697b47b12bb4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain now sends shorter instructions for typed fields when saving or editing entries. When answering a contact question, it is also asked to leave out unrelated contact details from the same record.
+
+- [#1909](https://github.com/rizom-ai/brains/pull/1909) [`1a7e9b1`](https://github.com/rizom-ai/brains/commit/1a7e9b1fefc42281e3fdf17321ddd062e2f5d6ad) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When saving pasted text, a follow-up question now keeps the draft and its title with the original author and audience. Approving an earlier save uses the text shown for that approval, even if another draft is waiting for an answer.
+- Updated dependencies [[`717ccba`](https://github.com/rizom-ai/brains/commit/717ccba68732f9632bcec500f5dd04809d1b1004), [`b16eb8f`](https://github.com/rizom-ai/brains/commit/b16eb8f8b92b7e2633b388ac9ef306245e03b984), [`d7d725c`](https://github.com/rizom-ai/brains/commit/d7d725c5c1079f31bdd590dfa8b24b875a733c34)]:
+  - @brains/plugins@0.2.0-alpha.1192
+  - @brains/contracts@0.2.0-alpha.1192
+  - @brains/image@0.2.0-alpha.1192
+  - @brains/http-host@0.2.0-alpha.1192
+  - @brains/atproto-contracts@0.2.0-alpha.1192
+  - @brains/operation-context@0.2.0-alpha.1192
+  - @brains/site-composition@0.2.0-alpha.1192
+  - @brains/templates@0.2.0-alpha.1192
+  - @brains/recurring-checks@0.2.0-alpha.1192
+  - @brains/utils@0.2.0-alpha.1192
+  - @brains/runtime-state@0.2.0-alpha.1192
+  - @brains/scheduler@0.2.0-alpha.1192
+
 ## 0.2.0-alpha.1191
 
 ### Patch Changes

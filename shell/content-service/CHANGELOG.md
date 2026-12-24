@@ -1,5 +1,18 @@
 # @brains/content-service
 
+## 0.2.0-alpha.1192
+
+### Patch Changes
+
+- Updated dependencies [[`5896e25`](https://github.com/rizom-ai/brains/commit/5896e25b6b690888b02b4ed2e92e05653cf786c6), [`b16eb8f`](https://github.com/rizom-ai/brains/commit/b16eb8f8b92b7e2633b388ac9ef306245e03b984), [`d7d725c`](https://github.com/rizom-ai/brains/commit/d7d725c5c1079f31bdd590dfa8b24b875a733c34)]:
+  - @brains/ai-service@0.2.0-alpha.1192
+  - @brains/contracts@0.2.0-alpha.1192
+  - @brains/job-queue@0.2.0-alpha.1192
+  - @brains/content-formatters@0.2.0-alpha.1192
+  - @brains/entity-service@0.2.0-alpha.1192
+  - @brains/templates@0.2.0-alpha.1192
+  - @brains/utils@0.2.0-alpha.1192
+
 ## 0.2.0-alpha.1191
 
 ### Patch Changes

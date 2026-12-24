@@ -1,5 +1,15 @@
 # @brains/admin
 
+## 0.2.0-alpha.1192
+
+### Patch Changes
+
+- [#1911](https://github.com/rizom-ai/brains/pull/1911) [`b16eb8f`](https://github.com/rizom-ai/brains/commit/b16eb8f8b92b7e2633b388ac9ef306245e03b984) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On OpenAI, the chat agent loads the detailed Administration action form when needed instead of sending it on every Admin request. Access checks and approvals are unchanged. Small read tools remain directly available.
+- Updated dependencies [[`d7d725c`](https://github.com/rizom-ai/brains/commit/d7d725c5c1079f31bdd590dfa8b24b875a733c34)]:
+  - @brains/contracts@0.2.0-alpha.1192
+  - @brains/sdk@0.2.0-alpha.1192
+  - @brains/utils@0.2.0-alpha.1192
+
 ## 0.2.0-alpha.1191
 
 ### Patch Changes
