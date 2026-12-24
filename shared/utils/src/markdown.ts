@@ -15,10 +15,18 @@ const linkProcessor = remark().use(remarkGfm);
 export function markdownLinks(markdown: string): {
   destinations: ReadonlySet<string>;
   prose: string;
-  /** A separate trailing paragraph with links, after at least one other
-   * visible block. Reference definitions don't count as visible blocks. */
-  trailingParagraph:
-    | { start: number; end: number; links: ReadonlyMap<string, string> }
+  /** The last top-level paragraph or list when it ends the document.
+   * Offsets refer to the original Markdown. Definitions aren't visible. */
+  trailingBlock:
+    | {
+        start: number;
+        end: number;
+        separate: boolean;
+        type: "paragraph" | "list";
+        /** A standalone introduction before a final list, following other copy. */
+        introStart?: number;
+        links: readonly { start: number; end: number; url: string }[];
+      }
     | undefined;
   rewrite: (resolve: (url: string) => string | undefined) => string;
 } {
@@ -43,15 +51,23 @@ export function markdownLinks(markdown: string): {
   const blocks = tree.children.filter((node) => node.type !== "definition");
   const last = blocks.at(-1);
   const range = last?.position;
-  const trailingParagraph =
-    blocks.length > 1 &&
-    last?.type === "paragraph" &&
+  const prior = blocks.at(-2);
+  const introStart =
+    last?.type === "list" &&
+    blocks.length > 2 &&
+    (prior?.type === "paragraph" || prior?.type === "heading")
+      ? prior.position?.start.offset
+      : undefined;
+  const trailingBlock =
+    (last?.type === "paragraph" || last?.type === "list") &&
     range?.start.offset !== undefined &&
     range.end.offset !== undefined
       ? {
           start: range.start.offset,
           end: range.end.offset,
-          links: new Map<string, string>(),
+          separate: blocks.length > 1,
+          type: last.type,
+          ...(introStart !== undefined && { introStart }),
         }
       : undefined;
   const destinations = new Set<string>();
@@ -63,23 +79,20 @@ export function markdownLinks(markdown: string): {
       node.type === "linkReference"
         ? definitions.get(node.identifier)
         : node.url;
-    if (node.type !== "definition" && url) {
-      destinations.add(url);
-      if (
-        trailingParagraph &&
-        start >= trailingParagraph.start &&
-        end <= trailingParagraph.end
-      )
-        trailingParagraph.links.set(markdown.slice(start, end), url);
-    }
+    if (node.type !== "definition" && url) destinations.add(url);
     return [{ start, end, url, node }];
   });
   return {
     destinations,
     prose: prose.join(" "),
-    trailingParagraph: trailingParagraph?.links.size
-      ? trailingParagraph
-      : undefined,
+    trailingBlock: trailingBlock && {
+      ...trailingBlock,
+      links: spans.flatMap(({ start, end, url }) =>
+        url && start >= trailingBlock.start && end <= trailingBlock.end
+          ? [{ start, end, url }]
+          : [],
+      ),
+    },
     rewrite(resolve): string {
       let result = "";
       let cursor = 0;
