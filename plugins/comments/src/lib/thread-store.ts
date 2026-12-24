@@ -1,0 +1,506 @@
+import {
+  COMMENT_ENTITY_TYPE,
+  COMMENT_THREAD_LENGTH,
+  type CommentAction,
+  type CommentMark,
+  type CommentPassage,
+  type CommentPerson,
+  type CommentThread,
+} from "@brains/contracts";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import {
+  internalFullScope,
+  permissionToVisibilityScope,
+  type ServiceEntityReads,
+  type ServiceEntityWrites,
+} from "@brains/sdk/internal/service-runtime";
+import {
+  PASSAGE_CONTEXT,
+  locatePassage,
+  makePassageAnchor,
+  movePassages,
+  type PassageRange,
+} from "@brains/utils/passage-anchor";
+import { decodeRemarks, encodeRemarks } from "../entity/remarks";
+import { commentFieldsSchema, type CommentFields } from "../entity/schema";
+import { threadId, threadStamp } from "./thread-id";
+import { threadVisibility } from "./thread-visibility";
+
+export interface ThreadStoreDeps {
+  reads: Pick<ServiceEntityReads, "getEntity" | "listEntities">;
+  writes: Pick<
+    ServiceEntityWrites,
+    "createEntity" | "updateEntity" | "deleteEntity"
+  >;
+  now: () => Date;
+}
+
+/** Why a request was turned down, in words for the person who made it. */
+export class CommentRefusal extends Error {
+  readonly reason: "not_found" | "permission_denied" | "conflict";
+
+  constructor(
+    reason: "not_found" | "permission_denied" | "conflict",
+    message: string,
+  ) {
+    super(message);
+    this.name = "CommentRefusal";
+    this.reason = reason;
+  }
+}
+
+/** The most threads one entry's listing reads. */
+const LIST_LIMIT = 500;
+/** How many threads on one entry one second may hold. */
+const MAX_SAME_SECOND = 50;
+/** How often a write that lost to another one is tried again. */
+const MAX_TRIES = 8;
+const SYSTEM_SCOPE = internalFullScope(
+  "threads are kept by the brain; who may read one is decided by its entry",
+);
+
+interface Held {
+  entity: BaseEntity;
+  fields: CommentFields;
+}
+
+/**
+ * The threads of comments on entries, kept as `comment` entities. A person
+ * sees and changes the threads of an entry they can read, and no others;
+ * the brain keeps each thread with its passage while the entry changes.
+ */
+export class ThreadStore {
+  private readonly deps: ThreadStoreDeps;
+
+  constructor(deps: ThreadStoreDeps) {
+    this.deps = deps;
+  }
+
+  /** Every thread of an entry the person can read, oldest first. */
+  async list(
+    entityType: string,
+    entityId: string,
+    person: CommentPerson,
+  ): Promise<CommentThread[]> {
+    await this.entry(entityType, entityId, person);
+    return (await this.held(entityType, entityId)).map(threadOf);
+  }
+
+  /** What a person does with comments; the thread as it then is. */
+  async act(
+    action: CommentAction,
+    person: CommentPerson,
+  ): Promise<CommentThread | undefined> {
+    if (action.act === "open") return this.open(action, person);
+    const { fields } = await this.thread(action.threadId);
+    // The thread of an entry they cannot read is no thread to them.
+    await this.entry(fields.targetType, fields.targetId, person);
+    switch (action.act) {
+      case "answer":
+        return this.change(action.threadId, ({ entity, fields: now }) => {
+          const remarks = decodeRemarks(entity.content);
+          if (remarks.length >= COMMENT_THREAD_LENGTH) {
+            throw new CommentRefusal(
+              "conflict",
+              "This thread is full. Resolve it and open another.",
+            );
+          }
+          return {
+            fields: now,
+            content: encodeRemarks([
+              ...remarks,
+              { ...this.mark(person), text: action.text },
+            ]),
+          };
+        });
+      case "resolve":
+        return this.change(action.threadId, ({ entity, fields: now }) => {
+          const mark = this.mark(person);
+          return {
+            content: entity.content,
+            fields: now.resolved
+              ? now
+              : {
+                  ...now,
+                  resolved: true,
+                  resolvedBy: mark.by,
+                  resolvedName: mark.name,
+                  resolvedAt: mark.at,
+                },
+          };
+        });
+      case "reopen":
+        return this.change(action.threadId, ({ entity, fields: now }) => {
+          const {
+            resolvedBy: _by,
+            resolvedName: _name,
+            resolvedAt: _at,
+            ...open
+          } = now;
+          return {
+            content: entity.content,
+            fields: { ...open, resolved: false },
+          };
+        });
+      case "attach":
+        return this.change(action.threadId, ({ entity, fields: now }) => ({
+          content: entity.content,
+          fields: { ...now, ...action.passage },
+        }));
+      case "remove":
+        if (
+          person.permissionLevel !== "admin" &&
+          fields.author !== person.userId
+        ) {
+          throw new CommentRefusal(
+            "permission_denied",
+            "Only whoever opened a thread, or an admin, can remove it",
+          );
+        }
+        await this.deps.writes.deleteEntity({
+          entityType: COMMENT_ENTITY_TYPE,
+          id: action.threadId,
+        });
+        return undefined;
+    }
+  }
+
+  /**
+   * An entry changed, and whoever changed it holds both versions: each open
+   * thread's passage is followed through the edit and its words renewed.
+   * How many were.
+   */
+  async follow(
+    entityType: string,
+    entityId: string,
+    before: string,
+    after: string,
+  ): Promise<number> {
+    const open = (await this.held(entityType, entityId)).filter(
+      ({ fields }) => !fields.resolved,
+    );
+    // Where each was, in the version it was last found in.
+    const places = open.map(({ fields }) => locatePassage(before, fields));
+    const moved = movePassages(
+      before,
+      after,
+      places.flatMap((place) => (place ? [place] : [])),
+    );
+    const renewed = await Promise.all(
+      open.map(({ entity, fields }, index) => {
+        const range = alignedRange(places, moved, index);
+        return range
+          ? this.renew(entity.id, fields, after, range)
+          : Promise.resolve(false);
+      }),
+    );
+    return renewed.filter(Boolean).length;
+  }
+
+  /**
+   * An entry changed, by any writer. Each open thread's passage is looked
+   * for in the new text, and its words renewed when they are found in other
+   * words than were kept; a thread also takes over its entry's visibility.
+   */
+  async entryChanged(entry: BaseEntity, text: string): Promise<void> {
+    const threads = await this.held(entry.entityType, entry.id);
+    const visibility = threadVisibility(entry.visibility);
+    await Promise.all(
+      threads.map(async ({ entity, fields }) => {
+        if (entity.visibility !== visibility) {
+          await this.change(entity.id, (now) => ({
+            content: now.entity.content,
+            fields: now.fields,
+            visibility,
+          }));
+        }
+        if (fields.resolved) return;
+        const range = locatePassage(text, fields);
+        if (range) await this.renew(entity.id, fields, text, range);
+      }),
+    );
+  }
+
+  /** An entry was renamed: its threads move with it, under its new id. */
+  async entryRenamed(
+    entityType: string,
+    previousId: string,
+    newId: string,
+  ): Promise<string[]> {
+    const threads = await this.held(entityType, previousId);
+    return Promise.all(
+      threads.map(async ({ entity, fields }) => {
+        const prefix = threadId(entityType, previousId, "");
+        const stamp = entity.id.startsWith(prefix)
+          ? entity.id.slice(prefix.length)
+          : threadStamp(new Date(entity.created));
+        const id = threadId(entityType, newId, stamp);
+        await this.deps.writes.createEntity({
+          entity: {
+            id,
+            entityType: COMMENT_ENTITY_TYPE,
+            content: entity.content,
+            metadata: { ...fields, targetId: newId },
+            created: entity.created,
+            visibility: entity.visibility,
+          },
+          options: { conditionalWrite: { expectedRevision: null } },
+        });
+        await this.deps.writes.deleteEntity({
+          entityType: COMMENT_ENTITY_TYPE,
+          id: entity.id,
+        });
+        return id;
+      }),
+    );
+  }
+
+  /** An entry was removed: so are its threads. How many there were. */
+  async entryRemoved(entityType: string, entityId: string): Promise<number> {
+    const threads = await this.held(entityType, entityId);
+    await Promise.all(
+      threads.map(({ entity }) =>
+        this.deps.writes.deleteEntity({
+          entityType: COMMENT_ENTITY_TYPE,
+          id: entity.id,
+        }),
+      ),
+    );
+    return threads.length;
+  }
+
+  private async open(
+    action: Extract<CommentAction, { act: "open" }>,
+    person: CommentPerson,
+  ): Promise<CommentThread> {
+    const entry = await this.entry(action.entityType, action.entityId, person);
+    const at = this.deps.now();
+    const fields: CommentFields = {
+      targetType: action.entityType,
+      targetId: action.entityId,
+      ...action.passage,
+      author: person.userId,
+      resolved: false,
+    };
+    const content = encodeRemarks([
+      { ...this.mark(person), text: action.text },
+    ]);
+    const id = await this.create(entry, fields, content, at, 1);
+    return threadOf(await this.thread(id));
+  }
+
+  /** Create under the first free stamp of this second: `…Z`, `…Z-2`, `…Z-3`. */
+  private async create(
+    entry: BaseEntity,
+    fields: CommentFields,
+    content: string,
+    at: Date,
+    attempt: number,
+  ): Promise<string> {
+    const stamp = threadStamp(at);
+    const id = threadId(
+      fields.targetType,
+      fields.targetId,
+      attempt === 1 ? stamp : `${stamp}-${attempt}`,
+    );
+    try {
+      await this.deps.writes.createEntity({
+        entity: {
+          id,
+          entityType: COMMENT_ENTITY_TYPE,
+          content,
+          metadata: fields,
+          created: at.toISOString(),
+          visibility: threadVisibility(entry.visibility),
+        },
+        // Only if absent: a taken stamp is another thread, never replaced.
+        options: { conditionalWrite: { expectedRevision: null } },
+      });
+      return id;
+    } catch (error) {
+      // The store and this package can carry separate copies of the error
+      // class: match its stable name, not its constructor.
+      if (
+        error instanceof Error &&
+        error.name === "EntityWriteConflictError" &&
+        attempt < MAX_SAME_SECOND
+      ) {
+        return this.create(entry, fields, content, at, attempt + 1);
+      }
+      throw error;
+    }
+  }
+
+  /** Keep a thread's passage as the words it now has in the entry. */
+  private async renew(
+    id: string,
+    fields: CommentFields,
+    text: string,
+    range: PassageRange,
+  ): Promise<boolean> {
+    const passage = passageAt(text, range);
+    if (!passage || samePassage(passage, fields)) return false;
+    await this.change(id, (now) => ({
+      content: now.entity.content,
+      fields: { ...now.fields, ...passage },
+    }));
+    return true;
+  }
+
+  /**
+   * Write a thread anew from how it is now. The write only goes through
+   * over the version that was read, and is made again from the newer one
+   * when it lost: two answers at the same moment are both kept.
+   */
+  private async change(
+    id: string,
+    next: (held: Held) => {
+      content: string;
+      fields: CommentFields;
+      visibility?: BaseEntity["visibility"];
+    },
+    attempt = 1,
+  ): Promise<CommentThread> {
+    const held = await this.thread(id);
+    const { content, fields, visibility } = next(held);
+    const result = await this.deps.writes.updateEntity({
+      entity: {
+        ...held.entity,
+        content,
+        metadata: fields,
+        visibility: visibility ?? held.entity.visibility,
+      },
+      options: { expectedContentHash: held.entity.contentHash },
+    });
+    if (result.skipReason === "content-conflict") {
+      if (attempt >= MAX_TRIES) {
+        throw new CommentRefusal(
+          "conflict",
+          "The thread kept changing. Try again.",
+        );
+      }
+      return this.change(id, next, attempt + 1);
+    }
+    return threadOf(await this.thread(id));
+  }
+
+  private mark(person: CommentPerson): CommentMark {
+    return {
+      by: person.userId,
+      name: person.displayName,
+      at: this.deps.now().toISOString(),
+    };
+  }
+
+  /** The entry as the person may read it, as stored; a refusal when not. */
+  private async entry(
+    entityType: string,
+    entityId: string,
+    person: CommentPerson,
+  ): Promise<BaseEntity> {
+    if (person.permissionLevel === "public") {
+      throw new CommentRefusal(
+        "permission_denied",
+        "Only people of this brain comment",
+      );
+    }
+    const entry =
+      entityType === COMMENT_ENTITY_TYPE
+        ? null
+        : await this.deps.reads.getEntity({
+            entityType,
+            id: entityId,
+            visibilityScope: permissionToVisibilityScope(
+              person.permissionLevel,
+            ),
+            source: true,
+          });
+    if (!entry) throw new CommentRefusal("not_found", "There is no such entry");
+    return entry;
+  }
+
+  private async thread(id: string): Promise<Held> {
+    const entity = await this.deps.reads.getEntity({
+      entityType: COMMENT_ENTITY_TYPE,
+      id,
+      visibilityScope: SYSTEM_SCOPE,
+    });
+    if (!entity)
+      throw new CommentRefusal("not_found", "There is no such thread");
+    return { entity, fields: commentFieldsSchema.parse(entity.metadata) };
+  }
+
+  private async held(entityType: string, entityId: string): Promise<Held[]> {
+    const entities = await this.deps.reads.listEntities({
+      entityType: COMMENT_ENTITY_TYPE,
+      options: {
+        filter: {
+          metadata: { targetType: entityType, targetId: entityId },
+          visibilityScope: SYSTEM_SCOPE,
+        },
+        sortFields: [{ field: "created", direction: "asc" }],
+        limit: LIST_LIMIT,
+      },
+    });
+    return entities.map((entity) => ({
+      entity,
+      fields: commentFieldsSchema.parse(entity.metadata),
+    }));
+  }
+}
+
+/** The moved range of the thread at `index`, among those that had a place. */
+function alignedRange(
+  places: readonly (PassageRange | undefined)[],
+  moved: readonly (PassageRange | undefined)[],
+  index: number,
+): PassageRange | undefined {
+  if (!places[index]) return undefined;
+  return moved[places.slice(0, index).filter(Boolean).length];
+}
+
+function passageAt(
+  text: string,
+  range: PassageRange,
+): CommentPassage | undefined {
+  try {
+    return makePassageAnchor(text, range);
+  } catch {
+    // Longer than a passage may be: the kept words stay.
+    return undefined;
+  }
+}
+
+function samePassage(left: CommentPassage, right: CommentPassage): boolean {
+  return (
+    left.quote === right.quote &&
+    left.before.slice(-PASSAGE_CONTEXT) ===
+      right.before.slice(-PASSAGE_CONTEXT) &&
+    left.after.slice(0, PASSAGE_CONTEXT) ===
+      right.after.slice(0, PASSAGE_CONTEXT)
+  );
+}
+
+function threadOf({ entity, fields }: Held): CommentThread {
+  return {
+    id: entity.id,
+    entityType: fields.targetType,
+    entityId: fields.targetId,
+    passage: {
+      quote: fields.quote,
+      before: fields.before,
+      after: fields.after,
+    },
+    created: new Date(entity.created).toISOString(),
+    ...(fields.resolved && fields.resolvedBy && fields.resolvedAt
+      ? {
+          resolved: {
+            by: fields.resolvedBy,
+            name: fields.resolvedName ?? fields.resolvedBy,
+            at: fields.resolvedAt,
+          },
+        }
+      : {}),
+    remarks: decodeRemarks(entity.content),
+  };
+}

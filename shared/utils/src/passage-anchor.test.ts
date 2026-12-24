@@ -127,6 +127,18 @@ describe("finding a passage again", () => {
     );
   });
 
+  it("takes a word that replaced another whole", () => {
+    const anchor = {
+      quote: "Volunteers meet at the boathouse",
+      before: "",
+      after: "",
+    };
+    const text = "Volunteers meet at the harbor office to bring the boats in.";
+    expect(wordsAt(text, locatePassage(text, anchor))).toBe(
+      "Volunteers meet at the harbor",
+    );
+  });
+
   it("does not find a passage that is gone", () => {
     const anchor = makePassageAnchor(
       NOTE,

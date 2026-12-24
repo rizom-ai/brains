@@ -173,7 +173,30 @@ function changedPassage(text: string, quote: string): PassageRange | undefined {
     allowed,
   );
   if (start === undefined) return undefined;
-  return narrowToWords(text, { from: end - start, to: end });
+  return narrowToWords(text, wholeWords(text, { from: end - start, to: end }));
+}
+
+const WORD_START = /^[\p{L}\p{N}]+/u;
+const WORD_END = /[\p{L}\p{N}]+$/u;
+/** The longest word a found passage is widened by. */
+const WORD_REACH = 64;
+
+/**
+ * The range widened so it neither begins nor ends inside a word: a word that
+ * replaced another is taken whole, however little the two share.
+ */
+function wholeWords(text: string, range: PassageRange): PassageRange {
+  const inside = text.slice(range.from, range.to);
+  const lead = WORD_START.test(inside)
+    ? (WORD_END.exec(
+        text.slice(Math.max(0, range.from - WORD_REACH), range.from),
+      )?.[0].length ?? 0)
+    : 0;
+  const trail = WORD_END.test(inside)
+    ? (WORD_START.exec(text.slice(range.to, range.to + WORD_REACH))?.[0]
+        .length ?? 0)
+    : 0;
+  return { from: range.from - lead, to: range.to + trail };
 }
 
 /** Characters as numbers, every kind of white space as one and the same. */

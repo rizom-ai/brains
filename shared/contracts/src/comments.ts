@@ -1,0 +1,237 @@
+import { z } from "@brains/utils/zod";
+import { defineBusContract, type BusContract } from "./bus-contract";
+
+/**
+ * Comments on a passage of an entry, as threads. Whoever keeps comments
+ * answers. Every request names the person it is for, and shows and takes
+ * only what that person may: an entry they cannot read has no comments.
+ */
+
+/** The entity type that holds one thread. */
+export const COMMENT_ENTITY_TYPE = "comment";
+
+/** The longest passage a thread is about. */
+export const COMMENT_PASSAGE_LENGTH = 2000;
+/** The most a thread keeps of what stands on either side of its passage. */
+export const COMMENT_CONTEXT_LENGTH = 200;
+/** The longest remark. */
+export const COMMENT_TEXT_LENGTH = 5000;
+/** The most remarks one thread holds. */
+export const COMMENT_THREAD_LENGTH = 200;
+
+/**
+ * A passage, kept by its words so it is found again after the entry
+ * changed: the words, and what stood directly before and after them.
+ */
+export interface CommentPassage {
+  quote: string;
+  before: string;
+  after: string;
+}
+export const commentPassageSchema: z.ZodType<CommentPassage, CommentPassage> =
+  z.object({
+    quote: z.string().min(1).max(COMMENT_PASSAGE_LENGTH),
+    before: z.string().max(COMMENT_CONTEXT_LENGTH),
+    after: z.string().max(COMMENT_CONTEXT_LENGTH),
+  });
+
+/** Who a request is for, as the way in authenticated them. */
+export interface CommentPerson {
+  userId: string;
+  /** The name their remarks are kept under. */
+  displayName: string;
+  permissionLevel: "admin" | "trusted" | "public";
+}
+export const commentPersonSchema: z.ZodType<CommentPerson, CommentPerson> =
+  z.object({
+    userId: z.string().min(1),
+    displayName: z.string().trim().min(1).max(200),
+    permissionLevel: z.enum(["admin", "trusted", "public"]),
+  });
+
+/** Who did something and when, by the name they had then. */
+export interface CommentMark {
+  /** Their user id. */
+  by: string;
+  name: string;
+  at: string;
+}
+const markShape = {
+  by: z.string().min(1),
+  name: z.string().min(1).max(200),
+  at: z.iso.datetime(),
+};
+export const commentMarkSchema: z.ZodType<CommentMark, CommentMark> =
+  z.object(markShape);
+
+/** One thing said in a thread. */
+export interface CommentRemark extends CommentMark {
+  text: string;
+}
+export const commentRemarkSchema: z.ZodType<CommentRemark, CommentRemark> =
+  z.object({
+    ...markShape,
+    text: z.string().min(1).max(COMMENT_TEXT_LENGTH),
+  });
+
+/** A thread: a passage of an entry and what was said about it. */
+export interface CommentThread {
+  id: string;
+  /** The entry it is about. */
+  entityType: string;
+  entityId: string;
+  passage: CommentPassage;
+  /** When it was opened. Its first remark says by whom. */
+  created: string;
+  /** Who resolved it, while it is resolved. */
+  resolved?: CommentMark | undefined;
+  /** Oldest first; never empty. */
+  remarks: CommentRemark[];
+}
+export const commentThreadSchema: z.ZodType<CommentThread, CommentThread> =
+  z.object({
+    id: z.string().min(1),
+    entityType: z.string().min(1),
+    entityId: z.string().min(1),
+    passage: commentPassageSchema,
+    created: z.iso.datetime(),
+    resolved: commentMarkSchema.optional(),
+    remarks: z.array(commentRemarkSchema).min(1).max(COMMENT_THREAD_LENGTH),
+  });
+
+const entry = {
+  entityType: z.string().min(1).max(100),
+  entityId: z.string().min(1).max(300),
+};
+const text = z.string().trim().min(1).max(COMMENT_TEXT_LENGTH);
+const threadId = z.string().min(1).max(500);
+
+export interface CommentListRequest {
+  entityType: string;
+  entityId: string;
+  person: CommentPerson;
+}
+export interface CommentListResponse {
+  /** Every thread of the entry, resolved ones too, oldest first. */
+  threads: CommentThread[];
+}
+/** The threads of an entry the person can read; an error when they cannot. */
+export const commentListContract: BusContract<
+  z.ZodType<CommentListRequest, CommentListRequest>,
+  z.ZodType<CommentListResponse, CommentListResponse>,
+  "request"
+> = defineBusContract({
+  channel: "comments:list",
+  request: z.object({ ...entry, person: commentPersonSchema }),
+  response: z.object({ threads: z.array(commentThreadSchema) }),
+  delivery: "request",
+});
+
+/**
+ * What a person does with comments:
+ * - `open`: a new thread on a passage, with its first remark;
+ * - `answer`: one more remark in a thread;
+ * - `resolve` and `reopen`;
+ * - `attach`: the thread is about another passage from now on;
+ * - `remove`: the thread is gone; for whoever opened it, or an admin.
+ */
+export type CommentAction =
+  | {
+      act: "open";
+      entityType: string;
+      entityId: string;
+      passage: CommentPassage;
+      text: string;
+    }
+  | { act: "answer"; threadId: string; text: string }
+  | { act: "resolve"; threadId: string }
+  | { act: "reopen"; threadId: string }
+  | { act: "attach"; threadId: string; passage: CommentPassage }
+  | { act: "remove"; threadId: string };
+export const commentActionSchema: z.ZodType<CommentAction, CommentAction> =
+  z.discriminatedUnion("act", [
+    z.object({
+      act: z.literal("open"),
+      ...entry,
+      passage: commentPassageSchema,
+      text,
+    }),
+    z.object({ act: z.literal("answer"), threadId, text }),
+    z.object({ act: z.literal("resolve"), threadId }),
+    z.object({ act: z.literal("reopen"), threadId }),
+    z.object({
+      act: z.literal("attach"),
+      threadId,
+      passage: commentPassageSchema,
+    }),
+    z.object({ act: z.literal("remove"), threadId }),
+  ]);
+
+export interface CommentActRequest {
+  action: CommentAction;
+  person: CommentPerson;
+}
+export interface CommentActResponse {
+  /** The thread as it is now; none once it is removed. */
+  thread?: CommentThread | undefined;
+}
+export const commentActContract: BusContract<
+  z.ZodType<CommentActRequest, CommentActRequest>,
+  z.ZodType<CommentActResponse, CommentActResponse>,
+  "request"
+> = defineBusContract({
+  channel: "comments:act",
+  request: z.object({
+    action: commentActionSchema,
+    person: commentPersonSchema,
+  }),
+  response: z.object({ thread: commentThreadSchema.optional() }),
+  delivery: "request",
+});
+
+export interface CommentWaitRequest {
+  entityType: string;
+  entityId: string;
+  /** What the last answer gave; without it, the answer comes at once. */
+  seen?: string | undefined;
+}
+/**
+ * Answers when the threads of an entry changed since `seen`, or after a
+ * while with the same `seen`. It says only that something changed, so it
+ * names no person: what changed is asked for with the list. Take `seen`
+ * before reading the list, so nothing falls between the two.
+ */
+export const commentWaitContract: BusContract<
+  z.ZodType<CommentWaitRequest, CommentWaitRequest>,
+  z.ZodType<{ seen: string }, { seen: string }>,
+  "request"
+> = defineBusContract({
+  channel: "comments:wait",
+  request: z.object({ ...entry, seen: z.string().max(100).optional() }),
+  response: z.object({ seen: z.string().min(1) }),
+  delivery: "request",
+});
+
+export interface CommentFollowRequest {
+  entityType: string;
+  entityId: string;
+  /** The entry's text before the edit and after it, in the same form. */
+  before: string;
+  after: string;
+}
+/**
+ * A writer that holds both versions of an edit hands them over, so each
+ * open thread's passage is followed through the edit itself. Sent after the
+ * new version is stored. `moved` counts the threads whose passage was
+ * renewed.
+ */
+export const commentFollowContract: BusContract<
+  z.ZodType<CommentFollowRequest, CommentFollowRequest>,
+  z.ZodType<{ moved: number }, { moved: number }>,
+  "request"
+> = defineBusContract({
+  channel: "comments:follow",
+  request: z.object({ ...entry, before: z.string(), after: z.string() }),
+  response: z.object({ moved: z.number().int().nonnegative() }),
+  delivery: "request",
+});
