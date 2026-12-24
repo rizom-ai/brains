@@ -198,4 +198,50 @@ describe("a contained type's file outside its container's folder", () => {
     expect(store.has("book-section/zara:00001-vorrede")).toBe(true);
     expect(logger.warn).not.toHaveBeenCalled();
   });
+
+  it("moves a note loose in the note folder to the top level and keeps it", async () => {
+    write("note/repair-numbers.md", "Four of eleven closed.\n");
+
+    const first = await sync();
+    const second = await sync();
+
+    expect(existsSync(join(testDir, "note"))).toBe(false);
+    expect(readFileSync(join(testDir, "repair-numbers.md"), "utf-8")).toBe(
+      "Four of eleven closed.\n",
+    );
+    expect(store.get("note/repair-numbers")?.content).toBe(
+      "Four of eleven closed.\n",
+    );
+    expect(first.deleted + second.deleted).toBe(0);
+  });
+
+  it("keeps a loose note where it is when the top level already has one", async () => {
+    write("plan.md", "Placed.\n");
+    await sync();
+    write("note/plan.md", "Loose.\n");
+
+    const result = await boot().importEntities();
+    await boot().removeOrphanedEntities();
+
+    expect(readFileSync(join(testDir, "plan.md"), "utf-8")).toBe("Placed.\n");
+    expect(readFileSync(join(testDir, "note/plan.md"), "utf-8")).toBe(
+      "Loose.\n",
+    );
+    expect(store.get("note/plan")?.content).toBe("Placed.\n");
+    expect(result.issues).toContainEqual({
+      path: "note/plan.md",
+      message: expect.stringContaining("plan.md"),
+    });
+  });
+
+  it("leaves a note in a folder under the note folder where it is", async () => {
+    write("note/projects/client.md", "Client.\n");
+
+    const first = await sync();
+    const second = await sync();
+
+    expect(existsSync(join(testDir, "note/projects/client.md"))).toBe(true);
+    expect(store.has("note/projects:client")).toBe(true);
+    expect(first.deleted + second.deleted).toBe(0);
+  });
 });

@@ -32,7 +32,6 @@ describe("contentHash regression: canonical form, not raw content", () => {
 
   beforeEach(() => {
     testDir = mkdtempSync(join(tmpdir(), "test-canonical-hash-"));
-    mkdirSync(join(testDir, "note"), { recursive: true });
 
     mockEntityService = createMockEntityService({ entityTypes: ["note"] });
     spyOn(mockEntityService, "serializeEntity").mockImplementation(toCanonical);
@@ -47,7 +46,7 @@ describe("contentHash regression: canonical form, not raw content", () => {
 
   it("upserted entity.contentHash should equal hash of canonical form, not raw content", async () => {
     const rawContent = "Hello world";
-    writeFileSync(join(testDir, "note", "my-note.md"), rawContent);
+    writeFileSync(join(testDir, "my-note.md"), rawContent);
 
     let capturedEntity: Partial<BaseEntity> | undefined;
     spyOn(mockEntityService, "upsertEntity").mockImplementation(
@@ -69,7 +68,7 @@ describe("contentHash regression: canonical form, not raw content", () => {
       logger: createSilentLogger("test"),
     });
 
-    await dirSync.importEntities(["note/my-note.md"]);
+    await dirSync.importEntities(["my-note.md"]);
 
     expect(capturedEntity).toBeDefined();
     if (!capturedEntity) return;
@@ -120,8 +119,8 @@ describe("contentHash regression: canonical form, not raw content", () => {
     });
 
     // Phase 1: import raw file
-    writeFileSync(join(testDir, "note", "my-note.md"), rawContent);
-    const result1 = await dirSync.importEntities(["note/my-note.md"]);
+    writeFileSync(join(testDir, "my-note.md"), rawContent);
+    const result1 = await dirSync.importEntities(["my-note.md"]);
     expect(result1.imported).toBe(1);
 
     // Phase 2: simulate auto-sync writing canonical form to disk
@@ -130,10 +129,10 @@ describe("contentHash regression: canonical form, not raw content", () => {
     if (!storedEntity) return;
 
     const canonicalContent = toCanonical(storedEntity);
-    writeFileSync(join(testDir, "note", "my-note.md"), canonicalContent);
+    writeFileSync(join(testDir, "my-note.md"), canonicalContent);
 
     // Phase 3: re-import canonical file (simulating file watcher trigger after auto-sync)
-    const result2 = await dirSync.importEntities(["note/my-note.md"]);
+    const result2 = await dirSync.importEntities(["my-note.md"]);
 
     // Should skip before parsing — canonical content on disk matches the
     // canonical hash in DB.
@@ -142,11 +141,8 @@ describe("contentHash regression: canonical form, not raw content", () => {
     expect(mockEntityService.deserializeEntity).toHaveBeenCalledTimes(1);
 
     // A genuine content change still parses and imports.
-    writeFileSync(
-      join(testDir, "note", "my-note.md"),
-      `${canonicalContent}\nChanged`,
-    );
-    const result3 = await dirSync.importEntities(["note/my-note.md"]);
+    writeFileSync(join(testDir, "my-note.md"), `${canonicalContent}\nChanged`);
+    const result3 = await dirSync.importEntities(["my-note.md"]);
     expect(result3.imported).toBe(1);
     expect(mockEntityService.deserializeEntity).toHaveBeenCalledTimes(2);
   });
@@ -185,13 +181,11 @@ describe("contentHash regression: canonical form, not raw content", () => {
       entityService: mockEntityService,
       logger: createSilentLogger("test"),
     });
-    writeFileSync(join(testDir, "note", "my-note.md"), rawContent);
-    expect((await dirSync.importEntities(["note/my-note.md"])).imported).toBe(
-      1,
-    );
+    writeFileSync(join(testDir, "my-note.md"), rawContent);
+    expect((await dirSync.importEntities(["my-note.md"])).imported).toBe(1);
 
     // The next sync sees the same file again.
-    const again = await dirSync.importEntities(["note/my-note.md"]);
+    const again = await dirSync.importEntities(["my-note.md"]);
 
     expect(again.skipped).toBe(1);
     expect(again.imported).toBe(0);
@@ -224,9 +218,9 @@ describe("contentHash regression: canonical form, not raw content", () => {
       entityService: mockEntityService,
       logger: createSilentLogger("test"),
     });
-    writeFileSync(join(testDir, "note", "my-note.md"), rawContent);
+    writeFileSync(join(testDir, "my-note.md"), rawContent);
 
-    const result = await dirSync.importEntities(["note/my-note.md"]);
+    const result = await dirSync.importEntities(["my-note.md"]);
 
     expect(result.skipped).toBe(1);
     expect(result.imported).toBe(0);

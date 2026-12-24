@@ -121,17 +121,16 @@ describe("Empty content race condition", () => {
 
   it("should handle mix of empty and valid files during git pull", async () => {
     mkdirSync(join(testDir, "deck"), { recursive: true });
-    mkdirSync(join(testDir, "note"), { recursive: true });
 
     const emptyFile = join(testDir, "deck", "being-written.md");
-    const validFile = join(testDir, "note", "already-done.md");
+    const validFile = join(testDir, "already-done.md");
 
     writeFileSync(emptyFile, "");
     writeFileSync(validFile, "---\ntitle: Done\n---\nContent\n");
 
     const result = await dirSync.importEntities([
       "deck/being-written.md",
-      "note/already-done.md",
+      "already-done.md",
     ]);
 
     // Empty file skipped, valid file imported

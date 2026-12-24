@@ -113,15 +113,16 @@ export class FileOperations {
   }
 
   /**
-   * Where a contained type's file belongs when it sits outside its
-   * container's folder: `book-section/zara/x.md` reads as the section that
-   * lives at `book/zara/x.md`. Undefined for a file already in place, a type
-   * that is not contained, or a placement refused for its ID.
+   * Where a file belongs when it reads as an entity stored elsewhere:
+   * `book-section/zara/x.md` is the section that lives at `book/zara/x.md`,
+   * and `note/x.md` the note that lives at `x.md`. Undefined for a file
+   * already in place, any other type, or a placement refused for its ID, as
+   * for a note in a folder under `note/`.
    */
-  getMisplacedContainedPath(filePath: string): string | undefined {
+  getMisplacedPath(filePath: string): string | undefined {
     const containment = this.containment();
     const { entityType, id } = this.parseEntityFromPath(filePath);
-    if (!containment.has(entityType)) return undefined;
+    if (entityType !== "note" && !containment.has(entityType)) return undefined;
     const placement = resolveEntityPlacement(
       entityType,
       id,
