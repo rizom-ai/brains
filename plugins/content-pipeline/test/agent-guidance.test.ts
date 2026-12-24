@@ -18,6 +18,7 @@ describe("content-pipeline agent guidance", () => {
     const act = registered
       .flatMap(({ tools }) => tools)
       .find((tool) => tool.name === "content-pipeline_act");
+    expect(act?.agentSpecialty).toContain("schedule");
     expect(act?.description).toContain("(e.g. LinkedIn, Buttondown)");
     expect(act?.description).toContain(
       "Follow-ups like 'publish it now' target the entity just read, generated, or updated in the conversation, including a post just changed to draft.",
