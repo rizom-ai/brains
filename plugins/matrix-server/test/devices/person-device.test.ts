@@ -192,11 +192,11 @@ describe("the brain's device on a person's account", () => {
     const roomId = homeserver.createRoom([ADA]);
     await say(ada, roomId, "before");
     homeserver.join(roomId, BOB);
-    await until(() => ada.inSync);
-    await Bun.sleep(50);
+    await until(() => homeserver.hasCaughtUp(ADA));
     await say(ada, roomId, "while there");
     homeserver.leave(roomId, BOB);
-    await Bun.sleep(50);
+    // Until her device has heard that he left, it still writes for him.
+    await until(() => homeserver.hasCaughtUp(ADA));
     await say(ada, roomId, "after");
 
     expect(await until(async () => (await read(bob, roomId))[1])).toBe(
