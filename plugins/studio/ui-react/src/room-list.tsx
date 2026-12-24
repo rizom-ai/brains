@@ -88,6 +88,12 @@ export function RoomList(props: {
                 onSelect={() => props.onSelect(room.id)}
               />
             ))}
+            {rooms.some(({ access }) => access === "keys-elsewhere") && (
+              <p className={chatClass("", roomStyles.elsewhere)}>
+                You set up messages in Element or another Matrix app first, and
+                only that app can open them. Your other rooms are there too.
+              </p>
+            )}
           </section>
         );
       })}

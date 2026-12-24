@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
   completeMention,
   mentionedIn,
+  mentionOf,
   mentionSuggestions,
 } from "./room-mentions";
 
@@ -24,6 +25,28 @@ describe("mentions in a room", () => {
     expect(suggested("@Rover ")).toEqual([]);
     expect(suggested("mail me@ro")).toEqual([]);
     expect(suggested("no at sign")).toEqual([]);
+  });
+
+  it("reaches another team's brain by its name or its team's", () => {
+    const teams = [{ id: "alder.test", name: "Marrow Quay" }];
+    const theirs: RoomPerson = {
+      id: "theirs",
+      name: "Willow",
+      is: "their-brain",
+      team: "alder.test",
+    };
+    const all = [...people, theirs];
+    for (const typed of ["@wil", "@marrow q", "@alder"])
+      expect(
+        mentionSuggestions(typed, typed.length, all, teams).map(({ id }) => id),
+      ).toEqual(["theirs"]);
+    for (const text of ["@Willow hi", "@Marrow Quay hi", "@alder.test hi"])
+      expect(mentionedIn(text, all, teams)).toEqual(["theirs"]);
+    // With a name it shares, its team's says which of the two is meant.
+    const same = { ...theirs, name: "Rover" };
+    expect(mentionOf(theirs, all, teams)).toBe("Willow");
+    expect(mentionOf(same, [...people, same], teams)).toBe("Marrow Quay");
+    expect(mentionedIn("@Rover", [...people, same], teams)).toEqual(["brain"]);
   });
 
   it("writes the name out where it is typed", () => {

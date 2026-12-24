@@ -275,6 +275,37 @@ export class VisitingTeams {
     }
   }
 
+  /** Take back one invitation, while its team has not answered. */
+  async takeBack(input: {
+    userId: string;
+    by: ActingAccount;
+    room: AccountRoom;
+    teamId: string;
+  }): Promise<void> {
+    const { userId, by, room, teamId } = input;
+    const bot = `@${BRAIN_BOT_LOCALPART}:${teamId}`;
+    if (!room.members.some((one) => one.id === bot && one.invited))
+      throw new Error("That team has no open invitation here");
+    // The homeserver lets whoever made the room do it, who is not always the
+    // one who asks.
+    const inRoom = this.deps
+      .people()
+      .filter((person) => person.userId !== userId)
+      .filter(({ accounts }) =>
+        room.members.some((one) => one.present && accounts.includes(one.id)),
+      );
+    const path = `/rooms/${encodeURIComponent(room.id)}/kick`;
+    const isDoneBy = async (account?: ActingAccount): Promise<boolean> =>
+      (await account?.request("POST", path, { user_id: bot }, [403])) !==
+      undefined;
+    let isDone = await isDoneBy(by);
+    for (const person of inRoom)
+      isDone ||= await isDoneBy(await this.deps.actAs(person.userId));
+    if (!isDone) throw new Error("Whoever made the room has to take it back");
+    const name = this.deps.teams().get(teamId) ?? teamId;
+    await this.note(by, room.id, `withdrew the invitation to ${name}`);
+  }
+
   /**
    * Take back what a team was asked and did not answer: its brain is not
    * trusted any more. Whoever is in a room by then stays.

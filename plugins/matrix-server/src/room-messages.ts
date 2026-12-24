@@ -77,7 +77,7 @@ export function fileOf({ type, content }: RoomMessage):
 
 /** What another team's brain says of a room; other words are a message. */
 const TEAM_NOTE =
-  /^(?:joined with|invited|left this room with everyone from) [^\n]{1,300}$/;
+  /^(?:joined with|invited|withdrew the invitation to|left this room with everyone from) [^\n]{1,300}$/;
 
 /** A page of the homeserver's, newest first, as people read it. */
 export function messagesOf(

@@ -27,6 +27,7 @@ import {
   roomFileSendContract,
   roomInvitationContract,
   roomLeaveContract,
+  roomWithdrawContract,
   roomOpenContract,
   doorNewsContract,
   doorSpeakerContract,
@@ -1192,6 +1193,10 @@ export function createMatrixServerPackage(
           runtime.answer(roomLeaveContract, async ({ request }) => {
             await rooms.leave(request);
             return { left: true as const };
+          });
+          runtime.answer(roomWithdrawContract, async ({ request }) => {
+            await rooms.withdraw(request);
+            return { withdrawn: true as const };
           });
           runtime.answer(roomReadContract, ({ request }) =>
             rooms.read(request),

@@ -121,6 +121,7 @@ export function roomPreview(room: Room): string {
   const { kind, people, last } = room;
   if (kind === "brain") return "Your ongoing chat, also in Element";
   if (room.access === "over") return "Your team left";
+  if (room.access === "keys-elsewhere") return "In your Matrix app";
   if (!last)
     return room.teams?.length ? `With ${teamNames(room)}` : "Nothing said yet";
   const said = splitQuote(bodyText(last.body));

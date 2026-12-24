@@ -43,6 +43,7 @@ export const roomStyles: Record<
   | "reply"
   | "marked"
   | "missed"
+  | "elsewhere"
   | "entry"
   | "entryLink"
   | "passage"
@@ -110,6 +111,14 @@ export const roomStyles: Record<
     paddingInlineEnd: 12,
   },
   rowCopy: { display: "grid", minWidth: 0 },
+  elsewhere: {
+    margin: 0,
+    padding: "4px 12px 12px",
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    lineHeight: 1.5,
+    color: "var(--console-text-muted)",
+  },
   preview: {
     overflow: "hidden",
     textOverflow: "ellipsis",

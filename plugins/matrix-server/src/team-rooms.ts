@@ -17,6 +17,7 @@ import type {
   RoomInvitedView,
   RoomKind,
   RoomLeaveRequest,
+  RoomWithdrawRequest,
   RoomOpenedView,
   RoomTeam,
   RoomOpenRequest,
@@ -78,7 +79,7 @@ export interface TeamRoomsDeps {
   /** Rooms shared with them. */
   visiting: Pick<
     VisitingTeams,
-    "require" | "invite" | "invitations" | "leave" | "leftBy"
+    "require" | "invite" | "takeBack" | "invitations" | "leave" | "leftBy"
   >;
   /** Whether a room follows who is in a group. */
   isGroupRoom(roomId: string): boolean;
@@ -371,6 +372,13 @@ export class TeamRooms {
           ? await this.deps.visiting.invite(by, roomId, teams)
           : [],
     };
+  }
+
+  /** Whoever may invite a team here may also take that back. */
+  async withdraw(input: RoomWithdrawRequest): Promise<void> {
+    const { userId, roomId, teamId } = input;
+    const { by, room } = await this.ownRoom(userId, roomId);
+    await this.deps.visiting.takeBack({ userId, by, room, teamId });
   }
 
   async leave({ userId, roomId, withTeam }: RoomLeaveRequest): Promise<void> {

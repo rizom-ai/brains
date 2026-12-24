@@ -22,6 +22,7 @@ import {
 import {
   completeMention,
   mentionedIn,
+  mentionOf,
   mentionSuggestions,
 } from "./room-mentions";
 import { flushSync } from "react-dom";
@@ -188,6 +189,10 @@ export function StudioRoom(props: {
               await props.onChanged();
               return unreached;
             }}
+            onWithdraw={async (teamId) => {
+              await api.withdrawInvitation({ roomId: room.id, teamId });
+              await props.onChanged();
+            }}
             onLeave={async (withTeam) => {
               await api.leaveRoom({
                 roomId: room.id,
@@ -202,6 +207,29 @@ export function StudioRoom(props: {
       </div>
     </section>
   );
+}
+
+/** Whose brain it is, where there are several. */
+function brainNote({ is, team }: RoomPerson, { teams = [] }: Room): string {
+  if (teams.length === 0) return "";
+  if (is === "brain") return ", your brain";
+  const of = teams.find(({ id }) => id === team);
+  return is === "their-brain" && of ? `, the brain of ${of.name}` : "";
+}
+
+/** A brain among people answers only when it is asked by name. */
+function brainsHint({ people, teams = [] }: Room): string {
+  const hints = people.flatMap((person) => {
+    const team = teams.find(({ id }) => id === person.team);
+    // Until their admin answers, nobody of the team is there.
+    const isHere = people.some(
+      (one) => one.team === person.team && one.is !== "their-brain",
+    );
+    return person.is === "their-brain" && team && isHere
+      ? [` To ask their brain, write @${mentionOf(person, people, teams)}.`]
+      : [];
+  });
+  return hints.join("");
 }
 
 /** What someone writing here should know of the brain. */
@@ -496,7 +524,7 @@ export function RoomTalk({
         <>
           {room.teams && (
             <p className={chatClass("studio-room-sees", roomStyles.sees)}>
-              People from {teamNames(room)} see this too.
+              People from {teamNames(room)} see this too.{brainsHint(room)}
             </p>
           )}
           <RoomComposer
@@ -512,7 +540,9 @@ export function RoomTalk({
               const answered = messages?.find(
                 ({ id }) => id === answering,
               )?.from;
-              const mentions = new Set(mentionedIn(written, room.people));
+              const mentions = new Set(
+                mentionedIn(written, room.people, room.teams),
+              );
               // Whoever is answered hears of it, the brain included.
               if (answered && answered !== you) mentions.add(answered);
               open.send({
@@ -869,12 +899,16 @@ function RoomComposer(props: {
     if (props.answering) field.current?.focus();
   }, [props.answering]);
   const suggest = (value: string, cursor: number): void => {
-    setSuggested(mentionSuggestions(value, cursor, people));
+    setSuggested(mentionSuggestions(value, cursor, people, props.room.teams));
     setChosen(0);
   };
   const pick = (person: RoomPerson): void => {
     const cursor = field.current?.selectionStart ?? text.length;
-    const next = completeMention(text, cursor, person.name);
+    const next = completeMention(
+      text,
+      cursor,
+      mentionOf(person, people, props.room.teams),
+    );
     // At once, or what is typed next lands in the wrong place.
     flushSync(() => {
       change(next.text);
@@ -945,6 +979,7 @@ function RoomComposer(props: {
               onClick={() => pick(person)}
             >
               @{person.name}
+              {brainNote(person, props.room)}
             </Button>
           ))}
         </div>

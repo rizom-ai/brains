@@ -534,6 +534,28 @@ export const roomLeaveContract: BusContract<
   delivery: "request",
 });
 
+/** Take back what another team was asked and did not answer yet. */
+export interface RoomWithdrawInput {
+  roomId: string;
+  teamId: string;
+}
+const withdrawShape = { roomId, teamId: z.string().min(1).max(255) };
+export const roomWithdrawInputSchema: z.ZodType<
+  RoomWithdrawInput,
+  RoomWithdrawInput
+> = z.object(withdrawShape);
+export type RoomWithdrawRequest = RoomWithdrawInput & { userId: string };
+export const roomWithdrawContract: BusContract<
+  z.ZodType<RoomWithdrawRequest, RoomWithdrawRequest>,
+  z.ZodType<{ withdrawn: true }, { withdrawn: true }>,
+  "request"
+> = defineBusContract({
+  channel: "rooms:withdraw",
+  request: z.object({ userId, ...withdrawShape }),
+  response: z.object({ withdrawn: z.literal(true) }),
+  delivery: "request",
+});
+
 export interface RoomReadRequest {
   userId: string;
   roomId: string;

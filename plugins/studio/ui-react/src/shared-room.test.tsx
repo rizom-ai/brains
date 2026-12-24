@@ -159,7 +159,9 @@ describe("a room with another team", () => {
         ({ textContent }) => textContent,
       ),
     ).toEqual(["Marrow Quay"]);
-    expect(shown()).toContain("People from Marrow Quay see this too.");
+    expect(shown()).toContain(
+      "People from Marrow Quay see this too. To ask their brain, write @Alder.",
+    );
   });
 
   it("shows people under their own team, and invites one more", async () => {
@@ -195,6 +197,50 @@ describe("a room with another team", () => {
     await press("Yes, leave with everyone");
     expect(posted).toEqual([
       ["room-leave", { roomId: "!lantern", withTeam: true }],
+    ]);
+  });
+
+  it("says where the rooms are of someone whose Matrix app holds their keys", async () => {
+    const everyone: Room = {
+      id: "!all",
+      kind: "team",
+      name: "Everyone",
+      access: "keys-elsewhere",
+      people: [],
+    };
+    await render(
+      <RoomList rooms={[everyone]} activeRoomId={null} onSelect={() => {}} />,
+    );
+    expect(shown()).toContain("In your Matrix app");
+    expect(shown()).toContain("Your other rooms are there too");
+    expect(shown()).not.toContain("Nothing said yet");
+    await render(
+      <AnswerInvitation
+        invitation={INVITATION}
+        team={[]}
+        brainName="Alder"
+        readsElsewhere
+        onAnswer={async () => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    expect(shown()).toContain("in your Matrix app, not here");
+  });
+
+  it("takes an invitation back until the other team answers it", async () => {
+    await show(SHARED);
+    const openPeople = (): Promise<void> =>
+      act(async () =>
+        document.querySelector<HTMLElement>(".studio-room-who")?.click(),
+      );
+    await openPeople();
+    expect(shown()).not.toContain("Withdraw invitation");
+    const people = SHARED.people.filter(({ id }) => !id.startsWith("@lena"));
+    await show({ ...SHARED, people });
+    await press("Withdraw invitation");
+    expect(posted).toContainEqual([
+      "room-withdraw",
+      { roomId: SHARED.id, teamId: ALDER.id },
     ]);
   });
 

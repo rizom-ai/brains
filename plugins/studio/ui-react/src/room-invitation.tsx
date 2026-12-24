@@ -20,6 +20,8 @@ export function AnswerInvitation(props: {
   /** Everyone on the team, who answers first. */
   team: RoomPerson[];
   brainName: string;
+  /** Another Matrix app holds the keys to what the one who answers reads. */
+  readsElsewhere?: boolean | undefined;
   /** Without people, it is declined. */
   onAnswer: (people: string[]) => Promise<void>;
   onClose: () => void;
@@ -57,7 +59,11 @@ export function AnswerInvitation(props: {
           <PeoplePicker people={team} chosen={chosen} onChange={setChosen} />
         </div>
         <ul className={chatClass("", roomStyles.points)}>
-          <li>You read what is said from now on.</li>
+          <li>
+            {props.readsElsewhere
+              ? "You read what is said from now on in your Matrix app, not here: only that app can open your messages. Accept the invitation there too."
+              : "You read what is said from now on."}
+          </li>
           <li>
             {props.brainName} comes along, and says only what both teams may
             see.

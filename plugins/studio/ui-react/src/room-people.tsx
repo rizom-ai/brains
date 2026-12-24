@@ -31,6 +31,7 @@ export function RoomPeople(props: {
   /** Answers which teams could not be reached. */
   onAdd: (added: { people: string[]; teams?: string[] }) => Promise<string[]>;
   onLeave: (withTeam: boolean) => Promise<void>;
+  onWithdraw: (teamId: string) => Promise<void>;
   onClose: () => void;
 }): ReactElement {
   const { room, team, allowed } = props;
@@ -144,6 +145,19 @@ export function RoomPeople(props: {
                   : `${group.name} decides who is here for them.`}
               </p>
             )}
+            {group &&
+              isOwn &&
+              people.every(({ is }) => is === "their-brain") && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isWorking}
+                  aria-label={`Withdraw the invitation to ${group.name}`}
+                  onClick={() => void attempt(() => props.onWithdraw(group.id))}
+                >
+                  Withdraw invitation
+                </Button>
+              )}
           </section>
         );
       })}
