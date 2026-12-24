@@ -82,11 +82,11 @@ function rangeOf(
 }
 
 /** The browser's own way to paint passages without changing the page. */
-function highlights(): Map<string, unknown> | undefined {
-  const registry: unknown =
-    typeof CSS === "undefined" ? undefined : Reflect.get(CSS, "highlights");
-  return typeof Highlight !== "undefined" && registry instanceof Map
-    ? registry
+function highlights(): HighlightRegistry | undefined {
+  return typeof CSS !== "undefined" &&
+    typeof Highlight !== "undefined" &&
+    "highlights" in CSS
+    ? CSS.highlights
     : undefined;
 }
 

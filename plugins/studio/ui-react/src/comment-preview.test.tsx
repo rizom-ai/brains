@@ -12,7 +12,28 @@ let windowInstance: Window;
 let root: Root;
 let selected: (CommentPassage | null)[];
 
-const THREADS: CommentThread[] = [];
+let threads: CommentThread[] = [];
+/** What the browser was asked to paint, by name: the words of each range. */
+let painted: Map<string, string[]>;
+
+/** A registry as browsers have it: like a map, but not one. */
+class Registry {
+  set(name: string, highlight: { ranges: Range[] }): void {
+    painted.set(
+      name,
+      highlight.ranges.map((range) => range.toString()),
+    );
+  }
+  delete(name: string): void {
+    painted.delete(name);
+  }
+}
+class FakeHighlight {
+  ranges: Range[];
+  constructor(...ranges: Range[]) {
+    this.ranges = ranges;
+  }
+}
 
 function Page(props: { commented: boolean }): ReactElement {
   const host = useRef<HTMLDivElement | null>(null);
@@ -20,7 +41,7 @@ function Page(props: { commented: boolean }): ReactElement {
     host,
     props.commented
       ? {
-          threads: THREADS,
+          threads,
           active: null,
           draft: null,
           onActivate: (): void => undefined,
@@ -45,7 +66,11 @@ beforeEach(() => {
     Event: windowInstance.Event,
     MutationObserver: windowInstance.MutationObserver,
     Text: windowInstance.Text,
+    Highlight: FakeHighlight,
+    CSS: { highlights: new Registry() },
   });
+  threads = [];
+  painted = new Map();
   root = createRoot(document.body.appendChild(document.createElement("div")));
   selected = [];
 });
@@ -92,6 +117,34 @@ test("words selected on the page are a passage, across its marks", async () => {
   });
   await select(null);
   expect(selected.at(-1)).toBeNull();
+});
+
+test("a commented passage is painted on the page, across its marks", async () => {
+  threads = [
+    {
+      id: "a",
+      entityType: "note",
+      entityId: "lantern-night",
+      // As the entry's Markdown has it, marks and all.
+      passage: {
+        quote: "go out at **eleven**, before",
+        before: "",
+        after: "",
+      },
+      created: "2026-12-24T14:02:00.000Z",
+      remarks: [
+        {
+          by: "noor",
+          name: "Noor Reed",
+          at: "2026-12-24T14:02:00.000Z",
+          text: "Is eleven right?",
+        },
+      ],
+    },
+  ];
+  await act(async () => root.render(<Page commented />));
+  expect(painted.get("studio-comment")).toEqual(["go out at eleven, before"]);
+  expect(painted.get("studio-comment-active")).toEqual([]);
 });
 
 test("words selected outside the page are no passage", async () => {
