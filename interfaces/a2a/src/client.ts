@@ -23,6 +23,7 @@ import {
   addressedPeerSource,
   type SourceCitation,
 } from "@brains/contracts";
+import { guestInterfaceType } from "@brains/contracts/chat";
 import { SOURCES_ARTIFACT_NAME } from "./task-manager";
 
 interface A2ASuccess {
@@ -881,13 +882,21 @@ export function createAgentCallTool(
   return {
     name: "agent_call",
     description:
-      "Call a remote A2A agent by exact domain-like target, saved local agent id, or the name of a saved contact as the user calls it, such as Yeehaa. A domain-like id is bare text with a dot and no slash/protocol, such as partner-brain.example or save-it-regression.example; .example test domains are exact domain-like ids. When the user asks to ask, message, talk to, or contact that id, asks what it has to say, or asks that agent for its skills/capabilities, call this tool directly in the same turn with no system_list/system_get preflight: the tool reports structured errors such as invalid Agent Card, not approved, or archived. Do not stop after listing the agent, drafting the question, searching local content, or reading its saved entity. If the user provides an HTTPS URL such as https://docs.example/a2a, pass only the hostname docs.example. Never pass a full URL, a brain's display name like Brain, or a non-HTTPS URL; for a non-HTTPS URL, ask for the HTTPS agent URL or exact id instead. For saved agents, the tool enforces approved/not-archived status before network contact; a discovered but not approved agent must be approved first, so do not call it. For unsaved exact domains, the tool verifies the A2A Agent Card over HTTPS and may perform a one-shot call without saving; after success you may offer to save/connect it, but never auto-save. Answer from the agent's response without supplementing it with reads of the agent entity unless the user asks for its directory/profile details, and never save the user's question as a note in the same turn. If the call fails (auth, network, an invalid or unverifiable Agent Card, an unavailable agent), report that failure directly: do not say the agent was saved or connected, do not answer from memory, local docs, or general knowledge, and do not create a wish, reminder, todo, note, or other entity; you may offer to add the contact using the word add. Each new turn that asks the same id something, including short follow-ups like 'tell me more' and even after a refusal or error, needs its own fresh call with that same id. If a name matches several saved agents, ask a concise clarification naming their ids and end the turn without calling; never choose the first match.",
+      "Only propose contact on an explicit request to send. For drafting, translation, quotation or a no-send request in any language, write the text here without tools, even with a domain. To contact a Brain, including asking it about its skills/capabilities, call directly this turn with no system_list/system_get preflight. Do not stop after listing the agent. Use a saved contact id, the user's name for a contact, or an exact domain-like target (bare text with a dot and no slash/protocol, including .example). If the user provides an HTTPS URL such as https://docs.example/a2a, pass only the hostname docs.example. Never pass a full URL, a brain's display name like Brain, or a non-HTTPS URL; for a non-HTTPS URL, ask for the HTTPS agent URL or exact id instead. For saved agents, the tool enforces approved/not-archived status before network contact; a discovered but not approved agent must be approved first, so do not call it. For unsaved exact domains, the tool verifies the A2A Agent Card over HTTPS and may perform a one-shot call without saving; after success you may offer to save/connect it, but never auto-save. Answer from the agent's response without supplementing it with reads of the agent entity unless the user asks for its directory/profile details, and never save the user's question as a note in the same turn. If the call fails (auth, network, an invalid or unverifiable Agent Card, an unavailable agent), report that failure directly: do not say the agent was saved or connected, do not answer from memory, local docs, or general knowledge, and do not create a wish, reminder, todo, note, or other entity; you may offer to add the contact using the word add. Each new turn that asks the same id something, including short follow-ups like 'tell me more' and even after a refusal or error, needs its own fresh call with that same id. If a name matches several saved agents, ask a concise clarification naming their ids and end the turn without calling; never choose the first match.",
     localDescription:
       "Send a question to a remote Brain only on explicit request (“Ask …”, “Vraag …”), never to draft, translate or quote. For exact domains call directly this turn, even for capabilities; no list/get/search first. For URLs require HTTPS and pass only the hostname. Resolve names via saved agents first, clarify ambiguous ids and stop. Never call a known unapproved or archived contact. Unsaved exact domain: one verified call without saving; may offer to add. Call the same id afresh for each follow-up, even after errors. Use only the peer's reply, not its directory entry. Report failures directly; no substitute answer, automatic saving, notes or other actions.",
     inputSchema: a2aCallInputSchema,
     visibility: "trusted",
     sideEffects: "external",
     handler: async (input, context): Promise<ToolResponse> => {
+      if (
+        context.interfaceType === guestInterfaceType ||
+        context.interfaceType === "a2a"
+      )
+        return {
+          success: false,
+          error: "This caller cannot send peer messages.",
+        };
       const parsed = a2aCallInputParserSchema.safeParse(input);
       if (!parsed.success) {
         return {
@@ -900,7 +909,7 @@ export function createAgentCallTool(
         userPermissionLevel: context.userPermissionLevel,
         ...(context.signal ? { signal: context.signal } : {}),
       };
-      if (context.interfaceType !== "web-chat")
+      if (!context.peerMessageReview && context.interfaceType !== "web-chat")
         return executeAgentCall(parsed.data, client, options);
 
       const approved = reviewed.safeParse(input);
@@ -920,6 +929,17 @@ export function createAgentCallTool(
         if (!("success" in result) || !result.success) {
           // Directory refusals are local. Do not surface transport diagnostics
           // or error text from an untrusted endpoint in the conversation.
+          if (
+            "code" in result &&
+            result.code === "agent_card_unavailable" &&
+            !approved.data.requireSaved
+          ) {
+            return {
+              success: false,
+              code: result.code,
+              error: `Could not verify ${approved.data.agent}. Nothing sent. Would you like to try to add it as a contact?`,
+            };
+          }
           if ("code" in result && result.code) return result;
           return {
             success: false,

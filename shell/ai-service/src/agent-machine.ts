@@ -10,6 +10,7 @@ import type {
   StateSchema,
 } from "xstate";
 import { actorRefKey } from "@brains/contracts";
+import { isPeerReviewer } from "./peer-reviewer";
 import type {
   GuestExecutionPolicy,
   GuestScreening,
@@ -32,6 +33,13 @@ import { actingLevelOf, type SharedPlace } from "./shared-place";
 
 export interface PendingConfirmationRequester {
   actorKey?: string;
+  peerOrigin?: {
+    interfaceType: string;
+    interfaceId: string | undefined;
+    channelId: string | undefined;
+    shared: boolean;
+    groupId: string | undefined;
+  };
   /** The requester's own level, which whoever approves must meet. */
   userPermissionLevel: UserPermissionLevel;
   /** The level the request was shown at. */
@@ -189,6 +197,17 @@ function withRequester(
     requestedAt,
     requester: {
       ...(requesterActorKey ? { actorKey: requesterActorKey } : {}),
+      ...(isPeerMessageTool(confirmation.toolName) &&
+        isPeerReviewer(context.actor) &&
+        context.actor?.interfaceType === context.interfaceType && {
+          peerOrigin: {
+            interfaceType: context.interfaceType,
+            interfaceId: context.interfaceId,
+            channelId: context.channelId,
+            shared: context.sharedPlace !== undefined,
+            groupId: context.sharedPlace?.groupId,
+          },
+        }),
       userPermissionLevel: actingLevelOf(context),
       shownAt: context.userPermissionLevel,
     },

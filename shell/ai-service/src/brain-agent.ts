@@ -437,12 +437,18 @@ export function createBrainAgentFactory(
         // Local templates can insert thousands of tool tokens after the first
         // system message. Put changing memory with the retrieval cue so the
         // runtime can reuse that prefix without reusing a previous turn's facts.
-        const instructions = buildAgentInstructions(
+        const baseInstructions = buildAgentInstructions(
           config,
           personalSearch
             ? { ...callOptions, agentContextInstructions: undefined }
             : callOptions,
         );
+        const direct = allowedToolNames.includes("agent_call");
+        const network = allowedToolNames.includes("network_ask");
+        const instructions =
+          direct || network
+            ? `${baseInstructions}\n\n## Outgoing messages\nDraft, translate or quote in your reply, with no tool calls. A request to compose a question for someone is not a request to ask them. If told not to send, do not even request approval. ${direct ? "Use only the requested recipient." : "You cannot contact a named recipient. A domain is a single recipient, NOT the network. Example: “Ask acme.example about prices” → reply “I can’t message an individual Brain with your current access.” No tools, not even network_ask. Only propose a broadcast if the user requests the network as a whole."} Never ask the network instead.`
+            : baseInstructions;
         const memory = personalSearch && callOptions.agentContextInstructions;
         const publicPeerSearch =
           guideSearch && !personalSearch && callOptions.interfaceType === "a2a";

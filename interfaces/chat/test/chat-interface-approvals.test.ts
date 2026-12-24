@@ -22,6 +22,90 @@ describe("ChatInterface approvals", () => {
   const suite = setupChatInterfaceTest();
 
   for (const adapter of ["discord", "slack"] as const) {
+    it(`shows the message before sending and keeps the peer's answer after a native ${adapter} approval`, async () => {
+      const review = {
+        id: "approval:peer-123",
+        toolName: "agent_call",
+        summary: "To: harbor.example",
+        preview: "Is the east gate\nopen on Friday?",
+      };
+      const usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+      const answer = "Reply from harbor.example\n\nThe east gate is closed.";
+      suite.agentService.chat.mockResolvedValueOnce({
+        text: "Nothing sent yet.",
+        usage,
+        pendingConfirmations: [{ ...review, args: {} }],
+      });
+      suite.agentService.confirmPendingAction.mockResolvedValueOnce({
+        text: answer,
+        usage,
+        cards: [
+          {
+            ...review,
+            kind: "tool-approval",
+            state: "output-available",
+            output: { success: true },
+          },
+        ],
+      });
+      await suite.harness.installPlugin(
+        adapter === "slack"
+          ? createChatPlugin({ adapters: { slack: baseSlackConfig } })
+          : createPlugin(),
+      );
+      const chat = MockChatSdk.instances[0];
+      const thread =
+        adapter === "slack"
+          ? createThread({
+              id: "slack:C123:1712345678.000100",
+              channelId: "slack:C123",
+              adapter: { name: adapter },
+            })
+          : createThread();
+      await chat?.handlers.mentions[0]?.(thread, createMessage());
+      expect(thread.post).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fallbackText: expect.stringContaining(
+            `${review.summary}\n${review.preview}`,
+          ),
+        }),
+      );
+      thread.post.mockClear();
+      await chat?.handlers.actions[0]?.handler({
+        actionId: "approval.confirm",
+        adapter: { name: adapter },
+        messageId: "approval-message-1",
+        openModal: mock(() => Promise.resolve(undefined)),
+        raw: {},
+        thread,
+        threadId: thread.id,
+        user: {
+          userId: "user-789",
+          userName: "mira",
+          fullName: "Mira Ops",
+          isBot: false,
+          isMe: false,
+        },
+        value: review.id,
+      });
+      expect(suite.agentService.confirmPendingAction).toHaveBeenCalledWith(
+        expect.any(String),
+        true,
+        review.id,
+        expect.objectContaining({
+          channelId: thread.id,
+          interfaceType: adapter,
+        }),
+      );
+      expect(thread.post).toHaveBeenCalledWith(
+        adapter === "slack"
+          ? { markdown: answer }
+          : expect.objectContaining({
+              fallbackText: expect.stringContaining(answer),
+            }),
+      );
+    });
+
     it(`keeps the guide's explanation after a successful native ${adapter} save`, async () => {
       const explanation = "Meeting handoff is still open.";
       suite.agentService.chat.mockResolvedValueOnce({

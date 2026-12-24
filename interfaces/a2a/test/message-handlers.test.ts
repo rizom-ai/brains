@@ -391,15 +391,36 @@ describe("A2A network ask channel", () => {
   const ask = (
     harness: ReturnType<typeof createPluginHarness>,
     agent: string,
+    signal?: AbortSignal,
   ): ReturnType<Bus["send"]> =>
     harness
       .getMockShell()
       .getMessageBus()
       .send({
         type: a2aAskContract.name,
-        payload: { agent, question: "What do you know about gardens?" },
+        payload: {
+          agent,
+          question: "What do you know about gardens?",
+          ...(signal && { signal }),
+        },
         sender: "agent",
       });
+
+  it("honors network caller cancellation before contacting the peer", async () => {
+    const fetchFn = citingFetch();
+    const harness = await installed(fetchFn);
+    try {
+      const response = await ask(
+        harness,
+        "approved.example",
+        AbortSignal.abort(),
+      );
+      expect(response).toMatchObject({ success: false });
+      expect(fetchFn).not.toHaveBeenCalled();
+    } finally {
+      await harness.getMockShell().getDaemonRegistry().stopPlugin("a2a");
+    }
+  });
 
   it("returns the peer's answer with its sources", async () => {
     const fetchFn = citingFetch();

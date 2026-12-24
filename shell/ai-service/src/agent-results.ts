@@ -284,8 +284,8 @@ export function confirmationFrom(params: {
   const request = parsed.data;
   // Provider call IDs can repeat across turns. Only a fresh server ID
   // may authorize this proposal, even if the same action is requested again.
-  const id = `approval:${crypto.randomUUID()}`;
   const peer = isPeerMessageTool(request.toolName);
+  const id = `approval:${peer ? "peer-" : ""}${crypto.randomUUID()}`;
   const shared = {
     id,
     toolName: request.toolName,

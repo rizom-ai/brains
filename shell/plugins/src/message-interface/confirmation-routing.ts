@@ -55,6 +55,18 @@ export function routeConfirmationResponse({
     return { kind: "notice", message: "No pending approval to resolve." };
   }
 
+  // The recipient and message belong to one specific review. Never turn a
+  // conversational yes or a quoted instruction into permission to send.
+  if (
+    parsed.confirmed &&
+    approvalId.startsWith("approval:peer-") &&
+    message.trim().toLowerCase() !== `yes ${approvalId.toLowerCase()}`
+  ) {
+    return {
+      kind: "notice",
+      message: `Nothing sent. Review the recipients and message, then reply exactly “yes ${approvalId}” to send.`,
+    };
+  }
   return {
     kind: "confirm",
     approvalId,

@@ -152,6 +152,7 @@ export class ConfirmedActionRunner {
     } else {
       const context: ToolContext = {
         interfaceType,
+        ...(peer && { peerMessageReview: true }),
         ...(interfaceId ? { interfaceId } : {}),
         actor:
           attributedActor?.identity ??

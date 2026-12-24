@@ -69,7 +69,7 @@ describe("the seminar package's registered surface", () => {
     ).toEqual(["seminar:ask", "seminar:entities", "seminar:notes"]);
   });
 
-  it("offers the owner alone one tool, which holds a seminar", async () => {
+  it("offers the owner a direct tool, not an agent shortcut around peer review", async () => {
     const { capabilities } = await installed();
     expect(
       capabilities
@@ -78,6 +78,7 @@ describe("the seminar package's registered surface", () => {
           name: tool.name,
           visibility: tool.visibility,
           sideEffects: tool.sideEffects,
+          agentTool: tool.agentTool,
           input: Object.keys(tool.inputSchema).sort(),
         })),
     ).toEqual([
@@ -85,6 +86,7 @@ describe("the seminar package's registered surface", () => {
         name: "seminar_hold",
         visibility: "admin",
         sideEffects: "external",
+        agentTool: false,
         input: ["from", "language", "question", "seminar"],
       },
     ]);

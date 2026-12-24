@@ -114,6 +114,95 @@ describe("CLIInterface", () => {
       expect(responseHandler).toHaveBeenCalled();
     });
 
+    it("shows the full peer review, binds the decision to the CLI channel and prints the reply", async () => {
+      const id = "approval:peer-123";
+      const card = {
+        kind: "tool-approval" as const,
+        id,
+        toolName: "agent_call",
+        summary: "To: harbor.example",
+        preview: "First line.\nSecond line.",
+      };
+      const usage = { promptTokens: 1, completionTokens: 1, totalTokens: 2 };
+      const confirm = mock(async (): Promise<MockAgentResponse> => ({
+        text: "Reply from harbor.example\n\nOpen Friday.",
+        cards: [
+          { ...card, state: "output-available", output: { success: true } },
+        ],
+        usage,
+      }));
+      await harness.reset();
+      harness = createPluginHarness();
+      harness.setAgentService({
+        chat: async (): Promise<MockAgentResponse> => ({
+          text: "Nothing sent yet.",
+          cards: [{ ...card, state: "approval-requested" }],
+          usage,
+        }),
+        confirmPendingAction: confirm,
+        invalidateAgent: (): void => {},
+      });
+      terminal = await startTerminal(harness);
+      const replies: string[] = [];
+      terminal.registerResponseCallback((text) => replies.push(text));
+      await terminal.processInput("Ask harbor");
+      expect(replies[0]).toContain(card.summary);
+      expect(replies[0]).toContain(card.preview);
+      expect(replies[0]).toContain(`yes ${id}`);
+      await terminal.processInput("yes");
+      await terminal.processInput("yes 1");
+      expect(confirm).not.toHaveBeenCalled();
+      await terminal.processInput(`yes ${id}`);
+      expect(confirm).toHaveBeenCalledWith(
+        "cli",
+        true,
+        id,
+        expect.objectContaining({ actor: terminalOperator, channelId: "cli" }),
+      );
+      expect(replies.at(-1)).toContain("Open Friday.");
+    });
+
+    it("keeps every preview in a mixed terminal approval batch", async () => {
+      await harness.reset();
+      harness = createPluginHarness();
+      harness.setAgentService({
+        chat: async (): Promise<MockAgentResponse> => ({
+          text: "Nothing sent yet.",
+          cards: [
+            {
+              kind: "tool-approval",
+              id: "approval:peer-123",
+              toolName: "agent_call",
+              summary: "To: harbor.example",
+              preview: "When?",
+              state: "approval-requested",
+            },
+            {
+              kind: "tool-approval",
+              id: "approval:save",
+              toolName: "system_create",
+              summary: "Save note",
+              preview: "Entire note",
+              state: "approval-requested",
+            },
+          ],
+          usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+        }),
+        confirmPendingAction: mock(async () => {
+          throw new Error("No approvals expected");
+        }),
+        invalidateAgent: (): void => {},
+      });
+      terminal = await startTerminal(harness);
+      const replies: string[] = [];
+      terminal.registerResponseCallback((text) => replies.push(text));
+      await terminal.processInput("Ask harbor and save a note");
+      expect(replies[0]).toContain(
+        "approval:peer-123: To: harbor.example\nWhen?",
+      );
+      expect(replies[0]).toContain("approval:save: Save note\nEntire note");
+    });
+
     it("should bind yes/no confirmations to structured approval card ids", async () => {
       const responseHandler = mock(() => {});
       const confirmMock = mock(
@@ -170,6 +259,7 @@ describe("CLIInterface", () => {
         userPermissionLevel: "admin",
         isAnchor: false,
         interfaceType: "cli",
+        channelId: "cli",
         actor: terminalOperator,
       });
       expect(responseHandler).toHaveBeenCalledWith("✓ Delete note?");
@@ -231,6 +321,7 @@ describe("CLIInterface", () => {
           userPermissionLevel: "admin",
           isAnchor: false,
           interfaceType: "cli",
+          channelId: "cli",
           actor: terminalOperator,
         },
       );
@@ -377,6 +468,7 @@ describe("CLIInterface", () => {
           userPermissionLevel: "admin",
           isAnchor: false,
           interfaceType: "cli",
+          channelId: "cli",
           actor: terminalOperator,
         },
       );
@@ -389,6 +481,7 @@ describe("CLIInterface", () => {
           userPermissionLevel: "admin",
           isAnchor: false,
           interfaceType: "cli",
+          channelId: "cli",
           actor: terminalOperator,
         },
       );
@@ -581,6 +674,7 @@ describe("CLIInterface", () => {
         userPermissionLevel: "admin",
         isAnchor: false,
         interfaceType: "cli",
+        channelId: "cli",
         actor: terminalOperator,
       });
     });

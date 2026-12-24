@@ -48,7 +48,7 @@ describe("getAgentDiscoveryInstructions", () => {
       "scoped to entityType agent, and no system_list, using only the requested topic verbatim",
     );
     expect(instructions).toContain(
-      "after a system_search of this brain found little on the question",
+      "only for an explicit network question, never instead of a named peer or a local search",
     );
   });
 });

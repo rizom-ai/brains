@@ -555,70 +555,102 @@ describe("A2A Client", () => {
       };
     }
 
-    it("reviews the resolved Studio destination before discovery and consumes one exact send", async () => {
-      const requests: string[] = [];
-      const stream = createStreamFetch([
-        { state: "completed", final: true, text: "Final answer" },
-      ]);
-      let approved = true;
-      const tool = createAgentCallTool(() => ({
-        resolveHostname: resolvePublicHost,
-        fetch: async (url, init): Promise<Response> => {
-          requests.push(init?.method ?? "GET");
-          return stream(url, init);
-        },
-        entityService: createSavedAgentEntityService(),
-        isContactApproved: async (): Promise<boolean> => approved,
-      }));
-      const context = { ...testToolContext, interfaceType: "web-chat" };
-      const input = {
-        agent: "remote.example.com",
-        message: "One  line.\nSecond line.",
-      };
-      const pending = async (): Promise<Record<string, unknown>> => {
-        const proposal = await tool.handler(input, context);
-        if (!("needsConfirmation" in proposal))
-          throw new Error("Expected a proposal");
-        expect(proposal.preview).toBe(input.message);
-        expect(proposal.summary).toBe("To: remote.example.com");
-        return z.record(z.string(), z.unknown()).parse(proposal.args);
-      };
-      const other = await tool.handler(
-        { ...input, agent: "unknown.example" },
-        context,
-      );
-      expect(other).toMatchObject({
-        needsConfirmation: true,
-        summary: "To: unknown.example",
-      });
-      for (const change of [
-        { agent: "other.example" },
-        { message: "Changed" },
-        { requireSaved: false },
-        { confirmationToken: "fake" },
-      ]) {
+    it.each(["web-chat-guest", "a2a"])(
+      "refuses %s before discovery even without the model adapter",
+      async (interfaceType) => {
+        const calls: string[] = [];
+        const tool = createAgentCallTool({
+          entityService: createSavedAgentEntityService(),
+          isContactApproved: async () => true,
+          resolveHostname: resolvePublicHost,
+          fetch: async () => {
+            calls.push("fetch");
+            return new Response(null, { status: 404 });
+          },
+        });
         expect(
-          await tool.handler({ ...(await pending()), ...change }, context),
+          await tool.handler(
+            { agent: "remote.example.com", message: "Question?" },
+            { ...testToolContext, interfaceType },
+          ),
         ).toMatchObject({ success: false });
-      }
-      const revoked = await pending();
-      approved = false;
-      expect(await tool.handler(revoked, context)).toMatchObject({
-        success: false,
-        code: "agent_not_approved",
-      });
-      approved = true;
-      const args = await pending();
-      expect(requests).toEqual([]);
-      expect(await tool.handler(args, context)).toMatchObject({
-        success: true,
-        completionDetail: "Final answer",
-      });
-      expect(await tool.handler(args, context)).toMatchObject({
-        success: false,
-      });
-      expect(requests).toEqual(["GET", "POST"]);
-    });
+        expect(calls).toEqual([]);
+      },
+    );
+
+    it.each(["web-chat", "mcp", "cli", "matrix"])(
+      "reviews the resolved %s agent destination before discovery and consumes one exact send",
+      async (interfaceType) => {
+        const requests: string[] = [];
+        const stream = createStreamFetch([
+          { state: "completed", final: true, text: "Final answer" },
+        ]);
+        let approved = true;
+        const tool = createAgentCallTool(() => ({
+          resolveHostname: resolvePublicHost,
+          fetch: async (url, init): Promise<Response> => {
+            requests.push(init?.method ?? "GET");
+            return stream(url, init);
+          },
+          entityService: createSavedAgentEntityService(),
+          isContactApproved: async (): Promise<boolean> => approved,
+        }));
+        const context = {
+          ...testToolContext,
+          interfaceType,
+          ...(interfaceType !== "web-chat" && {
+            peerMessageReview: true as const,
+          }),
+        };
+        const input = {
+          agent: "remote.example.com",
+          message: "One  line.\nSecond line.",
+        };
+        const pending = async (): Promise<Record<string, unknown>> => {
+          const proposal = await tool.handler(input, context);
+          if (!("needsConfirmation" in proposal))
+            throw new Error("Expected a proposal");
+          expect(proposal.preview).toBe(input.message);
+          expect(proposal.summary).toBe("To: remote.example.com");
+          return z.record(z.string(), z.unknown()).parse(proposal.args);
+        };
+        const other = await tool.handler(
+          { ...input, agent: "unknown.example" },
+          context,
+        );
+        expect(other).toMatchObject({
+          needsConfirmation: true,
+          summary: "To: unknown.example",
+        });
+        for (const change of [
+          { agent: "other.example" },
+          { message: "Changed" },
+          { requireSaved: false },
+          { confirmationToken: "fake" },
+        ]) {
+          expect(
+            await tool.handler({ ...(await pending()), ...change }, context),
+          ).toMatchObject({ success: false });
+        }
+        const revoked = await pending();
+        approved = false;
+        expect(await tool.handler(revoked, context)).toMatchObject({
+          success: false,
+          code: "agent_not_approved",
+        });
+        approved = true;
+        const args = await pending();
+        expect(requests).toEqual([]);
+        expect(await tool.handler(args, context)).toMatchObject({
+          success: true,
+          completionDetail: "Final answer",
+        });
+        expect(await tool.handler(args, context)).toMatchObject({
+          success: false,
+        });
+        expect(requests).toEqual(["GET", "POST"]);
+      },
+    );
 
     it("doesn't replay an ambiguous delivery or publish transport diagnostics", async () => {
       let attempts = 0;

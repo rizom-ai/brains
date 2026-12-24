@@ -1,4 +1,11 @@
 import { describe, expect, it, setSystemTime } from "bun:test";
+import { join } from "node:path";
+import { createA2AInterface, type A2AInterfaceDeps } from "@brains/a2a";
+import {
+  createFakePeerFetch,
+  readSeedPeers,
+  SEED_PEER_ADDRESS,
+} from "@brains/ai-evaluation";
 import { AgentService, createBrainAgentFactory } from "@brains/ai-service";
 import { mcpProtocol } from "@brains/mcp";
 import {
@@ -13,6 +20,7 @@ import {
 } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
+import { requestedUrl } from "@brains/utils/safe-public-fetch";
 import { z } from "@brains/utils/zod";
 import { Client, type CallToolResult } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
@@ -56,15 +64,17 @@ function decide(
   });
 }
 
-async function withPendingNotes(
-  run: (fixture: {
-    client: Client;
-    connect: (userId: string, level: ToolVisibility) => Promise<Client>;
-    alpha: Handle;
-    beta: Handle;
-    saved: string[];
-    model: MockLanguageModelV3;
-  }) => Promise<void>,
+interface ApprovalFixture {
+  client: Client;
+  connect: (userId: string, level: ToolVisibility) => Promise<Client>;
+  saved: string[];
+  model: MockLanguageModelV3;
+}
+
+async function withApprovalClient(
+  turns: ReturnType<typeof proposals>[],
+  run: (fixture: ApprovalFixture) => Promise<void>,
+  peer?: A2AInterfaceDeps,
 ): Promise<void> {
   const saved: string[] = [];
   const note = z.object({ title: z.string() });
@@ -112,10 +122,7 @@ async function withPendingNotes(
   };
   conversations.getMessages = async (id): Promise<typeof messages> =>
     messages.filter((message) => message.conversationId === id);
-  // The first turn retries Alpha with a fresh gate token.
-  const model = new MockLanguageModelV3({
-    doGenerate: [proposals("Alpha", "Beta", "Alpha"), proposals("Gamma")],
-  });
+  const model = new MockLanguageModelV3({ doGenerate: turns });
   const agent = AgentService.createFresh(
     service,
     conversations,
@@ -165,6 +172,7 @@ async function withPendingNotes(
     for (const [definition, name] of [
       [notes, "@fixture/notes"],
       [mcpProtocol, "@brains/mcp"],
+      ...(peer ? [[createA2AInterface(peer), "@brains/a2a"] as const] : []),
     ] as const) {
       const [plugin] = instantiatePluginPackageDefinition(
         definition,
@@ -177,21 +185,7 @@ async function withPendingNotes(
       for (const tool of tools) service.registerTool(plugin.id, tool);
     }
     const client = await connect("alice", "trusted");
-    const reply = await client.callTool({
-      name: "chat",
-      arguments: { message: "Create Alpha and Beta" },
-    });
-    const first = toolConfirmationSchema.parse(reply.structuredContent);
-    expect(first.summary).toBe("Create Alpha?");
-    expect(first.additionalConfirmations).toHaveLength(1);
-    const second = first.additionalConfirmations?.[0];
-    expect(second?.summary).toBe("Create Beta?");
-    const alpha = handle.parse(first.args);
-    const beta = handle.parse(second?.args);
-    expect(beta.conversationId).toBe(alpha.conversationId);
-    expect(beta.approvalId).not.toBe(alpha.approvalId);
-    expect(saved).toEqual([]);
-    await run({ client, connect, alpha, beta, saved, model });
+    await run({ client, connect, saved, model });
   } finally {
     await Promise.all(connections.map((close) => close()));
     await agent.shutdown();
@@ -199,7 +193,105 @@ async function withPendingNotes(
   }
 }
 
+async function withPendingNotes(
+  run: (
+    fixture: ApprovalFixture & { alpha: Handle; beta: Handle },
+  ) => Promise<void>,
+): Promise<void> {
+  // The first turn retries Alpha with a fresh gate token.
+  await withApprovalClient(
+    [proposals("Alpha", "Beta", "Alpha"), proposals("Gamma")],
+    async ({ client, connect, saved, model }) => {
+      const reply = await client.callTool({
+        name: "chat",
+        arguments: { message: "Create Alpha and Beta" },
+      });
+      const first = toolConfirmationSchema.parse(reply.structuredContent);
+      expect(first.summary).toBe("Create Alpha?");
+      expect(first.additionalConfirmations).toHaveLength(1);
+      const second = first.additionalConfirmations?.[0];
+      expect(second?.summary).toBe("Create Beta?");
+      const alpha = handle.parse(first.args);
+      const beta = handle.parse(second?.args);
+      expect(beta.conversationId).toBe(alpha.conversationId);
+      expect(beta.approvalId).not.toBe(alpha.approvalId);
+      expect(saved).toEqual([]);
+      await run({ client, connect, alpha, beta, saved, model });
+    },
+  );
+}
+
 describe("MCP approvals through the agent", () => {
+  it("contacts only the reviewed fake peer after its requester approves once", async () => {
+    const agent = "yeehaa.example";
+    const message = "First  line.\nWhat about ecosystem architecture?";
+    const proposal = proposals();
+    proposal.content = [
+      {
+        type: "tool-call",
+        toolCallId: "ask",
+        toolName: "agent_call",
+        input: JSON.stringify({ agent, message }),
+      },
+    ];
+    const answer = createFakePeerFetch(
+      readSeedPeers(join(import.meta.dir, "../eval-content/core")),
+      async () => {
+        throw new Error("No external requests in this test");
+      },
+    );
+    const requests: string[] = [];
+    await withApprovalClient(
+      [proposal],
+      async ({ client, connect }) => {
+        const reply = await client.callTool({
+          name: "chat",
+          arguments: { message: `Ask ${agent}: ${message}` },
+        });
+        expect(requests).toEqual([]);
+        const review = toolConfirmationSchema.parse(reply.structuredContent);
+        expect(review.summary).toBe(`To: ${agent}`);
+        expect(review.preview).toBe(message);
+        expect(JSON.stringify(reply)).not.toContain("confirmationToken");
+        const approval = handle.parse(review.args);
+        const other = await connect("bob", "admin");
+        const denied = await decide(other, approval, true);
+        expect(denied.isError).toBe(true);
+        expect(denied.structuredContent).toEqual({
+          success: false,
+          code: "approval_expired",
+          error: "No pending action to confirm.",
+        });
+        expect(JSON.stringify(denied)).not.toMatch(
+          /First\s+line|ecosystem architecture|yeehaa\.example|preview|originalArgs|confirmationToken/,
+        );
+        expect(requests).toEqual([]);
+        const result = await decide(client, approval, true);
+        expect(result.structuredContent).toMatchObject({
+          success: true,
+          data: { approvalState: "approved" },
+        });
+        expect(JSON.stringify(result.structuredContent)).toContain(
+          "the eval's stand-in for yeehaa.example",
+        );
+        expect((await decide(client, approval, true)).isError).toBe(true);
+        expect(requests).toEqual([
+          `GET https://${agent}/.well-known/agent-card.json`,
+          `POST https://${agent}/a2a`,
+        ]);
+      },
+      {
+        resolveHostname: async () => [SEED_PEER_ADDRESS],
+        fetch: async (url, init) => {
+          requests.push(`${init?.method ?? "GET"} ${requestedUrl(url, init)}`);
+          if (init?.method === "POST")
+            expect(String(init.body)).toContain(JSON.stringify(message));
+          return answer(url, init);
+        },
+      },
+    );
+  });
+
   it.each([false, true])(
     "cancels Beta before deciding Alpha (approved: %s) without replaying the retry",
     async (approveAlpha) => {

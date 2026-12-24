@@ -6,6 +6,7 @@ import type {
   ToolResultData,
 } from "@brains/contracts";
 import { isRecord } from "@brains/utils/is-record";
+import { isPeerMessageTool } from "@brains/contracts/chat";
 
 interface ReadYourWritesHandle {
   toolName: string;
@@ -75,7 +76,11 @@ function approvalRequest(
       ...(confirmation.toolCallId
         ? { toolCallId: confirmation.toolCallId }
         : {}),
-      originalArgs: confirmation.args,
+      // The client displays the server's summary and preview. Only the
+      // confirmation coordinator needs the one-shot peer delivery token.
+      ...(!isPeerMessageTool(confirmation.toolName) && {
+        originalArgs: confirmation.args,
+      }),
     },
   };
 }

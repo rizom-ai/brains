@@ -93,6 +93,8 @@ export function createSeminarHoldTool(
           "Give a question to hold a new seminar, or a seminar and from to redo a draft; not both.",
       };
     },
-    { sideEffects: "external" },
+    // The chair generates later messages inside the job. An agent cannot
+    // present those messages and their recipients for approval in advance.
+    { sideEffects: "external", agentTool: false },
   );
 }
