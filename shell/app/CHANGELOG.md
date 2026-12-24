@@ -1,5 +1,26 @@
 # @brains/app
 
+## 0.2.0-alpha.1199
+
+### Patch Changes
+
+- Updated dependencies [[`adb4260`](https://github.com/rizom-ai/brains/commit/adb4260db07b4565f5fdeb73b6cf034a3b6ef35d)]:
+  - @brains/contracts@0.2.0-alpha.1199
+  - @brains/chat-repl@0.2.0-alpha.1199
+  - @brains/sdk@0.2.0-alpha.1199
+  - @brains/site-composition@0.2.0-alpha.1199
+  - @brains/conversation-service@0.2.0-alpha.1199
+  - @brains/core@0.2.0-alpha.1199
+  - @brains/entity-service@0.2.0-alpha.1199
+  - @brains/job-queue@0.2.0-alpha.1199
+  - @brains/mcp-service@0.2.0-alpha.1199
+  - @brains/messaging-service@0.2.0-alpha.1199
+  - @brains/plugins@0.2.0-alpha.1199
+  - @brains/templates@0.2.0-alpha.1199
+  - @brains/theme-base@0.2.0-alpha.1199
+  - @brains/utils@0.2.0-alpha.1199
+  - @brains/runtime-state@0.2.0-alpha.1199
+
 ## 0.2.0-alpha.1198
 
 ### Patch Changes

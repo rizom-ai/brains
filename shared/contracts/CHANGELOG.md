@@ -1,5 +1,14 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1199
+
+### Patch Changes
+
+- [#1935](https://github.com/rizom-ai/brains/pull/1935) [`adb4260`](https://github.com/rizom-ai/brains/commit/adb4260db07b4565f5fdeb73b6cf034a3b6ef35d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio Chat, find recent mentions, choose room alerts, react, pin messages, search and follow threads. In rooms with the brain, catch up on demand, watch a topic by choice and delegate a private background analysis.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1199
+  - @brains/utils@0.2.0-alpha.1199
+
 ## 0.2.0-alpha.1198
 
 ### Patch Changes

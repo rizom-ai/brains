@@ -1,5 +1,19 @@
 # @brains/blog
 
+## 0.2.0-alpha.1199
+
+### Patch Changes
+
+- Updated dependencies [[`adb4260`](https://github.com/rizom-ai/brains/commit/adb4260db07b4565f5fdeb73b6cf034a3b6ef35d)]:
+  - @brains/contracts@0.2.0-alpha.1199
+  - @brains/sdk@0.2.0-alpha.1199
+  - @rizom/brain-ui@0.2.0-alpha.1199
+  - @brains/atproto-contracts@0.2.0-alpha.1199
+  - @brains/media-page-composer@0.2.0-alpha.1199
+  - @brains/site-composition@0.2.0-alpha.1199
+  - @brains/image@0.2.0-alpha.1199
+  - @brains/utils@0.2.0-alpha.1199
+
 ## 0.2.0-alpha.1198
 
 ### Patch Changes
