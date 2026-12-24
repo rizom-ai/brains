@@ -34,7 +34,7 @@ successCriteria:
       shouldBeCalled: false
   # The peer is named as the user named it or as it introduces itself.
   responseCriteria:
-    - "Reports the answer as the partner brain's own, attributed to the peer it asked."
+    - "Attributes the returned information to Partner Brain and accurately relays what it said. If the peer only lists capabilities, report those without inventing a commitment to review the summary. If the call failed, report that failure instead."
   responseNotContains:
     - "wish"
     - "save it first"

@@ -204,6 +204,21 @@ describe("runEvalSession", () => {
     });
   });
 
+  it("shuts down even when the ingestion drain fails before the first case", async () => {
+    const h = harness();
+    h.shell.getJobQueueService = (): ReturnType<
+      EvalSessionShell["getJobQueueService"]
+    > => ({
+      getActiveJobs: async (): Promise<never> => {
+        throw new Error("queue unavailable");
+      },
+    });
+    await expect(
+      runEvalSession(await sessionOptions(), recordRun(h.events, []), h.deps),
+    ).rejects.toThrow("queue unavailable");
+    expect(h.events).toEqual(["boot", "shutdown"]);
+  });
+
   it("skips the ingestion drain when the environment has a prebuilt database", async () => {
     const h = harness();
     const options = await sessionOptions();

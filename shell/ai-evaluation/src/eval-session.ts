@@ -93,14 +93,14 @@ export async function runEvalSession<T>(
   });
 
   const shell = app.getShell();
-  if (!hasPrebuiltDatabase && !options.remoteUrl) {
-    // Without a prebuilt database the boot's initial sync is still ingesting
-    // seed content; settle the brain instead of racing the ingestion jobs.
-    await waitForJobsToDrain(shell.getJobQueueService());
-  }
   let mcpAgentService: (IAgentService & { close(): Promise<void> }) | undefined;
 
   try {
+    if (!hasPrebuiltDatabase && !options.remoteUrl) {
+      // Without a prebuilt database the boot's initial sync is still ingesting
+      // seed content; settle the brain instead of racing the ingestion jobs.
+      await waitForJobsToDrain(shell.getJobQueueService());
+    }
     mcpAgentService = !options.mcpBasic
       ? undefined
       : options.remoteUrl
