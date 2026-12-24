@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from "bun:test";
 import { asSchema } from "@ai-sdk/provider-utils";
 import type { Tool } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
-import { convertToSDKTools } from "../src/sdk-tools";
+import { convertToSDKTools, toSDKInputSchema } from "../src/sdk-tools";
 import {
   dropModelNulls,
   toStrictModelSchema,
@@ -165,6 +165,86 @@ describe("a tool's strict model schema", () => {
     ["an object that keeps unknown keys", z.looseObject({ a: z.string() })],
   ])("is not written for %s, which strict mode cannot express", (_, field) => {
     expect(toStrictModelSchema(jsonOf(z.object({ field })))).toBeUndefined();
+  });
+});
+
+describe("definitions in a strict tool's model prompt", () => {
+  it("inlines a single use created by an optional field's description without changing validation", async () => {
+    const { inputSchema, strict } = toSDKInputSchema(
+      {
+        entry: z
+          .strictObject({
+            tag: z.string().min(2),
+            count: z.number().optional(),
+          })
+          .optional()
+          .describe("Optional item"),
+      },
+      true,
+    );
+    expect(strict).toBe(true);
+    const json = JSON.stringify(inputSchema.jsonSchema);
+    expect(json).not.toContain("#/definitions/");
+    expect(json).not.toContain('"definitions"');
+    expect(json).toContain("Optional item");
+    expect(json).toContain('"minLength":2');
+    expect(
+      await inputSchema.validate?.({ entry: { tag: "ok", count: null } }),
+    ).toEqual({ success: true, value: { entry: { tag: "ok" } } });
+    expect(
+      (await inputSchema.validate?.({ entry: { tag: "x", count: null } }))
+        ?.success,
+    ).toBe(false);
+  });
+
+  it("keeps the non-strict fallback for an open record in a draft-7 tuple", () => {
+    const { strict, inputSchema } = toSDKInputSchema(
+      {
+        pair: z.tuple([
+          z.string(),
+          z.record(z.string(), z.string()).optional().describe("Labels"),
+        ]),
+      },
+      true,
+    );
+    expect(strict).toBe(false);
+    expect(JSON.stringify(inputSchema.jsonSchema)).toContain("Labels");
+  });
+
+  it("does not let a definition overwrite guidance on its use", () => {
+    const { inputSchema } = toSDKInputSchema(
+      {
+        city: z
+          .string()
+          .describe("Generic city")
+          .optional()
+          .describe("Delivery destination only"),
+      },
+      true,
+    );
+    const json = JSON.stringify(inputSchema.jsonSchema);
+    expect(json).toContain("Delivery destination only");
+    expect(json).toContain("Generic city");
+  });
+
+  it("keeps repeated definitions and does not interpret data as references", () => {
+    const repeated = z.strictObject({
+      label: z.string().optional().describe("Label"),
+    });
+    const data = { $ref: "#/definitions/__schema0" };
+    const { inputSchema } = toSDKInputSchema(
+      {
+        a: repeated,
+        b: z.array(repeated),
+        fallback: z.strictObject({ $ref: z.string() }).default(data),
+      },
+      true,
+    );
+    const json = JSON.stringify(inputSchema.jsonSchema);
+    expect(json.match(/"description":"Label"/g)).toHaveLength(1);
+    expect(json).toContain(`"default":${JSON.stringify(data)}`);
+    expect(json).toContain('"definitions"');
+    expect(json).toContain('"items":{"$ref":');
   });
 });
 
