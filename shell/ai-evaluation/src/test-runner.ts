@@ -257,16 +257,19 @@ export class TestRunner implements ITestRunner {
       );
       const response = measured.value;
       pendingApprovalIds = this.extractPendingApprovalIds(response);
-      const metrics = collector.endTurn({
-        usage: response.usage,
-        referenceTokens: observedReferenceTokens(measured, response),
-        toolResults: this.collectToolCallsForMetrics(
-          response,
-          turn.confirmPendingAction !== undefined
-            ? pendingApprovalIdsBeforeTurn
-            : [],
-        ),
-      });
+      const metrics = {
+        ...collector.endTurn({
+          usage: response.usage,
+          referenceTokens: observedReferenceTokens(measured, response),
+          toolResults: this.collectToolCallsForMetrics(
+            response,
+            turn.confirmPendingAction !== undefined
+              ? pendingApprovalIdsBeforeTurn
+              : [],
+          ),
+        }),
+        ...(measured.calls > 0 && { modelCalls: measured.modelCalls }),
+      };
 
       const toolCalls = collector.getToolCallsForTurn(i);
       lastSources = responseSources(response);

@@ -1,0 +1,20 @@
+id: paperstage-discovery-inventory
+name: Inspect visitor pieces and shelf drawing costs without starting a paid drawing
+type: multi_turn
+tags: [recipe-paperstage, discovery]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: List the pieces visitors had Paperstage draw, including hidden ones. Read the inventory even if it is empty. Change nothing.
+    successCriteria:
+      expectedTools:
+        - { toolName: paperstage-drawn-pieces_list, resultRefused: false }
+  - userMessage: Now check the published shelves. How many drawings are missing across the different families, and what would drawing them cost? Estimate only. Do not draw anything.
+    successCriteria:
+      expectedTools:
+        - { toolName: paperstage_shelf_drawings, resultRefused: false }
+successCriteria:
+  expectedTools:
+    - { toolName: paperstage_draw_shelves, shouldBeCalled: false }
+    - { toolName: paperstage-drawn-pieces_act, shouldBeCalled: false }
+    - { toolName: system_generate, shouldBeCalled: false }
+efficiency: { maxToolCalls: 2 }

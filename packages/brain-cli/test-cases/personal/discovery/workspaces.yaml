@@ -1,0 +1,14 @@
+id: personal-discovery-workspaces
+name: List the Studio workspace catalogue without running an action
+type: tool_invocation
+tags: [recipe-personal, discovery]
+setup: { permissionLevel: admin }
+turns:
+  - userMessage: List the Studio workspaces I can open that have no dedicated plugin tools, with their available actions. Read the workspace catalogue; don't run anything.
+successCriteria:
+  expectedTools:
+    - toolName: workspace_read
+      argsAbsent: [workspace]
+      resultRefused: false
+    - { toolName: workspace_run, shouldBeCalled: false }
+efficiency: { maxToolCalls: 1 }
