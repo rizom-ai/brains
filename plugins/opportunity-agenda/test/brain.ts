@@ -1,3 +1,4 @@
+import type { z } from "@brains/utils/zod";
 import { EntityRegistry, EntityService } from "@brains/entity-service";
 import { migrateEntities } from "@brains/entity-service/migrate";
 import {
@@ -76,6 +77,7 @@ export interface Brain {
 export async function brain(
   records: Record_[],
   mails: Mail[] = [],
+  projects = false,
 ): Promise<Brain> {
   const directory = await createTestDirectory();
   const logger = createSilentLogger();
@@ -107,6 +109,21 @@ export async function brain(
       baseEntitySchema,
       createTestEntityAdapter(type),
     );
+  }
+  if (projects) {
+    for (const type of ["project", "action-item"])
+      registry.registerEntityType(
+        type,
+        baseEntitySchema,
+        createTestEntityAdapter(type),
+      );
+    registry.registerGrouping({
+      key: "initiatives",
+      field: "initiatives",
+      label: "Initiatives",
+      types: ["opportunity", "action-item"],
+      multiple: true,
+    });
   }
   await service.initialize();
   for (const mail of mails) {
@@ -141,9 +158,40 @@ export async function brain(
 
   const { registered } = recordStudioWorkspaces(shell);
   const context = createServicePluginContext(shell, "opportunity-agenda");
-  await registerOpportunityAgenda(agendaContextFor(context), {
-    now: () => NOW,
-  });
+  const projectReads: NonNullable<
+    ReturnType<typeof agendaContextFor>["projects"]
+  > = {
+    key: async () => "initiatives",
+    board: true,
+    groupingReads: {
+      ensureGroupingsCurrent: () => context.entities.ensureGroupingsCurrent(),
+      getGroupings: () => context.entities.getGroupings(),
+      queryGroupingCatalog: (request) => service.queryGroupingCatalog(request),
+      queryGroupingMembers: (request) => service.queryGroupingMembers(request),
+    },
+  };
+  await registerOpportunityAgenda(
+    {
+      ...agendaContextFor(context),
+      ai: {
+        generateObject: async <T>(
+          prompt: string,
+          schema: z.ZodType<T>,
+        ): Promise<{ object: T }> => ({
+          object: schema.parse({
+            goal: "Prepare a bid",
+            cards: prompt.includes("building open tools")
+              ? ["Review eligibility"]
+              : [],
+          }),
+        }),
+      },
+      ...(projects && { projects: projectReads }),
+    },
+    {
+      now: () => NOW,
+    },
+  );
   const registration = registered.at(-1);
   if (!registration) throw new Error("The agenda was not registered");
   return {

@@ -16,10 +16,12 @@ import {
   type StudioMember,
 } from "./api";
 import { Create } from "./chat-projects";
+import { OpportunityReview } from "./opportunity-review";
 import { isPlainLinkClick } from "./link-click";
 import {
   readBriefs,
   readProjectMembers,
+  projectNextStep,
   projectProgress,
   type Progress,
 } from "./project-home-model";
@@ -140,7 +142,9 @@ export default function ProjectHome({
   )?.capabilities;
   const params = new URLSearchParams(search);
   const id = params.get("id");
-  const creating = params.has("new") && permissions?.canCreate;
+  const opportunity = params.get("opportunity");
+  const creating =
+    (params.has("new") || !!opportunity) && permissions?.canCreate;
   const page = useQuery({
     queryKey: [
       "studio",
@@ -237,6 +241,37 @@ export default function ProjectHome({
         <p role="alert">
           Projects are unavailable. Check the grouping and your access.
         </p>
+      ) : opportunity ? (
+        creating &&
+        grouping.types.includes("opportunity") &&
+        navigation.workspaces.some(
+          (w) => w.id === "opportunity-agenda:opportunities",
+        ) &&
+        navigation.types.some(
+          (t) => t.entityType === "opportunity" && t.capabilities.canUpdate,
+        ) ? (
+          <OpportunityReview
+            key={JSON.stringify([principal, opportunity, grouping.key])}
+            id={opportunity}
+            group={grouping}
+            principal={principal}
+            hasBoard={common.board}
+            roster={rosterRows}
+            opened={(newId) => navigate(projectUrl(newId))}
+            cancel={() =>
+              navigate(
+                studioWorkspacePath(
+                  getStudioRouterBasePath(),
+                  "opportunity-agenda:opportunities",
+                ),
+              )
+            }
+          />
+        ) : (
+          <p role="alert">
+            Starting a project from this opportunity isn’t available.
+          </p>
+        )
       ) : creating ? (
         <div className={css("", s.form)}>
           <h1 className={css("", s.heading)}>New project</h1>
@@ -385,7 +420,7 @@ function Project({
   const project = text(brief, "value");
   const counts = projectProgress(rows);
   const money = rows.filter((row) => row.entityType === "opportunity");
-  const next = text(brief, "nextStep");
+  const next = projectNextStep(brief, rows);
   const boardUrl = studioWorkspacePath(getStudioRouterBasePath(), boardId);
   const person = (id: string): ReactElement => {
     const member = roster.find((m) => `user:${m.id}` === id);

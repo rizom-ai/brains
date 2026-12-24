@@ -10,6 +10,7 @@ import {
   type AgendaHandlers,
 } from "./agenda-actions";
 import { agendaLoaderOf } from "./agenda-load";
+import { withAgendaProjects } from "./agenda-projects";
 import {
   agendaQuerySchema,
   type AgendaData,
@@ -18,6 +19,7 @@ import {
 } from "./agenda-schemas";
 import { opportunityAgenda } from "./agenda-view";
 import { agendaWritesOf } from "./agenda-writes";
+import { proposal, proposeProject } from "./project-proposal";
 
 export const OPPORTUNITY_AGENDA_WORKSPACE_ID =
   "opportunity-agenda:opportunities";
@@ -50,9 +52,16 @@ export async function registerOpportunityAgenda(
         opportunityAgenda.bind(bindingContext, {
           // A record links to its mail, notes and documents, whatever their type.
           listEntityTypes: () => service.getEntityTypes(),
-          load: ({ caller, query }) =>
-            load(caller, query.get(agendaQuerySchema)),
+          load: async ({ caller, query }) =>
+            withAgendaProjects(
+              context,
+              caller,
+              await load(caller, query.get(agendaQuerySchema)),
+            ),
           actions: [
+            proposeProject.bind(bindingContext, ({ caller, input }) =>
+              proposal(context, caller, input),
+            ),
             ...PLAIN_ACTIONS.map((action) =>
               action.bind(bindingContext, ({ caller, input }) =>
                 move(caller, action.name, input),
