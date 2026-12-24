@@ -52,6 +52,7 @@
     "@brains/blog": "workspace:*",
     "@brains/book": "workspace:*",
     "@brains/build-tools": "workspace:*",
+    "@brains/calendar": "workspace:*",
     "@brains/chat": "workspace:*",
     "@brains/cloudflare-cache": "workspace:*",
     "@brains/conflict": "workspace:*",
