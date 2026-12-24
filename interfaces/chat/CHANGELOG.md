@@ -1,5 +1,15 @@
 # @brains/chat
 
+## 0.2.0-alpha.1190
+
+### Patch Changes
+
+- [#1902](https://github.com/rizom-ai/brains/pull/1902) [`b61d2b9`](https://github.com/rizom-ai/brains/commit/b61d2b9e52fee08251882a73d85497a521f2f43b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Rooms connected to Discord and Slack hold up better. Removing a person's messages also removes what they changed them to, and one that was still waiting for the brain is not stored afterwards. A message that cannot cross no longer blocks the ones after it. Long messages arrive whole after an interruption, captions come along with files, nobody can change someone else's words in the channel, and reading Slack misses nothing that is said meanwhile. Studio says so when the bot may not read a Discord channel back. In rooms shared with another team, everyone chosen gets in, an invitation is taken back when the trust ends, labels cannot be faked, and an admin can always leave with the whole team.
+- Updated dependencies [[`b61d2b9`](https://github.com/rizom-ai/brains/commit/b61d2b9e52fee08251882a73d85497a521f2f43b)]:
+  - @brains/contracts@0.2.0-alpha.1190
+  - @brains/sdk@0.2.0-alpha.1190
+  - @brains/utils@0.2.0-alpha.1190
+
 ## 0.2.0-alpha.1189
 
 ### Patch Changes
