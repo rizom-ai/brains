@@ -78,6 +78,12 @@ With `related = { other_brains = true }` in setup, the pane also asks the brains
 
 `:Brain search! <query>` searches the brains yours is connected with too. Their entries follow yours in the quickfix list, each marked with its brain (`@yeehaa.io  Title`); Enter on one opens its page in the browser, or says it has none. A brain that did not answer within five seconds, or is busy, is named in a notice. Only the words you typed leave your brain. `:Telescope rizom_brain search across=true` picks from the same.
 
+## Comments
+
+The people of a brain comment on a passage of a note, answer in the thread and resolve it, as in Studio and Obsidian. On a visual selection, `:'<,'>Brain comment` asks for the text and opens a thread on the words selected (`:'<,'>Brain comment <text>` with it typed): characters selected with `v` as they are, lines selected with `V`, a block or a range typed by hand as whole lines. The note need not be saved first, since the brain keeps a passage by its words and finds it again after the note changed.
+
+`:Brain comments` lists the threads of the note you are in, in a pane beside it: the open ones in the order of their passages, those whose words are gone from the note after them, the resolved ones under a heading of their own. Each open thread's passage is highlighted in the note while the list is open, with the group `RizomBrainComment`, linked to `DiffText` unless you set it. In the list, `<CR>` goes to the thread's passage, `r` replies, `x` resolves or reopens, `a` attaches a lost thread to the words last selected in the note, `D` removes the thread for everyone after a yes (for whoever opened it, or an admin), and `q` closes the list. The list is read again after each of these, and when your brain says comments changed. It needs a brain recent enough to keep comments, and a `brain` command recent enough to ask: an older one says so in the list.
+
 ## With Telescope
 
 With telescope.nvim, `require("telescope").load_extension("rizom_brain")` adds these pickers:
