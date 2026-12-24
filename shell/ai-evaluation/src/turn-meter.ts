@@ -1,14 +1,21 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { registerTelemetry } from "ai";
+import { openAiGuestPricing } from "@brains/ai-service";
+import type { ModelCallMetrics } from "./schemas/evaluation-result";
 import { callInputTokens, callOutputTokens } from "./reference-tokens";
 
 /** What a turn's model calls came to, counted by the reference tokenizer. */
 export interface TurnMeasure {
   calls: number;
   referenceTokens: number;
+  modelCalls: ModelCallMetrics[];
 }
 
-const turns = new AsyncLocalStorage<TurnMeasure>();
+interface MeasuringTurn extends TurnMeasure {
+  pending: Map<string, ModelCallMetrics>;
+}
+
+const turns = new AsyncLocalStorage<MeasuringTurn>();
 let registered = false;
 
 /**
@@ -24,12 +31,41 @@ function ensureRegistered(): void {
       const turn = turns.getStore();
       if (!turn) return;
       turn.calls += 1;
-      turn.referenceTokens += callInputTokens(event);
+      const inputReferenceTokens = callInputTokens(event);
+      turn.referenceTokens += inputReferenceTokens;
+      const call = { modelId: event.modelId, inputReferenceTokens };
+      turn.modelCalls.push(call);
+      turn.pending.set(event.callId, call);
     },
     onLanguageModelCallEnd: (event) => {
       const turn = turns.getStore();
       if (!turn) return;
       turn.referenceTokens += callOutputTokens(event.content);
+      const call = turn.pending.get(event.callId);
+      if (!call) return;
+      turn.pending.delete(event.callId);
+      const { inputTokens, outputTokens, inputTokenDetails } = event.usage;
+      const { cacheReadTokens, cacheWriteTokens } = inputTokenDetails;
+      call.inputTokens = inputTokens;
+      call.outputTokens = outputTokens;
+      call.cacheReadTokens = cacheReadTokens;
+      if (
+        inputTokens === undefined ||
+        outputTokens === undefined ||
+        !event.provider.startsWith("openai.")
+      )
+        return;
+      const cost = openAiGuestPricing(event.modelId)?.({
+        calls: [
+          {
+            input: inputTokens,
+            output: outputTokens,
+            cacheRead: cacheReadTokens,
+            cacheWrite: cacheWriteTokens,
+          },
+        ],
+      });
+      if (cost?.state === "known") call.estimatedMicroUsd = cost.microUsd;
     },
   });
 }
@@ -39,7 +75,17 @@ export async function measureTurn<T>(
   run: () => Promise<T>,
 ): Promise<TurnMeasure & { value: T }> {
   ensureRegistered();
-  const turn: TurnMeasure = { calls: 0, referenceTokens: 0 };
+  const turn: MeasuringTurn = {
+    calls: 0,
+    referenceTokens: 0,
+    modelCalls: [],
+    pending: new Map(),
+  };
   const value = await turns.run(turn, run);
-  return { value, ...turn };
+  return {
+    value,
+    calls: turn.calls,
+    referenceTokens: turn.referenceTokens,
+    modelCalls: turn.modelCalls,
+  };
 }

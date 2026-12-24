@@ -1033,6 +1033,48 @@ describe("the agent's Board tools", () => {
     expect((await open()).projects).toEqual(["Harbor", "Fair"]);
   });
 
+  it("requires review before chat copies admin material to a shared card", async () => {
+    const context = await brain([]);
+    const { list, act } = await boardTools(context);
+    const agent = act.agentVariant?.("admin");
+    if (!agent) throw new Error("Missing Board agent");
+    const admin = { ...alexInMatrix, userPermissionLevel: "admin" as const };
+    const input = {
+      action: "create",
+      items: [
+        {
+          title: "Grant eligibility",
+          text: "Private funder",
+          dueDate: "2027-01-07",
+        },
+      ],
+    };
+    const ask = await agent.handler(input, admin);
+    if (!("needsConfirmation" in ask)) throw new Error("Shared without review");
+    expect(JSON.stringify(ask)).toContain("Wider audience: shared");
+    expect(JSON.stringify(ask)).toContain("due 2027-01-07");
+    expect(JSON.stringify(ask)).toContain("Private funder");
+    expect(await list.handler({}, admin)).toMatchObject({
+      data: { cards: [] },
+    });
+    expect(await act.handler(ask.args, admin)).toMatchObject({ success: true });
+    expect(await list.handler({}, alexInMatrix)).toMatchObject({
+      data: { cards: [{ title: "Grant eligibility" }] },
+    });
+    expect(
+      await agent.handler(
+        { action: "create", items: [{ title: "Team work" }] },
+        alexInMatrix,
+      ),
+    ).toMatchObject({ success: true });
+    expect(
+      await act.handler(
+        { action: "create", items: [{ title: "Direct" }] },
+        admin,
+      ),
+    ).toMatchObject({ success: true });
+  });
+
   it("never offers restricted memberships to a wider card audience, even for an admin", async () => {
     const context = await brain([]);
     withProjects(context);

@@ -306,8 +306,30 @@ export class RunEngine {
     const turn = recordedTurn.data;
     const { conversationId, messageId, content } = reply;
 
-    const run = await this.deps.store.findActiveByConversation(conversationId);
-    if (run?.status !== "active") return { recorded: false };
+    // A conversation can have several paused reviews. A successful start is
+    // authoritative; otherwise a named status read can identify a resumption,
+    // but never grant first-turn proof. Don't guess from storage order.
+    const active = (
+      await this.deps.store.listActiveByConversation(conversationId)
+    ).filter((candidate) => candidate.status === "active");
+    const calls =
+      turn.toolCalls?.filter(
+        (call) => call.ok && call.toolName === "playbook_manage",
+      ) ?? [];
+    const targets = new Set(
+      calls.flatMap((call) => (call.startedRunId ? [call.startedRunId] : [])),
+    );
+    if (!targets.size) {
+      for (const call of calls)
+        if (call.checkedRunId) targets.add(call.checkedRunId);
+    }
+    const run =
+      targets.size === 1
+        ? active.find((candidate) => targets.has(candidate.id))
+        : targets.size === 0 && active.length === 1
+          ? active[0]
+          : undefined;
+    if (!run) return { recorded: false };
     if (!run.stateEnteredAt) return { recorded: false };
     const playbook = await this.deps.getPlaybook(run.playbookId);
     if (run.playbookVersion !== playbook?.version) return { recorded: false };

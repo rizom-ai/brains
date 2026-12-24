@@ -7,7 +7,7 @@ import {
   createTempDataDir,
 } from "@brains/plugins/test";
 import { createPlaybookContent, parsePlaybookBody } from "../src";
-import { playbookRunSchema } from "../src/run-store";
+import { playbookRunSchema, type PlaybookRun } from "../src/run-store";
 import { createPlaybooksPlugins } from "./playbooks-plugins";
 
 /**
@@ -83,6 +83,94 @@ describe("operational reviews", () => {
     ["opportunity", "opportunity-review"],
     ["action-board", "board-review"],
   ] as const;
+
+  it.each(["startedRunId", "checkedRunId"] as const)(
+    "routes overlapping reviews by %s, never storage order",
+    async (field) => {
+      const harness = await installPlaybook("action-board", "opportunity");
+      await harness.sendMessage(
+        SYSTEM_CHANNELS.startupContentSettled,
+        {},
+        "shell",
+        true,
+      );
+      const store = harness
+        .getMockShell()
+        .getRuntimeState()
+        .scoped({ namespace: "playbooks.runs", schema: playbookRunSchema });
+      const conversationId = "overlap";
+      for (const playbookId of ["opportunity-review", "board-review"]) {
+        await harness.executeTool(
+          "playbook_manage",
+          { action: "start", playbookId },
+          { conversationId },
+        );
+      }
+      const active = async (): Promise<PlaybookRun[]> =>
+        (await store.list()).map((row) => row.value);
+      const [first, second] = await active();
+      if (!first || !second) throw new Error("Missing concurrent runs");
+      const reply = async (
+        messageId: string,
+        tools: { ok: boolean; startedRunId?: string; checkedRunId?: string }[],
+        work = true,
+      ): Promise<void> => {
+        const timestamp = new Date(Date.now() + 1000).toISOString();
+        await harness.sendMessage(
+          "conversation:messageAdded",
+          {
+            conversationId,
+            messageId,
+            role: "assistant",
+            content: "A priority.",
+            timestamp,
+            metadata: {
+              assistantTurn: {
+                startedAt: timestamp,
+                retrieved: [],
+                toolCalls: [
+                  ...tools.map((t) => ({ toolName: "playbook_manage", ...t })),
+                  ...(work ? [{ toolName: "system_get", ok: true }] : []),
+                ],
+              },
+            },
+          },
+          "conversation-service",
+          true,
+        );
+      };
+      const target = { ok: true, checkedRunId: second.id };
+      await reply("untargeted", []);
+      await reply("ambiguous", [target, { ok: true, checkedRunId: first.id }]);
+      await reply("foreign", [{ ok: true, startedRunId: "foreign" }]);
+      await reply("failed", [{ ok: false, startedRunId: second.id }]);
+      await reply("progress", [target], false);
+      expect((await active()).map((run) => run.evidence.length)).toEqual([
+        0, 0,
+      ]);
+      await reply("resumed", [{ ok: true, [field]: second.id }]);
+      expect(
+        (await active()).find((run) => run.id === second.id),
+      ).toMatchObject({
+        status: "completed",
+        evidence: [{ data: { messageId: "resumed" } }],
+      });
+      await reply("stale", [target]);
+      expect((await active()).find((run) => run.id === first.id)).toMatchObject(
+        {
+          status: "active",
+          evidence: [],
+        },
+      );
+      await reply("started", [{ ok: true, startedRunId: first.id }]);
+      expect((await active()).find((run) => run.id === first.id)).toMatchObject(
+        {
+          status: "completed",
+          evidence: [{ data: { messageId: "started" } }],
+        },
+      );
+    },
+  );
 
   for (const [pluginId, playbookId] of reviews) {
     it(`reuses a completed ${playbookId} until a fresh review names that completion`, async () => {

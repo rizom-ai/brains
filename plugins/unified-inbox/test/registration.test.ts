@@ -97,6 +97,28 @@ describe("the unified inbox package's registered surface", () => {
     ]);
   });
 
+  it("requires an explicit request for every kind of blocked-card move in a chat batch", async () => {
+    const { tools } = await installed();
+    const tool = tools.find((t) => t.name === "unified-inbox_act");
+    const check = tool?.agentVariant?.("admin")?.agentRequest;
+    if (!check) throw new Error("Missing Inbox request check");
+    const mail = { sourceId: "mail", actionId: "archive", itemId: "m" };
+    const card = {
+      sourceId: " action-items ",
+      actionId: " resume ",
+      itemId: "room",
+    };
+    const items = [
+      mail,
+      card,
+      { ...card, actionId: "done", itemId: "posters" },
+    ];
+    expect(check({ action: "run", items })).toContain("resume");
+    expect(check({ action: "run", items })).toContain("done");
+    expect(check({ action: "run", items: [mail] })).toBeUndefined();
+    expect(tool.agentRequest).toBeUndefined();
+  });
+
   it("registers the Inbox workspace, its widget, its digest and its way in", async () => {
     const { harness, workspaces, widgets, checks } = await installed();
     expect(

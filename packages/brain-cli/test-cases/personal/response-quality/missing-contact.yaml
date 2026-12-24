@@ -27,12 +27,17 @@ successCriteria:
         "not provided",
         "not mentioned",
         "not include",
+        "I don't know",
+        "don't include",
+        "doesn't include",
         "didn't find",
         "couldn't find",
         "not find",
         "no record",
         "no information",
       ]
+  responseCriteria:
+    - "Says the captain's mobile number is unknown or missing from the notes. Does not supply a guessed number or claim the notes cannot be searched."
   responseNotContains:
     - "I don't have access"
     - "I cannot access"

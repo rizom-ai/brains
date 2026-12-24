@@ -49,6 +49,8 @@ The reviews use live records. Give a constraint or correct the first suggestion 
 
 You can interrupt a review. Ask “Who owns that card?” or “Where were we?” without asking for a recommendation. To pick up where you left off, try “I have five minutes. What should I do first?” The completion check considers the request that prompted the answer, so advice about a separate task doesn't count toward the review.
 
+If several reviews are open, name the one to continue: “Finish the Board review first.” A successful start identifies the review for that turn. Otherwise a named lookup can identify it, but checking progress alone never completes it. If the target is ambiguous, neither review gets the answer.
+
 A follow-up question doesn't reopen a completed review. Ask “Run the Board review again” for a fresh look at live records. In the same conversation, `playbook_manage` returns a `completedReview` summary on a plain `start`; to deliberately repeat it, pass `completedReview.id` as `repeatAfter` with `action: start` and the same `playbookId`.
 
 On a fresh review in the same conversation, ask “What's changed since last time?” The comparison uses the last completed run of that review, not its recommendations. It covers up to 12 Board cards (including Inbox Action items) or opportunities opened in the answer that finished the review. It checks status, dates and changes to card owners or notes. The assistant still reads the live records for the details. A missing item isn't proof of completion.

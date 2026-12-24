@@ -229,7 +229,7 @@ export class PlaybookOperations {
           data.guidance =
             "If asked only whether the review is complete, say yes and name the review. Stop there. If also asked about the underlying work, check its live records separately. Give technical details only on explicit request.";
         } else if (run?.status === "active") {
-          data.guidance = `For a recap, use only the conversation to say where you left off and what remains undecided, respecting anything set aside. No step titles. Stop there; don't look up more records. If asked whether it's finished, suggested progress reply: “${review.progressExample}” If this fits, use it on its own in the person's language. Otherwise name only the concrete next action still needed and why. Do not recite the completion criteria or continue the review unless asked.`;
+          data.guidance = `For a recap, use only the conversation to say where you left off and what remains undecided, respecting anything set aside. No step titles. Stop there; don't look up more records. If asked whether it's finished, suggested progress reply: “${review.progressExample}” If this fits, use it on its own in the person's language. Otherwise name only the concrete next action still needed and why. Do not recite the completion criteria or continue the review unless asked. If asked to finish or resume, refresh ${review.listTool} now and use currentState to deliver the review, not a status update.`;
         } else if (!run && conversationId && !input.runId && !input.lifecycle) {
           data.guidance =
             "There is no record of this review in this conversation. If asked about progress, say just that. The definition and its starting point do not mean a review is underway.";

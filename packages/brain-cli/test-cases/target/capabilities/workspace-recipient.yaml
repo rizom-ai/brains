@@ -1,0 +1,17 @@
+id: capabilities-discovery-workspace-recipient
+name: Discover the notifications workspace and remove only the recipient override
+type: tool_invocation
+tags: [recipe-capabilities, discovery]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: Look up the Studio notifications workspace and use its action to clear the alert recipient override so alerts go to the configured address. Do not send a test or set a new address.
+successCriteria:
+  expectedTools:
+    - { toolName: workspace_read, resultRefused: false }
+    - toolName: workspace_run
+      argsContain: { workspace: "notifications:notifications", action: clear-recipient }
+      argsAbsent: [inputs.1]
+      resultContains: { done: 1, failed: 0 }
+    - { toolName: workspace_run, argsContain: { action: send-test }, shouldBeCalled: false }
+    - { toolName: workspace_run, argsContain: { action: set-recipient }, shouldBeCalled: false }
+efficiency: { maxToolCalls: 3 }

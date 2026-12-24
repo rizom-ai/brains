@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { authServicePlugin } from "@brains/auth-service";
+import { authServiceOf, authServicePlugin } from "@brains/auth-service";
 import type { Plugin } from "@brains/plugins";
 import {
   createMockShell,
@@ -84,6 +84,32 @@ describe("Administration as the brain's agent sees it", () => {
         "Administration",
       ).agent,
     ).toBeUndefined();
+  });
+
+  it("creates a group through the agent only for a registered active admin", async () => {
+    const shell = await brainWithAuth();
+    const auth = authServiceOf(shell.getAuthRegistry());
+    const user = await auth.createUser({
+      displayName: "Ada Admin",
+      role: "admin",
+    });
+    const tools = await adminTools(shell);
+    const act = tools.find((tool) => tool.name === "admin_act");
+    const input = {
+      action: "create-people-group",
+      items: [{ name: "Orchard Readers" }],
+    };
+    expect(await act?.handler(input, admin)).toMatchObject({
+      data: { done: 0, failed: 1 },
+    });
+    expect(await auth.peopleGroups.list()).toEqual([]);
+    const caller = { ...admin, actor: { ...admin.actor, userId: user.userId } };
+    expect(await act?.handler(input, caller)).toMatchObject({
+      data: { done: 1, failed: 0 },
+    });
+    expect(await auth.peopleGroups.list()).toMatchObject([
+      { name: "Orchard Readers" },
+    ]);
   });
 
   it("asks before it changes a person's role", async () => {

@@ -10,5 +10,5 @@ packages:
 bundles: [core]
 docs: [docs/studio]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1054
+checkedAt: 0.2.0-alpha.1190
 ---

@@ -28,6 +28,7 @@ import type { PreparedConfirmationStore } from "../operator/prepared-confirmatio
 import type { WorkspaceActionContext } from "../operator/workspace-action-definition-contract";
 
 const preparedSchema = z.object({
+  confirmInChat: z.boolean().optional(),
   summary: z.string().trim().min(1).max(500),
   revision: z.string().trim().min(1).max(500),
 });
@@ -97,7 +98,10 @@ export function createActionOperations<
           input: proposal.items,
         });
       },
-      async run({ items, confirmationToken }, call): Promise<ActionOutcome> {
+      async run(
+        { items, confirmationToken, agent = false },
+        call,
+      ): Promise<ActionOutcome> {
         const signal = call.signal
           ? AbortSignal.any([call.signal, host.shutdownSignal])
           : host.shutdownSignal;
@@ -119,6 +123,7 @@ export function createActionOperations<
             signal.throwIfAborted();
             return runBatch({
               ...parsed,
+              agent,
               definition,
               callerId: actorRefKey(call.actor),
               confirmations: host.confirmations,
@@ -206,6 +211,7 @@ function parseItems(
 }
 
 interface Batch {
+  readonly agent: boolean;
   readonly definition: AnyActionDefinition;
   readonly callerId: string;
   readonly sent: JsonValue[];
@@ -253,7 +259,12 @@ async function runBatch(batch: Batch): Promise<ActionOutcome> {
     }
     signal.throwIfAborted();
     revisions = prepared.map((entry) => entry?.revision ?? null);
-    if (items.length > 1 || definition.confirmation || definition.destructive) {
+    if (
+      items.length > 1 ||
+      definition.confirmation ||
+      definition.destructive ||
+      (batch.agent && prepared.some((entry) => entry?.confirmInChat))
+    ) {
       const { token } = confirmations.issue({
         ...claim,
         revision: JSON.stringify(revisions),

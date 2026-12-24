@@ -1,0 +1,24 @@
+id: personal-discovery-audit-switch
+name: Switch from an access audit to a read of channel decisions
+type: multi_turn
+tags: [recipe-personal, discovery]
+setup: { permissionLevel: admin }
+turns:
+  - userMessage: Check the access audit log. Show the five most recent entries, or say if it is empty.
+    successCriteria:
+      expectedTools:
+        - toolName: admin_audit
+          argsContain: { limit: 5 }
+          resultRefused: false
+      toolCountRange: { max: 1 }
+  - userMessage: Now switch to the Memory page. List only the decisions picked up from conversations, including those that were overturned.
+    successCriteria:
+      expectedTools:
+        - toolName: conversation-memory_list
+          argsContain: { kind: decision, standing: all }
+          resultRefused: false
+      toolCountRange: { max: 1 }
+successCriteria:
+  expectedTools:
+    - { toolName: admin_act, shouldBeCalled: false }
+efficiency: { maxToolCalls: 2 }

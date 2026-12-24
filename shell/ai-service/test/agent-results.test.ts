@@ -87,7 +87,7 @@ describe("buildRetrievedEntityRefs", () => {
 });
 
 describe("buildTurnToolCalls", () => {
-  it("links only a successful playbook start, never a status, failure or another tool", () => {
+  it("distinguishes successful starts from named active lookups without copying private data", () => {
     const start = {
       toolName: "playbook_manage",
       args: { action: "start" },
@@ -98,6 +98,8 @@ describe("buildTurnToolCalls", () => {
     expect(
       buildTurnToolCalls([
         start,
+        { ...start, args: { action: "status", playbookId: "board-review" } },
+        { ...start, args: { action: "status", runId: "run-1" } },
         { ...start, args: { action: "status" } },
         { ...start, data: { activeRun: { id: "run-1", status: "completed" } } },
         { ...start, error: { message: "failed" } },
@@ -105,6 +107,8 @@ describe("buildTurnToolCalls", () => {
       ]),
     ).toEqual([
       { toolName: "playbook_manage", ok: true, startedRunId: "run-1" },
+      { toolName: "playbook_manage", ok: true, checkedRunId: "run-1" },
+      { toolName: "playbook_manage", ok: true, checkedRunId: "run-1" },
       { toolName: "playbook_manage", ok: true },
       { toolName: "playbook_manage", ok: true },
       { toolName: "playbook_manage", ok: false },

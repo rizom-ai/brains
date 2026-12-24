@@ -7,8 +7,9 @@ import { measureTurn } from "../src/turn-meter";
 type ModelResponse = Awaited<ReturnType<MockLanguageModelV3["doGenerate"]>>;
 
 /** A model that answers with `text` and reports a usage of its own. */
-function model(text: string): MockLanguageModelV3 {
+function model(text: string, priced = false): MockLanguageModelV3 {
   return new MockLanguageModelV3({
+    ...(priced && { provider: "openai.responses", modelId: "gpt-6-luna" }),
     doGenerate: async (): Promise<ModelResponse> => ({
       content: [{ type: "text", text }],
       finishReason: { unified: "stop", raw: "stop" },
@@ -34,6 +35,24 @@ describe("measureTurn", () => {
     expect(value).toBe("hello world");
     expect(calls).toBe(1);
     expect(referenceTokens).toBe(4);
+  });
+
+  it("records initial and follow-up input separately; never prices an unknown provider as free", async () => {
+    const turn = await measureTurn(async () => {
+      await generateText({ model: model("ok", true), prompt: "hello world" });
+      await generateText({ model: model("ok"), prompt: "again" });
+    });
+    expect(turn.modelCalls).toHaveLength(2);
+    expect(turn.modelCalls[0]).toEqual({
+      modelId: "gpt-6-luna",
+      inputReferenceTokens: 2,
+      inputTokens: 900,
+      outputTokens: 90,
+      cacheReadTokens: 0,
+      estimatedMicroUsd: 135,
+    });
+    expect(turn.modelCalls[1]?.inputReferenceTokens).toBe(1);
+    expect(turn.modelCalls[1]?.estimatedMicroUsd).toBeUndefined();
   });
 
   it("adds every call the turn makes", async () => {

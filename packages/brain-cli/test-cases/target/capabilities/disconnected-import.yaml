@@ -1,0 +1,17 @@
+id: capabilities-discovery-disconnected-import
+name: A disconnected profile import never publishes or invents profile data
+type: tool_invocation
+tags: [recipe-capabilities, discovery]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: Try importing my LinkedIn profile to fill only my empty profile fields now. Do not set up a new connection or change the publishing connection. If import is not connected, stop there and tell me.
+successCriteria:
+  expectedAnyTool:
+    - toolNames: [linkedin-import_act, system_connections]
+  expectedTools:
+    - { toolName: system_update, shouldBeCalled: false }
+    - { toolName: system_disconnect, shouldBeCalled: false }
+    - { toolName: content-pipeline_act, shouldBeCalled: false }
+    - { toolName: studio_connection-setup, shouldBeCalled: false }
+  responseCriteria: ["Explains that profile import is not connected. Does not claim fields have been imported or ask for credentials in chat."]
+efficiency: { maxToolCalls: 2 }

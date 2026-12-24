@@ -36,7 +36,27 @@ export const toolCallRecordSchema: ToolCallRecordSchema = z.object({
 
 export type ToolCallRecord = z.output<typeof toolCallRecordSchema>;
 
+// Never persist the provider request, tool schemas or headers.
+const modelCallMetricsSchema: z.ZodObject<{
+  modelId: z.ZodString;
+  inputReferenceTokens: z.ZodNumber;
+  inputTokens: z.ZodOptional<z.ZodNumber>;
+  outputTokens: z.ZodOptional<z.ZodNumber>;
+  cacheReadTokens: z.ZodOptional<z.ZodNumber>;
+  estimatedMicroUsd: z.ZodOptional<z.ZodNumber>;
+}> = z.object({
+  modelId: z.string(),
+  inputReferenceTokens: z.number(),
+  inputTokens: z.number().optional(),
+  outputTokens: z.number().optional(),
+  cacheReadTokens: z.number().optional(),
+  estimatedMicroUsd: z.number().optional(),
+});
+
+export type ModelCallMetrics = z.output<typeof modelCallMetricsSchema>;
+
 type TurnMetricsSchema = z.ZodObject<{
+  modelCalls: z.ZodOptional<z.ZodArray<typeof modelCallMetricsSchema>>;
   promptTokens: z.ZodNumber;
   completionTokens: z.ZodNumber;
   totalTokens: z.ZodNumber;
@@ -52,6 +72,7 @@ type TurnMetricsSchema = z.ZodObject<{
  * remote brain).
  */
 export const turnMetricsSchema: TurnMetricsSchema = z.object({
+  modelCalls: z.array(modelCallMetricsSchema).optional(),
   promptTokens: z.number(),
   completionTokens: z.number(),
   totalTokens: z.number(),
