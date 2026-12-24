@@ -18,6 +18,9 @@ it.each(["projects", "initiatives"])(
         { mode: "startup-check" },
         { migrationsCompleted: true },
       );
+      expect(await Bun.file(`${directory.dir}/auth/auth.db`).exists()).toBe(
+        true,
+      );
       const shell = app.getShell();
       const service = shell.getEntityService();
       await service.ensureGroupingsReady();
