@@ -524,7 +524,93 @@ describe("extractToolResults", () => {
     ]);
   });
 
-  it("asks once per tool in a step and stops at the step that asked", () => {
+  it.each(["confirmationToken", "_rizomConfirmationToken"])(
+    "keeps distinct actions but ignores key order and a fresh %s on retry",
+    (tokenField) => {
+      const toolName = "system_create";
+      const proposals = [
+        { title: "Plan", source: { messageId: "m", startAfter: "A" } },
+        { source: { startAfter: "A", messageId: "m" }, title: "Plan" },
+        { title: "Plan", source: { messageId: "m", startAfter: "B" } },
+      ];
+      const toolResults = proposals.map((action, i) => ({
+        toolName,
+        toolCallId: `call-${i}`,
+        output: {
+          ...confirmationOutput(toolName, "Create plan?"),
+          args: { ...action, confirmed: true, [tokenField]: `token-${i}` },
+        },
+      }));
+      // The tool resolves the source. Neither the call label nor the
+      // model's input is enough to identify what approval will save.
+      const toolCalls = toolResults.map(({ toolCallId }) => ({
+        toolName,
+        toolCallId,
+        input: { title: "Plan" },
+      }));
+      const results = extractToolResults([{ toolCalls, toolResults }]);
+      expect(results.pendingConfirmations.map(({ args }) => args)).toEqual([
+        toolResults[0]?.output.args,
+        toolResults[2]?.output.args,
+      ]);
+      expect(results.cards.map(({ id }) => id)).toEqual([
+        "approval:call-0",
+        "approval:call-2",
+      ]);
+      expect(results.totalToolCalls).toBe(3);
+    },
+  );
+
+  it.each(["", "reused"])(
+    "keeps the decisions separate when both provider call IDs are '%s'",
+    (toolCallId) => {
+      const toolName = "system_delete";
+      const toolCalls = ["one", "two"].map((id) => ({
+        toolCallId,
+        toolName,
+        input: { id },
+      }));
+      const toolResults = toolCalls.map(({ input }) => ({
+        toolCallId,
+        toolName,
+        output: {
+          ...confirmationOutput(toolName, `Delete ${input.id}?`),
+          args: input,
+        },
+      }));
+      const { pendingConfirmations, cards } = extractToolResults([
+        { toolCalls, toolResults },
+      ]);
+      const ids = pendingConfirmations.map(({ id }) => id);
+      expect(new Set(ids).size).toBe(2);
+      expect(cards.map(({ id }) => id)).toEqual(ids);
+      expect(
+        new Set(pendingConfirmations.map((item) => item.toolCallId)).size,
+      ).toBe(2);
+      for (const card of cards) expect(card).not.toHaveProperty("input");
+    },
+  );
+
+  it("still asks for a decision on every send of the same peer message", () => {
+    const toolName = "agent_call";
+    const input = { agent: "partner.example", message: "Are you open?" };
+    const toolCalls = ["one", "two"].map((toolCallId) => ({
+      toolName,
+      toolCallId,
+      input,
+    }));
+    const toolResults = toolCalls.map(({ toolCallId }) => ({
+      toolName,
+      toolCallId,
+      output: { ...confirmationOutput(toolName, "Send?"), args: input },
+    }));
+    const { pendingConfirmations } = extractToolResults([
+      { toolCalls, toolResults },
+    ]);
+    expect(new Set(pendingConfirmations.map(({ id }) => id)).size).toBe(2);
+  });
+
+  it("asks once per action in a step and stops at the step that asked", () => {
     const results = extractToolResults([
       {
         toolCalls: [
@@ -537,12 +623,12 @@ describe("extractToolResults", () => {
           {
             toolCallId: "del-1",
             toolName: "system_delete",
-            output: confirmationOutput("system_delete", "Delete one?"),
+            output: confirmationOutput("system_delete", "Delete plan?"),
           },
           {
             toolCallId: "del-2",
             toolName: "system_delete",
-            output: confirmationOutput("system_delete", "Delete two?"),
+            output: confirmationOutput("system_delete", "Delete the plan?"),
           },
           {
             toolCallId: "upd-1",

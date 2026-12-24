@@ -9,6 +9,8 @@ import { guestCitations } from "./guest-citations";
 import { definedFields } from "@brains/utils/strip-undefined";
 import { isPeerMessageTool } from "@brains/contracts/chat";
 import { getErrorMessage } from "@brains/utils/error";
+import { stableJson } from "@brains/utils/hash";
+import { isPlainRecord } from "@brains/utils/predicates";
 import {
   toolConfirmationSchema,
   toolErrorSchema,
@@ -252,6 +254,19 @@ export interface RequestedConfirmation {
   card: StructuredChatCard;
 }
 
+/** Compare what approval would run, not the wording or the fresh token a
+ * retry receives. Keep the original arguments intact for the actual replay. */
+function actionKey({ toolName, args }: PendingConfirmation): string {
+  if (!isPlainRecord(args)) return stableJson([toolName, args]);
+  const {
+    confirmed: _confirmed,
+    confirmationToken: _token,
+    _rizomConfirmationToken: _serviceToken,
+    ...action
+  } = args;
+  return stableJson([toolName, action]);
+}
+
 /**
  * A tool's request for approval, as the confirmation the turn holds and the
  * card that shows it; both carry the same id and copy.
@@ -262,6 +277,8 @@ export function confirmationFrom(params: {
   args: Record<string, unknown> | undefined;
   /** Names the approval when its call has no id. */
   toolCallsSoFar: number;
+  /** An ambiguous provider ID cannot identify the input or bind a decision. */
+  reusedCallId?: boolean;
 }): RequestedConfirmation | undefined {
   const { toolResult } = params;
   const parsed = toolConfirmationSchema.safeParse(toolResult.output);
@@ -270,7 +287,8 @@ export function confirmationFrom(params: {
   // A provider may reuse call ids, including after a decline. A stale
   // Send button must never authorize a different message.
   const peer = isPeerMessageTool(request.toolName);
-  const id = peer
+  const ownId = peer || params.reusedCallId;
+  const id = ownId
     ? `approval:${crypto.randomUUID()}`
     : toolResult.toolCallId
       ? `approval:${toolResult.toolCallId}`
@@ -280,7 +298,7 @@ export function confirmationFrom(params: {
     toolName: request.toolName,
     summary: request.summary,
     ...definedFields({
-      toolCallId: peer ? id : toolResult.toolCallId,
+      toolCallId: ownId ? id : toolResult.toolCallId,
       completionSummary: request.completionSummary,
       preview: request.preview,
     }),
@@ -385,26 +403,33 @@ export function extractToolResults(
     const failures = stepFailures(step, args);
     toolResults.push(...failures.results);
 
-    // Each outgoing message needs its own decision. Other actions still
-    // ask once per tool within a step.
-    const confirmedToolNames = new Set<string>();
+    const requestedActions = new Set<string>();
+    const callCounts = new Map<string, number>();
+    for (const { toolCallId } of step.toolResults) {
+      callCounts.set(toolCallId, (callCounts.get(toolCallId) ?? 0) + 1);
+    }
     for (const toolResult of step.toolResults) {
       if (failures.callIds.has(toolResult.toolCallId)) continue;
       if (toolResult.output === null) continue;
       const callArgs = args.get(toolResult.toolCallId);
 
+      const reusedCallId = callCounts.get(toolResult.toolCallId) !== 1;
       const requested = confirmationFrom({
         toolResult,
-        args: callArgs,
+        args: reusedCallId ? undefined : callArgs,
+        reusedCallId,
         toolCallsSoFar: totalToolCalls,
       });
       if (requested) {
-        const { toolName } = requested.confirmation;
-        if (confirmedToolNames.has(toolName) && !isPeerMessageTool(toolName))
-          continue;
-        confirmedToolNames.add(toolName);
-        pendingConfirmations.push(requested.confirmation);
-        cards.push(requested.card);
+        const { confirmation, card } = requested;
+        // Every outgoing peer message requires its own decision, even a repeat.
+        if (!isPeerMessageTool(confirmation.toolName)) {
+          const key = actionKey(confirmation);
+          if (requestedActions.has(key)) continue;
+          requestedActions.add(key);
+        }
+        pendingConfirmations.push(confirmation);
+        cards.push(card);
         continue;
       }
 
@@ -427,7 +452,7 @@ export function extractToolResults(
     }
 
     // The record ends at the step that asked for approval.
-    if (confirmedToolNames.size > 0) break;
+    if (pendingConfirmations.length > 0) break;
   }
 
   const citations =

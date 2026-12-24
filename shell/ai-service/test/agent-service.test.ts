@@ -4808,6 +4808,84 @@ describe("AgentService", () => {
       );
     });
 
+    it("cancels the second create and executes only the first with its original token", async () => {
+      const toolName = "system_create";
+      const toolCalls = ["First", "Second"].map((title) => ({
+        toolName,
+        toolCallId: `create-${title}`,
+        input: { entityType: "note", title },
+      }));
+      const toolResults = toolCalls.map(({ toolCallId, input }) => ({
+        toolName,
+        toolCallId,
+        output: {
+          needsConfirmation: true,
+          toolName,
+          summary: `Create ${input.title}?`,
+          args: {
+            ...input,
+            confirmed: true,
+            confirmationToken: `token-${input.title}`,
+          },
+        },
+      }));
+      mockAgentGenerateResult.steps = [{ toolCalls, toolResults }];
+      const handler = mock(async () => ({ success: true as const }));
+      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+        {
+          pluginId: "system",
+          tool: {
+            name: toolName,
+            description: "Create a note",
+            inputSchema: { entityType: z.string(), title: z.string() },
+            visibility: "trusted" as const,
+            handler,
+          },
+        },
+      ]);
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        { agentFactory: mockAgentFactory },
+      );
+      const room = "test-conversation";
+      const pending = await service.chat(
+        "Create both notes",
+        room,
+        adminConfirmationContext,
+      );
+      const [first, second] = pending.pendingConfirmations ?? [];
+      if (!first || !second)
+        throw new Error("Expected two independent approvals");
+      const cancelled = await service.confirmPendingAction(
+        room,
+        false,
+        second.id,
+        adminConfirmationContext,
+      );
+      expect(cancelled.text).toBe("Action cancelled: Create Second?");
+      expect(handler).not.toHaveBeenCalled();
+      await service.confirmPendingAction(
+        room,
+        true,
+        first.id,
+        adminConfirmationContext,
+      );
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(handler).toHaveBeenCalledWith(
+        {
+          entityType: "note",
+          title: "First",
+          confirmed: true,
+          confirmationToken: "token-First",
+        },
+        expect.any(Object),
+      );
+    });
+
     it("keeps multiple pending approvals distinct by approval id", async () => {
       mockAgentGenerateResult = {
         text: "Delete and update requested.",
