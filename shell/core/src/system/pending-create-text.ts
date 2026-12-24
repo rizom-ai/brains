@@ -1,4 +1,6 @@
+import { actorRefKey } from "@brains/contracts";
 import type { CreateQuestion } from "@brains/entity-service";
+import type { ToolContext } from "@brains/mcp-service";
 import type { z } from "@brains/utils/zod";
 import type { createInputSchema } from "./schemas";
 
@@ -10,6 +12,8 @@ interface PendingText {
   source: CreateSource;
   content: string;
   question: CreateQuestion;
+  /** The caller may have supplied the title separately from the pinned body. */
+  title?: string;
   expiresAt: number;
 }
 
@@ -22,9 +26,20 @@ export interface RetrySource {
 
 export type RetryResolution =
   /** Save the pinned original: its bytes and its frozen source. */
-  | { kind: "pinned"; source: CreateSource; content: string }
-  /** Save what the retry names. */
-  | { kind: "as-given" };
+  | { kind: "pinned"; source: CreateSource; content: string; title?: string }
+  /** Save what the retry names. Only an exact re-selection can inherit a title. */
+  | { kind: "as-given"; title?: string };
+
+function pinnedText(
+  pending: PendingText,
+): Extract<RetryResolution, { kind: "pinned" }> {
+  return {
+    kind: "pinned",
+    source: pending.source,
+    content: pending.content,
+    ...(pending.title && { title: pending.title }),
+  };
+}
 
 const PIN_LIFETIME_MS = 30 * 60 * 1000;
 
@@ -35,6 +50,14 @@ function words(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+function withSlideBreaks(pending: PendingText, content: string): boolean {
+  return (
+    pending.question === "slide-breaks" &&
+    content !== pending.content &&
+    words(content.replace(SEPARATOR_LINE, "")) === words(pending.content)
+  );
+}
+
 function pinnedMessageId(source: CreateSource): string | undefined {
   return source.kind === "user-message" ? source.messageId : undefined;
 }
@@ -43,7 +66,7 @@ function pinnedMessageId(source: CreateSource): string | undefined {
  * Verbatim text survives a clarifying question. When a type asks the user
  * something before a create is confirmed (a project's year, a doc's
  * section, where a deck's slides break), the text it was given is pinned
- * per conversation and type. The retry after the answer saves those bytes,
+ * per caller, audience, conversation and type. The retry saves those bytes,
  * whatever the model resends: its own copy of the text, or the latest
  * message, which holds the answer. Only new text the user pastes, or
  * separators added after a slide-break question, replace the original.
@@ -63,8 +86,13 @@ export class PendingCreateTexts {
     });
   }
 
-  clear(key: string): void {
-    this.pins.delete(key);
+  clearSaved(key: string, content: string | undefined): void {
+    // An older approval may finish while a different question is outstanding.
+    const pending = this.live(key);
+    if (!pending || content === undefined) return;
+    if (pending.content === content || withSlideBreaks(pending, content)) {
+      this.pins.delete(key);
+    }
   }
 
   private live(key: string): PendingText | undefined {
@@ -89,7 +117,7 @@ export class PendingCreateTexts {
     if (!pending || source.kind !== "user-message" || source.messageId) {
       return undefined;
     }
-    return { kind: "pinned", source: pending.source, content: pending.content };
+    return pinnedText(pending);
   }
 
   resolve(key: string, retry: RetrySource): RetryResolution {
@@ -97,46 +125,56 @@ export class PendingCreateTexts {
     if (!pending) return { kind: "as-given" };
 
     const pinnedId = pinnedMessageId(pending.source);
-    const pinned: RetryResolution = {
-      kind: "pinned",
-      source: pending.source,
-      content: pending.content,
-    };
-
+    if (
+      retry.source.kind === "user-message" &&
+      pinnedId &&
+      retry.resolvedMessageId === pinnedId &&
+      retry.content === pending.content &&
+      pending.title
+    ) {
+      return { kind: "as-given", title: pending.title };
+    }
     if (retry.source.kind === "user-message" && retry.source.messageId) {
       // A message the model names: the original, or new text the user pasted.
       if (retry.source.messageId !== pinnedId) this.pins.delete(key);
       return { kind: "as-given" };
     }
     if (retry.content === undefined) return { kind: "as-given" };
-    if (
-      pending.question === "slide-breaks" &&
-      retry.content !== pending.content &&
-      words(retry.content.replace(SEPARATOR_LINE, "")) ===
-        words(pending.content)
-    ) {
+    if (withSlideBreaks(pending, retry.content)) {
       return { kind: "as-given" };
     }
     if (retry.source.kind === "text" || retry.source.kind === "document")
-      return pinned;
+      return pinnedText(pending);
     if (
       retry.source.kind === "user-message" &&
       retry.resolvedMessageId !== pinnedId
     ) {
       // The latest message: the user's short answer, or new text they pasted.
-      if (retry.content.length * 2 < pending.content.length) return pinned;
+      if (retry.content.length * 2 < pending.content.length)
+        return pinnedText(pending);
       this.pins.delete(key);
     }
     return { kind: "as-given" };
   }
 }
 
-/** Pins are kept per conversation and entity type. */
+/** A conversation may have several authors or change audience between turns. */
 export function pendingCreateKey(
-  conversation: string | undefined,
+  context: ToolContext,
   entityType: string,
 ): string | undefined {
-  return conversation ? `${conversation}\u0000${entityType}` : undefined;
+  if (!context.conversationId && !context.channelId) return undefined;
+  return JSON.stringify([
+    context.interfaceType,
+    context.interfaceId,
+    context.conversationId,
+    context.channelId,
+    actorRefKey(context.actor),
+    context.userPermissionLevel,
+    context.actorPermissionLevel,
+    context.readerGroupId,
+    entityType,
+  ]);
 }
 
 /** The source a model passes to save the pinned text again, without internal fields. */

@@ -296,6 +296,98 @@ describe("system_create when the type needs an answer first", () => {
     expect(savedContent(setup)).toEqual([pasted]);
   });
 
+  test("a new question cannot replace the text of an earlier approval", async () => {
+    const setup = fixture();
+    const approved = expectConfirmationArgs(
+      await setup.tool.handler(
+        {
+          entityType: "project",
+          title: "Town map",
+          source: { kind: "text", content: "The text shown for approval." },
+          fields: { year: 2018 },
+        },
+        context,
+      ),
+    );
+    await askedOnce(setup);
+    await setup.tool.handler(approved, context);
+    expect(savedContent(setup)).toEqual(["The text shown for approval."]);
+    await confirm(setup.tool, {
+      entityType: "project",
+      source: { kind: "user-message" },
+      fields: { year: 2019 },
+    });
+    expect(setup.saved[1]?.content).toBe(pasted);
+  });
+
+  test("a retry belongs to the original actor and audience, not just the conversation", async () => {
+    const setup = fixture();
+    await askedOnce(setup);
+    for (const caller of [
+      { ...context, actor: { kind: "user" as const, userId: "another" } },
+      { ...context, userPermissionLevel: "trusted" as const },
+      { ...context, readerGroupId: "new-group" },
+      { ...context, interfaceType: "matrix" },
+    ]) {
+      const own = await setup.tool.handler(
+        {
+          entityType: "project",
+          title: "Separate work",
+          source: { kind: "text", content: "Another project." },
+          fields: { year: 2020 },
+        },
+        caller,
+      );
+      expect(expectConfirmationArgs(own)).toMatchObject({
+        source: { kind: "text", content: "Another project." },
+      });
+      await setup.tool.handler(expectConfirmationArgs(own), caller);
+    }
+    await confirm(setup.tool, {
+      entityType: "project",
+      source: { kind: "user-message" },
+      fields: { year: 2019 },
+    });
+    expect(savedContent(setup)).toEqual([
+      ...Array<string>(4).fill("Another project."),
+      pasted,
+    ]);
+  });
+
+  test("keeps the title separated from the pasted body across a field question", async () => {
+    const setup = fixture();
+    const startAfter = `${prefix}# River Atlas\n\n`;
+    const first = await setup.tool.handler(
+      {
+        entityType: "project",
+        title: "Canoe survey",
+        source: { kind: "user-message", startAfter },
+      },
+      context,
+    );
+    expect(expectToolError(first).error).toContain("Which year");
+    setup.messages.push(message("2019", "answer"));
+    for (const source of [
+      { kind: "user-message" },
+      { kind: "user-message", messageId: "pasted", startAfter },
+    ]) {
+      const retry = await setup.tool.handler(
+        { entityType: "project", source, fields: { year: 2019 } },
+        context,
+      );
+      expect(expectConfirmationArgs(retry)).toMatchObject({
+        title: "Canoe survey",
+      });
+    }
+    await confirm(setup.tool, {
+      entityType: "project",
+      title: "My new title",
+      source: { kind: "user-message" },
+      fields: { year: 2019 },
+    });
+    expect(setup.saved[0]?.title).toBe("My new title");
+  });
+
   test("keeps a resend that only adds slide separators after a slide-break question", async () => {
     const setup = fixture("slide-breaks");
     await askedOnce(setup);
@@ -310,6 +402,12 @@ describe("system_create when the type needs an answer first", () => {
       fields: { year: 2019 },
     });
     expect(savedContent(setup)).toEqual([withSlides]);
+    await confirm(setup.tool, {
+      entityType: "project",
+      source: { kind: "text", content: "The next project." },
+      fields: { year: 2020 },
+    });
+    expect(setup.saved[1]?.content).toBe("The next project.");
   });
 
   test("saves new text the user pastes in reply as pasted", async () => {

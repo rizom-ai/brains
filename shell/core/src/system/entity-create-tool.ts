@@ -352,6 +352,7 @@ async function checkOrAsk(
         source: ask.source,
         content: ask.pinnable,
         question: checked.asks,
+        ...(statedInput.title && { title: statedInput.title }),
       });
     }
     return guardError(askUserFirst(checked, ask.source, ask.several));
@@ -379,10 +380,11 @@ async function prepareCreate(
     if (unregistered) return guardRefusal(unregistered);
   }
 
-  const pendingKey = pendingCreateKey(
-    toolContext.conversationId ?? toolContext.channelId,
-    input.entityType,
-  );
+  // Approval replays must resolve only their frozen source. Another question
+  // can have pinned different text since the user saw the preview.
+  const pendingKey = input.confirmed
+    ? undefined
+    : pendingCreateKey(toolContext, input.entityType);
   const sourced = await resolveSourceWithRetry(
     services,
     input,
@@ -414,7 +416,10 @@ async function prepareCreate(
     toolContext,
   );
   if (stated.kind === "error") return stated;
-  const statedInput = stated.value;
+  const statedInput =
+    !stated.value.title && sourced.value.retry.title
+      ? { ...stated.value, title: sourced.value.retry.title }
+      : stated.value;
 
   const admitted = admitCreate(services, statedInput.entityType, toolContext);
   if (admitted.kind === "error") return admitted;
@@ -528,12 +533,9 @@ async function runPreparedCreate(
         : { success: false, error: UNHANDLED_SOURCE_ERROR },
   });
   // A saved create ends the question its text was pinned for.
-  const pendingKey = pendingCreateKey(
-    toolContext.conversationId ?? toolContext.channelId,
-    createInput.entityType,
-  );
+  const pendingKey = pendingCreateKey(toolContext, createInput.entityType);
   if (pendingKey && "success" in result && result.success) {
-    pending.clear(pendingKey);
+    pending.clearSaved(pendingKey, createInput.content);
   }
   return result;
 }
