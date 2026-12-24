@@ -61,7 +61,7 @@ export interface ActionBoardState {
 
 /** Where the agent adds and moves cards: the Board's own tools. */
 const BOARD_INSTRUCTIONS =
-  "Read the Board for card and member ids. Use card operations, not generic creation or editing. An Inbox Action item is already a Board card: use that card, never create or track a duplicate. If it already matches, say so. Mark a card done with finish alone, even from Blocked. If asked to both move a card and leave a note, use separate calls. Only act on explicit decisions, not suggestions or hypotheticals.";
+  "List the Board once for ids. When the card is unambiguous, move it or append a note directly from the list without opening the card. If both are requested, use separate calls with the same listed id. Open the card to get its revision for owner, date or project changes. Use card operations, not generic creation or editing. An Inbox Action item is already a card; never duplicate it. If it already matches, say so. Finish directly even from Blocked. Only act on explicit decisions, not suggestions or hypotheticals.";
 
 /**
  * The team's working surfaces over action items: the Studio Board, blocked

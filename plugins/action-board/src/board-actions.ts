@@ -415,7 +415,7 @@ export const boardRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "Read the Board: the team's action items (cards) in To do, Doing, Blocked and Done, each with its id, status, assignees and due date; the members a card can be assigned to; and `you`, the caller's own member id. Use the listed id and status directly to move a card or add a note. Copy the exact id (not a title) into `card` to read its text, notes and open.revision. If `open` is missing you have not read the details: retry with the matching cards[].id. Before prioritizing blocked work, open each blocked card so dependencies aren't guessed from titles.",
+    "List Board action items (id, status, assignees, due date), assignable members and `you` (your member id). For moves and adding notes use the listed id and status directly without a second read. Only for text, notes or revision, pass the exact cards[].id as `card`, not a title. Then check `open` for details and retry with the correct id if missing. Open each blocked card before prioritizing blocked work; never guess dependencies from titles.",
   permission: "trusted",
   input: readInput,
   output: readOutput,
