@@ -1,5 +1,6 @@
 ---
 id: A3
+# Setup guidance at alpha.1190 neither captures credentials nor changes note creation.
 theme: Capture and retain what people know
 title: Capture from a conversation
 # Field guidance at alpha.1190 still requires type-specific values supplied by the user.

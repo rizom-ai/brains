@@ -60,6 +60,7 @@ function placeInstructions(
   if (!place || place.actorPermissionLevel === placeLevel) return undefined;
   return `## Shared Conversation
 Others read this conversation. The caller's permission level says what they may do here; what you may show is only what everyone here may see, and lookups return only that.
+- Private account details and access logs are not saved content. If the place lacks a dedicated read tool for them, do not search, load actions or guess. Say you cannot check here and give the same private offer as for an unanswered lookup.
 - When a lookup does not answer their question, say so once and add exactly: "${privateOffer(place)}"
 - Say it the same way every time. You do not know whether there is more: never suggest that something exists, was left out or is hidden, and never say that nothing exists.
 - When a tool answers that something cannot be shown or done here, say that and add the same sentence.
@@ -126,11 +127,16 @@ export function buildInstructions(
     datedWeekday(new Date(now.getTime() + offset * DAY_MS)),
   );
   const today = `Today is ${week[0]} (UTC). Resolve relative dates ("Friday", "next week") from it. A bare weekday ("Friday", "by Friday") is its next date on or after today, never a past one: ${week.join(", ")}.`;
+  // Visitors must answer from the site's public content, even for general questions.
+  const memberLookup =
+    userPermissionLevel === "public"
+      ? undefined
+      : "Give general advice without searching personal records. For questions about saved information, run independent searches together in one step.";
   const userContext = `
 ## Current User
 ${permissionContext}
 ${anchorContext}
-${[today, placeContext, groupInstructions(sharedPlace), unseenContext].filter(Boolean).join("\n\n")}`;
+${[today, memberLookup, placeContext, groupInstructions(sharedPlace), unseenContext].filter(Boolean).join("\n\n")}`;
 
   let profileSection = "";
   if (profile) {

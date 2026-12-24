@@ -156,7 +156,7 @@ export function createAgentConnectTool(
   return {
     name: toolName,
     description:
-      "Verify and connect a remote A2A agent by fetching its Agent Card from /.well-known/agent-card.json, then save the verified contact in the local agent directory as approved for future outbound calls. Never use this tool for a request to approve or archive an existing saved contact; use agent_set_standing instead. This adds a directory contact; it does not message the remote agent or grant it inbound trusted access. Requires confirmation before verification and persistence. Call this tool without confirmed on the initial request; the tool returns confirmation args for the user to approve.",
+      "Only for a specific remote A2A agent whose domain or URL is clear from the conversation. If the target is unclear, ask what to connect before calling any tool. Verify /.well-known/agent-card.json and save the contact as approved for outbound calls. Never use this tool for a request to approve or archive an existing saved contact; use agent_set_standing instead. Does not send messages or grant inbound trust. Call this tool without confirmed on the initial request; verification and saving require approval.",
     inputSchema: agentConnectInputSchema.shape,
     visibility: "trusted",
     sideEffects: "external",

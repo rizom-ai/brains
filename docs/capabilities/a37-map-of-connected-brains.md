@@ -10,5 +10,5 @@ bundles: [core]
 docs: [docs/agent-discovery]
 maturity: Shipped
 note: still being refined
-checkedAt: 0.2.0-alpha.1155 # Peer selection leaves map distances and trace targets intact. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
+checkedAt: 0.2.0-alpha.1190 # Clarifying a connection does not change map inputs or distances. Peer selection leaves map distances and trace targets intact. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---
