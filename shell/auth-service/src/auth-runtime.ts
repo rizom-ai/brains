@@ -337,7 +337,14 @@ export class AuthRuntime {
             { ...setup, targetUserId: userId },
             linkedBrainIdentity(account),
           );
-          await this.recordLinked(userId, account.issuer);
+          // They are in; what is written about it cannot undo that.
+          await this.recordLinked(userId, account.issuer).catch(
+            (error: unknown) =>
+              this.logger?.warn("Could not audit a linked brain", {
+                error,
+                userId,
+              }),
+          );
         },
         homePath: (): string => this.setupFlow.homePath(),
       },

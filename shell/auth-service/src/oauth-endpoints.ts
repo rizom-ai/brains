@@ -37,6 +37,7 @@ import {
 } from "./http-responses";
 import { htmlResponse, redirectTargetSource } from "./http-responses";
 import { OAuthClientMaintenanceSupervisor } from "./oauth-client-maintenance-supervisor";
+import { normalizeIssuer } from "@brains/plugins";
 import { renderAuthorizePage, unauthorizedHtmlResponse } from "./pages";
 import type { ValidAuthorizationRequest } from "./types";
 import type { SignInApprovalStore } from "./sign-in-approval-store";
@@ -247,7 +248,7 @@ export class OAuthEndpoints {
         validation.params.clientId,
       ))
     ) {
-      return this.codeResponse(request, validation.params, session);
+      return this.codeResponse(request, validation.params, issuer, session);
     }
 
     const approvalToken = this.createAuthorizationApprovalToken(
@@ -319,7 +320,7 @@ export class OAuthEndpoints {
       );
     }
 
-    return this.codeResponse(request, validation.params, session);
+    return this.codeResponse(request, validation.params, issuer, session);
   }
 
   /**
@@ -334,18 +335,19 @@ export class OAuthEndpoints {
   ): Promise<string> {
     const validation = await this.validateAuthorizationRequest(params, issuer);
     if (!validation.success) throw new Error(validation.error);
-    return this.issueCodeRedirect(validation.params, { subject });
+    return this.issueCodeRedirect(validation.params, issuer, { subject });
   }
 
   /** Sends the code to the client, or the person to the login once signed out. */
   private async codeResponse(
     request: Request,
     params: ValidAuthorizationRequest,
+    issuer: string,
     session: AuthSessionRecord,
   ): Promise<Response> {
     try {
       return Response.redirect(
-        await this.issueCodeRedirect(params, session),
+        await this.issueCodeRedirect(params, issuer, session),
         302,
       );
     } catch (error) {
@@ -359,6 +361,7 @@ export class OAuthEndpoints {
   /** A session's id makes the code depend on that session still standing. */
   private async issueCodeRedirect(
     params: ValidAuthorizationRequest,
+    issuer: string,
     { subject, id: sessionId }: { subject: string; id?: string },
   ): Promise<string> {
     const code = await this.authCodeStore.createCode({
@@ -376,6 +379,8 @@ export class OAuthEndpoints {
     if (params.state) {
       redirect.searchParams.set("state", params.state);
     }
+    // Who answers, so a client of several cannot take one for another.
+    redirect.searchParams.set("iss", normalizeIssuer(issuer));
     return redirect.toString();
   }
 

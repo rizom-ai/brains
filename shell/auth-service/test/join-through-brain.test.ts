@@ -9,6 +9,7 @@ import {
   closeBrains,
   linkA,
   roundTrip,
+  startAnswerSchema,
   twoBrains,
   type Brains,
 } from "./fixtures/two-brains";
@@ -169,6 +170,53 @@ describe("coming in with an invitation, through one's own brain", () => {
       error: "invalid_invitation",
       error_description: expect.stringContaining("Sign out"),
     });
+  });
+
+  it("never shows the invitation to whoever has only the address of the way back", async () => {
+    const brains = await brainsWithMail();
+    const invited = await invite(brains);
+    const browser = await visitor(brains);
+    const start = await browser.request(`${B}/auth/brain-sign-in/start`, {
+      method: "POST",
+      headers: { origin: B, "content-type": "application/json" },
+      body: JSON.stringify({
+        mode: "join",
+        domain: "a.example",
+        setupToken: invited.setupToken,
+      }),
+    });
+    const { location } = startAnswerSchema.parse(await start.json());
+    const state = new URL(location).searchParams.get("state") ?? "";
+    // What A knows: it was sent the state, and not the cookie.
+    const stranger = new Browser(brains.network);
+    for (const more of ["", "&code=stolen", "&error=access_denied"]) {
+      const answer = await stranger.request(
+        `${B}/auth/brain-sign-in/callback?state=${state}${more}`,
+      );
+      expect(answer.status).toBe(400);
+      expect(await answer.text()).not.toContain(invited.setupToken);
+    }
+    // Nor does it spoil the way back for the person themselves.
+    const declined = await browser.request(
+      `${B}/auth/brain-sign-in/callback?state=${state}&error=access_denied`,
+    );
+    expect(await declined.text()).toContain(
+      `href="/setup?token=${invited.setupToken}"`,
+    );
+  });
+
+  it("does not send them back to an invitation that is gone", async () => {
+    const brains = await brainsWithMail();
+    const invited = await invite(brains);
+    brains.network.intercept = async (request, answer): Promise<Response> => {
+      if (new URL(request.url).pathname === "/token")
+        await cancel(brains, invited);
+      return answer();
+    };
+    const { callback } = await join(await visitor(brains), invited);
+    const page = (await callback?.text()) ?? "";
+    expect(page).toContain("no longer active");
+    expect(page).not.toContain("/setup?token=");
   });
 
   it("says when their brain is away that a passkey does as well", async () => {

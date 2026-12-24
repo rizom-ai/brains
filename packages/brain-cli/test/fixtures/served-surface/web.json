@@ -460,6 +460,7 @@
         "client_secret_post"
       ],
       "client_id_metadata_document_supported": true,
+      "authorization_response_iss_parameter_supported": true,
       "scopes_supported": [
         "openid",
         "profile",

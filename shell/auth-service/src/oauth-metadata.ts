@@ -28,6 +28,7 @@ export function authorizationServerMetadata(
       "client_secret_post",
     ],
     client_id_metadata_document_supported: true,
+    authorization_response_iss_parameter_supported: true,
     scopes_supported: ["openid", "profile", "email", "offline_access", "mcp"],
     subject_types_supported: ["public"],
     id_token_signing_alg_values_supported: ["ES256"],
