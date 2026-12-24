@@ -11,6 +11,7 @@ packages:
   - "@brains/entity-service"
   - "@brains/ai-service"
   - "@brains/core"
+# Search stays directly available when the agent loads Administration actions on demand.
 bundles: [built-in]
 docs: [docs/feature-overview]
 maturity: Production

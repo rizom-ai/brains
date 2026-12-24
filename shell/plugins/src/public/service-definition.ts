@@ -303,7 +303,14 @@ function legacyOwnedScope(
 const serviceSlots: TwoStageSlots = {
   label: "Service",
   helper: "defineServicePlugin",
-  header: new Set(["id", "config", "entities", "setup", "accountSettings"]),
+  header: new Set([
+    "id",
+    "config",
+    "entities",
+    "setup",
+    "accountSettings",
+    "agentSpecialties",
+  ]),
   behavior: new Set([
     "instructions",
     "resources",

@@ -8,6 +8,8 @@
  */
 import {
   ToolLoopAgent,
+  toolSearch,
+  type ToolSet,
   stepCountIs,
   type LanguageModel,
   type LanguageModelUsage,
@@ -96,6 +98,36 @@ export function localMemberTools(tools: Tool[]): Tool[] {
       ? { ...tool, description: tool.localDescription }
       : tool,
   );
+}
+
+/** Build from this call's authorized, available projections only. The SDK keeps
+ * discovery state per generation and binds only the tools selected on a prior step. */
+function specialistTools(tools: ToolSet, allowed: Tool[]): ToolSet {
+  const catalog = new Map(
+    allowed.flatMap(({ name, agentSpecialty }) =>
+      agentSpecialty ? [[name, agentSpecialty] as const] : [],
+    ),
+  );
+  if (!catalog.size || Object.hasOwn(tools, "load_tool")) return tools;
+  const entries = Object.entries(tools).map(
+    ([name, tool]) =>
+      [
+        name,
+        catalog.has(name) ? { ...tool, deferLoading: true } : tool,
+      ] as const,
+  );
+  return {
+    ...Object.fromEntries(entries),
+    load_tool: {
+      ...toolSearch({ search: ({ query }) => [query], maxResults: 1 }),
+      description: [
+        "Load a specialist before using it. Wait for the schema, then call the tool. Loading alone does nothing.",
+        ...Array.from(catalog, ([name, purpose]) => `${name}: ${purpose}`),
+      ].join("\n"),
+      inputSchema: z.object({ query: z.enum([...catalog.keys()]) }),
+      strict: true,
+    },
+  };
 }
 
 // Without a scripted opening the tool result is guidance, not a reply.
@@ -241,7 +273,7 @@ export function createBrainAgentFactory(
   ): BrainAgent {
     // SDK requires `tools` at construction; prepareCall replaces them per-call
     // with the right context, and activeTools filters by permission.
-    const allTools = convertToSDKTools(
+    const allTools: ToolSet = convertToSDKTools(
       config.tools,
       {
         conversationId: "",
@@ -370,6 +402,11 @@ export function createBrainAgentFactory(
           },
         );
 
+        const tools =
+          !guest && toolOptions.strictTools
+            ? specialistTools(toolsWithContext, presented)
+            : toolsWithContext;
+
         // Local templates can insert thousands of tool tokens after the first
         // system message. Put changing memory with the retrieval cue so the
         // runtime can reuse that prefix without reusing a previous turn's facts.
@@ -418,8 +455,8 @@ export function createBrainAgentFactory(
                   },
                 ]
               : instructions,
-          tools: toolsWithContext,
-          activeTools: allowedToolNames,
+          tools,
+          activeTools: Object.keys(tools),
           // Local templates put tool definitions before the retrieval cue.
           // Keep search next to that cue, not buried before long write schemas.
           // This changes presentation only: the model can still answer directly.

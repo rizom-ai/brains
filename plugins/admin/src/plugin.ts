@@ -60,6 +60,10 @@ const adminPackage: ServicePackageDefinition<typeof adminConfigSchema> =
     {
       id: "admin",
       config: adminConfigSchema,
+      agentSpecialties: {
+        admin_act:
+          "Manage people, roles, access, passkeys, sessions, identities, groups, rooms, membership, invitations and linked peers.",
+      },
       setup: (context): { handlers: AdminHandlers } => ({
         handlers: createAdminHandlers(serviceRuntime(context)),
       }),

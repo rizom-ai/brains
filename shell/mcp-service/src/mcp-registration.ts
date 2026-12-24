@@ -116,8 +116,15 @@ export function toolForPermission(
     inputSchemaFor,
     descriptionFor,
     localDescription: _summary,
-    ...base
+    agentSpecialty,
+    ...common
   } = tool;
+  // A full-catalogue specialty may name actions a narrower schema omits.
+  // Offer that caller the projected tool directly, not a broader summary.
+  const base =
+    agent && permissionLevel === "admin" && agentSpecialty
+      ? { ...common, agentSpecialty }
+      : common;
   const variant = agent ? agentVariant?.(permissionLevel) : undefined;
   if (variant === null) return undefined;
   if (variant) return { ...base, ...variant };

@@ -468,7 +468,10 @@ class DeclarativeServicePlugin<
       }
       names.add(name);
     }
-    this.tools = tools;
+    this.tools = tools.map((tool) => {
+      const agentSpecialty = this.definition.agentSpecialties?.[tool.name];
+      return agentSpecialty ? { ...tool, agentSpecialty } : tool;
+    });
     return this.tools;
   }
 

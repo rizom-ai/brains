@@ -101,6 +101,106 @@ describe("tools offered to the agent", () => {
     return ((await modelCall(tools)).tools ?? []).map((t) => t.name);
   }
 
+  it("opens only the selected schema for this generation, never from a forged call or a previous turn", async () => {
+    const specialist = {
+      ...tool("access_act"),
+      agentSpecialty: "Manage access",
+    };
+    const other = { ...tool("apps_setup"), agentSpecialty: "Set up apps" };
+    const core = tool("system_get");
+    const tools = [core, specialist, other];
+    const scripted = [
+      ["access_act", {}],
+      ["load_tool", { query: "access_act" }],
+      ["access_act", {}],
+    ] as const;
+    let index = 0;
+    const model = new MockLanguageModelV3({
+      doGenerate: async (): Promise<ModelResponse> => {
+        const call = scripted[index++];
+        if (!call) return answer();
+        return {
+          ...answer(),
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: `id${index}`,
+              toolName: call[0],
+              input: JSON.stringify(call[1]),
+            },
+          ],
+          finishReason: { unified: "tool-calls", raw: "tool-calls" },
+        };
+      },
+    });
+    const agent = createBrainAgentFactory({
+      model,
+      modelId: "openai:gpt-4o",
+      messageBus: createMockMessageBus(),
+    })({
+      identity: { name: "Test", role: "Reader", purpose: "Answer", values: [] },
+      tools,
+      getToolsForPermission: (level) => (level === "admin" ? tools : [core]),
+    });
+    for (const userPermissionLevel of ["admin", "admin", "public"] as const) {
+      await agent.generate({
+        messages: [{ role: "user", content: "Hi" }],
+        options: {
+          conversationId: "same",
+          interfaceType: "cli",
+          userPermissionLevel,
+        },
+      });
+    }
+    expect(specialist.handler).toHaveBeenCalledTimes(1);
+    expect(other.handler).not.toHaveBeenCalled();
+    const names = model.doGenerateCalls.map((call) =>
+      call.tools?.map((t) => t.name),
+    );
+    expect(names).toEqual([
+      ["system_get", "load_tool"],
+      ["system_get", "load_tool"],
+      ["system_get", "access_act", "load_tool"],
+      ["system_get", "access_act", "load_tool"],
+      ["system_get", "load_tool"],
+      ["system_get"],
+    ]);
+    expect(JSON.stringify(model.doGenerateCalls.at(-1)?.tools)).not.toContain(
+      "Manage access",
+    );
+  });
+
+  it("does not list unavailable specialists or interfere with local and disabled tools", async () => {
+    const specialist = {
+      ...tool("access_act"),
+      agentSpecialty: "Manage access",
+    };
+    const hosted = "openai:gpt-4o";
+    const base = tool("system_get");
+    const hidden = await modelCall(
+      [
+        base,
+        { ...specialist, isAvailable: async (): Promise<boolean> => false },
+      ],
+      hosted,
+    );
+    expect(hidden.tools?.map((t) => t.name)).toEqual(["system_get"]);
+    expect((await modelCall([specialist], hosted, true)).tools ?? []).toEqual(
+      [],
+    );
+    expect(
+      (await modelCall([specialist], "local:qwen3:8b")).tools?.map(
+        (t) => t.name,
+      ),
+    ).toEqual(["access_act"]);
+    const visible = await modelCall([specialist], hosted);
+    expect(visible.tools?.[0]).toMatchObject({
+      name: "load_tool",
+      description: expect.stringContaining("Manage access"),
+      strict: true,
+    });
+  });
+
   it("keeps local search guidance separate from identity and the user's words", async () => {
     const { prompt } = await modelCall(
       [tool("system_search")],

@@ -559,6 +559,8 @@ export interface ServiceDefinitionHeader<
 > {
   readonly id: string;
   readonly config: TConfigSchema;
+  /** Full tool name to a brief purpose for on-demand agent discovery. */
+  readonly agentSpecialties?: Readonly<Record<string, string>>;
   /**
    * The entity types this package owns: each is installed with the package,
    * and they are the only types its `entities` may write.

@@ -291,6 +291,8 @@ export interface Tool<TOutput = ToolResponse> {
   keepsToPlace?: true;
   /** Whether the LLM agent may receive this tool in its callable tool set. Defaults to true. */
   agentTool?: boolean;
+  /** Short purpose shown in place of the full schema until the model requests it. */
+  agentSpecialty?: string;
   /** Optional request check for the chat agent, evaluated on the original
    * turn independently of the tool choice. Not a permission or confirmation. */
   agentRequest?: (input: Record<string, unknown>) => string | undefined;
