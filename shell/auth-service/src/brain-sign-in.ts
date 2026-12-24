@@ -147,6 +147,8 @@ interface PendingSignIn {
   clientId: string;
   redirectUri: string;
   endpoints: BrainEndpoints;
+  /** Whether that brain names itself in its answer, as it said it does. */
+  saysWho: boolean;
   expiresAt: number;
 }
 
@@ -200,6 +202,7 @@ const discoverySchema = z.looseObject({
   token_endpoint: z.url(),
   jwks_uri: z.url(),
   revocation_endpoint: z.url().optional(),
+  authorization_response_iss_parameter_supported: z.boolean().optional(),
 });
 
 const tokenResponseSchema = z.looseObject({
@@ -358,7 +361,7 @@ export class BrainSignIn {
       );
     }
 
-    const endpoints = await this.discover(otherIssuer);
+    const { endpoints, saysWho } = await this.discover(otherIssuer);
     const binding = randomToken();
     const state = randomToken();
     const nonce = randomToken();
@@ -373,6 +376,7 @@ export class BrainSignIn {
       clientId: clientId(issuer),
       redirectUri: redirectUri(issuer),
       endpoints,
+      saysWho,
       expiresAt: this.now() + PENDING_TTL_MS,
     });
 
@@ -397,12 +401,13 @@ export class BrainSignIn {
   async callback(request: Request): Promise<BrainSignInOutcome> {
     const url = new URL(request.url);
     const state = url.searchParams.get("state") ?? "";
-    const pending = this.takePending(state);
+    this.prune();
+    const pending = this.pending.get(state);
     const clear = [bindingCookie("", isSecureRequest(request), 0)];
     if (!pending) {
       await this.options.recordFailure("invalid_state", undefined);
       return failure(
-        "This sign-in link expired or was not started here. Try again, or sign in with your passkey.",
+        "This sign-in link expired or was not started here. Try again, sign in with your passkey, or open your invitation link again.",
         undefined,
         "/",
         clear,
@@ -422,9 +427,24 @@ export class BrainSignIn {
       hostCookieName(BINDING_COOKIE, isSecureRequest(request)),
     );
     if (!binding || sha256(binding) !== pending.bindingHash) {
+      // The other brain knows the state too. Whoever comes without the cookie
+      // is told nothing of what was started, and spoils nothing of it.
+      await this.options.recordFailure("invalid_binding", pending.issuer);
+      return failure(
+        "This sign-in was started in another browser. Try again here, or sign in with your passkey.",
+        undefined,
+        "/",
+        [],
+      );
+    }
+    // Single use: a state is gone once its person is back.
+    this.pending.delete(state);
+    // An answer of another brain would have its code sent to this one.
+    const answeredBy = url.searchParams.get("iss");
+    if (answeredBy !== null ? answeredBy !== pending.issuer : pending.saysWho) {
       return fail(
-        "invalid_binding",
-        `This sign-in was started in another browser. Try again here, ${TRY_AGAIN[pending.mode]}.`,
+        "wrong_issuer",
+        `${otherHost} could not be verified. Try again, ${TRY_AGAIN[pending.mode]}.`,
       );
     }
     const error = url.searchParams.get("error");
@@ -539,8 +559,11 @@ export class BrainSignIn {
       return failure(message, "join", returnTo, clear);
     };
     const invitation = await invitations.open(request, setupToken);
-    if ("refused" in invitation)
-      return fail("invalid_invitation", `${invitation.refused}.`);
+    if ("refused" in invitation) {
+      await recordFailure("invalid_invitation", account.issuer);
+      // It leads nowhere any more, so neither does the page.
+      return failure(`${invitation.refused}.`, undefined, "/", clear);
+    }
     const holder = await resolveLinked(account.issuer, account.subject);
     if ("userId" in holder && holder.userId !== userId)
       return fail(
@@ -583,7 +606,9 @@ export class BrainSignIn {
     await this.options.linkMatrixAccount(userId, account, matrix.matrixUserId);
   }
 
-  private async discover(issuer: string): Promise<BrainEndpoints> {
+  private async discover(
+    issuer: string,
+  ): Promise<Pick<PendingSignIn, "endpoints" | "saysWho">> {
     const response = await this.request(
       `${issuer}/.well-known/openid-configuration`,
       { method: "GET", headers: { accept: "application/json" } },
@@ -615,7 +640,11 @@ export class BrainSignIn {
         "discovery_failed",
       );
     }
-    return endpoints;
+    return {
+      endpoints,
+      saysWho:
+        metadata.data.authorization_response_iss_parameter_supported ?? false,
+    };
   }
 
   private async exchange(
@@ -749,14 +778,6 @@ export class BrainSignIn {
           : "unreachable",
       );
     }
-  }
-
-  private takePending(state: string): PendingSignIn | undefined {
-    this.prune();
-    const pending = this.pending.get(state);
-    // Single use: a state is gone once its callback arrives.
-    this.pending.delete(state);
-    return pending;
   }
 
   private prune(): void {

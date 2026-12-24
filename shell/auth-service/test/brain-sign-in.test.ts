@@ -224,6 +224,37 @@ describe("linking a brain", () => {
   });
 });
 
+describe("an answer from another brain than the one asked", () => {
+  it("is refused before its code goes anywhere", async () => {
+    const brains = await twoBrains();
+    await linkA(brains);
+    const asked: string[] = [];
+    brains.network.intercept = async (request, answer): Promise<Response> => {
+      asked.push(new URL(request.url).pathname);
+      return answer();
+    };
+    const start = await brains.browser.request(
+      `${B}/auth/brain-sign-in/start`,
+      {
+        method: "POST",
+        headers: { origin: B, "content-type": "application/json" },
+        body: JSON.stringify({ mode: "link", domain: "a.example" }),
+      },
+    );
+    const { location } = startAnswerSchema.parse(await start.json());
+    const answer = await brains.browser.request(location);
+    const back = new URL(answer.headers.get("location") ?? "");
+    expect(back.searchParams.get("iss")).toBe(A);
+
+    // As if the person had started with another, hostile brain.
+    back.searchParams.set("iss", "https://hostile.example");
+    const callback = await brains.browser.request(back.toString());
+
+    expect(callback.status).toBe(400);
+    expect(asked).not.toContain("/token");
+  });
+});
+
 describe("signing in through a brain", () => {
   it("gives a signed-out visitor B's session for the person who linked A", async () => {
     const brains = await twoBrains();
