@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1191
+
+### Patch Changes
+
+- [#1903](https://github.com/rizom-ai/brains/pull/1903) [`8c774f9`](https://github.com/rizom-ai/brains/commit/8c774f9c4e8896fa86ef4933d7b65a1b97ae25ad) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refresh available task counts in Opportunities after Board changes. Refresh Board and Memory after a project room pickup or Undo, and reject inconsistent project totals rather than showing misleading progress.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1191
+  - @brains/app-ui-react@0.2.0-alpha.1191
+  - @brains/brand-rizom@0.2.0-alpha.1191
+  - @brains/console-theme@0.2.0-alpha.1191
+  - @brains/contracts@0.2.0-alpha.1191
+  - @brains/document@0.2.0-alpha.1191
+  - @brains/installable@0.2.0-alpha.1191
+  - @brains/operator-view-react@0.2.0-alpha.1191
+  - @brains/utils@0.2.0-alpha.1191
+
 ## 0.2.0-alpha.1190
 
 ### Patch Changes
