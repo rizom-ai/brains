@@ -47,6 +47,50 @@ export function guestPeerTarget(value: unknown): GuestTarget | undefined {
   return source?.brain ? target(source) : undefined;
 }
 
+/** A final row of citations should be usable as navigation. In prose, a
+ * rejected link must still keep its label. Never treat the answer itself,
+ * examples, or sentences containing links as a source footer. */
+function renderGuestLinks(
+  answer: string,
+  parsed: ReturnType<typeof markdownLinks>,
+  candidates: SourceCandidate[],
+  resolve: (url: string) => string | undefined,
+): string {
+  const row = parsed.trailingParagraph;
+  if (!row) return parsed.rewrite(resolve);
+  const text = answer.slice(row.start, row.end);
+  const prefix =
+    /^(?:sources?:|\*\*sources?:\*\*|\*\*sources?\*\*:)[ \t]+/i.exec(
+      text,
+    )?.[0] ?? "";
+  const separator = /[ \t]+[·•][ \t]+/.exec(text)?.[0];
+  if ((!prefix && !separator) || /[\r\n]/.test(text))
+    return parsed.rewrite(resolve);
+  const list = text.slice(prefix.length);
+  const items = separator ? list.split(separator) : [list];
+  const kept: string[] = [];
+  for (const item of items) {
+    const url = row.links.get(item);
+    if (url) {
+      if (resolve(url)) kept.push(item);
+    } else {
+      // Never guess whether unmarked plain text is a title or advice.
+      const knownTitle = candidates.some(
+        ({ citation }) => citation.title === item,
+      );
+      const labeledTitle =
+        prefix && /^[\p{L}\p{N}][\p{L}\p{M}\p{N}’' :–-]*$/u.test(item);
+      if (!knownTitle && !labeledTitle) return parsed.rewrite(resolve);
+    }
+  }
+  if (kept.length === items.length) return parsed.rewrite(resolve);
+  const before = answer.slice(0, row.start);
+  const cleaned = kept.length
+    ? before + prefix + kept.join(separator)
+    : before.trimEnd();
+  return markdownLinks(cleaned + answer.slice(row.end)).rewrite(resolve);
+}
+
 /** Build the lookup table from successful reads in this answer, never the
  * full site catalog, prior messages or the search for further reading. */
 export function guestCitations(
@@ -94,7 +138,7 @@ export function guestCitations(
       // source budget. Site-owned corrections do not create attribution.
       const shown = getGuestSourceCards(cards).flatMap((card) => card.sources);
       const replacements = links?.guestLinkReplacements;
-      return parsed.rewrite((url) => {
+      return renderGuestLinks(answer, parsed, candidates, (url) => {
         const key = absolute(url);
         if (replacements && Object.hasOwn(replacements, key))
           return replacements[key];
