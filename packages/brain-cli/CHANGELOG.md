@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1195
+
+### Patch Changes
+
+- [#1920](https://github.com/rizom-ai/brains/pull/1920) [`23b1085`](https://github.com/rizom-ai/brains/commit/23b1085581c0705f0cd04c60262a76ccef5486e7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An admin can link someone who writes in a room from Discord or Slack to a person on the team right there, instead of copying their ID to the People page. Opening a room says what is still missing.
+
+- [#1920](https://github.com/rizom-ai/brains/pull/1920) [`8e4bafd`](https://github.com/rizom-ai/brains/commit/8e4bafd3bd679250feef454e2ae155435b3343ab) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Rooms explain themselves better. Mentions stand out, Studio shows which brain you are waiting for, and a room says so while another team has not answered its invitation. Connecting a channel names the permission the bot is missing and says to tick the box first, and someone not linked yet is shown with the ID to link. Other teams go by the name their brain gives instead of its address. A notice about a recorded decision or insight no longer says so twice.
+
+- [#1920](https://github.com/rizom-ai/brains/pull/1920) [`cd1a4b6`](https://github.com/rizom-ai/brains/commit/cd1a4b6ddc9a0e4869cd8075f6f7118fdbfa4dd5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a room with another team, Studio says how to ask the other brain, marks the brains when you type @, and lets the team's name stand for its brain. Someone whose Matrix app holds the keys to their messages is told that their rooms are there, in the list and when they answer an invitation.
+
+- [#1920](https://github.com/rizom-ai/brains/pull/1920) [`cd1a4b6`](https://github.com/rizom-ai/brains/commit/cd1a4b6ddc9a0e4869cd8075f6f7118fdbfa4dd5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An invitation to another team can be withdrawn while they have not answered it: open **Who is here** in the room and choose **Withdraw invitation**.
+
 ## 0.2.0-alpha.1194
 
 ### Patch Changes
