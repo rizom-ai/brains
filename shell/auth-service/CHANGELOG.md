@@ -1,5 +1,17 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1196
+
+### Patch Changes
+
+- [#1925](https://github.com/rizom-ai/brains/pull/1925) [`31c10a4`](https://github.com/rizom-ai/brains/commit/31c10a4a0a6bd3ffde8e98b8ed2515bbc92e79bc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the web server and worker start together for the first time, both use the signing key saved for each purpose. A failed write can be retried without restarting the process.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1196
+  - @brains/contracts@0.2.0-alpha.1196
+  - @brains/db@0.2.0-alpha.1196
+  - @brains/utils@0.2.0-alpha.1196
+  - @brains/plugins@0.2.0-alpha.1196
+
 ## 0.2.0-alpha.1195
 
 ### Patch Changes

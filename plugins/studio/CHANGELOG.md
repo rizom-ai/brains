@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1196
+
+### Patch Changes
+
+- [#1924](https://github.com/rizom-ai/brains/pull/1924) [`3e986f0`](https://github.com/rizom-ai/brains/commit/3e986f0ea3890f8f3f8d9cd15fe322781aa08446) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone turned sideways, Studio Search shows full-width results directly below the search field. Choose where to search from a single selector beside the query. Rotating the phone keeps your text, filter and selection.
+- Updated dependencies [[`3e986f0`](https://github.com/rizom-ai/brains/commit/3e986f0ea3890f8f3f8d9cd15fe322781aa08446)]:
+  - @brains/app-ui-react@0.2.0-alpha.1196
+  - @brains/operator-view-react@0.2.0-alpha.1196
+  - @brains/sdk@0.2.0-alpha.1196
+  - @brains/brand-rizom@0.2.0-alpha.1196
+  - @brains/console-theme@0.2.0-alpha.1196
+  - @brains/contracts@0.2.0-alpha.1196
+  - @brains/document@0.2.0-alpha.1196
+  - @brains/installable@0.2.0-alpha.1196
+  - @brains/utils@0.2.0-alpha.1196
+
 ## 0.2.0-alpha.1195
 
 ### Patch Changes

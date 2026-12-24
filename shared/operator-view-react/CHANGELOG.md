@@ -1,5 +1,13 @@
 # @brains/operator-view-react
 
+## 0.2.0-alpha.1196
+
+### Patch Changes
+
+- Updated dependencies [[`3e986f0`](https://github.com/rizom-ai/brains/commit/3e986f0ea3890f8f3f8d9cd15fe322781aa08446)]:
+  - @brains/app-ui-react@0.2.0-alpha.1196
+  - @brains/sdk@0.2.0-alpha.1196
+
 ## 0.2.0-alpha.1195
 
 ### Patch Changes
