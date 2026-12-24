@@ -94,6 +94,47 @@ export const backupCommand: BrainCommand = defineCommand({
     (await import("./commands/backup")).runRecovery("backup", cwd, args, flags),
 });
 
+export const backupUpload: BrainCommand = defineCommand({
+  name: "backup:upload",
+  usage: "<snapshot-id>",
+  description:
+    "Copy one encrypted recovery point to an S3 bucket and read it back",
+  flags: { store: recoveryFlags["store"] },
+  run: async ({ args, flags }, cwd) =>
+    (await import("./commands/backup-remote")).runRemoteBackup(
+      "upload",
+      cwd,
+      args,
+      flags,
+    ),
+});
+
+export const backupDownload: BrainCommand = defineCommand({
+  name: "backup:download",
+  usage: "<snapshot-id>",
+  description: "Fetch one recovery point from the S3 bucket into a local store",
+  flags: { store: recoveryFlags["store"] },
+  run: async ({ args, flags }, cwd) =>
+    (await import("./commands/backup-remote")).runRemoteBackup(
+      "download",
+      cwd,
+      args,
+      flags,
+    ),
+});
+
+export const backupList: BrainCommand = defineCommand({
+  name: "backup:list",
+  description: "List the finished recovery points in the S3 bucket",
+  run: async ({ args, flags }, cwd) =>
+    (await import("./commands/backup-remote")).runRemoteBackup(
+      "list",
+      cwd,
+      args,
+      flags,
+    ),
+});
+
 export const restoreCommand: BrainCommand = defineCommand({
   name: "restore",
   usage: "<snapshot-id>",

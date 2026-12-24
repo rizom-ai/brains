@@ -192,6 +192,33 @@ The printed ID names one encrypted directory. Keep the whole directory together.
 
 Before the new directory becomes visible, `restore` invalidates browser sessions, notification bindings, pending WebAuthn challenges, setup links, Drive app passwords, authorization codes and refresh tokens in the verified copy. It replaces the active OAuth signing key so the restored brain rejects old access tokens. External verifiers may still cache the original public key. The source, encrypted point, users, passkeys, OAuth client registrations and A2A peer key are unchanged. If any step fails, no destination is published. Review account suspensions, passkeys, grants and integrations against current records before enabling access.
 
+### <a name="brain-backup-upload"></a>`brain backup upload`, `list` and `download`
+
+Keep encrypted recovery points in a private S3 bucket, such as Cloudflare R2. Use **one bucket per brain**. Not available over `--remote`.
+
+```bash
+brain backup upload <snapshot-id> --store /private/points
+# On any machine, with the same settings and both keys:
+brain backup list
+brain backup download <snapshot-id> --store /private/points
+```
+
+| Variable                            | Value                                                                |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| `BRAIN_BACKUP_S3_ENDPOINT`          | For R2 in the EU, `https://<account-id>.eu.r2.cloudflarestorage.com` |
+| `BRAIN_BACKUP_S3_BUCKET`            | The bucket name                                                      |
+| `BRAIN_BACKUP_S3_ACCESS_KEY_ID`     | A key limited to this bucket                                         |
+| `BRAIN_BACKUP_S3_SECRET_ACCESS_KEY` | Its secret                                                           |
+| `BRAIN_BACKUP_S3_REGION`            | Optional; `auto` by default, which R2 expects                        |
+
+`BRAIN_BACKUP_KEY` and `BRAIN_ENCRYPTION_KEY` are needed as for `brain backup`. Keep both outside the server and the bucket: without them no copy can be read.
+
+- `upload` sends the encrypted blocks, reads each one back and compares it, and writes the manifest last. An interrupted upload is not listed; run it again to finish. The local copy is kept.
+- `list` prints capture time, ID and domain, newest first. An entry that cannot be read with these keys is named, not hidden.
+- `download` publishes the point in the local store only when every block is there and proves to belong. `brain restore` checks the contents.
+
+None of them deletes or replaces an object. Set the bucket to **lock** objects against deletion and to expire them afterward. Without a lock, whoever holds the upload key can delete every copy.
+
 ### <a name="brain-recovery-exports"></a>`brain recovery exports`
 
 Run this read-only command in the restored directory while it is on hold. It compares pending writes and deletions with standard Markdown files, their last synced bytes when available, staged changes and the saved local Git checkpoint. It never contacts the remote, starts the app, writes an export or clears an intent. A match is evidence, not a choice of which version wins.

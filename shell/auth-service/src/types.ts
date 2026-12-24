@@ -37,6 +37,7 @@ export interface AuthorizationServerMetadata extends JsonObject {
   code_challenge_methods_supported: string[];
   token_endpoint_auth_methods_supported: string[];
   client_id_metadata_document_supported: boolean;
+  authorization_response_iss_parameter_supported: boolean;
   scopes_supported: string[];
   subject_types_supported: string[];
   id_token_signing_alg_values_supported: string[];

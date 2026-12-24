@@ -370,11 +370,10 @@ export function resolveSubcommand(
   command: string,
   args: string[],
 ): ResolvedCommand {
-  if (!registry.has(command)) {
-    const subcommand = args[0];
-    if (subcommand !== undefined && registry.has(`${command}:${subcommand}`)) {
-      return { name: `${command}:${subcommand}`, args: args.slice(1) };
-    }
+  // The longer name wins: `backup list` is its own command beside `backup`.
+  const subcommand = args[0];
+  if (subcommand !== undefined && registry.has(`${command}:${subcommand}`)) {
+    return { name: `${command}:${subcommand}`, args: args.slice(1) };
   }
   return { name: command, args };
 }
