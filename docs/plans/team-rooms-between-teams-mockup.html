@@ -1,0 +1,1193 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A room with another team: mockup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Mono:wght@500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Frame, type and colors follow Studio on alpha.1184 with the Rizom
+         brand. Both teams, their people and everything said are made up. */
+      :root {
+        --display: "Bricolage Grotesque", system-ui, sans-serif;
+        --ui: "Source Sans 3", system-ui, sans-serif;
+        --mono: "IBM Plex Mono", ui-monospace, monospace;
+        --side: #ecebe2;
+        --rail: #f1f0e8;
+        --page: #fdfcf7;
+        --soft: #ecebe2;
+        --ink: #20231f;
+        --muted: #5d6156;
+        --rule: #dedfd4;
+        --rule-strong: #c4c6b7;
+        --accent: #b52f16;
+        --on-accent: #fffaf3;
+        --mark: #ef4627;
+        --acid: #daed73;
+        --on-acid: #20231f;
+        --olive: #526013;
+        --veil: rgba(20, 23, 17, 0.42);
+        --lift: 0 18px 50px rgba(20, 23, 17, 0.2);
+      }
+      :root[data-theme="dark"] {
+        --side: #171a15;
+        --rail: #20231f;
+        --page: #282c26;
+        --soft: #343930;
+        --ink: #f5f3eb;
+        --muted: #b4b9a9;
+        --rule: #3b4036;
+        --rule-strong: #5a6153;
+        --accent: #ff896d;
+        --on-accent: #20231f;
+        --mark: #ff896d;
+        --olive: #daed73;
+        --veil: rgba(0, 0, 0, 0.6);
+        --lift: 0 18px 50px rgba(0, 0, 0, 0.5);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        background: #141711;
+        color: #f5f3eb;
+        font: 400 15px/1.5 var(--ui);
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+        background: none;
+        border: 0;
+        padding: 0;
+        text-align: left;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      /* The bench the mockup lies on. */
+      .bench {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 18px;
+        padding: 12px 20px;
+      }
+      .bench :focus-visible {
+        outline-color: #daed73;
+      }
+      .steps,
+      .switches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .switches {
+        margin-left: auto;
+      }
+      .bench button {
+        padding: 6px 11px;
+        border-radius: 6px;
+        color: #b4b9a9;
+        font-weight: 500;
+      }
+      .bench button:hover {
+        color: #f5f3eb;
+      }
+      .bench button[aria-pressed="true"] {
+        background: #343930;
+        color: #f5f3eb;
+      }
+      .bench p {
+        flex-basis: 100%;
+        margin: 0;
+        color: #d5d8ca;
+      }
+
+      .stage {
+        min-height: 0;
+        display: grid;
+        place-items: center;
+        padding: 0 20px 20px;
+      }
+      .app {
+        position: relative;
+        overflow: hidden;
+        display: grid;
+        width: 100%;
+        height: 100%;
+        max-width: 1440px;
+        border-radius: 10px;
+        background: var(--page);
+        color: var(--ink);
+      }
+      .desk {
+        grid-template-columns: 208px 316px minmax(0, 1fr);
+      }
+      .desk.details {
+        grid-template-columns: 208px 316px minmax(0, 1fr) 292px;
+      }
+      .phone {
+        max-width: 390px;
+        max-height: 844px;
+        border-radius: 34px;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+      }
+
+      /* Studio's own navigation, unchanged. */
+      .nav {
+        background: var(--side);
+        border-right: 1px solid var(--rule);
+        padding: 20px 10px;
+        display: grid;
+        align-content: start;
+        gap: 3px;
+      }
+      .nav strong {
+        padding: 0 10px 18px;
+        font: 600 18px/1.2 var(--ui);
+      }
+      .nav span {
+        padding: 9px 12px;
+        border-radius: 8px;
+        color: var(--muted);
+      }
+      .nav .here {
+        background: var(--acid);
+        color: var(--on-acid);
+        font-weight: 600;
+      }
+      .phone .nav {
+        order: 2;
+        grid-template-columns: repeat(4, 1fr);
+        border: 0;
+        border-top: 1px solid var(--rule);
+        padding: 8px 8px 14px;
+        text-align: center;
+      }
+      .phone .nav strong {
+        display: none;
+      }
+      .phone .nav span {
+        padding: 7px 4px;
+        font-size: 13px;
+      }
+
+      /* The list. */
+      .rail {
+        min-height: 0;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        background: var(--rail);
+        border-right: 1px solid var(--rule);
+      }
+      .rail-head {
+        display: grid;
+        gap: 12px;
+        padding: 16px 16px 10px;
+      }
+      .rail-head > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .rail h2 {
+        margin: 0;
+        font: 600 17px/1.2 var(--display);
+      }
+      .new {
+        padding: 8px 14px;
+        border-radius: 8px;
+        background: var(--acid);
+        color: var(--on-acid);
+        font-weight: 600;
+      }
+      .search {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        background: var(--page);
+      }
+      .search::placeholder,
+      .field::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+      .list {
+        overflow-y: auto;
+        padding: 0 8px 20px;
+      }
+      .list h3 {
+        margin: 16px 10px 4px;
+        font: 600 13px/1.4 var(--ui);
+        color: var(--muted);
+      }
+      .row {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0 10px;
+        padding: 8px 10px;
+        border-radius: 9px;
+      }
+      .row:hover {
+        background: color-mix(in srgb, var(--soft) 70%, transparent);
+      }
+      .row[aria-current] {
+        background: var(--page);
+        box-shadow: inset 0 0 0 1px var(--rule-strong);
+      }
+      .row b {
+        font-weight: 500;
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .row small {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+      .row.fresh b {
+        font-weight: 700;
+      }
+      .count {
+        min-width: 21px;
+        padding: 0 6px;
+        border-radius: 11px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font: 600 12px/21px var(--ui);
+        text-align: center;
+      }
+      .more {
+        margin: 6px 10px;
+        padding: 4px 0;
+        color: var(--accent);
+        font-weight: 500;
+      }
+
+      /* Who somebody is: people are round, rooms square, the brain its mark. */
+      .face {
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        flex: none;
+        border-radius: 50%;
+        background: var(--tone, var(--soft));
+        color: #20231f;
+        font: 600 13px/1 var(--ui);
+      }
+      .face.room {
+        border-radius: 8px;
+        background: var(--soft);
+        color: var(--ink);
+      }
+      .face.brain {
+        border-radius: 8px;
+        background: var(--mark);
+      }
+      .face.brain.quiet {
+        background: var(--soft);
+      }
+      .face.brain.quiet::after {
+        border-color: var(--muted) transparent var(--muted) var(--muted) !important;
+      }
+      .face.brain::after {
+        content: "";
+        width: 14px;
+        height: 14px;
+        border: 3.5px solid #fffaf3;
+        border-right-color: transparent;
+        border-radius: 5px;
+      }
+      :root[data-theme="dark"] .face.brain::after {
+        border-color: #20231f transparent #20231f #20231f;
+      }
+      .face.mini {
+        width: 24px;
+        height: 24px;
+        font-size: 10px;
+        box-shadow: 0 0 0 2px var(--page);
+      }
+      .face.mini.brain::after {
+        width: 10px;
+        height: 10px;
+        border-width: 2.5px;
+        border-radius: 4px;
+      }
+
+      /* The conversation. */
+      .talk {
+        min-width: 0;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-height: 76px;
+        padding: 12px 26px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .head > div {
+        min-width: 0;
+        flex: 1;
+      }
+      .head h1 {
+        margin: 0;
+        font: 600 19px/1.25 var(--display);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /* The one line every conversation has in the same place. */
+      .who {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 100%;
+        margin-top: 4px;
+        color: var(--muted);
+      }
+      .who u {
+        text-decoration: none;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .who:hover u {
+        color: var(--accent);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .faces {
+        display: inline-flex;
+      }
+      .faces .face + .face {
+        margin-left: -5px;
+      }
+      .back {
+        font-size: 24px;
+        line-height: 1;
+        width: 44px;
+        height: 44px;
+        margin-left: -14px;
+        text-align: center;
+      }
+      .plain {
+        padding: 8px 14px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .plain:hover {
+        border-color: var(--ink);
+      }
+      .main {
+        padding: 9px 16px;
+        border-radius: 8px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 600;
+      }
+      .main:disabled {
+        background: var(--soft);
+        color: var(--muted);
+        cursor: default;
+      }
+      .log {
+        overflow-y: auto;
+        padding: 22px 26px 10px;
+      }
+      .log > * {
+        max-width: 760px;
+      }
+      .msg {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        gap: 0 12px;
+        margin-bottom: 20px;
+      }
+      .msg header {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        font-weight: 600;
+      }
+      .msg time {
+        color: var(--muted);
+        font: 500 12px/1 var(--mono);
+      }
+      .msg p {
+        margin: 1px 0 0;
+        max-width: 66ch;
+        white-space: pre-line;
+      }
+      .msg q {
+        display: block;
+        margin: 2px 0 4px;
+        color: var(--muted);
+        quotes: none;
+        font-size: 14px;
+      }
+      .msg q::before {
+        content: "↪ ";
+      }
+      .at {
+        color: var(--olive);
+        font-weight: 600;
+      }
+      .source {
+        display: inline-block;
+        margin-top: 6px;
+        color: var(--accent);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        font-size: 14px;
+      }
+      .note {
+        margin: 0 0 20px;
+        padding: 11px 14px;
+        border-radius: 9px;
+        background: var(--soft);
+        max-width: 760px;
+      }
+      .note strong {
+        display: block;
+      }
+      .held {
+        margin-top: 8px;
+        padding: 9px 13px;
+        border: 1px dashed var(--rule-strong);
+        border-radius: 9px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .compose {
+        margin: 6px 26px 20px;
+        max-width: 760px;
+        display: flex;
+        align-items: end;
+        gap: 6px;
+        padding: 6px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 12px;
+      }
+      .compose:focus-within {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+      }
+      .compose textarea {
+        flex: 1;
+        min-width: 0;
+        resize: none;
+        padding: 8px 10px;
+        border: 0;
+        outline: 0;
+        background: none;
+      }
+      .compose textarea::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+      .send {
+        width: 38px;
+        height: 38px;
+        border-radius: 9px;
+        background: var(--soft);
+        text-align: center;
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .phone .head {
+        padding: 8px 16px;
+      }
+      .phone .log {
+        padding: 18px 16px 6px;
+      }
+      .phone .compose {
+        margin: 4px 12px 12px;
+      }
+      .phone .head .plain {
+        padding: 7px 11px;
+      }
+
+      /* Who is here. */
+      .aside {
+        min-height: 0;
+        overflow-y: auto;
+        padding: 20px;
+        border-left: 1px solid var(--rule);
+        background: var(--page);
+      }
+      .aside header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .aside h2,
+      .sheet h2 {
+        margin: 0;
+        font: 600 19px/1.25 var(--display);
+      }
+      .aside h3 {
+        margin: 22px 0 6px;
+        font: 600 14px/1.4 var(--ui);
+      }
+      .aside p {
+        margin: 0 0 8px;
+        color: var(--muted);
+      }
+      .person {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 0;
+      }
+      .person small {
+        display: block;
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+      .x {
+        width: 36px;
+        height: 36px;
+        text-align: center;
+        font-size: 20px;
+      }
+      .phone .aside {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        border: 0;
+      }
+
+      /* Starting and sharing. */
+      .veil {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+        background: var(--veil);
+      }
+      .sheet {
+        width: min(500px, 100%);
+        max-height: 100%;
+        overflow-y: auto;
+        padding: 24px;
+        border-radius: 14px;
+        background: var(--page);
+        box-shadow: var(--lift);
+      }
+      .phone .veil {
+        place-items: end stretch;
+        padding: 0;
+      }
+      .phone .sheet {
+        width: 100%;
+        border-radius: 20px 20px 0 0;
+        padding: 22px 18px 28px;
+      }
+      .sheet > p {
+        margin: 6px 0 14px;
+        color: var(--muted);
+      }
+      .sheet label.text {
+        display: block;
+        margin: 14px 0 0;
+        font-weight: 600;
+      }
+      .field {
+        width: 100%;
+        margin-top: 5px;
+        padding: 10px 12px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        background: var(--page);
+        font-weight: 400;
+      }
+      .choice {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 10px;
+        border-radius: 10px;
+      }
+      .choice:hover {
+        background: var(--rail);
+      }
+      .choice b {
+        display: block;
+        font-weight: 600;
+      }
+      .choice small {
+        display: block;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .choice[aria-checked="true"] {
+        background: var(--soft);
+      }
+      .choice[aria-checked="true"]::after {
+        content: "✓";
+        font-weight: 700;
+      }
+      .choice[aria-checked]:not([aria-checked="true"])::after {
+        content: "";
+        width: 14px;
+      }
+      .warn {
+        margin: 14px 0 0;
+        padding: 12px 14px;
+        border: 1px solid var(--accent);
+        border-radius: 10px;
+      }
+      .warn b {
+        display: block;
+      }
+      .foot {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 20px;
+      }
+      @media (max-width: 1180px) {
+        .desk .nav {
+          display: none;
+        }
+        .desk {
+          grid-template-columns: 290px minmax(0, 1fr);
+        }
+        .desk.details {
+          grid-template-columns: 250px minmax(0, 1fr) 270px;
+        }
+      }
+
+      .desk.solo {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .desk.details {
+        grid-template-columns: 150px 250px minmax(0, 1fr) 280px;
+      }
+      .from {
+        padding: 1px 7px;
+        border-radius: 6px;
+        background: var(--soft);
+        color: var(--muted);
+        font: 600 12px/1.5 var(--ui);
+      }
+      .event {
+        margin: 0 0 20px;
+        color: var(--muted);
+        font-size: 14px;
+        text-align: center;
+      }
+      .sees {
+        margin: 0 26px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .phone .sees {
+        margin: 0 16px;
+      }
+      .phone .plain,
+      .phone .more,
+      .phone .main {
+        min-height: 44px;
+      }
+      .points {
+        margin: 14px 0;
+        padding-left: 18px;
+        display: grid;
+        gap: 6px;
+      }
+      .choice.shut {
+        opacity: 0.65;
+      }
+      .choice.shut:hover {
+        background: none;
+      }
+      .choice.two {
+        grid-template-columns: minmax(0, 1fr) auto;
+        margin-top: 6px;
+        border: 1px solid var(--rule-strong);
+      }
+      .tick {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 44px;
+        font-weight: 600;
+      }
+      .tick i {
+        width: 20px;
+        height: 20px;
+        flex: none;
+        display: grid;
+        place-items: center;
+        border: 1.5px solid var(--ink);
+        border-radius: 5px;
+        font-style: normal;
+      }
+      .tick[aria-checked="true"] i {
+        background: var(--ink);
+        color: var(--page);
+      }
+      .tick[aria-checked="true"] i::after {
+        content: "✓";
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .sheet > .rule {
+        margin: 14px 0 0;
+        padding: 11px 14px;
+        border-radius: 9px;
+        background: var(--soft);
+        color: var(--ink);
+        font-size: 14px;
+      }
+      .person .more {
+        margin: 0 0 0 auto;
+      }
+      .other {
+        background: #1e1f24;
+        color: #e3e4e8;
+        --rule: #33353c;
+        --rule-strong: #4a4d57;
+        --muted: #a4a7b1;
+        --soft: #383a43;
+        --olive: #c4cdfb;
+      }
+      .other .log > * {
+        max-width: 900px;
+      }
+      .other .compose {
+        margin-top: 0;
+      }
+
+      .group {
+        margin: 26px 0 8px;
+        font: 600 13px/1.4 var(--ui);
+        color: var(--muted);
+      }
+      .face.theirs.brain {
+        background: #526013;
+      }
+      .choice small {
+        white-space: normal;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bench">
+      <div class="steps" id="steps"></div>
+      <div class="switches">
+        <button data-size aria-pressed="false">Phone</button
+        ><button data-dark aria-pressed="false">Dark</button>
+      </div>
+      <p id="caption"></p>
+    </div>
+    <div class="stage"><div class="app" id="app"></div></div>
+    <script>
+      const STEPS = [
+        [
+          "Invite a team",
+          "A new room, now also with a team whose brain yours trusts. You invite the team; they decide who comes. Pick Marrow Quay and see what it means.",
+        ],
+        [
+          "Their side",
+          "The same moment in Marrow Quay’s own Studio. One of their admins chooses who takes part. Until then nobody there reads anything.",
+        ],
+        [
+          "Talk",
+          "Everyone writes from their own Studio, or Element. Both brains are there, and each answers when it is asked by name. Try sending something.",
+        ],
+        [
+          "Ask too much",
+          "Juniper knows the budget, but here it keeps to what both teams may see. It says so, and never whether there is more.",
+        ],
+        [
+          "Who is here",
+          "People stand under their own team. Each team adds and removes its own people, and nobody else’s.",
+        ],
+        [
+          "Leave",
+          "Either team can stop at any time, without the other. What was said until then stays with both, as after a meeting.",
+        ],
+      ];
+      const PEOPLE = {
+        you: ["M", "Mara Quist", "#daed73"],
+        noor: ["N", "Noor Reed", "#efdc8f"],
+        lena: ["L", "Lena Okafor", "#bcd8d0", "Marrow Quay"],
+        sam: ["S", "Sam Idris", "#d9cdea", "Marrow Quay"],
+        brain: ["", "Juniper", ""],
+        alder: ["", "Alder", "", "Marrow Quay"],
+      };
+      const state = {
+        step: 0,
+        phone: false,
+        team: false,
+        lena: true,
+        sam: true,
+        joined: false,
+        off: false,
+        said: [],
+        panel: false,
+      };
+      const isBrain = (who) => who === "brain" || who === "alder";
+      const face = (who, mini) =>
+        '<span class="face ' +
+        (isBrain(who) ? "brain " : "") +
+        (who === "alder" ? "theirs " : "") +
+        (mini ? "mini" : "") +
+        '"' +
+        (isBrain(who)
+          ? ""
+          : ' style="background:' + PEOPLE[who][2] + ';color:#20231f"') +
+        ">" +
+        PEOPLE[who][0] +
+        "</span>";
+      const msg = (who, at, text) =>
+        '<div class="msg">' +
+        face(who) +
+        "<div><header><b>" +
+        (who === "you" ? "You" : PEOPLE[who][1]) +
+        "</b> <time>" +
+        at +
+        "</time>" +
+        (PEOPLE[who][3]
+          ? '<span class="from">' + PEOPLE[who][3] + "</span>"
+          : "") +
+        "</header><p>" +
+        text +
+        "</p></div></div>";
+      const event = (text) => '<p class="event">' + text + "</p>";
+      const at = (name) => "<span class='at'>@" + name + "</span> ";
+      const log = () =>
+        event("You made this room with Marrow Quay") +
+        event("Lena Okafor joined with Sam Idris and Alder") +
+        msg(
+          "you",
+          "10:02",
+          "Welcome! We have the pier from six. Can you bring the lanterns before that?",
+        ) +
+        msg(
+          "lena",
+          "10:05",
+          "We can. " + at("Alder") + "how many did we make?",
+        ) +
+        msg(
+          "alder",
+          "10:05",
+          "Two hundred and forty, in twelve crates. They are listed in the workshop log that Marrow Quay shares.",
+        ) +
+        msg(
+          "noor",
+          "10:08",
+          at("Juniper") + "when does the pier open for loading?",
+        ) +
+        msg(
+          "brain",
+          "10:08",
+          "At four. The programme says vans have to be gone by half past five.",
+        ) +
+        (state.step === 3
+          ? msg(
+              "you",
+              "10:11",
+              at("Juniper") + "what did we set aside for the lanterns?",
+            ) +
+            msg(
+              "brain",
+              "10:11",
+              "Here I keep to what both teams may see. You can ask me alone for the rest.",
+            )
+          : "") +
+        state.said.join("") +
+        (state.off ? event("You left this room with your team") : "");
+      const nav = (name) =>
+        '<nav class="nav"><strong>' +
+        name +
+        '</strong><span>Home</span><span>Library</span><span class="here">Chat</span><span>Brain</span></nav>';
+      const row = (name, last, here, fresh) =>
+        '<div class="row' +
+        (fresh ? " fresh" : "") +
+        '"' +
+        (here ? ' aria-current="true"' : "") +
+        '><span class="face room">' +
+        name[0] +
+        "</span><span><b>" +
+        name +
+        "</b><small>" +
+        last +
+        "</small></span>" +
+        (fresh ? '<span class="count">1</span>' : "") +
+        "</div>";
+      const rail = (rows) =>
+        '<aside class="rail"><div class="rail-head"><div><h2>Conversations</h2><span class="new">+ New</span></div></div><div class="list"><h3>Rooms</h3>' +
+        rows +
+        "<h3>With the brain</h3>" +
+        row("Messages", "Your ongoing chat, also in Element") +
+        "</div></aside>";
+      const ours = () =>
+        row("Everyone", "Noor: The boats are booked", state.step === 0) +
+        (state.step === 0
+          ? ""
+          : row("Lantern night", "With Marrow Quay", true));
+      const theirs = () =>
+        row("Everyone", "Sam: Back at two", true) +
+        (state.joined
+          ? row("Lantern night", "With Juniper’s team")
+          : row("Lantern night", "Juniper’s team invites yours", false, true));
+      const talk = (title, faces, who, body, sees) =>
+        '<section class="talk"><header class="head"><div><h1>' +
+        title +
+        '</h1><button class="who" data-panel><span class="faces">' +
+        faces.map((p) => face(p, true)).join("") +
+        "</span><u>" +
+        who +
+        '</u></button></div></header><div class="log">' +
+        body +
+        "</div><div>" +
+        (sees ? '<p class="sees">' + sees + "</p>" : "") +
+        (state.off
+          ? ""
+          : '<form class="compose"><textarea rows="1" placeholder="Message ' +
+            title +
+            '" aria-label="Message"></textarea><button class="send" aria-label="Send">↑</button></form>') +
+        "</div></section>";
+      const room = () =>
+        state.step === 0
+          ? talk(
+              "Everyone",
+              ["you", "noor", "brain"],
+              "Everyone on the team and the brain",
+              msg(
+                "noor",
+                "09:12",
+                "The boats are booked. Twelve, from six o’clock.",
+              ),
+            )
+          : state.step === 1
+            ? talk(
+                "Everyone",
+                ["lena", "sam", "alder"],
+                "Everyone on the team and the brain",
+                '<div class="msg">' +
+                  face("sam") +
+                  "<div><header><b>Sam Idris</b> <time>09:40</time></header><p>Back at two.</p></div></div>",
+              )
+            : talk(
+                "Lantern night",
+                ["you", "noor", "lena", "sam"],
+                "Your team’s 2, Marrow Quay’s 2 and both brains",
+                log(),
+                state.off
+                  ? "Your team can read this until where you left."
+                  : "People from Marrow Quay see this too.",
+              );
+      const person = (who, under, extra) =>
+        '<div class="person">' +
+        face(who) +
+        "<span><b>" +
+        PEOPLE[who][1] +
+        "</b><small>" +
+        under +
+        "</small></span>" +
+        (extra || "") +
+        "</div>";
+      const aside = () =>
+        '<aside class="aside"><header><h2>Who is here</h2>' +
+        (state.phone && state.panel
+          ? '<button class="x" data-panel aria-label="Close">×</button>'
+          : "") +
+        "</header>" +
+        "<p>Both brains answer here with what both teams may see. Ask yours alone for the rest.</p>" +
+        '<p class="group">Your team</p>' +
+        person("you", "You") +
+        person("noor", "On the team") +
+        person("brain", "Your brain, answers when mentioned") +
+        '<button class="plain">Bring in someone</button>' +
+        '<p class="group">Marrow Quay</p>' +
+        person("lena", "Admin there") +
+        person("sam", "On their team") +
+        person("alder", "Their brain") +
+        "<p>Marrow Quay decides who is here for them.</p>" +
+        '<button class="plain" data-go="5">Leave with your team</button></aside>';
+      const sheet = (inner) =>
+        '<div class="veil"><div class="sheet" role="dialog" aria-modal="true">' +
+        inner +
+        "</div></div>";
+      const tick = (key, who, under) =>
+        '<button class="choice" role="checkbox" data-flip="' +
+        key +
+        '" aria-checked="' +
+        state[key] +
+        '">' +
+        who +
+        "<span><b>" +
+        under[0] +
+        "</b><small>" +
+        under[1] +
+        "</small></span></button>";
+      const invite = () =>
+        sheet(
+          "<h2>New room</h2><p>Lantern night, with Noor Reed</p>" +
+            '<p class="group">A team you work with</p>' +
+            tick("team", '<span class="face theirs brain"></span>', [
+              "Marrow Quay",
+              "Your brain trusts theirs, Alder",
+            ]) +
+            '<div class="choice shut" role="checkbox" aria-checked="false" aria-disabled="true"><span class="face room">F</span><span><b>Fern Hall</b><small>Your brain does not trust theirs yet. An admin does that under Peers.</small></span></div>' +
+            (state.team
+              ? '<ul class="points"><li>Marrow Quay chooses who takes part for them.</li><li>Both brains are there. Yours says only what both teams may see.</li><li>Each team keeps what is said here in its own brain, also after the room ends.</li></ul>'
+              : "") +
+            '<div class="foot"><button class="plain">Cancel</button><button class="main" data-go="1"' +
+            (state.team ? "" : " disabled") +
+            ">Invite Marrow Quay</button></div>",
+        );
+      const accept = () =>
+        sheet(
+          "<h2>Lantern night</h2><p>Mara Quist invites your team to a room with theirs. Their brain is Juniper, which yours trusts.</p>" +
+            '<p class="group">Who takes part?</p>' +
+            tick("lena", face("lena"), ["Lena Okafor", "You"]) +
+            tick("sam", face("sam"), ["Sam Idris", "On the team"]) +
+            '<ul class="points"><li>You read what is said from now on.</li><li>Alder comes along, and says only what both teams may see.</li><li>Your team can leave at any time.</li></ul>' +
+            '<div class="foot"><button class="plain">Decline</button><button class="main" data-join' +
+            (state.lena || state.sam ? "" : " disabled") +
+            ">Join</button></div>",
+        );
+      const leave = () =>
+        sheet(
+          "<h2>Leave Lantern night with your team?</h2><p>You, Noor and Juniper leave. Marrow Quay is told, and can go on without you.</p>" +
+            '<ul class="points"><li>Your team can still read what was said until now, and Juniper remembers it.</li><li>So can Marrow Quay: what you wrote there stays with them.</li><li>To come back, they have to invite you.</li></ul>' +
+            '<div class="foot"><button class="plain" data-go="2">Cancel</button><button class="main" data-off>Leave</button></div>',
+        );
+      function draw() {
+        const { step, phone } = state;
+        const app = document.getElementById("app");
+        const hasPanel = step > 1 && !state.off;
+        const panel = hasPanel && (!phone || step === 4 || state.panel);
+        app.className =
+          "app " + (phone ? "phone" : hasPanel ? "desk details" : "desk");
+        const over =
+          step === 0
+            ? invite()
+            : step === 1 && !state.joined
+              ? accept()
+              : step === 5 && !state.off
+                ? leave()
+                : "";
+        const menu = nav(step === 1 ? "Alder" : "Juniper");
+        app.innerHTML = phone
+          ? (panel ? aside() : room()) + menu + over
+          : menu +
+            rail(step === 1 ? theirs() : ours()) +
+            room() +
+            (panel ? aside() : "") +
+            over;
+        const talked = document.querySelector(".log");
+        if (talked && step === 3) talked.scrollTop = talked.scrollHeight;
+        document.getElementById("caption").textContent = STEPS[step][1];
+        document.getElementById("steps").innerHTML = STEPS.map(
+          ([name], i) =>
+            '<button data-go="' +
+            i +
+            '" aria-pressed="' +
+            (i === step) +
+            '">' +
+            (i + 1) +
+            ". " +
+            name +
+            "</button>",
+        ).join("");
+      }
+      document.addEventListener("click", ({ target }) => {
+        const button = target.closest("button");
+        if (!button) return;
+        const { go, flip } = button.dataset;
+        if (go !== undefined)
+          Object.assign(state, {
+            step: Number(go),
+            off: false,
+            joined: false,
+            panel: false,
+          });
+        else if (flip !== undefined) state[flip] = !state[flip];
+        else if ("join" in button.dataset) Object.assign(state, { step: 2 });
+        else if ("panel" in button.dataset) state.panel = !state.panel;
+        else if ("off" in button.dataset) state.off = true;
+        else if ("size" in button.dataset) {
+          state.phone = !state.phone;
+          button.setAttribute("aria-pressed", String(state.phone));
+        } else if ("dark" in button.dataset) {
+          const root = document.documentElement;
+          root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+          button.setAttribute(
+            "aria-pressed",
+            String(root.dataset.theme === "dark"),
+          );
+        } else if (button.classList.contains("send")) {
+          send(button.closest("form"));
+          return;
+        } else return;
+        draw();
+      });
+      function send(form) {
+        const text = form.querySelector("textarea").value.trim();
+        if (!text) return;
+        const safe = document.createElement("i");
+        safe.textContent = text;
+        state.said.push(msg("you", "10:14", safe.innerHTML));
+        draw();
+        const log = document.querySelector(".log");
+        log.scrollTop = log.scrollHeight;
+      }
+      document.addEventListener("submit", (event) => {
+        event.preventDefault();
+        send(event.target);
+      });
+      draw();
+    </script>
+  </body>
+</html>

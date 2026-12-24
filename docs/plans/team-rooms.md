@@ -150,7 +150,7 @@ Tests first: a message goes over once in each direction and never comes back; a 
 
 ### 6. Between teams
 
-People from another team join from their own brain. This includes accepting an invitation through their own brain, phase 3 of [cross-brain-sign-in.md](./cross-brain-sign-in.md). Each brain in the room keeps to the room's level by its own rules, and remembers for its own team only.
+People from another team join from their own brain. This includes accepting an invitation through their own brain, phase 3 of [cross-brain-sign-in.md](./cross-brain-sign-in.md). Each brain in the room keeps to the room's level by its own rules, and remembers for its own team only. Mockup: [team-rooms-between-teams-mockup.html](./team-rooms-between-teams-mockup.html), to be approved before it is built.
 
 ## What this asks of the homeserver
 
