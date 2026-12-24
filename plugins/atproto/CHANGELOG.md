@@ -1,5 +1,17 @@
 # @brains/atproto
 
+## 0.2.0-alpha.1195
+
+### Patch Changes
+
+- Updated dependencies [[`23b1085`](https://github.com/rizom-ai/brains/commit/23b1085581c0705f0cd04c60262a76ccef5486e7), [`8e4bafd`](https://github.com/rizom-ai/brains/commit/8e4bafd3bd679250feef454e2ae155435b3343ab), [`cd1a4b6`](https://github.com/rizom-ai/brains/commit/cd1a4b6ddc9a0e4869cd8075f6f7118fdbfa4dd5)]:
+  - @brains/contracts@0.2.0-alpha.1195
+  - @brains/sdk@0.2.0-alpha.1195
+  - @brains/atproto-contracts@0.2.0-alpha.1195
+  - @brains/site-composition@0.2.0-alpha.1195
+  - @brains/atproto-client@0.2.0-alpha.1195
+  - @brains/utils@0.2.0-alpha.1195
+
 ## 0.2.0-alpha.1194
 
 ### Patch Changes
