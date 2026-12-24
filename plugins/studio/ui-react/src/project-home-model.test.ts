@@ -128,6 +128,22 @@ it("keeps the access-scoped list and excludes archived and disconnected briefs",
   expect(results.map((p) => p.id)).toEqual(["visible"]);
 });
 
+it("rejects a member page with more records than its access-scoped total", async () => {
+  await expect(
+    readProjectMembers(
+      {
+        fetchGrouping: async () => ({
+          kind: "members",
+          total: 0,
+          entities: [row("card", "action-item", { status: "open" })],
+        }),
+      },
+      row("p", "project", { grouping: "projects", value: "A" }),
+      new AbortController().signal,
+    ),
+  ).rejects.toThrow(/changed/);
+});
+
 it("refuses to display partial progress if a member page disappears", async () => {
   await expect(
     readProjectMembers(

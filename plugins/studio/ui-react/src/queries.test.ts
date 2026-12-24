@@ -23,6 +23,7 @@ import {
   entitySchemaQueryOptions,
   invalidateAfterUpload,
   invalidateAfterWorkspaceAction,
+  invalidateProjectPickup,
   navigationQueryOptions,
   syncStatusQueryOptions,
   workspaceQueryOptions,
@@ -350,6 +351,33 @@ describe("Studio workspace refresh", () => {
 });
 
 describe("Studio workspace invalidation", () => {
+  it("refreshes the project, Board, agenda and Memory together after a room pickup or Undo", async () => {
+    const client = createStudioQueryClient();
+    const affected = [
+      ["studio", "project-home", "me", "brief"],
+      ...[
+        "action-board:board",
+        "conversation-memory:memory",
+        "opportunity-agenda:opportunities",
+      ].map((id) => studioKeys.workspace(id, { project: "Harbor + Fair #2" })),
+    ];
+    for (const key of affected) client.setQueryData(key, { before: true });
+    await invalidateProjectPickup(client);
+    for (const key of affected)
+      expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+  it("refreshes opportunity pickup counts after a Board action without flushing unrelated workspaces", async () => {
+    const client = createStudioQueryClient();
+    const agenda = studioKeys.workspace("opportunity-agenda:opportunities", {
+      show: "decide",
+    });
+    const other = studioKeys.workspace("review");
+    client.setQueryData(agenda, { count: 1 });
+    client.setQueryData(other, { count: 1 });
+    await invalidateAfterWorkspaceAction(client, "action-board:board");
+    expect(client.getQueryState(agenda)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+  });
   it("invalidates the acted-on workspace scope and the badge-carrying navigation", async () => {
     const client = createStudioQueryClient();
     client.setQueryData(studioKeys.workspace("publishing"), { data: "before" });

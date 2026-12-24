@@ -156,7 +156,6 @@ export function OpportunityReview({
             } finally {
               setBusy(false);
               await Promise.all([
-                invalidateAfterWorkspaceAction(cache, agenda),
                 invalidateAfterWorkspaceAction(cache, board),
                 cache.invalidateQueries({
                   queryKey: ["studio", "project-list", principal],

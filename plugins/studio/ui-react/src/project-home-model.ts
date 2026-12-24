@@ -55,7 +55,11 @@ async function allPages(
     signal.throwIfAborted();
     const page = await load(rows.length);
     total ??= page.total;
-    if (total !== page.total || (!page.entities.length && rows.length < total))
+    if (
+      total !== page.total ||
+      rows.length + page.entities.length > total ||
+      (!page.entities.length && rows.length < total)
+    )
       throw new Error("Projects changed during loading.");
     for (const row of page.entities) {
       const key = JSON.stringify([row.entityType, row.id]);

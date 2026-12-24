@@ -1,0 +1,218 @@
+import { z } from "@brains/utils/zod";
+import { expect, it } from "bun:test";
+import { authServiceOf } from "@brains/auth-service";
+import { createTestDirectory } from "@brains/test-utils";
+import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
+import { createFullPresetApp, fullPresetYaml } from "./helpers/full-preset-app";
+
+it("keeps exact project membership across signed-in Studio, the Board and Memory", async () => {
+  const directory = await createTestDirectory();
+  const app = createFullPresetApp(
+    directory.dir,
+    fullPresetYaml +
+      `  action-board:\n    projectGrouping: initiatives\nadd: [action-board, opportunity]\n`,
+  );
+  try {
+    await app.migrate();
+    await app.initialize(
+      { mode: "startup-check" },
+      { migrationsCompleted: true },
+    );
+    const shell = app.getShell(),
+      service = shell.getEntityService(),
+      auth = authServiceOf(shell.getAuthRegistry());
+    await service.ensureGroupingsReady();
+    const routes = shell.getPluginWebRoutes();
+    async function signIn(
+      displayName: string,
+      role: "admin" | "trusted",
+    ): Promise<string> {
+      const user = await auth.createUser({ displayName, role });
+      return (
+        (await auth.createAuthSession(user.userId)).cookie.split(";")[0] ?? ""
+      );
+    }
+    const admin = await signIn("Project lead", "admin"),
+      member = await signIn("Team member", "trusted");
+    const request = async (
+      cookie: string,
+      path: string,
+      body?: unknown,
+      method = body ? "POST" : "GET",
+    ): Promise<Response> => {
+      const url = new URL("/studio/api/" + path, "https://studio.test");
+      const route = routes.find(
+        (r) => r.fullPath === url.pathname && r.definition.method === method,
+      );
+      if (!route) throw new Error(`Missing ${method} ${path}`);
+      return route.definition.handler(
+        new Request(url, {
+          method,
+          headers: {
+            cookie,
+            origin: url.origin,
+            "content-type": "application/json",
+          },
+          ...(body !== undefined && { body: JSON.stringify(body) }),
+        }),
+      );
+    };
+    const value = "Harbor + Fair #2";
+    const create = await request(admin, "entities", {
+      entityType: "project",
+      frontmatter: {
+        title: "Tender",
+        goal: "Submit on time",
+        phase: "active",
+        grouping: "initiatives",
+        value,
+        visibility: "shared",
+      },
+    });
+    expect(create.status, await create.clone().text()).toBe(201);
+    const board = "action-board:board";
+    await service.createEntityFromMarkdown({
+      input: {
+        id: "offer",
+        entityType: "opportunity",
+        markdown: generateMarkdown(
+          {
+            title: "A differently named grant",
+            status: "watch",
+            kind: "grant",
+            applicant: "foundation",
+            visibility: "restricted",
+            nextStep: "Review the terms",
+          },
+          "Keep these terms.",
+        ),
+      },
+    });
+    const opened = await request(admin, "entities?type=opportunity&id=offer");
+    const { entity } = z
+      .object({
+        entity: z.object({
+          contentHash: z.string(),
+          frontmatter: z.record(z.string(), z.unknown()),
+          body: z.string(),
+        }),
+      })
+      .parse(await opened.json());
+    const linked = await request(
+      admin,
+      "entities",
+      {
+        id: "offer",
+        entityType: "opportunity",
+        baseContentHash: entity.contentHash,
+        body: entity.body,
+        frontmatter: {
+          ...entity.frontmatter,
+          status: "in",
+          initiatives: [value],
+        },
+      },
+      "PUT",
+    );
+    expect(linked.status, await linked.clone().text()).toBe(200);
+    const card = await request(admin, "workspace", {
+      id: board,
+      action: {
+        actionId: "create",
+        input: { title: "Review budget", project: value },
+      },
+    });
+    expect(card.status, await card.clone().text()).toBe(200);
+    for (const [id, visibility] of [
+      ["choose", "shared"],
+      ["secret", "restricted"],
+    ] as const) {
+      await service.createEntityFromMarkdown({
+        input: {
+          id,
+          entityType: "decision",
+          markdown: generateMarkdown(
+            { initiatives: [value], visibility, status: "active" },
+            `# ${id}\n\nThe budget is agreed.`,
+          ),
+        },
+      });
+    }
+    const query = new URLSearchParams({ grouping: "initiatives", value });
+    const members = await request(member, `groups/members?${query}`);
+    expect(members.status, await members.clone().text()).toBe(200);
+    const page = z.object({
+      total: z.number(),
+      entities: z.array(
+        z.object({
+          id: z.string(),
+          entityType: z.string(),
+          frontmatter: z.record(z.string(), z.unknown()),
+        }),
+      ),
+    });
+    const visible = page.parse(await members.json());
+    expect(visible.total).toBe(2);
+    expect(visible.entities.map((row) => row.entityType).sort()).toEqual([
+      "action-item",
+      "decision",
+    ]);
+    const all = page.parse(
+      await (await request(admin, `groups/members?${query}`)).json(),
+    );
+    expect(all.total).toBe(4);
+    expect(
+      all.entities.find((row) => row.id === "offer")?.frontmatter,
+    ).toMatchObject({ nextStep: "Review the terms", status: "in" });
+    const id = visible.entities.find(
+      (row) => row.entityType === "action-item",
+    )?.id;
+    if (!id) throw new Error("Missing action item");
+    const agenda = async (): Promise<string> => {
+      const response = await request(
+        admin,
+        "workspace?id=opportunity-agenda:opportunities",
+      );
+      expect(response.status, await response.clone().text()).toBe(200);
+      return response.text();
+    };
+    expect(await agenda()).toContain("Tender · 1 to take");
+    const take = (cookie: string, project = value): Promise<Response> =>
+      request(cookie, "workspace", {
+        id: board,
+        action: { actionId: "take", input: { id, project } },
+      });
+    expect((await take(member, "Tender")).ok).toBe(false);
+    const claims = await Promise.all([take(admin), take(member)]);
+    expect(claims.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await agenda()).toContain("Tender · 0 to take");
+    const latest = page.parse(
+      await (await request(member, `groups/members?${query}`)).json(),
+    );
+    expect(
+      latest.entities.find((row) => row.id === id)?.frontmatter["assignedTo"],
+    ).toHaveLength(1);
+    const filtered = await request(
+      member,
+      `workspace?${new URLSearchParams({ id: board, project: value })}`,
+    );
+    expect(await filtered.text()).toContain("Review budget");
+    const memory = await request(
+      member,
+      `workspace?${new URLSearchParams({ id: "conversation-memory:memory", project: value, selected: "choose" })}`,
+    );
+    expect(memory.status, await memory.clone().text()).toBe(200);
+    const text = await memory.text();
+    expect(text).toContain("The budget is agreed.");
+    expect(text).not.toContain("secret");
+    const other = await request(
+      member,
+      `workspace?${new URLSearchParams({ id: "conversation-memory:memory", project: "Tender", selected: "choose" })}`,
+    );
+    expect(other.status).toBe(200);
+    expect(await other.text()).not.toContain("The budget is agreed.");
+  } finally {
+    await app.stop();
+    await directory.cleanup();
+  }
+}, 30000);
