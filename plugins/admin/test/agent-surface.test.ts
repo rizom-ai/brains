@@ -51,6 +51,9 @@ async function adminTools(
 describe("Administration as the brain's agent sees it", () => {
   it("offers no action whose output is a setup link", async () => {
     const tools = await adminTools(await brainWithAuth());
+    expect(
+      tools.filter((tool) => tool.agentSpecialty).map((tool) => tool.name),
+    ).toEqual(["admin_act"]);
     const action = tools.find((tool) => tool.name === "admin_act")?.inputSchema[
       "action"
     ];

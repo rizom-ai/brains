@@ -926,6 +926,7 @@ describe("MCPService", () => {
         name: "tides_act",
         description: "Close or purge tides",
         localDescription: "Close/purge",
+        agentSpecialty: "Close or purge",
         descriptionFor: (level) =>
           level === "admin" ? "Close or purge tides" : "Close tides",
         inputSchema: { action: z.enum(["close", "purge"]) },
@@ -953,6 +954,14 @@ describe("MCPService", () => {
       };
       expect(actionsFor("admin")).toEqual(["close", "purge"]);
       expect(actionsFor("trusted")).toEqual(["close"]);
+      expect(
+        mcpService.listAgentToolsForPermissionLevel("trusted")[0]?.tool
+          .agentSpecialty,
+      ).toBeUndefined();
+      expect(
+        mcpService.listAgentToolsForPermissionLevel("admin")[0]?.tool
+          .agentSpecialty,
+      ).toBe("Close or purge");
       expect(
         mcpService.listAgentToolsForPermissionLevel("trusted")[0]?.tool
           .localDescription,
