@@ -39,6 +39,7 @@ import {
   editorSaveBlockReason,
   isEditorSaveBlocked,
 } from "./editor-save-rule";
+import { createEditorDocument } from "./editor-document";
 import { editorDocumentKey } from "./editor-workflow";
 import { LifecycleActions, lifecycleStateIn } from "./lifecycle-actions";
 import type { StudioAppModel } from "./studio-app-model";
@@ -414,7 +415,7 @@ export function StudioEditorPane(
     note?.frontmatter["visibility"],
     props.types.find((type) => type.entityType === "post")?.noteDraftAudiences,
   );
-  const unsavedNote =
+  const unsavedEntry =
     hasUnsavedChanges ||
     saveState.kind === "saving" ||
     saveState.kind === "conflict";
@@ -423,7 +424,7 @@ export function StudioEditorPane(
   const documentActions = {
     draft:
       note && audiences.length
-        ? unsavedNote
+        ? unsavedEntry
           ? { label: "Save note before creating a draft" }
           : {
               label: "Create draft from note",
@@ -438,7 +439,7 @@ export function StudioEditorPane(
         ? noteCardAction(
             note,
             editorHead.title,
-            unsavedNote,
+            unsavedEntry,
             notes,
             () => props.selectWorkspace(board),
             rawNote ? "document" : "body",
@@ -563,18 +564,21 @@ export function StudioEditorPane(
       id={formId}
       ref={formRef}
     >
-      {note && draftSource === note && !unsavedNote && audiences.length > 0 && (
-        <NotePostDraft
-          note={note}
-          title={editorHead.title}
-          audiences={audiences}
-          cancel={() => setDraftSource(null)}
-          open={(id) => {
-            setDraftSource(null);
-            openEntity(id, "post");
-          }}
-        />
-      )}
+      {note &&
+        draftSource === note &&
+        !unsavedEntry &&
+        audiences.length > 0 && (
+          <NotePostDraft
+            note={note}
+            title={editorHead.title}
+            audiences={audiences}
+            cancel={() => setDraftSource(null)}
+            open={(id) => {
+              setDraftSource(null);
+              openEntity(id, "post");
+            }}
+          />
+        )}
       <FieldIssueSource value={saveState.kind === "error" ? "save" : "check"}>
         <StudioPageHead
           model={editorHead}
@@ -780,8 +784,19 @@ export function StudioEditorPane(
                       lifecycleWorkspace.lifecycle,
                       mode.entity.frontmatter,
                     )}
-                    unsaved={hasUnsavedChanges}
+                    unsaved={unsavedEntry}
                     onStep={performLifecycleStep}
+                    onReview={async () => {
+                      const latest = await api.fetchEntity(
+                        selectedEntityType,
+                        mode.entity.id,
+                      );
+                      dispatchEditor({
+                        type: "documentOpened",
+                        document: createEditorDocument(latest),
+                        ifUnchanged: editor,
+                      });
+                    }}
                   />
                 )}
             </StudioEditorProperties>

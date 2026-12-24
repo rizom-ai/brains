@@ -181,6 +181,8 @@ export interface ConfirmDialogProps {
   sectionClassName?: string | undefined;
   confirmVariant?: "primary" | "danger" | undefined;
   confirmClassName?: string | undefined;
+  /** Shared sizing for the two actions, regardless of their variants. */
+  actionStyle?: stylex.StyleXStyles;
   /** The caller owns outside-dismiss policy; pending confirmations cannot dismiss. */
   dismissOnOutside?: boolean | undefined;
   onCancel: () => void;
@@ -242,7 +244,12 @@ export function ConfirmDialog(props: ConfirmDialogProps): ReactElement {
           </AlertDialogPrimitive.Description>
           <div className={stylex.props(styles.dialogFooter).className}>
             <AlertDialogPrimitive.Cancel asChild>
-              <Button type="button" variant="outline" disabled={pending}>
+              <Button
+                type="button"
+                variant="outline"
+                xstyle={props.actionStyle}
+                disabled={pending}
+              >
                 {props.cancelLabel}
               </Button>
             </AlertDialogPrimitive.Cancel>
@@ -251,6 +258,7 @@ export function ConfirmDialog(props: ConfirmDialogProps): ReactElement {
                 type="button"
                 variant={props.confirmVariant ?? "primary"}
                 className={props.confirmClassName}
+                xstyle={props.actionStyle}
                 disabled={pending}
                 onClick={props.onConfirm}
               >

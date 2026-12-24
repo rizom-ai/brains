@@ -72,7 +72,13 @@ export interface EditorWorkflowState {
 
 export type EditorWorkflowAction =
   | { type: "collectionChanged" }
-  | { type: "documentOpened"; document: EditorDocument; save?: SaveState }
+  | {
+      type: "documentOpened";
+      document: EditorDocument;
+      save?: SaveState;
+      /** A review read must not replace edits or a different open made in flight. */
+      ifUnchanged?: EditorWorkflowState;
+    }
   | {
       type: "creationStarted";
       singleton?: boolean;
@@ -230,6 +236,7 @@ export function editorWorkflowReducer(
     case "collectionChanged":
       return initialEditorWorkflowState;
     case "documentOpened":
+      if (action.ifUnchanged && action.ifUnchanged !== state) return state;
       return {
         mode: { kind: "edit", entity: action.document.entity },
         draft: action.document.draft,

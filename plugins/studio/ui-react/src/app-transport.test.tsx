@@ -569,41 +569,46 @@ describe("Studio App transport", () => {
 
   it("retires a failed publish token until the author reviews a fresh confirmation", async () => {
     const requests: string[] = [];
-    await act(async () =>
-      root.render(
-        <LifecycleActions
-          entityType="post"
-          entityId="quiet"
-          title="Quiet Fridays"
-          state="draft"
-          unsaved={false}
-          lifecycle={{
-            field: "status",
-            initial: "draft",
-            states: [{ id: "draft", label: "Draft" }],
-            steps: [
-              {
-                action: "publish",
-                label: "Publish now",
-                from: ["draft"],
-                to: "published",
-                primary: true,
-                confirms: true,
-              },
-            ],
-          }}
-          onStep={async (request) => {
-            requests.push(request.confirmationToken ?? "prepare");
-            if (request.confirmed) throw new Error("The entry changed.");
-            return {
-              needsConfirmation: true,
-              summary: `Review ${requests.length}`,
-              token: `token-${requests.length}`,
-            };
-          }}
-        />,
-      ),
-    );
+    let reads = 0;
+    const show = async (unsaved = false): Promise<void> =>
+      act(async () =>
+        root.render(
+          <LifecycleActions
+            entityType="post"
+            entityId="quiet"
+            title="Quiet Fridays"
+            state="draft"
+            unsaved={unsaved}
+            onReview={async () => {
+              if (++reads === 1) throw new Error("Offline");
+            }}
+            lifecycle={{
+              field: "status",
+              initial: "draft",
+              states: [{ id: "draft", label: "Draft" }],
+              steps: [
+                {
+                  action: "publish",
+                  label: "Publish now",
+                  from: ["draft"],
+                  to: "published",
+                  primary: true,
+                  confirms: true,
+                },
+              ],
+            }}
+            onStep={async (request) => {
+              requests.push(request.confirmationToken ?? "prepare");
+              if (request.confirmed) throw new Error("The entry changed.");
+              return {
+                needsConfirmation: true,
+                summary: `Review ${requests.length}`,
+                token: `token-${requests.length}`,
+              };
+            }}
+          />,
+        ),
+      );
     const click = async (label: string): Promise<void> => {
       const button = [...document.querySelectorAll("button")].find(
         (node) => node.textContent === label,
@@ -611,6 +616,11 @@ describe("Studio App transport", () => {
       if (!button) throw new Error(`Missing action: ${label}`);
       await act(async () => button.click());
     };
+    await show();
+    await click("Publish now");
+    await click("Review again");
+    expect(reads).toBe(0);
+    requests.length = 0;
     await click("Publish now");
     await click("Confirm");
     const dialog = document.querySelector('[role="alertdialog"]');
@@ -622,12 +632,22 @@ describe("Studio App transport", () => {
       [...dialog.querySelectorAll("button")].map(
         (button) => button.textContent,
       ),
-    ).toEqual(["Review again"]);
+    ).toEqual(["Close", "Review again"]);
     await act(async () => {
       window.dispatchEvent(new Event(TAKE_PRIMARY_STEP_EVENT));
     });
     expect(requests).toEqual(["prepare", "token-1"]);
     await click("Review again");
+    expect(reads).toBe(1);
+    expect(dialog.textContent).toContain("Offline");
+    expect(dialog.textContent).not.toContain("Confirm");
+    await show(true);
+    expect(dialog.textContent).not.toContain("Review again");
+    await show();
+    await click("Review again");
+    expect(reads).toBe(2);
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(requests).toEqual(["prepare", "token-1"]);
     await click("Publish now");
     expect(
       document.querySelector('[role="alertdialog"]')?.textContent,

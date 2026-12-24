@@ -125,6 +125,27 @@ describe("hasUnsavedEditorChanges", () => {
 });
 
 describe("editorWorkflowReducer", () => {
+  it("only loads a review over the unchanged editor that requested it", () => {
+    const open = editingState();
+    const review = {
+      type: "documentOpened" as const,
+      document: createEditorDocument({ ...entity("hash-2"), body: "Revised" }),
+      ifUnchanged: open,
+    };
+    expect(editorWorkflowReducer(open, review).body).toBe("Revised");
+    const edited = editorWorkflowReducer(open, {
+      type: "bodyChanged",
+      body: "Still writing",
+    });
+    for (const current of [
+      edited,
+      editingState(),
+      initialEditorWorkflowState,
+    ]) {
+      expect(editorWorkflowReducer(current, review)).toBe(current);
+    }
+  });
+
   it("starts creation atomically from browsing", () => {
     const next = editorWorkflowReducer(initialEditorWorkflowState, {
       type: "creationStarted",
