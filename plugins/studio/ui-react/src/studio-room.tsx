@@ -24,7 +24,9 @@ import {
   mentionedIn,
   mentionOf,
   mentionSuggestions,
+  splitMentions,
 } from "./room-mentions";
+import { brainsAsked, isTheirBrainHere } from "./room-waiting";
 import { flushSync } from "react-dom";
 import { Face, Faces } from "./room-face";
 import { isNotable, roomNote, type RoomNote } from "./room-note";
@@ -138,6 +140,7 @@ export function StudioRoom(props: {
             <span className={chatClass("", roomStyles.whoText)}>
               {whoReads(room)}
             </span>
+            <span className={chatClass("", roomStyles.whoMore)}>Details</span>
           </button>
         </div>
       </header>
@@ -218,16 +221,16 @@ function brainNote({ is, team }: RoomPerson, { teams = [] }: Room): string {
 }
 
 /** A brain among people answers only when it is asked by name. */
-function brainsHint({ people, teams = [] }: Room): string {
+function brainsHint(room: Room): string {
+  const { people, teams = [] } = room;
   const hints = people.flatMap((person) => {
     const team = teams.find(({ id }) => id === person.team);
-    // Until their admin answers, nobody of the team is there.
-    const isHere = people.some(
-      (one) => one.team === person.team && one.is !== "their-brain",
-    );
-    return person.is === "their-brain" && team && isHere
-      ? [` To ask their brain, write @${mentionOf(person, people, teams)}.`]
-      : [];
+    if (person.is !== "their-brain" || !team) return [];
+    return [
+      isTheirBrainHere(person, room)
+        ? ` To ask their brain, write @${mentionOf(person, people, teams)}.`
+        : ` ${team.name} has not answered the invitation yet: until then nobody there reads this, and their brain does not answer.`,
+    ];
   });
   return hints.join("");
 }
@@ -404,6 +407,7 @@ export function RoomTalk({
             <RoomMessage
               key={message.id}
               message={message}
+              room={room}
               from={senderOf(message)}
               roomId={room.id}
               teamName={teamOf(senderOf(message))}
@@ -449,6 +453,7 @@ export function RoomTalk({
               </div>
             </article>
           ))}
+          {!isOver && messages && <Waiting room={room} messages={messages} />}
         </div>
       </div>
       {awayFromLatest && (
@@ -524,7 +529,10 @@ export function RoomTalk({
         <>
           {room.teams && (
             <p className={chatClass("studio-room-sees", roomStyles.sees)}>
-              People from {teamNames(room)} see this too.{brainsHint(room)}
+              {room.people.some(
+                ({ is, team }) => team && is !== "their-brain",
+              ) && `People from ${teamNames(room)} see this too.`}
+              {brainsHint(room)}
             </p>
           )}
           <RoomComposer
@@ -571,6 +579,7 @@ function toggled(
 
 function RoomMessage(props: {
   message: RoomMessageView;
+  room: Room;
   from: RoomPerson;
   /** Of another team: what it is called. */
   teamName: string | undefined;
@@ -670,6 +679,7 @@ function RoomMessage(props: {
             ) : body.kind === "text" ? (
               <Words
                 text={body.text}
+                room={props.room}
                 // The brain writes its answer in parts, which is no edit to people.
                 isEdited={
                   body.edited === true &&
@@ -762,8 +772,44 @@ function PickupNotice({
   );
 }
 
+/** Who was asked and is working on it, or it looks as if nothing happens. */
+function Waiting(props: {
+  room: Room;
+  messages: RoomMessageView[];
+}): ReactElement | null {
+  const [now, setNow] = useState(Date.now);
+  const { brains, until } = brainsAsked(
+    props.room,
+    props.messages,
+    Math.max(now, props.messages.at(-1)?.sentAt ?? 0),
+  );
+  useEffect(() => {
+    if (until === 0) return;
+    const over = setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, until - Date.now()) + 50,
+    );
+    return (): void => clearTimeout(over);
+  }, [until]);
+  if (brains.length === 0) return null;
+  return (
+    <p
+      role="status"
+      className={chatClass("studio-room-waiting", roomStyles.event)}
+    >
+      Waiting for {brains.map(({ name }) => name).join(" and ")}…
+    </p>
+  );
+}
+
 /** What someone wrote, under the passage they wrote it about. */
-function Words(props: { text: string; isEdited?: boolean }): ReactElement {
+function Words(props: {
+  text: string;
+  isEdited?: boolean;
+  /** Whose names to show as mentions. */
+  room?: Room | undefined;
+}): ReactElement {
+  const { room } = props;
   const { quote, rest } = splitQuote(props.text);
   return (
     <>
@@ -776,7 +822,24 @@ function Words(props: { text: string; isEdited?: boolean }): ReactElement {
       )}
       {(rest || props.isEdited) && (
         <p className={chatClass("", chatLayout.paragraph)}>
-          {rest}
+          {room
+            ? splitMentions(rest, room.people, room.teams).map(
+                (piece, index) =>
+                  index % 2 === 1 ? (
+                    <strong
+                      key={index}
+                      className={chatClass(
+                        "studio-room-mention",
+                        roomStyles.mention,
+                      )}
+                    >
+                      {piece}
+                    </strong>
+                  ) : (
+                    piece
+                  ),
+              )
+            : rest}
           {props.isEdited && " (edited)"}
         </p>
       )}

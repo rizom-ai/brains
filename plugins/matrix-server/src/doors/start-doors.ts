@@ -141,7 +141,7 @@ export function startDoors(input: StartDoorsInput): RoomDoors {
     doors.view(request.userId, request.roomId),
   );
   runtime.answer(roomDoorChangeContract, async ({ request }) => ({
-    outcome: await doors.change(request.userId, request.roomId, request.change),
+    ...(await doors.change(request.userId, request.roomId, request.change)),
   }));
   runtime.operationalHealth("matrix-doors", () => doors.health());
   const every = (ms: number, work: () => Promise<void>): void => {

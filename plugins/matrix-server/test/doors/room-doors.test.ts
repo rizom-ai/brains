@@ -31,7 +31,7 @@ describe("connecting a channel", () => {
   it("tells both sides, and leaves what was said before where it was", async () => {
     world.say("An earlier message");
     world.write(TOMAS, "Something from before");
-    expect(await world.connect()).toBe("done");
+    expect((await world.connect()).outcome).toBe("done");
     await round();
     expect(world.said).toEqual([
       "tomas: Something from before",
@@ -63,23 +63,26 @@ describe("connecting a channel", () => {
 
   it("does not connect a channel others can read, or where the bot may not write", async () => {
     world.isTeams = false;
-    expect(await world.connect()).toBe("closed");
+    expect((await world.connect()).outcome).toBe("closed");
     world.isTeams = true;
     world.mayWrite = false;
-    expect(await world.connect()).toBe("not-allowed");
+    expect(await world.connect()).toEqual({
+      outcome: "not-allowed",
+      missing: ["Manage Webhooks"],
+    });
     expect(world.events).toEqual([]);
     expect([...(await world.store.doors())]).toEqual([]);
   });
 
   it("does not connect a room with someone from outside in it, or without the brain", async () => {
     world.members.set("@guest:elsewhere", "invite");
-    expect(await world.connect()).toBe("closed");
+    expect((await world.connect()).outcome).toBe("closed");
     expect(await world.doors.view("mira", ROOM)).toMatchObject({
       shut: "outsiders",
     });
     world.members.delete("@guest:elsewhere");
     world.members.delete(BOT);
-    expect(await world.connect()).toBe("closed");
+    expect((await world.connect()).outcome).toBe("closed");
     expect(await world.doors.view("mira", ROOM)).toMatchObject({
       shut: "no-brain",
     });
@@ -91,7 +94,7 @@ describe("connecting a channel", () => {
       ...PLACE,
       channel: "team",
     });
-    expect(await world.connect()).toBe("closed");
+    expect((await world.connect()).outcome).toBe("closed");
     expect((await world.doors.view("mira", ROOM)).channels).toEqual([
       { ...PLACE, name: "team", isTeams: true, isTaken: true },
     ]);
@@ -181,7 +184,9 @@ describe("while connected", () => {
       .map(({ eventId }) => eventId);
     expect(events).toHaveLength(2);
     const remove = { kind: "remove-person", person: "77" } as const;
-    expect(await world.doors.change("mira", ROOM, remove)).toBe("done");
+    expect(await world.doors.change("mira", ROOM, remove)).toEqual({
+      outcome: "done",
+    });
     expect(world.said.join()).not.toContain("Pier Lane");
     expect(world.forgotten).toEqual(events);
   });
@@ -322,7 +327,7 @@ describe("while connected", () => {
         kind: "remove-person",
         person: "77",
       }),
-    ).toBe("done");
+    ).toEqual({ outcome: "done" });
     expect(world.said.join()).not.toContain("word word");
   });
 
@@ -492,7 +497,7 @@ describe("while connected", () => {
     });
     // And goes on from now when it is connected again.
     world.isTeams = true;
-    expect(await world.connect()).toBe("done");
+    expect((await world.connect()).outcome).toBe("done");
     world.written = [];
     world.write(TOMAS, "Back again");
     await round();
@@ -547,7 +552,7 @@ describe("letting go", () => {
 
   it("removes what one person wrote, there and from memory", async () => {
     const event = world.events.find(({ sender }) => sender === INES)?.eventId;
-    const outcome = await world.doors.change("mira", ROOM, {
+    const { outcome } = await world.doors.change("mira", ROOM, {
       kind: "remove-person",
       person: "77",
     });
@@ -600,7 +605,7 @@ describe("letting go", () => {
   });
 
   it("deletes everything from there when asked to, and nothing else", async () => {
-    const outcome = await world.doors.change("mira", ROOM, {
+    const { outcome } = await world.doors.change("mira", ROOM, {
       kind: "disconnect",
       keep: false,
     });
@@ -620,13 +625,17 @@ describe("letting go", () => {
       world.events.find(({ sender }) => sender === INES)?.eventId ?? "";
     world.refused = new Set([INES, event]);
     const disconnect = { kind: "disconnect", keep: false } as const;
-    expect(await world.doors.change("mira", ROOM, disconnect)).toBe("partly");
+    expect(await world.doors.change("mira", ROOM, disconnect)).toEqual({
+      outcome: "partly",
+    });
     expect(discord()).toEqual(["_door_discord_77: From Ines"]);
     expect(await world.doors.view("mira", ROOM)).toMatchObject({
       door: { state: "ended", people: [{ name: "ines.m" }] },
     });
     world.refused.clear();
-    expect(await world.doors.change("mira", ROOM, disconnect)).toBe("done");
+    expect(await world.doors.change("mira", ROOM, disconnect)).toEqual({
+      outcome: "done",
+    });
     expect(discord()).toEqual([]);
     expect(await world.store.door(ROOM)).toBeNull();
   });

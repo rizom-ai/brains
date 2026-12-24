@@ -47,6 +47,7 @@ import {
   type Newcomer,
 } from "./room-making";
 import { fileOf, fileType, messagesOf } from "./room-messages";
+import { withoutHearts } from "./display-names";
 import type { TeamPerson } from "./team-person";
 import { isBrainBot, serverOf, type VisitingTeams } from "./visiting-teams";
 
@@ -586,7 +587,8 @@ export class TeamRooms {
   }
 
   /** Someone from another team, or from who knows where. */
-  private stranger(id: string, name: string | undefined): RoomPerson {
+  private stranger(id: string, shown: string | undefined): RoomPerson {
+    const name = shown && withoutHearts(shown);
     const team = serverOf(id);
     const teamName = this.deps.teams().get(team);
     if (!teamName) return { id, name: name ?? localpart(id) };

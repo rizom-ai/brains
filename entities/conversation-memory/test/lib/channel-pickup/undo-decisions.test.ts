@@ -208,7 +208,7 @@ describe("undoing a decision from its notice", () => {
 
     expect((await stored())?.content).toContain("Only for freelancers.");
     expect(answer?.lines).toEqual([
-      "Decision: Drop the company field · kept: edited since",
+      "Drop the company field · kept: edited since",
     ]);
     expect((await deps.bookmarks.get(ROOM))?.rejected).toBeUndefined();
   });

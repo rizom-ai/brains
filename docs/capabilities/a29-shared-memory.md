@@ -9,5 +9,5 @@ packages:
 bundles: [team]
 docs: [docs/brain-model, guides/team]
 maturity: Pilot
-checkedAt: 0.2.0-alpha.1185 # Project filters use visibility-scoped membership.  Memory excerpt review: excerpts and list items keep the text between two horizontal rules; this capability's surface is unchanged. Place level review: memory kept as shared is used in the team's channels and in rooms where everyone is known, not in public ones.
+checkedAt: 0.2.0-alpha.1193 # Project filters use visibility-scoped membership.  Memory excerpt review: excerpts and list items keep the text between two horizontal rules; this capability's surface is unchanged. Place level review: memory kept as shared is used in the team's channels and in rooms where everyone is known, not in public ones. A notice about one kind of record no longer repeats the kind on each line.
 ---

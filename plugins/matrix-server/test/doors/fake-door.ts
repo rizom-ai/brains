@@ -244,7 +244,7 @@ export class DoorWorld {
           !this.isTeams
             ? { status: "closed" }
             : !this.mayWrite
-              ? { status: "not-allowed" }
+              ? { status: "not-allowed", missing: ["Manage Webhooks"] }
               : {
                   status: "open",
                   name: "team",

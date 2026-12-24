@@ -41,19 +41,18 @@ function teamsIn({ people, teams = [] }: Room, phone: boolean): string {
     ).length;
   const names = teams.map(({ name }) => name);
   if (phone) return `Your team and ${names.join(" and ")}`;
+  const invited = teams.filter(({ id }) => count(id) === 0);
+  const here = teams.filter((team) => !invited.includes(team));
   const parts = [
-    `Your team’s ${count(undefined)}`,
-    ...teams.map(({ id, name }) =>
-      count(id) === 0 ? `${name}, invited` : `${name}’s ${count(id)}`,
-    ),
+    `${count(undefined)} from your team`,
+    ...here.map(({ id, name }) => `${count(id)} from ${name}`),
   ];
-  const isAll = teams.every(({ id }) => count(id) > 0);
-  const brains = !isAll
-    ? "the brain"
-    : teams.length === 1
-      ? "both brains"
-      : "their brains";
-  return `${parts.join(", ")} and ${brains}`;
+  const brains = ["the brain", "both brains"][here.length] ?? "their brains";
+  const waiting =
+    invited.length > 0
+      ? ` · ${invited.map(({ name }) => name).join(" and ")} invited`
+      : "";
+  return `${parts.join(", ")} and ${brains}${waiting}`;
 }
 
 /** The other teams, as people speak of them. */

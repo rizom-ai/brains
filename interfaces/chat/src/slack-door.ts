@@ -199,8 +199,8 @@ export class SlackDoor implements ChannelDoor {
       "users:read",
       channel.is_private ? "groups:history" : "channels:history",
     ];
-    if (scopes && needed.some((scope) => !scopes.has(scope)))
-      return { status: "not-allowed" };
+    const missing = needed.filter((scope) => scopes && !scopes.has(scope));
+    if (missing.length > 0) return { status: "not-allowed", missing };
     const newest = (await this.pageOf(open)).at(-1)?.ts;
     return {
       status: "open",

@@ -24,6 +24,8 @@ export const roomStyles: Record<
   | "count"
   | "who"
   | "whoText"
+  | "whoMore"
+  | "mention"
   | "message"
   | "messageBody"
   | "body"
@@ -158,6 +160,8 @@ export const roomStyles: Record<
     },
     cursor: "pointer",
   },
+  whoMore: { flexShrink: 0, textDecoration: "underline" },
+  mention: { fontWeight: 650, color: "var(--console-accent-text)" },
   whoText: {
     overflow: "hidden",
     textOverflow: "ellipsis",

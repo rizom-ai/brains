@@ -65,30 +65,59 @@ export function mentionedIn(
   people: readonly RoomPerson[],
   teams: readonly RoomTeam[] = [],
 ): string[] {
-  const named = people.flatMap((person) =>
-    [person.name, ...teamNamesOf(person, teams)].map((name) => ({
-      id: person.id,
-      name,
-    })),
+  const { ids } = namesOf(people, teams).reduce<{
+    rest: string;
+    ids: string[];
+  }>(
+    ({ rest, ids }, { id, name }) => {
+      const parts = rest.split(
+        new RegExp(
+          `(?<![\\p{L}\\p{N}])@${RegExp.escape(name)}(?![\\p{L}\\p{N}])`,
+          "giu",
+        ),
+      );
+      return parts.length > 1
+        ? { rest: parts.join("\n"), ids: [...ids, id] }
+        : { rest, ids };
+    },
+    { rest: text, ids: [] },
   );
-  // The longest name first, so "@Ada Lovelace" is not also "@Ada".
-  const { ids } = named
-    .sort((one, other) => other.name.length - one.name.length)
-    .reduce<{ rest: string; ids: string[] }>(
-      ({ rest, ids }, { id, name }) => {
-        const parts = rest.split(
-          new RegExp(
-            `(?<![\\p{L}\\p{N}])@${RegExp.escape(name)}(?![\\p{L}\\p{N}])`,
-            "giu",
-          ),
-        );
-        return parts.length > 1
-          ? { rest: parts.join("\n"), ids: [...ids, id] }
-          : { rest, ids };
-      },
-      { rest: text, ids: [] },
-    );
   return [...new Set(ids)];
+}
+
+interface Named {
+  id: string;
+  name: string;
+}
+/** The longest name first, so "@Ada Lovelace" is not also "@Ada". */
+function namesOf(
+  people: readonly RoomPerson[],
+  teams: readonly RoomTeam[],
+): Named[] {
+  return [
+    ...people.map(({ id, name }) => ({ id, name })),
+    // Somebody's own name goes before the same name of a team.
+    ...people.flatMap((person) =>
+      teamNamesOf(person, teams).map((name) => ({ id: person.id, name })),
+    ),
+  ].sort((one, other) => other.name.length - one.name.length);
+}
+
+/** The text in pieces, every other one an @name of someone here. */
+export function splitMentions(
+  text: string,
+  people: readonly RoomPerson[],
+  teams: readonly RoomTeam[] = [],
+): string[] {
+  const names = namesOf(people, teams).map(({ name }) => RegExp.escape(name));
+  return names.length === 0
+    ? [text]
+    : text.split(
+        new RegExp(
+          `(?<![\\p{L}\\p{N}])(@(?:${names.join("|")}))(?![\\p{L}\\p{N}])`,
+          "giu",
+        ),
+      );
 }
 
 /** What stands between the last @ and the cursor, if that can be a name. */

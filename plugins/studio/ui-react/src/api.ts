@@ -26,7 +26,7 @@ import {
   roomDoorChangeContract,
   roomDoorsContract,
   type RoomDoorChangeInput,
-  type RoomDoorOutcome,
+  type RoomDoorChanged,
   type RoomDoorsView,
   roomFileSendContract,
   roomPageSchema,
@@ -807,10 +807,10 @@ export class StudioApi {
     );
   }
 
-  async changeRoomDoor(input: RoomDoorChangeInput): Promise<RoomDoorOutcome> {
+  async changeRoomDoor(input: RoomDoorChangeInput): Promise<RoomDoorChanged> {
     return roomDoorChangeContract.response.parse(
       await this.sendJson<unknown>(this.path("room-doors"), input),
-    ).outcome;
+    );
   }
 
   /** The notes made from what someone said in a room. */

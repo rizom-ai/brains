@@ -111,7 +111,7 @@ import {
   personStateSchema,
 } from "./person-devices";
 import { leftRoomSchema, VisitingTeams } from "./visiting-teams";
-import { trustedTeams } from "./trusted-teams";
+import { introductions, trustedTeams } from "./trusted-teams";
 import {
   TeamRooms,
   type EveryoneRoom,
@@ -954,6 +954,7 @@ export function createMatrixServerPackage(
           let groupRooms: ReadonlyMap<string, string> = new Map();
           let team: TeamPerson[] = [];
           let otherTeams: ReadonlyMap<string, string> = new Map();
+          const introduced = introductions((url, init) => fetch(url, init));
           const leftRooms = runtime.classRuntimeState.scoped({
             namespace: "matrix-server.left-rooms",
             schema: leftRoomSchema,
@@ -1232,7 +1233,7 @@ export function createMatrixServerPackage(
                   },
                 );
               // The team's own rooms do not wait for the others.
-              void trustedTeams(auth, runtime).then(
+              void trustedTeams(auth, runtime, introduced).then(
                 (teams) => {
                   otherTeams = teams;
                 },
