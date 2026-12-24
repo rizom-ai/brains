@@ -599,7 +599,7 @@
     "status": 200,
     "headers": {
       "cache-control": "no-store",
-      "content-length": "11074",
+      "content-length": "11062",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>",
       "set-cookie": "brains_auth_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure",

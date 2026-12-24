@@ -46,17 +46,10 @@ import {
   type Newcomer,
 } from "./room-making";
 import { fileOf, fileType, messagesOf } from "./room-messages";
+import type { TeamPerson } from "./team-person";
 import { isBrainBot, serverOf, type VisitingTeams } from "./visiting-teams";
 
-/** Someone on the team who has a Matrix account. */
-export interface TeamPerson {
-  userId: string;
-  name: string;
-  /** All their Matrix ids. The first names them in what Studio is told. */
-  accounts: string[];
-  /** What they may read of the brain. */
-  level: "trusted" | "admin";
-}
+export type { TeamPerson };
 
 /** The room of everyone, as the brain last put it in step with its people. */
 export interface EveryoneRoom {

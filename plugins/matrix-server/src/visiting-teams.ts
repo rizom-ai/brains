@@ -17,7 +17,7 @@ import {
   type ActingAccount,
   type Newcomer,
 } from "./room-making";
-import type { TeamPerson } from "./team-rooms";
+import type { TeamPerson } from "./team-person";
 
 export const leftRoomSchema: z.ZodObject<{
   name: z.ZodString;
