@@ -1143,6 +1143,7 @@
         "@brains/utils": "workspace:*",
       },
       "devDependencies": {
+        "@brains/comments": "workspace:*",
         "@brains/conflict": "workspace:*",
         "@brains/contracts": "workspace:*",
         "@brains/document": "workspace:*",

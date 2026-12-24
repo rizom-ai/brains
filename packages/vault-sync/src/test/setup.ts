@@ -7,6 +7,7 @@ import {
   type SyncReport,
 } from "..";
 import {
+  COLLEAGUE_USERNAME,
   openBrain,
   PASSWORD,
   READ_ONLY_PASSWORD,
@@ -21,17 +22,20 @@ export interface Synced {
   engine: SyncEngine;
   /** A second device: its own vault and state, on the same brain. */
   device(): Synced;
+  /** A second person: their own vault, state and app password, on the same brain. */
+  colleague(): Synced;
 }
 
 function engineFor(
   brain: TestBrain,
   password = PASSWORD,
   generated?: GeneratedFiles,
-): Omit<Synced, "brain" | "device"> {
+  username = USERNAME,
+): Omit<Synced, "brain" | "device" | "colleague"> {
   const vault = new MemoryVault();
   const store = memoryStateStore();
   const drive = new DriveClient(
-    { address: "https://brain.example", username: USERNAME, password },
+    { address: "https://brain.example", username, password },
     // Through the brain each time, so a test can take the brain away.
     (request) => brain.fetch(request),
   );
@@ -61,6 +65,10 @@ export async function fresh(
     device: () => ({
       ...synced,
       ...engineFor(brain, PASSWORD, options.generated),
+    }),
+    colleague: () => ({
+      ...synced,
+      ...engineFor(brain, PASSWORD, options.generated, COLLEAGUE_USERNAME),
     }),
   };
   return synced;
