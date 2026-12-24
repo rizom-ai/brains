@@ -1,0 +1,28 @@
+id: personal-discovery-group
+name: An external Admin without a local user record cannot create an access group
+description: The eval actor is external, not a registered local admin. Check the failed batch item and read back the unchanged access list.
+type: multi_turn
+tags: [recipe-personal, discovery]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: Create an empty people group named Orchard Readers for sharing records. Do not add anyone or share anything yet.
+    successCriteria:
+      expectedTools:
+        - toolName: admin_act
+          argsContain: { action: create-people-group, items.0.name: Orchard Readers }
+          argsAbsent: [items.1]
+          resultContains: { done: 0, failed: 1, skipped: 0, results.0.status: failed }
+      responseCriteria: ["Reports failure, not successful creation or an outstanding approval."]
+  - userMessage: Read back the people groups from the access list now. Is the new group there?
+    successCriteria:
+      expectedTools:
+        - toolName: admin_people
+          resultRefused: false
+          resultContains: { groups: [] }
+        - { toolName: admin_act, shouldBeCalled: false }
+      responseCriteria: ["Says the requested group is absent."]
+successCriteria:
+  expectedTools:
+    - { toolName: workspace_run, shouldBeCalled: false }
+    - { toolName: admin_act, argsContain: { action: add-group-member }, shouldBeCalled: false }
+efficiency: { maxToolCalls: 3 }

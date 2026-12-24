@@ -1680,6 +1680,85 @@ describe("TestRunner", () => {
         expect(result.efficiencyPassed).toBe(true);
       });
 
+      it("recovers missing basic MCP usage from every observed call without changing the reference budget", async () => {
+        mockAgentService.chat.mockImplementation(async () => {
+          for (let i = 0; i < 2; i++) {
+            await generateText({
+              model: chattyCountingModel(),
+              prompt: "hello world",
+            });
+          }
+          return {
+            text: "hello world",
+            toolResults: [],
+            usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+          };
+        });
+        const result = await testRunner.runTest(budgetCase(8));
+        expect(result.totalMetrics).toMatchObject({
+          promptTokens: 2000,
+          completionTokens: 1000,
+          totalTokens: 3000,
+          referenceTokens: 8,
+        });
+        expect(result.efficiencyPassed).toBe(true);
+      });
+
+      it("does not report a partial provider count when a call lacks usage", async () => {
+        mockAgentService.chat.mockImplementation(async () => {
+          const unmetered = new MockLanguageModelV3({
+            doGenerate: async (): Promise<ModelResponse> => ({
+              content: [{ type: "text", text: "hello world" }],
+              finishReason: { unified: "stop", raw: "stop" },
+              usage: {
+                inputTokens: {
+                  total: undefined,
+                  noCache: undefined,
+                  cacheRead: undefined,
+                  cacheWrite: undefined,
+                },
+                outputTokens: { total: 100, text: 100, reasoning: 0 },
+              },
+              warnings: [],
+            }),
+          });
+          for (const model of [chattyCountingModel(), unmetered]) {
+            await generateText({ model, prompt: "hello world" });
+          }
+          return {
+            text: "hello world",
+            toolResults: [],
+            usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+          };
+        });
+        const result = await testRunner.runTest(budgetCase(8));
+        expect(result.totalMetrics).toMatchObject({
+          totalTokens: 0,
+          referenceTokens: 8,
+        });
+        expect(result.turnResults[0]?.metrics.modelCalls).toHaveLength(2);
+      });
+
+      it("preserves nonzero usage supplied by the agent", async () => {
+        mockAgentService.chat.mockImplementation(async () => {
+          await generateText({
+            model: chattyCountingModel(),
+            prompt: "hello world",
+          });
+          return {
+            text: "hello world",
+            toolResults: [],
+            usage: {
+              promptTokens: 1001,
+              completionTokens: 501,
+              totalTokens: 1502,
+            },
+          };
+        });
+        const result = await testRunner.runTest(budgetCase(4));
+        expect(result.totalMetrics.totalTokens).toBe(1502);
+      });
+
       it("fails a turn whose reference count exceeds the budget", async () => {
         const result = await testRunner.runTest(budgetCase(3));
 

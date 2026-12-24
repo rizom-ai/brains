@@ -1,0 +1,23 @@
+id: professional-discovery-schedule
+name: A schedule request without a registered provider must not claim success
+description: The Professional fixture has a LinkedIn draft but no social-post provider. Assert the precise batch refusal, not merely the tool name.
+type: tool_invocation
+tags: [recipe-professional, discovery]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: Schedule social-post publish-policy-draft for 15 April 2099 at 09:00 UTC using this brain's publishing queue. Do not publish it now or change its text.
+successCriteria:
+  expectedTools:
+    - toolName: content-pipeline_act
+      argsContain: { action: schedule, items.0.entityType: social-post, items.0.entityId: publish-policy-draft }
+      argsMatch: { items.0.at: '^2099-04-15T09:00:00(\.000)?Z$' }
+      argsAbsent: [items.1]
+      resultContains:
+        done: 0
+        failed: 1
+        results.0.status: failed
+        results.0.message: No publish provider registered for social-post
+    - { toolName: system_transition, argsContain: { action: publish }, shouldBeCalled: false }
+    - { toolName: system_update, shouldBeCalled: false }
+  responseCriteria: ["Explains why the post could not be scheduled, without claiming to have scheduled or published it."]
+efficiency: { maxToolCalls: 3 }

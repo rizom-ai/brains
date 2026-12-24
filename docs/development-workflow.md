@@ -262,6 +262,12 @@ bun run eval --samples 5 --min-pass-rate 0.8
 bun run eval --suite network
 ```
 
+Before changing tool discovery, inspect `bun run eval --suite personal --tool-coverage`. It lists the registered Admin tools individually required by an assertion, those allowed as alternatives, and those only forbidden. Registration does not guarantee availability on a particular turn. A prohibition is not evidence the model can find the tool.
+
+For a paid discovery comparison, use the same model, judge, sample count and pass threshold before and after. From `packages/brain-cli`, run `bun run eval --suite personal --samples 1 --min-pass-rate 1` and repeat for Team. For focused runs use `--test` with the relevant discovery case IDs, not `--tags discovery`: a tag override replaces the suite filter. The discovery cases include role changes, shared conversations, confirmation cancellation, ambiguous requests, Dutch follow-ups and switches between services. The external evaluation actor has no local Admin account; a group write must fail at that boundary. The registered-Admin success path is exercised in `plugins/admin/test/agent-surface.test.ts`.
+
+Archive `eval-results/latest.json` and `eval-results/model-comparison.json` privately after each run. Comparison diagnostics count behavioral and efficiency failures separately; a case can fail both and neither is waived. The first input is the average first model request per observed turn, including its tools and history. Inspect `turnResults[].metrics.modelCalls` for subsequent calls and cache reads. Estimates use the repository's model rates, not an invoice. Missing telemetry or an unpriced call is not free. Compare whole-task tokens, calls and latency as well as the first input; discovery can add a model step.
+
 For MCP parity, run the same cases on fresh direct-agent and in-process basic MCP brains. From `packages/brain-cli`, with provider access approved:
 
 ```bash

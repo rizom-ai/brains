@@ -257,16 +257,19 @@ export class TestRunner implements ITestRunner {
       );
       const response = measured.value;
       pendingApprovalIds = this.extractPendingApprovalIds(response);
-      const metrics = collector.endTurn({
-        usage: response.usage,
-        referenceTokens: observedReferenceTokens(measured, response),
-        toolResults: this.collectToolCallsForMetrics(
-          response,
-          turn.confirmPendingAction !== undefined
-            ? pendingApprovalIdsBeforeTurn
-            : [],
-        ),
-      });
+      const metrics = {
+        ...collector.endTurn({
+          usage: observedProviderUsage(measured, response),
+          referenceTokens: observedReferenceTokens(measured, response),
+          toolResults: this.collectToolCallsForMetrics(
+            response,
+            turn.confirmPendingAction !== undefined
+              ? pendingApprovalIdsBeforeTurn
+              : [],
+          ),
+        }),
+        ...(measured.calls > 0 && { modelCalls: measured.modelCalls }),
+      };
 
       const toolCalls = collector.getToolCallsForTurn(i);
       lastSources = responseSources(response);
@@ -661,6 +664,33 @@ function unresolvedApprovalResponse(
     text: unresolvedApprovalMessage(turnIndex, pendingApprovalIds),
     usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
     toolResults: [],
+  };
+}
+
+/** Basic MCP carries no usage on the wire. In process the SDK still reports
+ * calls. Use only complete counts; never replace or add to an agent's usage. */
+function observedProviderUsage(
+  measured: TurnMeasure,
+  { usage }: AgentResponse,
+): AgentResponse["usage"] {
+  if (
+    usage.totalTokens ||
+    usage.promptTokens ||
+    usage.completionTokens ||
+    !measured.calls
+  )
+    return usage;
+  let promptTokens = 0;
+  let completionTokens = 0;
+  for (const { inputTokens, outputTokens } of measured.modelCalls) {
+    if (inputTokens === undefined || outputTokens === undefined) return usage;
+    promptTokens += inputTokens;
+    completionTokens += outputTokens;
+  }
+  return {
+    promptTokens,
+    completionTokens,
+    totalTokens: promptTokens + completionTokens,
   };
 }
 
