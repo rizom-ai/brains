@@ -48,6 +48,7 @@ const reviews = [
   {
     plugin: "unified-inbox",
     id: "inbox-review",
+    listTool: "unified-inbox_list",
     record: "action-item",
     markdown: inboxReview,
     progressExample:
@@ -57,6 +58,7 @@ const reviews = [
   {
     plugin: "opportunity",
     id: "opportunity-review",
+    listTool: "opportunity-agenda_list",
     record: "opportunity",
     markdown: opportunityReview,
     progressExample:
@@ -67,6 +69,7 @@ const reviews = [
   {
     plugin: "action-board",
     id: "board-review",
+    listTool: "action-board_list",
     record: "action-item",
     markdown: boardReview,
     progressExample:
@@ -336,7 +339,7 @@ export function createPlaybooksPackage(
               `${id.replaceAll("-", " ")} → playbookId=${id}: ${intent}`,
           );
         const reviewStarts = reviewNames.length
-          ? `To explain a review or how to start one, inspect it with action=status and its playbookId, never action=start. For a request to run a review or make one of these judgments about current work, call action=start first, even without the words “review” or “playbook”: ${reviewNames.join("; ")}. Follow the guide and open the individual records it calls for, not just summaries. Don't start for lists, counts, facts, general advice or when the user declines. Acting on advice is NOT a new review: for edits, decisions and corrections use the record's own tools directly, even after the review completes. `
+          ? `To explain a review or how to start one, inspect it with action=status and its playbookId, never action=start. For a new review of the person's own live work records, call action=start first. These judgments can request one implicitly: ${reviewNames.join("; ")}. Follow the guide and open the individual records it calls for, not just summaries. Don't start for lists, counts, facts or when the user declines. For general advice, a separate question or another person's choices, answer directly without review tools or record lookups. Acting on advice is NOT a new review: for edits, decisions and corrections use the record's own tools directly, even after the review completes. `
           : "";
         return [
           firstPartyTool(

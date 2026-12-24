@@ -87,13 +87,22 @@ export function renderAgentContextItem(input: {
           }),
         }
       : undefined;
+  // A pending review isn't an instruction to inspect records on every turn.
+  // Load the procedure on resumption instead. Guides with a prompt,
+  // choice or write still need the full handoff below.
+  const review =
+    run.status === "active" &&
+    checksReply &&
+    !state.prompt &&
+    !state.transitions.length &&
+    !state.requiredDetails.length &&
+    !writeApproval &&
+    input.reviewProgressExample;
   const guidance = [
     "Answer the person's actual request first. A side question or a revision is not a choice about the guide. On those turns don't repeat the pending question or offer to save again. Resume when they return to the task.",
     "When they ask to change one part of a draft, give only the revised part. Leave the rest alone unless they ask to see the whole thing.",
     "Use details already supplied for this task, including corrections. Don't redo completed work or guess personal details from other records. If essential information is missing, ask for one thing at a time. If they explicitly lack the input, help them think it through without calling tools.",
     "Do not mention raw playbook state IDs to the operator or name tools. Describe the work itself. Report progress only when asked.",
-    input.reviewProgressExample &&
-      `If asked whether this review is done, check status first. If still open and the work is ahead, answer just “${input.reviewProgressExample}” in the person's language. Adapt to progress already made. No step titles, checklist, recap of the pause or further work unless requested.`,
     "Use domain tools for requested work, even alongside a guide action. For retrieval use system_get or system_search in this turn. Never publish without an explicit request and confirmation.",
     "For playbook_manage action=send-event, pass fromState set to the current state id and omit runId unless asked to disambiguate. Send EXIT_PLAYBOOK only on an explicit request to end the entire guide.",
     validTransitions.length === 1 &&
@@ -121,8 +130,13 @@ export function renderAgentContextItem(input: {
     id: run.id,
     source: "active-playbook",
     ...(writeApproval ? { writeApproval } : {}),
-    title: `${playbookTitle} — state: ${state.title}`,
-    content: `Current playbook: ${playbookTitle}
+    title: review ? playbookTitle : `${playbookTitle} — state: ${state.title}`,
+    content: review
+      ? `An unfinished ${playbookTitle} is in the background. Follow the latest request only.
+Answer separate advice questions directly, even when they ask what comes first. If they set something aside, just acknowledge the exclusion. Neither needs tools, a status check or an edit. Don't repeat an earlier request to start, count or list. For a factual lookup use the verified ID or find the item in an unfiltered list. Don't guess a project or status: a blocked card isn't in the To do column.
+For questions about review progress check status only. Recap where you left off and what's undecided, without step titles or new research. For a simple completion question adapt “${review}” to actual progress and the person's language.
+When asked to resume, get this review's instructions from status (currentState already has the procedure; don't fetch the playbook). Follow them using live records. Respect exclusions. Deliver the answer in chat without an event. Exit only on explicit request.`
+      : `Current playbook: ${playbookTitle}
 Purpose: ${body.purpose}
 Run ID: ${run.id}
 Current state title: ${state.title}
@@ -177,7 +191,7 @@ export function buildInstructions(
 When starting a guide without a scripted opening, begin the work or ask for the missing input. Don't announce that the guide is active or name the step.
 Only the latest user message can request a new run. After giving a recommendation, never restart the guide to discuss a hypothetical, change an owner or deadline, or carry out the decision. Use the domain tools directly for the requested work.
 Use an active playbook to guide the requested work, not to redirect the conversation. Answer questions and revisions on their own terms. A pending step is not a reason to end every reply with a question.
-If the recent conversation involved a playbook and the operator asks what is next, what to do next, whether setup is done, or a similar progress question, call playbook_manage action=status before answering and use the returned run status/current state as source of truth. If the operator merely says to continue but explicitly lacks required input, ask for it directly without tools.
+For progress questions about the guide itself (where we left off, what step is next, whether setup is done), check playbook_manage action=status before answering. Use its run status/current state as source of truth. Asking what to do first about a separate subject is not a progress question. If the operator merely says to continue but explicitly lacks required input, ask for it directly without tools.
 A playbook event does not replace ordinary domain tools requested in the same operator message; if the operator also asks to find, show, retrieve, save, create, update, or transform something, call the relevant non-playbook tool before the final answer.
 Do not publish content unless the operator explicitly asks and confirms the publishing action.
 

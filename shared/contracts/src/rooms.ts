@@ -16,13 +16,29 @@ export interface RoomPerson {
   /** What messages name their sender by. */
   id: string;
   name: string;
-  /** `you` is the person who asks, `brain` the brain itself. */
-  is?: "you" | "brain" | undefined;
+  /**
+   * `you` is the person who asks, `brain` the brain itself, and
+   * `their-brain` that of another team.
+   */
+  is?: "you" | "brain" | "their-brain" | undefined;
+  /** The other team they are here for, by its id; absent for this one. */
+  team?: string | undefined;
 }
-const roomPersonSchema: z.ZodType<RoomPerson, RoomPerson> = z.object({
+export const roomPersonSchema: z.ZodType<RoomPerson, RoomPerson> = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  is: z.enum(["you", "brain"]).optional(),
+  is: z.enum(["you", "brain", "their-brain"]).optional(),
+  team: z.string().optional(),
+});
+
+/** Another team, with a brain of its own that this one trusts. */
+export interface RoomTeam {
+  id: string;
+  name: string;
+}
+const roomTeamSchema: z.ZodType<RoomTeam, RoomTeam> = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
 });
 
 /**
@@ -31,8 +47,10 @@ const roomPersonSchema: z.ZodType<RoomPerson, RoomPerson> = z.object({
  * - `left`: they left the room by themselves.
  * - `keys-elsewhere`: another app holds the keys to their messages, so the
  *   room can be read there and not here.
+ * - `over`: their team left it, and they can read what was said until then.
  */
-export type RoomAccess = "ready" | "starting" | "left" | "keys-elsewhere";
+export type RoomAccess =
+  "ready" | "starting" | "left" | "keys-elsewhere" | "over";
 
 /**
  * - `team`: everyone on the team, kept in step by the brain.
@@ -75,6 +93,8 @@ export interface Room {
   about?: RoomEntry | undefined;
   /** Whoever reads this channel reads along, and can write here. */
   door?: RoomDoorPlate | undefined;
+  /** The other teams in it, each through its own brain. */
+  teams?: RoomTeam[] | undefined;
   /** Everyone who can read it; without the brain where it is left out. */
   people: RoomPerson[];
   /** The newest thing said, where the brain can tell. */
@@ -149,9 +169,10 @@ export const roomSchema: z.ZodType<Room, Room> = z.object({
   id: z.string().min(1),
   kind: z.enum(["team", "group", "room", "person", "brain"]),
   name: z.string().min(1),
-  access: z.enum(["ready", "starting", "left", "keys-elsewhere"]),
+  access: z.enum(["ready", "starting", "left", "keys-elsewhere", "over"]),
   about: roomEntrySchema.optional(),
   door: z.object({ app: z.string(), channel: z.string() }).optional(),
+  teams: z.array(roomTeamSchema).optional(),
   people: z.array(roomPersonSchema),
   last: roomMessageSchema.optional(),
   unread: z.number().int().min(0).optional(),
@@ -229,6 +250,18 @@ export interface RoomsView {
   rooms: Room[];
   /** The others on the team, whom this person can write to or bring in. */
   people: RoomPerson[];
+  /** Other teams they can share a room with. */
+  teams: RoomTeam[];
+  /** To this team, for an admin to answer. */
+  invitations: RoomInvitation[];
+}
+/** Another team asks this one into a room. */
+export interface RoomInvitation {
+  roomId: string;
+  name: string;
+  /** The person there who asks. */
+  from: string;
+  team: RoomTeam;
 }
 type RoomsAnswer = z.ZodType<RoomsView, RoomsView>;
 export const roomsListContract: BusContract<
@@ -241,9 +274,47 @@ export const roomsListContract: BusContract<
   response: z.object({
     rooms: z.array(roomSchema),
     people: z.array(roomPersonSchema),
+    teams: z.array(roomTeamSchema),
+    invitations: z.array(
+      z.object({
+        roomId: z.string().min(1),
+        name: z.string().min(1),
+        from: z.string().min(1),
+        team: roomTeamSchema,
+      }),
+    ),
   }),
   delivery: "request",
 });
+
+export interface RoomInvitationInput {
+  roomId: string;
+  /** Who of the team comes in, with the brain; nobody declines it. */
+  people: string[];
+}
+const invitationShape = {
+  roomId,
+  people: z.array(z.string().min(1).max(300)).max(200),
+};
+export const roomInvitationInputSchema: z.ZodType<
+  RoomInvitationInput,
+  RoomInvitationInput
+> = z.object(invitationShape);
+export type RoomInvitationRequest = RoomInvitationInput & { userId: string };
+/** Answer another team's invitation, as an admin. */
+export const roomInvitationContract: BusContract<
+  z.ZodType<RoomInvitationRequest, RoomInvitationRequest>,
+  z.ZodType<{ answered: true }, { answered: true }>,
+  "request"
+> = defineBusContract({
+  channel: "rooms:invitation",
+  request: z.object({ userId, ...invitationShape }),
+  response: z.object({ answered: z.literal(true) }),
+  delivery: "request",
+});
+
+/** On a message that says what became of the room, not what someone said. */
+export const ROOM_NOTE_MARK = "ai.rizom.note";
 
 export interface RoomGroupRequest {
   roomId: string;
@@ -332,7 +403,15 @@ export const roomMissedContract: BusContract<
 export const ROOM_NAME_MAX_LENGTH = 100;
 
 const personId = z.string().min(1).max(300);
-const personIds = z.array(personId).min(1).max(200);
+const personIds = z.array(personId).max(200);
+const teamIds = z.array(z.string().min(1).max(253)).max(10).optional();
+const someone = ({
+  people,
+  teams = [],
+}: {
+  people: string[];
+  teams?: string[] | undefined;
+}): boolean => people.length + teams.length > 0;
 
 /** What to open: the chat with one person, or a new room. */
 export type RoomOpenInput =
@@ -341,7 +420,9 @@ export type RoomOpenInput =
       kind: "room";
       name: string;
       people: string[];
-      /** Whether the brain is in it. */
+      /** Other teams to invite, who say themselves who comes. */
+      teams?: string[] | undefined;
+      /** Whether the brain is in it; always, with another team. */
       brain: boolean;
       /** The entry it is about: only who can read that comes in. */
       about?: RoomEntry | undefined;
@@ -349,27 +430,40 @@ export type RoomOpenInput =
 export const roomOpenInputSchema: z.ZodType<RoomOpenInput, RoomOpenInput> =
   z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("person"), person: personId }),
-    z.object({
-      kind: z.literal("room"),
-      name: z.string().trim().min(1).max(ROOM_NAME_MAX_LENGTH),
-      people: personIds,
-      brain: z.boolean(),
-      about: roomEntrySchema.optional(),
-    }),
+    z
+      .object({
+        kind: z.literal("room"),
+        name: z.string().trim().min(1).max(ROOM_NAME_MAX_LENGTH),
+        people: personIds,
+        teams: teamIds,
+        brain: z.boolean(),
+        about: roomEntrySchema.optional(),
+      })
+      .refine(someone)
+      // An entry is this brain's, and others cannot read it.
+      .refine(({ about, teams }) => !about || !teams?.length),
   ]);
 export interface RoomOpenRequest {
   userId: string;
   open: RoomOpenInput;
 }
+export interface RoomInvitedView {
+  /** The teams whose brain could not be reached. */
+  unreached: string[];
+}
+export type RoomOpenedView = RoomInvitedView & { roomId: string };
 /** The chat two people already have is opened again, not made twice. */
 export const roomOpenContract: BusContract<
   z.ZodType<RoomOpenRequest, RoomOpenRequest>,
-  z.ZodType<{ roomId: string }, { roomId: string }>,
+  z.ZodType<RoomOpenedView, RoomOpenedView>,
   "request"
 > = defineBusContract({
   channel: "rooms:open",
   request: z.object({ userId, open: roomOpenInputSchema }),
-  response: z.object({ roomId: z.string().min(1) }),
+  response: z.object({
+    roomId: z.string().min(1),
+    unreached: z.array(z.string()),
+  }),
   delivery: "request",
 });
 
@@ -401,28 +495,33 @@ export const roomReadersContract: BusContract<
 export interface RoomAddInput {
   roomId: string;
   people: string[];
+  teams?: string[] | undefined;
 }
-const addShape = { roomId, people: personIds };
-export const roomAddInputSchema: z.ZodType<RoomAddInput, RoomAddInput> =
-  z.object(addShape);
+const addShape = { roomId, people: personIds, teams: teamIds };
+export const roomAddInputSchema: z.ZodType<RoomAddInput, RoomAddInput> = z
+  .object(addShape)
+  .refine(someone);
 export type RoomAddRequest = RoomAddInput & { userId: string };
 /** Bring people into a room. They read it from then on, not from before. */
 export const roomAddContract: BusContract<
   z.ZodType<RoomAddRequest, RoomAddRequest>,
-  z.ZodType<{ added: true }, { added: true }>,
+  z.ZodType<RoomInvitedView, RoomInvitedView>,
   "request"
 > = defineBusContract({
   channel: "rooms:add",
-  request: z.object({ userId, ...addShape }),
-  response: z.object({ added: z.literal(true) }),
+  request: z.object({ userId, ...addShape }).refine(someone),
+  response: z.object({ unreached: z.array(z.string()) }),
   delivery: "request",
 });
 
 export interface RoomLeaveInput {
   roomId: string;
+  /** With everyone of the team and the brain, as an admin. */
+  withTeam?: boolean | undefined;
 }
+const leaveShape = { roomId, withTeam: z.boolean().optional() };
 export const roomLeaveInputSchema: z.ZodType<RoomLeaveInput, RoomLeaveInput> =
-  z.object({ roomId });
+  z.object(leaveShape);
 export type RoomLeaveRequest = RoomLeaveInput & { userId: string };
 export const roomLeaveContract: BusContract<
   z.ZodType<RoomLeaveRequest, RoomLeaveRequest>,
@@ -430,7 +529,7 @@ export const roomLeaveContract: BusContract<
   "request"
 > = defineBusContract({
   channel: "rooms:leave",
-  request: z.object({ userId, roomId }),
+  request: z.object({ userId, ...leaveShape }),
   response: z.object({ left: z.literal(true) }),
   delivery: "request",
 });

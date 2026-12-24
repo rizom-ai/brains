@@ -36,7 +36,12 @@ import {
   roomReadersContract,
   roomsListContract,
   roomWaitContract,
+  roomAddContract,
   roomOpenContract,
+  type RoomInvitationInput,
+  type RoomInvitedView,
+  type RoomLeaveInput,
+  type RoomOpenedView,
   type RoomAddInput,
   type RoomOpenInput,
   type RoomsView,
@@ -768,18 +773,25 @@ export class StudioApi {
   }
 
   /** Open a room or the chat with someone; answers where it is. */
-  async openRoom(input: RoomOpenInput): Promise<string> {
+  async openRoom(input: RoomOpenInput): Promise<RoomOpenedView> {
     return roomOpenContract.response.parse(
       await this.sendJson<unknown>(this.path("rooms"), input),
-    ).roomId;
+    );
   }
 
-  async addToRoom(input: RoomAddInput): Promise<void> {
-    await this.sendJson<unknown>(this.path("room-people"), input);
+  async addToRoom(input: RoomAddInput): Promise<RoomInvitedView> {
+    return roomAddContract.response.parse(
+      await this.sendJson<unknown>(this.path("room-people"), input),
+    );
   }
 
-  async leaveRoom(roomId: string): Promise<void> {
-    await this.sendJson<unknown>(this.path("room-leave"), { roomId });
+  async leaveRoom(input: RoomLeaveInput): Promise<void> {
+    await this.sendJson<unknown>(this.path("room-leave"), input);
+  }
+
+  /** Come into another team's room with some of the team, or decline. */
+  async answerRoomInvitation(input: RoomInvitationInput): Promise<void> {
+    await this.sendJson<unknown>(this.path("room-invitation"), input);
   }
 
   /** What the room is or can be connected to. */

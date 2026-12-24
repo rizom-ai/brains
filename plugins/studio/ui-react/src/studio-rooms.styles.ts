@@ -14,6 +14,7 @@ export const roomStyles: Record<
   | "tone5"
   | "roomFace"
   | "brainFace"
+  | "theirBrainFace"
   | "small"
   | "faces"
   | "row"
@@ -53,6 +54,7 @@ export const roomStyles: Record<
   | "event"
   | "via"
   | "sees"
+  | "last"
   | "personAction"
   | "wholeNote"
   | "partActions"
@@ -91,6 +93,7 @@ export const roomStyles: Record<
     backgroundColor: "var(--console-accent)",
     color: "var(--console-on-accent)",
   },
+  theirBrainFace: { backgroundColor: "#526013", color: "#fffaf3" },
   small: {
     width: 24,
     height: 24,
@@ -364,6 +367,7 @@ export const roomStyles: Record<
     lineHeight: "20px",
     color: "var(--console-text-muted)",
   },
+  last: { paddingBlock: "8px 20px" },
   sees: {
     margin: 0,
     paddingBlock: "8px 0",

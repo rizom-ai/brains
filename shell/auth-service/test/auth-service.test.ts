@@ -294,12 +294,13 @@ describe("AuthService", () => {
     });
 
     const second = new AuthService({ storageDir });
-    const grant = await second.getA2APeerTrust("remote.example");
-    expect(grant).toEqual({
+    const granted = {
       domain: "remote.example",
       keyFingerprint: "fingerprint-1",
-      grantedLevel: "trusted",
-    });
+      grantedLevel: "trusted" as const,
+    };
+    expect(await second.getA2APeerTrust("remote.example")).toEqual(granted);
+    expect(await second.listA2APeerTrust()).toEqual([granted]);
   });
 
   it("does not allow A2A peer trust grants to confer admin permission", async () => {

@@ -59,7 +59,7 @@ const fetch: AppFetch = async (input, init) => {
     );
   if (pathname.endsWith("/rooms") && init?.method === "POST") {
     view = { ...view, rooms: [...view.rooms, TALK] };
-    return Response.json({ roomId: TALK.id });
+    return Response.json({ roomId: TALK.id, unreached: [] });
   }
   if (pathname.endsWith("/rooms")) return Response.json(view);
   return Response.json({});
@@ -74,7 +74,7 @@ beforeEach(() => {
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  view = { rooms: [], people: [BOB, CY] };
+  view = { rooms: [], people: [BOB, CY], teams: [], invitations: [] };
   posted = [];
   sharing = { sharing: null, readers: [{ id: "ada", name: "Ada", you: true }] };
   brainReads = true;

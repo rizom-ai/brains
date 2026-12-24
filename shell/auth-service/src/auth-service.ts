@@ -277,6 +277,14 @@ export class AuthService implements AuthBackend {
     });
   }
 
+  /** Every peer this brain has a grant for. */
+  async listA2APeerTrust(): Promise<A2APeerTrustRecord[]> {
+    return this.operations.run(async () => {
+      await this.initialize();
+      return this.runtime.peerTrustStore.list();
+    });
+  }
+
   async revokeA2APeerTrust(
     domain: string,
     context: AuthMutationContext = {},

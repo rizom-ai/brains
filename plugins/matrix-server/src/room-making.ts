@@ -133,8 +133,13 @@ async function joinAll({
 export async function joinRoom(
   account: ActingAccount,
   roomId: string,
+  /** A server that is in the room, where this one may not be. */
+  via?: string,
 ): Promise<void> {
-  await account.request("POST", `/join/${encodeURIComponent(roomId)}`, {});
+  // Its older and its newer name.
+  const query = via ? `?${new URLSearchParams({ via, server_name: via })}` : "";
+  const path = `/join/${encodeURIComponent(roomId)}${query}`;
+  await account.request("POST", path, {});
 }
 
 export async function leaveRoom(

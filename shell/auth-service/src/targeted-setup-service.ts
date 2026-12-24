@@ -1,3 +1,4 @@
+import type { AttachAuthIdentityInput } from "@brains/contracts";
 import { createPrefixedId } from "@brains/utils/id";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import {
@@ -24,6 +25,9 @@ export interface CompleteTargetedSetupInput {
   setupTokenId: string;
 }
 
+/** A way to sign in that comes with the setup, and only with it. */
+export type SetupIdentity = Omit<AttachAuthIdentityInput, "userId">;
+
 export interface CompletedTargetedSetup {
   user: AuthUser;
   boundIdentity?: AuthIdentityRecord;
@@ -44,6 +48,7 @@ export class TargetedSetupService {
 
   async complete(
     input: CompleteTargetedSetupInput,
+    signsInWith?: SetupIdentity,
   ): Promise<CompletedTargetedSetup> {
     const nowSeconds = Math.floor(Date.now() / 1000);
     const now = Date.now();
@@ -74,6 +79,13 @@ export class TargetedSetupService {
             createdAt: now,
           });
         }
+      }
+
+      if (signsInWith) {
+        await this.identityStore.attachIdentityIn(tx, {
+          ...signsInWith,
+          userId: context.user.id,
+        });
       }
 
       if (context.user.status === "invited") {
@@ -239,4 +251,20 @@ async function requireTargetedSetupContext(
     );
   }
   return { user, deliveryClaim: claim };
+}
+
+const TARGETED_SETUP_FAILURE_DESCRIPTIONS = {
+  "token-invalid": "Invalid setup token",
+  "user-unavailable": "Passkey registration user is unavailable",
+  "delivery-identity-unavailable":
+    "This setup link's delivery address is no longer valid; ask an admin for a new link",
+  "delivery-unconfirmed":
+    "This setup link has not been confirmed as delivered; ask an admin to confirm it",
+} as const;
+
+/** What a person holding a targeted setup link is told when it is refused. */
+export function targetedSetupFailureDescription(error: unknown): string {
+  return error instanceof TargetedSetupError
+    ? TARGETED_SETUP_FAILURE_DESCRIPTIONS[error.reason]
+    : TARGETED_SETUP_FAILURE_DESCRIPTIONS["user-unavailable"];
 }

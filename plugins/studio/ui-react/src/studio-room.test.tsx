@@ -122,7 +122,7 @@ const api = new StudioApi({
         changes.push(`${change} ${JSON.stringify(message)}`);
         return refuse
           ? Response.json({ error: "no" }, { status: 503 })
-          : Response.json({});
+          : Response.json({ unreached: [] });
       }
       if (url.pathname.endsWith("/room-seen")) {
         seen.push(message.messageId);
@@ -715,13 +715,14 @@ describe("a room in Studio", () => {
   });
 
   const start = async (
-    open: (input: RoomOpenInput) => Promise<void>,
+    open: (input: RoomOpenInput) => Promise<string[]>,
   ): Promise<string[]> => {
     const happened: string[] = [];
     await act(async () =>
       root.render(
         <NewConversation
           people={[bob, { id: "@cy:brain", name: "Cy" }]}
+          teams={[{ id: "alder.test", name: "Marrow Quay" }]}
           brainName="Rover"
           open={open}
           onAskBrain={() => happened.push("ask")}
@@ -746,6 +747,7 @@ describe("a room in Studio", () => {
     const happened = await start(async (input) => {
       opened.push(input);
       if (opened.length === 1) throw new Error("away");
+      return [];
     });
     await choose("Message somebody");
     await choose("Cy");
@@ -756,19 +758,50 @@ describe("a room in Studio", () => {
     expect(happened).toEqual(["closed"]);
   });
 
-  it("starts as a room with a name, some people, and the brain or not", async () => {
-    const opened: RoomOpenInput[] = [];
-    await start(async (input) => void opened.push(input));
-    await choose("Open a room");
-    expect(button("Open room").disabled).toBe(true);
-    const field = document.querySelector("input");
-    await act(async () => {
+  const name = (value: string): Promise<void> =>
+    act(async () => {
+      const field = document.querySelector("input");
       Object.getOwnPropertyDescriptor(
         windowInstance.HTMLInputElement.prototype,
         "value",
-      )?.set?.call(field, "Poster");
+      )?.set?.call(field, value);
       field?.dispatchEvent(new Event("input", { bubbles: true }));
     });
+
+  it("invites another team, and says when their brain is away", async () => {
+    const opened: RoomOpenInput[] = [];
+    const happened = await start(async (input) => {
+      opened.push(input);
+      return ["alder.test"];
+    });
+    await choose("Open a room");
+    await name("Lantern night");
+    await choose("Marrow Quay");
+    expect(shown()).toContain("Marrow Quay will choose who takes part");
+    expect(shown()).toContain("says only what both teams may see");
+    await click("Open room");
+    expect(opened).toEqual([
+      {
+        kind: "room",
+        name: "Lantern night",
+        people: [],
+        teams: ["alder.test"],
+        brain: true,
+      },
+    ]);
+    expect(shown()).toContain("The brain of Marrow Quay could not be reached");
+    expect(happened).toEqual([]);
+  });
+
+  it("starts as a room with a name, some people, and the brain or not", async () => {
+    const opened: RoomOpenInput[] = [];
+    await start(async (input) => {
+      opened.push(input);
+      return [];
+    });
+    await choose("Open a room");
+    expect(button("Open room").disabled).toBe(true);
+    await name("Poster");
     await choose("Bob");
     await choose("Rover, the brain");
     await click("Open room");

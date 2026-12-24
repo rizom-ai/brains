@@ -8,6 +8,10 @@ import { readMigrationFiles } from "drizzle-orm/migrator";
 import { authRuntimeSchema } from "./runtime-schema";
 
 export type AuthRuntimeDB = LibSQLDatabase<typeof authRuntimeSchema>;
+/** A change of the runtime database that happens as a whole. */
+export type AuthTransaction = Parameters<
+  Parameters<AuthRuntimeDB["transaction"]>[0]
+>[0];
 
 /** The database, or a transaction on it that a change is part of. */
 export type AuthRuntimeWriter = Pick<AuthRuntimeDB, "update" | "delete">;

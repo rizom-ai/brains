@@ -53,6 +53,21 @@ describe("which Matrix invites the bot accepts", () => {
     ).toBe(false);
   });
 
+  it("leaves a trusted peer's room to an admin, also when a teammate there asks", async () => {
+    const decision = matrixInviteDecision({
+      allowDMs: true,
+      peerTrust: () => trust,
+      isTeammate: async () => true,
+    });
+    const invite = { roomID: "!r:host.example", isDirect: false };
+    expect(await decision({ ...invite, inviter: "@mira:host.example" })).toBe(
+      false,
+    );
+    expect(await decision({ ...invite, inviter: "@mira:other.example" })).toBe(
+      true,
+    );
+  });
+
   it("declines a room invite from a bot on an untrusted server", async () => {
     expect(
       await decide({ inviter: "@_brain:stranger.example", isDirect: false }),

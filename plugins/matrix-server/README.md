@@ -54,6 +54,18 @@ What is not covered: a copy of a store taken after the last mark and put back wi
 - **What it keeps to itself.** What was said and answered there is replayed only in that room while it is the group's. Decisions, insights and action items picked up there are restricted records shared with the group, named `...-group-...` and never read by the team's pickup.
 - **Letting it go.** When an admin lets the room go, or deletes the group, the people in it stay and may bring others in. Giving the group a room again takes the same one back.
 
+## A room with another team
+
+`src/visiting-teams.ts` lets two teams share a room, each from its own brain and homeserver. A team here is a brain this one trusts (`a2a:peer-trust-changed`), under its name in the agent directory.
+
+- **Inviting.** Someone opens a room with another team, or invites one into a room of theirs. That invites the other brain's bot and nobody else. Both brains are always in such a room. A room about an entry takes no other team.
+- **Answering.** The invited bot does not join by itself. Its brain shows the invitation to its admins, only while it trusts the team that asks; an admin says who comes, and then the bot joins and brings those people in. Declining leaves the invitation. Everyone reads from the moment they are invited.
+- **What the brains say.** The rule for any shared place: people a brain does not know count as public, so each answers with public content only, from the invitation on. Nothing said there feeds pickup.
+- **Who is there.** Studio puts people under their own team by the server of their account, and marks their messages with it. Each side can add its own people only. If the trust ends, the other side's people stay, shown as strangers.
+- **Leaving.** An admin can leave with the whole team and the brain. The room is remembered (`matrix-server.left-rooms`) with the names of who was there, and its people can read it back until where they left; the homeserver keeps to that. An account of theirs on another server has to leave by itself. The other team goes on without them and can invite them again.
+
+A team that made a room and comes back into it needs a key server: Tuwunel 2.0.0 looks up its own signing key there. It asks matrix.org by default. A homeserver set to use none cannot come back into its own room.
+
 ## A note from a room
 
 **Note** on a message in Studio picks it; **Make a note** opens a new note with

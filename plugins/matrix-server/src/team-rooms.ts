@@ -14,8 +14,11 @@ import type {
   RoomFile,
   RoomFileRequest,
   RoomFileSendRequest,
+  RoomInvitedView,
   RoomKind,
   RoomLeaveRequest,
+  RoomOpenedView,
+  RoomTeam,
   RoomOpenRequest,
   RoomPageView,
   RoomPerson,
@@ -43,16 +46,10 @@ import {
   type Newcomer,
 } from "./room-making";
 import { fileOf, fileType, messagesOf } from "./room-messages";
+import type { TeamPerson } from "./team-person";
+import { isBrainBot, serverOf, type VisitingTeams } from "./visiting-teams";
 
-/** Someone on the team who has a Matrix account. */
-export interface TeamPerson {
-  userId: string;
-  name: string;
-  /** All their Matrix ids. The first names them in what Studio is told. */
-  accounts: string[];
-  /** What they may read of the brain. */
-  level: "trusted" | "admin";
-}
+export type { TeamPerson };
 
 /** The room of everyone, as the brain last put it in step with its people. */
 export interface EveryoneRoom {
@@ -76,6 +73,10 @@ export interface TeamRoomsDeps {
   isDoor(matrixUserId: string): boolean;
   /** The channel of another app each room is connected to. */
   doors(): Promise<ReadonlyMap<string, RoomDoorPlate>>;
+  /** Other teams' brains this one trusts: their names by domain. */
+  teams(): ReadonlyMap<string, string>;
+  /** Rooms shared with them. */
+  visiting: Pick<VisitingTeams, "invite" | "invitations" | "leave" | "leftBy">;
   /** Whether a room follows who is in a group. */
   isGroupRoom(roomId: string): boolean;
   /** The person's account here, and whether the brain can read with it. */
@@ -85,8 +86,8 @@ export interface TeamRoomsDeps {
   /** Every room their account is in or invited to. */
   accountRooms(userId: string): Promise<AccountRoom[]>;
   /** Whether an entry is there to read for people of a level. */
-  isReadable(about: RoomEntry, level: TeamPerson["level"]): Promise<boolean>;
   keepProject?(roomId: string, projectId: string): Promise<void>;
+  isReadable(about: RoomEntry, level: TeamPerson["level"]): Promise<boolean>;
   /** Told of what did not work out and is tried again later. */
   failed(error: unknown): void;
   devices: Pick<DeviceProcess, "send" | "read" | "find" | "watch">;
@@ -155,7 +156,8 @@ export class TeamRooms {
   async list(userId: string): Promise<RoomsView> {
     const team = this.deps.people();
     const asker = team.find((person) => person.userId === userId);
-    if (!asker) return { rooms: [], people: [] };
+    const nothing = { teams: [], invitations: [] };
+    if (!asker) return { rooms: [], people: [], ...nothing };
     const people = team
       .filter((person) => person !== asker)
       .map((person) => viewOf(person));
@@ -163,9 +165,25 @@ export class TeamRooms {
     const listed =
       account?.access === "ready" ? await this.roomsOf(userId) : [];
     const everyone = this.everyoneRoom(asker, account, listed);
-    if (!account || listed.length === 0) {
-      return { rooms: everyone ? [everyone] : [], people };
+    const teams = [...this.deps.teams()].map(([id, name]) => ({ id, name }));
+    const beyond = {
+      teams,
+      invitations:
+        asker.level === "admin" && teams.length > 0
+          ? await this.deps.visiting.invitations().catch((error: unknown) => {
+              this.deps.failed(error);
+              return [];
+            })
+          : [],
+    };
+    if (account?.access !== "ready") {
+      return { rooms: everyone ? [everyone] : [], people, ...beyond };
     }
+    // Without what they left, there are still the rooms they are in.
+    const over = await this.roomsOver(asker, listed).catch((error: unknown) => {
+      this.deps.failed(error);
+      return [];
+    });
     const [glimpses, doors] = await Promise.all([
       this.glimpses.of(
         { ...asker, matrixUserId: account.matrixUserId },
@@ -182,46 +200,87 @@ export class TeamRooms {
       .flatMap((room) => this.describe(room, asker) ?? [])
       .sort((a, b) => (newest.get(b.id) ?? 0) - (newest.get(a.id) ?? 0));
     return {
-      rooms: [...(everyone ? [everyone] : []), ...others].map((room) => {
-        const door = doors.get(room.id);
-        return { ...room, ...(door && { door }), ...glimpses.get(room.id) };
-      }),
+      rooms: [...(everyone ? [everyone] : []), ...others]
+        .map((room) => {
+          const door = doors.get(room.id);
+          return { ...room, ...(door && { door }), ...glimpses.get(room.id) };
+        })
+        .concat(over),
       people,
+      ...beyond,
     };
   }
 
-  async open({ userId, open }: RoomOpenRequest): Promise<string> {
+  /** What their team left, to read back. */
+  private async roomsOver(
+    asker: TeamPerson,
+    listed: AccountRoom[],
+  ): Promise<Room[]> {
+    return (await this.deps.visiting.leftBy(asker.userId))
+      .filter(({ roomId }) => !listed.some(({ id }) => id === roomId))
+      .sort((a, b) => b.leftAt - a.leftAt)
+      .map(({ roomId, name, teams, userIds, others }) => ({
+        id: roomId,
+        kind: "room",
+        name,
+        access: "over",
+        teams,
+        people: [
+          { ...this.deps.brain(), is: "brain" },
+          ...this.deps
+            .people()
+            .filter((person) => userIds.includes(person.userId))
+            .map((person) => viewOf(person, asker)),
+          ...others,
+        ],
+      }));
+  }
+
+  async open({ userId, open }: RoomOpenRequest): Promise<RoomOpenedView> {
+    if (open.kind === "person")
+      return {
+        roomId: await this.openChat(userId, open.person),
+        unreached: [],
+      };
+    const { about, teams = [] } = open;
+    if (about) await this.requireReaders(about, userId, open.people);
+    if (
+      about?.projectPickup &&
+      (teams.length > 0 ||
+        !this.deps.keepProject ||
+        !open.brain ||
+        about.entityType !== "project" ||
+        !(await this.deps.isReadable(about, "trusted")))
+    )
+      throw new Error(
+        "Project pickup needs a team-readable project with the brain and only this team.",
+      );
+    const by = await this.actor(userId);
+    const roomId = await makeNamedRoom({
+      by,
+      name: open.name,
+      ...(about && { about }),
+      people: await this.newcomers(userId, open.people),
+      // Their brain keeps to what both teams may see; so does this one.
+      ...((open.brain || teams.length > 0) && { brain: this.deps.brain().id }),
+      failed: this.deps.failed,
+    });
+    if (about?.projectPickup)
+      await this.deps.keepProject?.(roomId, about.entityId);
+    const unreached =
+      teams.length > 0
+        ? await this.deps.visiting.invite(by, roomId, teams)
+        : [];
+    return { roomId, unreached };
+  }
+
+  private async openChat(userId: string, other: string): Promise<string> {
     const by = await this.actor(userId);
     const { failed } = this.deps;
-    if (open.kind === "room") {
-      const { about } = open;
-      if (about) await this.requireReaders(about, userId, open.people);
-      if (
-        about?.projectPickup &&
-        (!this.deps.keepProject ||
-          !open.brain ||
-          about.entityType !== "project" ||
-          !(await this.deps.isReadable(about, "trusted")))
-      )
-        throw new Error(
-          "Only a team-readable project with the brain can collect work from a room.",
-        );
-      const roomId = await makeNamedRoom({
-        by,
-        name: open.name,
-        ...(about && { about }),
-        people: await this.newcomers(userId, open.people),
-        ...(open.brain && { brain: this.deps.brain().id }),
-        failed,
-      });
-      if (about?.projectPickup)
-        await this.deps.keepProject?.(roomId, about.entityId);
-      return roomId;
-    }
-    const [person] = await this.newcomers(userId, [open.person]);
+    const [person] = await this.newcomers(userId, [other]);
     if (!person) throw new Error("A chat with someone needs someone else");
     // Both may start at once, and would each make one.
-    const pair = [by.matrixUserId, open.person].sort().join(" ");
+    const pair = [by.matrixUserId, other].sort().join(" ");
     return this.opening.run(pair, async () => {
       const existing = (await this.deps.accountRooms(userId)).find((room) => {
         const chat = this.describe(room, this.personOf(userId));
@@ -285,9 +344,13 @@ export class TeamRooms {
     if (!chosen.every(reads)) throw new Error("Not everyone reads this entry");
   }
 
-  async add({ userId, roomId, people }: RoomAddRequest): Promise<void> {
+  async add(input: RoomAddRequest): Promise<RoomInvitedView> {
+    const { userId, roomId, people, teams = [] } = input;
     const { by, room } = await this.ownRoom(userId, roomId);
-    if (room.about) await this.requireReaders(room.about, userId, people);
+    if (room.about) {
+      if (teams.length > 0) throw new Error("Only this team reads the entry");
+      await this.requireReaders(room.about, userId, people);
+    }
     await bringInto({
       by,
       roomId,
@@ -295,11 +358,26 @@ export class TeamRooms {
       present: presentIn(room),
       failed: this.deps.failed,
     });
+    return {
+      unreached:
+        teams.length > 0
+          ? await this.deps.visiting.invite(by, roomId, teams)
+          : [],
+    };
   }
 
-  async leave({ userId, roomId }: RoomLeaveRequest): Promise<void> {
-    const { by } = await this.ownRoom(userId, roomId);
-    await leaveRoom(by, roomId);
+  async leave({ userId, roomId, withTeam }: RoomLeaveRequest): Promise<void> {
+    const { by, room } = await this.ownRoom(userId, roomId);
+    if (!withTeam) return leaveRoom(by, roomId);
+    const view = this.describe(room, this.personOf(userId));
+    await this.deps.visiting.leave({
+      userId,
+      roomId,
+      name: view?.name ?? roomId,
+      teams: view?.teams ?? [],
+      others: view?.people.filter(({ team }) => team) ?? [],
+      present: presentIn(room),
+    });
   }
 
   /** A room its members decide about: no chat of two, and not the team's. */
@@ -357,9 +435,14 @@ export class TeamRooms {
     const rooms = await this.deps.accountRooms(userId);
     const joined = rooms.filter((room) => room.joined);
     const invited = rooms.filter(
-      ({ invitedBy }) =>
+      ({ invitedBy, members }) =>
         invitedBy !== undefined &&
-        this.deps.people().some(({ accounts }) => accounts.includes(invitedBy)),
+        (this.deps
+          .people()
+          .some(({ accounts }) => accounts.includes(invitedBy)) ||
+          // The brain, into a room an admin accepted for the team.
+          (invitedBy === this.deps.brain().id &&
+            this.teamsOf(members).length > 0)),
     );
     const account = invited.length > 0 && (await this.deps.actAs(userId));
     if (!account) return joined;
@@ -407,14 +490,25 @@ export class TeamRooms {
     };
   }
 
+  /** The other teams with someone in the room, or invited to it. */
+  private teamsOf(members: AccountRoomMember[]): RoomTeam[] {
+    const teams = this.deps.teams();
+    const present = new Set(
+      members.filter((one) => one.present).map(({ id }) => serverOf(id)),
+    );
+    return [...teams]
+      .filter(([id]) => present.has(id))
+      .map(([id, name]) => ({ id, name }));
+  }
+
   /** Nothing for a room there is nothing to say about. */
   private describe(room: AccountRoom, asker: TeamPerson): Room | undefined {
     const brain = this.deps.brain();
     const present = room.members.filter((member) => member.present);
     const hasBrain = present.some(({ id }) => id === brain.id);
-    const others = this.peopleOf(present, asker).filter(({ is }) => !is);
+    const others = this.peopleOf(present, asker).filter(isOther);
     // Who left a chat of two still says whose chat it was.
-    const ever = this.peopleOf(room.members, asker).filter(({ is }) => !is);
+    const ever = this.peopleOf(room.members, asker).filter(isOther);
     const kind: RoomKind | undefined = this.deps.isGroupRoom(room.id)
       ? "group"
       : room.name
@@ -430,12 +524,14 @@ export class TeamRooms {
               : undefined;
     if (!kind) return undefined;
     const names = (others.length > 0 ? others : ever).map(({ name }) => name);
+    const teams = kind === "room" ? this.teamsOf(present) : [];
     return {
       id: room.id,
       kind,
       name: room.name ?? (kind === "brain" ? brain.name : names.join(", ")),
       access: "ready",
       ...(room.about && { about: room.about }),
+      ...(teams.length > 0 && { teams }),
       people: [
         ...(hasBrain ? [{ ...brain, is: "brain" as const }] : []),
         viewOf(asker, asker),
@@ -456,12 +552,20 @@ export class TeamRooms {
         const known = this.deps
           .people()
           .find(({ accounts }) => accounts.includes(id));
-        const view = known
-          ? viewOf(known, asker)
-          : { id, name: name ?? localpart(id) };
+        const view = known ? viewOf(known, asker) : this.stranger(id, name);
         return [view.id, view];
       });
     return [...new Map(found).values()];
+  }
+
+  /** Someone from another team, or from who knows where. */
+  private stranger(id: string, name: string | undefined): RoomPerson {
+    const team = serverOf(id);
+    const teamName = this.deps.teams().get(team);
+    if (!teamName) return { id, name: name ?? localpart(id) };
+    return isBrainBot(id)
+      ? { id, name: name ?? teamName, team, is: "their-brain" }
+      : { id, name: name ?? localpart(id), team };
   }
 
   async read({
@@ -669,6 +773,9 @@ function presentIn(room: AccountRoom): Set<string> {
     room.members.filter(({ present }) => present).map(({ id }) => id),
   );
 }
+
+/** Neither the one who asks nor this brain. */
+const isOther = ({ is }: RoomPerson): boolean => is !== "you" && is !== "brain";
 
 function localpart(matrixUserId: string): string {
   return matrixUserId.replace(/^@/, "").split(":")[0] ?? matrixUserId;

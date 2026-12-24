@@ -97,6 +97,7 @@ export function renderSetupPage(
   setupToken: string,
   nonce: string,
   homePath = "/",
+  { throughBrain = false }: { throughBrain?: boolean } = {},
 ): string {
   return `<!doctype html>
 <html lang="en">
@@ -112,6 +113,7 @@ export function renderSetupPage(
       <p>Register your passkey for this brain.</p>
       <button type="button" id="register">Register passkey</button>
       <p id="status" role="status"></p>
+      ${throughBrain ? brainForm("Or use a brain you already have. You then sign in here through it, without a passkey for this brain.", "Use your brain") : ""}
     </main>
     <script nonce="${nonce}">${webauthnBrowserHelpers()}
     document.getElementById('register').addEventListener('click', async () => {
@@ -131,9 +133,43 @@ export function renderSetupPage(
       } catch (error) {
         status.textContent = error instanceof Error ? error.message : String(error);
       }
-    });</script>
+    });
+    ${throughBrain ? brainFormScript(`mode: 'join', setupToken: ${inlineScriptValue(setupToken)}`) : ""}</script>
   </body>
 </html>`;
+}
+
+/** Where someone says which brain is theirs. */
+function brainForm(text: string, button: string): string {
+  return `<form id="brain-sign-in" class="brain-sign-in">
+        <p>${text}</p>
+        <label for="brain-domain">Your brain's domain</label>
+        <input id="brain-domain" name="domain" type="text" inputmode="url" autocomplete="url" placeholder="yourbrain.example" required />
+        <button type="submit">${button}</button>
+      </form>
+      <p id="brain-status" role="status"></p>`;
+}
+
+/** Sends them to that brain; `fields` are script, not text. */
+function brainFormScript(fields: string): string {
+  return `document.getElementById('brain-sign-in').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const status = document.getElementById('brain-status');
+      try {
+        status.textContent = 'Finding your brain...';
+        const answer = await fetchJSON('/auth/brain-sign-in/start', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            domain: document.getElementById('brain-domain').value,
+            ${fields},
+          }),
+        });
+        location.href = answer.location;
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : String(error);
+      }
+    });`;
 }
 
 export function renderLoginPage(
@@ -155,13 +191,7 @@ export function renderLoginPage(
       <p>This brain uses passkeys, not passwords. Choose the passkey saved for this brain on your device or in your password manager.</p>
       <button type="button" id="login">Choose passkey</button>
       <p id="status" role="status"></p>
-      <form id="brain-sign-in" class="brain-sign-in">
-        <p>Or sign in with your brain, if you linked it to your account here.</p>
-        <label for="brain-domain">Your brain's domain</label>
-        <input id="brain-domain" name="domain" type="text" inputmode="url" autocomplete="url" placeholder="yourbrain.example" required />
-        <button type="submit">Sign in with your brain</button>
-      </form>
-      <p id="brain-status" role="status"></p>
+      ${brainForm("Or sign in with your brain, if you linked it to your account here.", "Sign in with your brain")}
       <p>Can’t access your passkey? Ask your brain administrator for a replacement setup link.</p>
     </main>
     <script nonce="${nonce}">${webauthnBrowserHelpers()}
@@ -181,25 +211,7 @@ export function renderLoginPage(
         status.textContent = error instanceof Error ? error.message : String(error);
       }
     });
-    document.getElementById('brain-sign-in').addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const status = document.getElementById('brain-status');
-      try {
-        status.textContent = 'Finding your brain...';
-        const answer = await fetchJSON('/auth/brain-sign-in/start', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            mode: 'sign-in',
-            domain: document.getElementById('brain-domain').value,
-            returnTo: ${inlineScriptValue(returnTo)},
-          }),
-        });
-        location.href = answer.location;
-      } catch (error) {
-        status.textContent = error instanceof Error ? error.message : String(error);
-      }
-    });</script>
+    ${brainFormScript(`mode: 'sign-in', returnTo: ${inlineScriptValue(returnTo)}`)}</script>
   </body>
 </html>`;
 }
@@ -548,7 +560,7 @@ export function renderAuthorizePage(
 export function renderBrainSignInFailurePage(
   input: {
     message: string;
-    mode: "link" | "sign-in" | undefined;
+    mode: "link" | "sign-in" | "join" | undefined;
     returnTo: string;
   },
   nonce: string,
@@ -556,7 +568,9 @@ export function renderBrainSignInFailurePage(
   const next =
     input.mode === "link"
       ? `<a class="button-link" href="${escapeHtml(input.returnTo)}">Back to your account</a>`
-      : `<a class="button-link" href="/login?return_to=${encodeURIComponent(input.returnTo)}">Sign in with your passkey</a>`;
+      : input.mode === "join"
+        ? `<a class="button-link" href="${escapeHtml(input.returnTo)}">Back to the invitation</a>`
+        : `<a class="button-link" href="/login?return_to=${encodeURIComponent(input.returnTo)}">Sign in with your passkey</a>`;
   const title = input.mode === "link" ? "Linking failed" : "Sign-in failed";
   return `<!doctype html>
 <html lang="en">

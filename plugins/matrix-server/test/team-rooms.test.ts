@@ -39,7 +39,15 @@ beforeEach(() => {
   watching = [];
   door = undefined;
   listed = [{ id: ROOM, joined: true, name: "Everyone", members: [] }];
+  const unused = (): Promise<never> => Promise.reject(new Error("Unused"));
   deps = {
+    teams: (): ReadonlyMap<string, string> => new Map(),
+    visiting: {
+      invite: unused,
+      invitations: unused,
+      leave: unused,
+      leftBy: async (): Promise<[]> => [],
+    },
     isDoor: (id): boolean => id.startsWith("@_door_"),
     doors: async (): Promise<ReadonlyMap<string, RoomDoorPlate>> =>
       new Map(door ? [[ROOM, door]] : []),
@@ -225,7 +233,12 @@ describe("the team's room, for one person", () => {
   });
 
   it("is not there for someone the brain does not count among its people", async () => {
-    expect(await rooms.list("eve")).toEqual({ rooms: [], people: [] });
+    expect(await rooms.list("eve")).toEqual({
+      rooms: [],
+      people: [],
+      teams: [],
+      invitations: [],
+    });
     const refusal = "This room is not open to you";
     await expect(rooms.read({ userId: "eve", roomId: ROOM })).rejects.toThrow(
       refusal,

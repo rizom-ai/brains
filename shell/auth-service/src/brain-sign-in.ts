@@ -34,7 +34,20 @@ export interface BrainSignInNetwork {
   resolveAddresses: (hostname: string) => Promise<ResolvedAddress[]>;
 }
 
-export type BrainSignInMode = "link" | "sign-in";
+/** `join`: come in with an invitation, and sign in through that brain. */
+export type BrainSignInMode = "link" | "sign-in" | "join";
+
+/** What someone can do here without the other brain. */
+const WITHOUT_BRAIN: Record<BrainSignInMode, string> = {
+  link: "Sign in with your passkey instead.",
+  "sign-in": "Sign in with your passkey instead.",
+  join: "Create a passkey here instead.",
+};
+const TRY_AGAIN: Record<BrainSignInMode, string> = {
+  link: "or sign in with your passkey",
+  "sign-in": "or sign in with your passkey",
+  join: "or create a passkey here",
+};
 
 /** What the brain the person signed in through says about them. */
 export interface LinkedBrainAccount {
@@ -102,14 +115,31 @@ export interface BrainSignInOptions {
     request: Request,
   ): Promise<{ cookie: string } | undefined>;
   recordFailure(reason: string, issuer: string | undefined): Promise<void>;
+  /** Invitations, which someone holds by their setup token. */
+  invitations: {
+    /** Whom it is for, or why it cannot be used in this browser. */
+    open(
+      request: Request,
+      setupToken: string,
+    ): Promise<{ userId: string } | { refused: string }>;
+    /** Uses it up, with the account as their way in. Throws when refused. */
+    accept(
+      setupToken: string,
+      userId: string,
+      account: LinkedBrainAccount,
+    ): Promise<void>;
+    /** Where they land once they are in. */
+    homePath(): string;
+  };
   now?: () => number;
 }
 
 interface PendingSignIn {
   mode: BrainSignInMode;
   issuer: string;
-  /** The person linking; absent for a sign-in. */
+  /** The person linking or invited; absent for a sign-in. */
   userId?: string;
+  setupToken?: string;
   returnTo: string;
   bindingHash: string;
   codeVerifier: string;
@@ -150,11 +180,19 @@ export type BrainSignInOutcome =
       cookies: string[];
     };
 
-const startRequestSchema = z.strictObject({
-  mode: z.enum(["link", "sign-in"]),
-  domain: z.string().trim().min(1).max(255),
-  returnTo: z.string().max(2_000).optional(),
-});
+const domain = z.string().trim().min(1).max(255);
+const startRequestSchema = z.discriminatedUnion("mode", [
+  z.strictObject({
+    mode: z.enum(["link", "sign-in"]),
+    domain,
+    returnTo: z.string().max(2_000).optional(),
+  }),
+  z.strictObject({
+    mode: z.literal("join"),
+    domain,
+    setupToken: z.string().min(1).max(200),
+  }),
+]);
 
 const discoverySchema = z.looseObject({
   issuer: z.string(),
@@ -240,11 +278,18 @@ export class BrainSignIn {
         "invalid_request",
       );
     }
-    const { mode, domain } = parsed.data;
-    const returnTo = safeRelativeReturnTo(parsed.data.returnTo ?? null);
-
-    const userId =
-      mode === "link"
+    const input = parsed.data;
+    const { mode } = input;
+    const setupToken = mode === "join" ? input.setupToken : undefined;
+    // Back to the invitation, where they can still create a passkey.
+    const returnTo = setupToken
+      ? `/setup?token=${encodeURIComponent(setupToken)}`
+      : safeRelativeReturnTo(
+          ("returnTo" in input ? input.returnTo : undefined) ?? null,
+        );
+    const userId = setupToken
+      ? await this.openInvitation(request, setupToken)
+      : mode === "link"
         ? await this.options.resolveSessionUserId(request)
         : undefined;
     if (mode === "link" && !userId) {
@@ -254,21 +299,50 @@ export class BrainSignIn {
         "no_session",
       );
     }
+    try {
+      return await this.sendTo(request, issuer, input.domain, {
+        mode,
+        returnTo,
+        ...(userId ? { userId } : {}),
+        ...(setupToken ? { setupToken } : {}),
+      });
+    } catch (error) {
+      if (!(error instanceof BrainSignInError)) throw error;
+      throw new BrainSignInError(
+        `${error.message}. ${WITHOUT_BRAIN[mode]}`,
+        error.status,
+        error.reason,
+      );
+    }
+  }
+
+  private async openInvitation(
+    request: Request,
+    setupToken: string,
+  ): Promise<string> {
+    const invitation = await this.options.invitations.open(request, setupToken);
+    if ("userId" in invitation) return invitation.userId;
+    throw new BrainSignInError(invitation.refused, 400, "invalid_invitation");
+  }
+
+  private async sendTo(
+    request: Request,
+    issuer: string,
+    domain: string,
+    who: Pick<PendingSignIn, "mode" | "returnTo" | "userId" | "setupToken">,
+  ): Promise<{ location: string; cookie: string }> {
+    const { mode } = who;
 
     const otherIssuer = issuerFromDomain(domain);
     if (!otherIssuer) {
       throw new BrainSignInError(
-        `${domain} is not a brain's domain. Sign in with your passkey instead.`,
+        `${domain} is not a brain's domain`,
         400,
         "invalid_domain",
       );
     }
     if (otherIssuer === issuer) {
-      throw new BrainSignInError(
-        "That is this brain. Sign in with your passkey instead.",
-        400,
-        "same_brain",
-      );
+      throw new BrainSignInError("That is this brain", 400, "same_brain");
     }
     // A signed-out visitor can only send this brain to a brain someone here
     // linked, so the login page cannot make it fetch arbitrary hosts.
@@ -278,7 +352,7 @@ export class BrainSignIn {
     ) {
       await this.options.recordFailure("unlinked_issuer", otherIssuer);
       throw new BrainSignInError(
-        `No account on this brain is linked to ${new URL(otherIssuer).host}. Sign in with your passkey instead.`,
+        `No account on this brain is linked to ${new URL(otherIssuer).host}`,
         400,
         "unlinked_issuer",
       );
@@ -291,10 +365,8 @@ export class BrainSignIn {
     const codeVerifier = randomToken();
     this.prune();
     this.pending.set(state, {
-      mode,
+      ...who,
       issuer: otherIssuer,
-      ...(userId ? { userId } : {}),
-      returnTo,
       bindingHash: sha256(binding),
       codeVerifier,
       nonce,
@@ -352,7 +424,7 @@ export class BrainSignIn {
     if (!binding || sha256(binding) !== pending.bindingHash) {
       return fail(
         "invalid_binding",
-        "This sign-in was started in another browser. Try again here, or sign in with your passkey.",
+        `This sign-in was started in another browser. Try again here, ${TRY_AGAIN[pending.mode]}.`,
       );
     }
     const error = url.searchParams.get("error");
@@ -375,9 +447,12 @@ export class BrainSignIn {
         exchangeError instanceof BrainSignInError
           ? exchangeError.reason
           : "exchange_failed",
-        `${otherHost} could not be verified. Try again, or sign in with your passkey.`,
+        `${otherHost} could not be verified. Try again, ${TRY_AGAIN[pending.mode]}.`,
       );
     }
+
+    if (pending.mode === "join")
+      return this.join(request, pending, account, clear);
 
     if (pending.mode === "link") {
       const userId = await this.options.resolveSessionUserId(request);
@@ -447,6 +522,50 @@ export class BrainSignIn {
     };
   }
 
+  /** The invitation, looked at again: much can happen while they were away. */
+  private async join(
+    request: Request,
+    { setupToken = "", returnTo, userId = "" }: PendingSignIn,
+    account: LinkedBrainAccount,
+    clear: string[],
+  ): Promise<BrainSignInOutcome> {
+    const { invitations, resolveLinked, recordFailure } = this.options;
+    const host = new URL(account.issuer).host;
+    const fail = async (
+      reason: string,
+      message: string,
+    ): Promise<BrainSignInOutcome> => {
+      await recordFailure(reason, account.issuer);
+      return failure(message, "join", returnTo, clear);
+    };
+    const invitation = await invitations.open(request, setupToken);
+    if ("refused" in invitation)
+      return fail("invalid_invitation", `${invitation.refused}.`);
+    const holder = await resolveLinked(account.issuer, account.subject);
+    if ("userId" in holder && holder.userId !== userId)
+      return fail(
+        "already_linked",
+        `This ${host} account already belongs to someone else here.`,
+      );
+    try {
+      await invitations.accept(setupToken, userId, account);
+    } catch {
+      return fail(
+        "join_failed",
+        `Your ${host} account could not be used here. Create a passkey instead, or ask an admin.`,
+      );
+    }
+    await this.syncMatrixAccount(userId, account);
+    const session = await this.options.createSession(userId, account, request);
+    if (!session)
+      return fail("join_failed", "Your account on this brain is not active.");
+    return {
+      ok: true,
+      location: invitations.homePath(),
+      cookies: [...clear, session.cookie],
+    };
+  }
+
   private async syncMatrixAccount(
     userId: string,
     account: LinkedBrainAccount,
@@ -472,7 +591,7 @@ export class BrainSignIn {
     const metadata = discoverySchema.safeParse(await readJson(response));
     if (!response.ok || !metadata.success || metadata.data.issuer !== issuer) {
       throw new BrainSignInError(
-        `${new URL(issuer).host} could not be reached as a brain. Sign in with your passkey instead.`,
+        `${new URL(issuer).host} could not be reached as a brain`,
         400,
         "discovery_failed",
       );
@@ -491,7 +610,7 @@ export class BrainSignIn {
     );
     if (!sameOrigin) {
       throw new BrainSignInError(
-        `${new URL(issuer).host} could not be reached as a brain. Sign in with your passkey instead.`,
+        `${new URL(issuer).host} could not be reached as a brain`,
         400,
         "discovery_failed",
       );
@@ -605,7 +724,7 @@ export class BrainSignIn {
       );
     } catch {
       throw new BrainSignInError(
-        `${target.host} could not be reached. Sign in with your passkey instead.`,
+        `${target.host} could not be reached`,
         400,
         "unreachable",
       );
@@ -622,8 +741,8 @@ export class BrainSignIn {
     } catch (error) {
       throw new BrainSignInError(
         error instanceof UnsafePublicResourceError
-          ? `${target.host} is not on the public internet. Sign in with your passkey instead.`
-          : `${target.host} could not be reached. Sign in with your passkey instead.`,
+          ? `${target.host} is not on the public internet`
+          : `${target.host} could not be reached`,
         400,
         error instanceof UnsafePublicResourceError
           ? "private_destination"

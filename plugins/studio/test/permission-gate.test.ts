@@ -147,6 +147,16 @@ function apiRouteRequests(): RouteRequest[] {
         request("/studio/api/rooms", { cookie, method: "POST", body: {} }),
     },
     {
+      routePath: "/studio/api/room-invitation",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-invitation", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/room-people",
       method: "POST",
       request: (cookie) =>
@@ -605,6 +615,7 @@ describe("Studio active-session gate inversion", () => {
       expect(trustedResponse.status).not.toBe(401);
       const adminOnly =
         routeCase.routePath === "/studio/api/sync-status" ||
+        routeCase.routePath === "/studio/api/room-invitation" ||
         routeCase.routePath === "/studio/api/room-doors" ||
         routeCase.routePath === "/studio/api/room-notes" ||
         routeCase.routePath === "/studio/api/record-sharing";

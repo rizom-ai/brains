@@ -165,6 +165,20 @@ describe("renderAgentContextItem", () => {
     expect(content).not.toContain("accept the one available continuation");
   });
 
+  it("keeps an authored choice visible even when a review normally resumes from status", () => {
+    const { prompt: _prompt, ...step } = draft;
+    const state = { ...step, requiredDetails: [], provenBy: ["reply"] };
+    const { content } = renderAgentContextItem({
+      run: run({ status: "active" }),
+      body: { ...body, states: [state, ...body.states.slice(1)] },
+      state,
+      playbookTitle: "Board review",
+      reviewProgressExample: "Not yet.",
+    });
+    expect(content).toContain("Collect the outline");
+    expect(content).toContain("SKIP -> done: Skip the draft");
+  });
+
   it("carries the event selection rules for blocked and gated events", () => {
     const item = renderAgentContextItem({
       run: run(),

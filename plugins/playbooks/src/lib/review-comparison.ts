@@ -74,6 +74,8 @@ export const reviewComparisonSchema: z.ZodType<ReviewComparison> = z.object({
 });
 
 interface ReviewDefinition {
+  intent: string;
+  listTool: string;
   record: RecordRef["entityType"];
   progressExample: string;
 }
