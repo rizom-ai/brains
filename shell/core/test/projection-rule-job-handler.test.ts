@@ -300,6 +300,59 @@ describe("ProjectionRuleJobHandler", () => {
     );
   });
 
+  for (const stage of [
+    "memo-resolved",
+    "derive",
+    "derive-completed",
+  ] as const) {
+    it(`does not apply a late result after cancellation at ${stage}`, async () => {
+      const attempt = new AbortController();
+      const cancel = (): void => attempt.abort(new Error("attempt expired"));
+      const store = new MemoryExecutionStore(1);
+      const coordinator = new MemoryCoordinator();
+      const events: string[] = [];
+      const rule = defineProjectionRule({
+        id: "topics",
+        version: "1",
+        sources: [{ kind: "entity", types: ["document"] }],
+        targetType: "topic",
+        inputSchema: z.object({}),
+        selectInput: async () => ({}),
+        derive: async () => {
+          if (stage === "derive") cancel();
+          return [{ operation: "delete", entityType: "topic", id: "old" }];
+        },
+      });
+      const handler = new ProjectionRuleJobHandler({
+        rules: [rule],
+        store,
+        coordinator,
+        inputContext,
+        executionContext,
+        reconcileTargets: async (): Promise<void> => {},
+        onDiagnostic: ({ event }): void => {
+          events.push(event);
+          if (event === stage) cancel();
+        },
+        graphFingerprint: "graph",
+        now: (): number => 20,
+      });
+      await expect(
+        handler.process(
+          { waveId: "wave-1", ruleId: "topics" },
+          "job-1",
+          progressReporter,
+          attempt.signal,
+        ),
+      ).rejects.toThrow("attempt expired");
+      expect(store.applied).toBeNull();
+      expect(coordinator.advancedWaveIds).toEqual([]);
+      if (stage === "memo-resolved")
+        expect(events).not.toContain("derive-started");
+      if (stage === "derive") expect(events).toContain("derive-cancelled");
+    });
+  }
+
   it("skips selection and derive when the wave is already stale", async () => {
     const selectInput = mock(async () => ({ sourceCount: 1 }));
     const derive = mock(async () => []);

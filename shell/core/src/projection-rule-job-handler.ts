@@ -181,6 +181,7 @@ export class ProjectionRuleJobHandler implements JobHandler<
     _progressReporter: ProgressReporter,
     signal: AbortSignal,
   ): Promise<ProjectionRuleJobResult> {
+    signal.throwIfAborted();
     const parsedData = projectionRuleJobDataSchema.parse(data);
     const rule = this.ruleById.get(parsedData.ruleId);
     if (!rule) {
@@ -270,6 +271,7 @@ export class ProjectionRuleJobHandler implements JobHandler<
       waveRules,
       currentRule.level,
     );
+    signal.throwIfAborted();
     const selectedInput = await rule.selectInput(
       { waveId: parsedData.waveId, inputs: triggerInputs },
       this.inputContext,
@@ -298,6 +300,7 @@ export class ProjectionRuleJobHandler implements JobHandler<
       memoHit: memo !== null,
     });
 
+    signal.throwIfAborted();
     let writeIntents: readonly ProjectionWriteIntent[];
     if (memo) {
       writeIntents = memo.writeIntents;
@@ -308,11 +311,13 @@ export class ProjectionRuleJobHandler implements JobHandler<
         memoHit: false,
       });
       try {
+        signal.throwIfAborted();
         writeIntents = await rule.derive(
           selectedInput,
           this.executionContext,
           signal,
         );
+        signal.throwIfAborted();
         await this.recordDiagnostic({
           ...selectedDiagnostic,
           event: "derive-completed",
@@ -328,6 +333,9 @@ export class ProjectionRuleJobHandler implements JobHandler<
       }
     }
 
+    // A retry can own this wave by the time a cancelled derivation returns.
+    // Once application starts, finish reconciliation for any committed writes.
+    signal.throwIfAborted();
     const outcome = await this.store.applyRuleResult({
       waveId: parsedData.waveId,
       ruleId: rule.id,

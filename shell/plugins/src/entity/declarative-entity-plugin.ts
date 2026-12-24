@@ -239,7 +239,7 @@ class DeclarativeEntityPlugin extends PluginCore<
         context: ProjectionExecutionContext,
         signal: AbortSignal,
       ): ReturnType<ProjectionRule["derive"]> =>
-        rule.derive(input, boundProjectionExecution(context), signal),
+        rule.derive(input, boundProjectionExecution(context, signal), signal),
     });
   }
 

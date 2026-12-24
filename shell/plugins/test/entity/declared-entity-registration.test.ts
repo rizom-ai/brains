@@ -88,6 +88,69 @@ describe("a declared entity type's registration", () => {
     });
   });
 
+  it("binds projection AI to the attempt even with a separate request signal", async () => {
+    const attempt = new AbortController();
+    const request = new AbortController();
+    const observed: (AbortSignal | undefined)[] = [];
+    const plugin = installedType(
+      defineEntity({
+        type: "wave-item",
+        purpose: "An item a projection writes.",
+        metadata: z.object({}),
+        projectionRules: [
+          {
+            ...waveRule,
+            derive: async (_input, { ai }): Promise<[]> => {
+              await ai.generate(
+                { templateName: "items:derive", prompt: "derive" },
+                z.string(),
+              );
+              await ai.generateObject("draft", z.string(), request.signal);
+              await ai.generateObject(
+                "refine",
+                z.string(),
+                new AbortController().signal,
+              );
+              return [];
+            },
+          },
+        ],
+      }),
+    );
+    const [rule] = (await harness.installPlugin(plugin)).projectionRules ?? [];
+    if (!rule) throw new Error("Missing projection rule");
+    await rule.derive(
+      {},
+      {
+        logger: createSilentLogger(),
+        ai: {
+          generate: async (_config, schema, signal) => {
+            observed.push(signal);
+            return schema.parse("generated");
+          },
+          generateObject: async (_prompt, schema, signal) => {
+            observed.push(signal);
+            return { object: schema.parse("generated") };
+          },
+        },
+      },
+      attempt.signal,
+    );
+    expect(observed).toHaveLength(3);
+    request.abort(new Error("request stopped"));
+    expect(observed.map((signal) => signal?.aborted)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    attempt.abort(new Error("job expired"));
+    expect(observed.map((signal) => signal?.reason)).toEqual([
+      attempt.signal.reason,
+      request.signal.reason,
+      attempt.signal.reason,
+    ]);
+  });
+
   it("keeps an explicit projection source opt-in", async () => {
     await harness.installPlugin(
       waveItem({ projectionSourceRole: "supporting" }),
