@@ -28,6 +28,7 @@ import {
   type ProjectionWriteIntent,
 } from "@brains/entity-service";
 import { migrateEntities } from "@brains/entity-service/migrate";
+import opportunityPackage from "@brains/opportunity";
 import notePackage, { noteSchema } from "@brains/note";
 import { declaredType } from "./helpers/declared-type";
 import blogPackage, { blogPostSchema } from "@brains/blog";
@@ -207,6 +208,77 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       );
     };
   }
+  test("starting a project moves a restricted opportunity into play and indexes the exact value without widening access", async () => {
+    const directory = await createTestDirectory();
+    cleanups.push(directory.cleanup);
+    const service = await open(directory.dir, false);
+    const entry = declaredType(
+      opportunityPackage,
+      "@brains/opportunity",
+      "opportunity",
+    );
+    registries
+      .get(service)
+      ?.registerEntityType("opportunity", entry.schema, entry.adapter);
+    const request = await editor(service, false, undefined, true);
+    const id = "harbor-call";
+    const value = "Harbor + #2";
+    await service.createEntityFromMarkdown({
+      input: {
+        entityType: "opportunity",
+        id,
+        markdown: generateMarkdown(
+          {
+            title: "Different title",
+            status: "watch",
+            kind: "grant",
+            applicant: "foundation",
+            visibility: "restricted",
+            nextStep: "Read the terms",
+          },
+          "Keep the terms.",
+        ),
+      },
+    });
+    const path = `entities?type=opportunity&id=${id}`;
+    const { entity } = editorEntitySchema.parse(
+      await (await request("GET", path, undefined, "admin")).json(),
+    );
+    const change = await request(
+      "PUT",
+      "entities",
+      {
+        entityType: "opportunity",
+        id,
+        baseContentHash: entity.contentHash,
+        body: entity.body,
+        frontmatter: { ...entity.frontmatter, status: "in", projects: [value] },
+      },
+      "admin",
+    );
+    expect(change.status).toBe(200);
+    expect(
+      await (await request("GET", path, undefined, "admin")).json(),
+    ).toMatchObject({
+      entity: {
+        frontmatter: {
+          status: "in",
+          projects: [value],
+          nextStep: "Read the terms",
+        },
+        body: expect.stringContaining("Keep the terms."),
+      },
+    });
+    for (const visibilityScope of ["shared", "restricted"] as const) {
+      const members = await service.queryGroupingMembers({
+        grouping: "projects",
+        entityTypes: ["opportunity"],
+        value,
+        visibilityScope,
+      });
+      expect(members.total).toBe(visibilityScope === "restricted" ? 1 : 0);
+    }
+  });
   test("Home lists only readable briefs and carries one without losing its next step or instructions", async () => {
     const directory = await createTestDirectory();
     cleanups.push(directory.cleanup);

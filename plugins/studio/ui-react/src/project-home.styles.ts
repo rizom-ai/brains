@@ -16,6 +16,8 @@ export const home: Record<
   | "link"
   | "stack"
   | "line"
+  | "proposal"
+  | "pick"
   | "person"
   | "avatar"
   | "spread"
@@ -109,6 +111,18 @@ export const home: Record<
   },
   stack: { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 7 },
   line: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" },
+  proposal: {
+    display: "grid",
+    gridTemplateColumns: "32px minmax(0, 1fr)",
+    alignItems: "center",
+    gap: 8,
+  },
+  pick: {
+    width: 28,
+    height: 28,
+    margin: 0,
+    accentColor: "var(--console-accent)",
+  },
   person: {
     display: "inline-flex",
     alignItems: "center",

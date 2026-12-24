@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
 import {
+  projectNextStep,
   projectProgress,
   readProjectMembers,
   readBriefs,
@@ -13,6 +14,36 @@ function row(
 ): EntitySummary {
   return { id, entityType, frontmatter, updated: "2026-11-01T00:00:00Z" };
 }
+
+it("takes the next step from the nearest in-play opportunity, not a watched, submitted or unrelated record", () => {
+  const brief = row("p", "project", { nextStep: "Review the brief" });
+  const due = { deadline: "2027-01-01", nextStep: "Ignore" };
+  const inactive = [
+    row("watch", "opportunity", { ...due, status: "watch" }),
+    row("sent", "opportunity", { ...due, status: "submitted" }),
+    row("note", "note", { ...due, status: "in" }),
+  ];
+  expect(projectNextStep(brief, inactive)).toBe("Review the brief");
+  const members = [
+    ...inactive,
+    row("later", "opportunity", {
+      status: "in",
+      deadline: "2027-03-10",
+      nextStep: "Submit",
+    }),
+    row("undated", "opportunity", { status: "in", nextStep: "Check date" }),
+    row("first", "opportunity", {
+      status: "drafting",
+      deadline: "2027-02-01",
+      nextStep: "Draft budget",
+    }),
+  ];
+  expect(projectNextStep(brief, members)).toBe("Draft budget");
+  expect(projectNextStep(brief, [...members].reverse())).toBe("Draft budget");
+  expect(
+    projectNextStep(brief, [row("empty", "opportunity", { status: "in" })]),
+  ).toBe("Review the brief");
+});
 
 it("counts admitted cards beyond a page once and uses the exact saved value, never the title", async () => {
   const cards = Array.from({ length: 205 }, (_, index) =>
