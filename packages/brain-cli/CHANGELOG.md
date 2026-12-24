@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1193
+
+### Patch Changes
+
+- [#1913](https://github.com/rizom-ai/brains/pull/1913) [`756795d`](https://github.com/rizom-ai/brains/commit/756795d1805a07293c072e00013a3bec3fc02eb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a failed publishing confirmation, Review again loads the latest saved entry in Studio without overwriting unfinished edits or repeating publication.
+
 ## 0.2.0-alpha.1192
 
 ### Patch Changes

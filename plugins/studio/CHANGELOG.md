@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1193
+
+### Patch Changes
+
+- [#1913](https://github.com/rizom-ai/brains/pull/1913) [`756795d`](https://github.com/rizom-ai/brains/commit/756795d1805a07293c072e00013a3bec3fc02eb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a failed publishing confirmation, Review again loads the latest saved entry in Studio without overwriting unfinished edits or repeating publication.
+- Updated dependencies [[`756795d`](https://github.com/rizom-ai/brains/commit/756795d1805a07293c072e00013a3bec3fc02eb6)]:
+  - @brains/app-ui-react@0.2.0-alpha.1193
+  - @brains/operator-view-react@0.2.0-alpha.1193
+  - @brains/sdk@0.2.0-alpha.1193
+  - @brains/brand-rizom@0.2.0-alpha.1193
+  - @brains/console-theme@0.2.0-alpha.1193
+  - @brains/contracts@0.2.0-alpha.1193
+  - @brains/document@0.2.0-alpha.1193
+  - @brains/installable@0.2.0-alpha.1193
+  - @brains/utils@0.2.0-alpha.1193
+
 ## 0.2.0-alpha.1192
 
 ### Patch Changes
