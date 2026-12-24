@@ -201,8 +201,14 @@ export class ThreadStore {
    * An entry changed, by any writer. Each open thread's passage is looked
    * for in the new text, and its words renewed when they are found in other
    * words than were kept; a thread also takes over its entry's visibility.
+   * A writer that hands over both versions has its passages followed from
+   * those (`follow`), which finds them exactly: they are left to it.
    */
-  async entryChanged(entry: BaseEntity, text: string): Promise<void> {
+  async entryChanged(
+    entry: BaseEntity,
+    text: string,
+    followed = false,
+  ): Promise<void> {
     const threads = await this.held(entry.entityType, entry.id);
     const visibility = threadVisibility(entry.visibility);
     await Promise.all(
@@ -214,7 +220,7 @@ export class ThreadStore {
             visibility,
           }));
         }
-        if (fields.resolved) return;
+        if (fields.resolved || followed) return;
         const range = locatePassage(text, fields);
         if (range) await this.renew(entity.id, fields, text, range);
       }),

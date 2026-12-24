@@ -1,12 +1,14 @@
 import type { CommentPassage, CommentThread } from "@brains/contracts";
 import { useEffect, useRef, type RefObject } from "react";
-import { commentMarks, selectedPassage } from "./comment-model";
+import { commentMarks, DRAFT_MARK, selectedPassage } from "./comment-model";
 
 /** Comments on the body: what to mark in it, and what it reports back. */
 export interface BodyComments {
   threads: readonly CommentThread[];
   /** The thread in view. */
   active: string | null;
+  /** The passage a comment is being written on. */
+  draft: CommentPassage | null;
   /** A marked passage was pressed. */
   onActivate: (threadId: string) => void;
   /** The words selected now, as a passage to comment on. */
@@ -104,7 +106,8 @@ export function usePreviewComments(
     latest.current = comments;
   }, [comments]);
   const threads = comments?.threads;
-  const active = comments?.active ?? null;
+  const draft = comments?.draft ?? null;
+  const active = draft ? DRAFT_MARK : (comments?.active ?? null);
   const shown = useRef(active);
 
   useEffect(() => {
@@ -113,7 +116,7 @@ export function usePreviewComments(
     const registry = highlights();
     const paint = (): void => {
       const page = pageText(node);
-      const marks = commentMarks(page.text, threads);
+      const marks = commentMarks(page.text, threads, draft);
       const ranges = marks.flatMap(({ id, from, to }) => {
         const range = rangeOf(node, page, from, to);
         return range ? [{ id, range }] : [];
@@ -153,7 +156,7 @@ export function usePreviewComments(
       registry?.delete(HIGHLIGHT);
       registry?.delete(HIGHLIGHT_ACTIVE);
     };
-  }, [host, threads, active]);
+  }, [host, threads, draft, active]);
 
   const commented = threads !== undefined;
   useEffect(() => {

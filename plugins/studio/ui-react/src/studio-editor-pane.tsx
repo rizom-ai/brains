@@ -159,6 +159,7 @@ export function StudioEditorPane(
       comments && {
         threads: comments.threads,
         active: comments.active,
+        draft: comments.draft,
         onActivate: (threadId: string): void => {
           comments.setActive(threadId);
           comments.setOpen(true);

@@ -212,6 +212,13 @@ export const commentWaitContract: BusContract<
   delivery: "request",
 });
 
+/**
+ * The interfaces whose saves hand over both versions (`comments:follow`).
+ * A passage is followed through their edits exactly, so it is not looked
+ * for by approximation when their change is heard of.
+ */
+export const COMMENT_FOLLOWING_INTERFACES: readonly string[] = ["studio"];
+
 export interface CommentFollowRequest {
   entityType: string;
   entityId: string;

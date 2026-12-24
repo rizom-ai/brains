@@ -66,6 +66,16 @@ test("the page marks only open threads whose passage is still there", () => {
   ).toEqual([{ id: "a", from: 20, to: 49 }]);
 });
 
+test("the words a comment is being written on are marked too", () => {
+  expect(
+    commentMarks(TEXT, [], {
+      quote: "Volunteers meet",
+      before: "",
+      after: "",
+    }),
+  ).toEqual([{ id: "", from: 75, to: 90 }]);
+});
+
 test("selected words become a passage with what stands around them", () => {
   const from = TEXT.indexOf("eleven");
   expect(selectedPassage(TEXT, { from, to: from + 6 })).toEqual({

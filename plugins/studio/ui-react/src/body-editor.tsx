@@ -39,7 +39,7 @@ import {
   showCommentMarks,
   type CommentMarks,
 } from "./comment-marks";
-import { commentMarks, selectedPassage } from "./comment-model";
+import { commentMarks, DRAFT_MARK, selectedPassage } from "./comment-model";
 import { usePreviewComments, type BodyComments } from "./comment-preview";
 import { BodyImagePicker } from "./body-image-picker";
 import {
@@ -559,12 +559,16 @@ export function BodyEditor(props: {
   const commentThreads = comments?.threads;
   // Finding a changed passage again is work: typing does not wait for it.
   const markedText = useDeferredValue(shown);
+  const commentDraft = comments?.draft ?? null;
   const places = useMemo(
     () =>
-      commentThreads ? commentMarks(markedText, commentThreads) : undefined,
-    [markedText, commentThreads],
+      commentThreads
+        ? commentMarks(markedText, commentThreads, commentDraft)
+        : undefined,
+    [markedText, commentThreads, commentDraft],
   );
-  const activeComment = comments?.active ?? null;
+  // The words being commented on stand out while the comment is written.
+  const activeComment = commentDraft ? DRAFT_MARK : (comments?.active ?? null);
   const marks = useMemo(
     () => (places ? { marks: places, active: activeComment } : undefined),
     [places, activeComment],
@@ -689,13 +693,26 @@ export function BodyEditor(props: {
             uploadImage={props.images?.upload}
             onImageFailure={setImageStatus}
             onView={setView}
-            onActivity={() => setActivity((count) => count + 1)}
+            onActivity={() => {
+              setActivity((count) => count + 1);
+              // Words selected where the writer is are a passage to comment
+              // on, kept by its words as the editor shows them. Once the
+              // writer is elsewhere, they are no longer what is selected.
+              if (view && comments) {
+                comments.onSelect(
+                  view.hasFocus
+                    ? (selectedPassage(
+                        view.state.doc.toString(),
+                        view.state.selection.main,
+                      ) ?? null)
+                    : null,
+                );
+              }
+            }}
             onChange={(nextValue) =>
               onChange(crlf ? nextValue.replaceAll("\n", "\r\n") : nextValue)
             }
             onSelectionChange={(range) => {
-              // A passage is kept by its words, as the editor shows them.
-              comments?.onSelect(selectedPassage(shown, range) ?? null);
               const selected =
                 range && crlf ? noteSelection(value, range) : range;
               onSelectionChange?.(

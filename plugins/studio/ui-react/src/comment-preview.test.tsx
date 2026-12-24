@@ -22,6 +22,7 @@ function Page(props: { commented: boolean }): ReactElement {
       ? {
           threads: THREADS,
           active: null,
+          draft: null,
           onActivate: (): void => undefined,
           onSelect: (passage): void => void selected.push(passage),
           onBegin: (): void => undefined,

@@ -1,5 +1,6 @@
 import {
   COMMENT_ENTITY_TYPE,
+  COMMENT_FOLLOWING_INTERFACES,
   commentActContract,
   commentFollowContract,
   commentListContract,
@@ -86,17 +87,27 @@ export const commentsPackage: ServicePackageDefinition<
     // Execution listeners run once, in the process that made the change.
     runtime.listen(
       entityUpdatedChannel,
-      following("a changed entry", async ({ entityType, entityId }) => {
-        if (entityType === COMMENT_ENTITY_TYPE) return;
-        // As stored: what a writer passed may be the body or the document.
-        const entry = await runtime.entityReads.getEntity({
-          entityType,
-          id: entityId,
-          visibilityScope: SYSTEM_SCOPE,
-          source: true,
-        });
-        if (entry) await store.entryChanged(entry, entry.content);
-      }),
+      following(
+        "a changed entry",
+        async ({ entityType, entityId, interfaceType }) => {
+          if (entityType === COMMENT_ENTITY_TYPE) return;
+          // As stored: what a writer passed may be the body or the document.
+          const entry = await runtime.entityReads.getEntity({
+            entityType,
+            id: entityId,
+            visibilityScope: SYSTEM_SCOPE,
+            source: true,
+          });
+          if (entry) {
+            await store.entryChanged(
+              entry,
+              entry.content,
+              interfaceType !== undefined &&
+                COMMENT_FOLLOWING_INTERFACES.includes(interfaceType),
+            );
+          }
+        },
+      ),
       { mode: "execution" },
     );
     runtime.listen(

@@ -423,6 +423,28 @@ describe("the thread store", () => {
       ]);
     });
 
+    it("keeps a passage whole when words are added inside it, left to the writer's two versions", async () => {
+      const thread = await open();
+      const before = await stored(brain, "lantern-night");
+      const after = await rewrite(
+        brain,
+        "lantern-night",
+        before.content.replace("at eleven", "at half past eleven"),
+      );
+      // Heard of first, as from a writer that follows: nothing is guessed.
+      await brain.store.entryChanged(after, after.content, true);
+      expect((await list())[0]?.passage.quote).toBe(thread.passage.quote);
+      await brain.store.follow(
+        "note",
+        "lantern-night",
+        before.content,
+        after.content,
+      );
+      expect((await list())[0]?.passage.quote).toBe(
+        "The lanterns go out at half past eleven, before the last ferry.",
+      );
+    });
+
     it("follows nothing when the passage was removed", async () => {
       const thread = await open();
       const before = await stored(brain, "lantern-night");

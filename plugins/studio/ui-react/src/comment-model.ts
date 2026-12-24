@@ -50,14 +50,25 @@ export function placeComments(
   };
 }
 
-/** Where the open threads' passages are in the text: what the page marks. */
+/** The mark of the passage a comment is being written on: no thread yet. */
+export const DRAFT_MARK = "";
+
+/**
+ * Where the open threads' passages are in the text, and the passage a
+ * comment is being written on: what the page marks.
+ */
 export function commentMarks(
   text: string,
   threads: readonly CommentThread[],
+  draft?: CommentPassage | null,
 ): { id: string; from: number; to: number }[] {
-  return placeComments(text, threads).open.flatMap(({ thread, range }) =>
-    range ? [{ id: thread.id, ...range }] : [],
-  );
+  const writing = draft ? locatePassage(text, draft) : undefined;
+  return [
+    ...placeComments(text, threads).open.flatMap(({ thread, range }) =>
+      range ? [{ id: thread.id, ...range }] : [],
+    ),
+    ...(writing ? [{ id: DRAFT_MARK, ...writing }] : []),
+  ];
 }
 
 /** The selected words as a passage to comment on, or why they cannot be. */
@@ -65,7 +76,7 @@ export function selectedPassage(
   text: string,
   range: PassageRange | null,
 ): CommentPassage | undefined {
-  if (!range) return undefined;
+  if (!range || range.from === range.to) return undefined;
   try {
     return makePassageAnchor(text, range);
   } catch {

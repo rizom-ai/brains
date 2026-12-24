@@ -151,6 +151,8 @@ export function useStudioComments(
 
   const begin = useCallback((passage: CommentPassage): void => {
     setDraft(passage);
+    // Those words are spoken for: the next selection is another passage.
+    setSelected(null);
     setActive(null);
     setOpen(true);
   }, []);
