@@ -1,5 +1,21 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1198
+
+### Patch Changes
+
+- [#1932](https://github.com/rizom-ai/brains/pull/1932) [`644bc26`](https://github.com/rizom-ai/brains/commit/644bc2657bae5e83bbff2e3dddc788400bc68585) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Distinguish a question for the whole network from a request to message one contact. When individual messaging is unavailable, tell the requester instead of looking up the contact or suggesting a broadcast. The requester still reviews every outgoing message and its recipients.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1198
+  - @brains/document@0.2.0-alpha.1198
+  - @brains/utils@0.2.0-alpha.1198
+  - @brains/conversation-service@0.2.0-alpha.1198
+  - @brains/entity-service@0.2.0-alpha.1198
+  - @brains/identity-service@0.2.0-alpha.1198
+  - @brains/mcp-service@0.2.0-alpha.1198
+  - @brains/messaging-service@0.2.0-alpha.1198
+  - @brains/templates@0.2.0-alpha.1198
+
 ## 0.2.0-alpha.1197
 
 ### Patch Changes
