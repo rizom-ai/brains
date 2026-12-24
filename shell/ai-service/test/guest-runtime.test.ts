@@ -1038,7 +1038,7 @@ describe("guest runtime boundary", () => {
       expect(stored).not.toContain("social-post:announcement");
     });
 
-    it("offers and resolves only vetted peer IDs, without changing peer provenance", async () => {
+    it("does not offer peer calls and still resolves only vetted peer IDs in a recorded result", async () => {
       const peer = {
         ...essay,
         brain: { name: "Jo", url: "https://jo.example/" },
@@ -1063,26 +1063,7 @@ describe("guest runtime boundary", () => {
         { emit: mock(() => {}) },
         { entityLinks },
       );
-      const model = await tools["network_ask"]?.toModelOutput?.({
-        input: {},
-        toolCallId: "ask",
-        output,
-      });
-      expect(model).toMatchObject({
-        value: {
-          data: {
-            sources: [
-              {
-                citationId: "cite:peer:post:hiding-in-plain-sight",
-                citationTitle: essay.title,
-              },
-              { id: rpc.id },
-            ],
-          },
-        },
-      });
-      expect(JSON.stringify(model)).not.toContain("cite:peer:agent:");
-      expect(JSON.stringify(output)).not.toContain("citationId");
+      expect(tools["network_ask"]).toBeUndefined();
       const h = harness(conversation, [], { entityLinks });
       const call = { toolName: "network_ask", toolCallId: "ask" };
       h.generate.mockResolvedValue({
@@ -1761,7 +1742,7 @@ describe("guest tool dispatch", () => {
       filterToolsForCallOptions(tools, {
         interfaceType: guestInterfaceType,
       }).map((entry) => entry.name),
-    ).toEqual(["system_search", "system_get", "system_list", "network_ask"]);
+    ).toEqual(["system_search", "system_get", "system_list"]);
   });
 
   it("filters at SDK conversion too and does not broadcast guest queries", async () => {

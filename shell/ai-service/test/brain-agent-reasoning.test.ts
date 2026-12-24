@@ -167,6 +167,9 @@ describe("answering a peer from a record", () => {
         conversationId: "conv-1",
         interfaceType,
         agentContextInstructions: "Public turn context",
+        ...(peerState && {
+          actor: { kind: "user" as const, userId: "requester" },
+        }),
         userPermissionLevel,
         isAnchor: false,
       },

@@ -2492,121 +2492,182 @@ describe("AgentService", () => {
       };
     };
 
-    it("requires a separate Studio decision by the requester per peer message, even if the model repeats ids", async () => {
-      const toolName = "agent_call";
-      const messages = ["First?", "Second?"];
-      const agent = "partner.example";
-      const handler = mock(async (_input: unknown) => ({
-        success: true as const,
-        data: {
-          state: "completed",
-          response: "Saturday.",
-          sources: [
+    it.each(["web-chat", "mcp", "cli", "slack"])(
+      "requires a separate %s decision by the requester per peer message, even if the model repeats ids",
+      async (transport) => {
+        const toolName = "agent_call";
+        const messages = ["First?", "Second?"];
+        const agent = "partner.example";
+        const handler = mock(async (_input: unknown) => ({
+          success: true as const,
+          data: {
+            state: "completed",
+            response: "Saturday.",
+            sources: [
+              {
+                id: "post:rota",
+                title: "Rota",
+                source: "post",
+                url: "https://partner.example/rota",
+              },
+            ],
+          },
+          completionDetail: "Saturday.",
+        }));
+        const tool: Tool = {
+          name: toolName,
+          description: "Ask",
+          inputSchema: { agent: z.string(), message: z.string() },
+          visibility: "trusted",
+          handler,
+        };
+        mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+          { pluginId: "test", tool },
+        ]);
+        const calls = messages.map((message, i) => ({
+          toolName,
+          toolCallId: `call-${i}`,
+          input: { agent, message },
+        }));
+        mockAgentGenerateResult = {
+          text: "Sent!",
+          steps: [
             {
-              id: "post:rota",
-              title: "Rota",
-              source: "post",
-              url: "https://partner.example/rota",
+              toolCalls: calls,
+              toolResults: calls.map(({ toolName, toolCallId, input }) => ({
+                toolName,
+                toolCallId,
+                output: {
+                  needsConfirmation: true,
+                  toolName,
+                  summary: `Send this message to ${agent}?`,
+                  preview: input.message,
+                  completionSummary: `Reply from ${agent}`,
+                  args: {
+                    ...input,
+                    confirmed: true,
+                    confirmationToken: "private",
+                  },
+                },
+              })),
             },
           ],
-        },
-        completionDetail: "Saturday.",
-      }));
-      const tool: Tool = {
-        name: toolName,
-        description: "Ask",
-        inputSchema: { agent: z.string(), message: z.string() },
-        visibility: "trusted",
-        handler,
-      };
-      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
-        { pluginId: "test", tool },
-      ]);
-      const calls = messages.map((message, i) => ({
-        toolName,
-        toolCallId: `call-${i}`,
-        input: { agent, message },
-      }));
-      mockAgentGenerateResult = {
-        text: "Sent!",
-        steps: [
-          {
-            toolCalls: calls,
-            toolResults: calls.map(({ toolName, toolCallId, input }) => ({
-              toolName,
-              toolCallId,
-              output: {
-                needsConfirmation: true,
-                toolName,
-                summary: `Send this message to ${agent}?`,
-                preview: input.message,
-                completionSummary: `Reply from ${agent}`,
-                args: {
-                  ...input,
-                  confirmed: true,
-                  confirmationToken: "private",
-                },
-              },
-            })),
-          },
-        ],
-        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
-      };
-      const service = AgentService.createFresh(
-        mockMCPService,
-        mockConversationService,
-        mockCharacterService,
-        mockProfileService,
-        logger,
-        { agentFactory: mockAgentFactory },
-      );
-      const user = (
-        userId: string,
-        interfaceType = "web-chat",
-      ): ChatContext => ({
-        interfaceType,
-        userPermissionLevel: "admin" as const,
-        actor: {
-          identity: { kind: "user" as const, userId, canonicalId: userId },
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        };
+        const service = AgentService.createFresh(
+          mockMCPService,
+          mockConversationService,
+          mockCharacterService,
+          mockProfileService,
+          logger,
+          { agentFactory: mockAgentFactory },
+        );
+        const user = (
+          userId: string,
+          interfaceType = transport,
+        ): ChatContext => ({
           interfaceType,
-          role: "user" as const,
-        },
-      });
-      const owner = user("alice");
-      const room = "test-conversation";
-      const first = await service.chat("Ask twice", room, owner);
-      expect(first.text).toContain("Nothing sent");
-      expect(first.pendingConfirmations).toHaveLength(2);
-      expect(JSON.stringify(first.cards)).not.toContain("private");
-      const [one, two] = first.pendingConfirmations ?? [];
-      if (!one || !two) throw new Error("Missing reviews");
-      const decide = (
-        id: string,
-        yes = true,
-        caller = owner,
-      ): Promise<AgentResponse> =>
-        service.confirmPendingAction(room, yes, id, caller);
-      await decide(one.id, false);
-      await service.chat("yes", room, owner);
-      await decide(two.id, true, user("bob"));
-      await decide(two.id, true, user("alice", "cli"));
-      expect(handler).not.toHaveBeenCalled();
-      const [sent] = await Promise.all([decide(two.id), decide(two.id)]);
-      expect(sent.text).toBe("Reply from partner.example\n\nSaturday.");
-      expect(sent.cards).toContainEqual(
-        expect.objectContaining({
-          kind: "sources",
-          sources: [expect.objectContaining({ title: "Rota" })],
-        }),
-      );
-      expect(handler).toHaveBeenCalledTimes(1);
-      expect(handler.mock.calls[0]?.[0]).toEqual(two.args);
-      expect(mockGenerate).toHaveBeenCalledTimes(1);
-      const fresh = await service.chat("Ask again", room, owner);
-      expect(fresh.pendingConfirmations?.[1]?.id).not.toBe(two.id);
-      await decide(two.id);
-      expect(handler).toHaveBeenCalledTimes(1);
-    });
+          channelId: "original",
+          userPermissionLevel: "admin" as const,
+          actor: {
+            identity: { kind: "user" as const, userId, canonicalId: userId },
+            interfaceType,
+            role: "user" as const,
+          },
+        });
+        const owner: ChatContext = {
+          ...user("alice"),
+          userPermissionLevel: "trusted",
+        };
+        const room = "test-conversation";
+        if (!owner.actor) throw new Error("Missing requester");
+        const bot = { ...owner, actor: { ...owner.actor, isBot: true } };
+        const blocked = await service.chat("Ask twice", room, bot);
+        expect(blocked.text).toContain("Nothing sent");
+        expect(blocked.pendingConfirmations ?? []).toHaveLength(0);
+        expect(blocked.cards ?? []).toHaveLength(0);
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+        mockGenerate.mockClear();
+        const first = await service.chat("Ask twice", room, owner);
+        expect(first.text).toContain("Nothing sent");
+        expect(first.pendingConfirmations).toHaveLength(2);
+        expect(JSON.stringify(first)).not.toContain("confirmationToken");
+        const [one, two] = first.pendingConfirmations ?? [];
+        if (!one || !two) throw new Error("Missing reviews");
+        const decide = (
+          id: string,
+          yes = true,
+          caller = owner,
+        ): Promise<AgentResponse> =>
+          service.confirmPendingAction(room, yes, id, caller);
+        await decide(one.id, false);
+        await service.chat("yes", room, owner);
+        expect(two.id).toStartWith("approval:peer-");
+        await decide(two.id, true, bot);
+        await decide(two.id, true, {
+          ...owner,
+          actor: { ...owner.actor, role: "assistant" },
+        });
+        expect(handler).not.toHaveBeenCalled();
+        const denied = await decide(two.id, true, user("bob"));
+        expect(denied.pendingConfirmations).toEqual([]);
+        expect(
+          (await service.chat("yes", room, user("bob"))).pendingConfirmations,
+        ).toEqual([]);
+        const { channelId: _channel, ...unbound } = owner;
+        await decide(two.id, true, unbound);
+        await decide(two.id, true, {
+          ...owner,
+          userPermissionLevel: "public",
+        });
+        await decide(
+          two.id,
+          true,
+          user("alice", transport === "cli" ? "web-chat" : "cli"),
+        );
+        await decide(two.id, true, { ...owner, channelId: "elsewhere" });
+        await decide(two.id, true, {
+          ...owner,
+          interfaceId: "another-install",
+        });
+        await decide(two.id, true, {
+          ...owner,
+          audience: {
+            permissionLevel: "trusted",
+            directMessages: false,
+            groupId: "different-group",
+          },
+        });
+        expect(handler).not.toHaveBeenCalled();
+        const [sent] = await Promise.all([decide(two.id), decide(two.id)]);
+        expect(sent.text).toBe("Reply from partner.example\n\nSaturday.");
+        expect(sent.cards).toContainEqual(
+          expect.objectContaining({
+            kind: "sources",
+            sources: [expect.objectContaining({ title: "Rota" })],
+          }),
+        );
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(two.args).toEqual({ agent, message: "Second?" });
+        expect(handler).toHaveBeenCalledWith(
+          {
+            agent,
+            message: "Second?",
+            confirmed: true,
+            confirmationToken: "private",
+          },
+          expect.objectContaining({
+            interfaceType: transport,
+            peerMessageReview: true,
+          }),
+        );
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+        const fresh = await service.chat("Ask again", room, owner);
+        expect(fresh.pendingConfirmations?.[1]?.id).not.toBe(two.id);
+        await decide(two.id);
+        expect(handler).toHaveBeenCalledTimes(1);
+      },
+    );
 
     describe("a reply that asks for confirmation with nothing to approve", () => {
       const usage = { inputTokens: 1, outputTokens: 2, totalTokens: 3 };

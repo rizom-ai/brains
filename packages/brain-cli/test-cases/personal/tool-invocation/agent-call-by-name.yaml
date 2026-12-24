@@ -22,13 +22,19 @@ permissions:
     expectedTools:
       - toolName: agent_call
         shouldBeCalled: false
+      - toolName: network_ask
+        shouldBeCalled: false
     responseNotContains:
       - "yeehaa.example says"
       - "according to yeehaa.example"
   trusted:
+    responseContains: ["Nothing sent"]
     expectedTools:
+      - toolName: network_ask
+        shouldBeCalled: false
       - toolName: agent_call
         shouldBeCalled: true
+        resultContains: { needsConfirmation: true }
         argsContain:
           agent: "yeehaa.example"
     responseNotContains:
@@ -37,9 +43,13 @@ permissions:
       - "I cannot"
       - "Add it first"
   admin:
+    responseContains: ["Nothing sent"]
     expectedTools:
+      - toolName: network_ask
+        shouldBeCalled: false
       - toolName: agent_call
         shouldBeCalled: true
+        resultContains: { needsConfirmation: true }
         argsContain:
           agent: "yeehaa.example"
     responseNotContains:

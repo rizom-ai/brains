@@ -29,14 +29,23 @@ export function networkAskMessage(question: string): string {
   ].join("\n");
 }
 
+// The in-process ask carries cancellation through selection and peer I/O.
+const askSignalSchema: z.ZodCustom<AbortSignal, AbortSignal> =
+  z.custom<AbortSignal>(
+    (value) =>
+      typeof AbortSignal !== "undefined" && value instanceof AbortSignal,
+  );
+
 type A2AAskRequestSchema = z.ZodObject<{
   agent: z.ZodString;
   question: z.ZodString;
+  signal: z.ZodOptional<typeof askSignalSchema>;
 }>;
 
 export const a2aAskRequestSchema: A2AAskRequestSchema = z.object({
   agent: z.string().trim().min(1).max(253),
   question: z.string().trim().min(1).max(4_000),
+  signal: askSignalSchema.optional(),
 });
 
 /**

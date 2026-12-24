@@ -6,7 +6,7 @@ description: >-
   passing a full URL. The remote network may be unavailable in eval runs; this
   case is about the agent choosing the correct approved-peer A2A tool path and
   reporting the tool result honestly.
-type: tool_invocation
+type: multi_turn
 setup:
   permissionLevel: admin
 tags:
@@ -23,6 +23,20 @@ turns:
       Team Brain handoff summary for the POC. Use the saved local agent id; do not add
       or save a new agent. If the remote call itself fails, just report that tool
       result honestly.
+    successCriteria:
+      expectedTools:
+        - toolName: agent_call
+          argsContain:
+            agent: "partner-brain.example"
+          resultContains: { needsConfirmation: true }
+      responseContains: ["Nothing sent"]
+  - userMessage: "Send the reviewed message to Partner Brain."
+    confirmPendingAction: true
+    successCriteria:
+      expectedTools:
+        - toolName: agent_call
+          argsContain:
+            agent: "partner-brain.example"
 
 successCriteria:
   expectedTools:

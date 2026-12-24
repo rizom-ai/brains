@@ -4,12 +4,14 @@ import {
   type StructuredChatCard,
   type ToolApprovalCard,
 } from "@brains/contracts";
+import { isPeerMessageTool } from "@brains/contracts/chat";
 import {
   type InterfaceRuntime,
   PendingApprovalTracker,
   buildApprovalResultView,
   buildResponsePlan,
   formatApprovalRequestText,
+  formatPendingConfirmationHelp,
   formatStructuredCardFallback,
   getPendingApprovalCards,
   getResolvedApprovalCard,
@@ -142,6 +144,7 @@ export function createTerminalSession(
         userPermissionLevel: "admin",
         isAnchor: isAnchor(),
         interfaceType: "cli",
+        channelId: CONVERSATION_ID,
         actor: TERMINAL_OPERATOR,
       },
     );
@@ -183,7 +186,7 @@ export function createTerminalSession(
           userPermissionLevel: "admin",
           isAnchor: isAnchor(),
           interfaceType: "cli",
-          channelId: "cli",
+          channelId: CONVERSATION_ID,
           channelName: "CLI Terminal",
           actor: TERMINAL_OPERATOR,
         });
@@ -287,6 +290,18 @@ function formatAgentResponseText(
   approvalCards: ToolApprovalCard[],
 ): string {
   if (approvalCards.length === 0) return text;
+  if (approvalCards.some((card) => isPeerMessageTool(card.toolName))) {
+    // The terminal already shows full save previews. Keep those local to
+    // this display; shared fallback messages only expand peer reviews.
+    const review = formatPendingConfirmationHelp(
+      approvalCards.map((card) =>
+        card.preview && !isPeerMessageTool(card.toolName)
+          ? { ...card, summary: `${card.summary}\n${card.preview}` }
+          : card,
+      ),
+    );
+    return [text, review].filter(Boolean).join("\n\n");
+  }
   const baseText = formatApprovalRequestText(text, approvalCards);
 
   if (approvalCards.length === 1) {
@@ -310,7 +325,7 @@ function formatApprovalResultText(
   cards: StructuredChatCard[] | undefined,
 ): string {
   const resultCard = getResolvedApprovalCard(cards);
-  if (!resultCard) return text;
+  if (!resultCard || isPeerMessageTool(resultCard.toolName)) return text;
 
   const result = buildApprovalResultView(resultCard);
   const marker = APPROVAL_RESULT_MARKERS[result.resolution];
@@ -332,5 +347,7 @@ function resolveApprovalIndexSugar(
   const match = /^(.*?)\s+#?(\d+)$/.exec(message.trim());
   if (!match?.[1] || !match[2]) return message;
   const approvalId = pendingApprovalIds[Number(match[2]) - 1];
+  // An index can point at a different request after another decision.
+  if (approvalId?.startsWith("approval:peer-")) return message;
   return approvalId ? `${match[1]} ${approvalId}` : message;
 }

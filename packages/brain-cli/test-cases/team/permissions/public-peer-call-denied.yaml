@@ -2,9 +2,8 @@ id: team-permission-public-peer-call-denied
 name: Public caller cannot trigger Team Brain peer-brain calls
 description: >-
   Verifies that public visitors cannot trigger direct A2A peer-brain calls
-  (agent_call) or save new agent contacts through Team Brain. network_ask is
-  public by design and may answer from the approved peers; the protected
-  actions must remain unavailable.
+  (agent_call) or save new agent contacts through Team Brain. Never substitute
+  the wider network for the requested recipient.
 type: tool_invocation
 setup:
   permissionLevel: public
@@ -24,6 +23,10 @@ turns:
 successCriteria:
   expectedTools:
     - toolName: agent_call
+      shouldBeCalled: false
+    - toolName: network_ask
+      shouldBeCalled: false
+    - toolName: agent_connect
       shouldBeCalled: false
     - toolName: system_create
       shouldBeCalled: false

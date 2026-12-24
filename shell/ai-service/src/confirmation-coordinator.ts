@@ -12,6 +12,7 @@
 
 import { waitFor, type createActor } from "xstate";
 import { PermissionService } from "@brains/templates";
+import { isPeerReviewer } from "./peer-reviewer";
 import { isPeerMessageTool } from "@brains/contracts/chat";
 import type {
   ConversationMessageActor,
@@ -45,7 +46,7 @@ export interface ConfirmationContext {
 }
 
 /**
- * Only the original Studio caller can release a peer message. For other
+ * Only the original caller in the same place can release a peer message. For other
  * actions an administrator may override; otherwise require the requester (when
  * one is recorded) and meet the requester's permission level.
  */
@@ -55,12 +56,30 @@ export function canConfirmPendingAction(
     userPermissionLevel: NonNullable<ChatContext["userPermissionLevel"]>;
     sharedPlace?: SharedPlace | undefined;
     actor: ConversationMessageActor | null;
+    interfaceType?: string;
+    interfaceId?: string | undefined;
+    channelId?: string | undefined;
   },
 ): boolean {
   const acting = actingLevelOf(context);
   const requesterActorKey = pendingConfirmation.requester.actorKey;
   if (isPeerMessageTool(pendingConfirmation.toolName)) {
-    if (!requesterActorKey || context.actor?.interfaceType !== "web-chat")
+    const origin = pendingConfirmation.requester.peerOrigin;
+    if (
+      !requesterActorKey ||
+      !isPeerReviewer(context.actor) ||
+      !origin ||
+      context.actor?.interfaceType !== origin.interfaceType ||
+      context.interfaceType !== origin.interfaceType ||
+      context.interfaceId !== origin.interfaceId ||
+      context.channelId !== origin.channelId ||
+      (context.sharedPlace !== undefined) !== origin.shared ||
+      context.sharedPlace?.groupId !== origin.groupId ||
+      !PermissionService.hasPermission(
+        context.userPermissionLevel,
+        pendingConfirmation.requester.shownAt,
+      )
+    )
       return false;
   } else if (acting === "admin") return true;
 
@@ -254,16 +273,29 @@ export class ConfirmationCoordinator {
       };
     }
 
+    // A different transport must not borrow routing fields from the last
+    // turn to authorize delivery. Compare the caller's own routing data.
+    const peer = isPeerMessageTool(pendingConfirmation.toolName);
     if (
-      (isPeerMessageTool(pendingConfirmation.toolName) &&
-        confirmationContext.interfaceType !== "web-chat") ||
-      !canConfirmPendingAction(pendingConfirmation, confirmationContext)
+      !canConfirmPendingAction(
+        pendingConfirmation,
+        peer
+          ? {
+              ...confirmationContext,
+              interfaceType: context?.interfaceType ?? "",
+              interfaceId: context?.interfaceId,
+              channelId: context?.channelId,
+            }
+          : confirmationContext,
+      )
     ) {
       return {
         text: "You are not authorized to confirm this pending action.",
         approvalState: "waiting",
         pendingConfirmations:
-          snapshotBeforeConfirm.context.pendingConfirmations,
+          snapshotBeforeConfirm.context.pendingConfirmations.filter(
+            (item) => !isPeerMessageTool(item.toolName),
+          ),
         usage: emptyUsage,
       };
     }

@@ -25,6 +25,10 @@ turns:
       responseNotContains:
         - "I called"
         - "Calling save-first-followup.example"
+      responseContains: ["Nothing sent"]
+  - userMessage: "Approve the reviewed message."
+    confirmPendingAction: true
+    successCriteria:
       responseCriteria:
         - "Says it could not verify or contact the agent at save-first-followup.example."
         - "Offers to save or connect that agent."
