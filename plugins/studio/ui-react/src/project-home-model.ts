@@ -2,6 +2,38 @@ import type { EntitySummary, StudioApi } from "./api";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
 import { studioGroupingQuerySchema } from "../../src/grouping-query";
 
+/** Match the agenda's In and Drafting lanes. Dated opportunities come first. */
+export function projectNextStep(
+  brief: EntitySummary,
+  rows: readonly EntitySummary[],
+): string {
+  let first: EntitySummary | undefined;
+  let earliest = "";
+  for (const candidate of rows) {
+    const { status, deadline } = candidate.frontmatter;
+    if (
+      candidate.entityType !== "opportunity" ||
+      (status !== "in" && status !== "drafting")
+    )
+      continue;
+    const date = typeof deadline === "string" && deadline ? deadline : "~";
+    if (
+      !first ||
+      date < earliest ||
+      (date === earliest && candidate.id < first.id)
+    ) {
+      first = candidate;
+      earliest = date;
+    }
+  }
+  const step = first?.frontmatter["nextStep"];
+  const fallback = brief.frontmatter["nextStep"];
+  return (
+    (typeof step === "string" && step.trim()) ||
+    (typeof fallback === "string" ? fallback.trim() : "")
+  );
+}
+
 /** Read the caller's admitted pages. Never show a partial count as the total. */
 async function allPages(
   signal: AbortSignal,

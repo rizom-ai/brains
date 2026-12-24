@@ -148,6 +148,8 @@ Build details, routes and automation follow under **Technical**.
 
 ### <a name="chat"></a>Chat
 
+In **Opportunities**, an Admin can still use **Go for it** to move a watched record to In without a project. **Go for it with a project…** opens a review instead. Ask for a proposal, edit the name, goal and carrier, and choose the exact grouping value. Check the card audience: shared cards expose their titles and the grouping value to the team, so they start unticked. **Start the project** creates a restricted brief, moves the opportunity to In with that membership and adds only selected tasks. If interrupted, check the brief, record and Board before adding anything missing. The agenda links to readable briefs with the number of unassigned open cards. The In or Drafting opportunity with the earliest deadline supplies the project’s next step, falling back to the brief when none is given.
+
 Open **Home → Projects** for the work overview. Each row shows who carries the project, the next step and a progress bar over all the cards you can read. Open tasks without an assignee are **To take**; assigned open tasks are **To do**. **Doing** includes blocked tasks, marked separately on the project page. Done counts include older cards, not only the Board’s latest twenty. Dropped cards and archived briefs stay out of the overview.
 
 - Choose **Carry this** for an unclaimed project. The carrier is one team member, not a permission or an assignment to every task. Edit the brief to change the carrier or next step.
