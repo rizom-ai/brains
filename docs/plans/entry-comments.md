@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress. Mockup: [entry-comments-mockup.html](./entry-comments-mockup.html).
+Phases 1 to 7 are built: the thread and its store, Studio, the drive, the Obsidian plugin and Neovim. Phase 8 is not. Studio was tried on a running brain; the Obsidian panel was not tried in Obsidian, and Neovim only headless. Mockup: [entry-comments-mockup.html](./entry-comments-mockup.html).
 
 People who read the same entry have no way to remark on a passage of it. A room about an entry ([team-rooms.md](./team-rooms.md), phase 4) is a conversation beside the entry: it quotes a passage as text, but nothing marks the passage, nothing is resolved, and someone who joins later reads only from their invitation on. A comment is an annotation on the content, as in a shared document: on these words, for everyone who can read them, until it is resolved.
 
@@ -85,7 +85,9 @@ Someone who can read an entry selects a passage and comments on it. Everyone els
 
 - **Who hears about a comment.** Today someone finds a new thread by opening the entry. Telling the people in a thread, and the entry's writer, belongs to notifications, and is not designed here.
 - **The brain in a thread.** Mentioning the brain in a remark could have it answer there, as it does in a room. Not built.
-- **Both versions from every writer.** Only Studio hands over the old text. The drive could too (it knows the version a save was based on); an import from git cannot.
+- **Both versions from every writer.** Only Studio hands over the old text. The drive could too (it knows the version a save was based on); an import from git cannot. Until it does, words added inside a commented passage from Obsidian, Neovim or git can leave the thread on the part before them: the nearest stretch to the old words is the shorter one.
+- **A brain that keeps no comments, asked over the drive.** It answers as one that cannot be reached for now. The editors would do better to offer no comments there, as Studio does.
+- **One model for three panels.** Studio and the Obsidian plugin each order and word threads with their own copy of the same few functions. A shared module needs types neutral between the contracts and the sync engine.
 - **The type in Studio's Library.** A `system` type is listed under System once someone can see an entry of it, as conflicts are. Comments would be better left out there; there is no flag for that yet.
 
 ## Validation

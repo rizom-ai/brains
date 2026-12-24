@@ -37,6 +37,7 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 | `anchor-profile`                                | identity service + `profile` (`@brains/profile`) | `core`        | Singleton person, team, or organization profile.                                   |
 | `prompt`                                        | `prompt` (`@brains/prompt`)                      | `core`        | Prompt and template overrides.                                                     |
 | `conflict`                                      | `conflict` (`@brains/conflict`)                  | `core`        | An edit that lost to a newer version, kept for the Inbox.                          |
+| `comment`                                       | `comment` (`@brains/comments`)                   | `web`         | A thread of comments on a passage of an entry.                                     |
 | `style-guide`                                   | `style-guide` (`@brains/style-guide`)            | `core`        | Messaging, voice, and visual generation guidance.                                  |
 | `note`                                          | `note` (`@brains/note`)                          | `core`        | Top-level notes and general markdown knowledge.                                    |
 | `refined-note`                                  | `refined-note` (`@brains/refined-note`)          | `core`        | Worked-out notes written from notes, which they replace.                           |
@@ -318,6 +319,20 @@ Key frontmatter:
 - `edit`: the content hash of the losing text
 
 The body is the losing file exactly as it arrived.
+
+### `comment`
+
+A comment is a thread of remarks on a passage of an entry: what one person said about those words, the replies, and whether it is resolved. People write them from Studio, the Obsidian plugin, and Neovim; whoever can read the entry can read and answer its threads, and no thread is ever public. The passage is kept by its words and the words around it, not by its position, so a thread stays with its passage while the entry is edited, and says so when the passage is gone. Threads move with a renamed entry and are deleted with a deleted one. Nobody edits a thread as a file: it is not on the drive or in a vault, and it stays out of search, embeddings, and projections.
+
+Key frontmatter:
+
+- `targetType`, `targetId`: the entry the thread is about
+- `quote`: the passage, as it reads in the entry now
+- `before`, `after`: the words around the passage, which tell it from the same words elsewhere
+- `author`: the user who opened the thread
+- `resolved`, and when it is: `resolvedBy`, `resolvedName`, `resolvedAt`
+
+The body holds the remarks, oldest first, each under a heading with the name of who made it.
 
 ## Derived knowledge entities
 
