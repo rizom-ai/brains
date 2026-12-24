@@ -131,6 +131,68 @@ function normalizeA2APrivateJwk(
   };
 }
 
+function parseStoredJson(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    // JSON syntax errors can quote the input.
+    throw new Error("Invalid signing key in auth database.");
+  }
+}
+
+interface StoredSigningKey {
+  kid: string;
+  privateJwk: string;
+}
+
+async function loadOrCreateSigningKey(
+  database: AuthRuntimeDatabase,
+  purpose: "oauth" | "a2a",
+): Promise<StoredSigningKey> {
+  await database.start();
+  const readActive = async (): Promise<StoredSigningKey | undefined> => {
+    const [active] = await database.db
+      .select()
+      .from(oauthSigningKeys)
+      .where(
+        and(
+          eq(oauthSigningKeys.purpose, purpose),
+          eq(oauthSigningKeys.status, "active"),
+        ),
+      )
+      .limit(1);
+    return active;
+  };
+  const active = await readActive();
+  if (active) return active;
+
+  const key =
+    purpose === "oauth"
+      ? await generateOAuthPrivateJwk()
+      : generateA2APrivateJwk();
+  try {
+    // Web and worker can both see an empty store. The unique active-purpose
+    // index chooses the winner; neither process may cache an unpersisted key.
+    await database.db
+      .insert(oauthSigningKeys)
+      .values({
+        kid: key.kid,
+        purpose,
+        privateJwk: JSON.stringify(key),
+        status: "active",
+        createdAt: Date.now(),
+      })
+      .onConflictDoNothing();
+  } catch {
+    // Drizzle includes the private JWK in the failed statement's parameters.
+    throw new Error(`Could not persist the ${purpose} signing key.`);
+  }
+  const stored = await readActive();
+  if (!stored)
+    throw new Error(`No active ${purpose} signing key after insert.`);
+  return stored;
+}
+
 export class AuthKeyStore {
   private readonly runtimeDatabase: AuthRuntimeDatabase;
   private cachedKey: OAuthPrivateJwk | undefined;
@@ -154,30 +216,8 @@ export class AuthKeyStore {
   }
 
   private async loadOrCreateKey(): Promise<OAuthPrivateJwk> {
-    await this.runtimeDatabase.start();
-    const [active] = await this.runtimeDatabase.db
-      .select()
-      .from(oauthSigningKeys)
-      .where(
-        and(
-          eq(oauthSigningKeys.purpose, "oauth"),
-          eq(oauthSigningKeys.status, "active"),
-        ),
-      )
-      .limit(1);
-    if (active) {
-      return this.parseStoredKey(active.privateJwk, active.kid);
-    }
-
-    const key = await generateOAuthPrivateJwk();
-    await this.runtimeDatabase.db.insert(oauthSigningKeys).values({
-      kid: key.kid,
-      purpose: "oauth",
-      privateJwk: JSON.stringify(key),
-      status: "active",
-      createdAt: Date.now(),
-    });
-    return key;
+    const active = await loadOrCreateSigningKey(this.runtimeDatabase, "oauth");
+    return this.parseStoredKey(active.privateJwk, active.kid);
   }
 
   async getPublicJwk(): Promise<OAuthPublicJwk> {
@@ -185,18 +225,16 @@ export class AuthKeyStore {
   }
 
   private parseStoredKey(value: string, expectedKid: string): OAuthPrivateJwk {
-    const parsed = oauthPrivateJwkSchema.safeParse(JSON.parse(value));
+    const parsed = oauthPrivateJwkSchema.safeParse(parseStoredJson(value));
     if (!parsed.success) {
       throw new Error(
-        `OAuth signing key ${expectedKid} in auth database is not a private P-256 JWK`,
+        "OAuth signing key in auth database is not a private P-256 JWK",
       );
     }
 
     const normalized = normalizeOAuthPrivateJwk(parsed.data);
     if (normalized.kid !== expectedKid) {
-      throw new Error(
-        `OAuth signing key ${expectedKid} in auth database has mismatched kid ${normalized.kid}`,
-      );
+      throw new Error("OAuth signing key in auth database has mismatched kid");
     }
     return normalized;
   }
@@ -225,30 +263,8 @@ export class A2AKeyStore {
   }
 
   private async loadOrCreateKey(): Promise<A2APrivateJwk> {
-    await this.runtimeDatabase.start();
-    const [active] = await this.runtimeDatabase.db
-      .select()
-      .from(oauthSigningKeys)
-      .where(
-        and(
-          eq(oauthSigningKeys.purpose, "a2a"),
-          eq(oauthSigningKeys.status, "active"),
-        ),
-      )
-      .limit(1);
-    if (active) {
-      return this.parseStoredKey(active.privateJwk, active.kid);
-    }
-
-    const key = generateA2APrivateJwk();
-    await this.runtimeDatabase.db.insert(oauthSigningKeys).values({
-      kid: key.kid,
-      purpose: "a2a",
-      privateJwk: JSON.stringify(key),
-      status: "active",
-      createdAt: Date.now(),
-    });
-    return key;
+    const active = await loadOrCreateSigningKey(this.runtimeDatabase, "a2a");
+    return this.parseStoredKey(active.privateJwk, active.kid);
   }
 
   async getPublicJwk(): Promise<A2APublicJwk> {
@@ -256,18 +272,16 @@ export class A2AKeyStore {
   }
 
   private parseStoredKey(value: string, expectedKid: string): A2APrivateJwk {
-    const parsed = a2aPrivateJwkSchema.safeParse(JSON.parse(value));
+    const parsed = a2aPrivateJwkSchema.safeParse(parseStoredJson(value));
     if (!parsed.success) {
       throw new Error(
-        `A2A signing key ${expectedKid} in auth database is not a private Ed25519 JWK`,
+        "A2A signing key in auth database is not a private Ed25519 JWK",
       );
     }
 
     const normalized = normalizeA2APrivateJwk(parsed.data);
     if (normalized.kid !== expectedKid) {
-      throw new Error(
-        `A2A signing key ${expectedKid} in auth database has mismatched kid ${normalized.kid}`,
-      );
+      throw new Error("A2A signing key in auth database has mismatched kid");
     }
     return normalized;
   }
