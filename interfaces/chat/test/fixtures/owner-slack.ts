@@ -28,7 +28,7 @@ class LocalSlack extends OwnerSlackAdapter {
     );
   }
 }
-const adapter = new LocalSlack(
+const adapter: LocalSlack = new LocalSlack(
   {
     teamId: "T1",
     appId: "A1",
@@ -44,6 +44,7 @@ const adapter = new LocalSlack(
   privateChatLogger((message) => {
     throw new Error(message);
   }),
+  () => Promise.resolve(false),
 );
 await adapter.receive("T2", "A1", "C1");
 await adapter.receive("T1", "A2", "C1");

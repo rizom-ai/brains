@@ -18,14 +18,19 @@ import { personRequest } from "../person-request";
 import type { PersonSession } from "../person-sign-in";
 import type { ActingAccount } from "../room-making";
 
+/**
+ * A homeserver's accounts have no capitals. Slack's ids have nothing else, so
+ * no two become the same.
+ */
+const lower = (id: string): string => id.toLowerCase();
 /** The account that stands for a channel, and reads the room for it. */
 export const channelAccount = (
   platform: DoorPlatform,
   channelId: string,
-): string => `${DOOR_ACCOUNT_PREFIX}${platform}_c${channelId}`;
+): string => `${DOOR_ACCOUNT_PREFIX}${platform}_c${lower(channelId)}`;
 /** The account of someone who writes from there. */
 export const writerAccount = (platform: DoorPlatform, person: string): string =>
-  `${DOOR_ACCOUNT_PREFIX}${platform}_${person}`;
+  `${DOOR_ACCOUNT_PREFIX}${platform}_${lower(person)}`;
 export const channelTitle = (platform: DoorPlatform, name: string): string =>
   `#${name} on ${DOOR_PLATFORM_NAMES[platform]}`;
 export const writerTitle = (platform: DoorPlatform, name: string): string =>

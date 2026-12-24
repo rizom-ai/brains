@@ -198,6 +198,33 @@ describe("a channel of another chat app", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it("can come from either app, and says what each needs", async () => {
+    doors = {
+      channels: [
+        channel("team"),
+        channel("plans", { platform: "slack", channelId: "C1" }),
+      ],
+    };
+    await show();
+    expect(shown()).toContain("From Discord or Slack");
+    await press(button("Connect a channel"));
+    expect(shown()).toContain("team on Discord");
+    const slack = [
+      ...document.querySelectorAll<HTMLElement>('[role="radio"]'),
+    ].find((one) => one.textContent.includes("plans on Slack"));
+    await press(slack);
+    expect(shown()).toContain("Slack keeps its own copy");
+    await press(document.querySelector<HTMLElement>('[type="checkbox"]'));
+    outcome = "not-allowed";
+    await press(button("Connect #plans"));
+    expect(shown()).toContain("chat:write.customize");
+    expect(changes.at(-1)).toEqual({
+      kind: "connect",
+      platform: "slack",
+      channelId: "C1",
+    });
+  });
+
   it("is nobody's to connect but an admin's, nor where there is none", async () => {
     await show(CONNECTED, false);
     expect(asked).not.toContain("room-doors");

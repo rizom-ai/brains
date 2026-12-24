@@ -6,9 +6,12 @@ import {
 } from "@brains/utils/matrix-media";
 import { messageUploadLargestMaxBytes } from "@brains/sdk/internal/interface-runtime";
 import { Chat, type Adapter, type Message } from "chat";
-import { DoorDiscordAdapter, type TellDoor } from "./door-discord-adapter";
+import { answerMark } from "./answering";
+import type { TellDoor } from "./door-answers";
+import { DoorDiscordAdapter } from "./door-discord-adapter";
+import { DoorSlackAdapter, type TellSlackDoor } from "./door-slack-adapter";
 import { OwnerDiscordAdapter } from "./owner-discord-adapter";
-import { createSlackAdapter } from "@chat-adapter/slack";
+
 import { OwnerSlackAdapter, privateChatLogger } from "./owner-slack-adapter";
 import type { OwnerSlack } from "./owner-chat";
 import {
@@ -65,6 +68,7 @@ interface CreateChatSdkAppOptions {
   ownerDiscordWarning?: (message: string) => void;
   /** Whether a Discord channel is a room's; none is without it. */
   tellDoor?: TellDoor | undefined;
+  tellSlackDoor?: TellSlackDoor | undefined;
   ownerSlack?: OwnerSlack;
   privateWarning?: (message: string) => void;
   slack: SlackChatAdapterConfig | undefined;
@@ -100,8 +104,8 @@ export function createChatSdkApp(
   options: CreateChatSdkAppOptions,
 ): BuiltChatApp {
   const { discord, slack, matrix } = options;
-  const tellDoor =
-    options.tellDoor ?? ((): Promise<boolean> => Promise.resolve(false));
+  const noDoor = (): Promise<boolean> => Promise.resolve(false);
+  const { tellDoor = noDoor, tellSlackDoor = noDoor } = options;
   const discordAdapter = discord
     ? options.ownerDiscordWarning
       ? new OwnerDiscordAdapter(discord, options.ownerDiscordWarning, tellDoor)
@@ -128,9 +132,9 @@ export function createChatSdkApp(
     : undefined;
   const slackAdapter =
     options.ownerSlack && privateLogger
-      ? new OwnerSlackAdapter(options.ownerSlack, privateLogger)
+      ? new OwnerSlackAdapter(options.ownerSlack, privateLogger, tellSlackDoor)
       : slack
-        ? createSlackAdapter(
+        ? new DoorSlackAdapter(
             slack.mode === "socket"
               ? {
                   botToken: slack.botToken,
@@ -147,6 +151,7 @@ export function createChatSdkApp(
                     "Slack signing secret is required in webhook mode",
                   ),
                 },
+            tellSlackDoor,
           )
         : undefined;
   // Under exactOptionalPropertyTypes, the Chat SDK adapters' botUserId
@@ -210,6 +215,7 @@ export function createChatSdkApp(
             if (client) await limitRoomHistory(client, roomID, matrix.userId);
           },
         },
+        annotate: answerMark,
         isDirect: (room): boolean =>
           isChatOfTwo({ ...room, bot: matrix.userId }),
         // matrix-js-sdk logs every request at debug; the brain log keeps warnings.

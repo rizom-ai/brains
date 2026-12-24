@@ -42,6 +42,7 @@ import {
   chatConfigSchema,
   type ChatConfig,
   type DiscordChatAdapterConfig,
+  type SlackChatAdapterConfig,
   type MatrixChatAdapterConfig,
 } from "./config";
 import { PromptActionStore } from "./prompt-action-store";
@@ -75,8 +76,10 @@ import { ChatInputBuilder, type ChatFetch } from "./chat-input-builder";
 import { getChatConversationId } from "./chat-metadata";
 import { noticeFitsPlace, postSpaceNotice } from "./space-notice";
 import { ChannelNames } from "./channel-names";
-import { answerDoors, tellDoorOf } from "./discord-door-answers";
+import { answerDoors, tellDoorOf } from "./door-answers";
 import { DiscordDoor } from "./discord-door";
+import { SlackDoor } from "./slack-door";
+import type { TellSlackDoor } from "./door-slack-adapter";
 import {
   MATRIX_USER_ID_PATTERN,
   MatrixDelivery,
@@ -352,7 +355,78 @@ export function createChatInterface(
       const placeOf = (thread: PlacedThread): Promise<Place> =>
         places.of(thread);
       const progressPlaces = new ProgressPlaces(placeOf);
-      const tellDoor = tellDoorOf(runtime);
+      const tellDoor = tellDoorOf(runtime, "discord");
+      const tellSlack = tellDoorOf(runtime, "slack");
+      const tellSlackDoor: TellSlackDoor = (channelId, changed, threadId) => {
+        if (threadId) slackDoor.heardIn(channelId, threadId);
+        return tellSlack(channelId, changed);
+      };
+      const isTeams = async (
+        id: string,
+        platform: string,
+      ): Promise<boolean> => {
+        const place = await placeOf({
+          id,
+          channelId: id,
+          isDM: false,
+          adapter: { name: platform },
+        });
+        return (
+          place.kind === "shared" && place.audience.permissionLevel !== "public"
+        );
+      };
+      const doorDeps = {
+        fetch: (
+          input: string | URL | Request,
+          init?: RequestInit,
+        ): Promise<Response> => (deps.fetch ?? fetch)(input, init),
+        now: Date.now,
+        wait: (ms: number): Promise<void> => Bun.sleep(ms),
+        failed: (message: string, error: unknown): void =>
+          runtime.logger.warn(message, { error }),
+      };
+      const channelsOf = (
+        platform: string,
+        bots: Pick<
+          DiscordChatAdapterConfig,
+          "allowedChannels" | "teamChannels"
+        >[],
+      ): string[] => [
+        ...new Set([
+          ...bots.flatMap(({ allowedChannels, teamChannels = [] }) => [
+            ...allowedChannels,
+            ...teamChannels,
+          ]),
+          ...runtime.spaces.flatMap((space) => {
+            const [app, id = "", ...rest] = space.split(":");
+            return app === platform && /^\w+$/.test(id) && rest.length === 0
+              ? id
+              : [];
+          }),
+        ]),
+      ];
+      const mayUse = (
+        { allowedChannels }: { allowedChannels: string[] },
+        channelId: string,
+      ): boolean =>
+        allowedChannels.length === 0 || allowedChannels.includes(channelId);
+      const slackBot = (): SlackChatAdapterConfig | undefined =>
+        config.adapters.slack ?? slack.value?.adapter;
+      const slackDoor = new SlackDoor({
+        ...doorDeps,
+        botOf: (channelId): SlackChatAdapterConfig | undefined => {
+          const bot = slackBot();
+          // Paused, or yet to start: whoever asks can try again.
+          if (!bot) throw new Error("The Slack bot does not run");
+          return mayUse(bot, channelId) ? bot : undefined;
+        },
+        channelIds: (): string[] => {
+          const bot = slackBot();
+          return bot ? channelsOf("slack", [bot]) : [];
+        },
+        isTeams: (channelId): Promise<boolean> =>
+          isTeams(`slack:${channelId}`, "slack"),
+      });
       const discord = new DiscordConnection({
         runtime,
         config,
@@ -410,6 +484,7 @@ export function createChatInterface(
             userName: config.userName,
             discord: undefined,
             slack: value.adapter,
+            tellSlackDoor,
             ownerSlack: value,
             matrix: undefined,
             privateWarning: (message) => logger.warn(message),
@@ -548,6 +623,7 @@ export function createChatInterface(
               userName: config.userName,
               discord: config.adapters.discord,
               tellDoor,
+              tellSlackDoor,
               slack: config.adapters.slack,
               matrix: config.adapters.matrix,
               matrixCredentials,
@@ -804,58 +880,32 @@ export function createChatInterface(
           request,
         );
       });
-      // A room connected to a Discord channel reads and writes it through the
-      // bot, which runs here.
-      if (config.adapters.discord || config.ownerDiscord) {
-        const bots = (): DiscordChatAdapterConfig[] =>
-          config.adapters.discord
-            ? [config.adapters.discord]
-            : discord.listening;
-        answerDoors(
-          runtime,
-          new DiscordDoor({
-            botOf: (channelId): DiscordChatAdapterConfig | undefined => {
-              const operators = config.adapters.discord;
-              if (!operators) return discord.botOf(channelId);
-              const { allowedChannels } = operators;
-              return allowedChannels.length === 0 ||
-                allowedChannels.includes(channelId)
-                ? operators
-                : undefined;
-            },
-            channelIds: (): string[] => [
-              ...new Set([
-                ...bots().flatMap(({ allowedChannels, teamChannels = [] }) => [
-                  ...allowedChannels,
-                  ...teamChannels,
-                ]),
-                ...runtime.spaces.flatMap(
-                  (space) => /^discord:(\d+)$/.exec(space)?.[1] ?? [],
-                ),
-              ]),
-            ],
-            isTeams: async ({ guildId, channelId }): Promise<boolean> => {
-              const id = `discord:${guildId}:${channelId}`;
-              const place = await placeOf({
-                id,
-                channelId: id,
-                isDM: false,
-                adapter: { name: "discord" },
-              });
-              return (
-                place.kind === "shared" &&
-                place.audience.permissionLevel !== "public"
-              );
-            },
-            fetch: (input, init): Promise<Response> =>
-              (deps.fetch ?? fetch)(input, init),
-            now: Date.now,
-            wait: (ms): Promise<void> => Bun.sleep(ms),
-            failed: (message, error): void =>
-              runtime.logger.warn(message, { error }),
-          }),
-        );
-      }
+      // A room connected to a channel of another chat app reads and writes it
+      // through the bot, which runs here.
+      const discordDoor = new DiscordDoor({
+        ...doorDeps,
+        botOf: (channelId): DiscordChatAdapterConfig | undefined => {
+          const operators = config.adapters.discord;
+          if (!operators) return discord.botOf(channelId);
+          return mayUse(operators, channelId) ? operators : undefined;
+        },
+        channelIds: (): string[] =>
+          channelsOf(
+            "discord",
+            config.adapters.discord
+              ? [config.adapters.discord]
+              : discord.listening,
+          ),
+        isTeams: ({ guildId, channelId }): Promise<boolean> =>
+          isTeams(`discord:${guildId}:${channelId}`, "discord"),
+      });
+      const hasDiscord = config.adapters.discord ?? config.ownerDiscord;
+      const hasSlack = config.adapters.slack ?? config.ownerSlack;
+      if (hasDiscord || hasSlack)
+        answerDoors(runtime, {
+          ...(hasDiscord && { discord: discordDoor }),
+          ...(hasSlack && { slack: slackDoor }),
+        });
       if (config.adapters.matrix)
         runtime.answer(roomForgetContract, async ({ request }) => ({
           forgotten: await runtime.conversations.forgetMessages({

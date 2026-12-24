@@ -1,8 +1,8 @@
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 0ac94bc51269da01b9237cb342909673b8222b1b..540aadad4445d93f66ba3a0866a60d347858bdaf 100644
+index 0ac94bc51269da01b9237cb342909673b8222b1b..0b2468da4865f5187b286ec3fe501f67bc4dfe33 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
-@@ -62,12 +62,44 @@ interface MatrixAdapterConfig {
+@@ -62,12 +62,46 @@ interface MatrixAdapterConfig {
      matrixSDKLogLevel?: "trace" | "debug" | "info" | "warn" | "error";
      persistence?: MatrixPersistenceConfig;
      recoveryKey?: string;
@@ -25,6 +25,8 @@ index 0ac94bc51269da01b9237cb342909673b8222b1b..540aadad4445d93f66ba3a0866a60d34
 +            file: object;
 +        }>;
 +    };
++    /** Adds to the content of each message the bot sends to a room. */
++    annotate?: () => Record<string, unknown>;
 +    /** Whether a room is a direct chat, by who is in it: isDM() answers this. */
 +    isDirect?: (room: {
 +        memberCount: number;
@@ -47,7 +49,7 @@ index 0ac94bc51269da01b9237cb342909673b8222b1b..540aadad4445d93f66ba3a0866a60d34
  }
  interface MatrixThreadID {
      roomID: string;
-@@ -102,6 +134,8 @@ interface MatrixAuthBootstrapClient {
+@@ -102,6 +136,8 @@ interface MatrixAuthBootstrapClient {
  
  declare class MatrixAdapter implements Adapter<MatrixThreadID, MatrixEvent> {
      readonly name = "matrix";
@@ -56,7 +58,7 @@ index 0ac94bc51269da01b9237cb342909673b8222b1b..540aadad4445d93f66ba3a0866a60d34
      readonly userName: string;
      private readonly baseURL;
      private readonly auth;
-@@ -148,7 +182,7 @@ declare class MatrixAdapter implements Adapter<MatrixThreadID, MatrixEvent> {
+@@ -148,7 +184,7 @@ declare class MatrixAdapter implements Adapter<MatrixThreadID, MatrixEvent> {
      postChannelMessage(channelId: string, message: AdapterPostableMessage): Promise<RawMessage<MatrixEvent>>;
      editMessage(threadId: string, messageId: string, message: AdapterPostableMessage): Promise<RawMessage<MatrixEvent>>;
      deleteMessage(threadId: string, messageId: string): Promise<void>;
@@ -66,20 +68,21 @@ index 0ac94bc51269da01b9237cb342909673b8222b1b..540aadad4445d93f66ba3a0866a60d34
      startTyping(threadId: string): Promise<void>;
      openDM(userId: string): Promise<string>;
 diff --git a/dist/index.js b/dist/index.js
-index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd3228c95127b 100644
+index 3360d7352fec0df580a474088205519227cc8be0..f8663280947231bfe57de9bb355e7412e03005d6 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -479,6 +479,9 @@ var MatrixAdapter = class {
+@@ -479,6 +479,10 @@ var MatrixAdapter = class {
        config.inviteAutoJoin?.inviterAllowlist
      );
      this.inviteAutoJoinEnabled = Boolean(config.inviteAutoJoin);
 +    this.inviteAutoJoinAccept = config.inviteAutoJoin?.accept;
 +    this.inviteAutoJoinJoined = config.inviteAutoJoin?.joined;
 +    this.isDirect = config.isDirect;
++    this.annotate = config.annotate;
      this.inviteAutoJoinInviterAllowlist = inviteAutoJoinInviterAllowlist.length > 0 ? new Set(inviteAutoJoinInviterAllowlist) : void 0;
      this.syncOptions = config.sync ?? FAST_SYNC_DEFAULTS;
      this.createClientFn = config.createClient;
-@@ -491,6 +494,8 @@ var MatrixAdapter = class {
+@@ -491,6 +495,8 @@ var MatrixAdapter = class {
      };
      this.persistenceConfig = normalizePersistenceConfig(config.persistence);
      this.recoveryKey = normalizeOptionalString(config.recoveryKey);
@@ -88,7 +91,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd322
      this.matrixSDKLogLevel = config.matrixSDKLogLevel;
      this.loggerProvided = Boolean(config.logger);
      this.logger = config.logger ?? new ConsoleLogger("info").child("matrix");
-@@ -505,6 +510,7 @@ var MatrixAdapter = class {
+@@ -505,6 +511,7 @@ var MatrixAdapter = class {
      }
      this.stateAdapter = chat.getState();
      this.configureMatrixSDKLogging();
@@ -96,7 +99,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd322
      let resolvedAuth = null;
      if (this.createClientFn) {
        await this.resolveDeviceID();
-@@ -591,6 +597,19 @@ var MatrixAdapter = class {
+@@ -591,6 +598,19 @@ var MatrixAdapter = class {
      const { roomID } = this.decodeThreadId(threadId);
      return this.encodeThreadId({ roomID });
    }
@@ -116,7 +119,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd322
    renderFormatted(content) {
      return stringifyMarkdown(content);
    }
-@@ -599,7 +618,7 @@ var MatrixAdapter = class {
+@@ -599,7 +619,7 @@ var MatrixAdapter = class {
    }
    async postMessage(threadId, message) {
      const { roomID, rootEventID } = this.decodeThreadId(threadId);
@@ -125,7 +128,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd322
      const [firstContent, ...extraContents] = contents;
      if (!firstContent) {
        throw new Error("Cannot post an empty Matrix message.");
-@@ -682,6 +701,7 @@ var MatrixAdapter = class {
+@@ -682,6 +702,7 @@ var MatrixAdapter = class {
      );
      const key = this.myReactionKey(threadId, messageId, rawEmoji);
      this.myReactionByKey.set(key, response.event_id);
@@ -133,7 +136,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd322
    }
    async removeReaction(threadId, messageId, emoji) {
      const rawEmoji = this.rawEmoji(emoji);
-@@ -1220,7 +1240,9 @@ var MatrixAdapter = class {
+@@ -1220,7 +1241,9 @@ var MatrixAdapter = class {
        return resolved2;
      }
      const restored = await this.loadPersistedSession();
@@ -144,7 +147,17 @@ index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd322
        try {
          const whoami = await this.lookupWhoAmIFromAccessToken(restored.accessToken);
          const deviceID2 = await this.resolveDeviceID(
-@@ -1439,7 +1461,38 @@ var MatrixAdapter = class {
+@@ -1419,7 +1442,8 @@ var MatrixAdapter = class {
+       throw error;
+     }
+   }
+-  async sendRoomMessage(roomID, rootEventID, content) {
++  async sendRoomMessage(roomID, rootEventID, plainContent) {
++    const content = { ...plainContent, ...this.annotate?.() };
+     const response = await this.withLoggedMatrixOperation(
+       "Matrix send message failed",
+       {
+@@ -1439,7 +1463,38 @@ var MatrixAdapter = class {
      void this.maybePersistSecretsBundle();
      return response;
    }
@@ -184,7 +197,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd322
      const textContent = this.toRoomMessageContent(message);
      const attachments = this.extractAttachmentsFromMessage(message);
      const uploads = await this.collectUploads(message, attachments);
-@@ -1449,8 +1502,16 @@ var MatrixAdapter = class {
+@@ -1449,8 +1504,16 @@ var MatrixAdapter = class {
      if ((normalizeOptionalString(textBody.body) ?? "").length > 0) {
        contents.push(textBody);
      }
@@ -201,7 +214,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd322
          const uploadResponse = await this.withLoggedMatrixOperation(
            "Matrix upload content failed",
            {
-@@ -1728,7 +1789,12 @@ var MatrixAdapter = class {
+@@ -1728,7 +1791,12 @@ var MatrixAdapter = class {
        return;
      }
      const inviter = event.getSender();
@@ -215,7 +228,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd322
        this.logger.info("Declined Matrix invite due to invite auto-join policy", {
          roomId: roomID,
          inviter
-@@ -1737,10 +1803,18 @@ var MatrixAdapter = class {
+@@ -1737,10 +1805,18 @@ var MatrixAdapter = class {
      }
      try {
        await this.joinRoomWithRetry(roomID);
@@ -234,7 +247,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd322
      } catch (error) {
        this.logger.warn("Failed to auto-join Matrix invite", {
          roomId: roomID,
-@@ -1935,7 +2009,22 @@ var MatrixAdapter = class {
+@@ -1935,7 +2011,22 @@ var MatrixAdapter = class {
      }
      return room.getMember(userId) ?? void 0;
    }
@@ -257,7 +270,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd322
      const mentionedUserIDs = this.extractMentionedUserIDs(content);
      const mentionsRoom = this.extractRoomMention(content);
      const formattedBody = normalizeOptionalString(content.formatted_body);
-@@ -2128,21 +2217,26 @@ ${codeContent}
+@@ -2128,21 +2219,26 @@ ${codeContent}
      return root.toString();
    }
    extractAttachments(content) {
@@ -290,7 +303,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd322
      };
      return [attachment];
    }
-@@ -2183,7 +2277,16 @@ ${codeContent}
+@@ -2183,7 +2279,16 @@ ${codeContent}
        }
      }
    }
@@ -308,7 +321,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..58ee326eb227ff0acbecd8931aafd322
      if (typeof fetch !== "function") {
        return void 0;
      }
-@@ -2679,10 +2782,41 @@ ${suffix}` : suffix;
+@@ -2679,10 +2784,41 @@ ${suffix}` : suffix;
      }
      return null;
    }

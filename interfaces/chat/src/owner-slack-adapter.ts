@@ -1,5 +1,6 @@
-import { SlackAdapter } from "@chat-adapter/slack";
+import type { SlackAdapter } from "@chat-adapter/slack";
 import { z } from "@brains/utils/zod";
+import { DoorSlackAdapter, type TellSlackDoor } from "./door-slack-adapter";
 import type { OwnerSlack } from "./owner-chat";
 import type { Logger } from "chat";
 
@@ -16,17 +17,20 @@ export function privateChatLogger(warn: (message: string) => void): Logger {
   return logger;
 }
 
-export class OwnerSlackAdapter extends SlackAdapter {
+export class OwnerSlackAdapter extends DoorSlackAdapter {
   private readonly identity: OwnerSlack;
-  constructor(value: OwnerSlack, logger: Logger) {
+  constructor(value: OwnerSlack, logger: Logger, tellDoor: TellSlackDoor) {
     if (!value.adapter.appToken) throw new Error("Missing app token");
-    super({
-      mode: "socket",
-      botToken: value.adapter.botToken,
-      appToken: value.adapter.appToken,
-      botUserId: value.botUserId,
-      logger,
-    });
+    super(
+      {
+        mode: "socket",
+        botToken: value.adapter.botToken,
+        appToken: value.adapter.appToken,
+        botUserId: value.botUserId,
+        logger,
+      },
+      tellDoor,
+    );
     this.identity = value;
   }
   /** initialize() opens an unsupervised socket by default. Only SlackSocketLoop owns one. */
