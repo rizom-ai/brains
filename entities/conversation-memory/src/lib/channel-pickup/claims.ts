@@ -1,5 +1,5 @@
 import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
-import type { PickupProject } from "./pickup";
+import type { PickupProject } from "../memory-projects";
 import { flatId } from "@brains/action-items";
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
 import {

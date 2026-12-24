@@ -20,6 +20,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import type { MemoryEntityService } from "../memory-context";
 import { z } from "@brains/utils/zod";
+import type { PickupProject } from "../memory-projects";
 import type { ChannelClaimExtractor } from "./claim-extractor";
 import { chatMessageIdOf, groupOf, sourcePositionOf } from "./messages";
 import { claimEntityType, pickUpClaims } from "./claims";
@@ -191,11 +192,6 @@ export function channelBookmarks(
   });
 }
 
-export interface PickupProject {
-  field: string;
-  value: string;
-  types: readonly string[];
-}
 export interface ChannelPickupDeps {
   project?: (id: string) => Promise<PickupProject | undefined>;
   conversations: Pick<

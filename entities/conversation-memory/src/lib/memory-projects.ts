@@ -15,6 +15,12 @@ import {
   type InsightEntity,
 } from "../schemas/conversation-memory";
 
+export interface PickupProject {
+  field: string;
+  value: string;
+  types: readonly string[];
+}
+
 export interface MemoryProjects {
   key: string;
   field: string;

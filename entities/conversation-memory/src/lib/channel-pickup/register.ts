@@ -35,8 +35,8 @@ import {
   pickUpChannel,
   type ChannelPickupResult,
   type PickupGroup,
-  type PickupProject,
 } from "./pickup";
+import type { PickupProject } from "../memory-projects";
 import {
   CHANNEL_ACTION_ITEMS_JOB_TYPE,
   catchUpChannels,
