@@ -211,6 +211,8 @@ brain backup download <snapshot-id> --store /private/points
 
 None of them deletes or replaces an object. Set the bucket to **lock** objects against deletion and to expire them afterward. Without a lock, whoever holds the upload key can delete every copy.
 
+A failure ends with the kind of error in brackets, such as `(AccessDenied)`. Just after R2 is switched on for an account, its address can refuse connections with `(TLSHandshakeFailed)` for some minutes; wait and run the command again.
+
 ### <a name="brain-recovery-exports"></a>`brain recovery exports`
 
 Run this read-only command in the restored directory while it is on hold. It compares pending writes and deletions with standard Markdown files, their last synced bytes when available, staged changes and the saved local Git checkpoint. It never contacts the remote, starts the app, writes an export or clears an intent. A match is evidence, not a choice of which version wins.

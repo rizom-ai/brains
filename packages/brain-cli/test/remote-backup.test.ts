@@ -235,3 +235,27 @@ test("names the missing settings, never their values", async () => {
   expect(result.message).toContain("BRAIN_BACKUP_S3_ENDPOINT");
   expect(result.message).not.toContain("do-not-print");
 });
+
+test("says which kind of failure stopped it, never the provider's text", async () => {
+  const failing = (code: unknown): Promise<CommandResult> =>
+    run("list", [], {
+      bucket: {
+        ...bucket(),
+        list: async () => {
+          throw Object.assign(
+            new Error("https://signed.example/do-not-print"),
+            {
+              code,
+            },
+          );
+        },
+      },
+    });
+  const handshake = await failing("TLSHandshakeFailed");
+  expect(handshake.success).toBe(false);
+  expect(handshake.message).toContain("(TLSHandshakeFailed)");
+  expect(handshake.message).not.toContain("do-not-print");
+  const odd = await failing("https://signed.example/do-not-print");
+  expect(odd.message).not.toContain("do-not-print");
+  expect(odd.message).toContain("Check the bucket settings");
+});
