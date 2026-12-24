@@ -540,6 +540,7 @@ describe("LinkedInClient", () => {
           data: TINY_PDF_BYTES,
           mimeType: "application/pdf",
           filename: "common-sense.pdf",
+          title: "Common Sense",
         },
       ]);
 
@@ -550,6 +551,8 @@ describe("LinkedInClient", () => {
       expect(parseRequestJson(expectDefined(calls[2]).init)).toMatchObject({
         author: "urn:li:organization:12345",
         commentary: "Memory \\(yours\\) \\*stays\\* #commons",
+        // The document goes by its title, not its file name.
+        content: { media: { title: "Common Sense" } },
       });
     });
 

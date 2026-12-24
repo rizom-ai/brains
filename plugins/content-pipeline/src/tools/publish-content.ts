@@ -162,7 +162,10 @@ async function resolveSourceAttachmentData(
     attachmentType: "carousel",
   });
 
-  return attachment ? [attachment] : undefined;
+  if (attachment?.type !== "document" || attachment.title !== undefined)
+    return attachment ? [attachment] : undefined;
+  const title = await publicTitle(context, sourceEntityType, sourceEntityId);
+  return [{ ...attachment, ...(title !== undefined && { title }) }];
 }
 
 async function fetchPublishImageData(
@@ -228,12 +231,33 @@ async function fetchPublishDocumentItem(
     : pdfDataUrlBytes(entity.content);
   if (!data) return undefined;
 
+  // A rendered document goes by the title of what it was made from.
+  const title =
+    parseStringField(entity.metadata["title"]) ??
+    (await publicTitle(
+      context,
+      parseStringField(entity.metadata["sourceEntityType"]),
+      parseStringField(entity.metadata["sourceEntityId"]),
+    ));
   return {
     type: "document",
     data,
     mimeType: "application/pdf",
     filename: getFilename(entity, reference.id),
+    ...(title !== undefined && { title }),
   };
+}
+
+/** An entry's title, read at the public scope: a private one names nothing. */
+async function publicTitle(
+  context: PipelineContext,
+  entityType: string | undefined,
+  id: string | undefined,
+): Promise<string | undefined> {
+  if (!entityType || !id || !context.entityService.hasEntityType(entityType))
+    return undefined;
+  const entity = await context.entityService.getEntity({ entityType, id });
+  return parseStringField(entity?.metadata["title"]);
 }
 
 /**
