@@ -127,11 +127,16 @@ export function buildInstructions(
     datedWeekday(new Date(now.getTime() + offset * DAY_MS)),
   );
   const today = `Today is ${week[0]} (UTC). Resolve relative dates ("Friday", "next week") from it. A bare weekday ("Friday", "by Friday") is its next date on or after today, never a past one: ${week.join(", ")}.`;
+  // Visitors must answer from the site's public content, even for general questions.
+  const memberLookup =
+    userPermissionLevel === "public"
+      ? undefined
+      : "Give general advice without searching personal records. For questions about saved information, run independent searches together in one step.";
   const userContext = `
 ## Current User
 ${permissionContext}
 ${anchorContext}
-${[today, placeContext, groupInstructions(sharedPlace), unseenContext].filter(Boolean).join("\n\n")}`;
+${[today, memberLookup, placeContext, groupInstructions(sharedPlace), unseenContext].filter(Boolean).join("\n\n")}`;
 
   let profileSection = "";
   if (profile) {

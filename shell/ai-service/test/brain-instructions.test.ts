@@ -67,6 +67,19 @@ describe("brain instructions", () => {
     );
   });
 
+  it("separates general advice from member lookups without changing visitor grounding", () => {
+    for (const level of ["trusted", "admin"] as const) {
+      const instructions = buildInstructions(identity, level);
+      expect(instructions).toContain(
+        "general advice without searching personal records",
+      );
+      expect(instructions).toContain("run independent searches together");
+    }
+    expect(buildInstructions(identity, "public")).not.toContain(
+      "general advice without searching",
+    );
+  });
+
   it("leave write confirmation to the system tool rules", () => {
     const instructions = buildInstructions(identity, "admin");
 
