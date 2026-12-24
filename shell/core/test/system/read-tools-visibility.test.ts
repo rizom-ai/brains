@@ -159,6 +159,9 @@ describe("read tool model contracts", () => {
     expect(tool?.description).toContain(
       "answer from those results instead of redundantly listing or getting the same entities",
     );
+    expect(tool?.description).toContain(
+      "Omit unrelated contact details even in the same record",
+    );
   });
 
   it("describes system_list as known-type listing, not broad lookup", () => {

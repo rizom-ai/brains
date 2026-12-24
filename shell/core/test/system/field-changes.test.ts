@@ -141,6 +141,13 @@ describe("a list of field changes", () => {
     expect(json).toContain("publishedAt (post)");
   });
 
+  it("names only the owning types on a single-field branch, without repeating guidance", () => {
+    const schema = fieldChangeListSchema(registry, { on: "create" });
+    const json = JSON.stringify(jsonOf(schema));
+    expect(json).toContain('"description":"snapshot"');
+    expect(json).not.toContain("The field, set only on the entity types named");
+  });
+
   it("becomes the map of fields a tool takes", () => {
     expect(
       fieldsFromChanges([
