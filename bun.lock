@@ -1582,6 +1582,7 @@
       "name": "@brains/opportunity-agenda",
       "version": "0.2.0-alpha.1184",
       "dependencies": {
+        "@brains/contracts": "workspace:*",
         "@brains/opportunity-pipeline": "workspace:*",
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",

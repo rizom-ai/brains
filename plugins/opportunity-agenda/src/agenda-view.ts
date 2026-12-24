@@ -24,6 +24,7 @@ import {
   type Triage,
   type showSchema,
 } from "./agenda-schemas";
+import { proposeProject } from "./project-proposal";
 import {
   PLAIN_ACTIONS,
   agendaEntries,
@@ -288,6 +289,20 @@ function rowItem(
       : {}),
     // Open last: the quietest thing on the row.
     links: [
+      ...(row.projects ?? []).map(({ title, value, count }) => ({
+        label: `${title.slice(0, 120)}${count === undefined ? "" : ` · ${count} to take`}`,
+        target: { launch: { target: "project" as const, value } },
+      })),
+      ...(row.canStart && row.id.length <= LINKABLE_ID_LENGTH
+        ? [
+            {
+              label: "Go for it with a project…",
+              target: {
+                launch: { target: "opportunity-project" as const, id: row.id },
+              },
+            },
+          ]
+        : []),
       ...(row.from ? catalogLink(row.from) : []),
       ...editorLink(row.id, "Open"),
     ],
@@ -714,6 +729,7 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
   "opportunities",
   typeof dataSchema,
   readonly [
+    typeof proposeProject,
     ...typeof PLAIN_ACTIONS,
     typeof submitAction,
     typeof passAction,
@@ -734,6 +750,7 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
   query: agendaQuerySchema,
   data: dataSchema,
   actions: [
+    proposeProject,
     ...PLAIN_ACTIONS,
     submitAction,
     passAction,

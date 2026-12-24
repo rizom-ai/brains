@@ -369,6 +369,92 @@ async function opened(
   return made;
 }
 
+it("proposes a project without changing the watch record, and refuses a stale proposal after ordinary Go for it", async () => {
+  const { registration, service } = await opened();
+  const before = await service.getEntity({
+    entityType: "opportunity",
+    id: "okf",
+    visibilityScope: "restricted",
+  });
+  const input = { id: "okf", hash: before?.contentHash };
+  expect(await act(registration, "propose-project", input)).toMatchObject({
+    cards: ["Review eligibility"],
+    goal: "Prepare a bid",
+  });
+  expect(
+    await service.getEntity({
+      entityType: "opportunity",
+      id: "okf",
+      visibilityScope: "restricted",
+    }),
+  ).toEqual(before);
+  await act(registration, "pursue", { ...record("okf"), from: "watch" });
+  expect((await stored(service, "okf"))?.status).toBe("in");
+  await expect(
+    act(registration, "propose-project", input),
+  ).rejects.toMatchObject({ code: "conflict" });
+});
+
+it("links exact project membership, counts only unassigned open cards past page one and keeps ordinary pursuit", async () => {
+  const fixture = await brain(
+    [
+      {
+        id: "linked",
+        metadata: { title: "Call", status: "watch" },
+        body: "---\ninitiatives: [H2]\n---\n\nTerms",
+      },
+      { id: "other", metadata: { title: "Harbor", status: "watch" } },
+    ],
+    [],
+    true,
+  );
+  open.push(fixture);
+  const { service, registration } = fixture;
+  await service.createEntity({
+    entity: {
+      entityType: "project",
+      id: "p",
+      visibility: "restricted",
+      metadata: {
+        grouping: "initiatives",
+        value: "H2",
+        title: "Harbor",
+        phase: "active",
+      },
+      content: "Brief",
+    },
+  });
+  for (let i = 0; i < 103; i++)
+    await service.createEntity({
+      entity: {
+        entityType: "action-item",
+        id: `card-${i}`,
+        visibility: "restricted",
+        metadata: {
+          status: i === 0 ? "done" : "open",
+          assignedTo: i === 1 ? [{ id: "a" }] : [],
+        },
+        content: "---\ninitiatives: [H2]\n---\n\nTask",
+      },
+    });
+  const items = rows(await section(registration, "decide"));
+  expect(row(items, "linked").links).toContainEqual(
+    expect.objectContaining({
+      label: "Harbor · 101 to take",
+      target: { kind: "launch", launch: { target: "project", value: "H2" } },
+    }),
+  );
+  expect(row(items, "other").links).toContainEqual(
+    expect.objectContaining({
+      target: {
+        kind: "launch",
+        launch: { target: "opportunity-project", id: "other" },
+      },
+    }),
+  );
+  expect(labels(row(items, "other"))).toContain("Go for it");
+});
+
 const targetSchema = z.record(z.string(), z.unknown());
 
 const actionSchema = z.looseObject({

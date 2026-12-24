@@ -148,7 +148,18 @@ const linkSchema: z.ZodObject<{
 });
 export type EntryLink = z.output<typeof linkSchema>;
 
+const projectLink: z.ZodObject<{
+  value: z.ZodString;
+  title: z.ZodString;
+  count: z.ZodOptional<z.ZodNumber>;
+}> = z.object({
+  value: z.string(),
+  title: z.string(),
+  count: z.number().int().nonnegative().optional(),
+});
 const rowSchema: z.ZodObject<{
+  canStart: z.ZodOptional<z.ZodBoolean>;
+  projects: z.ZodOptional<z.ZodArray<typeof projectLink>>;
   id: z.ZodString;
   title: z.ZodString;
   status: typeof openStatusSchema;
@@ -170,6 +181,8 @@ const rowSchema: z.ZodObject<{
   id: z.string(),
   title: z.string(),
   status: openStatusSchema,
+  canStart: z.boolean().optional(),
+  projects: z.array(projectLink).optional(),
   kind: opportunityKindSchema,
   organization: z.string().optional(),
   amount: z.string().optional(),
