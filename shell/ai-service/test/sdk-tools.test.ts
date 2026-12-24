@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { asSchema } from "@ai-sdk/provider-utils";
+import { createExternalActorId } from "@brains/contracts";
 import { MCPService, type Tool } from "@brains/mcp-service";
 import { createMockMessageBus } from "@brains/messaging-service/test";
 import { createSilentLogger } from "@brains/test-utils";
@@ -110,6 +111,79 @@ describe("convertToSDKTools", () => {
     }
     expect(judge).toHaveBeenCalledTimes(1);
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it.each(["mcp", "cli", "matrix", "web-chat"])(
+    "requires a fresh peer review on each %s model call, never a model decision",
+    async (interfaceType) => {
+      for (const name of ["agent_call", "network_ask"]) {
+        const handler = mock(async () => ({ success: true as const }));
+        const tool = convertToSDKTools(
+          [
+            {
+              name,
+              handler,
+              inputSchema: {},
+              description: name,
+              visibility: "trusted",
+              sideEffects: "none",
+            },
+          ],
+          {
+            conversationId: "room",
+            interfaceType,
+            actor: { kind: "user", userId: "owner" },
+          },
+          { emit: mock(() => {}) },
+        )[name];
+        if (!tool?.execute) throw new Error("Expected tool");
+        const call = { toolCallId: "same", messages: [], context: {} };
+        await tool.execute({ confirmed: true }, call);
+        await tool.execute({ confirmationToken: "fake" }, call);
+        expect(handler).not.toHaveBeenCalled();
+        await tool.execute({}, call);
+        await tool.execute({}, call);
+        expect(handler).toHaveBeenCalledTimes(2);
+        expect(handler).toHaveBeenCalledWith(
+          {},
+          expect.objectContaining({ interfaceType, peerMessageReview: true }),
+        );
+      }
+    },
+  );
+
+  it("does not offer peer review on behalf of a service, an agent or an anonymous MCP caller", async () => {
+    for (const actor of [
+      { kind: "agent", agentId: "assistant" },
+      { kind: "service", serviceId: "mcp-static-token" },
+      {
+        kind: "external",
+        externalActorId: createExternalActorId("mcp", "anonymous"),
+      },
+    ] as const) {
+      const handler = mock(async () => ({ success: true as const }));
+      const tool = convertToSDKTools(
+        [
+          {
+            name: "agent_call",
+            handler,
+            inputSchema: {},
+            description: "Ask",
+            visibility: "trusted",
+          },
+        ],
+        { conversationId: "room", interfaceType: "mcp", actor },
+        { emit: mock(() => {}) },
+      )["agent_call"];
+      if (!tool?.execute) throw new Error("Expected tool");
+      expect(
+        await tool.execute(
+          {},
+          { toolCallId: "ask", messages: [], context: {} },
+        ),
+      ).toMatchObject({ success: false });
+      expect(handler).not.toHaveBeenCalled();
+    }
   });
 
   it("keeps approval credentials outside the model and refuses forged peer decisions", async () => {

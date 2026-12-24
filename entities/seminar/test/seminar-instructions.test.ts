@@ -12,7 +12,8 @@ describe("the seminar package's instructions", () => {
       .map((capabilities) => capabilities.instructions ?? "")
       .join("\n");
 
-    expect(text).toContain("put it to them with network_ask before answering");
+    expect(text).toContain("only when explicitly asked to consult the network");
+    expect(text).toContain("review the recipients and message");
     expect(text).toContain("Give each peer's answer under his name");
     expect(text).toContain(
       "Add no quotation and no citation that a peer's answer did not give",

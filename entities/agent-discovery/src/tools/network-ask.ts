@@ -1,4 +1,5 @@
 import { parseAgentEntity } from "../lib/agent-content";
+import { guestInterfaceType } from "@brains/contracts/chat";
 import {
   a2aAskContract,
   networkAskMessage,
@@ -116,11 +117,14 @@ async function askPeer(
   context: NetworkAskContext,
   peer: PeerCandidate,
   question: string,
+  signal?: AbortSignal,
 ): Promise<PeerReply> {
   try {
+    signal?.throwIfAborted();
     return await context.messaging.request(a2aAskContract, {
       agent: peer.id,
       question,
+      ...(signal && { signal }),
     });
   } catch (error) {
     // The visitor's turn hears the failure's public form; the diagnostic
@@ -136,8 +140,8 @@ async function askPeer(
  * Ask the network: the approved peers whose skills fit the question (three
  * at most, or the two nearest), or every approved peer on a brain set to ask
  * them all, in parallel, each within the A2A ask budget.
- * Public and side-effect free, so a visitor's turn may use it. Offered only
- * while an approved peer exists: with none, it could only report silence.
+ * The agent must review the selected recipients and exact outgoing message.
+ * Direct tool callers still request the network lookup themselves.
  */
 export function createNetworkAskTool(
   context: NetworkAskContext,
@@ -161,13 +165,21 @@ export function createNetworkAskTool(
       : "Picks the approved peers whose skills fit it best (at most three, or the two nearest when none fit)";
   return {
     name: "network_ask",
-    description: `Ask the connected brains a question. ${picks}, asks them in parallel (each peer answers with its own model turn, so expect to wait up to half a minute), and returns every answer with its sources attributed to the brain that gave it, plus who did not answer. Search this brain first; use it when that search holds little on the question or the user asks what the network thinks; pass the question as asked.`,
+    description: `Ask the connected brains a question. ${picks}, asks them in parallel (each peer answers with its own model turn, so expect to wait up to half a minute), and returns every answer with its sources attributed to the brain that gave it, plus who did not answer. Use only when asked to consult the network. Never substitute it for a named recipient, a draft or a local lookup. Pass the question as asked.`,
     inputSchema: networkAskInputSchema.shape,
     visibility: "public",
     sideEffects: "none",
     annotations: { readOnlyHint: true, openWorldHint: true },
     isAvailable: () => hasApprovedPeer(context),
     handler: async (rawInput, caller): Promise<ToolResponse> => {
+      if (
+        caller.interfaceType === guestInterfaceType ||
+        caller.interfaceType === "a2a"
+      )
+        return {
+          success: false,
+          error: "This caller cannot send peer messages.",
+        };
       const parsed = networkAskInputSchema.safeParse(rawInput);
       if (!parsed.success) {
         return {
@@ -181,8 +193,10 @@ export function createNetworkAskTool(
         await listPeers(context, caller.userPermissionLevel),
         routing,
       );
-      const studio = caller.interfaceType === "web-chat";
-      if (studio) {
+      const review =
+        caller.peerMessageReview === true ||
+        caller.interfaceType === "web-chat";
+      if (review) {
         const recipients = peers.map((peer) => peer.id);
         const approved = reviewed.safeParse(rawInput);
         if (approved.success) {
@@ -224,14 +238,17 @@ export function createNetworkAskTool(
           };
         }
       }
+      // Consume a reviewed decision even if selection outlived its caller.
+      if (caller.signal?.aborted)
+        return { success: false, error: "Question cancelled. Nothing sent." };
       const replies = await Promise.all(
         peers.map(async (peer) => ({
           peer,
-          reply: await askPeer(context, peer, question),
+          reply: await askPeer(context, peer, question, caller.signal),
         })),
       );
       const data = collectNetworkAnswers(question, replies);
-      if (!studio) return { success: true, data };
+      if (!review) return { success: true, data };
       if (!data.answers.length)
         return {
           success: false,

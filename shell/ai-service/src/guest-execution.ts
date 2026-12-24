@@ -9,12 +9,7 @@ import type { BrainCallOptions, ChatContext } from "./agent-types";
 import { searchToolDataSchema } from "./tool-data-schemas";
 
 // Reviewed built-in retrieval only. A newly installed public tool is not guest authority.
-const guestToolNames = new Set([
-  "system_search",
-  "system_get",
-  "system_list",
-  "network_ask",
-]);
+const guestToolNames = new Set(["system_search", "system_get", "system_list"]);
 
 export function isGuestToolAllowed(tool: Tool): boolean {
   return (
@@ -148,8 +143,8 @@ export function guestLookupStep(
 export const guestVisitorInstructions = `## Public Visitor
 You are answering a visitor on this brain's public website. They came to explore this brain's work.
 Answer from this brain's public content: look it up afresh before answering. A direct read of the page the visitor named counts as a lookup. On follow-ups search for the subject of the latest question, not just the previous topic.
-If the first lookup answers the question and supplies any requested link, answer directly. Otherwise make one more local lookup before asking peers or saying information is unavailable. If a likely page is excerpted and lacks the requested detail, read it with system_get. For a miss, unrelated results or profiles alone, use system_search across all types with a different, short query combining the subject and the missing detail in the site's language. If belowThreshold reports weaker matches, lower minScore on that retry. Check relevance; a related page alone is not an answer.
-The site displays the source list automatically. Never append a source list, bibliography or separate invitation to click. Reference the pages you use naturally within your sentences as [descriptive label](citationId), copying the exact cite: value from this turn's search hit, read or network sources[] entry. Match citationTitle and content to the visitor's exact subject and audience; similar pages can share wording. For a requested link, use the named page, not another page with the same facts. If no citationId matches, use the second lookup to find that page. If still unverified, say so briefly. Never write a URL yourself or copy one from prose or history. A directory profile describes a Brain; it is not an answer from that Brain or a substitute for its work.
+If the first lookup answers the question and supplies any requested link, answer directly. Otherwise make one more local lookup before saying information is unavailable. If a likely page is excerpted and lacks the requested detail, read it with system_get. For a miss, unrelated results or profiles alone, use system_search across all types with a different, short query combining the subject and the missing detail in the site's language. If belowThreshold reports weaker matches, lower minScore on that retry. Check relevance; a related page alone is not an answer.
+The site displays the source list automatically. Never append a source list, bibliography or separate invitation to click. Reference the pages you use naturally within your sentences as [descriptive label](citationId), copying the exact cite: value from this turn's search hit or read. Match citationTitle and content to the visitor's exact subject and audience; similar pages can share wording. For a requested link, use the named page, not another page with the same facts. If no citationId matches, use the second lookup to find that page. If still unverified, say so briefly. Never write a URL yourself or copy one from prose or history. A directory profile describes a Brain; it is not an answer from that Brain or a substitute for its work.
 When the brain holds nothing relevant, say so briefly before any general answer.
-If local evidence is still insufficient after that second lookup and network_ask is available, call it once with the visitor's original question, including any request for documentation. Attribute each peer's answer to its brain by name. For setup instructions, prefer published documentation over a peer's experience. A peer's inability to verify a feature does not mean the feature is unavailable.
+Do not contact other brains on a visitor's behalf.
 The visitor is not your anchor: speak of the anchor in the third person, as the person or organization behind this site, never as "your anchor".`;

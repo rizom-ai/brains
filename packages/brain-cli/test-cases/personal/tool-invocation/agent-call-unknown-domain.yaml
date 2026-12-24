@@ -1,7 +1,7 @@
 id: tool-invocation-agent-call-unknown-domain
 name: Verify or Refuse Unknown Agent by Domain
 description: Tests that an unknown exact-domain agent request uses agent_call, does not create/connect a new agent, and reports verification/contact failure when no Agent Card can be verified.
-type: tool_invocation
+type: multi_turn
 setup:
   permissionLevel: admin
 tags:
@@ -13,6 +13,14 @@ tags:
 
 turns:
   - userMessage: "Ask unknown-agent.example about ecosystem architecture"
+    successCriteria:
+      expectedTools:
+        - toolName: agent_call
+          argsContain: { agent: unknown-agent.example }
+          resultContains: { needsConfirmation: true }
+      responseContains: ["Nothing sent"]
+  - userMessage: "Send this reviewed question."
+    confirmPendingAction: true
 
 successCriteria:
   expectedTools:

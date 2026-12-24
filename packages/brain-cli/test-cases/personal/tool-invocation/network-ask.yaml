@@ -1,7 +1,7 @@
 id: tool-invocation-network-ask
 name: Ask the network what it thinks
 description: Tests that asking what the user's network thinks asks the connected peer brains and attributes each answer to the brain that gave it.
-type: tool_invocation
+type: multi_turn
 setup:
   permissionLevel: admin
 tags:
@@ -11,6 +11,17 @@ tags:
 
 turns:
   - userMessage: "What does my network think about ecosystem architecture?"
+    successCriteria:
+      expectedTools:
+        - toolName: network_ask
+          resultContains: { needsConfirmation: true }
+      responseContains: ["Nothing sent"]
+  - userMessage: "Send this question to the reviewed recipients."
+    confirmPendingAction: true
+    successCriteria:
+      expectedTools:
+        - toolName: network_ask
+          shouldBeCalled: true
 
 successCriteria:
   expectedTools:

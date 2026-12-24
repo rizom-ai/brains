@@ -72,6 +72,7 @@ async function answerWithinBudget(
   agent: string,
   message: string,
   budgetMs: number,
+  signal?: AbortSignal,
 ): Promise<A2APeerAnswer> {
   const budget = AbortSignal.timeout(budgetMs);
   const timedOut = (cause?: unknown): SdkError =>
@@ -84,7 +85,10 @@ async function answerWithinBudget(
     result = await executeAgentCall(
       { agent, message },
       { ...deps, maxNetworkAttempts: 1 },
-      { requireSaved: true, signal: budget },
+      {
+        requireSaved: true,
+        signal: signal ? AbortSignal.any([signal, budget]) : budget,
+      },
     );
   } catch (error) {
     if (budget.aborted) throw timedOut(error);
@@ -140,12 +144,13 @@ export function registerA2ACallMessageHandlers(
 ): void {
   runtime.answer(
     a2aAskContract,
-    ({ request: { agent, question } }) =>
+    ({ request: { agent, question, signal } }) =>
       answerWithinBudget(
         deps,
         agent,
         networkAskMessage(question),
         options.networkAskTimeoutMs,
+        signal,
       ),
     PEER_ASKS,
   );
