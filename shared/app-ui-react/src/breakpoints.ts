@@ -30,6 +30,9 @@ export const consoleBreakpoints = {
   compactHost: "@container operator (max-width: 720px)",
   tabletHost: "@container operator (max-width: 900px)",
   narrowPane: "@container (max-width: 720px)",
+  // Available height in a size container, measured in 44px touch targets.
+  singleTouchRow: "@container (height < 88px)",
+  twoTouchRows: "@container (88px <= height < 132px)",
   narrowCell: "@container operator-cell (max-width: 420px)",
   matrixPair:
     "@container operator-matrix (min-width: 481px) and (max-width: 900px)",

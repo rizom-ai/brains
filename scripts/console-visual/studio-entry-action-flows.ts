@@ -6,6 +6,7 @@ import {
   evaluatePageWith,
   fillLabel,
   pointerDownSelector,
+  pressKey,
   waitForPage,
   waitForSelector,
   waitForText,
@@ -111,38 +112,57 @@ export async function exerciseStudioPalette({
           );
         }),
     );
-    // Rotate with a query and scope selected. Search stays focused while
-    // the results get the full strip above a landscape keyboard.
+    // Rotate without losing the query, scope or keyboard. Even on a small
+    // phone the first result must fit below the single row of controls.
     await page.cdp("Emulation.setDeviceMetricsOverride", {
       mobile: true,
       width: 568,
       height: 116,
       deviceScaleFactor: 1,
     });
-    await waitForPage("landscape Search keeps the first result in reach", () =>
+    await waitForPage("full-width match below landscape Search", () =>
       evaluatePage(page, () => {
         const panel = document.querySelector("[data-studio-palette]");
         const match = panel
           ?.querySelector('[role="option"][aria-selected="true"]')
           ?.getBoundingClientRect();
+        const input = panel?.querySelector("input");
+        const scope = panel?.querySelector<HTMLSelectElement>(
+          'select[aria-label="Search in"]',
+        );
         return Boolean(
           innerHeight === 116 &&
           panel &&
           panel.scrollWidth <= panel.clientWidth &&
-          panel.querySelector('[aria-pressed="true"]')?.textContent ===
-            "Entries" &&
-          panel.querySelector<HTMLInputElement>("input")?.value ===
-            "Field notes" &&
+          input?.value === "Field notes" &&
+          document.activeElement === input &&
+          scope?.value === "Entries" &&
+          scope.getBoundingClientRect().height >= 44 &&
           match &&
           match.height >= 44 &&
-          document.activeElement === panel.querySelector("input") &&
-          match.top >= 0 &&
+          match.width === panel.clientWidth &&
+          match.top >= input.getBoundingClientRect().bottom &&
+          match.top >= scope.getBoundingClientRect().bottom &&
           match.bottom <= innerHeight,
         );
       }),
     );
-    await clickText(page, filters, "Pages");
-    await waitForPage("two complete page matches beside the filters", () =>
+    await page.cdp("Emulation.setDeviceMetricsOverride", {
+      mobile: true,
+      width: 640,
+      height: 156,
+      deviceScaleFactor: 1,
+    });
+    await evaluatePage(page, () => {
+      const scope = document.querySelector<HTMLSelectElement>(
+        "[data-studio-palette] select",
+      );
+      if (!scope) throw new Error("Landscape scope missing");
+      scope.focus();
+      scope.value = "Pages";
+      scope.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await waitForPage("two complete page matches below the field", () =>
       evaluatePage(page, () => {
         const panel = document.querySelector("[data-studio-palette]");
         const input = panel?.querySelector("input");
@@ -156,8 +176,8 @@ export async function exerciseStudioPalette({
           [...pages].slice(0, 2).every((page) => {
             const rect = page.getBoundingClientRect();
             return (
-              rect.left >= input.getBoundingClientRect().right &&
-              rect.top >= 0 &&
+              rect.left <= input.getBoundingClientRect().left &&
+              rect.top >= input.getBoundingClientRect().bottom &&
               rect.bottom <= innerHeight &&
               rect.height >= 44
             );
@@ -165,9 +185,44 @@ export async function exerciseStudioPalette({
         );
       }),
     );
+    // The keyboard can finish resizing after the phone has rotated.
+    await pressKey(page, {
+      key: "ArrowDown",
+      code: "ArrowDown",
+      windowsVirtualKeyCode: 40,
+    });
+    await page.cdp("Emulation.setDeviceMetricsOverride", {
+      mobile: true,
+      width: 640,
+      height: 116,
+      deviceScaleFactor: 1,
+    });
+    await waitForPage("selected second result stays above the keyboard", () =>
+      evaluatePage(page, () => {
+        const second = document.querySelectorAll(
+          '[data-palette-item^="pages:"]',
+        )[1];
+        const rect = second?.getBoundingClientRect();
+        return Boolean(
+          innerHeight === 116 &&
+          second?.getAttribute("aria-selected") === "true" &&
+          rect &&
+          rect.top >= 44 &&
+          rect.bottom <= innerHeight,
+        );
+      }),
+    );
     await page.cdp("Emulation.clearDeviceMetricsOverride");
     await waitForPage("back to portrait Search", () =>
-      evaluatePage(page, () => innerHeight > innerWidth),
+      evaluatePage(page, () => {
+        const panel = document.querySelector("[data-studio-palette]");
+        return (
+          innerHeight > innerWidth &&
+          panel?.querySelector('[aria-pressed="true"]')?.textContent ===
+            "Pages" &&
+          document.activeElement === panel.querySelector("input")
+        );
+      }),
     );
     await clickText(page, filters, "All");
     await clickSelector(
