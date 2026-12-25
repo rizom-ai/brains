@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { propertiesSummary } from "./properties-summary";
 import * as stylex from "@stylexjs/stylex";
-import { Button } from "@brains/app-ui-react";
+import { Button, ConfirmDialog } from "@brains/app-ui-react";
 import {
   AudienceReviewDialog,
   RecordSharing,
@@ -42,6 +42,7 @@ import {
 import { createEditorDocument } from "./editor-document";
 import { editorDocumentKey } from "./editor-workflow";
 import { LifecycleActions, lifecycleStateIn } from "./lifecycle-actions";
+import { lifecycleStyles } from "./studio-lifecycle.styles";
 import type { StudioAppModel } from "./studio-app-model";
 import {
   StudioEditorContent,
@@ -250,7 +251,10 @@ export function StudioEditorPane(
     mode.kind === "edit" &&
     mode.entity.sourceNoteId !== undefined &&
     editor.draft["visibility"] !== mode.entity.frontmatter["visibility"];
+  const { needsReview } = editor;
+  const [reviewing, setReviewing] = useState<typeof editor | null>(null);
   const autosaving =
+    !needsReview &&
     !changingAudience &&
     savesAsYouType({
       modeKind: mode.kind,
@@ -261,7 +265,7 @@ export function StudioEditorPane(
   const lastTried = useRef<{ draft: unknown; body: string } | null>(null);
   useEffect(() => {
     if (
-      changingAudience ||
+      !autosaving ||
       !autosaveAllowed() ||
       !shouldAutosave({
         modeKind: mode.kind,
@@ -553,7 +557,12 @@ export function StudioEditorPane(
           })}
         </time>{" "}
         were kept in this browser.{" "}
-        <Button type="button" variant="outline" onClick={recovery.restore}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={saveState.kind === "saving"}
+          onClick={recovery.restore}
+        >
           Restore
         </Button>{" "}
         <Button type="button" variant="ghost" onClick={recovery.discard}>
@@ -564,7 +573,6 @@ export function StudioEditorPane(
   );
   return (
     <form
-      role="main"
       aria-label="Document editor"
       className={editorClass(
         "",
@@ -580,7 +588,9 @@ export function StudioEditorPane(
       onInvalidCapture={revealFirstInvalid}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!saveBlocked) save();
+        if (saveBlocked) return;
+        if (needsReview) setReviewing(editor);
+        else save();
       }}
       id={formId}
       ref={formRef}
@@ -692,6 +702,28 @@ export function StudioEditorPane(
           >
             {saveState.message}
           </AudienceReviewDialog>
+        )}
+        {needsReview && reviewing === editor && (
+          <ConfirmDialog
+            title="Replace the saved version?"
+            titleId="save-reviewed-draft"
+            actionStyle={lifecycleStyles.dialogAction}
+            mark="↑"
+            cancelLabel="Keep editing"
+            confirmLabel="Save my version"
+            onCancel={() => setReviewing(null)}
+            onConfirm={() => {
+              setReviewing(null);
+              if (saveBlocked) return;
+              lastTried.current = { draft: editor.draft, body };
+              save();
+            }}
+          >
+            <p>
+              Saving your draft may overwrite newer edits. Choose Keep editing
+              to compare the versions first.
+            </p>
+          </ConfirmDialog>
         )}
         {!docked && draftOffer}
         <StudioCreationLayout active={namedCreate}>

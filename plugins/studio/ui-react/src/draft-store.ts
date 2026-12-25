@@ -14,12 +14,16 @@ const storedDraftSchema: z.ZodObject<{
     z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>>
   >;
   baseContentHash: z.ZodOptional<z.ZodString>;
+  baseVersionHashes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+  needsReview: z.ZodOptional<z.ZodBoolean>;
   savedAt: z.ZodNumber;
 }> = z.object({
   draft: z.record(z.string(), z.unknown()),
   body: z.string(),
   versions: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
   baseContentHash: z.string().optional(),
+  baseVersionHashes: z.record(z.string(), z.string()).optional(),
+  needsReview: z.boolean().optional(),
   savedAt: z.number(),
 });
 
@@ -39,7 +43,7 @@ export function keepDraft(
   storage: Storage,
   key: string,
   input: StoredDraft & { secretFields: readonly string[] },
-): void {
+): string {
   const { secretFields, ...draft } = input;
   const record: StoredDraft = {
     ...draft,
@@ -49,7 +53,9 @@ export function keepDraft(
       ),
     ),
   };
-  storage.setItem(key, JSON.stringify(storedDraftSchema.parse(record)));
+  const value = JSON.stringify(storedDraftSchema.parse(record));
+  storage.setItem(key, value);
+  return value;
 }
 
 /** The draft kept for this entry, unless it is older than a week or unreadable. */

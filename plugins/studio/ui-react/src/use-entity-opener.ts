@@ -133,7 +133,14 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
         ? routeTarget.id
         : null;
     const requestId = ++openRequestId.current;
-    dispatchEditor({ type: "collectionChanged" });
+    // A successful creation changes URL. Keep its in-flight edits until
+    // documentOpened can reconcile them with the newly assigned entry.
+    const pendingCreation =
+      routeEntityId !== null &&
+      pendingOpenState.current?.save.kind === "saved" &&
+      pendingOpenState.current.pathname ===
+        studioEntityPath(studioBasePath, entityType, routeEntityId);
+    if (!pendingCreation) dispatchEditor({ type: "collectionChanged" });
     setMobilePane("details");
     setFieldAssistState({ kind: "idle" });
     let active = true;
