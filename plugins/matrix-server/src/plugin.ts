@@ -749,11 +749,6 @@ export function createMatrixServerPackage(
               get: (): Promise<BotKeysState | null> => botKeysState.get("bot"),
               set: (value): Promise<void> => botKeysState.set("bot", value),
             },
-            instances: runtime.classRuntimeState.scoped({
-              namespace: "matrix-server.bot-instances",
-              schema: botInstanceSchema,
-            }),
-            now: Date.now,
             login: async (deviceId): Promise<PersonSession> => {
               const attempt = (): Promise<Response> =>
                 fetchForBot(`${homeserverBase}/login`, {
@@ -811,6 +806,11 @@ export function createMatrixServerPackage(
             },
             newDeviceId: (prefix): string =>
               `${prefix}${crypto.randomUUID().slice(0, 8)}`,
+            instances: runtime.classRuntimeState.scoped({
+              namespace: "matrix-server.bot-instances",
+              schema: botInstanceSchema,
+            }),
+            now: Date.now,
             logger: runtime.logger,
           });
           // In the background: the set-up may wait on the homeserver, and the
