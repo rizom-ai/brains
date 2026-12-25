@@ -77,7 +77,8 @@ export async function tellMissed(
   signal: AbortSignal,
 ): Promise<RoomMissedAnswer> {
   const messages = fitting(said);
-  if (messages.length === 0) return { points: [], count: 0, isAll };
+  const complete = isAll && messages.length === said.length;
+  if (messages.length === 0) return { points: [], count: 0, isAll: complete };
   const { object } = await context.ai.generateObject(
     `${INSTRUCTIONS}\n${JSON.stringify({
       you,
@@ -96,6 +97,6 @@ export async function tellMissed(
       .filter(Boolean)
       .slice(0, MAX_POINTS),
     count: messages.length,
-    isAll: isAll && messages.length === said.length,
+    isAll: complete,
   };
 }

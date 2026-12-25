@@ -654,17 +654,17 @@ export class TeamRooms {
     if (!listed || !hasBrain)
       return { hasBrain, you: asker.name, said: [], isAll: true };
     const { events, isAll } = await this.since(matrixUserId, roomId, after);
+    const team = this.deps.people();
+    const views = messagesOf(events, team, (id) => this.deps.isDoor(id));
     const names = [
       { ...this.deps.brain(), is: undefined },
-      ...this.deps.people().map((person) => viewOf(person, asker)),
+      ...team.map((person) => viewOf(person, asker)),
       ...people,
     ];
     return {
       hasBrain,
       you: asker.name,
-      said: messagesOf(events, this.deps.people(), (id) =>
-        this.deps.isDoor(id),
-      ).flatMap(({ id, from, name, sentAt, body }) => {
+      said: views.flatMap(({ id, from, name, sentAt, body }) => {
         const text =
           body.kind === "text"
             ? body.text
@@ -683,7 +683,7 @@ export class TeamRooms {
               },
             ];
       }),
-      isAll,
+      isAll: isAll && !views.some(({ body }) => body.kind === "unreadable"),
     };
   }
 

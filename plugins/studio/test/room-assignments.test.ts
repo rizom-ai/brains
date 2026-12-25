@@ -43,6 +43,23 @@ it("keeps a background assignment private and rechecks its sources even after co
   ).toEqual({ state: "unavailable" });
   tasks.stop();
 });
+it("keeps the partial flag when missing messages become readable after the assignment", async () => {
+  const tasks = new RoomAssignments();
+  const generate = async (): Promise<string> => "Agenda";
+  expect(
+    tasks.run("ada", start, { ...source, isAll: false }, generate),
+  ).toMatchObject({ state: "working", partial: true });
+  await Bun.sleep(1);
+  const restored = {
+    ...source,
+    said: [...source.said, { from: "Ada", sentAt: 2, text: "Monday" }],
+  };
+  expect(
+    tasks.run("ada", { action: "check" }, restored, generate),
+  ).toMatchObject({ state: "ready", partial: true, count: 1 });
+  tasks.stop();
+});
+
 it("cancellation prevents late results and another start cannot replace running work", async () => {
   const tasks = new RoomAssignments();
   let finish: (value: string) => void = () => {

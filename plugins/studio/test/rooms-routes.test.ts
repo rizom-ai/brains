@@ -537,6 +537,21 @@ describe("what someone missed in a room", () => {
     expect(prompts[0]).not.toContain('"text":"0 x');
   });
 
+  test("does not count an oversized latest message as an empty conversation", async () => {
+    carries("rooms:missed", {
+      hasBrain: true,
+      you: "Ada",
+      isAll: true,
+      said: [...said, { from: "Bob", sentAt: 3, text: "x".repeat(48_000) }],
+    });
+    expect((await call("room-missed", missed)).body).toEqual({
+      points: [],
+      count: 0,
+      isAll: false,
+    });
+    expect(prompts).toEqual([]);
+  });
+
   test("says when the model did not answer", async () => {
     shell.generateObject = async (): Promise<never> => {
       throw new Error("secret detail");
