@@ -348,6 +348,9 @@
     "b6006c468ef45d4d71ac1716de1c66303988f30c3e5a5f579def6522a7088ff5",
     "120e081696cdca18c9a634d3153d530671a76842d982923ea7c9196d9f730d8e"
   ],
+  "deploy/scripts/place-restored-brain.ts": [
+    "7d651f9680a7f31764b03cd9c5dba688d3a1c7e449a58dd000871f19de0e1aa7"
+  ],
   "deploy/scripts/predeploy-backup-capture.ts": [
     "bb15b0082bb867c44f3d57913dd3ae968d88ba666562aef45f28ec5941df1183"
   ],
