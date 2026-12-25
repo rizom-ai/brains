@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- [#1996](https://github.com/rizom-ai/brains/pull/1996) [`945d600`](https://github.com/rizom-ai/brains/commit/945d600c1782ade0bfa2696cb7534d75bf216f25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review commitments and follow up on decisions in Studio. Draft plans, reminders and retrospectives, find relevant contributions, share reviewed assignment updates and see workload and risks in Projects.
+- Updated dependencies [[`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3)]:
+  - @brains/contracts@0.2.0-alpha.1216
+  - @brains/sdk@0.2.0-alpha.1216
+  - @brains/document@0.2.0-alpha.1216
+  - @brains/operator-view-react@0.2.0-alpha.1216
+  - @brains/app-ui-react@0.2.0-alpha.1216
+  - @brains/brand-rizom@0.2.0-alpha.1216
+  - @brains/console-theme@0.2.0-alpha.1216
+  - @brains/installable@0.2.0-alpha.1216
+  - @brains/utils@0.2.0-alpha.1216
+
 ## 0.2.0-alpha.1215
 
 ### Patch Changes

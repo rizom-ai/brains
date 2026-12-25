@@ -1,5 +1,6 @@
 ---
 id: A55
+# Ask review at alpha.1215: public consultation never authenticates as the host Brain or reads its trusted shared copies.
 theme: Connecting brains to each other
 title: Show and keep what other brains share
 canDo: Feature a post, deck or project from another brain on their own site, kept current, or keep signed read-only copies of what a trusted peer shares

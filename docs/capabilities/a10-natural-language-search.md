@@ -1,5 +1,6 @@
 ---
 id: A10
+# Ask review at alpha.1215: guest search cannot consult peers or access account history.
 # Answers should leave out unrelated contact details even within one search hit.
 theme: Find answers and ask questions
 title: Natural-language search

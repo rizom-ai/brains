@@ -1,5 +1,6 @@
 ---
 id: A37
+# Ask review at alpha.1215: reviewing a Brain is distinct from sending and from receiving a reply on the Rizom map.
 theme: Connecting brains to each other
 title: A map of connected brains
 canDo: See which other organisations' brains are closest to yours in subject matter

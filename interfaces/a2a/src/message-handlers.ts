@@ -151,15 +151,25 @@ export function registerA2ACallMessageHandlers(
     turnTimeoutMs: 90_000,
   },
 ): void {
+  // A visitor must never inherit the Brain's trust grants on a peer.
+  // Use the public caller from the start (no retry as another identity).
+  // This keeps the saved-contact, approval, endpoint and timeout checks.
+  const publicCaller = { ...deps };
+  delete publicCaller.requestSigner;
   runtime.answer(
     a2aAskContract,
-    ({ request: { agent, question, signal, userPermissionLevel } }) =>
+    ({
+      request: { agent, question, signal, userPermissionLevel, publicOnly },
+    }) =>
       answerWithinBudget(
-        deps,
+        publicOnly ? publicCaller : deps,
         agent,
         networkAskMessage(question),
         options.networkAskTimeoutMs,
-        { signal, userPermissionLevel },
+        {
+          signal,
+          userPermissionLevel: publicOnly ? "public" : userPermissionLevel,
+        },
       ),
     PEER_ASKS,
   );
