@@ -20,6 +20,8 @@ add:
   - contact
   # The FAQs behind "Asked before" on the homepage, as production's chat bundle carries them.
   - faq
+  # The events on the activities page, read from the brain's calendar.
+  - calendar
   # rizom.ai is the lexicon authority: the one brain that serves the registry.
   - atproto-registry
 

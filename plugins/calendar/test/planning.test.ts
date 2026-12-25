@@ -63,12 +63,24 @@ describe("planning an event", () => {
     expect(event?.content).toContain("Bring the plan.");
   });
 
+  it("keeps a public event, with how its date reads", async () => {
+    await act("add", {
+      title: "Open evening",
+      date: "2027-02-01",
+      dateLabel: "Early February 2027",
+      visibility: "public",
+    });
+    const [event] = await stored();
+    expect(event?.visibility).toBe("public");
+    expect(event?.metadata).toMatchObject({ dateLabel: "Early February 2027" });
+  });
+
   it("keeps an event without times as whole days", async () => {
     await act("add", {
       title: "Retreat",
       date: "2027-05-04",
       endDate: "2027-05-06",
-      shared: true,
+      visibility: "shared",
     });
     const [event] = await stored();
     expect(event?.visibility).toBe("shared");
