@@ -232,6 +232,32 @@ describe("a turn that reads a group's own records", () => {
     expect(tagsOf(history.at(-1))).toEqual(["grp_board"]);
   });
 
+  it("passes on that an earlier answer was made from another brain's copy", async () => {
+    const copied = (): unknown[] =>
+      history.map(
+        ({ metadata }) => JSON.parse(String(metadata))["fromSharedCopy"],
+      );
+    await ask(speaker("alice"));
+    expect(copied()).toEqual([undefined, undefined]);
+
+    history.push({
+      id: "copy",
+      conversationId: "room",
+      role: "assistant",
+      content: "Their budget is 40.",
+      timestamp: "2026-12-01T00:00:00.000Z",
+      metadata: JSON.stringify({ fromSharedCopy: true }),
+    });
+    next = "propose";
+    const { pendingConfirmations } = await ask(speaker("alice"), "Edit it");
+    const id = pendingConfirmations?.[0]?.id;
+    if (!id) throw new Error("Nothing awaits approval");
+    await service.confirmPendingAction("room", false, id, speaker("alice"));
+
+    // The question is the asker's own words; the request and its end are not.
+    expect(copied().slice(3)).toEqual([undefined, true, true]);
+  });
+
   describe("an approval", () => {
     async function request(context = speaker("alice")): Promise<string> {
       next = "propose";

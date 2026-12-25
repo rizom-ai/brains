@@ -17,5 +17,5 @@ maturity:
   - part: Suggested from conversations
     tag: Pilot
 note: Whoever can read an entry can comment on it; comments are never public. An edit made outside Studio that adds words inside a commented passage can leave the thread on the part before them. Nobody is notified of a comment or a reply yet. Suggestions from conversations are off unless a brain turns on captureComments; they come from the room about an entry and from channels the brain picks up when someone links to the entry there, and show in Studio only.
-checkedAt: 0.2.0-alpha.1209 # Group field review: a record names the groups it is kept for in its file; what this capability offers is unchanged.
+checkedAt: 0.2.0-alpha.1215 # Group field review: a record names the groups it is kept for in its file; what this capability offers is unchanged. Derived-from-copy review: channel memory is now picked up without answers the brain made from another brain's shared copy, and what people say is picked up as before; what this capability offers is unchanged.
 ---

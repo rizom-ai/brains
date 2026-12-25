@@ -14,6 +14,14 @@ export const ANSWER_LEVEL_METADATA_KEY = "answerLevel" as const;
  */
 export const GROUP_RECORDS_METADATA_KEY = "groupRecordsOf" as const;
 
+/**
+ * On an answer that may hold what another brain shared with this one: it was
+ * made from a copy, or in a conversation where an earlier answer was. Its
+ * owner consented to this brain alone, so nothing is made from the answer
+ * that this brain would share onward.
+ */
+export const FROM_SHARED_COPY_METADATA_KEY = "fromSharedCopy" as const;
+
 interface StoredMessage {
   id: string;
   role: string;
@@ -30,6 +38,17 @@ export function groupRecordsOf(
   if (groups === undefined) return [];
   // Anything but a list names a group nobody is in.
   return Array.isArray(groups) ? groups.map(String) : [String(groups)];
+}
+
+/** Whether an answer may hold what another brain shared with this one. */
+export function isFromSharedCopy(
+  message: Pick<StoredMessage, "metadata">,
+): boolean {
+  return (
+    coerceConversationMetadata(message.metadata)[
+      FROM_SHARED_COPY_METADATA_KEY
+    ] !== undefined
+  );
 }
 
 /** Whether what an answer was made from is known to be the team's to read. */

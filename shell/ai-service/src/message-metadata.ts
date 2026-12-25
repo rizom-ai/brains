@@ -1,5 +1,6 @@
 import {
   ANSWER_LEVEL_METADATA_KEY,
+  FROM_SHARED_COPY_METADATA_KEY,
   GROUP_RECORDS_METADATA_KEY,
   type ConversationMessageActor,
   type ConversationMessageMetadata,
@@ -43,6 +44,8 @@ export interface AgentMessageMetadata extends ConversationMessageMetadata {
   answerLevel?: UserPermissionLevel;
   /** The groups whose own records the answer was made from. */
   groupRecordsOf?: string[];
+  /** The answer may hold what another brain shared with this one. */
+  fromSharedCopy?: true;
   /** Legacy metadata key from older builds. Do not write new values. */
   entityMemoryNote?: string;
 }
@@ -78,6 +81,7 @@ export async function buildMessageMetadata(params: {
   assistantTurn?: AssistantTurn | undefined;
   answerLevel?: UserPermissionLevel | undefined;
   groupRecordsOf?: readonly string[] | undefined;
+  fromSharedCopy?: boolean | undefined;
   canonicalIdentityResolver?: ActorEnricher;
 }): Promise<AgentMessageMetadata> {
   const {
@@ -92,6 +96,7 @@ export async function buildMessageMetadata(params: {
     assistantTurn,
     answerLevel,
     groupRecordsOf = [],
+    fromSharedCopy = false,
     canonicalIdentityResolver,
   } = params;
   const enrichedActor = actor
@@ -122,6 +127,7 @@ export async function buildMessageMetadata(params: {
     ...(groupRecordsOf.length > 0
       ? { [GROUP_RECORDS_METADATA_KEY]: [...groupRecordsOf] }
       : {}),
+    ...(fromSharedCopy ? { [FROM_SHARED_COPY_METADATA_KEY]: true } : {}),
   };
 }
 

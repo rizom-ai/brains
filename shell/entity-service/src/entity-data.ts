@@ -4,6 +4,7 @@ import {
   normalizeContentVisibility,
   type ContentVisibility,
 } from "@brains/contracts";
+import { noteRowRead } from "./shared-copy-reads";
 
 const metadataSchema = z.record(z.string(), z.unknown());
 
@@ -27,6 +28,7 @@ export interface EntityData {
  * Convert a Drizzle entity row into the normalized shape consumed by serializers.
  */
 export function normalizeEntityRow(row: Entity): EntityData {
+  noteRowRead(row);
   return {
     id: row.id,
     entityType: row.entityType,
