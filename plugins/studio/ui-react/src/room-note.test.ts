@@ -69,6 +69,16 @@ describe("a note from a room", () => {
     ).toBe(visibility);
   });
 
+  it("from a group's room is written for that group, and from no other", () => {
+    const of = (kind: Parameters<typeof room>[0]): string | undefined =>
+      roomNote(room(kind, "Board"), [said("$1", "Bob", "Hi")], senderOf)
+        ?.forGroup;
+    expect(of("group")).toBe("Board");
+    expect(of("team")).toBeUndefined();
+    expect(of("room")).toBeUndefined();
+    expect(of("person")).toBeUndefined();
+  });
+
   it("takes any text people write, long or with odd characters", () => {
     const note = roomNote(
       room("person", "Bob"),

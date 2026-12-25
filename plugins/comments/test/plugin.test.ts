@@ -5,14 +5,19 @@ import {
   commentProposeContract,
   commentWaitContract,
 } from "@brains/contracts";
-import type { Plugin } from "@brains/plugins";
+import {
+  SYSTEM_CHANNELS,
+  baseEntitySchema,
+  type BaseEntity,
+  type Plugin,
+} from "@brains/plugins";
 import {
   createMockShell,
   createPluginHarness,
   registerAll,
 } from "@brains/plugins/test";
 import { createCommentPlugins } from "./comment-plugins";
-import { noor, rejection } from "./helpers/store";
+import { BODY, NoteAdapter, doc, noor, rejection } from "./helpers/store";
 
 const never = {
   create: "never",
@@ -102,6 +107,65 @@ describe("the comments package's registered surface", () => {
 });
 
 describe("the comments service", () => {
+  it("narrows a suggestion stored for the whole team before it was kept to its people, once startup content settles", async () => {
+    const harness = await running();
+    harness
+      .getEntityRegistry()
+      .registerEntityType("note", baseEntitySchema, new NoteAdapter());
+    harness.addEntities([
+      {
+        id: "lantern-night",
+        entityType: "note",
+        content: doc(BODY),
+        metadata: { title: "Lantern night" },
+        visibility: "shared",
+        contentHash: "h",
+        created: "2026-12-24T12:00:00.000Z",
+        updated: "2026-12-24T12:00:00.000Z",
+      },
+    ]);
+    await harness
+      .getServiceContext("comments")
+      .messaging.request(commentProposeContract, {
+        entityType: "note",
+        entityId: "lantern-night",
+        quote: "The lanterns go out at eleven",
+        remarks: [
+          {
+            by: noor.userId,
+            name: noor.displayName,
+            at: "2026-12-24T13:40:00.000Z",
+            text: "Is eleven right?",
+          },
+        ],
+        conversationId: "room-board",
+        audience: [noor.userId],
+        key: "room-board:12",
+      });
+    const service = harness.getEntityService();
+    const read = (
+      visibilityScope: "shared" | "restricted",
+    ): Promise<BaseEntity[]> =>
+      service.listEntities({
+        entityType: "comment",
+        options: { filter: { visibilityScope } },
+      });
+    const [stored] = await read("restricted");
+    if (!stored) throw new Error("Nothing was proposed");
+    await service.updateEntity({ entity: { ...stored, visibility: "shared" } });
+    expect(await read("shared")).toHaveLength(1);
+
+    await harness.sendMessage(
+      SYSTEM_CHANNELS.startupContentSettled,
+      { timestamp: "2026-12-25T08:00:00.000Z" },
+      "shell",
+      true,
+    );
+
+    expect(await read("shared")).toEqual([]);
+    expect(await read("restricted")).toHaveLength(1);
+  });
+
   it("answers people where the brain is served, in words they can be shown", async () => {
     const harness = await running();
     const { messaging } = harness.getServiceContext("comments");

@@ -146,6 +146,38 @@ describe("people groups and the records shared with them", () => {
     ).rejects.toThrow();
   });
 
+  test("a member keeps a record for their own group; anyone else is refused", async () => {
+    const groupId = await board();
+    await expect(
+      grants.keepForGroup(chloe.id, groupId, target),
+    ).rejects.toThrow("member of the group");
+    expect(await grants.forGroup(groupId)).toEqual([]);
+    await grants.keepForGroup(anna.id, groupId, target);
+    await grants.keepForGroup(anna.id, groupId, target);
+    expect(await grants.forGroup(groupId)).toMatchObject([target]);
+    // An Admin keeps for any group, a member or not.
+    const other = { ...target, entityId: "minutes" };
+    await grants.keepForGroup(admin.id, groupId, other);
+    expect(await grants.forGroup(groupId)).toHaveLength(2);
+    await expect(
+      grants.keepForGroup(anna.id, "grp_gone", target),
+    ).rejects.toThrow("member of the group");
+    await users.updateUserStatus(anna.id, "suspended");
+    await expect(
+      grants.keepForGroup(anna.id, groupId, { ...target, entityId: "late" }),
+    ).rejects.toThrow("member of the group");
+    const audit = await new AuthAuditStore(database.db).list();
+    expect(
+      audit
+        .filter(({ action }) => action === "auth.entity_read.granted")
+        .map(({ actorUserId, metadata }) => [actorUserId, metadata]),
+    ).toEqual([
+      // Newest first.
+      [admin.id, { groupId }],
+      [anna.id, { groupId }],
+    ]);
+  });
+
   test("membership changes are recorded once and repeat safely", async () => {
     const groupId = await board();
     const add = {
