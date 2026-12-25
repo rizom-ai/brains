@@ -1,4 +1,8 @@
-import type { AuthPrincipal, PeopleGroup } from "@brains/contracts";
+import type {
+  AuthPrincipal,
+  EntitySharingTarget,
+  PeopleGroup,
+} from "@brains/contracts";
 import {
   internalFullScope,
   isVisibleWithinScope,
@@ -17,6 +21,14 @@ import {
   type GrantedRecordsDeps,
   type ReceivedRecord,
 } from "./granted-records";
+import { groupsOfMember, keptForMember, membershipsOf } from "./kept-targets";
+import {
+  changeGroups,
+  holdingGrants,
+  reconcileGroups,
+  withGroup,
+  withoutGroup,
+} from "./record-groups";
 
 export type { ReaderView } from "./entity-reader";
 export type { ReceivedRecord } from "./granted-records";
@@ -47,6 +59,8 @@ interface Panel {
   changedGrantId?: string;
   notified?: boolean;
   confirmation: string;
+  /** The version this describes: sharing with a group writes the record. */
+  contentHash: string;
   candidates: { personId: string; name: string; role: string }[];
   readers: { grantId: string; name: string; role: string }[];
   /** Groups not yet given this record, each with who is in it now. */
@@ -122,6 +136,14 @@ export interface ServiceEntitySharing {
    */
   groups(principal: AuthPrincipal): Promise<KeepingGroup[]>;
   /**
+   * The names of the groups this person is a member of, for what their groups
+   * let them do: an Admin's own, not every one, and none for a Public or
+   * inactive account. Membership is read at the call: ask once per request
+   * and never keep it for another. Nothing is read, and there are none, while
+   * the brain grants no group an action.
+   */
+  memberGroupNames(principal: AuthPrincipal): Promise<string[]>;
+  /**
    * A restricted record kept for a group this person can name, as its source,
    * whatever their role reads. Membership is read now; a view is still
    * required, so a type that never reaches a reader is never kept.
@@ -131,8 +153,21 @@ export interface ServiceEntitySharing {
     address: Pick<BaseEntity, "entityType" | "id">,
   ): Promise<KeptRecord | null>;
   /**
-   * Keep a record for one of this person's groups and nobody else. Refused
-   * for a public record, a type that never reaches a reader, and anyone who
+   * What a Trusted member's groups are given, for a read's own
+   * `keptTargets`: it admits these records beside what their role reads.
+   * One per record, of types that may reach a reader. None for an Admin, who
+   * reads by role, nor for a Public or inactive account. Membership is read
+   * at the call: ask once per request and never keep the result for another,
+   * or someone who left a group goes on reading its records.
+   */
+  keptTargets(
+    principal: AuthPrincipal,
+    entityType?: string,
+  ): Promise<EntitySharingTarget[]>;
+  /**
+   * Keep a record for one of this person's groups and nobody else: the record
+   * names the group, and its grant follows. Refused for a public record, a
+   * type that never reaches a reader, and anyone who
    * is neither an active member nor an Admin.
    */
   keep(
@@ -151,6 +186,17 @@ export interface ServiceEntitySharing {
     next?: BaseEntity["visibility"],
   ): Promise<AudienceCheck | null>;
 }
+
+/**
+ * What a surface that lists and saves records for a signed-in person needs
+ * of their groups: which records those are given, whether one is still kept
+ * for them, and the groups' names. Nothing here keeps, shares or ends
+ * anything.
+ */
+export type ServiceGroupRecords = Pick<
+  ServiceEntitySharing,
+  "keptTargets" | "kept" | "memberGroupNames"
+>;
 
 // A grant, an editor save and a Board action may come from different plugins
 // and stores. Each reads the record, reviews its audience and writes as one
@@ -186,20 +232,9 @@ export function entitySharingOf(
     recordView(granted, record);
   /** A person's own groups; every group for an Admin; none for Public. */
   async function groupsOf(principal: AuthPrincipal): Promise<PeopleGroup[]> {
-    const auth = context.auth.get();
-    if (
-      !auth ||
-      principal.status !== "active" ||
-      !principal.personId ||
-      principal.permissionLevel === "public"
-    )
-      return [];
-    const all = await auth.peopleGroups.list();
-    return principal.permissionLevel === "admin"
-      ? all
-      : all.filter(({ memberPersonIds }) =>
-          memberPersonIds.includes(principal.personId),
-        );
+    return principal.status === "active"
+      ? groupsOfMember(context.auth.get(), principal)
+      : [];
   }
   async function kept(
     principal: AuthPrincipal,
@@ -267,9 +302,31 @@ export function entitySharingOf(
         name,
       }));
     },
+    async memberGroupNames(principal): Promise<string[]> {
+      if (
+        principal.status !== "active" ||
+        !context.permissions.hasGroupActions()
+      )
+        return [];
+      const groups = await membershipsOf(context.auth.get(), principal);
+      return groups.map(({ name }) => name);
+    },
     kept,
+    async keptTargets(principal, entityType): Promise<EntitySharingTarget[]> {
+      if (principal.status !== "active") return [];
+      const records = await keptForMember(
+        context.auth.get(),
+        granted,
+        principal,
+        entityType,
+      );
+      return records.map(({ target }) => target);
+    },
     async keep(principal, { entityType, id }, groupId): Promise<void> {
       const auth = authority(principal);
+      const group = (await groupsOf(principal)).find(
+        (one) => one.id === groupId,
+      );
       // Read for the grant alone: nothing of it goes back to the caller.
       const record = await entityService.getEntity({
         entityType,
@@ -280,17 +337,31 @@ export function entitySharingOf(
         throw new Error("This record cannot be kept for a group");
       const target = await entityService.sharingTarget(record, true);
       if (!target) throw new Error("This record cannot be kept for a group");
+      // Checks who asks in the write itself: a member who left a moment ago
+      // names nothing, and a record that could not be named keeps no grant.
       await auth.entityReadGrants.keepForGroup(
         principal.userId,
         groupId,
         target,
       );
+      try {
+        if (
+          !group ||
+          !(await changeGroups(context, record, withGroup(group.name)))
+        )
+          throw new Error("This record cannot be kept for a group");
+      } finally {
+        await reconcileGroups(context, record);
+      }
     },
-    async manage(principal, record, action): Promise<Panel | null> {
+    async manage(principal, confirmed, action): Promise<Panel | null> {
+      let record = confirmed;
       const auth = authority(principal);
       if (principal.permissionLevel !== "admin") return null;
       // Eligibility is decided here, for preparation and confirmation alike.
       if (!view(record)) return null;
+      // What the record says and what its groups may read are shown as one.
+      if (action.action === "prepare") await reconcileGroups(context, record);
       const target = await entityService.sharingTarget(
         record,
         action.action === "prepare",
@@ -300,6 +371,7 @@ export function entitySharingOf(
           ? {
               additional: false,
               confirmation: "",
+              contentHash: record.contentHash,
               candidates: [],
               readers: [],
               groups: [],
@@ -307,12 +379,20 @@ export function entitySharingOf(
             }
           : null;
       const actor = principal.userId;
-      const confirmation = digestJson(
+      const confirmationOf = (shown: BaseEntity): string =>
         // A stored file's content hash does not cover a title change; metadata
         // key order does not change the record.
-        [actor, target, record.contentHash, record.visibility, record.metadata],
-      );
-      if (action.action !== "prepare" && action.confirmation !== confirmation)
+        digestJson([
+          actor,
+          target,
+          shown.contentHash,
+          shown.visibility,
+          shown.metadata,
+        ]);
+      if (
+        action.action !== "prepare" &&
+        action.confirmation !== confirmationOf(record)
+      )
         return null;
       const people = await auth.listUsers();
       const eligible = people.filter(
@@ -330,6 +410,24 @@ export function entitySharingOf(
       const stillCurrent = async (): Promise<boolean> =>
         (await entityService.sharingTarget(record))?.sharingKey ===
         target.sharingKey;
+      // The record is written first, at the version confirmed: it names its
+      // groups, and the grant only follows. The Admin's own name goes on it.
+      const nameGroups = async (
+        change: Parameters<typeof changeGroups>[2],
+        grant: () => Promise<void>,
+      ): Promise<boolean> => {
+        try {
+          const written = await holdingGrants(record, () =>
+            changeGroups(context, record, change, record.contentHash),
+          );
+          if (!written) return false;
+          record = written.record;
+          await grant();
+          return true;
+        } finally {
+          await reconcileGroups(context, record);
+        }
+      };
       if (action.action !== "prepare") {
         if (action.action === "grant") {
           if (!eligible.some((person) => person.personId === action.personId))
@@ -347,26 +445,42 @@ export function entitySharingOf(
           changedGrantId = outcome.grantId;
           notified = outcome.notified;
         } else if (action.action === "grant-group") {
-          if (!groups.some((group) => group.id === action.groupId)) return null;
-          const outcome = await store.apply(
-            actor,
-            {
-              action: "grant-group",
-              ...target,
-              operationId: action.operationId,
-              groupId: action.groupId,
-            },
-            stillCurrent,
-          );
-          changedGrantId = outcome.grantId;
-          notified = outcome.notified;
-        } else {
-          await store.apply(actor, {
-            ...target,
-            action: "revoke",
-            grantId: action.grantId,
-            operationId: action.operationId,
+          const group = groups.find((one) => one.id === action.groupId);
+          if (!group) return null;
+          const named = await nameGroups(withGroup(group.name), async () => {
+            const outcome = await store.apply(
+              actor,
+              {
+                action: "grant-group",
+                ...target,
+                operationId: action.operationId,
+                groupId: action.groupId,
+              },
+              stillCurrent,
+            );
+            changedGrantId = outcome.grantId;
+            notified = outcome.notified;
           });
+          if (!named) return null;
+        } else {
+          const revoke = async (): Promise<void> => {
+            await store.apply(actor, {
+              ...target,
+              action: "revoke",
+              grantId: action.grantId,
+              operationId: action.operationId,
+            });
+          };
+          const ending = (await store.readers(actor, target)).find(
+            (grant) => grant.id === action.grantId,
+          );
+          const group =
+            ending && "groupId" in ending
+              ? groups.find((one) => one.id === ending.groupId)
+              : undefined;
+          if (!group) await revoke();
+          else if (!(await nameGroups(withoutGroup(group.name), revoke)))
+            return null;
         }
       }
       const grants = await store.readers(actor, target);
@@ -397,7 +511,8 @@ export function entitySharingOf(
         ),
       );
       return {
-        confirmation,
+        confirmation: confirmationOf(record),
+        contentHash: record.contentHash,
         additional: eligible.some(
           (person) =>
             granted.has(person.personId) || viaGroup.has(person.personId),
@@ -453,39 +568,35 @@ export function entitySharingOf(
         throw new Error("Record unavailable");
       const target = await entityService.sharingTarget(record);
       if (!target) return null;
-      if (
-        next &&
+      const narrower =
+        next !== undefined &&
         next !== record.visibility &&
-        isVisibleWithinScope(record.visibility, next)
-      ) {
+        isVisibleWithinScope(record.visibility, next);
+      if (narrower) {
         if (principal.permissionLevel !== "admin")
           return { adminRequired: true };
-        const grants = await store.readers(principal.userId, target);
-        if (!grants.length) return null;
-        const names = readerNames(await authority(principal).listUsers());
-        const groups = new Map(
-          (await authority(principal).peopleGroups.list()).map((group) => [
-            group.id,
-            `${group.name} (group)`,
-          ]),
+        // A group goes on reading: the record names it, whatever its level.
+        const grants = (await store.readers(principal.userId, target)).flatMap(
+          (grant) => ("personId" in grant ? [grant] : []),
         );
-        return {
-          acknowledgement: digestJson([
-            target,
-            record.contentHash,
-            next,
-            grants.map((grant) => grant.id).sort(),
-          ]),
-          ending: grants.map(
-            (grant) =>
-              ("personId" in grant
-                ? names.get(grant.personId)
-                : groups.get(grant.groupId)) ?? "Unavailable account",
-          ),
-        };
+        if (grants.length) {
+          const names = readerNames(await authority(principal).listUsers());
+          return {
+            acknowledgement: digestJson([
+              target,
+              record.contentHash,
+              next,
+              grants.map((grant) => grant.id).sort(),
+            ]),
+            ending: grants.map(
+              (grant) => names.get(grant.personId) ?? "Unavailable account",
+            ),
+          };
+        }
       }
-      if (record.visibility === "public") return null;
-      const acknowledgement = await store.audience(target, record.visibility);
+      const level = narrower ? next : record.visibility;
+      if (level === "public") return null;
+      const acknowledgement = await store.audience(target, level);
       return acknowledgement ? { acknowledgement } : null;
     },
   };

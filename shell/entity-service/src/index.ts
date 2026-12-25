@@ -283,6 +283,8 @@ export { scopedDerivedId } from "./scoped-derived-id";
 export {
   changesBesideStatus,
   getPublishBoundaryState,
+  makesPublic,
+  makingPublicRefusal,
   requiredUpdateActions,
   updateActionsAt,
   type EntityWriteAction,
@@ -312,6 +314,8 @@ export {
   generateFrontmatter,
   extractVisibilityFromMarkdown,
   applyVisibilityToMarkdown,
+  applyGroupsToMarkdown,
+  extractGroupsFromMarkdown,
   hasVisibilityFrontmatter,
   type FrontmatterConfig,
 } from "./frontmatter";

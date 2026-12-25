@@ -212,6 +212,55 @@ describe("system_create conversation-message sources", () => {
     expect(expectConfirmation(asBoard).preview).toContain("only the board");
   });
 
+  it("never saves an answer made from a group's own records", async () => {
+    const services = servicesWithMessages([
+      message("q1", "user", "What will the board cut?", {
+        userPermissionLevel: "trusted",
+      }),
+      message("a1", "assistant", "The board will cut the choir.", {
+        userPermissionLevel: "trusted",
+        groupRecordsOf: ["grp_board"],
+      }),
+    ]);
+    let groups = ["grp_board"];
+    services.memberGroupIds = async (): Promise<string[]> => groups;
+    const tool = createEntityCreateTool(services);
+    const save = (
+      source: Record<string, unknown>,
+      context: Partial<ToolContext>,
+    ): Promise<ToolResponse> =>
+      tool.handler(
+        { entityType: "note", title: "Saved answer", source },
+        { ...toolContext, userPermissionLevel: "trusted", ...context },
+      );
+    const answer = { kind: "prior-response" };
+    const question = { kind: "user-message", messageId: "q1" };
+    const alone = { onlyAskerReads: true } as const;
+
+    for (const context of [
+      alone,
+      { userPermissionLevel: "admin" },
+    ] satisfies Partial<ToolContext>[])
+      expect(await save(answer, context)).toMatchObject({
+        success: false,
+        error: expect.stringContaining("Write it for the group in Studio"),
+      });
+    // What they asked is their own to save, while they are in the group.
+    expect(expectConfirmation(await save(question, alone)).preview).toContain(
+      "What will the board cut?",
+    );
+
+    // Where others may read along, or once they left, neither is there.
+    const elsewhere = [answer, question].map((source) => save(source, {}));
+    groups = [];
+    const left = [answer, question].map((source) => save(source, alone));
+    for (const refused of await Promise.all([...elsewhere, ...left]))
+      expect(refused).toMatchObject({
+        success: false,
+        error: expect.stringContaining("not accessible"),
+      });
+  });
+
   it("saves an earlier answer named by its opening words", async () => {
     const services = servicesWithMessages([
       message("assistant-1", "assistant", "The ferry leaves\nat 19:15."),

@@ -250,7 +250,7 @@ describe("Studio principal-aware reads behind the rollout gate", () => {
     expect(
       schemaPayload.fields.find((field) => field.name === "visibility")
         ?.options,
-    ).toEqual(["public", "shared"]);
+    ).toEqual(["shared"]);
     expect(secretSchema.status).toBe(404);
     expect(unknownSchema.status).toBe(404);
     const listed = z

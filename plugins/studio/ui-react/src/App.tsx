@@ -190,6 +190,17 @@ function principalRole(): AuthAccountRole {
   return ACCOUNT_ROLES.find((candidate) => candidate === role) ?? "public";
 }
 
+/** Whether this person may not make a new entry of a type public. */
+function noPublic(entityType: "note" | "document"): boolean {
+  return Boolean(
+    document
+      .querySelector("[data-studio-root]")
+      ?.getAttribute("data-studio-no-public")
+      ?.split(" ")
+      .includes(entityType),
+  );
+}
+
 function accountBootstrap(
   routePath: string,
   studioPath: string,
@@ -958,6 +969,7 @@ export function App(): ReactElement {
           ) : routeTarget.kind === "documents" ? (
             <StudioDocumentsView
               role={principalRole()}
+              noPublic={noPublic("document")}
               documentId={new URLSearchParams(routeSearch).get("id")}
               onPick={(id) =>
                 router.history.push(
@@ -972,6 +984,7 @@ export function App(): ReactElement {
           activeWorkspaceId === STUDIO_OVERVIEW_WORKSPACE_ID ? (
             <StudioHomeView
               role={principalRole()}
+              noPublicNotes={noPublic("note")}
               chatApiPath={chatWorkspace?.chatApiPath}
               onNavigate={(href) => router.history.push(href)}
               onAsk={askInChat}

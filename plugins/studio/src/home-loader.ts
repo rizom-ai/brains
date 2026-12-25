@@ -3,6 +3,7 @@ import { entityTypeLabels, type StudioEntityDisplayMap } from "./config";
 import { getTypeCapabilities, toStudioWorkspaceActor } from "./editor-access";
 import type { StudioRequestAccess } from "./editor-contracts";
 import { entityDisplayTitle } from "./entity-display-title";
+import { ownView } from "./group-notes";
 import { composeStudioHome } from "./home";
 import type { StudioHome } from "./home-contract";
 import { STUDIO_HISTORY_WORKSPACE_ID } from "./overview-constants";
@@ -52,6 +53,7 @@ async function recentEntries(
   field: "updated" | "publishedAt",
 ): Promise<{ entity: BaseEntity; at: string }[]> {
   const { context } = sources;
+  const view = await ownView(context, access);
   const pages = await Promise.all(
     types.map((entityType) =>
       context.entityService
@@ -61,7 +63,7 @@ async function recentEntries(
             limit: ENTRY_LIMIT,
             sortFields: [{ field, direction: "desc" }],
             filter: {
-              visibilityScope: access.visibilityScope,
+              ...view,
               metadata: { status },
             },
             // As stored, as Studio names an entry from its stored document.

@@ -3,6 +3,7 @@ import { sharedPlaceSchema } from "./shared-place";
 import type { GenerationUsageMeter } from "./generation-usage-meter";
 import {
   actorRefSchema,
+  type ActorRef,
   type AgentContextItem,
   type AgentContextRequest,
   type AgentResponse,
@@ -58,6 +59,7 @@ export const brainCallOptionsSchema: z.ZodObject<{
     public: "public";
   }>;
   sharedPlace: z.ZodOptional<typeof sharedPlaceSchema>;
+  groupReads: z.ZodOptional<z.ZodCustom<Set<string>, Set<string>>>;
   isAnchor: z.ZodOptional<z.ZodBoolean>;
   conversationId: z.ZodString;
   channelId: z.ZodOptional<z.ZodString>;
@@ -78,6 +80,8 @@ export const brainCallOptionsSchema: z.ZodObject<{
   userPermissionLevel: z.enum(["admin", "trusted", "public"]),
   /** The place's half of a turn asked where others read the answer. */
   sharedPlace: sharedPlaceSchema.optional(),
+  /** See TurnLevels: the turn's own set, so the tools fill it in. */
+  groupReads: z.custom<Set<string>>((value) => value instanceof Set).optional(),
   isAnchor: z.boolean().optional(),
   conversationId: z.string(),
   channelId: z.string().optional(),
@@ -192,6 +196,8 @@ export type BrainAgentFactory = (config: BrainAgentConfig) => BrainAgent;
  */
 export type ActorEnricher = Pick<ICanonicalIdentityService, "enrichActor">;
 
+export type MemberGroupIds = (actor: ActorRef) => Promise<readonly string[]>;
+
 export interface AgentIndexReadiness {
   isIndexReady(): boolean;
 }
@@ -211,6 +217,8 @@ export interface AgentConfig {
   assistantAgentId?: string;
   /** Optional explicit actor -> canonical identity resolver */
   canonicalIdentityResolver?: ActorEnricher;
+  /** The people groups someone is in now; every one for an Admin. */
+  memberGroupIds?: MemberGroupIds;
   /** Optional semantic-index readiness gate for retrieval-backed chat. */
   indexReadiness?: AgentIndexReadiness;
   /** Optional provider for same-turn retrieved context, e.g. durable memory. */

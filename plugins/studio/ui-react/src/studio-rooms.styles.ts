@@ -49,6 +49,8 @@ export const roomStyles: Record<
   | "reply"
   | "marked"
   | "missed"
+  | "review"
+  | "reviewRow"
   | "elsewhere"
   | "entry"
   | "entryLink"
@@ -357,6 +359,28 @@ export const roomStyles: Record<
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
     color: "var(--console-text)",
+  },
+  review: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0,1fr)",
+    gap: 8,
+    maxHeight: "44dvh",
+    overflowY: "auto",
+    padding: 14,
+    overflowWrap: "anywhere",
+    backgroundColor: "var(--console-card)",
+    borderBottomWidth: 1,
+    borderBottomColor: "var(--console-rule)",
+    borderBottomStyle: "solid",
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    lineHeight: 1.45,
+  },
+  reviewRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: 6,
+    alignItems: "center",
   },
   missed: {
     display: "flex",

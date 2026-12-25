@@ -1,9 +1,11 @@
 import { canWriteVisibility } from "@brains/sdk/internal/entity-runtime";
 import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import {
+  makingPublicDenied,
   recordStudioMutationAudit,
   requireEntityAction,
 } from "./editor-access";
+import { defaultVisibility } from "./editor-entity-create";
 import type {
   StudioRequestAccess,
   EditorRouteOptions,
@@ -69,7 +71,7 @@ export async function handleUpload(
     UPLOAD_CEILING_BYTES,
   );
   if (file.size > limit) return tooLarge(limit);
-  const actionError = requireEntityAction(
+  const actionError = await requireEntityAction(
     context,
     registration.entityType,
     "create",
@@ -102,6 +104,18 @@ export async function handleUpload(
     !canWriteVisibility(access.permissionLevel, visibility.data)
   )
     return jsonResponse({ error: "Cannot create at this visibility" }, 403);
+  // Public only from someone who may publish the type, asked for or not.
+  const level =
+    visibility.data ??
+    (await defaultVisibility(context, access, registration.entityType));
+  if (visibility.data === "public") {
+    const denied = await makingPublicDenied(
+      context,
+      registration.entityType,
+      access,
+    );
+    if (denied) return denied.response;
+  }
 
   const store = context.sharedUploads({ routePath });
   const record = await store.save({
@@ -115,7 +129,9 @@ export async function handleUpload(
     result = await registration.handler(
       {
         upload: { kind: "upload", id: record.id },
-        ...(visibility.data && { visibility: visibility.data }),
+        ...((visibility.data !== undefined || level !== "public") && {
+          visibility: level,
+        }),
       },
       {
         interfaceType: "studio",

@@ -30,7 +30,7 @@ import {
   toPlatformPostOutput,
 } from "./chat-output";
 import {
-  audienceFor,
+  readersFor,
   contentLevel,
   stillFits,
   type Asker,
@@ -225,7 +225,6 @@ export class ChatResponseCoordinator {
       this.activeSlackConfirmationConversations.add(input.conversationId);
     }
     try {
-      const audience = audienceFor(input.place, input.asker.userId);
       const resolve = (): Promise<AgentResponse> =>
         this.deps.host.agent.confirmPendingAction(
           input.conversationId,
@@ -233,7 +232,7 @@ export class ChatResponseCoordinator {
           input.approvalId,
           {
             userPermissionLevel: input.asker.permissionLevel,
-            ...(audience ? { audience } : {}),
+            ...readersFor(input.place, input.asker.userId),
             isAnchor: input.isAnchor,
             interfaceType: platform,
             channelId: input.thread.id,

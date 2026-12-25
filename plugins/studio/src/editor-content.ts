@@ -1,17 +1,28 @@
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
 import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
-import { parseMarkdownWithFrontmatter } from "@brains/sdk/internal/entity-runtime";
+import {
+  entityGroupsSchema,
+  extractGroupsFromMarkdown,
+  groupsAtVisibility,
+  parseMarkdownWithFrontmatter,
+} from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { GROUPING_DEFINITIONS_TYPE } from "./grouping-definitions-contract";
 import { isRawEntityType } from "./config";
 import { jsonResponse } from "./editor-response";
+import { editorValidationResponse } from "./editor-validation";
 import type { StudioContext } from "./studio-context";
 
 export function stripStudioPolicyMetadata(
   metadata: Record<string, unknown>,
 ): Record<string, unknown> {
-  const { visibility: _visibility, forGroup: _forGroup, ...rest } = metadata;
+  const {
+    visibility: _visibility,
+    forGroup: _forGroup,
+    groups: _groups,
+    ...rest
+  } = metadata;
   return rest;
 }
 
@@ -33,12 +44,46 @@ export function resolveStudioVisibility(
       };
 }
 
-export function withStudioVisibility(
+/** A header with who may read the entry, where the store writes it. */
+export function withStudioPolicy(
   frontmatter: Record<string, unknown>,
   visibility: ContentVisibility,
+  groups: readonly string[] | undefined,
 ): Record<string, unknown> {
-  const { visibility: _untrustedVisibility, ...fields } = frontmatter;
-  return visibility === "public" ? fields : { ...fields, visibility };
+  const {
+    visibility: _untrustedVisibility,
+    groups: _untrustedGroups,
+    ...fields
+  } = frontmatter;
+  const named = groupsAtVisibility(groups, visibility);
+  return {
+    ...fields,
+    ...(visibility !== "public" && { visibility }),
+    ...(named.length > 0 && { groups: named }),
+  };
+}
+
+/**
+ * The people groups a save names, in its fields or in the document it is:
+ * nothing when it names none, which changes none. Whether the person may
+ * name them is the save's to check.
+ */
+export function statedGroups(
+  frontmatter: Record<string, unknown>,
+  document?: string,
+): { groups?: string[] } | Response {
+  try {
+    const groups = Object.hasOwn(frontmatter, "groups")
+      ? entityGroupsSchema.parse(frontmatter["groups"])
+      : document === undefined
+        ? undefined
+        : extractGroupsFromMarkdown(document);
+    return groups ? { groups } : {};
+  } catch (error) {
+    const invalid = editorValidationResponse(error);
+    if (invalid) return invalid;
+    throw error;
+  }
 }
 
 /**
@@ -100,8 +145,12 @@ export function splitEntityContent(
       content,
       z.record(z.string(), z.unknown()),
     );
-    return { frontmatter: parsed.metadata, body: parsed.content };
+    // The groups an entry is kept for are shown as the editor's own field and
+    // in its Share panel, never among the fields of its type.
+    const { groups: _groups, ...frontmatter } = parsed.metadata;
+    return { frontmatter, body: parsed.content };
   } catch {
+    // A header that does not parse stays in the body, whole, to be repaired.
     return { frontmatter: {}, body: content };
   }
 }

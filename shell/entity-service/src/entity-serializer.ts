@@ -5,6 +5,7 @@ import {
   headerlessDocument,
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
+import { groupsAtVisibility } from "@brains/contracts";
 import { isPlainRecord } from "@brains/utils/predicates";
 import { z } from "@brains/utils/zod";
 import {
@@ -21,6 +22,7 @@ import {
 } from "./yaml-storage";
 import {
   ENTITY_SYSTEM_FIELDS,
+  applyGroupsToMarkdown,
   applyVisibilityToMarkdown,
   extractVisibilityFromMarkdown,
 } from "./frontmatter";
@@ -226,7 +228,8 @@ function withoutUnstatedDefaults(
   const source = headerOf(replaced) ?? {};
   const fields = Object.entries(document.data);
   const kept = fields.filter(([key, value]) => {
-    if (key === "visibility" || Object.hasOwn(source, key)) return true;
+    if (key === "visibility" || key === "groups" || Object.hasOwn(source, key))
+      return true;
     const supplied = schemaDefault(schema.shape[key]);
     return !supplied || !sameValue(supplied.value, value);
   });
@@ -310,11 +313,14 @@ export class EntitySerializer {
     const assetBacked =
       this.entityRegistry.getEntityTypeConfig(entity.entityType)
         .binaryStorage === "asset";
-    // An asset-backed row stores the bare reference; visibility lives on the row.
+    // An asset-backed row stores the bare reference; its policy lives on the row.
     const markdown = adapter.toMarkdown(entity);
     const serialized = assetBacked
       ? markdown
-      : applyVisibilityToMarkdown(markdown, entity.visibility);
+      : applyGroupsToMarkdown(
+          applyVisibilityToMarkdown(markdown, entity.visibility),
+          groupsAtVisibility(entity.groups, entity.visibility),
+        );
     const written = preserveSourceFrontmatter(
       stored === undefined
         ? entity.content
@@ -582,7 +588,11 @@ export class EntitySerializer {
       ),
     };
 
-    const parsed = adapter.schema.parse(entity);
+    // Joined after the type's schema, which need not know the field.
+    const parsed: BaseEntity = {
+      ...adapter.schema.parse(entity),
+      ...(entityData.groups?.length ? { groups: entityData.groups } : {}),
+    };
     // A declared type reads back its decoded body; its source is the stored
     // markdown. Every other type's content is the stored markdown already.
     return source === true && adapter.metadataFromFrontmatter === true
@@ -767,7 +777,7 @@ export class EntitySerializer {
     metadata: Record<string, unknown>,
     entityType: string,
   ): Record<string, unknown> {
-    const { visibility: _visibility, ...rest } = metadata;
+    const { visibility: _visibility, groups: _groups, ...rest } = metadata;
     const unwritten = unwrittenFields(
       this.entityRegistry.getEntityTypeConfig(entityType),
     );

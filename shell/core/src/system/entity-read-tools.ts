@@ -10,12 +10,14 @@ import {
 import type { SystemServices } from "./types";
 import { getInputSchema, listInputSchema, searchInputSchema } from "./schemas";
 import { notFoundHere, sanitizeEntity } from "./tool-helpers";
+import { isRecord } from "@brains/utils/is-record";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import {
   groupHit,
   groupRecordsHere,
   searchGroupRecords,
 } from "./group-records";
+import { keptReach } from "./kept-records";
 import { assertGuestReader } from "./guest-read-context";
 import {
   matchingPassages,
@@ -105,6 +107,21 @@ async function searchHit(
   };
 }
 
+/** Names a kept record's groups beside its visibility, which says no more
+ * than that it is restricted. */
+const keptForField = (groups: string[]): { keptFor?: string[] } =>
+  groups.length > 0 ? { keptFor: groups } : {};
+
+/** The same on a search hit. */
+function withKeptFor(
+  groups: string[],
+  hit: Record<string, unknown>,
+): Record<string, unknown> {
+  return groups.length > 0 && isRecord(hit["entity"])
+    ? { ...hit, entity: { ...hit["entity"], keptFor: groups } }
+    : hit;
+}
+
 /** A public reader is a site's visitor, and a draft is not theirs to read. */
 const publishedOnlyFor = (
   visibilityScope: ReturnType<typeof permissionToVisibilityScope>,
@@ -169,11 +186,12 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
             .embeddable === false
         ) {
           const { entityType } = input.scope;
+          const reach = await keptReach(services, context, entityType);
           const entries = await entityService.listEntities({
             entityType,
             options: {
               limit: searchLimit(input.limit, services.searchBudget),
-              filter: { visibilityScope },
+              filter: { visibilityScope, ...reach.read },
               ...publishedOnlyFor(visibilityScope),
             },
           });
@@ -182,12 +200,15 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
             data: {
               results: [
                 ...(await Promise.all(
-                  entries.map((entity) =>
-                    searchHit(
-                      { entity },
-                      input.query,
-                      services,
-                      services.searchBudget.excerptChars,
+                  entries.map(async (entity) =>
+                    withKeptFor(
+                      reach.keptFor(entity),
+                      await searchHit(
+                        { entity },
+                        input.query,
+                        services,
+                        services.searchBudget.excerptChars,
+                      ),
                     ),
                   ),
                 )),
@@ -221,6 +242,11 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         // Look as deep as related reading in the same query, before cutting
         // excerpts. Only the normal number of hits ever reaches the model.
         const candidateLimit = isPage ? Math.max(20, limit) : limit;
+        const reach = await keptReach(
+          services,
+          context,
+          input.scope.kind === "type" ? input.scope.entityType : undefined,
+        );
         const found = await entityService.search({
           query: input.query,
           options: {
@@ -232,9 +258,14 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
               includeUngenerated: input.includeUngenerated,
             }),
             visibilityScope,
+            ...reach.read,
             ...publishedOnlyFor(visibilityScope),
           },
         });
+        // Asked for every hit: even a count of weaker ones is their groups'.
+        const keptFor = new Map(
+          found.map(({ entity }) => [entity, reach.keptFor(entity)]),
+        );
         const ofGroup = await searchGroupRecords(
           services,
           context,
@@ -265,11 +296,14 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
                       input.query,
                       services.searchBudget.excerptChars,
                     )
-                  : searchHit(
-                      { ...r, entity: r.entity },
-                      input.query,
-                      services,
-                      services.searchBudget.excerptChars,
+                  : withKeptFor(
+                      keptFor.get(r.entity) ?? [],
+                      await searchHit(
+                        { ...r, entity: r.entity },
+                        input.query,
+                        services,
+                        services.searchBudget.excerptChars,
+                      ),
                     ),
               ),
             ),
@@ -324,11 +358,13 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         const visibilityScope = permissionToVisibilityScope(
           context.userPermissionLevel,
         );
+        const reach = await keptReach(services, context, input.entityType);
         const result = await resolveEntityOrError(
           entityService,
           { entityType: input.entityType, identifier: input.id },
           {
             visibilityScope,
+            ...reach.read,
             logger,
             // The stored document, as for every type: a declared type's ordinary
             // reads carry its body alone.
@@ -362,6 +398,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           }
           return { success: false, error: notFoundHere(result.error, context) };
         }
+        const keptFor = keptForField(reach.keptFor(result.entity));
         const entity = sanitizeEntity(result.entity, services.entityRegistry);
         if (entity !== result.entity) {
           // A stored file reads as the text read from it, as far as a
@@ -376,6 +413,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
               data: {
                 entity: {
                   ...entity,
+                  ...keptFor,
                   content: cut ? fileText.text.slice(0, limit) : fileText.text,
                 },
                 ...(cut && {
@@ -394,8 +432,12 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           data: {
             entity:
               input.part === "body"
-                ? { ...entity, content: markdownBody(entity.content) }
-                : entity,
+                ? {
+                    ...entity,
+                    ...keptFor,
+                    content: markdownBody(entity.content),
+                  }
+                : { ...entity, ...keptFor },
           },
         };
       },
@@ -430,15 +472,13 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         const visibilityScope = permissionToVisibilityScope(
           context.userPermissionLevel,
         );
-        const filter: {
-          metadata?: Record<string, unknown>;
-          visibilityScope: typeof visibilityScope;
-        } = {
+        const reach = await keptReach(services, context, input.entityType);
+        const filter = {
           visibilityScope,
+          ...reach.read,
+          ...(input.status &&
+            input.status !== "any" && { metadata: { status: input.status } }),
         };
-        if (input.status && input.status !== "any") {
-          filter.metadata = { status: input.status };
-        }
         const { defaultSort } = services.entityRegistry.getEntityTypeConfig(
           input.entityType,
         );
@@ -456,9 +496,13 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           input.status && input.status !== "any"
             ? []
             : await groupRecordsHere(services, context, input.entityType);
-        const items = [...entities, ...ofGroup].map(
-          ({ content: _, contentHash: __, ...rest }) => rest,
-        );
+        const items = [
+          ...entities.map((entity) => ({
+            ...entity,
+            ...keptForField(reach.keptFor(entity)),
+          })),
+          ...ofGroup,
+        ].map(({ content: _, contentHash: __, ...rest }) => rest);
         return {
           success: true,
           data: { entities: items, count: items.length },

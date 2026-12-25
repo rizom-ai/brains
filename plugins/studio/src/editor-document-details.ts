@@ -11,6 +11,7 @@ import type {
   EditorRouteOptions,
   StudioRequestAccess,
 } from "./editor-contracts";
+import { ownView } from "./group-notes";
 import { entityDisplayTitle } from "./entity-display-title";
 import {
   listMedia,
@@ -149,7 +150,7 @@ async function madeFrom(
   const source = await context.entityService.getEntityRaw({
     entityType,
     id,
-    visibilityScope: access.visibilityScope,
+    ...(await ownView(context, access)),
     source: true,
   });
   if (!source) return undefined;

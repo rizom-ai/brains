@@ -84,7 +84,15 @@ export function bindServiceSlot<TContext extends object>(
         throw new Error("Only Studio hosts record sharing");
       return entitySharingOf(context);
     },
-    peopleGroup: (groupId) => peopleGroupOf(context, owner.pluginId, groupId),
+    groupRecords: () => {
+      if (owner.pluginId !== "webdav")
+        throw new Error(
+          "Only the drive reads the records of a person's groups",
+        );
+      const { keptTargets, kept, memberGroupNames } = entitySharingOf(context);
+      return Object.freeze({ keptTargets, kept, memberGroupNames });
+    },
+    peopleGroup: (groupId) => peopleGroupOf(context, groupId),
     ...busBindingOf(context),
     ...recordsBindingOf(context, hooks),
     ...storesBindingOf(context),
@@ -372,7 +380,8 @@ function entityReadsOf(context: ServicePluginContext): ServiceEntityReads {
     getEntityTypes: () => entityService.getEntityTypes(),
     hasEntityType: (entityType) => entityService.hasEntityType(entityType),
     countEntities: (request) => entityService.countEntities(request),
-    getEntityCounts: (scope) => entityService.getEntityCounts(scope),
+    getEntityCounts: (scope, keptTargets) =>
+      entityService.getEntityCounts(scope, keptTargets),
     listEntities: (request) => entityService.listEntities(request),
     getEntity: (request) => entityService.getEntity(request),
     getEntityRaw: (request) => entityService.getEntityRaw(request),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { heldMessageIds } from "../src/held-messages";
+import { groupHeldMessageIds, heldMessageIds } from "../src/held-messages";
 
 const user = (
   id: string,
@@ -52,7 +52,45 @@ describe("heldMessageIds", () => {
     ]).toEqual(["a1", "q"]);
   });
 
+  it("holds an answer made from a group's own records, whatever its level", () => {
+    expect([
+      ...heldMessageIds([
+        user("q"),
+        answer("a", {
+          userPermissionLevel: "trusted",
+          answerLevel: "trusted",
+          groupRecordsOf: ["grp_board"],
+        }),
+      ]),
+    ]).toEqual(["a", "q"]);
+  });
+
   it("shows a question that has no answer yet", () => {
     expect(heldMessageIds([user("q")]).size).toBe(0);
+  });
+});
+
+describe("groupHeldMessageIds", () => {
+  const history = [
+    user("q1"),
+    answer("a1", { userPermissionLevel: "trusted" }),
+    user("q2"),
+    answer("a2", { groupRecordsOf: ["grp_board", "grp_staff"] }),
+  ];
+
+  it("holds such an answer from whoever is not in every one of its groups", () => {
+    expect(groupHeldMessageIds(history, ["grp_board", "grp_staff"]).size).toBe(
+      0,
+    );
+    for (const groups of [["grp_board"], ["grp_staff"], []])
+      expect([...groupHeldMessageIds(history, groups)]).toEqual(["a2", "q2"]);
+  });
+
+  it("holds an answer whose groups cannot be read", () => {
+    for (const groupRecordsOf of ["grp_board, grp_staff", null, { id: 1 }])
+      expect(
+        groupHeldMessageIds([answer("a", { groupRecordsOf })], ["grp_board"])
+          .size,
+      ).toBe(1);
   });
 });

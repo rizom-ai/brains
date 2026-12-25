@@ -169,6 +169,7 @@ export interface ResolvedCreateSource {
   transform: NormalizedCreateSource["transform"];
   resolvedMessageId: string | undefined;
   resolvedUserSource: UserMessageSource | undefined;
+  unstatedSection?: true;
   /** The existing entity whose text is the source, when it is one. */
   entitySource: ResolvedEntitySource | undefined;
 }
@@ -192,12 +193,18 @@ async function resolveCreateSource(
     ? await resolveEntitySource(services, entityRef, toolContext)
     : undefined;
   if (entitySource?.kind === "error") return entitySource;
+  const section = input.fields?.["section"];
   const resolvedMessage = conversationMessageRef
     ? await resolveConversationMessageContent(
         services,
         conversationMessageRef,
         toolContext,
-        { confirmed: input.confirmed === true },
+        {
+          confirmed: input.confirmed === true,
+          ...(toolContext.toolCallId &&
+            input.entityType === "doc" &&
+            typeof section === "string" && { checkField: section }),
+        },
       )
     : undefined;
   if (resolvedMessage && !resolvedMessage.success) {
@@ -231,6 +238,7 @@ async function resolveCreateSource(
           : undefined,
       resolvedUserSource:
         resolvedMessage?.success === true ? resolvedMessage.source : undefined,
+      ...(resolvedMessage?.unstatedField && { unstatedSection: true as const }),
       entitySource: entitySource?.value,
     },
   };

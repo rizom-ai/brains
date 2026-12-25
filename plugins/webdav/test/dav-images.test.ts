@@ -69,7 +69,7 @@ describe("WebDAV image files", () => {
     expect(brain.discarded).toEqual([]);
   });
 
-  it("creates an image from a new file, public and only if absent", async () => {
+  it("creates an image from a new file, shared from someone who may not publish it, and only if absent", async () => {
     const brain = library();
     const dav = drive(brain);
 
@@ -79,7 +79,7 @@ describe("WebDAV image files", () => {
     expect(brain.creates[0]?.entity).toMatchObject({
       entityType: "image",
       id: "diagram",
-      visibility: "public",
+      visibility: "shared",
       metadata: { format: "png", width: 1, height: 1 },
     });
     expect(

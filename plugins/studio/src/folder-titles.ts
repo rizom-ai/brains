@@ -3,7 +3,7 @@ import {
   type BaseEntity,
   type EntityIdPath,
 } from "@brains/sdk/internal/entity-runtime";
-import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
+import type { OwnView } from "./group-notes";
 import type { StudioContext } from "./studio-context";
 
 interface Folder {
@@ -24,7 +24,7 @@ export async function titleFolders<TFolder extends Folder>(
     entityType: string;
     prefix: EntityIdPath | null;
     folders: TFolder[];
-    visibilityScope: ContentVisibility;
+    view: OwnView;
     signal?: AbortSignal | undefined;
   },
 ): Promise<{ folders: TFolder[]; trail: Array<string | null> }> {
@@ -46,7 +46,7 @@ export async function titleFolders<TFolder extends Folder>(
       // As stored: a declared type reads back its body alone, and the
       // folders it names come from the document it stored.
       source: true,
-      visibilityScope: input.visibilityScope,
+      ...input.view,
       ...(input.signal && { signal: input.signal }),
     });
     const entry: BaseEntity | undefined = page.entities[0]?.entity;

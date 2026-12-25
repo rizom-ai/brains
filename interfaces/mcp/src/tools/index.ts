@@ -84,6 +84,8 @@ function getChatContext(
 ): ChatContext {
   return {
     userPermissionLevel: toolContext.userPermissionLevel ?? "public",
+    // A person's own token: the answer goes back to them alone.
+    ...(toolContext.actor.kind === "user" && { onlyAskerReads: true }),
     isAnchor: toolContext.isAnchor ?? false,
     interfaceType: "mcp",
     ...(toolContext.channelId ? { channelId: toolContext.channelId } : {}),
