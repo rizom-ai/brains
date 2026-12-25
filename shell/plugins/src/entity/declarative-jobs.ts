@@ -19,6 +19,7 @@ import { definedFields } from "@brains/utils/strip-undefined";
 import { escapeRegExp, slugify } from "@brains/utils/string-utils";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
+import { generationPlaceholderSchema } from "../service/generation-placeholder";
 import {
   BaseGenerationJobHandler,
   type GeneratedContent,
@@ -120,13 +121,29 @@ const generatedDocumentSchema = z.union([
     .transform(({ document }) => document),
 ]);
 
-type LinkedContent = GeneratedContent & {
-  readonly linkInto: EntityGenerationLink;
+const linkTarget = {
+  entityType: z.string(),
+  entityId: z.string(),
 };
 
-function isLinked(generated: GeneratedContent): generated is LinkedContent {
-  return "linkInto" in generated;
-}
+/**
+ * What a generation still has to do once it is saved, recorded with the save
+ * so a rerun can finish it: the link to write, and each used-up source's
+ * content hash as the generation read it.
+ */
+const generationFollowUpsSchema = z.object({
+  linkInto: z
+    .union([
+      z.object({ ...linkTarget, field: z.string() }),
+      z.object({
+        ...linkTarget,
+        list: z.string(),
+        replaces: z.array(z.string()).optional(),
+      }),
+    ])
+    .optional(),
+  sourcesRead: z.record(z.string(), z.string()).default({}),
+});
 
 export interface GenerationTarget {
   readonly entityType: string;
@@ -158,6 +175,7 @@ export interface GenerationTarget {
  */
 const generationJobDataSchema = serviceJobDataSchema(z.unknown()).extend({
   entityId: z.string().optional(),
+  placeholder: generationPlaceholderSchema.optional(),
   source: generationSourceSchema.optional(),
 });
 
@@ -195,6 +213,7 @@ function legacyGenerationData(data: unknown): LegacyGenerationData | null {
 
 /** One running generation: its signal, its input, and whom it acts as. */
 interface GenerationRun {
+  readonly jobId: string;
   readonly signal: AbortSignal;
   readonly input: unknown;
   readonly authority: EntityRunAuthority;
@@ -282,6 +301,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
           }
         : await queuedJobCall(this.context.jobAuthority, job);
     const run: GenerationRun = {
+      jobId,
       signal: signal ?? new AbortController().signal,
       input: job.input,
       authority: await runAuthority(this.context, call, this.target.ownsType),
@@ -384,12 +404,24 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
         title,
         resultExtras: result.resultExtras && { ...result.resultExtras },
       }),
-      ...(link && { linkInto: link }),
+      ...definedFields({ followUps: this.followUps(link) }),
       ...(visibility && { visibility }),
       // A generation that asks lands beside a record holding its id; one
       // filling an allocated entity keeps that entity.
       ...(entityId === undefined &&
         isDeduplicated(result) && { createOptions: { deduplicateId: true } }),
+    };
+  }
+
+  /** What is left to do after the save, when anything is. */
+  private followUps(
+    linkInto: EntityGenerationLink | undefined,
+  ): Record<string, unknown> | undefined {
+    const { read } = this.currentRun();
+    if (!linkInto && read.size === 0) return undefined;
+    return {
+      ...definedFields({ linkInto }),
+      sourcesRead: Object.fromEntries(read),
     };
   }
 
@@ -412,15 +444,18 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     _progressReporter: ProgressReporter,
     generated: GeneratedContent,
   ): Promise<void> {
-    if (isLinked(generated)) {
+    const { linkInto, sourcesRead } = generationFollowUpsSchema.parse(
+      generated.followUps ?? {},
+    );
+    if (linkInto) {
       await writeGenerationLink(
         this.context,
         entityId,
-        generated.linkInto,
+        linkInto,
         this.currentRun().authority,
       );
     }
-    await this.removeUsedUpSources(entityId);
+    await this.removeUsedUpSourcesOnce(entityId, sourcesRead);
     await this.runStep({
       written: { entityId, ...definedFields({ title: generated.title }) },
     });
@@ -430,6 +465,38 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
         entityId,
       });
     }
+  }
+
+  /** A source that could not be removed is all `afterCreate` leaves undone. */
+  protected override async retryUnfinished(
+    entityId: string,
+    generated: GeneratedContent,
+  ): Promise<void> {
+    const { sourcesRead } = generationFollowUpsSchema.parse(
+      generated.followUps ?? {},
+    );
+    await this.removeUsedUpSourcesOnce(entityId, sourcesRead);
+  }
+
+  /**
+   * Remove the used-up sources unless this job already removed them all, and
+   * mark that only when none is kept: a run of the job after that must not
+   * remove a source written again under the same id.
+   */
+  private async removeUsedUpSourcesOnce(
+    writtenId: string,
+    sourcesRead: Readonly<Record<string, string>>,
+  ): Promise<void> {
+    if (!this.usedUpSource()) return;
+    const service = this.context.entityService;
+    const done = {
+      namespace: "generation.sources-removed",
+      key: this.currentRun().jobId,
+    };
+    if (await service.getEntityMutationReceipt(done)) return;
+    await this.removeUsedUpSources(writtenId, sourcesRead);
+    if (this.currentRun().kept.length > 0) return;
+    await service.applyEntityMutationOnce({ receipt: done, operation: "none" });
   }
 
   protected override async onGenerationFailure(
@@ -598,8 +665,11 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
    * it runs this again. Links to a removed source then point at what was
    * written.
    */
-  private async removeUsedUpSources(writtenId: string): Promise<void> {
-    const { authority, kept, read } = this.currentRun();
+  private async removeUsedUpSources(
+    writtenId: string,
+    sourcesRead: Readonly<Record<string, string>>,
+  ): Promise<void> {
+    const { authority, kept } = this.currentRun();
     const source = this.usedUpSource();
     if (!source) return;
     const refused = authority.refusal(source.entityType, "delete");
@@ -625,7 +695,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
             return `${entry} (not visible to its requester)`;
           }
           const changed = `${entry} (changed since it was read; kept so the edit is not lost)`;
-          const readHash = read.get(id);
+          const readHash = sourcesRead[id];
           // Removed only while it still holds what was read, in one step.
           const removed =
             readHash !== undefined &&

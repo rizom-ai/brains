@@ -11,6 +11,7 @@ import {
 import { ButtondownNewsletterProvider } from "./buttondown-provider";
 import type { ButtondownClientDeps } from "./lib/buttondown-client";
 import { registerNewsletterProvider } from "./register-provider";
+import type { NewsletterSignups } from "./signup";
 import {
   signupAdmission,
   subscribeRoute,
@@ -44,6 +45,7 @@ export type ButtondownPluginConfigInput = z.input<
 /** What the service holds once set up: no provider without an API key. */
 interface ButtondownState extends SignupState {
   readonly provider: ButtondownNewsletterProvider | undefined;
+  readonly signups?: NewsletterSignups;
 }
 
 /**
@@ -66,23 +68,22 @@ export function createButtondownPackage(
         runtime.logger,
         deps,
       );
-      registerNewsletterProvider(runtime, provider, {
+      const signups = registerNewsletterProvider(runtime, provider, {
         // The id the package installs under, which the slot names.
         pluginId: runtime.pluginId,
         signupAction: `/api/${runtime.pluginId}/subscribe`,
-        signupSuccessMessage: config.doubleOptIn
-          ? "Check your email to confirm your subscription."
-          : "You are subscribed.",
         autoSendOnPublish: config.autoSendOnPublish,
       });
-      return { provider, admission: signupAdmission(runtime) };
+      return { provider, signups, admission: signupAdmission(runtime) };
     },
   });
   return withApiRoutes<typeof buttondownConfigSchema, ButtondownState>(
     withTools<typeof buttondownConfigSchema, ButtondownState>(
       service,
       ({ state }) =>
-        state.provider ? createNewsletterSubscriberTools(state.provider) : [],
+        state.provider && state.signups
+          ? createNewsletterSubscriberTools(state.provider, state.signups)
+          : [],
     ),
     ({ config, state }) => (config.apiKey ? [subscribeRoute(state)] : []),
   );

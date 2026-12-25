@@ -8,6 +8,7 @@ import {
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import type { NewsletterDeliveryProvider } from "../contracts";
+import type { NewsletterSignups } from "../signup";
 
 const toolEmailSchema = z.string().email({ pattern: z.regexes.html5Email });
 
@@ -61,6 +62,7 @@ const newsletterSignupInputSchema = z.object({
 
 export function createNewsletterSubscriberTools(
   provider: NewsletterDeliveryProvider,
+  signups: Pick<NewsletterSignups, "request">,
 ): Tool[] {
   return [
     createTool(
@@ -79,7 +81,7 @@ export function createNewsletterSubscriberTools(
       newsletterSignupInputSchema,
       async (input): Promise<ToolResult> => {
         try {
-          await provider.createSubscriber(input);
+          await signups.request(input);
           return toolSuccess({ received: true });
         } catch {
           // A provider's error can quote the address or reveal membership.

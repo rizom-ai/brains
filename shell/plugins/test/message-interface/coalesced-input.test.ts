@@ -26,7 +26,7 @@ describe("buildCoalescedInput", () => {
         "- Mira: save the first draft\n" +
         "- Mira: wait, use the second\n" +
         "\n" +
-        "Latest message to answer:\n" +
+        "Message to answer:\n" +
         "actually, save the latest version",
       metadata: {
         supersededMessageCount: 2,

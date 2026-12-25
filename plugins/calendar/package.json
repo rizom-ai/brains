@@ -1,7 +1,7 @@
 {
   "name": "@brains/calendar",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1205",
+  "version": "0.2.0-alpha.1208",
   "description": "The brain's calendar: events as records, an iCalendar feed other calendars subscribe to, calendars it subscribes to, and a Google Calendar connection",
   "dependencies": {
     "@brains/contracts": "workspace:*",

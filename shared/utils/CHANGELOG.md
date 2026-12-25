@@ -1,5 +1,19 @@
 # @brains/utils
 
+## 0.2.0-alpha.1208
+
+### Patch Changes
+
+- [#1976](https://github.com/rizom-ai/brains/pull/1976) [`3017966`](https://github.com/rizom-ai/brains/commit/301796612877418df759158f8ddac70731c80eee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Wrong passwords sent to a brain's Matrix address no longer keep its bot from signing in: the brain refuses them before they reach the homeserver. When the homeserver limits the bot's sign-in or is away, the brain keeps trying instead of leaving the bot without encryption until the next start.
+
+## 0.2.0-alpha.1207
+
+No changes in this release.
+
+## 0.2.0-alpha.1206
+
+No changes in this release.
+
 ## 0.2.0-alpha.1205
 
 No changes in this release.

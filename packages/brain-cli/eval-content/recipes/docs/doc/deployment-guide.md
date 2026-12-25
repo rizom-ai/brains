@@ -103,7 +103,9 @@ brain init . --deploy --regen
 
 ## Enroll the server
 
-**Existing server:** keep it in place. Do not run Provision. Before upgrading, check that you have a recovery path. Upgrade the exact `@rizom/brain` dependency and lockfile alongside the generated files. In a clean branch run `brain init . --deploy --regen`, then review the whole diff and reapply any operator customizations. In particular, retain existing fingerprint checks, environment entries, domains and mounts. Review every custom maintenance job. A plain `--deploy` preserves customized files and is not a complete migration.
+**Existing server:** keep it in place. Do not run Provision. Before upgrading, check that you have a recovery path. Upgrade the exact `@rizom/brain` dependency and lockfile alongside the generated files. In a clean branch run `brain init . --deploy --regen`, then review the whole diff and reapply any operator customizations. In particular, retain existing fingerprint checks, environment entries, domains and mounts. Review every custom maintenance job. A plain `--deploy` replaces only files that are exactly as an earlier version generated them. In the workflows, the secrets listed from `.env.schema` do not count as a change. It keeps every file you changed, prints one line for each, and is not a complete migration.
+
+**Portfolio projects from before 0.2.0-alpha.1171:** move them from `project/` to `case-study/` before the deploy, as the [upgrade steps](/guides/self-hosting#portfolio-to-case-study) describe. With a content repository, make the move there and push it right before you deploy: the running version does not know `case-study/`, so these entries are missing from it between its next pull and the start of the new version.
 
 **New server only:** review costs and provider settings. Once the scaffold is on `main`, dispatch **Provision new server** on `main` with `create:<repository-name>` replacing the placeholder. It refuses an existing label or enrollment record. It does not deploy, enroll or change DNS. If provisioning fails, check for newly created resources before retrying; never assume creation failed or delete an unknown machine.
 
@@ -289,7 +291,7 @@ volumes:
 
 Keep the `proxy.hosts` entries as bare hostnames. Do not append `:80` or `:81`.
 
-Only the variables under `env.secret` reach the container; the deploy job writes exactly those (plus the registry password and TLS PEMs) into `.kamal/secrets`. To switch on another integration in a deployed brain, such as LinkedIn publishing or Cloudflare analytics, add its variables to `env.secret`, reference them in `brain.yaml`, and push them with `brain secrets:push`. The [brain.yaml Reference](/docs/brain-yaml-reference#integrations) lists every integration and its variables. `brain init . --deploy --regen` rewrites `config/deploy.yml` from the template, so add such entries again after a regen.
+Only the variables under `env.secret` reach the container; the deploy job writes exactly those (plus the registry password and TLS PEMs) into `.kamal/secrets`. To switch on another integration in a deployed brain, such as LinkedIn publishing or Cloudflare analytics, add its variables to `env.secret`, reference them in `brain.yaml`, and push them with `brain secrets:push`. The [brain.yaml Reference](/docs/brain-yaml-reference#integrations) lists every integration and its variables. A plain `brain init . --deploy` keeps a `config/deploy.yml` you changed. `brain init . --deploy --regen` rewrites it from the template, so add such entries again after a regen.
 
 `/app/data` is runtime app state. The built-in OAuth/passkey provider stores its default auth state under `/app/data/auth`; keep this volume persistent across redeploys. Do not put auth state under `/app/brain-data`, because `brain-data` is durable content that may be synced/exported separately.
 
@@ -414,7 +416,7 @@ Sign-in, forms and other public routes limit each visitor. The brain tells visit
 | `reverse-proxy`        | A proxy that sets or appends `X-Forwarded-For` (Kamal's proxy, nginx, Caddy, Traefik), without Cloudflare | the last `X-Forwarded-For` entry |
 | `none`                 | Nothing: the brain's port is reachable directly                                                           | the connection's own address     |
 
-A header is read only from a connection on a loopback or private network, where the proxy connects from. A connection from a public address is the visitor itself, whatever its headers say.
+A header is read only from a connection on a loopback or private network, where the proxy connects from. A connection from a public address is the visitor itself, whatever its headers say. `X-Forwarded-Host` follows the same rule: from any other connection it is dropped, and the request's own `Host` counts. A proxy that connects from a public address must pass the visitor's `Host` on unchanged.
 
 The generated deployment needs no setting: its firewall admits only Cloudflare to the web ports, Cloudflare sets `CF-Connecting-IP`, and Kamal's proxy passes it on. Set `reverse-proxy` when another proxy replaces Cloudflare: Kamal's proxy passes a client's own `CF-Connecting-IP` through unchanged, so the default would let a visitor choose their address. Set `none` when the brain is reachable without a proxy from a private network or through Docker Desktop's port forwarding, which makes every connection come from a private address.
 

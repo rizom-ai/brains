@@ -1,10 +1,24 @@
-import { getErrorMessage } from "@brains/utils/error";
+import { join } from "node:path";
+import { getErrorMessage, InvalidSettingsError } from "@brains/utils/error";
+import { formatZodIssueLines } from "@brains/utils/zod-issues";
+import { z } from "@brains/utils/zod";
 import pkg from "../../package.json" with { type: "json" };
 
 /**
- * Classify boot errors into user-friendly messages.
+ * Classify the errors that end a boot of the brain in `cwd` into
+ * user-friendly messages.
  */
-export function formatBootError(error: unknown): string {
+export function formatBootError(error: unknown, cwd: string): string {
+  // Before the classes below, which look for words a setting may contain.
+  if (error instanceof InvalidSettingsError) {
+    return error.settings.some((setting) => setting.inBrainYaml)
+      ? `${error.message}\n\nFile: ${join(cwd, "brain.yaml")}`
+      : error.message;
+  }
+  if (error instanceof z.ZodError) {
+    return `Boot failed:\n${formatZodIssueLines(error)}`;
+  }
+
   const msg = getErrorMessage(error);
 
   // Database lock — another instance running
