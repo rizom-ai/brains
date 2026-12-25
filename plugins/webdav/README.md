@@ -39,6 +39,8 @@ Three types have no folder: `agent`, the brain's records of the brains it is con
 
 Every request runs at the visibility scope of the app password's owner: a trusted person sees public and shared entities, an admin restricted ones too. Anything outside the scope is not listed and answers 404, as a path that does not exist. A folder exists while something the caller may see is inside it.
 
+A trusted person also sees the restricted records kept for a people group they are in, in the same folders, and finds them by search and as related entries. Which those are is asked at every request, so leaving the group ends it at the next one. They save edits to such a record's text. A file that names another `visibility` answers 403, and one that names none stays restricted. Creating a restricted entry, deleting or renaming a kept one, and replacing the bytes of a kept image or document answer 403: a rename and new bytes would end the group's access. Asking the brain about such a record, publishing it, its comments, and searching connected brains with its text are not offered here: those calls answer as if the person had no such file.
+
 ## Saving
 
 A save goes through what a Studio edit goes through:

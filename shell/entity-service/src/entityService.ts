@@ -840,9 +840,10 @@ export class EntityService implements IEntityService {
 
   public async getEntityCounts(
     visibilityScope?: ContentVisibility,
+    keptTargets?: readonly SharingTarget[],
   ): Promise<Array<{ entityType: string; count: number }>> {
     await this.initialize();
-    return this.entityQueries.getEntityCounts(visibilityScope);
+    return this.entityQueries.getEntityCounts(visibilityScope, keptTargets);
   }
 
   // ── Search ────────────────────────────────────────────────────────

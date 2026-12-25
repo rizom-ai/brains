@@ -88,6 +88,10 @@ export interface WriteDeps {
    * or undefined when nothing holds one now.
    */
   recordConflict(request: RecordConflictRequest): Promise<string | undefined>;
+  /** Whether a record is, at this moment, kept for a group this person is in. */
+  keptForGroup(
+    address: Pick<BaseEntity, "entityType" | "id">,
+  ): Promise<boolean>;
   /** Whether a folder is there for this person: real, or one they made. */
   folderExists(segments: string[]): Promise<boolean>;
 }
@@ -288,6 +292,7 @@ async function updateEntityFile(
     "update",
     entity,
     requiredUpdateActions(existing.entityType, existing, entity, deps.reader),
+    existing,
   );
   if (refused) return refused;
 
@@ -789,13 +794,21 @@ function readDocument(
       };
 }
 
-/** Why this person may not make the change, recorded, or nothing. */
+/**
+ * Why this person may not make the change, recorded, or nothing. A record
+ * their role does not read is on their drive because it is kept for their
+ * group: they edit its text, given as `edited`, and leave its readers as
+ * they are. Creating, deleting, renaming and replacing a file's bytes stay
+ * with whoever may write at its level; the last two would also end the
+ * group's access.
+ */
 async function refusal(
   deps: WriteDeps,
   grant: AuthAppPasswordGrant,
   operation: Operation,
   entity: Pick<BaseEntity, "id" | "entityType" | "visibility">,
   actions: Array<"create" | "update" | "delete" | "publish">,
+  edited?: BaseEntity,
 ): Promise<WriteOutcome | undefined> {
   const level = grant.principal.permissionLevel;
   const allowed = attempt(() =>
@@ -818,7 +831,14 @@ async function refusal(
     );
     return forbidden(getErrorMessage(allowed.error, "Not allowed"));
   }
-  if (operation !== "delete" && !canWriteVisibility(level, entity.visibility)) {
+  const current = edited ?? entity;
+  const viaGroup =
+    operation !== "create" && !canWriteVisibility(level, current.visibility);
+  const writable = viaGroup
+    ? edited?.visibility === entity.visibility &&
+      (await deps.keptForGroup(entity))
+    : canWriteVisibility(level, entity.visibility);
+  if (!writable) {
     await audit(
       deps.writes,
       grant,
@@ -828,7 +848,9 @@ async function refusal(
       "visibility-policy",
     );
     return forbidden(
-      `Cannot set visibility to "${entity.visibility}" at ${level} permission`,
+      viaGroup
+        ? "This is kept for a group: its members edit its text here, and nothing else"
+        : `Cannot set visibility to "${entity.visibility}" at ${level} permission`,
     );
   }
   return undefined;
