@@ -1,5 +1,61 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- Updated dependencies [[`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3)]:
+  - @brains/contracts@0.2.0-alpha.1216
+  - @brains/sdk@0.2.0-alpha.1216
+  - @brains/site-atlas@0.2.0-alpha.1216
+  - @brains/site-composition@0.2.0-alpha.1216
+  - @brains/operator-view-react@0.2.0-alpha.1216
+  - @brains/brand-rizom@0.2.0-alpha.1216
+  - @brains/console-theme@0.2.0-alpha.1216
+  - @brains/utils@0.2.0-alpha.1216
+
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1215
+  - @brains/brand-rizom@0.2.0-alpha.1215
+  - @brains/console-theme@0.2.0-alpha.1215
+  - @brains/contracts@0.2.0-alpha.1215
+  - @brains/operator-view-react@0.2.0-alpha.1215
+  - @brains/site-atlas@0.2.0-alpha.1215
+  - @brains/site-composition@0.2.0-alpha.1215
+  - @brains/utils@0.2.0-alpha.1215
+
+## 0.2.0-alpha.1214
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1214
+  - @brains/brand-rizom@0.2.0-alpha.1214
+  - @brains/console-theme@0.2.0-alpha.1214
+  - @brains/contracts@0.2.0-alpha.1214
+  - @brains/operator-view-react@0.2.0-alpha.1214
+  - @brains/site-atlas@0.2.0-alpha.1214
+  - @brains/site-composition@0.2.0-alpha.1214
+  - @brains/utils@0.2.0-alpha.1214
+
+## 0.2.0-alpha.1213
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1213
+  - @brains/site-atlas@0.2.0-alpha.1213
+  - @brains/operator-view-react@0.2.0-alpha.1213
+  - @brains/brand-rizom@0.2.0-alpha.1213
+  - @brains/console-theme@0.2.0-alpha.1213
+  - @brains/contracts@0.2.0-alpha.1213
+  - @brains/site-composition@0.2.0-alpha.1213
+  - @brains/utils@0.2.0-alpha.1213
+
 ## 0.2.0-alpha.1212
 
 ### Patch Changes

@@ -340,6 +340,35 @@ describe("the Ask room listens to the network's answer", () => {
     return layer.classList;
   };
 
+  test("reviews without sending or credit, then lights only the actual respondent", () => {
+    opening();
+    const box = window.document.querySelector("[data-ask-box]");
+    const show = (sending: boolean): void => {
+      box?.dispatchEvent(
+        new window.CustomEvent("ask:consultation", {
+          bubbles: true,
+          detail: { domains: brains.slice(0, 2), sending },
+        }),
+      );
+    };
+    show(false);
+    expect(
+      window.document.querySelectorAll(".net-mark.is-reviewed"),
+    ).toHaveLength(2);
+    expect(window.document.querySelector(".is-outgoing")).toBeNull();
+    expect(lit()).toEqual([]);
+    show(true);
+    expect(
+      window.document.querySelectorAll(".net-reply.is-outgoing"),
+    ).toHaveLength(2);
+    expect(lit()).toEqual([]);
+    answer([{ id: "jo.rizom.ai", brain: { name: "Jo" } }]);
+    expect(
+      window.document.querySelector(".is-reviewed,.is-outgoing"),
+    ).toBeNull();
+    expect(lit()).toEqual(["jo.rizom.ai"]);
+  });
+
   test("lights the brains an answer's sources came from, and dims the rest", () => {
     opening();
     answer([

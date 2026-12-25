@@ -878,17 +878,6 @@ export class AuthService implements AuthBackend {
     });
   }
 
-  async getPasskeySetupRequiredForDelivery(
-    issuer: string = this.issuer,
-  ): Promise<PasskeySetupRequired | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getPasskeySetupCoordinator()
-        .getPasskeySetupRequiredForDelivery(issuer);
-    });
-  }
-
   async hasSetupEmailDelivery(
     setupTokenIdValue: string,
     recipient: string,

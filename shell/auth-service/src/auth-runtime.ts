@@ -1,4 +1,3 @@
-import { isLoopbackIssuer } from "@brains/plugins";
 import type { Sealer } from "@brains/plugins";
 import type {
   A2APrivateJwk,
@@ -98,9 +97,8 @@ export interface AuthRuntimeOptions {
   /** Where a person lands after registering their first passkey; defaults to "/". */
   resolveHomePath?: () => string;
   /**
-   * Whether this process issues and logs the first-passkey setup link at
-   * startup. Only a process that serves `/setup` should: a token issued by
-   * another process replaces the one whose link was already logged.
+   * Whether `initialize` issues the first-passkey setup link. A token issued
+   * by another process replaces the one whose link was already handed out.
    */
   issuesSetupLinks?: boolean;
   getInvitationDeliveryProvider?: (
@@ -925,16 +923,6 @@ export class AuthRuntime {
 
     if (this.issuesSetupLinks && !(await this.setupFlow.isSetUp())) {
       await this.setupFlow.ensureSetupToken();
-      const setupUrl = this.getSetupUrl();
-      if (setupUrl) {
-        if (isLoopbackIssuer(this.issuer)) {
-          this.logger?.warn(`Passkey setup required: ${setupUrl}`);
-        } else {
-          this.logger?.warn(
-            "Passkey setup required. Ask through an Admin interface for the setup URL.",
-          );
-        }
-      }
     }
     await this.oauthEndpoints.startClientMaintenance();
   }

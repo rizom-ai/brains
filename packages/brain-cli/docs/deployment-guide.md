@@ -318,7 +318,7 @@ Recommended local values:
 
 GitHub stores the pushed runtime/deploy values as normal secrets in the default GitHub Secrets mode, including `KAMAL_SSH_PRIVATE_KEY`, `CERTIFICATE_PEM`, and `PRIVATE_KEY_PEM`. In Bitwarden mode, GitHub should keep only `BWS_ACCESS_TOKEN`; Bitwarden stores the app/runtime/deploy secret values.
 
-A brain without a content repository needs no `GIT_SYNC_TOKEN`. If the remote requires authentication, set the token before syncing. Mail is optional: with no `MAIL_*` value set, the brain logs the first setup link and you send invitations yourself. Once `MAIL_API_KEY` is set, the schema requires `MAIL_TO` and `MAIL_FROM` too, so a deploy with only part of the mail settings stops at validation. Other integrations are optional; see the [brain.yaml Reference](./brain-yaml-reference.md#integrations).
+A brain without a content repository needs no `GIT_SYNC_TOKEN`. If the remote requires authentication, set the token before syncing. Mail is optional: with no `MAIL_*` value set, the brain logs the [first setup link](#first-setup-link) and you send invitations yourself. Once `MAIL_API_KEY` is set, the schema requires `MAIL_TO` and `MAIL_FROM` too, so a deploy with only part of the mail settings stops at validation. Other integrations are optional; see the [brain.yaml Reference](./brain-yaml-reference.md#integrations).
 
 `BRAIN_ENCRYPTION_KEY` encrypts the secrets the brain stores: connections added in Studio, per-account plugin settings, model settings saved from Studio, and the Matrix keys it holds. The scaffolded `brain.yaml` of the personal, professional and team recipes enables the Studio settings that need it, so set it before the first deploy: for those recipes the generated `.env.schema` marks it required, `brain secrets:push --dry-run` lists it under "Required before first deploy", and the deploy's Varlock validation stops without it. Without the key the brain still starts, but none of those Studio settings can be saved. A `headless` brain enables none of them and does not need it. It must be at least 32 characters; generate one with:
 
@@ -518,6 +518,27 @@ bundle exec kamal app exec -i bash
 # Check status
 bundle exec kamal details
 ```
+
+### <a name="first-setup-link"></a>First setup link
+
+A brain that nobody can sign in to yet needs its first passkey. With mail configured it emails the setup link to `MAIL_TO` and does not log it. Without mail it logs the link once it is ready:
+
+```text
+[web] [2026-11-13T18:02:09.412Z] [auth-service] Passkey setup required: https://brain.example.com/setup?token=setup_… (works once, until 2026-11-14T18:02:09.000Z; restart the brain for a new link)
+```
+
+Find it with `kamal app logs`, or `docker logs mybrain` without Kamal. Whoever registers with the link first becomes the owner, so treat the log as private until you have registered. The link works for 24 hours. A restart logs a new one and ends the earlier one.
+
+To get a link without a restart, run this on the server, as a user who may use Docker:
+
+```bash
+docker exec "$(docker ps -q --filter label=service=brain --filter label=role=web)" \
+  bun ./node_modules/@rizom/brain/dist/brain.js tool auth-service_get_passkey_setup_url
+```
+
+Without Kamal, name the container instead: `docker exec mybrain bun …`. In an instance directory on your own computer the same command is `brain tool auth-service_get_passkey_setup_url`. It prints `setupUrl`, and the link logged before stops working. It answers `unavailable` while an emailed link is still valid, and `complete` once a passkey exists.
+
+### Reading the log
 
 A deployed brain runs as a supervisor with child processes that share one log
 stream, so each line a child writes names it: text lines start with `[web]`,

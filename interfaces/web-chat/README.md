@@ -33,6 +33,29 @@ re-exported from `@rizom/brain`.
 - anonymous visitors chat only through guest Ask, and only while the brain's budget has money left;
 - when guest policy does not apply, `/ask` redirects to Studio Chat (or returns `404` without Studio).
 
+## Optional network consultation on Ask
+
+Set `networkConsultation: true` in the `web-chat` configuration to offer a
+separate account action in the mounted `/ask` box. It defaults off. This needs
+browser auth, agent discovery, A2A and a working guest policy. The site origin
+only (not preview) can request a review. Ordinary turns remain guest turns,
+even for an owner. There is no new signup, Studio grant or guest messaging tool.
+
+The existing screening call can suggest a second opinion. Only an admitted,
+settled, screened question with a matching public, approved specialist can
+lead to an offer. Sign in with an existing active local account, then review the
+exact message and all selected domains. A changed question must be asked
+locally again for fresh screening and routing. The server keeps offers in
+memory for ten minutes, with up to three reviews of two minutes each. A send
+consumes the offer before dispatch. Restarting cannot replay it. Each peer is
+asked once as a public caller, never with the site's trusted Brain credentials.
+
+The separate account conversation records review and outcome until the guest
+policy’s idle interval has elapsed from review creation, without renewal. It
+is excluded from chat listings, memory tracking and FAQ capture. The visitor's
+local answer, history and FAQ evidence do not absorb those messages. Deleting
+the guest conversation does not erase account records or copies held by peers.
+
 ## Budget-managed guest chat
 
 With guest configuration omitted, the runtime derives its origins from deployment

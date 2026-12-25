@@ -276,6 +276,70 @@ export function roomsRoutes({
             () => jsonResponse({ error: "Could not check this topic" }, 502),
           );
         }
+        if (body && typeof body === "object" && "assignmentUpdate" in body) {
+          const parsed = z
+            .strictObject({
+              expectedUserId: z.string(),
+              roomId: z.string().min(1).max(500),
+              assignmentUpdate: z.strictObject({
+                id: z.uuid(),
+                state: z.enum(["working", "ready", "failed", "cancelled"]),
+                sendId: z.uuid(),
+                text: z.string().trim().min(1).max(12000),
+                confirmed: z.literal(true),
+                thread: z.string().min(1).max(500).optional(),
+              }),
+            })
+            .safeParse(body);
+          if (!parsed.success) return invalid();
+          const {
+            roomId,
+            expectedUserId,
+            assignmentUpdate: update,
+          } = parsed.data;
+          if (expectedUserId !== userId)
+            return jsonResponse({ error: "Account changed" }, 403);
+          const source = await ask().request(roomMissedContract, {
+            userId,
+            roomId,
+          });
+          if (source.status !== "answered") return answer(source);
+          const unavailable = (): Response =>
+            jsonResponse(
+              { error: "Review this assignment and room again" },
+              409,
+            );
+          if (!source.data.hasBrain) return unavailable();
+          const view = await assignments.request(
+            JSON.stringify([personId, userId, roomId]),
+            { action: "check" },
+            source.data,
+            roomAnalyst(getContext()),
+          );
+          if (view.id !== update.id || view.state !== update.state)
+            return unavailable();
+          const rooms = await ask().request(roomsListContract, { userId });
+          if (rooms.status !== "answered") return answer(rooms);
+          const room = rooms.data.rooms.find((r) => r.id === roomId);
+          if (
+            room?.access !== "ready" ||
+            room.door ||
+            room.teams?.length ||
+            room.kind === "person" ||
+            room.kind === "brain" ||
+            !room.people.some((p) => p.is === "brain")
+          )
+            return unavailable();
+          return answer(
+            await ask().request(roomSendContract, {
+              roomId,
+              userId,
+              sendId: update.sendId,
+              text: update.text,
+              ...(update.thread ? { thread: update.thread } : {}),
+            }),
+          );
+        }
         if (body && typeof body === "object" && "assignment" in body) {
           const input = assignmentRequest.safeParse(body);
           if (!input.success) return invalid();

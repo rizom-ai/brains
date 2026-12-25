@@ -79,6 +79,8 @@ function expectedAnswer(name: string, answer: unknown): unknown {
     expectedVisibility: "restricted",
     sourceNoteId: "",
     sourceNoteHash: "",
+    sourceDecisionId: "",
+    sourceDecisionHash: "",
     project: "",
   });
   return expected;
