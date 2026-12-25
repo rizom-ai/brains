@@ -16,6 +16,7 @@ import type {
   GitSyncStatus,
   ImportResult,
   PullConflict,
+  FileRename,
   PullResult,
   RawEntity,
 } from "./results";
@@ -105,6 +106,13 @@ export interface IDirectorySync {
   ignorePulledWatchPaths(paths: string[], matchesHead: MatchesHead): void;
   /** The paths whose files are not already their stored entity's export. */
   withoutStoredEchoes(paths: string[]): Promise<string[]>;
+  /**
+   * Rename the entity of each renamed file with it. Answers the renames that
+   * were made; any other stays a removed file and a new one.
+   */
+  settleRenames(renames: FileRename[]): Promise<FileRename[]>;
+  /** Rename the entities of files the directory now holds under another name. */
+  settleMovedFiles(): Promise<void>;
   /** Hold back exports of what a pull removed until the batch queued as `batchId` deletes it. */
   recordPendingPullDeletes(paths: string[], batchId: string): Promise<void>;
   /** The remote deletion a pull recorded for this entity, while its delete job has not finished. */

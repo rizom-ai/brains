@@ -36,7 +36,10 @@ import {
   BRAIN_SIGN_IN_START_PATH,
 } from "./brain-sign-in";
 import type { AuthRuntimeReplicaOptions } from "./runtime-db";
-import { DEFAULT_SETUP_TOKEN_TTL_SECONDS } from "./setup-flow";
+import {
+  DEFAULT_SETUP_TOKEN_TTL_SECONDS,
+  type PasskeySetupRequired,
+} from "./setup-flow";
 import {
   renderOnboardingEmail,
   type OnboardingDetails,
@@ -48,6 +51,8 @@ import {
   studioAiToolsHref,
 } from "@brains/contracts";
 import packageJson from "../package.json";
+
+const SETUP_URL_TOOL = "auth-service_get_passkey_setup_url";
 
 /** First-passkey setup email recipient. The email's copy is built in. */
 const setupEmailSchema: z.ZodString = z.string().email();
@@ -212,20 +217,45 @@ interface AuthServiceState {
   readonly hasPasskeyCredentials: boolean;
 }
 
-async function requestSetupEmailIfNeeded(
+/**
+ * Hand the first-passkey setup link to the brain's owner: by email when mail
+ * can deliver it, and in the log otherwise, since nobody can sign in yet to
+ * ask for it.
+ */
+async function announceSetupLink(
   runtime: ServiceRuntime,
   config: AuthServiceConfig,
   service: AuthService,
 ): Promise<void> {
-  if (!config.setupEmail) return;
-  if (await service.hasPasskeyCredentials()) return;
-
-  const setup = await service.getPasskeySetupRequiredForDelivery();
+  const setup = await service.getPasskeySetupRequired();
   if (!setup) return;
 
-  const recipient = config.setupEmail;
+  if (config.setupEmail) {
+    const mail = await requestSetupEmail(
+      runtime,
+      config,
+      service,
+      setup,
+      config.setupEmail,
+    );
+    if (mail === "configured") return;
+  }
+
+  runtime.logger.warn(
+    `Passkey setup required: ${setup.setupUrl} (works once, until ${new Date(setup.expiresAt * 1000).toISOString()}; restart the brain for a new link)`,
+  );
+}
+
+/** Email the setup link, and say whether the brain has mail to do so with. */
+async function requestSetupEmail(
+  runtime: ServiceRuntime,
+  config: AuthServiceConfig,
+  service: AuthService,
+  setup: PasskeySetupRequired,
+  recipient: string,
+): Promise<"configured" | "not-configured"> {
   if (await service.hasSetupEmailDelivery(setup.setupTokenId, recipient)) {
-    return;
+    return "configured";
   }
 
   const greetingName =
@@ -250,9 +280,19 @@ async function requestSetupEmailIfNeeded(
     html: email.html,
     sensitivity: "secret",
   });
+  if (
+    delivered.status === "unavailable" ||
+    (delivered.status === "answered" &&
+      delivered.data.status === "failed" &&
+      delivered.data.failure === "transport-missing")
+  ) {
+    return "not-configured";
+  }
   if (delivered.status !== "answered" || delivered.data.status !== "sent") {
-    runtime.logger.warn("Passkey setup email delivery was not confirmed");
-    return;
+    runtime.logger.warn(
+      `Passkey setup email delivery was not confirmed; get the link with: brain tool ${SETUP_URL_TOOL}`,
+    );
+    return "configured";
   }
 
   await service.recordSetupEmailDelivery(
@@ -260,6 +300,7 @@ async function requestSetupEmailIfNeeded(
     recipient,
     delivered.data.deliveryId ? { deliveryId: delivered.data.deliveryId } : {},
   );
+  return "configured";
 }
 
 /**
@@ -332,9 +373,10 @@ const authServiceDefinition = defineServicePlugin({
       },
       accountSettingsRegistry: authAuthority.accountSettings.registry,
       autoStartInvitationDeliveryRecovery: false,
-      // The worker serves no `/setup`; a token it issued would replace the
-      // one whose link the web process logged.
-      issuesSetupLinks: !runtime.executionOnly,
+      // Issued once the brain is ready, which a worker or a one-shot command
+      // never is: a token it issued would replace the one whose link the
+      // running brain logged.
+      issuesSetupLinks: false,
       getInvitationDeliveryProvider: (
         channelType,
       ): ChannelDeliveryProvider | undefined =>
@@ -386,7 +428,7 @@ const authServiceDefinition = defineServicePlugin({
       { everyProcess: true },
     );
     runtime.registered(() => service.startInvitationDeliveryRecovery());
-    runtime.ready(() => requestSetupEmailIfNeeded(runtime, config, service));
+    runtime.ready(() => announceSetupLink(runtime, config, service));
 
     return {
       service,
@@ -401,7 +443,7 @@ const withAuthTools = withTools<
   AuthServiceState
 >(withAuthAuthority(authServiceDefinition), ({ state }): readonly Tool[] => [
   {
-    name: "auth-service_get_passkey_setup_url",
+    name: SETUP_URL_TOOL,
     description:
       "Get the first-passkey setup URL when passkey setup is required. Admin-only.",
     inputSchema: {},

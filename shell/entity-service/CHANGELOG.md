@@ -1,5 +1,90 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1213
+
+### Patch Changes
+
+- [#1984](https://github.com/rizom-ai/brains/pull/1984) [`16cf9e3`](https://github.com/rizom-ai/brains/commit/16cf9e39486b24f73f1f06e7cf93199cf4834e91) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain you trust is no longer answered from the copies you took of a third brain's shared entries: its questions are answered without them, while your own people read them as before. Two shared entries of one peer whose ids differ only in punctuation, such as `a.b` and `a-b`, now get a copy each instead of overwriting one another; copies you already hold keep their place.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1213
+  - @brains/contracts@0.2.0-alpha.1213
+  - @brains/db@0.2.0-alpha.1213
+  - @brains/utils@0.2.0-alpha.1213
+  - @brains/job-queue@0.2.0-alpha.1213
+  - @brains/messaging-service@0.2.0-alpha.1213
+
+## 0.2.0-alpha.1212
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1212
+  - @brains/contracts@0.2.0-alpha.1212
+  - @brains/db@0.2.0-alpha.1212
+  - @brains/utils@0.2.0-alpha.1212
+  - @brains/job-queue@0.2.0-alpha.1212
+  - @brains/messaging-service@0.2.0-alpha.1212
+
+## 0.2.0-alpha.1211
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1211
+  - @brains/contracts@0.2.0-alpha.1211
+  - @brains/db@0.2.0-alpha.1211
+  - @brains/utils@0.2.0-alpha.1211
+  - @brains/job-queue@0.2.0-alpha.1211
+  - @brains/messaging-service@0.2.0-alpha.1211
+
+## 0.2.0-alpha.1210
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1210
+  - @brains/contracts@0.2.0-alpha.1210
+  - @brains/db@0.2.0-alpha.1210
+  - @brains/utils@0.2.0-alpha.1210
+  - @brains/job-queue@0.2.0-alpha.1210
+  - @brains/messaging-service@0.2.0-alpha.1210
+
+## 0.2.0-alpha.1209
+
+### Patch Changes
+
+- Updated dependencies [[`b981ead`](https://github.com/rizom-ai/brains/commit/b981ead656ce702293aeee686945a95a5c23b507), [`d449229`](https://github.com/rizom-ai/brains/commit/d44922915f6fd935979de1084d472337866f52e1), [`e7004bb`](https://github.com/rizom-ai/brains/commit/e7004bb103ace89107aed2d3c8b2bde005a3441e)]:
+  - @brains/utils@0.2.0-alpha.1209
+  - @brains/contracts@0.2.0-alpha.1209
+  - @brains/assets@0.2.0-alpha.1209
+  - @brains/db@0.2.0-alpha.1209
+  - @brains/job-queue@0.2.0-alpha.1209
+  - @brains/messaging-service@0.2.0-alpha.1209
+
+## 0.2.0-alpha.1208
+
+### Patch Changes
+
+- Updated dependencies [[`3017966`](https://github.com/rizom-ai/brains/commit/301796612877418df759158f8ddac70731c80eee)]:
+  - @brains/utils@0.2.0-alpha.1208
+  - @brains/assets@0.2.0-alpha.1208
+  - @brains/contracts@0.2.0-alpha.1208
+  - @brains/db@0.2.0-alpha.1208
+  - @brains/job-queue@0.2.0-alpha.1208
+  - @brains/messaging-service@0.2.0-alpha.1208
+
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1207
+  - @brains/contracts@0.2.0-alpha.1207
+  - @brains/db@0.2.0-alpha.1207
+  - @brains/utils@0.2.0-alpha.1207
+  - @brains/job-queue@0.2.0-alpha.1207
+  - @brains/messaging-service@0.2.0-alpha.1207
+
 ## 0.2.0-alpha.1206
 
 ### Patch Changes
