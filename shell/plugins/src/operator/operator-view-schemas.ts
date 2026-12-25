@@ -28,6 +28,7 @@ import {
   operatorMeterBlockSchema as meterBlockSchema,
   operatorSeriesBlockSchema as seriesBlockSchema,
   operatorTimelineBlockSchema as timelineBlockSchema,
+  operatorMonthBlockSchema as monthBlockSchema,
   operatorProgressBlockSchema as progressBlockSchema,
 } from "./operator-display-blocks";
 import type {
@@ -716,6 +717,7 @@ const studioPanelBlockSchema = z.union([
   progressBlockSchema,
   seriesBlockSchema,
   timelineBlockSchema,
+  monthBlockSchema,
   queryBlockSchema,
   linksBlockSchema,
   studioListBlockSchema,

@@ -22,7 +22,7 @@ The calendar test app (`packages/brain-cli/test-apps/calendar`) is a working exa
 
 An event is an [`event`](./entity-types-reference.md#event) record: a title, a start, and optionally an end, a time zone, a place, a link and a rule for repeating. The body holds its notes. Events are **Restricted** (the owner's) or **Shared** (the team's), never public.
 
-- In Studio, **Home → Calendar** lists what is planned by day for the next 7, 30 or 90 days. Admins add an event with **Add event**.
+- In Studio, **Home → Calendar** shows a month as a calendar, each event on its day, with the same days as a list underneath. The links above the calendar go to the month before and after. Choosing an event in the calendar marks it in the list. Admins add an event with **Add event**.
 - In chat, ask the brain to plan, move or list events. It uses `calendar_act` (`add`, `reschedule`) and `calendar_list`, and works out time zone offsets itself.
 - A repeating event keeps its clock time when the clocks change.
 - Members see shared events. Admins also see the calendars the brain follows.

@@ -2,7 +2,7 @@
 id: A60
 theme: Shared team memory
 title: Keep a calendar
-canDo: Keep events as records, see what is planned by day in Studio beside calendars followed from elsewhere, subscribe Google Calendar, Apple Calendar or Outlook to the brain's events, and connect the Anchor's Google Calendar so each shows the other's events
+canDo: Keep events as records, see each month as a calendar in Studio beside calendars followed from elsewhere, subscribe Google Calendar, Apple Calendar or Outlook to the brain's events, and connect the Anchor's Google Calendar so each shows the other's events
 feature: "`calendar` add-on: `event` records, an iCalendar feed, followed iCalendar addresses, a Google Calendar connection and the Calendar page in Studio"
 packages:
   - "@brains/calendar"

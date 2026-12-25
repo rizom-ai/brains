@@ -6,6 +6,8 @@ interface Block {
   type: string;
   id?: string | undefined;
   label?: string | undefined;
+  month?: string | undefined;
+  today?: string | undefined;
   blocks?: Block[] | undefined;
   items?: Record<string, unknown>[] | undefined;
   primary?: Block[] | undefined;
@@ -17,6 +19,8 @@ const blockSchema: z.ZodType<Block> = z.lazy(() =>
     type: z.string(),
     id: z.string().optional(),
     label: z.string().optional(),
+    month: z.string().optional(),
+    today: z.string().optional(),
     blocks: z.array(blockSchema).optional(),
     items: z.array(z.record(z.string(), z.unknown())).optional(),
     primary: z.array(blockSchema).optional(),
@@ -42,12 +46,23 @@ const HOLIDAYS = [
 describe("the Calendar page", () => {
   let brain: CalendarBrain;
 
-  async function columns(
-    ...page: Parameters<CalendarBrain["page"]>
-  ): Promise<{ view: Record<string, unknown>; days: Block[]; aside: Block[] }> {
+  async function columns(...page: Parameters<CalendarBrain["page"]>): Promise<{
+    view: Record<string, unknown>;
+    blocks: Block[];
+    grid: Block | undefined;
+    days: Block[];
+    aside: Block[];
+  }> {
     const { view } = await brain.page(...page);
-    const [block] = z.array(blockSchema).parse(view["blocks"]);
-    return { view, days: block?.primary ?? [], aside: block?.aside ?? [] };
+    const blocks = z.array(blockSchema).parse(view["blocks"]);
+    const block = blocks.find(({ type }) => type === "columns");
+    return {
+      view,
+      blocks,
+      grid: blocks.find(({ type }) => type === "month"),
+      days: block?.primary ?? [],
+      aside: block?.aside ?? [],
+    };
   }
 
   beforeEach(async () => {
@@ -77,16 +92,19 @@ describe("the Calendar page", () => {
   it("lists what is planned, a day at a time", async () => {
     const { view, days } = await columns();
     expect(view).toMatchObject({
-      title: "The next 30 days",
+      title: "March 2027",
       description: "Times are shown in Europe/Amsterdam.",
       status: { label: "6 events" },
     });
-    expect(days.map((day) => day.label).slice(0, 3)).toEqual([
+    expect(days.map((day) => day.label).slice(0, 4)).toEqual([
+      "Monday 8 March",
       "Today, Wednesday 10 March",
       "Tomorrow, Thursday 11 March",
       "Monday 15 March",
     ]);
-    const [today, tomorrow, monday] = days.map((day) => day.blocks?.[0]?.items);
+    const [, today, tomorrow, monday] = days.map(
+      (day) => day.blocks?.[0]?.items,
+    );
     expect(today).toEqual([
       {
         id: "brain:team-day-2027-03-10:2027-03-10T00:00:00.000Z",
@@ -111,15 +129,91 @@ describe("the Calendar page", () => {
     });
   });
 
-  it("looks as far ahead as the period chosen", async () => {
-    const week = await columns(undefined, { period: "week" });
-    expect(week.view).toMatchObject({
-      title: "The next 7 days",
-      status: { label: "3 events" },
+  it("draws the month as a calendar, each event on its day", async () => {
+    await brain.pageAct("subscribe", {
+      url: "https://holidays.example/nl.ics",
     });
-    const quarter = await columns(undefined, { period: "quarter" });
-    expect(quarter.view["title"]).toBe("The next 90 days");
-    expect(quarter.days.length).toBeGreaterThan(week.days.length);
+    const { grid } = await columns();
+    expect(grid).toMatchObject({
+      label: "March 2027",
+      month: "2027-03",
+      today: "2027-03-10",
+    });
+    const on = (day: string): Record<string, unknown>[] =>
+      (grid?.items ?? []).filter((item) => item["day"] === day);
+    expect(on("2027-03-11")).toEqual([
+      {
+        id: "brain:kickoff-2027-03-11:2027-03-11T09:00:00.000Z@2027-03-11",
+        day: "2027-03-11",
+        title: "Kickoff",
+        time: "10:00",
+        target: "brain:kickoff-2027-03-11:2027-03-11T09:00:00.000Z",
+      },
+    ]);
+    // A cancelled event stays, marked; an event of several days is on each.
+    expect(on("2027-03-10")).toMatchObject([
+      { title: "Team day", tone: "warn" },
+    ]);
+    expect(
+      [
+        "2027-03-19",
+        "2027-03-20",
+        "2027-03-21",
+        "2027-03-22",
+        "2027-03-23",
+      ].map((day) => on(day).map((item) => item["title"])),
+    ).toEqual([
+      [],
+      ["Spring festival"],
+      ["Spring festival"],
+      // Monday 22 March also has the weekly standup.
+      ["Spring festival", "Standup"],
+      [],
+    ]);
+    expect(on("2027-03-29").map((item) => item["time"])).toEqual(["09:30"]);
+  });
+
+  it("shows the month asked for, with the way to the months beside it", async () => {
+    const march = await columns();
+    const moves = (blocks: Block[]): unknown =>
+      blocks.find(({ id }) => id === "months")?.items;
+    expect(moves(march.blocks)).toEqual([
+      {
+        label: "February",
+        target: { kind: "query", query: { month: "2027-02" } },
+      },
+      {
+        label: "April",
+        target: { kind: "query", query: { month: "2027-04" } },
+      },
+    ]);
+
+    const april = await columns(undefined, { month: "2027-04" });
+    expect(april.view).toMatchObject({
+      title: "April 2027",
+      status: { label: "5 events" },
+    });
+    expect(april.grid).toMatchObject({ month: "2027-04", today: "2027-03-10" });
+    // The grid's weeks run from Monday 29 March to Sunday 2 May.
+    expect(april.days[0]?.label).toBe("Monday 29 March");
+    expect(moves(april.blocks)).toEqual([
+      {
+        label: "March",
+        target: { kind: "query", query: { month: "2027-03" } },
+      },
+      {
+        label: "This month",
+        target: { kind: "query", query: { month: null } },
+      },
+      { label: "May", target: { kind: "query", query: { month: "2027-05" } } },
+    ]);
+
+    const january = await columns(undefined, { month: "2027-01" });
+    expect(moves(january.blocks)).toMatchObject([
+      { label: "December 2026" },
+      { label: "This month" },
+      { label: "February" },
+    ]);
   });
 
   it("shows a followed calendar's events with their calendar's name", async () => {
@@ -193,8 +287,6 @@ describe("the Calendar page", () => {
   it("says so when nothing is planned", async () => {
     const empty = await calendarBrain();
     const { view } = await empty.page();
-    expect(JSON.stringify(view)).toContain(
-      "Nothing is planned in the next 30 days.",
-    );
+    expect(JSON.stringify(view)).toContain("Nothing is planned in March 2027.");
   });
 });

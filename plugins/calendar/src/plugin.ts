@@ -17,9 +17,8 @@ import {
 import { getErrorMessage } from "@brains/utils/error";
 import type { z } from "@brains/utils/zod";
 import { dayIn } from "./agenda";
-import { DAY_MS, utcDay } from "./model";
 import {
-  PERIODS,
+  gridOf,
   calendarQuerySchema,
   calendarWorkspace,
   calendarWorkspaceActions,
@@ -101,11 +100,11 @@ export interface CalendarState {
   readonly google: GoogleConnection;
   /** Read the followed calendars again and bring Google in step, now. */
   refresh(): Promise<{ read: number; failed: number }>;
-  /** What the Calendar page shows a caller for a period. */
+  /** What the Calendar page shows a caller for a month; this one unless named. */
   page(
     caller: OperatorCaller | null,
     entities: EntityReader,
-    period: CalendarData["period"],
+    month: string | undefined,
     outcome?: CalendarData["outcome"],
   ): Promise<CalendarData>;
   readonly routes: readonly WebRouteDefinition[];
@@ -261,23 +260,22 @@ export function createCalendarPackage(
           page: async (
             caller,
             entities,
-            period,
+            asked,
             outcome,
           ): Promise<CalendarData> => {
             const admin = caller?.permission === "admin";
             const today = dayIn(now(), timezone);
+            const month = asked ?? today.slice(0, 7);
+            const grid = gridOf(month);
             const listing = await read(caller, entities, {
-              from: today,
-              // That many days on by the calendar, whatever the clocks do.
-              to: utcDay(
-                new Date(Date.parse(today) + PERIODS[period].days * DAY_MS),
-              ),
+              from: grid.from,
+              to: grid.until,
               limit: 500,
             });
             return {
               timezone,
               today,
-              period,
+              month,
               admin,
               events: listing.events,
               more: listing.more,
@@ -309,8 +307,8 @@ export function createCalendarPackage(
         return [
           calendarWorkspace.bind(context, {
             load: ({ caller, entities, query }) => {
-              const { period, google } = query.get(calendarQuerySchema);
-              return state.page(caller, entities, period ?? "month", google);
+              const { month, google } = query.get(calendarQuerySchema);
+              return state.page(caller, entities, month, google);
             },
             actions: [
               add.bind(context, ({ entities, input, config }) =>

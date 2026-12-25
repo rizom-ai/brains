@@ -12,6 +12,8 @@ import type {
   OperatorSeriesPoint,
   OperatorTimelineBlock,
   OperatorTimelineItem,
+  OperatorMonthBlock,
+  OperatorMonthItem,
   OperatorStatItem,
   OperatorStatsBlock,
   OperatorTextBlock,
@@ -154,6 +156,8 @@ export type RuntimeOperatorSeriesPoint = OperatorSeriesPoint;
 export type RuntimeOperatorSeriesBlock = OperatorSeriesBlock;
 export type RuntimeOperatorTimelineItem = OperatorTimelineItem;
 export type RuntimeOperatorTimelineBlock = OperatorTimelineBlock;
+export type RuntimeOperatorMonthItem = OperatorMonthItem;
+export type RuntimeOperatorMonthBlock = OperatorMonthBlock;
 
 export interface RuntimeOperatorQueryOption {
   readonly value: string;
@@ -578,6 +582,7 @@ export type RuntimeStudioOperatorPanelBlock =
   | RuntimeOperatorProgressBlock
   | RuntimeOperatorSeriesBlock
   | RuntimeOperatorTimelineBlock
+  | RuntimeOperatorMonthBlock
   | RuntimeOperatorQueryBlock
   | RuntimeOperatorLinksBlock
   | RuntimeStudioOperatorListBlock

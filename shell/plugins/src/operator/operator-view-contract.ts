@@ -22,6 +22,7 @@ import type {
   OperatorProgressBlock,
   OperatorSeriesBlock,
   OperatorTimelineBlock,
+  OperatorMonthBlock,
 } from "./operator-display-blocks";
 import type {
   OperatorQuerySelectControl,
@@ -351,6 +352,7 @@ export type OperatorPanelBlock<
   | OperatorProgressBlock
   | OperatorSeriesBlock
   | OperatorTimelineBlock
+  | OperatorMonthBlock
   | OperatorQueryBlock
   | OperatorLinksBlock
   | OperatorActionBlock<TAction>

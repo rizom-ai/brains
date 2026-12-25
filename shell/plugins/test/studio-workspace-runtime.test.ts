@@ -121,6 +121,55 @@ it("accepts a timeline of dated events within a forward window", () => {
   ).toBe(false);
 });
 
+it("accepts a month of events placed on their days", () => {
+  const month = (block: Record<string, unknown>): unknown => ({
+    blocks: [
+      {
+        type: "month",
+        id: "grid",
+        label: "March 2027",
+        month: "2027-03",
+        today: "2027-03-10",
+        items: [
+          {
+            id: "kickoff",
+            day: "2027-03-11",
+            title: "Kickoff",
+            time: "10:00",
+            tone: "good",
+            target: "row",
+          },
+        ],
+        ...block,
+      },
+    ],
+  });
+  const parse = (input: unknown): boolean =>
+    safeParseRuntimeStudioOperatorView(input, {
+      actions: [],
+      permission: "trusted",
+    }).success;
+
+  expect(parse(month({}))).toBe(true);
+  expect(parse(month({ today: undefined }))).toBe(true);
+  expect(parse(month({ month: "2027-13" }))).toBe(false);
+  expect(parse(month({ month: "March" }))).toBe(false);
+  expect(
+    parse(month({ items: [{ id: "event", day: "tomorrow", title: "x" }] })),
+  ).toBe(false);
+  expect(
+    parse(
+      month({
+        items: Array.from({ length: 501 }, (_, index) => ({
+          id: `event-${index}`,
+          day: "2027-03-11",
+          title: "x",
+        })),
+      }),
+    ),
+  ).toBe(false);
+});
+
 it("lets list items carry the time they happened, read as a log", () => {
   const log = (at: string): unknown => ({
     blocks: [

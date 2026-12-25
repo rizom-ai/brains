@@ -5,7 +5,7 @@ import {
   type WorkspaceActionDefinition,
 } from "@brains/sdk/services";
 import { z } from "@brains/utils/zod";
-import { agendaItemSchema, type AgendaItem } from "./agenda";
+import { agendaItemSchema, dayIn, type AgendaItem } from "./agenda";
 import { eventEntity } from "./entity/event-entity";
 import { calendarResetLinks, linksOutput } from "./feed";
 import { DAY_MS } from "./model";
@@ -21,23 +21,32 @@ import {
   calendarUnsubscribe,
 } from "./subscriptions";
 
-type PeriodSchema = z.ZodEnum<{
-  week: "week";
-  month: "month";
-  quarter: "quarter";
-}>;
-const periodSchema: PeriodSchema = z.enum(["week", "month", "quarter"]);
-export type CalendarPeriod = z.output<PeriodSchema>;
+/** A month of a year: `2027-03`. */
+const monthSchema: z.ZodString = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
-/** How far ahead each period looks, and what the page calls it. */
-export const PERIODS: Record<
-  CalendarPeriod,
-  { days: number; label: string; title: string }
-> = {
-  week: { days: 7, label: "7 days", title: "The next 7 days" },
-  month: { days: 30, label: "30 days", title: "The next 30 days" },
-  quarter: { days: 90, label: "90 days", title: "The next 90 days" },
-};
+const iso = (time: number): string => new Date(time).toISOString().slice(0, 10);
+
+/** The month so many months away from one. */
+function monthFrom(month: string, months: number): string {
+  const [year = 0, number = 1] = month.split("-").map(Number);
+  return iso(Date.UTC(year, number - 1 + months, 1)).slice(0, 7);
+}
+
+/**
+ * The days a month's page shows: its weeks, whole, from Monday. `until` is
+ * the day after the last one.
+ */
+export function gridOf(month: string): { from: string; until: string } {
+  const first = Date.parse(`${month}-01T00:00:00Z`);
+  const next = Date.parse(`${monthFrom(month, 1)}-01T00:00:00Z`);
+  // getUTCDay counts from Sunday; a week here starts on Monday.
+  const before = (new Date(first).getUTCDay() + 6) % 7;
+  const after = (8 - new Date(next).getUTCDay()) % 7;
+  return {
+    from: iso(first - before * DAY_MS),
+    until: iso(next + after * DAY_MS),
+  };
+}
 
 type OutcomeSchema = z.ZodEnum<{
   connected: "connected";
@@ -51,11 +60,12 @@ const outcomeSchema: OutcomeSchema = z.enum([
 ]);
 
 type CalendarQuerySchema = z.ZodObject<{
-  period: z.ZodOptional<PeriodSchema>;
+  month: z.ZodOptional<z.ZodString>;
   google: z.ZodOptional<OutcomeSchema>;
 }>;
 export const calendarQuerySchema: CalendarQuerySchema = z.object({
-  period: periodSchema.optional(),
+  /** The month shown; this month when left out. */
+  month: monthSchema.optional(),
   /** How connecting Google Calendar went, on the way back from Google. */
   google: outcomeSchema.optional(),
 });
@@ -75,7 +85,7 @@ const OUTCOME_NOTICES = {
 type CalendarDataSchema = z.ZodObject<{
   timezone: z.ZodString;
   today: z.ZodString;
-  period: PeriodSchema;
+  month: z.ZodString;
   admin: z.ZodBoolean;
   events: z.ZodArray<typeof agendaItemSchema>;
   more: z.ZodBoolean;
@@ -88,7 +98,7 @@ type CalendarDataSchema = z.ZodObject<{
 export const calendarDataSchema: CalendarDataSchema = z.object({
   timezone: z.string(),
   today: z.string(),
-  period: periodSchema,
+  month: monthSchema,
   /** Whether the reader runs the calendar: its calendars and addresses show. */
   admin: z.boolean(),
   events: z.array(agendaItemSchema),
@@ -182,6 +192,60 @@ function lastDay(event: AgendaItem): string | undefined {
     : undefined;
 }
 
+const monthName = new Intl.DateTimeFormat("en-GB", {
+  month: "long",
+  timeZone: "UTC",
+});
+
+/** A month by name, with its year when asked. */
+function monthLabel(month: string, year: boolean): string {
+  const name = monthName.format(new Date(`${month}-01T00:00:00Z`));
+  return year ? `${name} ${month.slice(0, 4)}` : name;
+}
+
+/** The way to another month, named with its year when that differs. */
+function monthLink(
+  to: string,
+  shown: string,
+): { label: string; target: { query: { month: string } } } {
+  return {
+    label: monthLabel(to, to.slice(0, 4) !== shown.slice(0, 4)),
+    target: { query: { month: to } },
+  };
+}
+
+interface GridItem {
+  id: string;
+  day: string;
+  title: string;
+  time?: string;
+  tone?: "warn";
+  target: string;
+}
+
+/** An event on each day it covers: its time on the day it starts. */
+function onItsDays(event: AgendaItem, timezone: string): GridItem[] {
+  // The last instant it covers: its end is where it is over.
+  const last = new Date(Date.parse(event.end) - 1);
+  const until = event.allDay ? iso(last.getTime()) : dayIn(last, timezone);
+  const days = Math.max(
+    0,
+    Math.round((Date.parse(until) - Date.parse(event.day)) / DAY_MS),
+  );
+  const time = event.time?.split("–")[0];
+  return Array.from({ length: days + 1 }, (_, index) => {
+    const day = iso(Date.parse(event.day) + index * DAY_MS);
+    return {
+      id: `${event.id}@${day}`,
+      day,
+      title: event.title,
+      ...(index === 0 && time ? { time } : {}),
+      ...(event.cancelled ? { tone: "warn" as const } : {}),
+      target: event.id,
+    };
+  });
+}
+
 const KIND_LABELS = {
   brain: "Kept in this brain",
   subscribed: "Followed",
@@ -205,8 +269,8 @@ const moment = new Intl.DateTimeFormat("en-GB", {
 });
 
 /**
- * The Calendar page: what is planned, day by day, from the brain's own
- * events and the calendars it follows; beside it, for those who run the
+ * The Calendar page: a month as a calendar, from the brain's own events and
+ * the calendars it follows, and under it the same days as a list; beside it, for those who run the
  * calendar, the calendars it follows and the addresses that show its events
  * elsewhere.
  */
@@ -234,10 +298,12 @@ export const calendarWorkspace: ReturnType<
   view: ({ data }) => {
     const days = byDay(data.events);
     const { google } = data;
-    const period = PERIODS[data.period];
+    const title = monthLabel(data.month, true);
+    const grid = gridOf(data.month);
+    const thisMonth = data.today.slice(0, 7);
     return {
       kicker: "Calendar",
-      title: period.title,
+      title,
       description: `Times are shown in ${data.timezone.replaceAll("_", " ")}.`,
       status: {
         label:
@@ -245,15 +311,6 @@ export const calendarWorkspace: ReturnType<
             ? "1 event"
             : `${data.events.length}${data.more ? "+" : ""} events`,
         tone: "neutral",
-      },
-      headQuery: {
-        key: "period",
-        label: "Period",
-        value: data.period,
-        options: periodSchema.options.map((value) => ({
-          value,
-          label: PERIODS[value].label,
-        })),
       },
       ...(data.admin
         ? {
@@ -306,6 +363,28 @@ export const calendarWorkspace: ReturnType<
           ? [{ type: "notice" as const, ...OUTCOME_NOTICES[data.outcome] }]
           : []),
         {
+          type: "links",
+          id: "months",
+          items: [
+            monthLink(monthFrom(data.month, -1), data.month),
+            ...(data.month === thisMonth
+              ? []
+              : [{ label: "This month", target: { query: { month: null } } }]),
+            monthLink(monthFrom(data.month, 1), data.month),
+          ],
+        },
+        {
+          type: "month",
+          id: "month",
+          label: title,
+          month: data.month,
+          today: data.today,
+          items: data.events
+            .flatMap((event) => onItsDays(event, data.timezone))
+            .filter(({ day }) => day >= grid.from && day < grid.until)
+            .slice(0, 500),
+        },
+        {
           type: "columns",
           id: "calendar",
           primary:
@@ -314,7 +393,7 @@ export const calendarWorkspace: ReturnType<
                   {
                     type: "notice",
                     tone: "neutral",
-                    text: `Nothing is planned in ${period.title.toLowerCase()}.`,
+                    text: `Nothing is planned in ${title}.`,
                   },
                 ]
               : days.map(([day, events]) => ({
