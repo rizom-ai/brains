@@ -337,6 +337,36 @@ export interface OperatorMatrixBlock<
   readonly cells: readonly OperatorMatrixCell<TAction>[];
 }
 
+/** One event on a day of a month. */
+export interface OperatorMonthItem {
+  readonly id: string;
+  /** The day it is on: `2027-03-15`. */
+  readonly day: string;
+  readonly title: string;
+  /** When on that day, as the view words it, such as `09:30`. */
+  readonly time?: string | undefined;
+  readonly tone?: OperatorTone | undefined;
+  /** What choosing the event opens. */
+  readonly link?: OperatorLinkTarget | undefined;
+  /** A row elsewhere in the view to mark, for an event with no link. */
+  readonly target?: string | undefined;
+}
+
+/**
+ * A month as a calendar: whole weeks from Monday, each event on its day. The
+ * view places events by day, so it decides the time zone.
+ */
+export interface OperatorMonthBlock {
+  readonly type: "month";
+  readonly id: string;
+  readonly label: string;
+  /** The month shown: `2027-03`. */
+  readonly month: string;
+  /** The day to mark as today, where the view's reader is. */
+  readonly today?: string | undefined;
+  readonly items: readonly OperatorMonthItem[];
+}
+
 export type OperatorPanelBlock<
   TAction extends AnyWorkspaceActionDefinition = never,
 > =
@@ -351,6 +381,7 @@ export type OperatorPanelBlock<
   | OperatorProgressBlock
   | OperatorSeriesBlock
   | OperatorTimelineBlock
+  | OperatorMonthBlock
   | OperatorQueryBlock
   | OperatorLinksBlock
   | OperatorActionBlock<TAction>

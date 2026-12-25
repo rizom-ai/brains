@@ -205,6 +205,7 @@ Service plugins live in `plugins/` and provide tools, handlers, routes, orchestr
 | `plugins/notifications`      | Notification routing for transactional and administrative messages                                                                                                     |
 | `plugins/public-spend`       | One budget for the model calls a brain makes for other people (public Ask, Paperstage), set in Studio                                                                  |
 | `plugins/oauth-broker`       | Managed OAuth broker: one central callback per provider, one-time grants for instance brains                                                                           |
+| `plugins/calendar`           | Compound `event` entity with the Calendar page in Studio, an iCalendar feed, followed iCalendar addresses and a Google Calendar connection                             |
 | `plugins/opportunity-agenda` | The Opportunities agenda in Studio over `opportunity` records: what to act on, next steps, decide, waiting; prepares suggested calls and pass themes in the background |
 | `plugins/knowledge-map`      | The corpus in semantic space with topic territories: a site section and a Dashboard widget                                                                             |
 | `plugins/onboarding`         | Canonical onboarding playbook bundle and its activation                                                                                                                |
