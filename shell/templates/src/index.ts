@@ -29,6 +29,10 @@ export {
   EntityActionRequiredLevelSchema,
   entityActionPolicyRuleSchema,
   entityActionPolicyConfigSchema,
+  groupActionPolicyRuleSchema,
+  groupActionPolicyConfigSchema,
+  mergeGroupActions,
+  normalizeGroupName,
   EntityActionPermissionError,
 } from "./permission-service";
 export type {
@@ -41,6 +45,9 @@ export type {
   EntityActionPolicyConfigInput,
   EntityActionPolicyEntry,
   EntityActionPolicy,
+  GroupActionPolicyRule,
+  GroupActionPolicyConfig,
+  GroupActionPolicyConfigInput,
   ConfiguredPrincipalSeeds,
   PermissionConfig,
   PermissionRule,

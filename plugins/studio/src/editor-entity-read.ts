@@ -7,6 +7,7 @@ import { createArtifactResponse } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import { isRawEntityType } from "./config";
 import { STUDIO_THUMBNAIL_WIDTH } from "./studio-thumbnail";
+import { entryAccessFields } from "./access-fields";
 import { getTypeCapabilities } from "./editor-access";
 import { splitEntityContent } from "./editor-content";
 import { type StudioRequestAccess } from "./editor-contracts";
@@ -163,6 +164,7 @@ export async function handleGetEntities(
     }
     const { entity } = work;
     const group = groupOf(work);
+    const accessFields = await entryAccessFields(context, access, work);
     const offersGroup =
       work.viaGroup ||
       (await keepingGroups(context, access, entityType)).length > 0;
@@ -201,6 +203,7 @@ export async function handleGetEntities(
           ...(offersGroup && group !== undefined && { [GROUP_FIELD]: group }),
         },
         displayTitle: entityDisplayTitle(context, entity),
+        ...(accessFields && { accessFields }),
         body,
         contentHash: entity.contentHash,
         created: entity.created,

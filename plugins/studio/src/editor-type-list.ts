@@ -89,7 +89,7 @@ export async function handleListTypes(
       const schema = context.entities.getEffectiveFrontmatterSchema(entityType);
       if (!schema && !media) continue;
       const count = counts.get(entityType) ?? 0;
-      const capabilities = deriveTypeCapabilities(
+      const capabilities = await deriveTypeCapabilities(
         context,
         entityType,
         count,
@@ -127,7 +127,7 @@ export async function handleListTypes(
         ...(entityType === SITE_TEXT_TYPE && { fieldsPerEntry: true }),
         ...(containedIn !== undefined && { containedIn }),
         ...definedFields({
-          refinesInto: refineTargetOf(
+          refinesInto: await refineTargetOf(
             context,
             entityType,
             access,

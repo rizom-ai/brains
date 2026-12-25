@@ -46,7 +46,7 @@ A trusted person also sees the restricted records kept for a people group they a
 A save goes through what a Studio edit goes through:
 
 - the type's adapter reads the document; one it cannot read (a schema it fails, frontmatter that is not YAML) answers 422 with the reason and changes nothing;
-- the entity action policy and the visibility policy apply at the saver's permission level, and moving into a published status needs the publish action; a refusal answers 403 and is recorded in the audit log;
+- the entity action policy, with what the saver's people groups are granted on top of their permission level, and the visibility policy apply; moving into a published status needs the publish action, and so does making an entity `public` that was not; a refusal answers 403 and is recorded in the audit log;
 - a file that names no `visibility` keeps the stored one;
 - the write only goes through over the version it was based on: the one `If-Match` names, or else the one this app password last read or saved. A save naming an older version answers 412. A save naming none, over a newer version than this app password last had, is kept as a conflict in the Inbox, where it can be applied or dismissed, and answers 204; the newer version stays;
 - a markdown file larger than `maxFileBytes` (default 5 MiB) answers 413;
@@ -73,7 +73,7 @@ One hidden folder is kept instead of forgotten: `.obsidian` at the root, where O
 
 ## Creating and deleting
 
-A new file creates the entity its path names, only if none is there yet: `post/first.md` is the post `first`, a file at the root is a note. The path must be one `brain-data/` could hold; any other answers 403. A file that names no `visibility` is public, as an imported file is. An id already taken, by an entity the person may see or not, answers 412. `If-None-Match: *` saves only if no file is there.
+A new file creates the entity its path names, only if none is there yet: `post/first.md` is the post `first`, a file at the root is a note. The path must be one `brain-data/` could hold; any other answers 403. A file that names no `visibility` is public, as an imported file is, from someone who may publish its type; from anyone else it is `shared`. So is a new image or document. An id already taken, by an entity the person may see or not, answers 412. `If-None-Match: *` saves only if no file is there.
 
 A file is created inside a folder that exists. A new folder (`MKCOL`) is only a place to save into: it is the person's own, in memory, until an entity is saved inside it, and that entity's id is what makes the folder real. A folder at the root must be an entity type.
 

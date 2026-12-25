@@ -37,6 +37,23 @@ function keptTargets(
   return asked;
 }
 
+type GroupNames = ReturnType<
+  ReturnType<StudioContext["entitySharing"]>["memberGroupNames"]
+>;
+const requestGroups = new WeakMap<StudioRequestAccess, GroupNames>();
+
+/** The names of the groups this person is in, for what those let them do. */
+export function memberGroupNames(
+  context: StudioContext,
+  access: StudioRequestAccess,
+): GroupNames {
+  const known = requestGroups.get(access);
+  if (known) return known;
+  const asked = context.entitySharing().memberGroupNames(access.principal);
+  requestGroups.set(access, asked);
+  return asked;
+}
+
 /**
  * This person's own view, to spread into a read. Never for a read whose
  * result reaches anyone else: a room, another package or the public.
@@ -114,8 +131,8 @@ export async function readWorkEntity(
 }
 
 /**
- * The group the editor shows for an entry. A member working on it as the
- * group's sees that group, and no level to choose; kept for several, neither.
+ * The group the editor shows for an entry: for a member working on it as the
+ * group's, that group; kept for several, none.
  * Someone whose role reads it anyway sees no group and sets its level as
  * before: the Share panel is where an Admin manages its groups.
  */

@@ -46,6 +46,11 @@ export interface SystemServices {
   ) => Promise<KeptForMember[]>;
   /** The people groups someone is in now; every one for an Admin. */
   memberGroupIds: (actor: ActorRef) => Promise<readonly string[]>;
+  /**
+   * The names of the groups someone is a member of now, an Admin's own too;
+   * none, unasked, while the brain grants no group an action.
+   */
+  memberGroupNames: (actor: ActorRef) => Promise<readonly string[]>;
 
   /** AI query — direct service call */
   query: (

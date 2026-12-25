@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress. Phases 1 and 3 are built: a member writes a note for a group they are in, another member edits it, and its members find it in Studio, on the drive and when they ask the brain. Nobody else finds it.
+In progress. Phases 1 to 3 are built, and phase 4 except for proposing publication. A member writes a note for a group they are in, another member edits it, and its members find it in Studio, on the drive and when they ask the brain. Nobody else finds it. A group's rights per type apply wherever its members write, a member shares a group's record with everyone invited in, and making a record public takes the right to publish its type.
 
 ## Where this ends up
 
@@ -21,7 +21,7 @@ One brain serves an organization whose circles see different things.
 - **The levels stay.** `public`, `shared` and `restricted` are the places every brain has. `shared` is the floor everyone invited in reads.
 - **A group's room is a `restricted` record kept for that group.** The record carries a group read grant bound to its sharing key (`shell/auth-service/src/entity-read-grant-store.ts`). Membership is read at each access, so leaving a group ends access at once.
 - **Members hold authority over their room.** An active member keeps a record for their own group and edits what is kept for it. An Admin does so for any group.
-- **Roles stay as the built-in groups.** `permissions.entityActions` (`shell/app/src/resolver/permissions.ts`) is keyed by role today. Phase 2 lets it name people groups too.
+- **Roles stay as the built-in groups.** `permissions.entityActions` (`shell/app/src/resolver/permissions.ts`) is keyed by role. `permissions.groupActions` beside it names people groups, and only adds to what a role may do.
 - **Admins read everything.** A room hides a record from other members and from the public, not from the brain's Admins.
 
 ## Phases
@@ -29,9 +29,9 @@ One brain serves an organization whose circles see different things.
 Each phase is its own change, tests first.
 
 1. **A group's own notes in Studio.** Built. The editor offers a member their groups in place of a level. A note written for a group is `restricted` and kept for it; its members open and save it. A note made from a group's room is written for that group. A save by a member cannot move the note to other readers.
-2. **Rights per group per kind.** `permissions.entityActions` accepts a people group beside a role, for create, update, move outward and publish.
+2. **Rights per group per kind.** Built. `permissions.groupActions` grants a people group create, update, delete, extract or publish per entity type, on top of the role; an action set to `never` stays closed. Studio, the brain's own tools and the drive read a signed-in person's memberships at each request (`membershipsOf` in `shell/plugins/src/service/kept-targets.ts`), and read none while the brain grants no group anything. The jobs that generate an entry, the Publishing page, the Inbox, forms, conflicts, email workflows and agent connections still go by role alone.
 3. **A member finds the room's records wherever they work.** Built. Reads take the records kept for a person's groups beside what their role reads (`shell/entity-service/src/kept-targets.ts`). Studio uses it in the Library, Home, search, collections and field suggestions; the drive in its folders, search and saves. The brain reads them for a Trusted person only where nobody else reads the answer, and an answer made from a group's records stays with that group: it is held back when the chat is shared, when a room gains people, and from channel pickup. Still to follow: on a group's record a member cannot use Ask beside the entry, comments, language versions, **Refine** or **Keep mine** after a conflict, nor change the details or the file of a kept image or document; the brain's generate, link and workspace tools do not read a group's records.
-4. **Moving outward.** A member with the right moves a record from a room to a wider place. Publishing is a right of its own, and someone without it proposes publication.
+4. **Moving outward.** Built, except proposing. A member who may update a type moves a group's record of it to `shared` in Studio; the group keeps its grant, and only an Admin moves it back, to another group or off the group. Making a record `public` takes the `publish` action for its type, by role or by group, wherever a person sets it: in Studio, through the brain's own tools and on the drive. A new record that names no level is public only from someone with that right, and `shared` from anyone else. Someone without the right is told to ask an Admin. Still to follow: proposing publication, which needs a stored request naming the record, the person and the level, a place where those who may publish see it, and one action that applies it after checking the right, the version and the audience again.
 5. **The place travels with the record.** The group is stored with the record in the content repository, so a rebuild, an outside edit and a rename keep it. Many records are placed at once.
 6. **Rooms beside a public site.** A test app runs both, and one end-to-end test shows a room's record never reaches a visitor or the built site.
 
