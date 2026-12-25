@@ -953,7 +953,7 @@ A Studio save keeps the stored `about` and `skills` and writes only `notes`. A `
 
 `did` is retired; `repoDid` and `brainDid` replace it.
 
-Creating an agent from a URL through `system_create` uses the standard confirmation flow, fetches and verifies the agent card, and saves the agent as `discovered`. `agent_connect` verifies a new domain and saves it as approved. To approve, restore, or archive a saved agent, use `agent_set_standing`. Only approved agents can be called, and production builds publish only approved agents' pages.
+Creating an agent from a URL through `system_create` uses the standard confirmation flow, fetches and verifies the agent card, and saves the agent as `discovered`. `agent_connect` verifies a new domain and saves it as approved; it never approves or restores one already saved. To approve, restore, or archive a saved agent, use `agent_set_standing`. Only approved agents can be called, and production builds publish only approved agents' pages.
 
 ### `shared-copy`
 

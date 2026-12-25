@@ -223,6 +223,28 @@ describe("skills a peer shows only this brain", () => {
     expect(asked).toEqual([]);
   });
 
+  it("keeps what a peer saved above public shows, for as long as it is saved", async () => {
+    const { harness } = await setup();
+    const entities = harness.getEntityService();
+    const saved = await entities.getEntity({
+      entityType: "agent",
+      id: "jo.example",
+    });
+    if (!saved) throw new Error("Expected Jo to be saved");
+    await entities.updateEntity({ entity: { ...saved, visibility: "shared" } });
+    const context = { runtimeState: harness.getMockShell().getRuntimeState() };
+    const shown = async (): Promise<string[]> => [
+      ...(await trustedSkillsByAgent(context, "shared")).keys(),
+    ];
+
+    await refresh(harness);
+    expect(await shown()).toEqual(["jo.example"]);
+
+    await entities.deleteEntity({ entityType: "agent", id: "jo.example" });
+    await refresh(harness);
+    expect(await shown()).toEqual([]);
+  });
+
   it("keeps them while the peer cannot be reached", async () => {
     const { harness, answers, asked } = await setup();
     await refresh(harness);
