@@ -128,7 +128,7 @@ async function saveStudioEntity(
   if (!work) {
     return jsonResponse({ error: `Entity not found: ${id}` }, 404);
   }
-  const { entity: existing, viaGroup } = work;
+  const { entity: existing, viaGroup, keptFor } = work;
 
   if (existing.frozen) return frozenEntry();
   const bodyError = rejectBodyForBodylessType(
@@ -308,7 +308,11 @@ async function saveStudioEntity(
     return jsonResponse(
       {
         error: group
-          ? `This is kept for ${group}. You can share it with everyone invited in; only an Admin gives it to another group or takes it from this one.`
+          ? `This is kept for ${group}. ${
+              canWriteVisibility(access.permissionLevel, "shared")
+                ? "You can share it with everyone invited in; only"
+                : "Only"
+            } an Admin gives it to another group or takes it from this one.`
           : "Keeping an entry for a group is chosen when it is written. Later an Admin changes it.",
       },
       403,
@@ -329,7 +333,9 @@ async function saveStudioEntity(
     );
     return jsonResponse(
       {
-        error: `Cannot set entity visibility to "${entity.visibility}" at ${access.permissionLevel} permission.`,
+        error: movesOut
+          ? `This is kept for ${keptFor.map(({ name }) => name).join(" and ")}. Your account does not read what is shared with everyone invited in, so it cannot move this there: ask an Admin.`
+          : `Cannot set entity visibility to "${entity.visibility}" at ${access.permissionLevel} permission.`,
       },
       403,
     );

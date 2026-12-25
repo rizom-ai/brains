@@ -38,7 +38,7 @@ import {
 } from "./types";
 import { entities } from "./schema/entities";
 import type { SharingTarget } from "./entity-sharing";
-import { keptTargetsSchema } from "./kept-targets";
+import { admitKept, keptTargetsSchema } from "./kept-targets";
 import { readerConditions } from "./reader-conditions";
 import { currentEntities, frozenColumn } from "./current-entities";
 import { withoutFrontmatterFields } from "./frontmatter-extensions";
@@ -219,7 +219,13 @@ export class EntityQueries {
       ...readerConditions(visibilityScope, keptTargets, [entityType]),
     ];
     if (publishGate) {
-      conditions.push(publishedStatusCondition(publishGate.publishedStatuses));
+      conditions.push(
+        admitKept(
+          publishedStatusCondition(publishGate.publishedStatuses),
+          keptTargets,
+          [entityType],
+        ),
+      );
     }
 
     const result = await this.db
@@ -589,7 +595,11 @@ export class EntityQueries {
     const conditions: SQL[] = [eq(entities.entityType, entityType)];
 
     if (publishedOnly) {
-      conditions.push(publishedStatusCondition(publishedStatuses));
+      conditions.push(
+        admitKept(publishedStatusCondition(publishedStatuses), keptTargets, [
+          entityType,
+        ]),
+      );
     }
 
     conditions.push(
