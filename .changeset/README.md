@@ -128,15 +128,30 @@ The stable exit publishes the site lane first, then core:
 4. Core Release waits for both runs, confirms every site-lane package on npm,
    runs the exact stable-site registry matrix, and publishes core.
 
-If a step fails, fix the cause and run Core Release again: re-run the failed
-run, or dispatch Release on `main`. Publishing is idempotent.
+If a step fails, fix the cause and start Core Release again from its first
+job, Choose Release Commit, which decides where the release resumes. Publishing
+is idempotent.
 
-- The version commit was not pushed (`main` moved while versioning): the retry
+- **Re-run all jobs** on the failed run works while `main` has no newer commit
+  that Core CI runs for. If it has one, the re-run skips and releases nothing.
+- **A new dispatch** of Release on `main` works after `main` has moved too. It
+  is refused unless Core CI has passed on the newest commit on `main` that Core
+  CI runs for (version commits and changes only to docs or site packages do not
+  count), even when the release resumes at an older version commit. If that commit is red, fix
+  `main` first. If its Core CI is still running, wait: when it passes, it starts
+  a Core Release run that resumes by itself.
+- **"Re-run failed jobs" does not resume.** It keeps the commit chosen the
+  first time, so the release job versions the exit state again. Once `main` has
+  moved, if only by the version commit, its push is refused and the run fails.
+
+What the new run does:
+
+- The version commit was not pushed (`main` moved while versioning): it
   versions the new `main`.
-- The version commit was pushed: every Core Release run resumes at that commit
-  until its `@rizom/brain` version is on npm, also after `main` has moved. It
-  skips steps 2 and 3 when the whole site lane is on npm already and repeats
-  them, pinned to the same commit, otherwise.
+- The version commit was pushed: it resumes at that commit until its
+  `@rizom/brain` version is on npm, also after `main` has moved. It skips steps
+  2 and 3 when the whole site lane is on npm already and repeats them, pinned
+  to the same commit, otherwise.
 
 Do not dispatch Site CI by hand to finish a graduation. A dispatch without the
 pin checks the tip of `main`, and Site Release then treats that tip as a
