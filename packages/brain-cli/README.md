@@ -64,6 +64,7 @@ The fixed bundles are `core`, `media`, `automation`, `web`, `chat`, `site`, `pub
 | `brain diagnostics <subcommand>`       | Inspect runtime diagnostics                            |
 | `brain cert:bootstrap`                 | Create an origin certificate                           |
 | `brain secrets:push`                   | Push declared secrets                                  |
+| `brain auth new-setup-link`            | Replace a first setup link that never arrived          |
 | `brain auth reset-passkeys --yes`      | Reset local passkey state                              |
 | `brain auth reinitialize-access --yes` | Reapply exact access grants                            |
 | `brain help`                           | Show CLI help                                          |

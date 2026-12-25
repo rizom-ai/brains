@@ -1,0 +1,1 @@
+ALTER TABLE `setup_tokens` ADD `operator_issued` integer DEFAULT false NOT NULL;

@@ -84,6 +84,7 @@ import {
 } from "./preview-login";
 import { unauthorizedHtmlResponse } from "./pages";
 import type { PasskeySetupRequired } from "./setup-flow";
+import type { HandedOutSetupLink } from "./setup-state-store";
 import type {
   AuthorizationServerMetadata,
   JwksResponse,
@@ -875,6 +876,26 @@ export class AuthService implements AuthBackend {
       return this.runtime
         .getPasskeySetupCoordinator()
         .getPasskeySetupRequired(issuer);
+    });
+  }
+
+  /**
+   * A new first-passkey link that ends the one before it, even one that was
+   * mailed; undefined once someone can sign in. Only for the operator at the
+   * machine: no route or tool offers it.
+   */
+  async replaceSetupLink(): Promise<PasskeySetupRequired | undefined> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return this.runtime.getPasskeySetupCoordinator().replaceSetupLink();
+    });
+  }
+
+  /** While nobody can sign in: whether the link was mailed or the operator's. */
+  async handedOutSetupLink(): Promise<HandedOutSetupLink | undefined> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return this.runtime.getPasskeySetupCoordinator().handedOutSetupLink();
     });
   }
 
