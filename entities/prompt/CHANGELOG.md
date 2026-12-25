@@ -1,5 +1,21 @@
 # @brains/prompt
 
+## 0.2.0-alpha.1234
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1234
+  - @brains/utils@0.2.0-alpha.1234
+
+## 0.2.0-alpha.1233
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1233
+  - @brains/utils@0.2.0-alpha.1233
+
 ## 0.2.0-alpha.1232
 
 ### Patch Changes

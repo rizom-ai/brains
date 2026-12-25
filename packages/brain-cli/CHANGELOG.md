@@ -1,5 +1,19 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1234
+
+### Patch Changes
+
+- [#1998](https://github.com/rizom-ai/brains/pull/1998) [`b48df82`](https://github.com/rizom-ai/brains/commit/b48df82edbcb525645473d64eca279cda35b1c7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ending a connection now ends the access token its client already holds. Before, a Claude or other MCP client kept working for up to 15 minutes after "revoke all sessions", after the person removed a linked brain, and after its own connection was revoked, because only the token's signature and the person's status were checked. Each request now also checks that the connection the token was issued under still stands. Access tokens issued before this update are refused once, and clients renew them on their own.
+
+  It also ends what was approved and not finished. Before, a client whose approval was still waiting, up to 10 minutes, could complete its connection after the person had revoked all their sessions or an admin had suspended them. Revoking all sessions and suspension now end waiting approvals and unfinished sign-ins with another brain, and the exchange itself refuses a person who is not active or whose approving session was signed out or revoked.
+
+## 0.2.0-alpha.1233
+
+### Patch Changes
+
+- [#2008](https://github.com/rizom-ai/brains/pull/2008) [`40563a2`](https://github.com/rizom-ai/brains/commit/40563a2e6506d41453be17309711319ef3fc8c58) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Matrix account an admin attaches under People is invited to the team's rooms by its Matrix ID, whatever display label it has. Before, a label such as "Ada at work" was used as the ID, so the person was never invited and the brain logged the failure every minute. An invitation that fails now waits a minute before the next try, then twice as long each time, up to a day. When it is down to once a day, one warning in the log names the person and the account. An account that cannot be invited no longer keeps the person's other accounts out.
+
 ## 0.2.0-alpha.1232
 
 ### Minor Changes

@@ -47,6 +47,7 @@ import type { IBrainCharacterService } from "@brains/identity-service";
 import type {
   AgentConfig,
   AgentResponse,
+  AgentTurnResponse,
   BrainAgent,
   ChatAttachment,
   ChatContext,
@@ -1018,7 +1019,7 @@ export class TurnProcessor {
   public async executeConfirmedAction(
     input: ExecuteActionInput,
     signal?: AbortSignal,
-  ): Promise<AgentResponse> {
+  ): Promise<AgentTurnResponse> {
     return trackPeerContent(
       () => this.confirmedActions.executeConfirmedAction(input, signal),
       [],

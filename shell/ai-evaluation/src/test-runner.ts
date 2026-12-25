@@ -3,6 +3,7 @@ import {
   type IAgentService,
   type ChatContext,
   type AgentResponse,
+  type AgentTurnResponse,
 } from "@brains/ai-service";
 import type { IRuntimeUploadsNamespace } from "@brains/plugins";
 import type { UserPermissionLevel } from "@brains/templates";
@@ -237,7 +238,7 @@ export class TestRunner implements ITestRunner {
       if (turn.confirmPendingAction !== undefined && !approvalId) {
         failures.push(unresolvedApprovalFailure(i, pendingApprovalIds));
       }
-      const measured = await measureTurn((): Promise<AgentResponse> =>
+      const measured = await measureTurn((): Promise<AgentTurnResponse> =>
         turn.confirmPendingAction === undefined
           ? this.agentService.chat(
               turn.userMessage,
@@ -293,7 +294,7 @@ export class TestRunner implements ITestRunner {
       // A turn the agent could not answer fails on that, once: its text is the
       // error, so holding it to the turn's criteria would only restate it.
       if (response.error !== undefined) {
-        const failure = erroredTurnFailure(i, response.error);
+        const failure = erroredTurnFailure(i, response);
         turnResults.push({
           turnIndex: i,
           userMessage: turn.userMessage,
@@ -438,7 +439,7 @@ export class TestRunner implements ITestRunner {
   }
 
   private collectToolCallsForMetrics(
-    response: AgentResponse,
+    response: AgentTurnResponse,
     existingPendingApprovalIds: string[] = [],
   ): Array<{
     toolName: string;
@@ -452,14 +453,18 @@ export class TestRunner implements ITestRunner {
       ) ?? [];
 
     return [
-      ...(response.toolResults?.map((toolResult) => ({
+      ...(response.toolResults?.map((toolResult, index) => ({
         toolName: toolResult.toolName,
         args: sanitizeEvalToolArgs(toolResult.toolName, toolResult.args),
         result:
           toolResult.error !== undefined
             ? {
                 success: false,
-                error: toolResult.error.message,
+                // An approved action comes first; the room was not told why
+                // it broke off.
+                error:
+                  (index === 0 ? response.failureCause : undefined) ??
+                  toolResult.error.message,
                 ...(toolResult.error.code !== undefined
                   ? { code: toolResult.error.code }
                   : {}),
@@ -731,8 +736,15 @@ function observedReferenceTokens(
 }
 
 /** The one failure of a turn that ended in an error, a provider decline by name. */
-function erroredTurnFailure(turnIndex: number, error: string): FailureDetail {
-  const declined = error === aiProviderDeclinedMessage;
+function erroredTurnFailure(
+  turnIndex: number,
+  response: AgentTurnResponse,
+): FailureDetail {
+  const declined = response.error === aiProviderDeclinedMessage;
+  // The room is told only that it failed; a report says why.
+  const error = declined
+    ? aiProviderDeclinedMessage
+    : (response.failureCause ?? response.error ?? "Unknown error");
   return {
     criterion: declined ? "providerDeclined" : "agentError",
     expected: "A turn the agent answers",

@@ -4,6 +4,11 @@ import type {
   Message,
 } from "@brains/conversation-service";
 import {
+  agentTurnFailedMessage,
+  approvedActionFailedMessage,
+} from "@brains/contracts";
+import { notePeerContent } from "@brains/operation-context";
+import {
   MCPService,
   type ToolContext,
   type ToolResponse,
@@ -20,6 +25,13 @@ import { convertToSDKTools, type ToolContextInfo } from "../src/sdk-tools";
 const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
 const SECRET = "cut the choir";
 const team = { permissionLevel: "trusted", directMessages: true } as const;
+
+const COPIED = "Their budget is 40.";
+
+function readCopyAndFail(): never {
+  notePeerContent(["third.example"]);
+  throw new Error(`Could not parse: ${COPIED}`);
+}
 
 /** Someone Trusted: alone, unless the turn is given an audience. */
 function speaker(
@@ -45,7 +57,9 @@ describe("a turn that reads a group's own records", () => {
   let members: Record<string, string[]>;
   let given: string[];
   /** What the model does in its next turn, through the turn's own tools. */
-  let next: "read" | "propose" | undefined;
+  let next: "read" | "propose" | "fail" | undefined;
+  /** The approved edit reads what another brain shared, then breaks off. */
+  let editFails: boolean;
   let ran: ToolContext[];
   let service: AgentService;
 
@@ -54,6 +68,7 @@ describe("a turn that reads a group's own records", () => {
     members = { alice: ["grp_board", "grp_choir"], bob: ["grp_choir"] };
     given = [];
     next = undefined;
+    editFails = false;
     ran = [];
     const mcp = MCPService.createFresh(
       createMockMessageBus(),
@@ -93,6 +108,7 @@ describe("a turn that reads a group's own records", () => {
       handler: async (_input, context) => {
         ran.push(context);
         context.noteGroupRecords?.(["grp_board"]);
+        if (editFails) readCopyAndFail();
         return { success: true, data: { edited: SECRET } };
       },
     });
@@ -121,6 +137,7 @@ describe("a turn that reads a group's own records", () => {
             const doing = next;
             next = undefined;
             if (!doing) return { text: "Hello.", steps: [], usage };
+            if (doing === "fail") readCopyAndFail();
             options.groupReads?.add("grp_board");
             if (doing === "read")
               return { text: `The board will ${SECRET}.`, steps: [], usage };
@@ -281,6 +298,48 @@ describe("a turn that reads a group's own records", () => {
     // The question is the asker's own words; the request and its end are not.
     expect(copied().slice(3)).toEqual([
       undefined,
+      ["third.example"],
+      ["third.example"],
+    ]);
+  });
+
+  const copyMarksOf = (message: Message | undefined): unknown => {
+    const metadata = JSON.parse(String(message?.metadata));
+    return [metadata["readSharedCopy"], metadata["fromSharedCopy"]];
+  };
+
+  it("leaves nothing of another brain's copy when the turn that read it fails", async () => {
+    next = "fail";
+    const failed = await ask(speaker("alice"));
+
+    expect(failed.text).toBe(agentTurnFailedMessage);
+    // Only the question is kept, so there is no answer to mark, and the next
+    // turn is given nothing that came from the copy.
+    expect(history.map(({ role }) => role)).toEqual(["user"]);
+    await ask(speaker("alice"));
+    expect(given.at(-1)).not.toContain(COPIED);
+    expect(copyMarksOf(history.at(-1))).toEqual([undefined, undefined]);
+  });
+
+  it("marks what an approved action says when it read a copy and broke off", async () => {
+    next = "propose";
+    const { pendingConfirmations } = await ask(speaker("alice"), "Edit it");
+    const id = pendingConfirmations?.[0]?.id;
+    if (!id) throw new Error("Nothing awaits approval");
+    editFails = true;
+
+    const failed = await service.confirmPendingAction(
+      "room",
+      true,
+      id,
+      speaker("alice"),
+    );
+
+    expect(failed.text).toContain(approvedActionFailedMessage);
+    expect(failed.failureCause).toContain(COPIED);
+    expect(history.at(-1)?.content).toBe(failed.text);
+    expect(JSON.stringify(history)).not.toContain(COPIED);
+    expect(copyMarksOf(history.at(-1))).toEqual([
       ["third.example"],
       ["third.example"],
     ]);

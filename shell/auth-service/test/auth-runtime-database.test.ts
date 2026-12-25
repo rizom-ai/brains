@@ -10,6 +10,7 @@ import {
   authRuntimeConnectionPragmas,
   buildAuthRuntimeClientConfig,
 } from "../src/runtime-db";
+import journal from "../drizzle/meta/_journal.json";
 
 const tempDirs: string[] = [];
 const legacyAuthV4Fixture = await Bun.file(
@@ -322,7 +323,7 @@ describe("AuthRuntimeDatabase", () => {
       const migrations = await second.client.execute(
         "SELECT hash, created_at FROM __drizzle_migrations",
       );
-      expect(migrations.rows).toHaveLength(22);
+      expect(migrations.rows).toHaveLength(journal.entries.length);
       expect(
         migrations.rows.every(
           (migration) => Number(migration["created_at"]) > 0,

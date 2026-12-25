@@ -385,6 +385,8 @@ export class ChatTurnController {
     await this.runAgentTurn({
       thread,
       channelId,
+      conversationId,
+      messageId: event.messageId,
       logLabel: "Error handling chat prompt action",
       body: async () => {
         const attachments =
@@ -532,6 +534,8 @@ export class ChatTurnController {
   private async runAgentTurn(input: {
     thread: ChatThread;
     channelId: string;
+    conversationId: string;
+    messageId: string;
     logLabel: string;
     body: () => Promise<void>;
   }): Promise<void> {
@@ -551,8 +555,10 @@ export class ChatTurnController {
       this.deps.logger.error(input.logLabel, {
         error,
         channelId: input.channelId,
+        conversationId: input.conversationId,
+        messageId: input.messageId,
       });
-      await this.postTurnError(input.thread, input.channelId, error);
+      await this.postTurnError(input.thread, input.channelId);
     } finally {
       endTurn();
       this.deps.host.endProcessingInput();
@@ -599,9 +605,8 @@ export class ChatTurnController {
   private async postTurnError(
     thread: ChatThread,
     channelId: string,
-    error: unknown,
   ): Promise<void> {
-    const payload = formatChatErrorPayload(error);
+    const payload = formatChatErrorPayload();
     const postOutput = toPlatformPostOutput(channelId, payload);
     if (postOutput !== undefined) {
       await thread.post(postOutput);
@@ -665,6 +670,8 @@ export class ChatTurnController {
     await this.runAgentTurn({
       thread,
       channelId,
+      conversationId,
+      messageId: message.id,
       logLabel: "Error handling chat message",
       body: async () => {
         const pendingApprovalIds =

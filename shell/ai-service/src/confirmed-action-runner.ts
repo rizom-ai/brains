@@ -5,7 +5,11 @@
  * action's reply is recorded here too.
  */
 
-import type { AgentContextRequest } from "@brains/contracts";
+import {
+  approvedActionFailedMessage,
+  staysHereRefusalIn,
+  type AgentContextRequest,
+} from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { guestInterfaceType, isPeerMessageTool } from "@brains/contracts/chat";
 import { getErrorMessage } from "@brains/utils/error";
@@ -14,11 +18,13 @@ import { emptyUsage } from "./agent-machine";
 import {
   runToolAtPlaceLevel,
   type IMCPService,
+  type Tool,
   type ToolContext,
 } from "@brains/mcp-service";
 import type {
   AgentConfig,
   AgentResponse,
+  AgentTurnResponse,
   BrainAgent,
   ChatContext,
 } from "./agent-types";
@@ -132,7 +138,7 @@ export class ConfirmedActionRunner {
   public async executeConfirmedAction(
     input: ExecuteActionInput,
     signal?: AbortSignal,
-  ): Promise<AgentResponse> {
+  ): Promise<AgentTurnResponse> {
     signal?.throwIfAborted();
     if (input.interfaceType === guestInterfaceType)
       throw new Error("Guest execution denied");
@@ -162,6 +168,7 @@ export class ConfirmedActionRunner {
 
     const peer = isPeerMessageTool(pendingConfirmation.toolName);
     let result: unknown;
+    let failureCause: string | undefined;
     if (!tool) {
       result = {
         success: false,
@@ -211,16 +218,41 @@ export class ConfirmedActionRunner {
           userPermissionLevel,
         ),
       );
+      // Told apart from an answer the tool words itself, also where the place
+      // hears only that it did not work.
+      const handler: Tool["handler"] = async (args, given) => {
+        try {
+          return await tool.tool.handler(args, given);
+        } catch (error) {
+          // It wrote nothing, and says why and what to do instead.
+          const refused = staysHereRefusalIn(error);
+          if (refused) return { success: false, error: refused.publicMessage };
+          failureCause = getErrorMessage(error);
+          this.deps.logger.error("Approved action failed", {
+            conversationId,
+            interfaceType,
+            approvalId: pendingConfirmation.id,
+            toolName: pendingConfirmation.toolName,
+            error,
+          });
+          throw error;
+        }
+      };
       try {
         result = await readForTurn(interfaceType, () =>
-          runToolAtPlaceLevel(tool.tool, pendingConfirmation.args, context),
+          runToolAtPlaceLevel(
+            { ...tool.tool, handler },
+            pendingConfirmation.args,
+            context,
+          ),
         );
-      } catch (error) {
+      } catch {
+        // Logged above. It may have run before it broke off.
         result = {
           success: false,
           error: peer
             ? "No reply received. Delivery couldn't be verified."
-            : getErrorMessage(error),
+            : approvedActionFailedMessage,
         };
       }
     }
@@ -304,6 +336,7 @@ export class ConfirmedActionRunner {
 
     return {
       text: responseText,
+      ...(failureCause !== undefined && { failureCause }),
       ...(confirmationFollowUp ? { confirmationFollowUp } : {}),
       toolResults,
       cards,
