@@ -1,5 +1,13 @@
 # @brains/onboarding
 
+## 0.2.0-alpha.1208
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1208
+  - @brains/contracts@0.2.0-alpha.1208
+
 ## 0.2.0-alpha.1207
 
 ### Patch Changes
