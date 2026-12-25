@@ -516,8 +516,8 @@ The last step of each deploy then runs `deploy/scripts/install-nightly-backup.ts
 - **On the server:** the newest point stays in `/opt/brain-volume/points`.
 - **If a night fails:** it tries again every 30 minutes, four times in all, and uploads the point it already captured. Up to three points stay on the server until an upload succeeds; only the newest is uploaded then.
 - **Check it:** `systemctl list-timers brains-nightly-backup.timer` and `journalctl -u brains-nightly-backup`, or run it now with `systemctl restart brains-nightly-backup`. `brain backup list` shows what the bucket holds.
-- **When backups stop:** once the newest stored point is more than 50 hours old, so after two nights without one, the brain reports itself degraded. `/health/operate` answers 503 with the check `shell:nightly-backup`, and Studio Home and the brain's log give the date of the newest point. Point your [uptime monitor](#health-checks-and-recovery) at `/health/operate` to be told. A server that is down cannot report anything.
-- **To switch it off:** remove `BRAIN_NIGHTLY_BACKUP`, and on the server run `systemctl disable --now brains-nightly-backup.timer` and `rm /opt/brain-state/backups/nightly-backup.json`, or the brain reports missing backups.
+- **When backups stop:** once the newest stored point is more than 50 hours old, so after two nights without one, the brain warns. Studio Home tells an admin, and the brain's log gives the date of the newest point. `/health/operate` lists the check `shell:nightly-backup` as `warning` and still answers 200, so a deploy that repairs the backup goes out. To be told, let your [uptime monitor](#health-checks-and-recovery) look for `"status":"warning"` in that answer. A server that is down cannot report anything.
+- **To switch it off:** remove `BRAIN_NIGHTLY_BACKUP`, and on the server run `systemctl disable --now brains-nightly-backup.timer` and `rm /opt/brain-state/backups/nightly-backup.json`, or the brain warns of missing backups.
 
 A deploy started by Publish Image always takes a snapshot. The one exception is a runtime whose own startup work keeps its job queue busy: it never passes the idle gate, so no deploy can replace it. For that case only, a manually dispatched Deploy can skip the snapshot once the operator has confirmed that the last verified snapshot stands:
 
@@ -682,7 +682,7 @@ The brain's HTTP host exposes three health surfaces:
 - `/health/operate` checks worker sessions, queue leases, projection circuits,
   daemons, and operational app metadata in addition to routing dependencies.
 
-These answer without a session, so each check shows only its name and status (`healthy`, `degraded` or `unhealthy`). The reason a check failed is in the brain's log (`kamal app logs`), written when an endpoint's problems change.
+These answer without a session, so each check shows only its name and status (`healthy`, `warning`, `degraded` or `unhealthy`). A `warning` asks for an operator's attention but leaves the answer at 200. The reason behind a check that is not healthy is in the brain's log (`kamal app logs`), written when an endpoint's problems change.
 
 Kamal uses `/health/ready` for zero-downtime rollout, so worker-only degradation
 does not replace a web-serving container. Configure the deployment's external

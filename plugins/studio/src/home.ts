@@ -98,6 +98,7 @@ function statusLine(facts: BrainFacts, history: string): StudioHome["status"] {
     return { tone: "warn", text: "Brain unavailable.", history: link };
   const parts = [
     "Brain running.",
+    ...(facts.backupProblem ? [`${facts.backupProblem}.`] : []),
     ...(facts.failedJobs > 0
       ? [`${plural(facts.failedJobs, "job", "jobs")} failed.`]
       : []),
@@ -106,7 +107,7 @@ function statusLine(facts: BrainFacts, history: string): StudioHome["status"] {
       : []),
   ];
   return {
-    tone: facts.failedJobs > 0 ? "warn" : "good",
+    tone: facts.failedJobs > 0 || facts.backupProblem ? "warn" : "good",
     text: parts.join(" "),
     history: link,
   };

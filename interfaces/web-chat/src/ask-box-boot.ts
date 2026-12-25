@@ -217,6 +217,11 @@ export function askBoxBootScript(version: string): string {
       void live[0].open();
     }
   }
+  if (live.length && window.location.pathname === "/ask" && window.location.search === "?review=1") {
+    // Only the original tab has the one-time handoff; never submit from a URL.
+    try { if (window.sessionStorage.getItem("brain-ask-review")) void live[0].open(); }
+    catch { /* Storage may be disabled. The empty composer still works. */ }
+  }
   // A suggested question goes into the first live box's draft and opens the
   // box; the visitor still sends it. The mounted box keeps a textarea of
   // its own, set through the prototype so it sees the new value.
