@@ -20,6 +20,16 @@ import {
 } from "./document-file-utils";
 import { resolveInSyncPath, toSyncRelativePath } from "./path-utils";
 
+/** How long a burst of changes waits for the next one. */
+const BURST_DELAY_MS = 500;
+/** How long a written file must stay as it is before its change is reported. */
+const WRITE_SETTLED_MS = 2000;
+/**
+ * How long a burst that removed a file waits. A renamed file is reported gone
+ * at once and present only when its write has settled; handled apart, the two
+ * are a removal and a new file.
+ */
+export const REMOVAL_BURST_DELAY_MS: number = WRITE_SETTLED_MS + 1000;
 /** How long an export's own write is remembered, to tell its echo by. */
 const OWN_WRITE_RETENTION_MS = 10_000;
 /**
@@ -143,7 +153,7 @@ export class FileWatcher {
       persistent: true,
       interval: this.watchInterval,
       awaitWriteFinish: {
-        stabilityThreshold: 2000,
+        stabilityThreshold: WRITE_SETTLED_MS,
         pollInterval: 100,
       },
     });
@@ -327,9 +337,10 @@ export class FileWatcher {
     this.logger.debug("File change detected", { event, path });
     this.pendingChanges.set(relativePath, event);
 
-    const delayedBatch = Effect.sleep(500).pipe(
-      Effect.andThen(Effect.sync(() => this.startPendingProcessing())),
-    );
+    const removes = [...this.pendingChanges.values()].includes("delete");
+    const delayedBatch = Effect.sleep(
+      removes ? REMOVAL_BURST_DELAY_MS : BURST_DELAY_MS,
+    ).pipe(Effect.andThen(Effect.sync(() => this.startPendingProcessing())));
     const ownedDelay = withOptionalClock(delayedBatch, this.clock);
     FiberMap.setUnsafe(
       this.delayedBatches,
