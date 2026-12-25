@@ -138,6 +138,7 @@ export const chatLayout: Record<
   | "starter"
   | "answer"
   | "thread"
+  | "keyboardTitle"
   | "threadHead"
   | "sessionList"
   | "session"
