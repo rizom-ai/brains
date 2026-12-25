@@ -96,7 +96,27 @@ export function locatePassage(
 ): PassageRange | undefined {
   const { quote } = anchor;
   if (!quote || !text) return undefined;
-  return exactPassage(text, anchor) ?? changedPassage(text, quote);
+  const exact = exactPassage(text, anchor);
+  if (exact) return exact;
+  const changed = changedPassage(text, quote);
+  return changed && wholeMarks(text, changed);
+}
+
+/**
+ * A stretch found by nearness can stop inside Markdown emphasis, when the
+ * passage was read off the page without its marks: the range then takes in
+ * the mark directly beside it that it opens or closes.
+ */
+function wholeMarks(text: string, range: PassageRange): PassageRange {
+  const inside = text.slice(range.from, range.to);
+  const unpaired = (run: string | undefined): run is string =>
+    run !== undefined && inside.split(run).length % 2 === 0;
+  const after = /^[*_~`]+/.exec(text.slice(range.to))?.[0];
+  const before = /[*_~`]+$/.exec(text.slice(0, range.from))?.[0];
+  return {
+    from: unpaired(before) ? range.from - before.length : range.from,
+    to: unpaired(after) ? range.to + after.length : range.to,
+  };
 }
 
 function exactPassage(

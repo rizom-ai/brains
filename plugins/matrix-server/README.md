@@ -110,7 +110,7 @@ other, so what is said there never reaches the model.
 
 ## What becomes memory
 
-What is said in the team's room feeds the shared space memory, as in a configured chat space, and what is said in a group's room feeds that group's. Every other room feeds none: visibility knows levels, not the few people who were there. A notice in a room lists what was picked up. Matrix has no buttons, so it is taken back in Studio.
+What is said in the team's room feeds the shared space memory, as in a configured chat space, and what is said in a group's room feeds that group's. Every other room feeds none: visibility knows levels, not the few people who were there. One exception records nothing as memory: in a brain set to propose comments (`captureComments`), what people of the brain say in a room about an entry is read to propose comments on that entry, to the people in that room and nobody else, until one of them accepts one. A notice in a room lists what was picked up. Matrix has no buttons, so it is taken back in Studio.
 
 ## More rooms and direct messages
 

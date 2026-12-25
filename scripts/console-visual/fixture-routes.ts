@@ -729,7 +729,13 @@ export function createFixtureRoutes(
   // The fixture brain keeps no comments: entries open as they did.
   const comments: FixtureRoute = (_request, url) =>
     url.pathname === "/studio/api/comments"
-      ? json({ available: false, threads: [], me: "", admin: false })
+      ? json({
+          available: false,
+          threads: [],
+          proposals: [],
+          me: "",
+          admin: false,
+        })
       : undefined;
 
   const home: FixtureRoute = async (_request, url) =>

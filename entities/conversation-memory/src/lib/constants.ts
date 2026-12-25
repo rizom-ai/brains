@@ -10,3 +10,5 @@ export const CHANNEL_ACTION_ITEMS_TEMPLATE_NAME =
   "conversation-memory:channel-action-items";
 export const CHANNEL_DECISIONS_TEMPLATE_NAME =
   "conversation-memory:channel-decisions";
+export const CHANNEL_COMMENTS_TEMPLATE_NAME =
+  "conversation-memory:channel-comments";

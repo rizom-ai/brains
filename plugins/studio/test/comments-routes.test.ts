@@ -104,7 +104,13 @@ describe("comments in Studio", () => {
   test("are none, and said to be none, in a brain that keeps none", async () => {
     expect(await call(`comments?${entry}`)).toEqual({
       status: 200,
-      body: { available: false, threads: [], me: "noor", admin: false },
+      body: {
+        available: false,
+        threads: [],
+        proposals: [],
+        me: "noor",
+        admin: false,
+      },
     });
     expect(
       (
@@ -116,10 +122,24 @@ describe("comments in Studio", () => {
   });
 
   test("are listed for the person who is signed in", async () => {
-    keeps(commentListContract.name, { threads: [thread] });
+    const proposal = {
+      ...thread,
+      id: "note:lantern-night:20261224T134000Z-1a2b3c4d5e",
+      proposed: { place: "Lantern night" },
+    };
+    keeps(commentListContract.name, {
+      threads: [thread],
+      proposals: [proposal],
+    });
     expect(await call(`comments?${entry}`)).toEqual({
       status: 200,
-      body: { available: true, threads: [thread], me: "noor", admin: false },
+      body: {
+        available: true,
+        threads: [thread],
+        proposals: [proposal],
+        me: "noor",
+        admin: false,
+      },
     });
     expect(asked).toEqual([
       { entityType: "note", entityId: "lantern-night", person },

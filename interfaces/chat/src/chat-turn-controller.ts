@@ -100,6 +100,8 @@ interface ChatTurnControllerDeps {
   identityAccess: () => ChatIdentityAccess | undefined;
   /** Whether a message was removed for good, and may not be stored again. */
   isForgotten: (messageId: string) => Promise<boolean>;
+  /** Whether the brain proposes comments from rooms about an entry. */
+  readsEntryRooms: () => Promise<boolean>;
   /** Who speaks through a connected channel's account in a room. */
   doorSpeaker: (
     roomId: string,
@@ -701,11 +703,12 @@ export class ChatTurnController {
     const spaceId = getSpaceId(platform, thread);
     const place = await this.deps.placeOf(thread);
     const kept = place.kind === "shared" && place.kept === true;
-    if (
-      !kept &&
-      !context.spaces.some((selector) => matchSpaceSelector(selector, spaceId))
-    )
-      return;
+    const recorded =
+      kept ||
+      context.spaces.some((selector) => matchSpaceSelector(selector, spaceId));
+    // A room about an entry is read for comments on it and for nothing else.
+    const commentsFor = recorded ? undefined : await this.commentReaders(place);
+    if (!recorded && !commentsFor) return;
 
     const spaceThreadId = getSpaceThreadId(thread);
     const routesToAgent =
@@ -747,12 +750,25 @@ export class ChatTurnController {
         }),
         {
           kept,
+          about: place.about,
+          commentsFor,
           projectPickupId:
             place.kind === "shared" ? place.projectPickupId : undefined,
           groupId: place.kind === "shared" ? place.audience.groupId : undefined,
         },
       ),
     });
+  }
+
+  /**
+   * Who a room's talk may be proposed to as comments: everyone in a room
+   * about an entry, when they are all people of the brain and the brain
+   * proposes comments.
+   */
+  private async commentReaders(place: Place): Promise<string[] | undefined> {
+    if (place.kind !== "shared" || !place.about || !place.readers)
+      return undefined;
+    return (await this.deps.readsEntryRooms()) ? place.readers : undefined;
   }
 
   private async handlePassiveUrlCapture(
