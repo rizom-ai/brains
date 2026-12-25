@@ -1,5 +1,102 @@
 # @brains/obsidian-plugin
 
+## 0.2.0-alpha.1231
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/vault-sync@0.2.0-alpha.1231
+  - @brains/utils@0.2.0-alpha.1231
+
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/vault-sync@0.2.0-alpha.1230
+  - @brains/utils@0.2.0-alpha.1230
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/vault-sync@0.2.0-alpha.1229
+  - @brains/utils@0.2.0-alpha.1229
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/vault-sync@0.2.0-alpha.1228
+  - @brains/utils@0.2.0-alpha.1228
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/vault-sync@0.2.0-alpha.1227
+  - @brains/utils@0.2.0-alpha.1227
+
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/vault-sync@0.2.0-alpha.1226
+  - @brains/utils@0.2.0-alpha.1226
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/vault-sync@0.2.0-alpha.1225
+  - @brains/utils@0.2.0-alpha.1225
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/vault-sync@0.2.0-alpha.1224
+  - @brains/utils@0.2.0-alpha.1224
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/vault-sync@0.2.0-alpha.1223
+  - @brains/utils@0.2.0-alpha.1223
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/vault-sync@0.2.0-alpha.1222
+  - @brains/utils@0.2.0-alpha.1222
+
+## 0.2.0-alpha.1221
+
+### Patch Changes
+
+- [#1958](https://github.com/rizom-ai/brains/pull/1958) [`c98ff6d`](https://github.com/rizom-ai/brains/commit/c98ff6da9144e9555984483143e7a1366545adc9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Comments the brain suggests from conversations show in the Obsidian plugin and in Neovim, as they do in Studio. In Obsidian, the Comments panel lists them under **Suggested from conversations**, above the threads, with where each was said; **Add to comments** makes one a thread and **Dismiss** removes it. In Neovim, `:Brain comments` lists them above the threads; `+` adds one to the comments and `-` dismisses it. A suggestion's passage is highlighted in the note once you go to it.
+- Updated dependencies [[`c98ff6d`](https://github.com/rizom-ai/brains/commit/c98ff6da9144e9555984483143e7a1366545adc9)]:
+  - @brains/vault-sync@0.2.0-alpha.1221
+  - @brains/utils@0.2.0-alpha.1221
+
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- Updated dependencies [[`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3)]:
+  - @brains/utils@0.2.0-alpha.1220
+  - @brains/vault-sync@0.2.0-alpha.1220
+
 ## 0.2.0-alpha.1219
 
 ### Patch Changes

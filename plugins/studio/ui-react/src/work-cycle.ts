@@ -1,5 +1,5 @@
 import type { EntitySummary as Row } from "./api";
-import { projectProgress } from "./project-home-model";
+import { peopleOf, projectProgress } from "./project-home-model";
 export interface WorkProject {
   brief: Row;
   rows: Row[];
@@ -39,8 +39,7 @@ export function workCycle(rows: Row[], owner: string, today: string): Cycle {
     }
   }
   for (const card of open) {
-    const { commitment, assignedTo, dueDate, status, dependsOn } =
-      card.frontmatter;
+    const { commitment, dueDate, status, dependsOn } = card.frontmatter;
     const pending = ids(dependsOn)
       .map((id) => index.get(id))
       .filter((c) => c?.frontmatter["status"] !== "done");
@@ -49,7 +48,7 @@ export function workCycle(rows: Row[], owner: string, today: string): Cycle {
     if (
       commitment === true &&
       owner &&
-      ids(assignedTo).includes(`user:${owner}`) &&
+      peopleOf(card, "assignedTo").includes(`user:${owner}`) &&
       (status === "blocked" ||
         pending.length ||
         (typeof dueDate === "string" && Date.parse(dueDate) <= now + 2 * day) ||
@@ -80,7 +79,7 @@ export function acrossProjects(projects: WorkProject[]): {
       const entry = cards.get(card.id) ?? { card, projects: [] };
       entry.projects.push(brief);
       cards.set(card.id, entry);
-      for (const id of ids(card.frontmatter["assignedTo"])) {
+      for (const id of peopleOf(card, "assignedTo")) {
         const set = owners.get(id) ?? new Set<string>();
         set.add(brief.id);
         owners.set(id, set);

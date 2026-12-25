@@ -5,6 +5,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@brains/app-ui-react";
+import { VisuallyHidden } from "radix-ui";
 import { ConversationIndex } from "./studio-chat-index";
 import type { ChatCard, ChatHistoryMessage } from "@brains/contracts/chat";
 import { useId, useRef, useState, type ReactElement } from "react";
@@ -144,6 +145,10 @@ export function StudioChatThreadHead(props: {
 
   return (
     <>
+      {/* Neither title bar takes a row while typing sideways. */}
+      <VisuallyHidden.Root asChild>
+        <h1 className={chatClass("", chatLayout.keyboardTitle)}>{title}</h1>
+      </VisuallyHidden.Root>
       <header
         className={chatClass(
           "studio-chat-thread-head",

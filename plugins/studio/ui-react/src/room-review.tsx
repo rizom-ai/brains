@@ -58,57 +58,55 @@ export function DiscussionReview({
   const [agenda, edit] = useState("");
   const [personal, setPersonal] = useState(false);
   const [draft, revise] = useState("");
-  const [live, setLive] = useState<number>();
+  /** When the meeting began; its minutes cover nothing said before. */
+  const [since, begin] = useState<number>();
+  const [live, setLive] = useState(false);
   const [view, setView] = useState<ReviewView>();
   const [notice, tell] = useState("");
   const [busy, wait] = useState(false);
   const request = useRef<AbortController | undefined>(undefined);
   const last = useRef(latest);
   const remaining = useRef(10);
-  const run = useCallback(
-    async (since?: number): Promise<void> => {
-      if (!owner || owner !== studioPrincipalId() || request.current) return;
-      const control = new AbortController();
-      request.current = control;
-      last.current = latest;
-      wait(true);
-      tell("");
-      try {
-        const result = await api.reviewRoom(
-          owner,
-          room.id,
-          { kind, agenda, personal, since },
-          control.signal,
+  const run = useCallback(async (): Promise<void> => {
+    if (!owner || owner !== studioPrincipalId() || request.current) return;
+    const control = new AbortController();
+    request.current = control;
+    last.current = latest;
+    wait(true);
+    tell("");
+    try {
+      const result = await api.reviewRoom(
+        owner,
+        room.id,
+        { kind, agenda, personal, since },
+        control.signal,
+      );
+      if (control.signal.aborted || owner !== studioPrincipalId()) return;
+      setView(result);
+      if (!meeting)
+        revise(
+          result.points
+            .map(
+              (p) =>
+                `${kind === "expertise" ? p.from : labels[p.kind]}: ${p.text}`,
+            )
+            .join("\n"),
         );
-        if (control.signal.aborted || owner !== studioPrincipalId()) return;
-        setView(result);
-        if (!meeting)
-          revise(
-            result.points
-              .map(
-                (p) =>
-                  `${kind === "expertise" ? p.from : labels[p.kind]}: ${p.text}`,
-              )
-              .join("\n"),
-          );
-      } catch {
-        // Stop autonomous updates on errors; only show a private, provider-independent failure.
-        if (!control.signal.aborted) {
-          setView(undefined);
-          setLive(undefined);
-          tell(
-            "Could not check the discussion. Check your room access and try again.",
-          );
-        }
-      } finally {
-        if (request.current === control) {
-          request.current = undefined;
-          wait(false);
-        }
+    } catch {
+      // Stop autonomous updates on errors, but keep what earlier ones found.
+      if (!control.signal.aborted) {
+        setLive(false);
+        tell(
+          "Could not check the discussion. Check your room access and try again.",
+        );
       }
-    },
-    [api, owner, latest, room.id, kind, agenda, personal, meeting],
-  );
+    } finally {
+      if (request.current === control) {
+        request.current = undefined;
+        wait(false);
+      }
+    }
+  }, [api, owner, latest, room.id, kind, agenda, personal, meeting, since]);
   useEffect(
     () => (): void => {
       request.current?.abort();
@@ -130,12 +128,12 @@ export function DiscussionReview({
       )
         return;
       if (remaining.current <= 0) {
-        setLive(undefined);
+        setLive(false);
         tell("Automatic updates finished.");
         return;
       }
       remaining.current--;
-      void current.current.run(live);
+      void current.current.run();
     }, 60000);
     return (): void => clearInterval(timer);
   }, [live]);
@@ -143,7 +141,7 @@ export function DiscussionReview({
     request.current?.abort();
     request.current = undefined;
     wait(false);
-    setLive(undefined);
+    setLive(false);
   };
   return (
     <section
@@ -171,7 +169,7 @@ export function DiscussionReview({
       <label>
         <input
           type="checkbox"
-          disabled={busy || live !== undefined}
+          disabled={busy || live}
           checked={personal}
           onChange={(e) => setPersonal(e.target.checked)}
         />{" "}
@@ -185,7 +183,7 @@ export function DiscussionReview({
             busy ||
             ((kind === "planning" || kind === "expertise") && !agenda.trim())
           }
-          onClick={() => void run(live)}
+          onClick={() => void run()}
         >
           {runLabel}
         </Button>
@@ -204,7 +202,8 @@ export function DiscussionReview({
                 last.current = latest;
                 remaining.current = 10;
                 setView(undefined);
-                setLive(Date.now());
+                begin(Date.now());
+                setLive(true);
               }}
             >
               Start live minutes
@@ -226,7 +225,9 @@ export function DiscussionReview({
         <small>
           {live
             ? "Listening for new room messages."
-            : "Live minutes start with the next room message."}{" "}
+            : since
+              ? `Minutes cover messages since ${new Date(since).toLocaleTimeString()}.`
+              : "Live minutes start with the next room message."}{" "}
           Up to ten automatic AI updates, at most once a minute while this view
           is open. No microphone.
         </small>

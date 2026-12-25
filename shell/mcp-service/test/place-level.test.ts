@@ -49,6 +49,7 @@ describe("running a tool at a shared place's level", () => {
         ...adminInTeamChannel,
         onlyAskerReads: true,
         noteGroupRecords: () => {},
+        readers: { kind: "place", permissionLevel: "trusted" },
       },
       async (context): Promise<ToolResponse> => {
         seen.push(context);
@@ -57,6 +58,7 @@ describe("running a tool at a shared place's level", () => {
     );
     expect(seen[0]).not.toHaveProperty("onlyAskerReads");
     expect(seen[0]).not.toHaveProperty("noteGroupRecords");
+    expect(seen[0]).not.toHaveProperty("readers");
   });
 
   it("runs an action above the place as the asker, and says only that it ran", async () => {

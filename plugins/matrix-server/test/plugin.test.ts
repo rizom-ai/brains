@@ -176,7 +176,7 @@ describe("the matrix-server plugin", () => {
       "GET /.well-known/matrix/server exact true",
       "GET /.well-known/matrix/client exact true",
       "GET /matrix/link exact true",
-      ...["/_matrix", "/_tuwunel"].flatMap((path) =>
+      ...["/_matrix", "/_tuwunel/oidc", "/_tuwunel/sso"].flatMap((path) =>
         ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"].map(
           (method) => `${method} ${path} prefix true`,
         ),

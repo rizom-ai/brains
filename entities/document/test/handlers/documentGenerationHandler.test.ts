@@ -431,7 +431,149 @@ describe("DocumentGenerationJobHandler", () => {
     expect(post?.content).toContain("id: existing-doc");
   });
 
-  it("replace true bypasses dedup and keeps the previous document artifact", async () => {
+  describe("retiring earlier renders", () => {
+    const source = {
+      sourceEntityType: "deck",
+      sourceEntityId: "launch",
+      attachmentType: "carousel",
+    };
+    const job = {
+      ...source,
+      renderUrl: "https://example.org/render",
+      dedupKey: "next-key",
+    };
+
+    async function earlier(
+      id: string,
+      fields: Record<string, unknown> = {},
+    ): Promise<void> {
+      await context.entityService.createEntity({
+        entity: {
+          id,
+          entityType: "document",
+          content: createPdfDataUrl(pdfBuffer),
+          created: "2025-01-01T00:00:00Z",
+          metadata: {
+            ...source,
+            filename: `${id}.pdf`,
+            mimeType: "application/pdf",
+            origin: "rendered",
+            status: "draft",
+            dedupKey: `key-${id}`,
+            versionedRender: true,
+            ...fields,
+          },
+        },
+      });
+    }
+
+    const read = (id: string): Promise<BaseEntity | null> =>
+      context.entityService.getEntity({ entityType: "document", id });
+    const run = (
+      options: Record<string, unknown> = {},
+    ): Promise<DocumentGenerationResult> =>
+      DocumentGenerationJob(createSilentLogger(), context, {
+        renderPdf: async () => pdfBuffer,
+      }).process({ ...job, ...options }, "render", progressReporter());
+
+    it("retires only older versions of this attachment after a successful save", async () => {
+      await earlier("previous-key", {
+        dedupKey: "previous-key",
+        versionedRender: undefined,
+      });
+      await earlier("previous-copy");
+      await earlier("other-format", { attachmentType: "printable" });
+      await earlier("other-deck", { sourceEntityId: "intro" });
+      await earlier("upload", { origin: "uploaded" });
+      await earlier("fixed-book", { versionedRender: undefined });
+      await earlier("unfinished", { status: "pending" });
+      await earlier("described", { descriptionSource: "owner" });
+      const result = await run();
+      expect((await read(result.documentId))?.metadata).toMatchObject({
+        status: "draft",
+        versionedRender: true,
+      });
+      expect(await read("previous-key")).toBeNull();
+      expect(await read("previous-copy")).toBeNull();
+      for (const id of [
+        "other-format",
+        "other-deck",
+        "upload",
+        "fixed-book",
+        "unfinished",
+        "described",
+      ])
+        expect(await read(id)).not.toBeNull();
+    });
+
+    it("keeps attachments in private drafts, published posts and chat, without rewriting a published target", async () => {
+      for (const id of ["in-draft", "in-post", "in-chat", "unused"])
+        await earlier(id);
+      shell.setConversationService({
+        ...shell.getConversationService(),
+        mentionsArtifact: async (id) => id === "in-chat",
+      });
+      await context.entityService.createEntity({
+        entity: {
+          entityType: "social-post",
+          id: "draft",
+          visibility: "restricted",
+          content: "Draft",
+          metadata: { status: "draft", documents: [{ id: "in-draft" }] },
+        },
+      });
+      const published =
+        "---\nstatus: published\ndocuments:\n  - id: in-post\n---\nBody\n";
+      await context.entityService.createEntity({
+        entity: {
+          entityType: "social-post",
+          id: "published",
+          content: published,
+          metadata: {},
+        },
+      });
+      await run({
+        replace: true,
+        targetEntityType: "social-post",
+        targetEntityId: "published",
+      });
+      expect(
+        (
+          await context.entityService.getEntity({
+            entityType: "social-post",
+            id: "published",
+          })
+        )?.content,
+      ).toBe(published);
+      for (const id of ["in-draft", "in-post", "in-chat"])
+        expect(await read(id)).not.toBeNull();
+      expect(await read("unused")).toBeNull();
+    });
+
+    it("does not retire on a failed target link or a named, in-place render", async () => {
+      await earlier("original");
+      await expect(
+        run({ targetEntityType: "social-post", targetEntityId: "missing" }),
+      ).rejects.toThrow("Target entity not found");
+      await run({ documentId: "pinned" });
+      expect(await read("original")).not.toBeNull();
+    });
+
+    it("leaves both files usable if a reference check fails", async () => {
+      await earlier("original");
+      shell.setConversationService({
+        ...shell.getConversationService(),
+        mentionsArtifact: async () => {
+          throw new Error("unavailable");
+        },
+      });
+      const result = await run();
+      expect((await read(result.documentId))?.metadata["status"]).toBe("draft");
+      expect(await read("original")).not.toBeNull();
+    });
+  });
+
+  it("replace true bypasses dedup and keeps a separately named artifact", async () => {
     await context.entityService.createEntity({
       entity: {
         id: "existing-doc",

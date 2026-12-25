@@ -4,6 +4,7 @@ import {
   ROOM_DOOR_MARK,
   ROOM_NOTE_MARK,
   roomDoorMarkSchema,
+  type RoomEditView,
   type RoomMessageView,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
@@ -80,6 +81,44 @@ export function fileOf({ type, content }: RoomMessage):
 const TEAM_NOTE =
   /^(?:joined with|invited|withdrew the invitation to|left this room with everyone from) [^\n]{1,300}$/;
 
+/** What an event says a message should read from now on, if it does. */
+function editIn({
+  type,
+  content,
+}: RoomMessage): { target: string; text: string } | undefined {
+  if (type !== "m.room.message") return undefined;
+  const { data } = contentSchema.safeParse(content);
+  const relation = data?.["m.relates_to"];
+  const text = data?.["m.new_content"]?.body;
+  return relation?.rel_type === "m.replace" &&
+    relation.event_id &&
+    text !== undefined
+    ? { target: relation.event_id, text }
+    : undefined;
+}
+
+/** Whose account it is; several of one person are the person's first. */
+export const writerOf = (
+  sender: string,
+  people: readonly { accounts: string[] }[],
+): string =>
+  people.find(({ accounts }) => accounts.includes(sender))?.accounts[0] ??
+  sender;
+
+/** The edits of a page, newest first, whose message is on an earlier one. */
+export function editsBeyond(
+  page: RoomMessage[],
+  people: readonly { accounts: string[] }[],
+): RoomEditView[] {
+  const here = new Set(page.map(({ eventId }) => eventId));
+  return page.flatMap((message) => {
+    const edit = editIn(message);
+    return edit && !here.has(edit.target)
+      ? [{ ...edit, from: writerOf(message.sender, people) }]
+      : [];
+  });
+}
+
 /** A page of the homeserver's, newest first, as people read it. */
 export function messagesOf(
   page: RoomMessage[],
@@ -90,9 +129,6 @@ export function messagesOf(
 ): RoomMessageView[] {
   const isOurs = (sender: string): boolean =>
     isDoor(sender) || people.some(({ accounts }) => accounts.includes(sender));
-  const from = (sender: string): string =>
-    people.find(({ accounts }) => accounts.includes(sender))?.accounts[0] ??
-    sender;
   const edits = new Map<string, string>();
   const shown = page.flatMap((message): RoomMessageView[] => {
     const { eventId: id, sender, sentAt, type } = message;
@@ -105,7 +141,7 @@ export function messagesOf(
     ): RoomMessageView[] => [
       {
         id,
-        from: from(sender),
+        from: writerOf(sender, people),
         // Its own account there has no person behind it to name.
         ...(isDoor(sender) && {
           name: mark?.name ?? "Someone elsewhere",
@@ -129,12 +165,11 @@ export function messagesOf(
       return message.content ? removed() : view({ kind: "unreadable" });
     if (type !== "m.room.message") return [];
     const relation = data?.["m.relates_to"];
-    if (data && relation?.rel_type === "m.replace") {
-      const text = data["m.new_content"]?.body;
-      const target = relation.event_id;
+    if (relation?.rel_type === "m.replace") {
+      const edit = editIn(message);
       // The page starts with the newest, and that edit counts.
-      if (text !== undefined && target && !edits.has(`${sender} ${target}`)) {
-        edits.set(`${sender} ${target}`, text);
+      if (edit && !edits.has(`${sender} ${edit.target}`)) {
+        edits.set(`${sender} ${edit.target}`, edit.text);
       }
       return [];
     }

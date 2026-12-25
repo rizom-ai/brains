@@ -329,6 +329,10 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
   backfillMissingEmbeddings(): Promise<EmbeddingBackfillResult>;
   /** Ask once for a reading of every file an entry is found by that has none. */
   backfillMissingReads(): Promise<{ queued: number }>;
+  /** One bounded maintenance page of unchanged failed generation placeholders. */
+  expireGenerationStubs(
+    mentionedInChat: (id: string) => Promise<boolean>,
+  ): Promise<number>;
   /**
    * The text an entry is found by: its content, or for a type found by its
    * file's text, the text read from it; nothing when there is none yet.

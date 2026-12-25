@@ -67,7 +67,7 @@ const COMPARE_MS = 5 * 60_000;
 const BEHIND_MS = 2 * 60_000;
 
 const LEFT_TO_READ =
-  "What you write here is kept in our team's brain. Ask me to remove yours at any time.";
+  "What you write here is kept in our team's brain. You can ask me to remove your messages. Notes, decisions, insights and action items made from them stay until an admin deletes them.";
 
 /** The doors of the rooms: which there are, and what an admin does to them. */
 export class RoomDoors {

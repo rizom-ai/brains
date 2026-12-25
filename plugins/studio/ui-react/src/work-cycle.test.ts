@@ -25,6 +25,18 @@ it("never treats missing dependencies as complete, respects owners, and retires 
   expect(cycle.waiting.get("a")).toEqual([undefined]);
   expect(cycle.ready.map((r) => r.id)).toEqual(["c"]);
 });
+it("knows an owner recorded with their name", () => {
+  const card = row("a", {
+    ...active,
+    status: "blocked",
+    assignedTo: [{ id: "user:ada", name: "Ada" }],
+  });
+  expect(workCycle([card], "ada", "2026-01-02").follow).toEqual([card]);
+  const owners = acrossProjects([
+    { brief: row("p", {}, "project"), rows: [card] },
+  ]).owners;
+  expect([...owners.keys()]).toEqual(["user:ada"]);
+});
 it("counts exact shared cards only once and flags distinct open work across projects", () => {
   const shared = row("a", active);
   const result = acrossProjects([

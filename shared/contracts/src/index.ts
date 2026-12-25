@@ -19,6 +19,7 @@ export {
 export {
   baseEntityParserSchema,
   baseEntitySchema,
+  supersessionFields,
   type BaseEntity,
 } from "./base-entity";
 export {
@@ -260,16 +261,23 @@ export {
 } from "./conflict";
 export {
   agentContextContract,
+  agentContextPermissionLevelSchema,
+  type AgentContextPermissionLevel,
   agentContextRequestSchema,
   type AgentContextRequest,
   type AgentContextItem,
   type AgentContextResponse,
 } from "./agent-context";
 export {
+  PRECEDING_MESSAGE_INSTRUCTION,
+  precedingAssistantMessage,
+} from "./preceding-message";
+export {
   ASSISTANT_TURN_METADATA_KEY,
   assistantTurnSchema,
   type AssistantTurn,
 } from "./assistant-turn";
+export { answerReadersSchema, type AnswerReaders } from "./answer-readers";
 export {
   actorRefKey,
   actorRefSchema,
@@ -886,6 +894,7 @@ export {
   type RoomFileSendRequest,
   type RoomMessageView,
   type RoomPageView,
+  type RoomEditView,
   type RoomMark,
   type RoomMarkEvent,
   type RoomMarkInput,

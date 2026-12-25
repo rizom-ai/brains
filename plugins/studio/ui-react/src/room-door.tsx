@@ -520,7 +520,11 @@ function RemovePerson(props: {
     >
       <Points>
         <li>It disappears from this room for everyone, also in Element.</li>
-        <li>The brain forgets it.</li>
+        <li>The brain deletes its own copy.</li>
+        <li>
+          Decisions, insights and action items made from it stay. Delete them on
+          the Memory page or in the Library.
+        </li>
         <li>
           {notes?.length === 0
             ? "No note you can read was made from it."

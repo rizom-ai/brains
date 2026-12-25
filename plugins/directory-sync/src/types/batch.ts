@@ -1,3 +1,4 @@
+import type { AnswerReaders } from "@brains/contracts";
 import type { BatchOperation } from "@brains/sdk/internal/service-runtime";
 
 export interface BatchOperationResult {
@@ -16,6 +17,7 @@ export interface BatchMetadata {
   // Routing context for progress messages
   interfaceType?: string | undefined;
   channelId?: string | undefined;
+  readers?: AnswerReaders | undefined;
 }
 
 export interface BatchResult {

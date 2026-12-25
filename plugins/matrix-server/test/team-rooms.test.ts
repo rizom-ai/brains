@@ -268,6 +268,7 @@ describe("the team's room, for one person", () => {
       access: "keys-elsewhere",
     });
     expect((await theRoom())?.access).toBe("keys-elsewhere");
+    expect((await rooms.list("ada")).waitsFor).toBe("keys-elsewhere");
   });
 
   it("is not there for someone the brain does not count among its people", async () => {
@@ -548,6 +549,12 @@ describe("the team's room, for one person", () => {
       ["Bob", "$5"],
     ]);
     expect(told).toMatchObject({ hasBrain: true, you: "Ada", isAll: true });
+    expect(told.said.map(({ own }) => own ?? false)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
   });
 
   it("marks catch-up partial while an earlier message cannot be read, but not for removals", async () => {
@@ -573,6 +580,7 @@ describe("the team's room, for one person", () => {
       after: "$gone",
     });
     expect(told.isAll).toBe(false);
+    expect(told.reaches).toBe(page.at(-1)?.sentAt);
     expect(asked).toHaveLength(5);
   });
 
@@ -957,6 +965,54 @@ describe("the team's room, for one person", () => {
       { kind: "removed" },
       { kind: "removed" },
     ]);
+  });
+
+  it("tells of an edit whose message is on an earlier page", async () => {
+    const edit = (sender: string, text: string): RoomMessage =>
+      said(
+        `$edit-${text}`,
+        {
+          msgtype: "m.text",
+          body: `* ${text}`,
+          "m.new_content": { msgtype: "m.text", body: text },
+          "m.relates_to": { rel_type: "m.replace", event_id: "$1" },
+        },
+        { sender },
+      );
+    const pages = new Map<string | undefined, RoomMessage[]>([
+      // Nothing but edits: the page before it is read at once.
+      [undefined, [edit(BOB, "forged"), edit("@ada:else", "newest")]],
+      ["1", [edit(ADA, "newer"), said("$2", { msgtype: "m.text", body: "x" })]],
+      ["0", [edit(ADA, "new"), said("$1", { msgtype: "m.text", body: "old" })]],
+    ]);
+    deps.devices.read = async ({
+      before,
+    }): ReturnType<TeamRoomsDeps["devices"]["read"]> => ({
+      messages: pages.get(before) ?? [],
+      before:
+        { "1": "0", "0": undefined }[before ?? ""] ??
+        (before ? undefined : "1"),
+    });
+
+    const newest = await rooms.read({ userId: "ada", roomId: ROOM });
+    expect(newest.messages.map(({ id }) => id)).toEqual(["$2"]);
+    expect(newest.edits).toEqual([
+      { target: "$1", from: BOB, text: "forged" },
+      { target: "$1", from: ADA, text: "newest" },
+      { target: "$1", from: ADA, text: "newer" },
+    ]);
+    // An edit beside its message is in the message, as before.
+    const older = await rooms.read({
+      userId: "ada",
+      roomId: ROOM,
+      before: "0",
+    });
+    expect(older.messages[0]?.body).toEqual({
+      kind: "text",
+      text: "new",
+      edited: true,
+    });
+    expect(older.edits).toBeUndefined();
   });
 
   it("is written in as them, once per message", async () => {

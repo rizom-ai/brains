@@ -121,7 +121,7 @@ export const actionBoardPackage: ServicePackageDefinition<
       }
       // Studio runs in the web process, which alone has a ready phase.
       runtime.ready(async () => {
-        boardUrl = await registerBoardWorkspace(board, deps, handlers);
+        boardUrl = await registerBoardWorkspace(board, deps);
       });
       // Registered with or without Studio, so withdrawn either way.
       context.lifecycle.onCleanup(async () => {

@@ -44,6 +44,7 @@ const starterFilePaths = [
   "deploy/scripts/predeploy-backup-report.ts",
   "deploy/scripts/prepare-brain-volume.ts",
   "deploy/scripts/move-brain-volume.ts",
+  "deploy/scripts/place-restored-brain.ts",
   "deploy/scripts/cloudflare-api.ts",
   "deploy/scripts/hetzner-api.ts",
   "deploy/scripts/install-health-watchdog.ts",
