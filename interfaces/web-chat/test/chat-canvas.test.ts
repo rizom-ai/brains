@@ -1,6 +1,7 @@
 import { expect, it } from "bun:test";
 import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
 import {
+  chatCanvasLimit,
   chatCanvasResponseSchema,
   type ChatCanvasState,
   type ChatCanvasResponse,
@@ -60,6 +61,16 @@ function fixture(): {
     );
   return { store, rights, request, sync };
 }
+it("keeps a canvas of the longest entry, full of emoji and line breaks", async () => {
+  const { sync } = fixture();
+  const longest = {
+    ...value,
+    body: "😀😀\n\n".repeat(chatCanvasLimit / 6).padEnd(chatCanvasLimit),
+  };
+  expect(longest.body).toHaveLength(chatCanvasLimit);
+  await sync({ value: longest, revision: "" });
+  expect((await sync(null)).value).toEqual(longest);
+});
 it("isolates large canvas copies by principal and conversation and purges only the deleted conversation", async () => {
   const { store, sync, request } = fixture();
   const initial = { value, revision: "" };

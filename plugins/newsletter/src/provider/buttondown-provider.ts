@@ -49,8 +49,9 @@ export class ButtondownNewsletterProvider implements NewsletterDeliveryProvider 
 
   /**
    * With double opt-in Buttondown mails a new address its own confirmation.
-   * An address it already has, unsubscribed ones included, it refuses as a
-   * duplicate: nothing changes and no mail goes out.
+   * An address that unsubscribed or never confirmed gets one too, whatever
+   * that setting, and is on the list once it is followed. Any other it already has stays as it is, and no
+   * mail goes out.
    */
   async signupConfirmation(): Promise<SignupConfirmation> {
     return this.confirmation;

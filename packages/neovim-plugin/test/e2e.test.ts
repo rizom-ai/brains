@@ -28,10 +28,27 @@ const cli = join(root, "..", "brain-cli", "src", "index.ts");
  * port: the walking skeleton, front to end.
  */
 describe("Rizom Brain in Neovim, with brain vault and a brain", () => {
-  it("brings the brain's note into a buffer, sends a save back and comments on its words", async () => {
+  it("brings the brain's note into a buffer, sends a save back, comments on its words and adds a suggested comment", async () => {
     brain = await openBrain();
     served = serveBrain(brain);
     await brain.write("note", "tea", "# Tea\n");
+    // What the brain took from a conversation about the note.
+    await brain.propose({
+      entityType: "note",
+      entityId: "tea",
+      quote: "Tea",
+      remarks: [
+        {
+          by: "usr_colleague",
+          name: "Colleague",
+          at: "2026-12-24T13:40:00.000Z",
+          text: "Which tea?",
+        },
+      ],
+      conversationId: "room-tea",
+      place: "Tea club",
+      key: "room-tea:12",
+    });
     home = mkdtempSync(join(tmpdir(), "rizom-brain-nvim-"));
 
     const nvim = Bun.spawn(

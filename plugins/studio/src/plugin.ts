@@ -7,6 +7,7 @@ import {
   STUDIO_INTERACTION_ID,
   consoleJumpDestinationsContract,
   studioEntryContextContract,
+  commentOpenThreadsContract,
   studioApprovalRequested,
 } from "@brains/contracts";
 import { StudioPush } from "./studio-push";
@@ -52,6 +53,11 @@ import type { GroupingDefinitionSource } from "./grouping-definition-source";
 import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contract";
 import { groupingDefinitionsEntity } from "./entity/grouping-definitions-entity";
 import { projectEntity } from "./entity/project";
+import {
+  reviewEntity,
+  assignmentEntity,
+  milestoneEntity,
+} from "./entity/team-work";
 import { ProjectCarrierInboxSource } from "./project-carrier";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { postOriginSchema } from "./post-draft";
@@ -185,7 +191,13 @@ const studioService = defineServicePlugin(
   {
     id: "studio",
     config: studioPluginConfigSchema,
-    entities: [groupingDefinitionsEntity, projectEntity],
+    entities: [
+      groupingDefinitionsEntity,
+      projectEntity,
+      reviewEntity,
+      assignmentEntity,
+      milestoneEntity,
+    ],
     setup: (slot): StudioState => {
       const runtime = serviceRuntime(slot);
       const context = studioContextOf(
@@ -397,6 +409,13 @@ const studioService = defineServicePlugin(
           context,
           request,
           entityDisplay()?.[request.entityType]?.label,
+          async (entry) => {
+            const answer = await runtime.messaging.request(
+              commentOpenThreadsContract,
+              entry,
+            );
+            return answer.status === "answered" ? answer.data.threads : [];
+          },
         ),
       );
       runtime.answer(

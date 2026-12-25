@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import type { ChatUploadResponse } from "@brains/contracts/chat";
+import { ChatApiError, type ChatUploadResponse } from "@brains/contracts/chat";
 import { Window } from "happy-dom";
 import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -169,6 +169,23 @@ describe("useChatUploads", () => {
     });
 
     expect(harness.accepted).toEqual([]);
+  });
+
+  it("says that a file is too large when the brain refuses its size", async () => {
+    const harness = await renderUploads();
+
+    let running: Promise<void> | undefined;
+    await act(async () => {
+      running = harness.uploads().runUploads([attempt("a")]);
+    });
+    await act(async () => {
+      harness.pending.get("a.md")?.reject(new ChatApiError("upload file", 413));
+      await running;
+    });
+
+    expect(harness.uploads().uploadAttempts[0]?.error).toBe(
+      "This file is too large",
+    );
   });
 
   it("dismisses one attempt and resets the rest", async () => {

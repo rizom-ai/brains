@@ -4,6 +4,7 @@ import {
   locatePassage,
   makePassageAnchor,
   type PassageAnchor,
+  type PassageRange,
 } from "@brains/utils/passage-anchor";
 import type {
   BufferRange,
@@ -51,6 +52,18 @@ export function passageAt(
   });
 }
 
+/** A thread with where a stretch of the text is in the buffer; as it is without one. */
+function placedAt(
+  buffer: string,
+  thread: CommentThread,
+  range: PassageRange | undefined,
+): PlacedThread {
+  if (!range) return thread;
+  const from = placeOf(buffer, range.from);
+  const to = placeOf(buffer, range.to);
+  return { ...thread, at: { ...from, endLine: to.line, endCol: to.col } };
+}
+
 /**
  * The threads of a note as an editor lists them, each with where its passage
  * is in the buffer now: the open ones in the order of their passages, those
@@ -81,15 +94,20 @@ export function placedThreads(
           a.thread.resolved?.at ?? "",
         ),
       ),
-  ].map(({ thread, range }): PlacedThread => {
-    if (!range) return thread;
-    const from = placeOf(buffer, range.from);
-    const to = placeOf(buffer, range.to);
-    return {
-      ...thread,
-      at: { ...from, endLine: to.line, endCol: to.col },
-    };
-  });
+  ].map(({ thread, range }) => placedAt(buffer, thread, range));
+}
+
+/**
+ * What the brain suggests as threads, in the order it gave them, each with
+ * where its passage is in the buffer now.
+ */
+export function placedProposals(
+  buffer: string,
+  proposals: readonly CommentThread[],
+): PlacedThread[] {
+  return proposals.map((proposal) =>
+    placedAt(buffer, proposal, locatePassage(buffer, proposal.passage)),
+  );
 }
 
 /**

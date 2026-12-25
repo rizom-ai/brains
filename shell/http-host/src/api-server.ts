@@ -4,6 +4,7 @@ import type {
   RegisteredApiRoute,
   WebRouteTransportContext,
 } from "@brains/plugins";
+import { DEFAULT_MAX_BODY_BYTES, withinBodyLimit } from "./request-body-limit";
 import type { RouteToolExecutor } from "./route-tool-executor";
 
 /**
@@ -29,7 +30,12 @@ export function createApiRouteHandler(
         return c.text("Service unavailable", 503);
       }
     }
-    const req = c.req.raw;
+    return withinBodyLimit(c.req.raw, DEFAULT_MAX_BODY_BYTES, (req) =>
+      answer(c, req),
+    );
+  };
+
+  async function answer(c: Context, req: Request): Promise<Response> {
     const contentType = req.headers.get("content-type") ?? "";
     const acceptsJson = req.headers.get("accept")?.includes("application/json");
 
@@ -72,5 +78,5 @@ export function createApiRouteHandler(
 
     // Default JSON response if no redirect configured
     return c.json(toolResult, success ? 200 : 400);
-  };
+  }
 }
