@@ -34,7 +34,7 @@ export async function resolveConversationMessageContent(
   services: SystemServices,
   input: ConversationMessageRef,
   toolContext: ToolContext,
-  { confirmed }: { confirmed: boolean },
+  { confirmed, checkField }: { confirmed: boolean; checkField?: string },
 ): Promise<
   | {
       success: true;
@@ -42,6 +42,8 @@ export async function resolveConversationMessageContent(
       content: string;
       /** The user-message source as it was read, with the mode it implied. */
       source?: UserMessageSource;
+      /** A model-supplied field was absent outside the latest pasted text. */
+      unstatedField?: true;
     }
   | { success: false; error: string }
 > {
@@ -207,7 +209,32 @@ export async function resolveConversationMessageContent(
         "User-message source changed after the proposal. Request the change again and confirm the new approval.",
     };
   }
-  return { success: true, messageId: message.id, content, source };
+  // Only the turn that supplied the page can be checked this way. When
+  // the model reselects it after a question, the answer is a later message.
+  const unstated =
+    !confirmed &&
+    checkField !== undefined &&
+    message === candidates.at(-1) &&
+    ![
+      message.content.slice(0, start.offset),
+      message.content.slice(end.offset),
+    ].some((instruction) => namesField(instruction, checkField));
+  return {
+    success: true,
+    messageId: message.id,
+    content,
+    source,
+    ...(unstated && { unstatedField: true as const }),
+  };
+}
+
+function namesField(instruction: string, value: string): boolean {
+  const name = collapseWhitespace(value);
+  if (!name || name.length > instruction.length) return false;
+  const word = "[\\p{L}\\p{M}\\p{N}_]";
+  return new RegExp(`(?<!${word})${escapeRegExp(name)}(?!${word})`, "iu").test(
+    collapseWhitespace(instruction),
+  );
 }
 
 /**
