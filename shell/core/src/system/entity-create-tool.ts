@@ -710,6 +710,7 @@ For text in the request, even a fragment, use source.kind user-message (omit mes
   // The model writes field changes as a list, which strict mode can hold.
   return {
     ...tool,
+    agentReceipt: "denial",
     modelInput: createModelInput(
       services.entityRegistry,
       systemToolsNeverWrite(services.permissionService),

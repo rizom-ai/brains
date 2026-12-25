@@ -309,7 +309,7 @@ export function updateModelInput(
               on: "update",
               ...(neverWrites && { neverWrites }),
             }).describe(
-              "Change frontmatter or metadata (including agent approval). Each name lists its allowed entity types. Use visibility, not status, for who can see an entity; coverImageId for an existing image. Null removes a field; an empty string does not. Use document instead for anchor-profile.",
+              "Frontmatter or metadata only (including agent approval). When replacing an H1 title and body text, use edits for both. Names list allowed types. Use visibility, not status, for access; coverImageId for an existing image. Null removes a field; empty text does not. Use document for anchor-profile.",
             ),
           }),
           z.strictObject({ content: required(content) }),

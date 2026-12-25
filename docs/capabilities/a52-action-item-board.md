@@ -11,5 +11,5 @@ bundles: [add-on]
 docs: [guides/team]
 maturity: Shipped
 note: the team setup it is part of is still a pilot
-checkedAt: 0.2.0-alpha.1201 # Chat reads a card's own deadline separately from the Board list. A requested explanation after an approved edit uses the visible card and unfinished work from its source conversation. Moves and notes use listed card IDs; assignment, date and project changes still need a revision. Open project cards can be taken from Home without replacing another assignee. Board reads and writes the configured grouping, with explicit review for agent membership changes.
+checkedAt: 0.2.0-alpha.1212 # A move can include an explicit request to add a note; a reason alone is not enough. Chat reads a card's own deadline separately from the Board list. A requested explanation after an approved edit uses the visible card and unfinished work from its source conversation. Moves and notes use listed card IDs; assignment, date and project changes still need a revision. Open project cards can be taken from Home without replacing another assignee. Board reads and writes the configured grouping, with explicit review for agent membership changes.
 ---

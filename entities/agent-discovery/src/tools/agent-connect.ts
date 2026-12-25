@@ -24,7 +24,10 @@ import {
   type ToolContext,
   type ToolResponse,
 } from "@brains/sdk/internal/service-runtime";
-import { canWriteVisibility } from "@brains/sdk/internal/entity-runtime";
+import {
+  canWriteVisibility,
+  EntityActionPermissionError,
+} from "@brains/sdk/internal/entity-runtime";
 import type { AgentContext, AgentNetwork } from "../lib/agent-context";
 import type { ContactApprovals } from "../lib/contact-approvals";
 
@@ -192,8 +195,9 @@ export function createAgentConnectTool(
   return {
     name: toolName,
     description:
-      "Only for a specific remote A2A agent whose domain or URL is clear from the conversation. If the target is unclear, ask what to connect before calling any tool. Unlike agent_call, preserve the full URL including its path; leave bare domains bare. Verify /.well-known/agent-card.json and save the contact as approved for outbound calls. Never use this tool for a request to approve or archive an existing saved contact; use agent_set_standing instead. Does not send messages or grant inbound trust. Call this tool without confirmed on the initial request; verification and saving require approval.",
+      "New A2A contact: if the domain or URL is unclear, ask what to connect before calling any tool. For URLs preserve the full URL including its path. Call this tool without confirmed on the initial request. Approval verifies /.well-known/agent-card.json and saves for outbound calls only; no message or inbound trust. Never use this tool for a request to approve or archive an existing saved contact; use agent_set_standing.",
     inputSchema: agentConnectInputSchema.shape,
+    agentReceipt: "denial",
     visibility: "trusted",
     sideEffects: "external",
     handler: async (rawInput, toolContext): Promise<ToolResponse> => {
@@ -225,6 +229,10 @@ export function createAgentConnectTool(
         return {
           success: false,
           error: getErrorMessage(error),
+          ...(toolContext.toolCallId &&
+            EntityActionPermissionError.isDenial(error) && {
+              code: "permission_denied",
+            }),
         };
       }
 

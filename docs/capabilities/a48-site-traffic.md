@@ -10,5 +10,5 @@ bundles: [site]
 docs: [docs/publishing-integrations]
 maturity: Shipped
 note: needs Cloudflare
-checkedAt: 0.2.0-alpha.1032
+checkedAt: 0.2.0-alpha.1206 # One overview includes the preceding equal period for pageviews and visits.
 ---
