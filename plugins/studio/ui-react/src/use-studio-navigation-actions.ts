@@ -29,6 +29,7 @@ import {
 } from "../../src/chat-handoff-contract";
 import { type StudioWorkspaceQuery } from "./queries";
 import {
+  navigateInboxQuery,
   replaceWorkspaceUrlQuery,
   workspaceUrlHref,
   workspaceUrlSearch,
@@ -446,7 +447,11 @@ export function useStudioNavigationActions(
       if (workspace?.urlQuery === true && canonicalUrlQuery !== undefined) {
         const pathname = studioWorkspacePath(studioBasePath, workspaceId);
         urlSearch = workspaceUrlSearch(canonicalUrlQuery);
-        replaceWorkspaceUrlQuery(
+        const navigate =
+          workspaceId === "unified-inbox:inbox"
+            ? navigateInboxQuery
+            : replaceWorkspaceUrlQuery;
+        navigate(
           history,
           pathname,
           canonicalUrlQuery,
