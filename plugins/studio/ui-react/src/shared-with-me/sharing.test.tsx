@@ -120,6 +120,7 @@ it("confirms a named reader and reuses the operation ID after a lost reply", asy
           entity={entity}
           dirty={false}
           onChange={() => undefined}
+          onWritten={() => undefined}
         />
       </StudioApiProvider>,
     ),
@@ -182,6 +183,7 @@ it("shares with a group, naming who is in it now and who joins later", async () 
       if (sent.length === 1)
         return Response.json({
           ...base,
+          contentHash: "hash",
           additional: false,
           groups: [{ groupId: "gid", ...board }],
           groupReaders: [],
@@ -189,6 +191,8 @@ it("shares with a group, naming who is in it now and who joins later", async () 
       if (sent.length === 2)
         return Response.json({
           ...base,
+          // The record names its groups: sharing with one is a new version.
+          contentHash: "hash-2",
           additional: true,
           changedGrantId: "gg",
           notified: true,
@@ -197,12 +201,14 @@ it("shares with a group, naming who is in it now and who joins later", async () 
         });
       return Response.json({
         ...base,
+        contentHash: "hash-3",
         additional: false,
         groups: [{ groupId: "gid", ...board }],
         groupReaders: [],
       });
     },
   });
+  let written = 0;
   await act(async () =>
     root.render(
       <StudioApiProvider api={api}>
@@ -210,6 +216,9 @@ it("shares with a group, naming who is in it now and who joins later", async () 
           entity={entity}
           dirty={false}
           onChange={() => undefined}
+          onWritten={() => {
+            written += 1;
+          }}
         />
       </StudioApiProvider>,
     ),
@@ -240,9 +249,17 @@ it("shares with a group, naming who is in it now and who joins later", async () 
   if (!remove) throw new Error("Missing group removal");
   await act(async () => remove.click());
   expect(sent[2]).toContain('"grantId":"gg"');
+  expect(sent[2]).toContain('"contentHash":"hash-2"');
   expect(document.body.textContent).toContain(
     "Board no longer reads this. Individual access and access by role are unchanged.",
   );
+  // What opened the panel reads the new version once the panel is closed.
+  expect(written).toBe(0);
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  });
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(written).toBe(1);
 });
 
 it("reads just the requested shared note formatted but inert, and drops it when the session changes", async () => {

@@ -6,8 +6,9 @@ import { EVENT_ENTITY_TYPE, eventMetadataSchema } from "./schema";
 /**
  * An event: something that happens at a time, once or repeating. Its fields
  * are its file's header and its notes the body. It is the owner's
- * (restricted) or the team's (shared), never public. It records a plan, not
- * knowledge, so it is no projection source.
+ * (restricted), the team's (shared) or, when asked for, public: a site lists
+ * public events. It records a plan, not knowledge, so it is no projection
+ * source.
  */
 export const eventEntity: EntityDefinition<
   "event",
@@ -20,13 +21,6 @@ export const eventEntity: EntityDefinition<
   config: { projectionSource: false, projectionSourceRole: "excluded" },
   instructions: EVENT_INSTRUCTIONS,
   create: eventCreateRoutes(() => eventEntity),
-  validatePersist: ({ visibility }) => {
-    if (visibility === "public") {
-      throw new Error(
-        "Events are never public: keep it restricted, or shared with the team",
-      );
-    }
-  },
   reader: {
     fields: [
       { key: "start", label: "Starts" },

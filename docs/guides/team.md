@@ -50,7 +50,7 @@ Exact steps: [Interface setup](../interface-setup.md).
 
 ## Bring your shared documents
 
-Start with a document you can make public. A note saved without an explicit audience is public. For internal material, check [who can read it](../visibility.md) **before uploading**, including the channel and model provider. Ask explicitly for Shared and verify the proposed audience. If the audience isn't clear, cancel and save the text in Studio with Shared selected.
+Start with a document you can make public. A note an Admin saves without an explicit audience is public; one from someone who may not publish notes is shared. For internal material, check [who can read it](../visibility.md) **before uploading**, including the channel and model provider. Ask explicitly for Shared and verify the proposed audience. If the audience isn't clear, cancel and save the text in Studio with Shared selected.
 
 Export documents from your shared drive as Markdown or PDF. Upload the files in the brain's chat, in Studio or in your channel, and ask the brain to keep them as notes. It lists every file with the title it will get, a Markdown file's first top-level `#` heading or else the file name, and asks you once to confirm before it saves them. Each PDF's text is extracted into its note.
 
@@ -60,7 +60,7 @@ Exact steps: [Content management](../content-management.md), [Studio](../studio.
 
 ## Keep track of the work
 
-When shared space memory is enabled and the channel is configured, the Brain can pick up action items and decisions as people talk and post a notice with an Undo. In the team recipe these entries default to Shared, not just the channel's participants. Agree with the team what can be recorded before connecting a space. Decisions show on the **Memory** page under **Home**, with who decided and what each replaced.
+When shared space memory is enabled and the channel is configured, the Brain can pick up action items and decisions as people talk and post a notice of what it recorded. On Discord and Slack each line of the notice has an **Undo**, which removes the record unless someone has changed it. Only team members can use it: a person linked to the Brain at Trusted level or above, or an account the Brain's configuration trusts. Writing in the channel is not enough. In a Matrix room, such as Everyone or a group's room, the notice is plain text: to remove a decision there, an Admin opens it on the **Memory** page, chooses **Edit**, then **Delete entry** in the entry's menu. Trusted people can drop an action item on the **Board**. A [project's room](../studio.md#chat) shows its Undo in Studio. In the team recipe these entries default to Shared, not just the channel's participants. Agree with the team what can be recorded before connecting a space. Decisions show on the **Memory** page under **Home**, with who decided and what each replaced.
 
 Ask the brain to add an action item, with an owner from the team and a due date if you have one. The **Board** in Studio, under **Home**, shows open items in To do, Doing and Blocked, and in Done the items finished in the last 14 days, up to 20. Dropped items leave the board. Blocked items also show up in the admins' Inbox, so nothing stalls quietly.
 

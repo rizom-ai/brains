@@ -10,6 +10,7 @@ import type {
   StudioRequestAccess,
 } from "./editor-contracts";
 import { splitEntityContent } from "./editor-content";
+import { isViaGroup, ownView } from "./group-notes";
 import { entityDisplayTitle } from "./entity-display-title";
 import { jsonResponse } from "./editor-response";
 import { editorValidationResponse } from "./editor-validation";
@@ -39,6 +40,17 @@ export function mediaUnavailable(media: StudioMediaType): Response {
   );
 }
 
+/** The answer for a save made against another version than the stored one. */
+function mediaChanged(media: StudioMediaType, current: BaseEntity): Response {
+  return jsonResponse(
+    {
+      error: `This ${media.noun} changed since it was opened. Reload to review before saving again.`,
+      currentContentHash: current.contentHash,
+    },
+    409,
+  );
+}
+
 /**
  * One media entry as stored: the bytes stay an asset reference and are never
  * loaded. Null when the brain has no such type or the caller cannot read it.
@@ -54,7 +66,7 @@ export async function readMedia(
   return context.entityService.getEntityRaw({
     entityType: media.entityType,
     id,
-    visibilityScope: access.visibilityScope,
+    ...(await ownView(context, access)),
     source: true,
   });
 }
@@ -82,7 +94,7 @@ export async function listMedia(
   if (!query.success) return null;
   if (!context.entityService.getEntityTypes().includes(media.entityType))
     return { total: 0, entities: [] };
-  const filter = { visibilityScope: access.visibilityScope };
+  const filter = await ownView(context, access);
   const [entities, total] = await Promise.all([
     context.entityService.listEntities({
       entityType: media.entityType,
@@ -121,19 +133,35 @@ export async function saveMediaMetadata(
   const { entityType, noun } = media;
   const existing = await readMedia(context, media, input.id, access);
   if (!existing) return mediaUnavailable(media);
+  if (isViaGroup(access, existing)) {
+    await recordStudioMutationAudit(
+      recordAuditEvent,
+      access,
+      "update",
+      "denied",
+      entityType,
+      input.id,
+      "visibility-policy",
+    );
+    return jsonResponse(
+      {
+        error: `This ${noun} is kept for your group. Only an Admin changes its details.`,
+      },
+      403,
+    );
+  }
   if (
     input.baseContentHash !== undefined &&
     input.baseContentHash !== existing.contentHash
   ) {
-    return jsonResponse(
-      {
-        error: `This ${noun} changed since it was opened. Reload to review before saving again.`,
-        currentContentHash: existing.contentHash,
-      },
-      409,
-    );
+    return mediaChanged(media, existing);
   }
-  const denied = requireEntityAction(context, entityType, "update", access);
+  const denied = await requireEntityAction(
+    context,
+    entityType,
+    "update",
+    access,
+  );
   if (denied) {
     await recordStudioMutationAudit(
       recordAuditEvent,
@@ -176,6 +204,10 @@ export async function saveMediaMetadata(
     if (invalid) return invalid;
     throw error;
   }
+  if (result.skipReason === "content-conflict") {
+    const current = await readMedia(context, media, input.id, access);
+    return current ? mediaChanged(media, current) : mediaUnavailable(media);
+  }
   await recordStudioMutationAudit(
     recordAuditEvent,
     access,
@@ -205,6 +237,7 @@ export async function mediaUses(
     body: string;
   }) => boolean,
 ): Promise<StudioEntryLink[]> {
+  const view = await ownView(context, access);
   const candidates = await Promise.all(
     context.entityService
       .getEntityTypes()
@@ -216,7 +249,7 @@ export async function mediaUses(
             source: true,
             limit: USED_IN_LIMIT,
             filter: {
-              visibilityScope: access.visibilityScope,
+              ...view,
               contentContains: id,
             },
           },

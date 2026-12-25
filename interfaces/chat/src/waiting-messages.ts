@@ -1,4 +1,8 @@
 import type { ClassRuntimeState } from "@brains/sdk/internal/interface-runtime";
+import {
+  INSTANCE_BEAT_MS,
+  otherLiveInstances,
+} from "@brains/utils/live-instances";
 import { z } from "@brains/utils/zod";
 import type { QueueEntry, StateAdapter } from "chat";
 import { parseChatPlatform } from "./chat-platform";
@@ -7,11 +11,6 @@ import type { ChatPlatform } from "./types";
 /** What a sender reads when their waiting message is left out. */
 export const LEFT_OUT_NOTICE =
   "I didn't get to this one. Send it again if it still matters.";
-
-/** How often an instance says it is alive, and looks for ones that are not. */
-export const INSTANCE_BEAT_MS = 10_000;
-/** An instance that has not said so for this long has crashed. */
-export const INSTANCE_STALE_MS = 60_000;
 
 /**
  * Docker kills a container ten seconds after asking it to stop, which Kamal
@@ -370,21 +369,15 @@ export class WaitingMessages implements ChatQueue {
 
   /** The other running instances of a bot; the crashed are forgotten. */
   private async otherInstances(bot: string): Promise<Started[]> {
-    const { instances } = this.deps.stores;
-    const others = (await instances.list({ keyPrefix: `${bot}/` }))
-      .map(({ key, value }) => ({
-        key,
-        instance: key.slice(bot.length + 1),
-        startedAt: value.startedAt,
-        stale: this.deps.now() - value.beatAt > INSTANCE_STALE_MS,
-      }))
-      .filter(({ instance }) => instance !== this.deps.instance);
-    await Promise.all(
-      others
-        .filter(({ stale }) => stale)
-        .map(({ key }) => instances.delete(key)),
-    );
-    return others.filter(({ stale }) => !stale);
+    const others = await otherLiveInstances(this.deps.stores.instances, {
+      ownKey: `${bot}/${this.deps.instance}`,
+      keyPrefix: `${bot}/`,
+      now: this.deps.now(),
+    });
+    return others.map(({ key, value }) => ({
+      instance: key.slice(bot.length + 1),
+      startedAt: value.startedAt,
+    }));
   }
 
   private async settleQueues(): Promise<void> {
@@ -554,8 +547,25 @@ export class WaitingMessages implements ChatQueue {
       () => this.deps.actions.reply(record),
     );
     if (reacted) await this.clearReaction(record);
-    // A reply the stop cut off is the next instance's to send.
-    if (replied || !this.stopped) await this.forget(key, record);
+    if (replied || !(await this.leavesNotice(record))) {
+      await this.forget(key, record);
+    }
+  }
+
+  /**
+   * Whether the next instance sends a notice that failed here, once this one
+   * has stopped: one that the stop cut off, or that failed while a newer
+   * instance was already there to do it. Without one, nobody would for long.
+   */
+  private async leavesNotice(record: WaitingMessage): Promise<boolean> {
+    if (this.stopped) return true;
+    const platform = parseChatPlatform(record.threadId);
+    const bot = platform && this.deps.bots[platform];
+    if (!bot) return false;
+    const newer = await this.attempt("look for other instances", record, () =>
+      this.yieldsToAnother(bot),
+    );
+    return newer ?? false;
   }
 
   private async clearReaction(record: WaitingMessage): Promise<void> {

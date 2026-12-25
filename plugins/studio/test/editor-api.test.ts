@@ -3458,6 +3458,57 @@ describe("studio image details", () => {
 
     expect(response.status).toBe(409);
   });
+
+  it("reports a save that another writer overtook before the write", async () => {
+    const { shell, plugin, cookie } = await detailsShell();
+    const service = shell.getEntityService();
+    const read = (): ReturnType<typeof service.getEntityRaw> =>
+      service.getEntityRaw({
+        entityType: "image",
+        id: "harbor",
+        visibilityScope: "restricted",
+        source: true,
+      });
+    const opened = await read();
+    if (!opened) throw new Error("The image is missing");
+    const update = service.updateEntity.bind(service);
+    // Someone replaces the image between this save's check and its write.
+    service.updateEntity = async (
+      request,
+    ): ReturnType<typeof service.updateEntity> => {
+      await update({
+        entity: { ...opened, content: "asset://replaced" },
+        options: { contentForm: "document" },
+      });
+      return update(request);
+    };
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/image-details",
+      "PUT",
+    ).handler(
+      apiRequest("/studio/api/image-details", {
+        cookie,
+        method: "PUT",
+        body: {
+          id: "harbor",
+          title: "Harbor",
+          alt: "Boats",
+          baseContentHash: opened.contentHash,
+        },
+      }),
+    );
+
+    const current = await read();
+    if (!current) throw new Error("The image is missing");
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error:
+        "This image changed since it was opened. Reload to review before saving again.",
+      currentContentHash: current.contentHash,
+    });
+  });
 });
 
 describe("studio documents", () => {
@@ -4032,6 +4083,26 @@ describe("studio upload limits", () => {
 
     expect(response.status).toBe(201);
     expect(stored).toEqual(["document"]);
+  });
+
+  it("asks the host for room for files and whole entries, and nothing else", async () => {
+    const { plugin } = await limitShell();
+
+    expect(
+      plugin
+        .getWebRoutes()
+        .flatMap(({ method, path, maxBodyBytes }) =>
+          maxBodyBytes ? [[method, path, maxBodyBytes]] : [],
+        ),
+    ).toEqual([
+      ["POST", "/studio/api/room-files", 24 * MB + 64 * 1024],
+      ["POST", "/studio/api/form-trial", 32 * MB],
+      ["POST", "/studio/api/form-file", 32 * MB],
+      ["PUT", "/studio/api/entities", 32 * MB],
+      ["PUT", "/studio/api/translations", 32 * MB],
+      ["POST", "/studio/api/entities", 32 * MB],
+      ["POST", "/studio/api/upload", 25 * MB + 64 * 1024],
+    ]);
   });
 
   it("refuses a file over its type's limit with 413 and the limit", async () => {

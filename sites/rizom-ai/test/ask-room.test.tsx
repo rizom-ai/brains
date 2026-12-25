@@ -149,7 +149,10 @@ describe("the Ask room on /ask", () => {
     expect(page.querySelector(".eyebrow")?.textContent).toBe(
       "3 connected Brains",
     );
-    expect(page.querySelector("h1")?.textContent).toBe("Ask the network.");
+    expect(page.querySelector("h1")?.textContent).toBe("Ask Rizom.");
+    expect(page.querySelector(".ask-intro")?.textContent).toContain(
+      "Start with Rizom’s published work.",
+    );
   });
 
   test("without a projection or drafted topics keeps the field and offers a place for published questions", () => {

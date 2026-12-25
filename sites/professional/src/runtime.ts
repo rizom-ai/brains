@@ -62,6 +62,16 @@ const siteInfoCTASchema = z.object({
 const blogPostSchema = blogViewSchema;
 const deckSchema = deckViewSchema;
 
+const expertisePageSchema = z.object({
+  subject: z.string(),
+  id: z.string(),
+  entityType: z.literal("topic"),
+  content: z.string(),
+  metadata: z.object({ slug: z.string() }),
+  // Added by the site builder, whose enriched data is read by this schema again.
+  url: z.string().nullable().default(null),
+});
+
 // Schema validates with optional url/typeLabel, site-builder enriches before rendering
 const homepageListSchema = z.object({
   profile: professionalProfileSchema,
@@ -76,6 +86,7 @@ const homepageListSchema = z.object({
   decksListUrl: z.string(),
   cta: siteInfoCTASchema.nullable(),
   sections: z.record(z.string(), homepageSectionSchema),
+  expertisePages: z.array(expertisePageSchema).default([]),
 });
 
 const homepageRenderSchema = homepageListSchema.extend({

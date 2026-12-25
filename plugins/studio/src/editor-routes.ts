@@ -40,6 +40,7 @@ import { handleFormTrial } from "./form-trial";
 import { collectionMembersPage, collectionMemberCounts } from "./collections";
 import { handleGroupingRead } from "./editor-groupings";
 import {
+  defaultVisibility,
   handleCreateEntity,
   handlePreviewDestination,
 } from "./editor-entity-create";
@@ -51,7 +52,7 @@ import {
 import { handleDeleteEntity, handleUpdateEntity } from "./editor-entity-update";
 import { handleSaveVersion } from "./editor-translations";
 import { handleResolveConflict } from "./editor-conflicts";
-import { handleUpload } from "./editor-upload";
+import { handleUpload, UPLOAD_MAX_BODY_BYTES } from "./editor-upload";
 import {
   handleGetDocumentDetails,
   handleGetDocumentFile,
@@ -89,6 +90,12 @@ export type {
   StudioTypeCapabilities,
   EditorRouteOptions,
 } from "./editor-contracts";
+
+/**
+ * A save carries the whole entry: at most 5 MB as a file, of which JSON may
+ * write every byte in six, as `\u00e9`, and its other fields.
+ */
+const ENTRY_MAX_BODY_BYTES = 32 * 1024 * 1024;
 
 const workspaceActionPayloadSchema = z.object({
   id: z.string().trim().min(1),
@@ -200,14 +207,25 @@ export function createEditorRoutes(
         headers: { "Cache-Control": "no-store" },
       });
     }
+    const levels = await Promise.all(
+      ["note", "document"].map(async (type) => ({
+        type,
+        level: await defaultVisibility(context, resolution.access, type),
+      })),
+    );
+    const noPublic = levels.flatMap(({ type, level }) =>
+      level === "public" ? [] : [type],
+    );
     return new Response(
       renderEditorShellHtml({
         assetPath: `${assetPrefix}/${manifest.entrypoints.script}`,
         stylesheetPath: `${assetPrefix}/${manifest.entrypoints.stylesheet}`,
         basePath: shellPath,
         sharedNotes:
-          options.defaultNoteVisibility === "shared" &&
-          canWriteVisibility(resolution.access.permissionLevel, "shared"),
+          noPublic.includes("note") ||
+          (options.defaultNoteVisibility === "shared" &&
+            canWriteVisibility(resolution.access.permissionLevel, "shared")),
+        noPublic,
         sessionHref: `/logout?return_to=${encodeURIComponent(returnTo)}`,
         dashboardHref: `${dashboardHref ?? "/dashboard"}?view=public`,
         // A brain with a public site offers it from the account menu.
@@ -313,6 +331,7 @@ export function createEditorRoutes(
       routePath,
       assignments: options.assignments,
       roomPreferences: options.roomPreferences,
+      roomPlan: options.roomPlan,
     }),
     ...commentsRoutes({ api, getContext }),
     ...sharingRoutes({
@@ -360,7 +379,7 @@ export function createEditorRoutes(
           context,
           routePath,
           query,
-          visibilityScope: access.visibilityScope,
+          access,
           entityDisplay,
         }).catch(() => []);
         const actions = await workspaceRegistry.listPaletteActions(
@@ -389,7 +408,7 @@ export function createEditorRoutes(
             routePath,
             query,
             related: true,
-            visibilityScope: access.visibilityScope,
+            access,
             entityDisplay: getEntityDisplay(),
           });
           return jsonResponse(
@@ -468,7 +487,12 @@ export function createEditorRoutes(
     api(
       "POST",
       "form-trial",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        // The draft on trial is a whole entry, not saved yet.
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request): Promise<Response> => {
         return handleFormTrial(getContext(), request);
       },
@@ -476,7 +500,12 @@ export function createEditorRoutes(
     api(
       "POST",
       "form-file",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        // The form's table goes with the file, with every text it holds.
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request): Promise<Response> => {
         return handleFormFile(getContext(), request);
       },
@@ -660,7 +689,11 @@ export function createEditorRoutes(
     api(
       "PUT",
       "entities",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request, access): Promise<Response> => {
         return handleUpdateEntity(
           getContext(),
@@ -674,7 +707,11 @@ export function createEditorRoutes(
     api(
       "PUT",
       "translations",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request, access): Promise<Response> => {
         return handleSaveVersion(
           getContext(),
@@ -696,7 +733,11 @@ export function createEditorRoutes(
     api(
       "POST",
       "entities",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request, access): Promise<Response> => {
         return handleCreateEntity(
           getContext(),
@@ -724,7 +765,11 @@ export function createEditorRoutes(
     api(
       "POST",
       "upload",
-      { level: "trusted", sameOrigin: "request" },
+      {
+        level: "trusted",
+        sameOrigin: "request",
+        maxBodyBytes: UPLOAD_MAX_BODY_BYTES,
+      },
       async (request, access): Promise<Response> => {
         return handleUpload(
           getContext(),

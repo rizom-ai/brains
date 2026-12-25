@@ -20,8 +20,10 @@ import {
   type ProviderKeys,
 } from "./providers";
 import {
+  hasUnsupportedPrefix,
   resolveTextProvider,
   selectImageProvider,
+  unsupportedProviderMessage,
   type ResolvedModelProvider,
 } from "./provider-selection";
 import {
@@ -156,9 +158,17 @@ const KIND_NAMES: Readonly<Record<ModelKind, string>> = {
 };
 
 /** Why a provider cannot be reached, in the setting that fixes it. */
-function missingProviderMessage(model: string, provider: string): string {
-  if (!isProviderId(provider))
-    return `${model}: unknown provider "${provider}"`;
+function missingProviderMessage(
+  model: string,
+  provider: string,
+  kind: ModelKind,
+): string {
+  // An embedding model that gets here is a supported one, whatever its tag.
+  if (
+    !isProviderId(provider) ||
+    (kind !== "embeddingModel" && hasUnsupportedPrefix(model))
+  )
+    return unsupportedProviderMessage(model);
   if (provider === "local") return `${model} needs modelRuntime.url`;
   return `${model} needs ${keyEnvVar(provider)}`;
 }
@@ -177,7 +187,7 @@ function resolveModel<T>(
     return resolve(`${resolved.provider}:${resolved.modelId}`);
   } catch (error) {
     if (NoSuchProviderError.isInstance(error)) {
-      throw new Error(missingProviderMessage(model, resolved.provider), {
+      throw new Error(missingProviderMessage(model, resolved.provider, kind), {
         cause: error,
       });
     }

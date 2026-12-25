@@ -3,6 +3,7 @@ import { parseYamlDocument } from "@brains/utils/yaml";
 import {
   EntityActionRequiredLevelSchema,
   UserPermissionLevelSchema,
+  groupActionPolicyConfigSchema,
 } from "@brains/templates";
 import { z } from "@brains/utils/zod";
 import { brainAnchorConfigKindSchema } from "./brain-definition";
@@ -135,6 +136,7 @@ type InstanceOverridesSchema = z.ZodObject<
         entityActions: z.ZodOptional<
           typeof overrideEntityActionPolicyConfigSchema
         >;
+        groupActions: z.ZodOptional<typeof groupActionPolicyConfigSchema>;
       }>
     >;
   },
@@ -294,6 +296,7 @@ const instanceOverridesSchema: InstanceOverridesSchema = z.strictObject({
         )
         .optional(),
       entityActions: overrideEntityActionPolicyConfigSchema.optional(),
+      groupActions: groupActionPolicyConfigSchema.optional(),
     })
     .optional(),
 });

@@ -5,25 +5,38 @@ type NewsletterSubscriberChangeSchema = z.ZodObject<
   {
     action: z.ZodEnum<{ subscribe: "subscribe"; unsubscribe: "unsubscribe" }>;
     email: z.ZodEmail;
+    confirmed: z.ZodOptional<z.ZodBoolean>;
   },
   z.core.$strict
 >;
 
-/** Add a reader to the brain's newsletter, or take one off. */
+/**
+ * Add a reader to the brain's newsletter, or take one off. A reader whose
+ * address the asker did not verify confirms by mail before anything changes.
+ */
 export const newsletterSubscriberChangeSchema: NewsletterSubscriberChangeSchema =
   z.strictObject({
     action: z.enum(["subscribe", "unsubscribe"]),
     email: z.email(),
+    /** The asker proved the address is the reader's own, with a mailed link. */
+    confirmed: z.boolean().optional(),
   });
 
 type NewsletterSubscriberChangeResultSchema = z.ZodObject<
-  { status: z.ZodEnum<{ done: "done"; failed: "failed" }> },
+  {
+    status: z.ZodEnum<{
+      done: "done";
+      confirming: "confirming";
+      failed: "failed";
+    }>;
+  },
   z.core.$strict
 >;
 
-/** Done, or refused by the provider: a refusal carries no address. */
+/** Done, waiting for the reader to confirm by mail, or refused: a refusal
+ * carries no address. */
 export const newsletterSubscriberChangeResultSchema: NewsletterSubscriberChangeResultSchema =
-  z.strictObject({ status: z.enum(["done", "failed"]) });
+  z.strictObject({ status: z.enum(["done", "confirming", "failed"]) });
 
 export type NewsletterSubscriberChange = z.output<
   typeof newsletterSubscriberChangeSchema

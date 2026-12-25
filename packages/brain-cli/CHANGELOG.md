@@ -1,5 +1,167 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- [#1997](https://github.com/rizom-ai/brains/pull/1997) [`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sites can enable a second opinion on Ask. An active local account can review the exact message and matching approved specialists, then send once using only public access. Anonymous questions stay local. Reviews and replies are separate from visitor chat, memory and FAQ capture.
+
+- [#1992](https://github.com/rizom-ai/brains/pull/1992) [`68f007b`](https://github.com/rizom-ai/brains/commit/68f007bfd07fc6f972a9475b46652a0450b837a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With Buttondown, someone who unsubscribed can come back through the newsletter form. Buttondown mails them its confirmation, and they are on the list again once they follow it; before, nothing happened and no mail came. This also holds with `doubleOptIn: false`, since anyone can type in someone else's address. The form answers every address alike, and says that a returning reader should check their email.
+
+  Sign-ups and the subscriber list now also work with a Buttondown API key made for a current version of its API, whose answers name the address and status differently.
+
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- [#1989](https://github.com/rizom-ai/brains/pull/1989) [`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - This brain's approval to contact a peer now ends when the contact is deleted or archived, by whichever route. A contact saved again under the same domain has to be approved again. Approvals whose contact is already gone or archived are removed at the next start.
+
+  Only an admin can delete a contact, also in a brain whose `entityActions` let others delete by default. Name `agent` there to decide otherwise.
+
+  `network_ask` picks among every contact the asker may see. A contact saved as Shared can now be asked for a trusted or admin asker, and one saved as Restricted for an admin. Nobody else is told of them.
+
+- [#1996](https://github.com/rizom-ai/brains/pull/1996) [`945d600`](https://github.com/rizom-ai/brains/commit/945d600c1782ade0bfa2696cb7534d75bf216f25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review commitments and follow up on decisions in Studio. Draft plans, reminders and retrospectives, find relevant contributions, share reviewed assignment updates and see workload and risks in Projects.
+
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- [#1963](https://github.com/rizom-ai/brains/pull/1963) [`27848b8`](https://github.com/rizom-ai/brains/commit/27848b82a4765fb304fcfa8f7e87b36efbe660ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord and Slack, only team members can use the Undo on a notice about picked-up action items and decisions: a person linked to the brain at Trusted level or above, or an account the brain's configuration trusts. Before, anyone who could see the notice could remove the record. Others, including people trusted only because they write in a configured space, now read that only team members can undo a record, and nothing changes.
+
+## 0.2.0-alpha.1214
+
+### Patch Changes
+
+- [#1955](https://github.com/rizom-ai/brains/pull/1955) [`e7d9912`](https://github.com/rizom-ai/brains/commit/e7d99122d686d77941eacac4f48f8d430c400f89) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain without mail logs its first passkey setup link at whatever address it runs, so the owner of a deployed brain can sign in. The line says until when the link works; a restart logs a new one. With mail configured the link is emailed and never logged. One-shot commands such as `brain tool` no longer replace the link the running brain logged.
+
+## 0.2.0-alpha.1213
+
+### Patch Changes
+
+- [#1984](https://github.com/rizom-ai/brains/pull/1984) [`16cf9e3`](https://github.com/rizom-ai/brains/commit/16cf9e39486b24f73f1f06e7cf93199cf4834e91) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain you trust is no longer answered from the copies you took of a third brain's shared entries: its questions are answered without them, while your own people read them as before. Two shared entries of one peer whose ids differ only in punctuation, such as `a.b` and `a-b`, now get a copy each instead of overwriting one another; copies you already hold keep their place.
+
+## 0.2.0-alpha.1212
+
+### Patch Changes
+
+- [#1986](https://github.com/rizom-ai/brains/pull/1986) [`2d4617e`](https://github.com/rizom-ai/brains/commit/2d4617eb482d2d4a4259038e5ef323337c820d63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A peer's trusted inbound access now ends with its contact, whichever way the contact goes: deleted, archived by a tool, the Inbox, an edited file or an expired card, or given another address. Contacts that went while the brain was stopped are caught up at the next start, so upgrading revokes the access of any peer that no longer has a contact. An archived contact cannot be granted trusted access.
+
+  If that access cannot be revoked, archiving a contact now stops, says so and leaves the contact as it was.
+
+  `agent_connect` no longer approves a discovered contact or restores an archived one. An admin does that with `agent_set_standing`.
+
+  The daily check of what trusted peers show this brain no longer forgets peers saved as shared or restricted.
+
+## 0.2.0-alpha.1211
+
+### Patch Changes
+
+- [#1985](https://github.com/rizom-ai/brains/pull/1985) [`6c20885`](https://github.com/rizom-ai/brains/commit/6c20885ebed88e5dac4bdd81384bf5eb6c2e06b6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain no longer starts with a public note about its own seed content. `brain init` explains `seed-content/` in the project's `README.md` instead. A brain that already has the note ("Personal Brain Seed Content", "Brain Seed Content", "Headless Brain Seed Content" or "Team seed content") keeps it; delete it like any other note.
+
+  The professional home page links an area of expertise only when the site has a topic page for it, and shows the others as text instead of dead links.
+
+  Saving an image's or document's details in Studio while someone else changes it is reported as a conflict instead of as saved.
+
+## 0.2.0-alpha.1210
+
+### Patch Changes
+
+- [#1960](https://github.com/rizom-ai/brains/pull/1960) [`c50e737`](https://github.com/rizom-ai/brains/commit/c50e7378f8bd2daa5bafe1641316c8afaddbe32d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When nobody is left in a group by the time the brain reads what was said in its room, nothing from it is suggested as a comment. Before, such a suggestion went to everyone who can read the entry.
+
+- [#1981](https://github.com/rizom-ai/brains/pull/1981) [`4a20216`](https://github.com/rizom-ai/brains/commit/4a20216cdeba7b4821d30ee7b2ba37cdb8bb7e44) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Site page shows the site preview on a brain running on your own machine, instead of "Preview login unavailable". A browser that does not keep that login inside Studio says to choose **Open preview**.
+
+- [#1980](https://github.com/rizom-ai/brains/pull/1980) [`93111f8`](https://github.com/rizom-ai/brains/commit/93111f8cf5e300debb2fbe750d2360f23c7d1317) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain --remote <url> chat "<message>"` sends the message to the remote brain and prints its reply, as the CLI reference says; it was refused before. Add `--conversationId` to continue a conversation. `chat` without a message and `--remote` explains that the interactive chat runs locally, and other refused built-in commands point to `help` on that brain instead of a command it may not offer.
+
+## 0.2.0-alpha.1209
+
+### Patch Changes
+
+- [#1967](https://github.com/rizom-ai/brains/pull/1967) [`b981ead`](https://github.com/rizom-ai/brains/commit/b981ead656ce702293aeee686945a95a5c23b507) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that starts during a deploy no longer signs the older one's Matrix bot out while that one still runs, so an answer it is writing arrives. The older start's devices are removed once it has stopped. An "I didn't get to this one" notice that fails during a deploy is sent by the newer brain instead of being given up.
+
+- [#1982](https://github.com/rizom-ai/brains/pull/1982) [`d449229`](https://github.com/rizom-ai/brains/commit/d44922915f6fd935979de1084d472337866f52e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With Resend, a newsletter sign-up is confirmed by email before anything changes on the list. The brain mails a link that works once, for a day; until its button is pressed, the address is neither subscribed nor subscribed again after it unsubscribed. This holds for the site's form and for Paperstage's paid waitlist. The form now needs the brain's outgoing email: without it the form is not shown, and the log says what to set up. Rebuild the site after setting up email. The page after a sign-up no longer promises an email that may not be sent. An address an admin adds is still subscribed at once.
+
+  One network can post ten sign-ups an hour, so it can no longer use up the hour's hundred for everyone. The Buttondown client no longer logs subscribers' addresses.
+
+- [#1983](https://github.com/rizom-ai/brains/pull/1983) [`e7004bb`](https://github.com/rizom-ai/brains/commit/e7004bb103ace89107aed2d3c8b2bde005a3441e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The link in a Paperstage sign-in or drawing mail always leads to the brain's own configured address: its domain, the `www` one beside it, or its preview. A request that names another host is refused, so nobody can have the brain mail a person a link to a site of theirs with that person's sign-in token in it.
+
+  `X-Forwarded-Host` is read only from the connection the brain's proxy uses, as the visitor's address already was; from any other it is dropped. A proxy that reaches the brain from a public address must pass `Host` on unchanged.
+
+## 0.2.0-alpha.1208
+
+### Patch Changes
+
+- [#1976](https://github.com/rizom-ai/brains/pull/1976) [`3017966`](https://github.com/rizom-ai/brains/commit/301796612877418df759158f8ddac70731c80eee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Wrong passwords sent to a brain's Matrix address no longer keep its bot from signing in: the brain refuses them before they reach the homeserver. When the homeserver limits the bot's sign-in or is away, the brain keeps trying instead of leaving the bot without encryption until the next start.
+
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- [#1974](https://github.com/rizom-ai/brains/pull/1974) [`8a1e1df`](https://github.com/rizom-ai/brains/commit/8a1e1df12d19f63f64857725881710df808058a8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Board card tracked from an entry in a project now joins that project. For notes, posts, links, decisions and most other entries the project was dropped without a message.
+
+- [#1975](https://github.com/rizom-ai/brains/pull/1975) [`bb30003`](https://github.com/rizom-ai/brains/commit/bb300032c8eecbc34c2c50f92446e3838d4ee110) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A setting that does not validate at start prints one line naming it as you wrote it, such as `BRAIN_ENCRYPTION_KEY` or `modelRuntime.url`, instead of raw JSON, and is no longer reported as a failed migration. A model with an unsupported provider prefix, such as `mistral:large`, says so and lists the supported providers. Errors in the log show their message and the first lines of their stack, without pages of bundled source code.
+
+- [#1969](https://github.com/rizom-ai/brains/pull/1969) [`17a010c`](https://github.com/rizom-ai/brains/commit/17a010cc1d4fa9f5d851f36f67ca31fa68476843) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A finished generated draft stays finished. When a step after the text was saved failed (writing a link, removing the notes it was written from, queueing its cover image), the draft was relabeled "failed", and retrying generated over it. The job now reports "Saved …, but a step after it failed", the draft keeps its text and status, and the retry runs only the steps that are left. A note the draft was written from that could not be removed is tried again on each retry, and the job keeps failing with its name until it is gone.
+
+  A generation that runs again after its worker stopped finishes from the text it already saved, so an edit made in between is kept. A placeholder someone wrote in or finished themselves while it waited to be generated is no longer written over: the job fails and says so.
+
+- [#1979](https://github.com/rizom-ai/brains/pull/1979) [`68d3f9d`](https://github.com/rizom-ai/brains/commit/68d3f9ddad87965635418494f6ddd93de8dd5bc3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file with an accent, another script or a quote in its name, such as `Café.md`, is now imported and deleted with the Git pull that brings the change. Before, it waited for a full sync. When a type's deleted files are removed from Git history, such files are now removed too.
+
+- [#1973](https://github.com/rizom-ai/brains/pull/1973) [`d9d84c2`](https://github.com/rizom-ai/brains/commit/d9d84c2af74872c9a05800cfb705608f839457b9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Renaming a file in the content repository or the synced directory now renames its entry. Its comments, and everything else kept for the entry, move with it instead of being deleted. The file has to hold exactly what it held before: a file renamed and edited in the same sync is still a removed entry and a new one, and the comments on it are removed.
+
+- [#1968](https://github.com/rizom-ai/brains/pull/1968) [`7d9ec44`](https://github.com/rizom-ai/brains/commit/7d9ec449604847d05b2279f768eae1c8b39a65bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init --deploy`, `brains-ops init` and `brains-ops upgrade` no longer replace a deploy file you changed. Before, an added `env.secret` entry in `deploy.yml`, or an edit to a deploy script or workflow, was reverted without a word, and the next deploy ran without that secret. Now a file is upgraded in place only when it is exactly what an earlier version generated. That now includes files that used to stay out of date: a standalone brain's workflows, Dockerfile and `extract-brain-config.rb`, and every pilot workflow and guide. `brain init --deploy` prints one line for each file it keeps; `--regen` replaces them.
+
+- [#1956](https://github.com/rizom-ai/brains/pull/1956) [`101ea72`](https://github.com/rizom-ai/brains/commit/101ea726cb8388ba42d1759e7083b30649027500) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord, Slack and Matrix, when several people write while the brain is still answering, it answers the last person who mentioned it, with that person's permissions and files. Before, an ordinary line from someone else after the mention made the brain answer with that other person's permissions.
+
+## 0.2.0-alpha.1206
+
+### Patch Changes
+
+- [#1964](https://github.com/rizom-ai/brains/pull/1964) [`9f4ab9d`](https://github.com/rizom-ai/brains/commit/9f4ab9db5a06d27fbf02ecb0b78448a22190fd0b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The test in a new service, entity or interface package (`brain package create`) has a minute to run. It starts a brain, which on a busy machine or a small CI runner could take longer than Bun's default 5 seconds and fail the test.
+
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- [#1977](https://github.com/rizom-ai/brains/pull/1977) [`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A record kept for a group stays with it. Its file names the group in `groups`, beside `visibility`, so an edit outside Studio, a rename or a rebuild from the content repository no longer ends the group's access. An Admin places many records at once by writing `groups` in their files. A member cannot change it. Images keep their group through edits in the brain, but not through a rebuild from files, which cannot name one.
+
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- [#1965](https://github.com/rizom-ai/brains/pull/1965) [`2f43de1`](https://github.com/rizom-ai/brains/commit/2f43de192b400c49fd931229867a7cf431de230a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Calendar page's month is readable on a phone: a day shows a dot for each event, and tapping a day lists its events under the calendar.
+
+- [#1953](https://github.com/rizom-ai/brains/pull/1953) [`c6389a9`](https://github.com/rizom-ai/brains/commit/c6389a9d28df8c33aca957d7ee064d873cd8dec0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A comment suggested from a conversation that only some people were part of is no longer readable by the rest of the team through the assistant's record tools or Studio's lists. It opens to everyone who can read the entry once one of those people adds it to the comments. Suggestions already stored are restricted the next time the brain starts.
+
+- [#1947](https://github.com/rizom-ai/brains/pull/1947) [`79ac61b`](https://github.com/rizom-ai/brains/commit/79ac61b4fc40345bd1bf7d6d5be574a5f6092f8e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio, a member can write a note for a group they are in. Only that group's members read and edit it. A note made from a group's room is written for that group.
+
+- [#1970](https://github.com/rizom-ai/brains/pull/1970) [`7d303cf`](https://github.com/rizom-ai/brains/commit/7d303cf6a7d22bde65209f430da2d00af4cd9a1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A member finds the records kept for their groups where they work: in Studio's Library, folders, search and Home, on the drive, and when they ask the brain in a chat only they read. An answer made from a group's records stays with that group if the chat is shared later.
+
+- [#1972](https://github.com/rizom-ai/brains/pull/1972) [`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The actions a brain grants a people group under `permissions.groupActions` now apply to its members in Studio, through the brain's own tools and on the drive, and a member can move a group's entry to Shared in Studio. Making an entry public now takes the right to publish its type: a Trusted person without it saves new entries as shared, and is told to ask an Admin.
+
+- [#1949](https://github.com/rizom-ai/brains/pull/1949) [`91686fa`](https://github.com/rizom-ai/brains/commit/91686fa7cc0e943c3f3e789b54a8123adb15b51b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open For you from Studio Chat or Unified Inbox to brief yourself, review personal alerts, watch discussion topics and schedule private assignments. Draft decisions and live meeting minutes with source links and optional approved preferences.
+
+- [#1952](https://github.com/rizom-ai/brains/pull/1952) [`e7c8212`](https://github.com/rizom-ai/brains/commit/e7c821282cbc36a0f639f3d33e0310b40d568641) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Saving an empty file over a note on the mounted drive no longer empties the note. Many programs empty a file before they write it, and one that stopped in between left the note without its text. The text that follows is saved as before.
+
+## 0.2.0-alpha.1203
+
+### Minor Changes
+
+- [#1948](https://github.com/rizom-ai/brains/pull/1948) [`5c5055d`](https://github.com/rizom-ai/brains/commit/5c5055d957ff4c2326eba3ddf4fa6ea28cd20188) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/move-brain-volume.ts` moves a running brain into a live backup volume on the server's own disk, so `brain backup --live` works without an extra disk. It puts everything back if the brain does not become ready. You run it by hand; no existing server changes.
+
+### Patch Changes
+
+- [#1946](https://github.com/rizom-ai/brains/pull/1946) [`a551fe1`](https://github.com/rizom-ai/brains/commit/a551fe176254fffee0c5edccddbed9f3304b06fc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Approving a sign-in twice, too late or after the brain started again no longer ends on "Invalid authorization approval token". The brain asks for the approval once more, or goes straight on where it was already given.
+
+- [#1942](https://github.com/rizom-ai/brains/pull/1942) [`c57e7d0`](https://github.com/rizom-ai/brains/commit/c57e7d047fda0ba924b0cba389a2073551b97c15) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An event can be public. A site lists the brain's public events through the `@brains/calendar:events` data source, and anyone can subscribe to them at `/calendar/public.ics`. An event can carry `dateLabel`, how its date reads while it is not fixed. `calendar_act` `add` takes `visibility` in place of `shared`.
+
+- [#1931](https://github.com/rizom-ai/brains/pull/1931) [`b3754f4`](https://github.com/rizom-ai/brains/commit/b3754f40bb93ef43a9eb93f815253ded8aa85ea4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can keep a calendar with the `calendar` add-on. Events are records, shown on a Calendar page in Studio as a month with each event on its day. Other calendars subscribe to the brain's events by an address, the brain follows calendars kept elsewhere, and the Anchor can connect Google Calendar so each shows the other's events.
+
+- [#1944](https://github.com/rizom-ai/brains/pull/1944) [`c11c11b`](https://github.com/rizom-ai/brains/commit/c11c11ba4cda2c7cb2d1422b202c52af2ce4a094) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Carrying a project now goes through an admin. In Studio a team member chooses **Ask to carry** on a project nobody carries and can withdraw the request; an admin approves or declines it from the Inbox, takes a project directly with **Carry this**, or assigns, changes and removes a carrier on the project's page. **Stop carrying** hands a project back, which was not possible before. Who carries a project is no longer set by saving the brief, by a team member creating one, or by the assistant.
+
+- [#1945](https://github.com/rizom-ai/brains/pull/1945) [`d1443a2`](https://github.com/rizom-ai/brains/commit/d1443a2d28f6423ce2816b303f116219a1e4fc5d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat checks that you asked for a fresh review before repeating a completed one. Looking up a completed review keeps the answer separate from other open reviews. Chat shows the assistant a single Board card without other cards' deadlines alongside it, and each blocker in the Inbox includes its own saved deadline when available.
+
+- [#1943](https://github.com/rizom-ai/brains/pull/1943) [`ae877dc`](https://github.com/rizom-ai/brains/commit/ae877dc1edc8b3982a54b7c5383d11f9c536124b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio keeps edits made while a save is in progress. Restoring a browser draft based on an older version pauses autosave and asks before replacing newer work.
+
 ## 0.2.0-alpha.1202
 
 ### Patch Changes

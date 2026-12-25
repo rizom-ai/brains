@@ -44,8 +44,13 @@ export type ApplyEntityMutationOnceRequest = {
   receipt: EntityMutationReceiptKey;
 } & (
   | { operation: "none" }
-  | { operation: "create"; request: CreateEntityRequest<BaseEntity> }
-  | { operation: "update"; request: UpdateEntityRequest<BaseEntity> }
+  | ({
+      /** Recorded with the write and handed back by its receipt. */
+      followUps?: Record<string, unknown> | undefined;
+    } & (
+      | { operation: "create"; request: CreateEntityRequest<BaseEntity> }
+      | { operation: "update"; request: UpdateEntityRequest<BaseEntity> }
+    ))
 );
 
 export interface EntityWriteSnapshot {
@@ -75,6 +80,8 @@ export interface CreateEntityFromMarkdownInput {
   markdown: string;
   /** Explicit core visibility. When omitted, markdown frontmatter or the public default applies. */
   visibility?: ContentVisibility;
+  /** The people groups the record is kept for. The markdown never names them. */
+  groups?: string[];
 }
 
 /**
@@ -93,12 +100,14 @@ export interface StoreEmbeddingData {
  */
 export type EntityInput<T extends BaseEntity> = Omit<
   T,
-  "id" | "created" | "updated" | "contentHash" | "visibility"
+  "id" | "created" | "updated" | "contentHash" | "visibility" | "groups"
 > & {
   id?: string;
   created?: string;
   updated?: string;
   visibility?: RawContentVisibility;
+  /** The people groups the record is kept for; none on a public one. */
+  groups?: string[];
 };
 
 export interface CreateEntityRequest<T extends BaseEntity> {

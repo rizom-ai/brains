@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import type { IEntityRegistry } from "../src";
-import { getPublishBoundaryState, requiredUpdateActions } from "../src";
+import {
+  getPublishBoundaryState,
+  makesPublic,
+  requiredUpdateActions,
+} from "../src";
 
 function registry(
   publishStatuses?: string[],
@@ -129,5 +133,44 @@ describe("requiredUpdateActions", () => {
         seminars,
       ),
     ).toEqual(["publish"]);
+  });
+});
+
+describe("making an entity public", () => {
+  const types = registry(["published"]);
+  const at = (
+    visibility: string,
+  ): {
+    content: string;
+    metadata: Record<string, unknown>;
+    visibility: string;
+  } => ({ content: "A turn.", metadata: {}, visibility });
+
+  it("is a publish as well as an update, from any narrower level", () => {
+    for (const from of ["shared", "restricted"])
+      expect(
+        requiredUpdateActions("note", at(from), at("public"), types),
+      ).toEqual(["update", "publish"]);
+  });
+
+  it("is neither keeping a public level nor narrowing one", () => {
+    const edited = { ...at("public"), content: "Another." };
+    expect(requiredUpdateActions("note", at("public"), edited, types)).toEqual([
+      "update",
+    ]);
+    expect(
+      requiredUpdateActions("note", at("public"), at("shared"), types),
+    ).toEqual(["update"]);
+  });
+
+  it("is what a new public entity does, unless its type fixes the level", () => {
+    expect(makesPublic("note", undefined, at("public"), types)).toBe(true);
+    expect(makesPublic("note", undefined, {}, types)).toBe(true);
+    expect(makesPublic("note", undefined, at("shared"), types)).toBe(false);
+    expect(
+      makesPublic("wish", undefined, at("public"), {
+        getEntityTypeConfig: () => ({ fixedVisibility: "public" }),
+      }),
+    ).toBe(false);
   });
 });

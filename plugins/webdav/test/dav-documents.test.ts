@@ -50,7 +50,7 @@ function library(): FakeBrain {
  * it and removes it as it does an image.
  */
 describe("WebDAV document files", () => {
-  it("creates a document from a new PDF, public and only if absent", async () => {
+  it("creates a document from a new PDF, shared from someone who may not publish it, and only if absent", async () => {
     const brain = library();
     const dav = drive(brain);
 
@@ -62,7 +62,7 @@ describe("WebDAV document files", () => {
     expect(brain.creates[0]?.entity).toMatchObject({
       entityType: "document",
       id: "handbook",
-      visibility: "public",
+      visibility: "shared",
       metadata: {
         mimeType: "application/pdf",
         filename: "handbook.pdf",

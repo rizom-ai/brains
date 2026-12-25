@@ -7,13 +7,16 @@ import {
   DEFAULT_SHUTDOWN_DRAIN_MS,
   stopServerWithinDrain,
 } from "@brains/utils/drain-server";
+import { withDescribedErrors } from "@brains/utils/describe-error";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import {
   DEFAULT_TRUSTED_PROXY,
+  trustsForwardedHost,
   visitorAddress,
   type TrustedProxy,
 } from "@brains/utils/network";
+import { DEFAULT_MAX_BODY_BYTES, withinBodyLimit } from "./request-body-limit";
 import type { RouteToolExecutor } from "./route-tool-executor";
 import {
   toPublicRuntimeReadiness,
@@ -127,6 +130,12 @@ const RASTER_IMAGE = /\.(png|jpe?g|webp|gif|avif)$/i;
 const IMAGE_DOCUMENT_SANDBOX =
   "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
+function withoutForwardedHost(request: Request): Request {
+  const headers = new Headers(request.headers);
+  headers.delete("x-forwarded-host");
+  return new Request(request, { headers });
+}
+
 function resolveConfiguredRoutes(
   options: ServerManagerOptions,
 ): readonly RegisteredHttpRoute[] {
@@ -186,6 +195,7 @@ export type ServeFn = (options: {
   hostname?: string;
   port: number;
   idleTimeout: number;
+  maxRequestBodySize: number;
   fetch: (
     req: Request,
     server?: {
@@ -293,7 +303,14 @@ export class ServerManager {
         ...(this.options.hostname ? { hostname: this.options.hostname } : {}),
         port: this.options.productionPort,
         idleTimeout: this.options.idleTimeout ?? WEBSERVER_IDLE_TIMEOUT_SECONDS,
-        fetch: async (req, server) => {
+        // The most any route takes; each is then held to its own limit.
+        maxRequestBodySize: Math.max(
+          DEFAULT_MAX_BODY_BYTES,
+          ...this.routes.map((route) =>
+            route.kind === "handler" ? (route.maxBodyBytes ?? 0) : 0,
+          ),
+        ),
+        fetch: async (received, server) => {
           // A keep-alive connection can still carry a request after stop()
           // began; it is refused rather than added to the drain.
           if (this.stopping) {
@@ -304,12 +321,20 @@ export class ServerManager {
           }
           // Capture Bun's socket peer before routing. Headers are not peer
           // identity; behind the configured proxy one of them names the visitor.
-          const remoteAddress = server?.requestIP(req)?.address;
+          const remoteAddress = server?.requestIP(received)?.address;
+          const proxy = this.options.proxy ?? DEFAULT_TRUSTED_PROXY;
           const visitor = visitorAddress(
             remoteAddress,
-            req.headers,
-            this.options.proxy ?? DEFAULT_TRUSTED_PROXY,
+            received.headers,
+            proxy,
           );
+          // Routes read the header as the brain's own host; any other peer's
+          // copy is the client's to forge.
+          const req =
+            received.headers.has("x-forwarded-host") &&
+            !trustsForwardedHost(remoteAddress, proxy)
+              ? withoutForwardedHost(received)
+              : received;
           this.transport.set(
             req,
             Object.freeze({
@@ -408,7 +433,7 @@ export class ServerManager {
         const response = error.getResponse();
         return c.newResponse(response.body, response);
       }
-      console.error(error);
+      console.error(withDescribedErrors(error));
       return c.text("Internal Server Error", 500);
     });
 
@@ -652,9 +677,11 @@ export class ServerManager {
       if (handlerRoute.sharedHostAdmission === "deny") {
         return c.text("Unauthorized", 401);
       }
-      const response = await handlerRoute.handler(
+      const transport = this.transport.get(c.req.raw);
+      const response = await withinBodyLimit(
         c.req.raw,
-        this.transport.get(c.req.raw),
+        handlerRoute.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES,
+        (request) => handlerRoute.handler(request, transport),
       );
       if (response instanceof SitePageResponse && response.slot) {
         return (

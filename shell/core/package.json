@@ -1,7 +1,7 @@
 {
   "name": "@brains/core",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1202",
+  "version": "0.2.0-alpha.1217",
   "dependencies": {
     "@brains/atproto-contracts": "workspace:*",
     "@brains/contracts": "workspace:*",
@@ -20,6 +20,7 @@
   "devDependencies": {
     "@brains/ai-service": "workspace:*",
     "@brains/atproto": "workspace:*",
+    "@brains/comments": "workspace:*",
     "@brains/content-service": "workspace:*",
     "@brains/conversation-service": "workspace:*",
     "@brains/entity-service": "workspace:*",

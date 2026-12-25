@@ -117,6 +117,7 @@ Plans:
 - [email-reply-drafts.md](./plans/email-reply-drafts.md) — a reply the brain writes on request is saved into the mailbox's Drafts folder and sent from the mail program; the brain never sends a reply, and the dormant send backend is removed.
 - [entry-comments.md](./plans/entry-comments.md) — people who can read an entry comment on a passage of it, answer in the thread and resolve it, in Studio, Obsidian and Neovim; a thread is an entity of its own and stays with its passage while the entry is edited.
 - [team-rooms.md](./plans/team-rooms.md) — Studio is where a team talks: rooms, direct messages and shared chats with the brain, on Matrix underneath, with Slack and Discord as doors into the same rooms; first the brain keeps to what everyone in a shared place may know.
+- [group-places.md](./plans/group-places.md) — one brain for an organization whose circles see different things: a group works in its own room, rights are set per group and kind of record, and nothing leaves a room unless someone moves it.
 - [whatsapp-interface.md](./plans/whatsapp-interface.md) — WhatsApp direct messages and groups through our own Baileys adapter in `@brains/chat`: unofficial, on a dedicated number.
 - [brain-web-chat-sdk-adapter.md](./plans/brain-web-chat-sdk-adapter.md) — parked strategy for deeper Chat SDK semantic alignment.
 - [chat-interface-forms-modals.md](./plans/chat-interface-forms-modals.md) — parked transport-neutral structured forms in chat, separate from the shipped site forms engine.

@@ -104,6 +104,24 @@ describe("purging deleted files from history", () => {
     ).toBe("gone");
   });
 
+  it("takes out a file with accents in its name, and keeps one that is there again", async () => {
+    await write("talk/Café.md", "SECRET-TALK\n");
+    await write("talk/Tōkyō.md", "FIRST-VERSION\n");
+    await remove("talk/Café.md");
+    await remove("talk/Tōkyō.md");
+    await write("talk/Tōkyō.md", "SECOND-VERSION\n");
+
+    const result = await gitSync.purgeDeletedHistory({
+      directories: ["talk/"],
+      deletedBefore: Date.now() + 60_000,
+    });
+
+    expect(result.purged).toEqual(["talk/Café.md"]);
+    expect(await everyText(dataDir)).not.toContain("SECRET-TALK");
+    expect(await everyText(remoteDir)).not.toContain("SECRET-TALK");
+    expect(await everyText(remoteDir)).toContain("FIRST-VERSION");
+  });
+
   it("waits until a deletion is due, then takes every deleted file at once", async () => {
     await write("talk/first.md", "FIRST\n");
     await remove("talk/first.md");

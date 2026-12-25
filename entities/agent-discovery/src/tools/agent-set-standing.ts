@@ -3,6 +3,7 @@ import {
   authenticatedUserId,
 } from "@brains/contracts";
 import { keyFingerprint } from "@brains/http-signatures";
+import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import { AGENT_ENTITY_TYPE } from "../lib/constants";
 import { createSafePublicFetch } from "@brains/utils/safe-public-fetch";
@@ -215,6 +216,18 @@ export function createAgentSetStandingTool(
       }
 
       const input = parsed.data;
+      // Trust ends when a contact is archived, so none is granted to one.
+      if (
+        input.level === "trusted" &&
+        resolved.entity.metadata.status === "archived"
+      ) {
+        return {
+          success: false,
+          error: `${resolved.entity.id} is archived. Restore it before granting it trusted inbound access.`,
+          code: "agent_archived",
+        };
+      }
+
       if (input.confirmed) {
         const validation = confirmationArgsStore.validate(
           input.confirmationToken,
@@ -246,14 +259,24 @@ export function createAgentSetStandingTool(
               data: { agent: domain, contact: input.contact },
             };
           }
+          // A peer this brain archived keeps no trusted way in. First, so a
+          // contact whose trust cannot be revoked is left as it was.
+          let trustRevoked: boolean;
+          try {
+            trustRevoked = await inboundTrust.revoke(
+              resolved.domain,
+              actorUserId,
+            );
+          } catch (error) {
+            return {
+              success: false,
+              error: `${domain} was not archived: its trusted inbound access could not be revoked (${getErrorMessage(error)}). Try again.`,
+              code: "trust_not_revoked",
+            };
+          }
           await approvals.revoke(domain, actorUserId);
           // What it shared was shared with a peer this brain kept.
           await copies?.erase(domain);
-          // A peer this brain archived keeps no trusted way in.
-          const trustRevoked = await inboundTrust.revoke(
-            resolved.domain,
-            actorUserId,
-          );
           await showContact(context, resolved.entity, input.contact);
           return {
             success: true,

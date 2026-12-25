@@ -243,6 +243,23 @@ describe("brain package create", () => {
     expect(readFileSync(source, "utf8")).toBe("// my work");
   });
 
+  // Booting a brain can outlast Bun's 5-second default on a busy machine.
+  it.each(["service", "entity", "interface"])(
+    "gives the %s starter's test time to boot a brain",
+    async (family) => {
+      await runCommand(
+        parseArgs(["package", "create", family, `my-${family}`]),
+        cwd,
+      );
+      const test = readFileSync(
+        join(cwd, `my-${family}`, "test/index.test.ts"),
+        "utf8",
+      );
+      expect(test).toContain("await startTestBrain(");
+      expect(test).toEndWith("\n}, 60_000);\n");
+    },
+  );
+
   it("requires an npm scope for sites before creating any files, but not for services", async () => {
     const create = (kind: string, name: string): Promise<CommandResult> =>
       runCommand(parseArgs(["package", "create", kind, name]), cwd);
@@ -873,17 +890,16 @@ describe("--remote on built-in commands", () => {
     expect(existsSync(join(testDir, "data"))).toBe(false);
   });
 
-  // Remote mode finds a tool by its name's last segment, so the example must
-  // be a command whose name is the same locally and remotely: `build` is
-  // `site-builder_build-site` remotely, `status` is `system_status`.
-  it("points to a brain command that reaches the remote brain", async () => {
+  // Which commands a remote brain offers depends on its MCP mode; `help`
+  // lists them in every mode.
+  it("points to the list of commands the remote brain offers", async () => {
     const result = await runCommand(
       { command: "start", args: [], flags: { remote: "rover.rizom.ai" } },
       testDir,
     );
 
     expect(result.success).toBe(false);
-    expect(result.message).toContain("`brain status --remote rover.rizom.ai`");
-    expect(result.message).not.toContain("build-site");
+    expect(result.message).toContain("`brain --remote rover.rizom.ai help`");
+    expect(result.message).not.toContain("brain status");
   });
 });

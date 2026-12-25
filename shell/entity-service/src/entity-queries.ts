@@ -11,6 +11,7 @@ import type {
   EntityGroupingMembers,
   EntityRegistry,
 } from "./types";
+import type { RecordWithGroups } from "./entity-service-types";
 import type {
   QueryGroupingCatalogRequest,
   QueryGroupingMembersRequest,
@@ -30,13 +31,15 @@ import {
 } from "./entity-id-path";
 import type { EmbeddingDB } from "./db/embedding-db";
 import {
-  getVisibleContentVisibilities,
   type BaseEntity,
   type ContentVisibility,
   type EntityWriteSnapshot,
   type GetEntityRequest,
 } from "./types";
 import { entities } from "./schema/entities";
+import type { SharingTarget } from "./entity-sharing";
+import { keptTargetsSchema } from "./kept-targets";
+import { readerConditions } from "./reader-conditions";
 import { withoutFrontmatterFields } from "./frontmatter-extensions";
 import { entityRevision } from "./entity-revision";
 import { canonicalProjectionJson } from "./projection-write-intent-applier";
@@ -104,6 +107,7 @@ const listOptionsSchema: z.ZodObject<{
           restricted: "restricted";
         }>
       >;
+      keptTargets: z.ZodOptional<typeof keptTargetsSchema>;
     }>
   >;
   publishedOnly: z.ZodOptional<z.ZodBoolean>;
@@ -125,6 +129,7 @@ const listOptionsSchema: z.ZodObject<{
       contentContains: z.string().max(200).optional(),
       visibility: z.enum(["public", "shared", "restricted"]).optional(),
       visibilityScope: z.enum(["public", "shared", "restricted"]).optional(),
+      keptTargets: keptTargetsSchema.optional(),
     })
     .optional(),
   /** Filter to only entities with metadata.status = "published" */
@@ -140,12 +145,13 @@ const hierarchyRequestSchema = z.object({
   prefix: storedEntityIdPathSchema.nullable().optional(),
   includeDescendants: z.boolean().default(false),
   visibilityScope: z.enum(["public", "shared", "restricted"]).optional(),
+  keptTargets: keptTargetsSchema.optional(),
   limit: z.number().int().min(1).max(100).default(50),
   offset: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
   sortFields: listOptionsSchema.shape.sortFields,
   filter: listOptionsSchema.shape.filter
     .unwrap()
-    .omit({ visibilityScope: true })
+    .omit({ visibilityScope: true, keptTargets: true })
     .optional(),
   signal: z.instanceof(AbortSignal).optional(),
   source: listOptionsSchema.shape.source,
@@ -199,20 +205,16 @@ export class EntityQueries {
     visibilityScope?: ContentVisibility,
     options: EntityReadOptions = {},
     publishGate?: { publishedStatuses: PublishGate | undefined },
+    keptTargets?: readonly SharingTarget[],
   ): Promise<EntityData | null> {
     options.signal?.throwIfAborted();
     this.logger.debug(`Getting entity of type ${entityType} with ID ${id}`);
 
-    const scope: ContentVisibility = visibilityScope ?? "public";
     const conditions: SQL[] = [
       eq(entities.id, id),
       eq(entities.entityType, entityType),
+      ...readerConditions(visibilityScope, keptTargets, [entityType]),
     ];
-    if (scope !== "restricted") {
-      conditions.push(
-        inArray(entities.visibility, getVisibleContentVisibilities(scope)),
-      );
-    }
     if (publishGate) {
       conditions.push(publishedStatusCondition(publishGate.publishedStatuses));
     }
@@ -243,7 +245,10 @@ export class EntityQueries {
     return normalizeEntityRow({ ...row, id: idDecoder.decode(row.id) });
   }
 
-  /** The stored row and the revision derived from it, from one scoped read. */
+  /**
+   * The stored row and the revision derived from it, from one scoped read.
+   * It prepares a write, so kept targets admit nothing here.
+   */
   public async getEntityWriteSnapshot(
     request: GetEntityRequest,
   ): Promise<EntityWriteSnapshot | null> {
@@ -272,8 +277,10 @@ export class EntityQueries {
     const { limit, offset, sortFields, filter, publishedOnly, signal, source } =
       validatedOptions;
     signal?.throwIfAborted();
+    // Sharing keys stay out of the log.
+    const { keptTargets, ...loggedFilter } = filter ?? {};
     this.logger.debug(
-      `Listing entities of type ${entityType} (limit: ${limit}, offset: ${offset}, filter: ${JSON.stringify(filter)}, publishedOnly: ${publishedOnly})`,
+      `Listing entities of type ${entityType} (limit: ${limit}, offset: ${offset}, filter: ${JSON.stringify(filter && loggedFilter)}, publishedOnly: ${publishedOnly})`,
     );
 
     const whereConditions = this.buildWhereConditions(
@@ -286,6 +293,7 @@ export class EntityQueries {
       filter?.visibility,
       filter?.metadataPrefix,
       filter?.metadataIncludes,
+      keptTargets,
     );
     const orderByClauses = this.buildOrderByClauses(sortFields);
 
@@ -438,7 +446,7 @@ export class EntityQueries {
   private groupingConditions(
     input: Pick<
       z.output<typeof queryGroupingCatalogSchema>,
-      "grouping" | "entityTypes" | "visibilityScope"
+      "grouping" | "entityTypes" | "visibilityScope" | "keptTargets"
     >,
   ): { conditions: SQL[]; array: SQL } {
     const grouping = this.entityRegistry.getGrouping(input.grouping);
@@ -446,10 +454,7 @@ export class EntityQueries {
     const types = grouping.types.filter((type) => admitted.has(type));
     const conditions = [
       inArray(entities.entityType, types),
-      inArray(
-        entities.visibility,
-        getVisibleContentVisibilities(input.visibilityScope ?? "public"),
-      ),
+      ...readerConditions(input.visibilityScope, input.keptTargets, types),
     ];
     const path = `$.${grouping.field}`;
     // Protect json_each itself: scalar strings extracted from JSON aren't JSON documents.
@@ -476,6 +481,7 @@ export class EntityQueries {
       filter?.visibility,
       filter?.metadataPrefix,
       filter?.metadataIncludes,
+      input.keptTargets,
     );
     conditions.push(path.withinPrefix);
 
@@ -566,6 +572,7 @@ export class EntityQueries {
     visibility?: ContentVisibility,
     metadataPrefix?: Record<string, string>,
     metadataIncludes?: Record<string, Record<string, string>>,
+    keptTargets?: readonly SharingTarget[],
   ): SQL[] {
     const conditions: SQL[] = [eq(entities.entityType, entityType)];
 
@@ -573,13 +580,9 @@ export class EntityQueries {
       conditions.push(publishedStatusCondition(publishedStatuses));
     }
 
-    // Fail closed: undefined scope filters to public-only.
-    const scope: ContentVisibility = visibilityScope ?? "public";
-    if (scope !== "restricted") {
-      conditions.push(
-        inArray(entities.visibility, getVisibleContentVisibilities(scope)),
-      );
-    }
+    conditions.push(
+      ...readerConditions(visibilityScope, keptTargets, [entityType]),
+    );
 
     if (visibility) conditions.push(eq(entities.visibility, visibility));
     if (contentContains?.trim()) {
@@ -681,6 +684,7 @@ export class EntityQueries {
             contentContains?: string | undefined;
             visibility?: ContentVisibility | undefined;
             visibilityScope?: ContentVisibility | undefined;
+            keptTargets?: readonly SharingTarget[] | undefined;
           }
         | undefined;
     } = {},
@@ -697,6 +701,7 @@ export class EntityQueries {
       validatedOptions.filter?.visibility,
       validatedOptions.filter?.metadataPrefix,
       validatedOptions.filter?.metadataIncludes,
+      validatedOptions.filter?.keptTargets,
     );
 
     const result = await this.db
@@ -713,16 +718,11 @@ export class EntityQueries {
    */
   public async getEntityCounts(
     visibilityScope?: ContentVisibility,
+    keptTargets?: readonly SharingTarget[],
   ): Promise<Array<{ entityType: string; count: number }>> {
     this.logger.debug("Getting entity counts by type");
 
-    const scope: ContentVisibility = visibilityScope ?? "public";
-    const conditions: SQL[] = [];
-    if (scope !== "restricted") {
-      conditions.push(
-        inArray(entities.visibility, getVisibleContentVisibilities(scope)),
-      );
-    }
+    const conditions = readerConditions(visibilityScope, keptTargets);
 
     const baseQuery = this.db
       .select({
@@ -872,6 +872,21 @@ export class EntityQueries {
       ? stale.length +
           (await this.reconcileDeclaredMetadata(entityType, tail.id))
       : stale.length;
+  }
+
+  public async listRecordsWithGroups(): Promise<RecordWithGroups[]> {
+    const rows = await this.db
+      .select({
+        entityType: entities.entityType,
+        id: entities.id,
+        groups: entities.groups,
+      })
+      .from(entities)
+      .where(isNotNull(entities.groups))
+      .orderBy(asc(entities.entityType), asc(entities.id));
+    return rows.flatMap(({ groups, ...address }) =>
+      groups?.length ? [{ ...address, groups }] : [],
+    );
   }
 
   public async listStoredIds(entityType: string): Promise<string[]> {

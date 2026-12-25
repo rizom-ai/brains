@@ -13,7 +13,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 
 const repositoryRoot = join(import.meta.dir, "..");
 const fixtures: string[] = [];
@@ -136,7 +136,9 @@ async function run(
     {
       cwd: root,
       env: {
-        PATH: process.env["PATH"] ?? "/usr/bin:/bin",
+        PATH: [join(root, "bin"), process.env["PATH"] ?? "/usr/bin:/bin"].join(
+          delimiter,
+        ),
         HOME: join(root, "home"),
         CI: "true",
         NO_COLOR: "1",
@@ -325,6 +327,19 @@ test.each(["core", "site"])(
       join(root, "record-scope.ts"),
       `import { getPackages } from "@manypkg/get-packages"; const p = await getPackages(process.cwd()); await Bun.write("scope.json", JSON.stringify(p.packages.filter(x => !x.packageJson.private).map(x => x.packageJson.name).sort()));\n`,
     );
+    // Exercise the real CLI and registry arguments, not the public registry.
+    const bin = join(root, "bin");
+    await mkdir(bin);
+    await writeFile(
+      join(bin, "npm"),
+      `#!/bin/sh
+set -eu
+[ "$#" -eq 4 ] && [ "$1" = view ] && [ "$3" = versions ] && [ "$4" = --json ] || exit 1
+printf '%s\\n' "$2" >> registry-queries
+printf '%s\\n' '["0.2.0-alpha.6","0.2.0-alpha.7"]'
+`,
+      { mode: 0o755 },
+    );
     expect((await run(root, "publish-packages.ts", lane)).exit).toBe(0);
     const selected: string[] = JSON.parse(
       await readFile(join(root, "scope.json"), "utf8"),
@@ -334,6 +349,8 @@ test.each(["core", "site"])(
         ? ["@rizom/site-fixture"]
         : ["@rizom/brain", "@rizom/ops", "peer-client", "peer-lib"],
     );
+    const queries = await readFile(join(root, "registry-queries"), "utf8");
+    expect(queries.trim().split("\n").sort()).toEqual(selected);
     expect(
       await Promise.all(
         ["brain", "ops", "site", "core", "lib", "client"].map((name) =>

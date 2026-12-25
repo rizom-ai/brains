@@ -643,6 +643,21 @@ export function listenToNetwork(
     cited: { key: string; source: Source }[];
     unmatched: Source[];
   }
+  // Reviewed recipients are not citations. Only the subsequent answer
+  // event can give a mark contributor status or link it to a source row.
+  function reviewing(domains: string[], sending: boolean): void {
+    for (const part of parts) {
+      const chosen = domains.includes(part.dataset["brain"] ?? "");
+      part.classList.toggle("is-reviewed", chosen);
+      part.classList.toggle("is-outgoing", chosen && sending);
+    }
+  }
+  host?.addEventListener("ask:consultation", (event) => {
+    if (!(event instanceof window.CustomEvent)) return;
+    const { domains, sending }: { domains: string[]; sending: boolean } =
+      event.detail;
+    reviewing(domains, sending);
+  });
   // Only the box emits a live answer. Showing a saved one uses the same
   // matcher via the document without overwriting that conversation.
   host?.addEventListener("ask:sources", (event) => {
@@ -654,6 +669,7 @@ export function listenToNetwork(
   });
   document.addEventListener("ask:cited", (event) => {
     if (!(event instanceof window.CustomEvent)) return;
+    reviewing([], false);
     const { cited, unmatched }: Citations = event.detail;
     sources.clear();
     const lit = new Set(cited.map(({ key }) => key));

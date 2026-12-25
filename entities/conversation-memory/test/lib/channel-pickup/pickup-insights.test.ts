@@ -294,7 +294,7 @@ describe("picking up a channel's insights", () => {
     const shared: unknown[] = [];
     const group = mock(async (): ReturnType<ChannelPickupDeps["group"]> => ({
       userIds: new Set(["usr_jo"]),
-      share: async (record: unknown): Promise<void> => {
+      share: async (record: unknown): Promise<undefined> => {
         shared.push(record);
       },
     }));
@@ -313,10 +313,91 @@ describe("picking up a channel's insights", () => {
     });
   });
 
+  it("keeps every record of a group with nobody left in it for that group alone", async () => {
+    said = groupFirst(3);
+    const insight = learned(3, "Freelancers leave at the company field");
+    found = [
+      insight,
+      { ...insight, kind: "decision", title: "Drop the field" },
+    ];
+    const shared: { entityType: string; id: string }[] = [];
+
+    await pickUpChannel(
+      {
+        ...pickup(true),
+        extractor: {
+          extract: async () => ({
+            items: [
+              {
+                source: insight.source,
+                sourcePosition: 3,
+                title: "Change the form",
+                text: "Change the form.",
+              },
+            ],
+            updates: [],
+            withdrawals: [],
+          }),
+        },
+        group: async () => ({
+          userIds: new Set(),
+          share: async (record): Promise<undefined> => {
+            shared.push(record);
+          },
+        }),
+      },
+      CONVERSATION,
+      "job-1",
+    );
+
+    expect(shared.map(({ entityType }) => entityType).sort()).toEqual([
+      "action-item",
+      "decision",
+      "insight",
+    ]);
+    const records = await Promise.all(
+      shared.map(({ entityType, id }) =>
+        deps.entityService.getEntity({
+          entityType,
+          id,
+          visibilityScope: "restricted",
+        }),
+      ),
+    );
+    expect(records.map((record) => record?.visibility)).toEqual([
+      "restricted",
+      "restricted",
+      "restricted",
+    ]);
+  });
+
+  it("still knows what it wrote as its own once the record names the group", async () => {
+    said = groupFirst(3);
+    found = [learned(3, "Freelancers leave at the company field")];
+    const share = async ({
+      id,
+    }: {
+      id: string;
+    }): Promise<{ replaced: string; hash: string }> => {
+      const [stored] = await insights();
+      if (stored?.id !== id) throw new Error("Not the insight");
+      return { replaced: stored.contentHash, hash: "named" };
+    };
+    await pickUpChannel(
+      { ...pickup(true), group: async () => ({ userIds: new Set(), share }) },
+      CONVERSATION,
+      "job-1",
+    );
+    const [stored] = await insights();
+    expect((await deps.bookmarks.get(CONVERSATION))?.own).toEqual({
+      [stored?.id ?? ""]: "named",
+    });
+  });
+
   it("counts a group's batch as done only once it is shared", async () => {
     said = groupFirst(3);
     found = [learned(3, "Freelancers leave at the company field")];
-    const share = mock(async (): Promise<void> => {
+    const share = mock(async (): Promise<undefined> => {
       throw new Error("away");
     });
     const group = async (): ReturnType<ChannelPickupDeps["group"]> => ({
@@ -330,7 +411,7 @@ describe("picking up a channel's insights", () => {
     const bookmark = await deps.bookmarks.get(CONVERSATION);
     expect(bookmark?.processedThrough).toBe(0);
 
-    share.mockImplementation(async () => {});
+    share.mockImplementation(async () => undefined);
     await pickUpChannel(run, CONVERSATION, "job-2");
     expect(share).toHaveBeenCalledTimes(2);
     expect(await insights()).toHaveLength(1);
@@ -340,7 +421,7 @@ describe("picking up a channel's insights", () => {
     said = groupFirst(2);
     const group = async (): ReturnType<ChannelPickupDeps["group"]> => ({
       userIds: new Set(),
-      share: async (): Promise<void> => {},
+      share: async (): Promise<undefined> => undefined,
     });
 
     await pickUpChannel({ ...pickup(true), group }, CONVERSATION, "job-1");
@@ -374,7 +455,7 @@ describe("picking up a channel's insights", () => {
     extract.mockResolvedValueOnce({
       claims: [learned(3, "Team finding", said)],
     });
-    const share = mock(async (): Promise<void> => {});
+    const share = mock(async (): Promise<undefined> => undefined);
     const result = await pickUpChannel(
       {
         ...pickup(true),
