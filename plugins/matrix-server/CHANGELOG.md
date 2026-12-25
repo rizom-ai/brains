@@ -1,5 +1,15 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- [#2003](https://github.com/rizom-ai/brains/pull/2003) [`61a511b`](https://github.com/rizom-ai/brains/commit/61a511bb57dbbf073d19ade81d8b1cd648b734eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A room in Studio shows an edited message as edited however much was said in between. Before, a message showed its first wording when its edit came more than 50 events later, or came while the message was already on screen among the earlier messages.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1230
+  - @brains/contracts@0.2.0-alpha.1230
+  - @brains/utils@0.2.0-alpha.1230
+
 ## 0.2.0-alpha.1229
 
 ### Patch Changes
