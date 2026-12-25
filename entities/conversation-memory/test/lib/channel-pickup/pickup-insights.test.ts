@@ -313,6 +313,64 @@ describe("picking up a channel's insights", () => {
     });
   });
 
+  it("keeps every record of a group with nobody left in it for that group alone", async () => {
+    said = groupFirst(3);
+    const insight = learned(3, "Freelancers leave at the company field");
+    found = [
+      insight,
+      { ...insight, kind: "decision", title: "Drop the field" },
+    ];
+    const shared: { entityType: string; id: string }[] = [];
+
+    await pickUpChannel(
+      {
+        ...pickup(true),
+        extractor: {
+          extract: async () => ({
+            items: [
+              {
+                source: insight.source,
+                sourcePosition: 3,
+                title: "Change the form",
+                text: "Change the form.",
+              },
+            ],
+            updates: [],
+            withdrawals: [],
+          }),
+        },
+        group: async () => ({
+          userIds: new Set(),
+          share: async (record): Promise<void> => {
+            shared.push(record);
+          },
+        }),
+      },
+      CONVERSATION,
+      "job-1",
+    );
+
+    expect(shared.map(({ entityType }) => entityType).sort()).toEqual([
+      "action-item",
+      "decision",
+      "insight",
+    ]);
+    const records = await Promise.all(
+      shared.map(({ entityType, id }) =>
+        deps.entityService.getEntity({
+          entityType,
+          id,
+          visibilityScope: "restricted",
+        }),
+      ),
+    );
+    expect(records.map((record) => record?.visibility)).toEqual([
+      "restricted",
+      "restricted",
+      "restricted",
+    ]);
+  });
+
   it("counts a group's batch as done only once it is shared", async () => {
     said = groupFirst(3);
     found = [learned(3, "Freelancers leave at the company field")];

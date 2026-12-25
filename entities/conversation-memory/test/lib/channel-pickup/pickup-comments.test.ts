@@ -274,4 +274,35 @@ describe("proposing comments while picking up a channel", () => {
       key: "discord-1466-group:2",
     });
   });
+
+  it("proposes nothing to a group with nobody left in it", async () => {
+    said = said.map((one, index) =>
+      message(
+        index + 1,
+        index === 0 ? "Noor" : "Tomas",
+        one.content,
+        "grp_programme",
+      ),
+    );
+
+    const result = await pickUpChannel(
+      {
+        ...commenting(),
+        group: async () => ({
+          userIds: new Set(),
+          share: async (): Promise<void> => undefined,
+        }),
+      },
+      CONVERSATION,
+      "job-1",
+    );
+
+    expect(proposed).toEqual([]);
+    expect(result).toMatchObject({
+      status: "processed",
+      through: 2,
+      proposals: [],
+    });
+    expect(extract).not.toHaveBeenCalled();
+  });
 });
