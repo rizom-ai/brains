@@ -1,5 +1,61 @@
 # @brains/mcp-service
 
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- Updated dependencies [[`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2)]:
+  - @brains/contracts@0.2.0-alpha.1217
+  - @brains/messaging-service@0.2.0-alpha.1217
+  - @brains/templates@0.2.0-alpha.1217
+  - @brains/utils@0.2.0-alpha.1217
+
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- [#1989](https://github.com/rizom-ai/brains/pull/1989) [`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - This brain's approval to contact a peer now ends when the contact is deleted or archived, by whichever route. A contact saved again under the same domain has to be approved again. Approvals whose contact is already gone or archived are removed at the next start.
+
+  Only an admin can delete a contact, also in a brain whose `entityActions` let others delete by default. Name `agent` there to decide otherwise.
+
+  `network_ask` picks among every contact the asker may see. A contact saved as Shared can now be asked for a trusted or admin asker, and one saved as Restricted for an admin. Nobody else is told of them.
+
+- Updated dependencies [[`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3)]:
+  - @brains/contracts@0.2.0-alpha.1216
+  - @brains/messaging-service@0.2.0-alpha.1216
+  - @brains/templates@0.2.0-alpha.1216
+  - @brains/utils@0.2.0-alpha.1216
+
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1215
+  - @brains/utils@0.2.0-alpha.1215
+  - @brains/messaging-service@0.2.0-alpha.1215
+  - @brains/templates@0.2.0-alpha.1215
+
+## 0.2.0-alpha.1214
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1214
+  - @brains/utils@0.2.0-alpha.1214
+  - @brains/messaging-service@0.2.0-alpha.1214
+  - @brains/templates@0.2.0-alpha.1214
+
+## 0.2.0-alpha.1213
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1213
+  - @brains/utils@0.2.0-alpha.1213
+  - @brains/messaging-service@0.2.0-alpha.1213
+  - @brains/templates@0.2.0-alpha.1213
+
 ## 0.2.0-alpha.1212
 
 ### Patch Changes

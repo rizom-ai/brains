@@ -1,5 +1,61 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- Updated dependencies [[`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2)]:
+  - @brains/contracts@0.2.0-alpha.1217
+  - @brains/plugins@0.2.0-alpha.1217
+  - @brains/notifications@0.2.0-alpha.1217
+  - @brains/db@0.2.0-alpha.1217
+  - @brains/utils@0.2.0-alpha.1217
+
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- Updated dependencies [[`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3)]:
+  - @brains/contracts@0.2.0-alpha.1216
+  - @brains/plugins@0.2.0-alpha.1216
+  - @brains/notifications@0.2.0-alpha.1216
+  - @brains/db@0.2.0-alpha.1216
+  - @brains/utils@0.2.0-alpha.1216
+
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1215
+  - @brains/contracts@0.2.0-alpha.1215
+  - @brains/db@0.2.0-alpha.1215
+  - @brains/utils@0.2.0-alpha.1215
+  - @brains/plugins@0.2.0-alpha.1215
+
+## 0.2.0-alpha.1214
+
+### Patch Changes
+
+- [#1955](https://github.com/rizom-ai/brains/pull/1955) [`e7d9912`](https://github.com/rizom-ai/brains/commit/e7d99122d686d77941eacac4f48f8d430c400f89) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain without mail logs its first passkey setup link at whatever address it runs, so the owner of a deployed brain can sign in. The line says until when the link works; a restart logs a new one. With mail configured the link is emailed and never logged. One-shot commands such as `brain tool` no longer replace the link the running brain logged.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1214
+  - @brains/contracts@0.2.0-alpha.1214
+  - @brains/db@0.2.0-alpha.1214
+  - @brains/utils@0.2.0-alpha.1214
+  - @brains/plugins@0.2.0-alpha.1214
+
+## 0.2.0-alpha.1213
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1213
+  - @brains/notifications@0.2.0-alpha.1213
+  - @brains/contracts@0.2.0-alpha.1213
+  - @brains/db@0.2.0-alpha.1213
+  - @brains/utils@0.2.0-alpha.1213
+
 ## 0.2.0-alpha.1212
 
 ### Patch Changes

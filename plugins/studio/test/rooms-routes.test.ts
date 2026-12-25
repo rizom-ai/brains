@@ -16,12 +16,14 @@ import {
   roomSeenContract,
   roomSendContract,
   roomsListContract,
+  type Room,
   roomWaitContract,
 } from "@brains/contracts";
 import { createMockShell } from "@brains/plugins/test";
 import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { studioRoomPath } from "../src/chat-workspace";
 import { createEditorRoutes } from "../src/editor-routes";
+import { RoomAssignments } from "../src/room-assignments";
 import { studioContextOn } from "./studio-plugins";
 
 const ROOM = "!team:brain";
@@ -42,6 +44,7 @@ function carries(channel: string, data: unknown): void {
 }
 
 interface CallOptions {
+  assignments?: RoomAssignments;
   body?: unknown;
   origin?: string;
   signedIn?: boolean;
@@ -63,6 +66,7 @@ async function respond(
   const context = await studioContextOn(shell);
   const routes = createEditorRoutes({
     routePath: "/studio",
+    assignments: options.assignments,
     getContext: () => context,
     getEntityDisplay: () => undefined,
     workspaceRegistry: new StudioWorkspaceRegistry(),
@@ -443,6 +447,99 @@ describe("what someone missed in a room", () => {
     };
   });
 
+  test("sharing an assignment rejects stale accounts, unapproved text and unavailable work without posting", async () => {
+    const body = {
+      roomId: ROOM,
+      expectedUserId: "ada",
+      assignmentUpdate: {
+        id: SEND_ID,
+        sendId: SEND_ID,
+        state: "ready",
+        text: "Share only this summary",
+        confirmed: true,
+      },
+    };
+    expect(
+      (await call("room-missed", { body: { ...body, expectedUserId: "bob" } }))
+        .status,
+    ).toBe(403);
+    expect(
+      (
+        await call("room-missed", {
+          body: {
+            ...body,
+            assignmentUpdate: { ...body.assignmentUpdate, confirmed: false },
+          },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await call("room-missed", { body, origin: "https://evil.test" })).status,
+    ).toBe(403);
+    carries("rooms:missed", { hasBrain: true, you: "Ada", said, isAll: true });
+    expect((await call("room-missed", { body })).status).toBe(409);
+    expect(asked).toEqual([{ roomId: ROOM, userId: "ada" }]);
+    expect(prompts).toEqual([]);
+  });
+  test("posts only the reviewed assignment update to a local room and refuses connected rooms", async () => {
+    const assignments = new RoomAssignments();
+    const source = { hasBrain: true, you: "Ada", said, isAll: true };
+    const scope = JSON.stringify(["person", "ada", ROOM]);
+    const generate = async (): Promise<string> => "private output";
+    await assignments.request(
+      scope,
+      { action: "start", id: SEND_ID, instruction: "private prompt" },
+      source,
+      generate,
+    );
+    await Bun.sleep(0);
+    expect(
+      (await assignments.request(scope, { action: "check" }, source, generate))
+        .state,
+    ).toBe("ready");
+    const room: Room = {
+      id: ROOM,
+      name: "Team",
+      kind: "team",
+      access: "ready",
+      people: [{ id: "brain", name: "Brain", is: "brain" }],
+    };
+    carries("rooms:missed", source);
+    carries(roomsListContract.name, {
+      rooms: [room],
+      people: [],
+      teams: [],
+      invitations: [],
+    });
+    carries(roomSendContract.name, { messageId: "$shared" });
+    const body = {
+      roomId: ROOM,
+      expectedUserId: "ada",
+      assignmentUpdate: {
+        id: SEND_ID,
+        sendId: SEND_ID,
+        state: "ready",
+        text: "Edited report",
+        confirmed: true,
+      },
+    };
+    expect(await call("room-missed", { body, assignments })).toEqual({
+      status: 200,
+      body: { messageId: "$shared" },
+    });
+    expect(asked.at(-1)).toEqual({
+      userId: "ada",
+      roomId: ROOM,
+      sendId: SEND_ID,
+      text: "Edited report",
+    });
+    room.door = { app: "Slack", channel: "General" };
+    expect((await call("room-missed", { body, assignments })).status).toBe(409);
+    expect(
+      asked.filter((item) => JSON.stringify(item).includes("Edited report")),
+    ).toHaveLength(1);
+    assignments.stop();
+  });
   test("only the current caller can assign background room work, and only with the brain", async () => {
     carries("rooms:missed", { hasBrain: false, you: "Ada", said, isAll: true });
     const body = {

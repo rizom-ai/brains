@@ -1,5 +1,95 @@
 # @brains/core
 
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- Updated dependencies [[`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2)]:
+  - @brains/contracts@0.2.0-alpha.1217
+  - @brains/plugins@0.2.0-alpha.1217
+  - @brains/atproto-contracts@0.2.0-alpha.1217
+  - @brains/operation-context@0.2.0-alpha.1217
+  - @brains/site-composition@0.2.0-alpha.1217
+  - @brains/http-host@0.2.0-alpha.1217
+  - @brains/templates@0.2.0-alpha.1217
+  - @brains/image@0.2.0-alpha.1217
+  - @brains/recurring-checks@0.2.0-alpha.1217
+  - @brains/utils@0.2.0-alpha.1217
+  - @brains/runtime-state@0.2.0-alpha.1217
+  - @brains/scheduler@0.2.0-alpha.1217
+
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- Updated dependencies [[`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3)]:
+  - @brains/contracts@0.2.0-alpha.1216
+  - @brains/plugins@0.2.0-alpha.1216
+  - @brains/atproto-contracts@0.2.0-alpha.1216
+  - @brains/operation-context@0.2.0-alpha.1216
+  - @brains/site-composition@0.2.0-alpha.1216
+  - @brains/http-host@0.2.0-alpha.1216
+  - @brains/templates@0.2.0-alpha.1216
+  - @brains/image@0.2.0-alpha.1216
+  - @brains/recurring-checks@0.2.0-alpha.1216
+  - @brains/utils@0.2.0-alpha.1216
+  - @brains/runtime-state@0.2.0-alpha.1216
+  - @brains/scheduler@0.2.0-alpha.1216
+
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1215
+  - @brains/contracts@0.2.0-alpha.1215
+  - @brains/image@0.2.0-alpha.1215
+  - @brains/operation-context@0.2.0-alpha.1215
+  - @brains/site-composition@0.2.0-alpha.1215
+  - @brains/utils@0.2.0-alpha.1215
+  - @brains/http-host@0.2.0-alpha.1215
+  - @brains/plugins@0.2.0-alpha.1215
+  - @brains/recurring-checks@0.2.0-alpha.1215
+  - @brains/runtime-state@0.2.0-alpha.1215
+  - @brains/scheduler@0.2.0-alpha.1215
+  - @brains/templates@0.2.0-alpha.1215
+
+## 0.2.0-alpha.1214
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1214
+  - @brains/contracts@0.2.0-alpha.1214
+  - @brains/image@0.2.0-alpha.1214
+  - @brains/operation-context@0.2.0-alpha.1214
+  - @brains/site-composition@0.2.0-alpha.1214
+  - @brains/utils@0.2.0-alpha.1214
+  - @brains/http-host@0.2.0-alpha.1214
+  - @brains/plugins@0.2.0-alpha.1214
+  - @brains/recurring-checks@0.2.0-alpha.1214
+  - @brains/runtime-state@0.2.0-alpha.1214
+  - @brains/scheduler@0.2.0-alpha.1214
+  - @brains/templates@0.2.0-alpha.1214
+
+## 0.2.0-alpha.1213
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1213
+  - @brains/image@0.2.0-alpha.1213
+  - @brains/http-host@0.2.0-alpha.1213
+  - @brains/atproto-contracts@0.2.0-alpha.1213
+  - @brains/contracts@0.2.0-alpha.1213
+  - @brains/operation-context@0.2.0-alpha.1213
+  - @brains/site-composition@0.2.0-alpha.1213
+  - @brains/utils@0.2.0-alpha.1213
+  - @brains/recurring-checks@0.2.0-alpha.1213
+  - @brains/runtime-state@0.2.0-alpha.1213
+  - @brains/scheduler@0.2.0-alpha.1213
+  - @brains/templates@0.2.0-alpha.1213
+
 ## 0.2.0-alpha.1212
 
 ### Patch Changes

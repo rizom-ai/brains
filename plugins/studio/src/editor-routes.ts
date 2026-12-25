@@ -52,7 +52,7 @@ import {
 import { handleDeleteEntity, handleUpdateEntity } from "./editor-entity-update";
 import { handleSaveVersion } from "./editor-translations";
 import { handleResolveConflict } from "./editor-conflicts";
-import { handleUpload } from "./editor-upload";
+import { handleUpload, UPLOAD_MAX_BODY_BYTES } from "./editor-upload";
 import {
   handleGetDocumentDetails,
   handleGetDocumentFile,
@@ -90,6 +90,12 @@ export type {
   StudioTypeCapabilities,
   EditorRouteOptions,
 } from "./editor-contracts";
+
+/**
+ * A save carries the whole entry: at most 5 MB as a file, of which JSON may
+ * write every byte in six, as `\u00e9`, and its other fields.
+ */
+const ENTRY_MAX_BODY_BYTES = 32 * 1024 * 1024;
 
 const workspaceActionPayloadSchema = z.object({
   id: z.string().trim().min(1),
@@ -481,7 +487,12 @@ export function createEditorRoutes(
     api(
       "POST",
       "form-trial",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        // The draft on trial is a whole entry, not saved yet.
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request): Promise<Response> => {
         return handleFormTrial(getContext(), request);
       },
@@ -489,7 +500,12 @@ export function createEditorRoutes(
     api(
       "POST",
       "form-file",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        // The form's table goes with the file, with every text it holds.
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request): Promise<Response> => {
         return handleFormFile(getContext(), request);
       },
@@ -673,7 +689,11 @@ export function createEditorRoutes(
     api(
       "PUT",
       "entities",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request, access): Promise<Response> => {
         return handleUpdateEntity(
           getContext(),
@@ -687,7 +707,11 @@ export function createEditorRoutes(
     api(
       "PUT",
       "translations",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request, access): Promise<Response> => {
         return handleSaveVersion(
           getContext(),
@@ -709,7 +733,11 @@ export function createEditorRoutes(
     api(
       "POST",
       "entities",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request, access): Promise<Response> => {
         return handleCreateEntity(
           getContext(),
@@ -737,7 +765,11 @@ export function createEditorRoutes(
     api(
       "POST",
       "upload",
-      { level: "trusted", sameOrigin: "request" },
+      {
+        level: "trusted",
+        sameOrigin: "request",
+        maxBodyBytes: UPLOAD_MAX_BODY_BYTES,
+      },
       async (request, access): Promise<Response> => {
         return handleUpload(
           getContext(),

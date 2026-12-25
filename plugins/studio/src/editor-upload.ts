@@ -22,6 +22,10 @@ const UPLOAD_CEILING_BYTES = 25 * MB;
 /** Room for the form's boundaries and headers around the file. */
 const MULTIPART_ALLOWANCE_BYTES = 64 * 1024;
 
+/** The largest upload request. */
+export const UPLOAD_MAX_BODY_BYTES: number =
+  UPLOAD_CEILING_BYTES + MULTIPART_ALLOWANCE_BYTES;
+
 function tooLarge(limitBytes: number): Response {
   return jsonResponse(
     {
@@ -40,10 +44,7 @@ export async function handleUpload(
 ): Promise<Response> {
   const declaredSize = Number(request.headers.get("content-length"));
   // Refused before the body is read: no type takes more than the ceiling.
-  if (
-    Number.isFinite(declaredSize) &&
-    declaredSize > UPLOAD_CEILING_BYTES + MULTIPART_ALLOWANCE_BYTES
-  ) {
+  if (Number.isFinite(declaredSize) && declaredSize > UPLOAD_MAX_BODY_BYTES) {
     return tooLarge(UPLOAD_CEILING_BYTES);
   }
 

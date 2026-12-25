@@ -32,6 +32,8 @@ async function brain(): Promise<{
   harness: ReturnType<typeof createPluginHarness<Plugin>>;
   trust: (domain: string) => Promise<void>;
   isTrusted: (domain: string) => Promise<boolean>;
+  approve: (domain: string) => Promise<void>;
+  isApproved: (domain: string) => Promise<boolean>;
   changes: unknown[];
   save: (id: string, status: Status, url?: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
@@ -68,10 +70,16 @@ async function brain(): Promise<{
   const announce = async (type: string, payload: unknown): Promise<void> => {
     await bus.send({ type, payload, sender: "test", broadcast: true });
   };
+  const approvals = contactApprovalStore(
+    harness.getMockShell().getRuntimeState(),
+  );
   return {
     auth,
     harness,
     changes,
+    approve: (domain) =>
+      approvals.set(domain, { approvedAt: "2026-11-26T00:00:00.000Z" }),
+    isApproved: (domain) => approvals.has(domain),
     trust: async (domain): Promise<void> => {
       await auth.grantA2APeerTrust({
         domain,
@@ -208,6 +216,89 @@ describe("a peer's trusted inbound access follows its contact", () => {
 
     expect(result).toMatchObject({ success: false, code: "agent_archived" });
     expect(await isTrusted("peer.example")).toBe(false);
+  });
+});
+
+describe("this brain's approval to contact a peer follows its contact", () => {
+  it("ends when the contact is deleted, so one saved again is not approved", async () => {
+    const { save, approve, remove, isApproved } = await brain();
+    await save("peer.example", "approved");
+    await save("other.example", "approved");
+    await approve("peer.example");
+    await approve("other.example");
+
+    await remove("peer.example");
+    await save("peer.example", "discovered");
+
+    expect(await isApproved("peer.example")).toBe(false);
+    expect(await isApproved("other.example")).toBe(true);
+  });
+
+  it("ends when any writer archives the contact", async () => {
+    const { save, approve, isApproved } = await brain();
+    await save("peer.example", "approved");
+    await approve("peer.example");
+
+    await save("peer.example", "archived");
+
+    expect(await isApproved("peer.example")).toBe(false);
+  });
+
+  it("stands through every other change, whatever the status claims", async () => {
+    const { save, approve, isApproved } = await brain();
+    await save("peer.example", "approved");
+    await approve("peer.example");
+
+    await save("peer.example", "discovered");
+    await save("peer.example", "approved", "https://elsewhere.example/a2a");
+
+    expect(await isApproved("peer.example")).toBe(true);
+  });
+
+  it("is not judged before the startup import has brought its contact back", async () => {
+    const { save, approve, isApproved, settle } = await brain();
+    await approve("peer.example");
+
+    await save("other.example", "discovered");
+    expect(await isApproved("peer.example")).toBe(true);
+    await save("peer.example", "approved");
+    await settle();
+
+    expect(await isApproved("peer.example")).toBe(true);
+  });
+
+  it("ends at startup when the contact went while the brain was not listening", async () => {
+    const { save, approve, isApproved, settle } = await brain();
+    await save("kept.example", "approved");
+    await approve("kept.example");
+    await approve("gone.example");
+
+    await settle();
+
+    expect(await isApproved("kept.example")).toBe(true);
+    expect(await isApproved("gone.example")).toBe(false);
+  });
+
+  it("ends on a brain with no auth service too", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    await installAll(harness, agentDiscoveryPlugins());
+    cleanups.push(() => harness.reset());
+    const approvals = contactApprovalStore(
+      harness.getMockShell().getRuntimeState(),
+    );
+    await approvals.set("gone.example", { approvedAt: "2026-11-26" });
+
+    await harness
+      .getMockShell()
+      .getMessageBus()
+      .send({
+        type: SYSTEM_CHANNELS.startupContentSettled,
+        payload: { timestamp: "2026-12-25T00:00:00.000Z" },
+        sender: "test",
+        broadcast: true,
+      });
+
+    expect(await approvals.has("gone.example")).toBe(false);
   });
 });
 
