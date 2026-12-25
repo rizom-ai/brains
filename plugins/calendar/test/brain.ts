@@ -114,7 +114,10 @@ export interface CalendarBrain {
   event(
     title: string,
     fields: Record<string, unknown>,
-    options?: { visibility?: "restricted" | "shared"; notes?: string },
+    options?: {
+      visibility?: "restricted" | "shared" | "public";
+      notes?: string;
+    },
   ): Promise<void>;
 }
 

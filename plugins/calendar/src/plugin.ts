@@ -26,7 +26,7 @@ import {
 } from "./workspace";
 import type { CalendarSource } from "./agenda";
 import { calendarConfigSchema } from "./config";
-import { entryOfEvent } from "./entity/entry";
+import { entryOfEvent, type StoredEvent } from "./entity/entry";
 import { eventEntity } from "./entity/event-entity";
 import { EVENT_ENTITY_TYPE, eventMetadataSchema } from "./entity/schema";
 import {
@@ -46,6 +46,7 @@ import {
   type GoogleConnection,
 } from "./google/connection";
 import type { CalendarEntry } from "./model";
+import { publicEvents } from "./public-events";
 import packageJson from "../package.json";
 import {
   calendarRefresh,
@@ -127,31 +128,43 @@ export async function brainCalendar(
   };
 }
 
+/** Stored records as events, without those whose fields do not read. */
+function readable(
+  stored: readonly {
+    id: string;
+    content: string;
+    updated?: string | undefined;
+    metadata: unknown;
+  }[],
+): StoredEvent[] {
+  return stored.flatMap((entity) => {
+    const metadata = eventMetadataSchema.safeParse(entity.metadata);
+    return metadata.success
+      ? [
+          {
+            id: entity.id,
+            content: entity.content,
+            updated: entity.updated,
+            metadata: metadata.data,
+          },
+        ]
+      : [];
+  });
+}
+
 /**
  * The brain's events at a scope a feed address stands for, read as stored:
  * no caller is signed in when another calendar fetches its address.
  */
 async function eventsAt(
   runtime: ServiceRuntime,
-  scope: FeedScope,
+  scope: FeedScope | "public",
 ): Promise<CalendarEntry[]> {
   const stored = await runtime.entityReads.listEntities({
     entityType: EVENT_ENTITY_TYPE,
     options: { filter: { visibilityScope: scope }, limit: EVENT_LIMIT },
   });
-  return stored.flatMap((entity) => {
-    const metadata = eventMetadataSchema.safeParse(entity.metadata);
-    return metadata.success
-      ? [
-          entryOfEvent({
-            id: entity.id,
-            content: entity.content,
-            updated: entity.updated,
-            metadata: metadata.data,
-          }),
-        ]
-      : [];
-  });
+  return readable(stored).map(entryOfEvent);
 }
 
 /**
@@ -180,6 +193,20 @@ export function createCalendarPackage(
           name,
           events: (scope) => eventsAt(runtime, scope),
           now,
+        });
+        // A site lists the public events, and nothing else, through this.
+        runtime.dataSource({
+          id: "events",
+          name: "Calendar Events DataSource",
+          description:
+            "The brain's public events for a site: what is planned above what has been",
+          fetch: async (query, { corpus }) => {
+            const stored = await corpus.listEntities({
+              entityType: EVENT_ENTITY_TYPE,
+              options: { filter: { visibility: "public" }, limit: EVENT_LIMIT },
+            });
+            return publicEvents(readable(stored), query, now(), timezone);
+          },
         });
         const subscriptions = subscriptionsOf({
           subscriptions: context.runtimeState({
@@ -295,7 +322,7 @@ export function createCalendarPackage(
           subscriptions,
           google,
           refresh: refreshAll,
-          routes: [feed.route(), ...google.routes],
+          routes: [feed.route(), feed.publicRoute(), ...google.routes],
         };
       },
     },
