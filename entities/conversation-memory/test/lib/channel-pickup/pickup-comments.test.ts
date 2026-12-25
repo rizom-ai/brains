@@ -165,6 +165,91 @@ describe("proposing comments while picking up a channel", () => {
     expect(proposed[0]).toMatchObject({ entityId: "lantern-night" });
   });
 
+  describe("in a room about an entry, read only for comments", () => {
+    const inRoom = (one: Message): Message => ({
+      ...one,
+      metadata: {
+        ...one.metadata,
+        aboutEntry: { entityType: "note", entityId: "lantern-night" },
+        commentsFor: ["usr_noor", "usr_tomas"],
+      },
+    });
+    let items: ReturnType<typeof mock>;
+
+    beforeEach(() => {
+      said = [
+        inRoom(message(1, "Noor", "Shall we look at the programme?")),
+        inRoom(message(2, "Tomas", remark.text)),
+      ];
+      items = mock(async () => ({ items: [], updates: [], withdrawals: [] }));
+      deps = { ...deps, extractor: { extract: items } };
+    });
+
+    it("proposes to the people of the room, on the room's entry", async () => {
+      const result = await pickUpChannel(commenting(), CONVERSATION, "job-1");
+
+      expect(result).toMatchObject({
+        status: "processed",
+        through: 2,
+        created: [],
+        proposals: ["discord:1466:2"],
+      });
+      expect(proposed[0]).toMatchObject({
+        entityType: "note",
+        entityId: "lantern-night",
+        audience: ["usr_noor", "usr_tomas"],
+      });
+    });
+
+    it("records nothing else of what is said there", async () => {
+      await pickUpChannel(commenting(), CONVERSATION, "job-1");
+      expect(items).not.toHaveBeenCalled();
+      expect(
+        await channelBookmarks(harness.getMockShell().getRuntimeState()).get(
+          CONVERSATION,
+        ),
+      ).toEqual({ processedThrough: 2 });
+    });
+
+    it("proposes only to those who were there for all of it", async () => {
+      const [first, second] = said;
+      if (!first || !second) throw new Error("No messages");
+      said = [
+        first,
+        {
+          ...second,
+          metadata: { ...second.metadata, commentsFor: ["usr_tomas"] },
+        },
+      ];
+      await pickUpChannel(commenting(), CONVERSATION, "job-1");
+      expect(proposed[0]).toMatchObject({ audience: ["usr_tomas"] });
+    });
+
+    it("passes over it when the brain is no longer set to propose", async () => {
+      const result = await pickUpChannel(deps, CONVERSATION, "job-1");
+      expect(result).toMatchObject({ status: "processed", through: 2 });
+      expect(items).not.toHaveBeenCalled();
+      expect(extract).not.toHaveBeenCalled();
+    });
+
+    it("is apart from what the room says once the brain keeps it", async () => {
+      said = [
+        ...said,
+        {
+          ...message(3, "Noor", "We agreed on blue."),
+          metadata: { ...message(3, "Noor", "").metadata, keptRoom: true },
+        },
+      ];
+      const result = await pickUpChannel(commenting(), CONVERSATION, "job-1");
+      expect(result).toMatchObject({ status: "processed", through: 3 });
+      expect(items).toHaveBeenCalledTimes(1);
+      expect(items.mock.calls[0]?.[0]).toMatchObject({
+        fresh: [{ position: 3 }],
+        context: [],
+      });
+    });
+  });
+
   it("keeps what a group said with the people of that group", async () => {
     said = said.map((one, index) =>
       message(

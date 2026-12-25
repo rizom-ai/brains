@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, mock, setSystemTime } from "bun:test";
 import {
+  commentRoomsContract,
   roomGroupContract,
   spaceNoticeContract,
   studioEntryContextContract,
@@ -674,6 +675,68 @@ describe("ChatInterface keeps to the place's level", () => {
     room = { kept: false, doorAccounts: [] };
     await say();
     expect(added).toHaveLength(1);
+  });
+
+  describe("a room about an entry that nobody asked the brain to remember", () => {
+    const about = { entityType: "note", entityId: "lantern-night" };
+    let added: unknown[];
+
+    async function said(members: string[], reads?: boolean): Promise<void> {
+      added = [];
+      suite.harness.getMockShell().getConversationService().addMessage = async (
+        request,
+      ): Promise<void> => {
+        added.push(request.metadata);
+      };
+      suite.harness.subscribe(roomGroupContract.name, async () => ({
+        success: true,
+        data: { kept: false, doorAccounts: [] },
+      }));
+      if (reads !== undefined)
+        suite.harness.subscribe(commentRoomsContract.name, async () => ({
+          success: true,
+          data: { read: reads },
+        }));
+      await suite.harness.installPlugin(matrixPlugin());
+      const { thread } = matrixRoom(members, { about });
+      const listen = MockChatSdk.instances[0]?.handlers.messagePatterns[1];
+      if (!listen) throw new Error("No listener");
+      await listen.handler(thread, {
+        ...from(MIRA, "Is eleven right?"),
+        isMention: false,
+      });
+    }
+
+    it("is read for comments on the entry, for the people in it", async () => {
+      link({ [MIRA]: "admin", [JO]: "trusted" });
+      await said([MIRA, JO], true);
+      expect(added).toEqual([
+        expect.objectContaining({
+          aboutEntry: about,
+          commentsFor: [MIRA, JO],
+          userPermissionLevel: "trusted",
+        }),
+      ]);
+      expect(added[0]).not.toHaveProperty("keptRoom");
+    });
+
+    it("is not read by a brain that proposes no comments", async () => {
+      link({ [MIRA]: "admin", [JO]: "trusted" });
+      await said([MIRA, JO], false);
+      expect(added).toEqual([]);
+    });
+
+    it("is not read when nothing answers for comments", async () => {
+      link({ [MIRA]: "admin", [JO]: "trusted" });
+      await said([MIRA, JO]);
+      expect(added).toEqual([]);
+    });
+
+    it("is not read while someone there is no person of the brain", async () => {
+      link({ [MIRA]: "admin" });
+      await said([MIRA, JO], true);
+      expect(added).toEqual([]);
+    });
   });
 
   it("posts a delayed group notice only to its original group, even with no recent messages", async () => {

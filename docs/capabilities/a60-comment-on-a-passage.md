@@ -2,7 +2,7 @@
 id: A60
 theme: Shared team memory
 title: Comment on a passage
-canDo: Select words in an entry and discuss them in a thread beside it, with replies and resolving, from Studio, Obsidian or Neovim; a thread stays with its words while the entry is edited; what a channel says about a passage can be suggested as a comment
+canDo: Select words in an entry and discuss them in a thread beside it, with replies and resolving, from Studio, Obsidian or Neovim; a thread stays with its words while the entry is edited; what people say about a passage in its room or a channel can be suggested as a comment
 feature: "`comment` (web bundle): threads of comments on a passage of an entry, kept as entities and found again by their words"
 packages:
   - "@brains/comments"
@@ -16,6 +16,6 @@ maturity:
     tag: Pilot
   - part: Suggested from conversations
     tag: Pilot
-note: Whoever can read an entry can comment on it; comments are never public. An edit made outside Studio that adds words inside a commented passage can leave the thread on the part before them. Nobody is notified of a comment or a reply yet. Suggestions from conversations are off unless a brain turns on captureComments; they come from channels the brain picks up, when someone links to the entry there, and show in Studio only.
+note: Whoever can read an entry can comment on it; comments are never public. An edit made outside Studio that adds words inside a commented passage can leave the thread on the part before them. Nobody is notified of a comment or a reply yet. Suggestions from conversations are off unless a brain turns on captureComments; they come from the room about an entry and from channels the brain picks up when someone links to the entry there, and show in Studio only.
 checkedAt: 0.2.0-alpha.1196
 ---

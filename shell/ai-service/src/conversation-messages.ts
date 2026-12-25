@@ -153,11 +153,13 @@ export function filterConversationHistoryForPermission(
 }
 
 /** What the model is given of the conversation so far, for one turn. */
-export function historyForTurn(
-  messages: Message[],
-  turn: TurnLevels,
-): Message[] {
+export function historyForTurn(stored: Message[], turn: TurnLevels): Message[] {
   const { userPermissionLevel, sharedPlace } = turn;
+  // Kept for proposing comments and nothing else: not for the brain to
+  // tell someone who came into the room later.
+  const messages = stored.filter(
+    ({ metadata }) => !parseMessageMetadata(metadata)?.["commentsFor"],
+  );
   if (!sharedPlace?.sharedChat)
     return filterConversationHistoryForPermission(
       messages,

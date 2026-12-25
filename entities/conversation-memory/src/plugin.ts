@@ -39,6 +39,7 @@ import {
 } from "./lib/studio/memory-workspace";
 import { SUMMARY_PLUGIN_ID } from "./lib/constants";
 import { OPEN_IN_MEMORY } from "./lib/channel-pickup/notice-inbox";
+import { commentRoomsContract } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 
 /**
@@ -106,6 +107,13 @@ const memoryService = withJobHandlers<
           visibility: setupContext.config.memoryVisibility,
           captureInsights: setupContext.config.captureInsights,
         });
+
+        // A room about an entry is read only by a brain that proposes comments.
+        runtime.answer(commentRoomsContract, async () => ({
+          read:
+            setupContext.config.captureComments === true &&
+            (await gate.enabled()),
+        }));
 
         registerActionItemsWidget(runtime, context);
         registerDecisionsWidget(runtime);

@@ -110,6 +110,15 @@ describe("waking a channel's pickup", () => {
     expect(trigger.enqueue).toHaveBeenCalledWith(ROOM);
   });
 
+  it("queues it for a room about an entry, read for comments on it", async () => {
+    const trigger = { ...deps(), spaces: [] };
+    await wakeUpChannel(
+      trigger,
+      added(ROOM, { spaceId: "matrix:!room", commentsFor: ["usr_noor"] }),
+    );
+    expect(trigger.enqueue).toHaveBeenCalledWith(ROOM);
+  });
+
   it("ignores messages outside the configured spaces", async () => {
     const trigger = deps();
 

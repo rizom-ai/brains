@@ -312,6 +312,21 @@ export type CommentProposalOutcome =
   "proposed" | "duplicate" | "no-passage" | "no-entry";
 
 /**
+ * Whether the brain proposes comments from what is said in a room about an
+ * entry. Only then is such a room read at all; without an answer it is not.
+ */
+export const commentRoomsContract: BusContract<
+  z.ZodType<Record<string, never>, Record<string, never>>,
+  z.ZodType<{ read: boolean }, { read: boolean }>,
+  "request"
+> = defineBusContract({
+  channel: "comments:rooms",
+  request: z.strictObject({}),
+  response: z.object({ read: z.boolean() }),
+  delivery: "request",
+});
+
+/**
  * The brain proposes a thread. It names no person: nobody asked for it, and
  * who may see it is settled by the entry and the audience.
  */

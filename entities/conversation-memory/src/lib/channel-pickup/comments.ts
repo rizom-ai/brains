@@ -34,6 +34,8 @@ export interface CommentBatch {
   place?: string | undefined;
   /** The people it was said among, when that is not the whole team. */
   audience?: string[] | undefined;
+  /** The entry its room is about, which needs no link to be known. */
+  about?: EntryRef | undefined;
   context: PositionedMessage[];
   fresh: PositionedMessage[];
 }
@@ -49,7 +51,7 @@ export async function proposeComments(
   batch: CommentBatch,
 ): Promise<string[]> {
   if (batch.fresh.length === 0) return [];
-  const ref = deps.about([...batch.context, ...batch.fresh]);
+  const ref = batch.about ?? deps.about([...batch.context, ...batch.fresh]);
   const entry = ref && (await deps.entry(ref));
   if (!entry) return [];
   const { comments } = await deps.extractor.extract({

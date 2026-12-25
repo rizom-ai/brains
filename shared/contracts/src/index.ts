@@ -213,6 +213,7 @@ export {
   commentPersonSchema,
   commentProposalSchema,
   commentProposeContract,
+  commentRoomsContract,
   commentRemarkSchema,
   commentThreadSchema,
   commentWaitContract,
