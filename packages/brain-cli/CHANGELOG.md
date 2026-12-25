@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- [#1963](https://github.com/rizom-ai/brains/pull/1963) [`27848b8`](https://github.com/rizom-ai/brains/commit/27848b82a4765fb304fcfa8f7e87b36efbe660ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord and Slack, only team members can use the Undo on a notice about picked-up action items and decisions: a person linked to the brain at Trusted level or above, or an account the brain's configuration trusts. Before, anyone who could see the notice could remove the record. Others, including people trusted only because they write in a configured space, now read that only team members can undo a record, and nothing changes.
+
 ## 0.2.0-alpha.1214
 
 ### Patch Changes

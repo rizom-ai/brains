@@ -1,5 +1,19 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1215
+  - @brains/brand-rizom@0.2.0-alpha.1215
+  - @brains/console-theme@0.2.0-alpha.1215
+  - @brains/contracts@0.2.0-alpha.1215
+  - @brains/operator-view-react@0.2.0-alpha.1215
+  - @brains/site-atlas@0.2.0-alpha.1215
+  - @brains/site-composition@0.2.0-alpha.1215
+  - @brains/utils@0.2.0-alpha.1215
+
 ## 0.2.0-alpha.1214
 
 ### Patch Changes
