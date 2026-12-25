@@ -219,6 +219,11 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
         options: {
           expectedContentHash: record.contentHash,
           eventContext: call.eventContext,
+          ...(stored.metadata["status"] === "pending" &&
+            change.metadata?.["status"] === "failed" &&
+            typeof change.metadata["processingError"] === "string" && {
+              generationFailure: true,
+            }),
           ...(change.content !== undefined &&
             change.contentForm !== undefined && {
               contentForm: change.contentForm,

@@ -196,7 +196,11 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
               entityType,
               options: {
                 limit: searchLimit(input.limit, services.searchBudget),
-                filter: { visibilityScope, ...reach.read },
+                filter: {
+                  visibilityScope,
+                  ...reach.read,
+                  currentOnly: !input.includeHistory,
+                },
                 ...publishedOnlyFor(visibilityScope),
               },
             }),
@@ -218,13 +222,19 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
                     ),
                   ),
                 )),
-                ...(await groupRecordsHere(services, context, entityType)).map(
-                  (entity) =>
-                    groupHit(
-                      { entity },
-                      input.query,
-                      services.searchBudget.excerptChars,
-                    ),
+                ...(
+                  await groupRecordsHere(
+                    services,
+                    context,
+                    entityType,
+                    input.includeHistory,
+                  )
+                ).map((entity) =>
+                  groupHit(
+                    { entity },
+                    input.query,
+                    services.searchBudget.excerptChars,
+                  ),
                 ),
               ],
               notSearchable: {
@@ -261,6 +271,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
               ...(input.scope.kind === "type" && {
                 types: [input.scope.entityType],
               }),
+              ...(input.includeHistory && { includeHistory: true }),
               ...(input.includeUngenerated !== undefined && {
                 includeUngenerated: input.includeUngenerated,
               }),
@@ -279,6 +290,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           context,
           input.query,
           input.scope.kind === "type" ? input.scope.entityType : undefined,
+          input.includeHistory,
         );
         const candidates = [...found, ...ofGroup]
           .sort((a, b) => b.score - a.score)
@@ -386,7 +398,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         if (!result.ok) {
           const asked = input.id.toLowerCase();
           const shared = (
-            await groupRecordsHere(services, context, input.entityType)
+            await groupRecordsHere(services, context, input.entityType, true)
           ).find(({ id, metadata: { title } }) =>
             [id, title].some(
               (name) =>
@@ -485,6 +497,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         const filter = {
           visibilityScope,
           ...reach.read,
+          currentOnly: !input.includeHistory && input.status !== "superseded",
           ...(input.status &&
             input.status !== "any" && { metadata: { status: input.status } }),
         };
@@ -507,7 +520,12 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         const ofGroup =
           input.status && input.status !== "any"
             ? []
-            : await groupRecordsHere(services, context, input.entityType);
+            : await groupRecordsHere(
+                services,
+                context,
+                input.entityType,
+                input.includeHistory,
+              );
         const items = [
           ...entities.map((entity) => ({
             ...entity,

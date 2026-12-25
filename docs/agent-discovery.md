@@ -233,10 +233,12 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
   never by the public, cannot be edited, is not written to the content
   repo, and is never served onward to another brain: a peer's question is
   answered without the copies, however much this brain trusts that peer.
-  An answer this brain gives from a copy is marked, and so is each
-  answer given while a marked one is in the conversation's recent history.
-  Channel memory (decisions, insights and action items) is made without the
-  marked answers, so a copy's text does not reach a peer that way.
+  An answer this brain gives from a copy is marked, and so is each answer
+  given while that one is among the conversation's last 50 messages. An
+  answer marked only for an earlier one marks none after it, so the effect
+  ends 50 messages after the last read. Channel memory (decisions, insights
+  and action items) is made without the marked answers, so a copy's text does
+  not reach a peer that way.
 - **An entry written from what a peer shared stays here.** The entry names
   the peers in its `fromBrains` header, whatever its visibility. While it
   names any, this brain's own people read it as usual and nothing gives it

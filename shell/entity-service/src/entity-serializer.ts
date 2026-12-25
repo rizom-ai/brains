@@ -604,6 +604,7 @@ export class EntitySerializer {
       ...(entityData.fromBrains?.length
         ? { fromBrains: entityData.fromBrains }
         : {}),
+      ...(entityData.frozen && { frozen: true }),
     };
     // A declared type reads back its decoded body; its source is the stored
     // markdown. Every other type's content is the stored markdown already.

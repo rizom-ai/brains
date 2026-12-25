@@ -19,7 +19,7 @@ import type { EntityMutationReceiptEntry } from "./entity-mutation-receipt";
 import type { EntityQueries } from "./entity-queries";
 import type { EntitySerializer } from "./entity-serializer";
 import { extractFromBrainsFromMarkdown } from "./frontmatter";
-import { stableJson } from "./entity-revision";
+import { entityRevision, stableJson } from "./entity-revision";
 import {
   entityWriteConditionSchema,
   EntityWriteConflictError,
@@ -194,6 +194,8 @@ export interface EntityUpdatePlan extends EntityWriteGuard {
   previousMetadata: BaseEntity["metadata"];
   /** The brains the stored row was written from. */
   previousFromBrains: readonly string[];
+  /** Only an explicit generation failure can transition a tracked placeholder. */
+  generationRevision?: string;
   /** Every persisted field already matches the stored row. */
   unchanged: boolean;
 }
@@ -531,6 +533,9 @@ export class EntityWritePlanner {
         stagedUpload,
         previousMetadata: existingEntity.metadata,
         previousFromBrains: existingEntity.fromBrains ?? [],
+        ...(options?.generationFailure &&
+          !options.replaceInstance &&
+          !fold && { generationRevision: entityRevision(existingEntity) }),
         unchanged:
           !options?.replaceInstance &&
           !precondition &&

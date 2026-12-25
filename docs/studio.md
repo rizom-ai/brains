@@ -131,7 +131,7 @@ A thread stays with its words while the entry is edited. When the words are dele
 
 **Suggested from conversations.** When a brain is set to (`captureComments`, off unless turned on), it notices when people say something about a passage of an entry, in the room about that entry or in a channel where they linked to it, and suggests it as a comment. Suggestions stand above the threads, with where it was said and each person's own words; **Comments** at the top of the entry counts them. Press the quote to see the passage. **Add to comments** makes it a thread for everyone who can read the entry; **Dismiss** removes it. Until then it is suggested only to the people of that conversation; like any restricted record, an Admin can also look it up among the brain's records. The Obsidian plugin and Neovim show the same suggestions.
 
-In a collection whose entries can be combined (notes into a refined note), pick rows by their number and choose **Refine**. Studio asks the brain to write one refined entry from them and says when it is written; the picked entries are removed.
+In a collection whose entries can be combined (notes into a refined note), pick rows by their number and choose **Refine**. You need permission to update the originals and create the result. When the refined note is saved, the originals stay in Notes as history. Existing links still open them. Open an original and choose **Open refined note** to read its replacement. The link is omitted if the replacement is more private or unavailable. Search skips superseded entries unless you ask the brain for history.
 
 **Create a post without replacing the note.** If you can create, edit and publish posts, open a saved note and choose **More document actions → Create draft from note**. Review the title, choose the same or a narrower audience, then choose **Create draft**. A Public draft is readable by everyone in the Brain even before publication. An existing post is never overwritten. If Studio can’t confirm the save, check Posts before trying again.
 
@@ -165,6 +165,8 @@ Build details, routes and automation follow under **Technical**.
 
 ### <a name="chat"></a>Chat
 
+Local notes and refined notes listed as applications are **Frozen** while any linked opportunity is Submitted, Won or Lost. You can read them from the library or ask the brain for what was sent. For revisions, make a copy. Links under Sources and links to another brain do not freeze entries.
+
 In **Opportunities**, an Admin can still use **Go for it** to move a watched record to In without a project. **Go for it with a project…** opens a review instead. Ask for a proposal, edit the name, goal and carrier, and choose the exact grouping value. Check the card audience: shared cards expose their titles and the grouping value to the team, so they start unticked. **Start the project** creates a restricted brief, moves the opportunity to In with that membership and adds only selected tasks. If interrupted, check the brief, record and Board before adding anything missing. The agenda links to readable briefs with the number of unassigned open cards. The In or Drafting opportunity with the earliest deadline supplies the project’s next step, falling back to the brief when none is given.
 
 Open **Home → Projects** for the work overview. Each row shows who carries the project, the next step and a progress bar over all the cards you can read. Open tasks without an assignee are **To take**; assigned open tasks are **To do**. **Doing** includes blocked tasks, marked separately on the project page. Done counts include older cards, not only the Board’s latest twenty. Dropped cards and archived briefs stay out of the overview.
@@ -185,7 +187,7 @@ Open **Home → Projects** for the work overview. Each row shows who carries the
 **Chat** (Trusted) is the brain's own chat in Studio, at `/chat`. It needs `web-chat` (the `chat` bundle).
 
 - On a phone, tap the speech bubble with a plus to start a new conversation. Use Back to return to the list. If the conversation is about an entry, open it from **•••**.
-- The phone composer grows as you write. Tap **+** to attach files. Swipe across the attachments to review them, retry a failed upload or remove a file. Scroll up to read earlier messages; **Jump to latest** resumes following replies.
+- The phone composer grows as you write. When you type sideways, the title bars step aside to keep your message and **Send** above the keyboard. Dismiss the keyboard to bring the bars back. Tap **+** to attach files. Swipe across the attachments to review them, retry a failed upload or remove a file. Scroll up to read earlier messages; **Jump to latest** resumes following replies.
 - Drop files on the composer or paste an image into **Message**. Uploaded files stay attached to the draft until you send or remove them. MP4 results have playback controls. **Dictate message** uses browser speech recognition where available. The browser may send audio to its speech service. Choose **Start listening**, then review the transcript and choose **Add to draft**. This does not send the message.
 - Ask from Home or search opens the question in the composer. If you already had an unsent message, choose **Switch draft** to go back to it. Its attachments stay with it.
 - A new conversation offers up to four ways to start, drawn from what the brain has: its inbox, its publishing, its posts and notes. Choosing one fills the composer; nothing is sent until you send it.
@@ -266,6 +268,7 @@ Pages in Brain:
   - **Groups**: named sets of people, such as Board, to share records with at once. Create a group, add people with an active account and remove them again. Whoever is in a group reads every record shared with it. Deleting a group ends that access for all its members. Its records keep the group's name, so a new group with the same name receives them.
   - **Invitations**: **Add a person** invites someone as Admin or Trusted. Pending and past invitations are listed, with **Resend** and **Cancel**. With **Automatic** delivery the brain sends the link itself; with **Manual** delivery, copy the link the invitation shows, send it yourself and choose **Confirm delivered**.
   - **Access activity**: the access audit log.
+- **Cleanup** (Admin, under **Operations**): filter by reason to review earlier renders, failed placeholders and superseded notes, documents, decisions and insights. Open **Newer render** to compare files. The list does not change or delete anything. Separately, the brain removes unused, untouched generation placeholders 30 days after failure. It keeps older failures it cannot verify, edited entries, uploads and finished work whose publication failed. Rendering a new version can remove unused earlier files. Saved drafts, published posts and chat attachments keep the files they reference. The brain cannot check links shared outside it.
 - **History** (Trusted): what happened over the last week. Repeated saves of one entry read once, and a run of the same change reads as one line.
 
 ### <a name="account"></a>Account
@@ -321,7 +324,7 @@ In a room with the brain, **Propose decision** makes an editable private proposa
 
 ## The Inbox
 
-The Inbox (Admin, in Home; from `unified-inbox`, part of `core`) gathers everything that waits for a decision, from every plugin that contributes items, urgent first. It is not a second store: each item stays owned by its source, and acting on it changes the source. Filters for source and urgency stay in the page's address. On phones, tap **High priority** to show urgent items across the current source selection, not just the visible page. Tap it again to remove the priority filter, or **Clear** to remove all filters. An accent line marks urgent rows alongside their written priority. The source count and warnings distinguish an empty inbox from an unavailable source.
+The Inbox (Admin, in Home; from `unified-inbox`, part of `core`) gathers everything that waits for a decision, from every plugin that contributes items, urgent first. It is not a second store: each item stays owned by its source, and acting on it changes the source. Filters for source and urgency stay in the page's address. After opening an item from the list, use browser Back to return to the same filters. On phones, tap **High priority** to show urgent items across the current source selection, not just the visible page. Tap it again to remove the priority filter, or **Clear** to remove all filters. An accent line marks urgent rows alongside their written priority. The source count and warnings distinguish an empty inbox from an unavailable source.
 
 Sources include:
 

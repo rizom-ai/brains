@@ -139,4 +139,4 @@ export {
   sameGroups,
 } from "@brains/contracts";
 // Whether a write hands in a body or the whole document.
-export type { EntityContentForm } from "@brains/contracts";
+export { supersessionFields, type EntityContentForm } from "@brains/contracts";

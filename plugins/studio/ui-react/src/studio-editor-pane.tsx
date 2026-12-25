@@ -450,6 +450,8 @@ export function StudioEditorPane(
     saveState.kind === "conflict";
   const sourceNoteId =
     mode.kind === "edit" ? mode.entity.sourceNoteId : undefined;
+  const replacement =
+    mode.kind === "edit" ? mode.entity.replacement : undefined;
   const documentActions = {
     draft:
       note && audiences.length
@@ -684,6 +686,29 @@ export function StudioEditorPane(
             )
           }
         />
+        {mode.kind === "edit" && mode.entity.frozen && (
+          <StudioStatus className={editorClass("", headStyles.inset)}>
+            Frozen · Make a copy to edit this entry.
+          </StudioStatus>
+        )}
+        {mode.kind === "edit" && mode.entity.superseded && (
+          <StudioStatus className={editorClass("", headStyles.inset)}>
+            Superseded · Kept as history.
+            {replacement && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  openEntity(replacement.id, replacement.entityType)
+                }
+              >
+                {replacement.entityType === "refined-note"
+                  ? "Open refined note"
+                  : "Open replacement"}
+              </Button>
+            )}
+          </StudioStatus>
+        )}
         {mode.kind === "edit" &&
           (mode.entity.audienceUnknown === true || additional) && (
             <StudioStatus className={editorClass("", headStyles.inset)}>

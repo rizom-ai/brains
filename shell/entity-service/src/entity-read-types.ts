@@ -44,6 +44,8 @@ export interface ListOptions<
   /** Multi-field sorting - supports system fields (created, updated) and metadata fields */
   sortFields?: SortField[];
   filter?: {
+    /** Exclude historical entries before pagination. */
+    currentOnly?: boolean;
     // Typed metadata filter - partial match on metadata fields
     metadata?: Partial<TMetadata>;
     /** String metadata fields that start with a prefix, e.g. `{ slug: "book/" }`: an index range on an indexed field. */
@@ -92,6 +94,8 @@ export interface SearchOptions extends EntityReadOptions {
   keptTargets?: readonly EntitySharingTarget[] | undefined;
   /** Include queued/failed generation stubs in search results (default: false) */
   includeUngenerated?: boolean;
+  /** Include superseded and frozen records for historical questions. */
+  includeHistory?: boolean;
   /** Only entities their type counts as published, as for published-only listings (default: false) */
   publishedOnly?: boolean;
   /** Minimum relevance score to return. Omit for no score cutoff. */
@@ -132,6 +136,7 @@ export interface QueryEntityHierarchyRequest {
   sortFields?: SortField[] | undefined;
   filter?:
     | {
+        currentOnly?: boolean;
         metadata?: Record<string, unknown> | undefined;
         contentContains?: string | undefined;
         visibility?: ContentVisibility | undefined;

@@ -1,4 +1,5 @@
 import { isEntityTypeName } from "@brains/utils/entry-address";
+import type { ReferenceFreeze } from "./entity-type-config";
 import { nestedHeaderKeys } from "./flat-header";
 import { hasTranslatableFields } from "@brains/utils/translatable";
 import {
@@ -51,6 +52,7 @@ import type {
 
 /** Registry for entity types. */
 export class EntityRegistry implements IEntityRegistry {
+  private readonly referenceFreezes = new Map<string, ReferenceFreeze>();
   private entitySchemas = new Map<string, UnknownEntitySchema>();
   private entityAdapters = new Map<string, EntityAdapter<BaseEntity>>();
   private entityConfigs = new Map<string, EntityTypeConfig>();
@@ -156,6 +158,9 @@ export class EntityRegistry implements IEntityRegistry {
     this.entitySchemas.set(type, schema);
     this.entityAdapters.set(type, adapter);
     this.entityConfigs.set(type, { ...config, classification });
+    if (config?.freezesReferences)
+      this.referenceFreezes.set(type, config.freezesReferences);
+    else this.referenceFreezes.delete(type);
     this.translatableTypes.delete(type);
 
     this.logger.debug(`Registered entity type: ${type}`);
@@ -169,6 +174,7 @@ export class EntityRegistry implements IEntityRegistry {
     this.entitySchemas.delete(type);
     this.entityAdapters.delete(type);
     this.entityConfigs.delete(type);
+    this.referenceFreezes.delete(type);
     this.createInterceptors.delete(type);
     this.createChecks.delete(type);
     this.generationEnqueuers.delete(type);
@@ -180,6 +186,10 @@ export class EntityRegistry implements IEntityRegistry {
       (registration) => registration.entityType !== type,
     );
     this.logger.debug(`Unregistered entity type: ${type}`);
+  }
+
+  getReferenceFreezes(): ReadonlyMap<string, ReferenceFreeze> {
+    return this.referenceFreezes;
   }
 
   /** Each contained type with the type it is contained in. */

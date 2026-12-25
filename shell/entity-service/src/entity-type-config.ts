@@ -3,6 +3,15 @@ import type { EntityTypeClassification } from "./entity-type-classification";
 import type { SortField } from "./entity-read-types";
 import type { StorageFormat } from "./yaml-storage";
 
+export type ReferenceFreeze = NonNullable<
+  EntityTypeConfig["freezesReferences"]
+>;
+
+/** Only the active reference policies, keyed by the type declaring them. */
+export interface FreezeRegistry {
+  getReferenceFreezes(): ReadonlyMap<string, ReferenceFreeze>;
+}
+
 export type ProjectionSourceRole =
   "canonical" | "primary" | "secondary" | "supporting" | "ambient" | "excluded";
 
@@ -114,14 +123,21 @@ export interface EntityTypeConfig {
    */
   memberGroup?: { label: string; multiple: boolean };
   /**
-   * The source types this type's generation uses up, as a refined note uses
-   * up the notes it is written from: once what it wrote is saved, the
-   * sources of these types are deleted, as the requester and under their
+   * The source types this type's generation uses up. Once the result is saved,
+   * sources of these types are deleted as the requester and under their
    * delete policy. `system_generate` says so in its confirmation, and
    * refuses a source of any other type. Sources of an unlisted type are
    * kept. Absent, a generation keeps every source.
    */
   consumesSources?: readonly string[];
+  /** Keep these sources as history after generation, under their update policy. */
+  supersedesSources?: readonly string[];
+  /** While in one of these statuses, hold the local entries addressed by this array field read-only. */
+  freezesReferences?: {
+    field: string;
+    statuses: readonly string[];
+    types: readonly string[];
+  };
   /**
    * Whether a record of this type must belong somewhere: where at least one
    * grouping applies to the type, every create and update is refused unless

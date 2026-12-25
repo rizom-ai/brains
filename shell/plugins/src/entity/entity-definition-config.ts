@@ -81,6 +81,17 @@ export const entityDefinitionConfigSchema: z.ZodObject<
       >
     >;
     consumesSources: FieldNamesSchema;
+    supersedesSources: FieldNamesSchema;
+    freezesReferences: z.ZodOptional<
+      z.ZodObject<
+        {
+          field: z.ZodString;
+          statuses: z.ZodArray<z.ZodString>;
+          types: z.ZodArray<z.ZodString>;
+        },
+        z.core.$strict
+      >
+    >;
     requiresGroupingMembership: z.ZodOptional<z.ZodBoolean>;
     fixedVisibility: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
     ownWordsOnly: z.ZodOptional<z.ZodBoolean>;
@@ -126,6 +137,14 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     .strictObject({ label: z.string().min(1), multiple: z.boolean() })
     .optional(),
   consumesSources: fieldNamesSchema,
+  supersedesSources: fieldNamesSchema,
+  freezesReferences: z
+    .strictObject({
+      field: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/),
+      statuses: z.array(z.string().min(1)).min(1),
+      types: z.array(z.string().min(1)).min(1),
+    })
+    .optional(),
   requiresGroupingMembership: z.boolean().optional(),
   fixedVisibility: canonicalContentVisibilitySchema.optional(),
   /** What the brain says of itself, never written from another brain's words. */

@@ -29,9 +29,10 @@ export function groupRecordsHere(
   services: Services,
   context: ToolContext,
   entityType?: string,
+  includeHistory = false,
 ): Promise<GroupRecord[]> {
   return outsidePeerContent(() =>
-    readGroupRecords(services, context, entityType),
+    readGroupRecords(services, context, entityType, includeHistory),
   );
 }
 
@@ -39,6 +40,7 @@ async function readGroupRecords(
   { entityService, groupRecords }: Services,
   context: ToolContext,
   entityType?: string,
+  includeHistory = false,
 ): Promise<GroupRecord[]> {
   const { readerGroupId } = context;
   if (!readerGroupId) return [];
@@ -46,9 +48,17 @@ async function readGroupRecords(
   const records = (await groupRecords(readerGroupId)).filter(
     ({ entity }) =>
       (entityType === undefined || entity.entityType === entityType) &&
-      !isVisibleWithinScope(entity.visibility, scope),
+      !isVisibleWithinScope(entity.visibility, scope) &&
+      (includeHistory || (!entity.frozen && !isSuperseded(entity))),
   );
   return Promise.all(records.map((record) => asRead(entityService, record)));
+}
+
+function isSuperseded(entity: BaseEntity): boolean {
+  return (
+    entity.metadata["superseded"] === true ||
+    entity.metadata["status"] === "superseded"
+  );
 }
 
 async function asRead(
@@ -67,7 +77,12 @@ async function asRead(
     updated,
     ...(fromBrains.length > 0 && { fromBrains }),
     content: await receivedText(entityService, record),
-    metadata: { ...(view.title && { title: view.title }) },
+    ...(entity.frozen && { frozen: true }),
+    // A grant to the original never grants the replacement or its address.
+    metadata: {
+      ...(view.title && { title: view.title }),
+      ...(isSuperseded(entity) && { superseded: true }),
+    },
   };
 }
 
@@ -77,11 +92,22 @@ export async function searchGroupRecords(
   context: ToolContext,
   query: string,
   entityType?: string,
+  includeHistory = false,
 ): Promise<{ entity: GroupRecord; score: number }[]> {
-  const records = await groupRecordsHere(services, context, entityType);
+  const records = await groupRecordsHere(
+    services,
+    context,
+    entityType,
+    includeHistory,
+  );
   if (records.length === 0) return [];
   const stillShared = async (): Promise<boolean> => {
-    const now = await groupRecordsHere(services, context, entityType);
+    const now = await groupRecordsHere(
+      services,
+      context,
+      entityType,
+      includeHistory,
+    );
     return records.every(({ id, contentHash }) =>
       now.some((one) => one.id === id && one.contentHash === contentHash),
     );

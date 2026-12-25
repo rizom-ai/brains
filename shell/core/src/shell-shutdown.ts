@@ -48,6 +48,7 @@ export function registerShellRuntimeFinalizers(
   lifecycle.addFinalizer(() => services.agentService.shutdown?.());
 
   lifecycle.addFinalizer(() => unregisterDaemon("shell:guest-retention"));
+  lifecycle.addFinalizer(() => unregisterDaemon("shell:generation-retention"));
 
   // Abort cancellation-aware checks before active turns and the worker drain.
   // Their durable jobs remain retryable instead of holding remote I/O open.

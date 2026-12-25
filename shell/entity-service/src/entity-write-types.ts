@@ -62,6 +62,8 @@ export interface EntityWriteSnapshot {
  * Options for entity creation (extends EntityJobOptions with deduplication)
  */
 export interface CreateEntityOptions extends EntityJobOptions {
+  /** Runtime allocated a placeholder for a generation, not an upload or import. */
+  generationStub?: true;
   /** Cancel before the atomic write boundary, not after a mutation commits. */
   signal?: AbortSignal;
   /** Runtime-only guard over the final persisted fields, immediately before writing. */
@@ -173,6 +175,14 @@ export interface DeleteEntityRequest {
     | (Pick<EntityJobOptions, "eventContext" | "persistenceOrigin"> & {
         /** Delete only while the stored entity still has this content hash; false otherwise. */
         expectedContentHash?: string | undefined;
+        /** Only remove this unchanged, expired generation failure. */
+        expiredStub?: string;
+        /** Retire a single unused record only while both reviewed revisions still exist. */
+        retireIfUnused?: {
+          expectedRevision: string;
+          replacementId: string;
+          replacementRevision: string;
+        };
       })
     | undefined;
 }

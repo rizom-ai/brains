@@ -534,7 +534,8 @@ describe("OperatorViewRenderer", () => {
       }),
     );
 
-    expect(delegated).not.toMatch(/<main[^>]*>\s*<header/);
+    expect(delegated).not.toContain("<main");
+    expect(delegated).not.toContain("<header");
     expect(delegated).toContain("Saved");
     expect(delegated).toContain(">1</");
     expect(delegated).toContain("Ready.");

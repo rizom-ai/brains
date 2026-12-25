@@ -184,6 +184,29 @@ export async function handleGetEntities(
       ? undefined
       : await entryVersions(context, entity, access);
     const sourceNoteId = await postSourceId(context, access, entity);
+    const superseded =
+      entity.metadata["superseded"] === true ||
+      entity.metadata["status"] === "superseded";
+    const address = entity.metadata["supersededBy"];
+    let replacement: { entityType: string; id: string } | undefined;
+    if (superseded && typeof address === "string") {
+      // Memory stores a same-type id. A cross-type address splits only once: ids may include folders.
+      const separator =
+        entity.metadata["status"] === "superseded" ? -1 : address.indexOf("/");
+      const type = separator < 0 ? entityType : address.slice(0, separator);
+      const id = address.slice(separator + 1);
+      if (
+        id &&
+        (await getTypeCapabilities(context, type, access)) &&
+        (await readEditorEntity(context, {
+          entityType: type,
+          id,
+          visibilityScope: access.visibilityScope,
+        }))
+      ) {
+        replacement = { entityType: type, id };
+      }
+    }
     // A site text in another language opens beside the default language's.
     const reference = await sectionReference(
       context,
@@ -210,6 +233,8 @@ export async function handleGetEntities(
         created: entity.created,
         updated: entity.updated,
         ...(sourceNoteId && { sourceNoteId }),
+        ...(superseded && { superseded, replacement }),
+        ...(entity.frozen && { frozen: true }),
         ...(versions && { versions }),
         ...(reference && { reference }),
         ...(await sharingDisclosure(context, access, entity)),
@@ -230,7 +255,12 @@ export async function handleGetEntities(
     ...(query.data.visibility !== "all"
       ? { visibility: query.data.visibility }
       : {}),
-    ...(query.data.q ? { contentContains: query.data.q } : {}),
+    ...(query.data.q
+      ? {
+          contentContains: query.data.q,
+          currentOnly: query.data.status !== "superseded",
+        }
+      : {}),
     ...(query.data.status ? { metadata: { status: query.data.status } } : {}),
   };
   const [entities, total] = await Promise.all([
@@ -299,7 +329,7 @@ export async function handleGetEntityHierarchy(
     ...view,
     source: true,
     filter: {
-      ...(q && { contentContains: q }),
+      ...(q && { contentContains: q, currentOnly: status !== "superseded" }),
       ...(visibility !== "all" && { visibility }),
       ...(status && { metadata: { status } }),
     },

@@ -1,3 +1,4 @@
+import type { RouterHistory } from "@tanstack/react-router";
 import type { StudioWorkspaceInfo } from "./api";
 import type { StudioWorkspaceQuery } from "./queries";
 
@@ -37,6 +38,32 @@ export function workspaceUrlHref(
   query: StudioWorkspaceQuery,
 ): string {
   return `${pathname}${workspaceUrlSearch(query)}`;
+}
+
+/** A message opens above its list. Switching messages stays on that one
+ * step; only go back if we actually came from the requested list. */
+export function navigateInboxQuery(
+  history: RouterHistory,
+  pathname: string,
+  query: StudioWorkspaceQuery,
+  currentPathname: string,
+): void {
+  if (currentPathname !== pathname) return;
+  const { search, state } = history.location;
+  const href = workspaceUrlHref(pathname, query);
+  if (query["selected"]) {
+    if (new URLSearchParams(search).has("selected"))
+      history.replace(href, state);
+    else history.push(href, { studioInboxList: `${pathname}${search}` });
+  } else if (
+    "studioInboxList" in state &&
+    state.studioInboxList === href &&
+    history.canGoBack()
+  ) {
+    history.back();
+  } else {
+    history.replace(href);
+  }
 }
 
 /**

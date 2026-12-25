@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "535a8606-f436-4239-ad05-5bf637b7d082",
+  "id": "68a2c512-9baa-444e-849a-27627a8d5ff6",
   "prevId": "0d05c4e3-e159-4add-b3f6-46367f9c9b30",
   "tables": {
     "asset_chunks": {
@@ -269,6 +269,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "generation_stub": {
+          "name": "generation_stub",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "visibility": {
           "name": "visibility",
           "type": "text",
@@ -279,13 +286,6 @@
         },
         "groups": {
           "name": "groups",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "from_brains": {
-          "name": "from_brains",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -315,6 +315,12 @@
         }
       },
       "indexes": {
+        "entities_generation_stub_idx": {
+          "name": "entities_generation_stub_idx",
+          "columns": ["generation_stub"],
+          "isUnique": false,
+          "where": "\"entities\".\"generation_stub\" IS NOT NULL"
+        },
         "entities_type_slug_idx": {
           "name": "entities_type_slug_idx",
           "columns": ["entityType", "json_extract(\"metadata\", '$.slug')"],

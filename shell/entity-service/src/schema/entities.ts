@@ -59,6 +59,7 @@ type EntitiesTable = SQLiteTableWithColumns<{
     content: EntityTextColumn<"content", true>;
     contentHash: EntityTextColumn<"contentHash", true>;
     sharingKey: EntityTextColumn<"sharing_key", false>;
+    generationStub: EntityTextColumn<"generation_stub", false>;
     visibility: EntityTextColumn<
       "visibility",
       true,
@@ -113,6 +114,8 @@ export const entities: EntitiesTable = sqliteTable(
 
     // Private grant binding. NULL until sharing is prepared; not part of EntityData.
     sharingKey: text("sharing_key"),
+    // Private lifecycle evidence, never accepted from Markdown or returned in metadata.
+    generationStub: text("generation_stub"),
 
     // Visibility boundary for read/search/derivation policies
     visibility: text("visibility", {
@@ -149,6 +152,9 @@ export const entities: EntitiesTable = sqliteTable(
     return {
       // Composite primary key on id + entityType
       pk: primaryKey({ columns: [table.id, table.entityType] }),
+      generationStubIdx: index("entities_generation_stub_idx")
+        .on(table.generationStub)
+        .where(sql`${table.generationStub} IS NOT NULL`),
       visibilityCheck: check(
         "entities_visibility_check",
         sql`${table.visibility} IN ('public', 'shared', 'restricted')`,

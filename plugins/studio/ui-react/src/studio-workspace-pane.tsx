@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import { Button } from "@brains/app-ui-react";
+import { VisuallyHidden } from "radix-ui";
 import {
   OperatorActionButton,
   OperatorViewRenderer,
@@ -182,7 +183,7 @@ export function StudioWorkspacePane(
       </StudioStatus>
     </main>
   ) : declarativeWorkspaceData && declarativeHead ? (
-    <div
+    <main
       className={workspaceClassName(
         "studio-workspace-frame",
         compactBoard || compactRows,
@@ -259,6 +260,11 @@ export function StudioWorkspacePane(
         })}
       />
       {inbox?.summary}
+      {activeWorkspaceId === "action-board:board" && (
+        <VisuallyHidden.Root asChild>
+          <h2>Cards by status</h2>
+        </VisuallyHidden.Root>
+      )}
       <OperatorViewRenderer
         key={activeWorkspaceId}
         data={inbox?.data ?? declarativeWorkspaceData}
@@ -301,6 +307,6 @@ export function StudioWorkspacePane(
         query={workspaceQuery}
         onQueryChange={activeWorkspaceId ? changeQuery : undefined}
       />
-    </div>
+    </main>
   ) : null;
 }

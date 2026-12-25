@@ -47,6 +47,8 @@ import { EntityEventPublisher } from "./entity-event-publisher";
 import { pruneEntityFtsIfExcluded } from "./entity-search-text";
 import { StoredFormRewriter } from "./stored-form-rewriter";
 import { entities } from "./schema/entities";
+import { assertNotFrozen } from "./current-entities";
+import { allocatedStub, failedStub } from "./generation-retention";
 import { sharingKeyForUpdate } from "./entity-sharing";
 import type { ProjectionChangedTarget } from "./schema/projection-state";
 import {
@@ -335,6 +337,7 @@ export class EntityMutations {
           visibility: entity.visibility,
           groups: entity.groups ?? null,
           fromBrains: entity.fromBrains ?? null,
+          generationStub: options?.generationStub ? allocatedStub(plan) : null,
           metadata,
           created: new Date(entity.created).getTime(),
           updated: new Date(entity.updated).getTime(),
@@ -573,11 +576,15 @@ export class EntityMutations {
             );
           if (precondition)
             await assertEntityWriteCondition(transaction, precondition, entity);
+          await assertNotFrozen(transaction, this.entityRegistry, entity);
+          if (fold)
+            await assertNotFrozen(transaction, this.entityRegistry, fold.prior);
           await this.recorder.guardEntityWrite(transaction, plan);
           // Cancellation after this boundary must not split the entity from its journals.
           const updateResult = await transaction
             .update(entities)
             .set({
+              generationStub: failedStub(plan, plan.generationRevision),
               sharingKey: sharingKeyForUpdate({
                 visibility: entity.visibility,
                 replaceInstance: options?.replaceInstance,
