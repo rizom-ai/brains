@@ -74,11 +74,21 @@ function expectedAnswer(name: string, answer: unknown): unknown {
         }),
       }),
     })
-    .parse(answer);
+    .parse(
+      // An empty Done column no longer claims a time the board never kept.
+      JSON.parse(
+        JSON.stringify(answer).replaceAll(
+          "Nothing finished in the last 14 days.",
+          "Nothing finished yet.",
+        ),
+      ),
+    );
   Object.assign(expected.view.primaryAction.input, {
     expectedVisibility: "restricted",
     sourceNoteId: "",
     sourceNoteHash: "",
+    sourceDecisionId: "",
+    sourceDecisionHash: "",
     project: "",
   });
   return expected;

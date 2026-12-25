@@ -29,6 +29,7 @@ const inMatrix: OperatorCaller = {
     conversationId: "matrix:!room",
     interfaceType: "matrix",
     channelId: "!room",
+    readers: { kind: "asker" },
   },
 };
 
@@ -69,7 +70,11 @@ describe("the sync action", () => {
     expect(deps.queueSyncBatch).toHaveBeenCalledWith(
       expect.anything(),
       "matrix:!room",
-      expect.objectContaining({ interfaceType: "matrix", channelId: "!room" }),
+      expect.objectContaining({
+        interfaceType: "matrix",
+        channelId: "!room",
+        readers: { kind: "asker" },
+      }),
     );
   });
 

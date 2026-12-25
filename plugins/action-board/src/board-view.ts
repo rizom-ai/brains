@@ -33,6 +33,7 @@ import {
   memberSchema,
   noteAction,
   projectAction,
+  planAction,
   takeAction,
   openCardSchema,
   reopenAction,
@@ -56,6 +57,7 @@ type BoardActions = readonly [
   typeof createAction,
   typeof projectAction,
   typeof takeAction,
+  typeof planAction,
 ];
 
 export const COLUMNS: readonly {
@@ -66,11 +68,7 @@ export const COLUMNS: readonly {
   { status: "open", label: "To do", empty: "Nothing waiting to start." },
   { status: "doing", label: "Doing", empty: "Nobody is on anything yet." },
   { status: "blocked", label: "Blocked", empty: "Nothing is blocked." },
-  {
-    status: "done",
-    label: "Done",
-    empty: "Nothing finished in the last 14 days.",
-  },
+  { status: "done", label: "Done", empty: "Nothing finished yet." },
 ];
 
 /** An Inbox item a follow-up asked to track, carried in the URL. */
@@ -132,24 +130,35 @@ const projectsSchema: z.ZodObject<{
   values: z.array(z.string()).optional(),
 });
 
+/** A card on the page, which may be a group's that the reader cannot change. */
+const pageCardSchema: z.ZodObject<
+  (typeof cardSchema)["shape"] & { readOnly: z.ZodBoolean }
+> = z.object({ ...cardSchema.shape, readOnly: z.boolean() });
+const pageOpenCardSchema: z.ZodObject<
+  (typeof openCardSchema)["shape"] & { readOnly: z.ZodBoolean }
+> = z.object({ ...openCardSchema.shape, readOnly: z.boolean() });
+
 const dataSchema: z.ZodObject<{
-  cards: z.ZodArray<typeof cardSchema>;
+  cards: z.ZodArray<typeof pageCardSchema>;
+  canTake: z.ZodBoolean;
   members: z.ZodArray<typeof memberSchema>;
   you: z.ZodOptional<z.ZodString>;
   mine: z.ZodBoolean;
   cardVisibility: typeof contentVisibilitySchema;
-  open: z.ZodOptional<typeof openCardSchema>;
+  open: z.ZodOptional<typeof pageOpenCardSchema>;
   track: z.ZodOptional<typeof trackSchema>;
   projects: z.ZodOptional<typeof projectsSchema>;
 }> = z.object({
-  cards: z.array(cardSchema),
+  cards: z.array(pageCardSchema),
+  /** Whether the reader may take a card, as the action decides it. */
+  canTake: z.boolean(),
   /** Who a card can be assigned to: the brain's members. */
   members: z.array(memberSchema),
   /** The caller's own member id, when they are a member, for a card that is theirs. */
   you: z.string().optional(),
   mine: z.boolean(),
   cardVisibility: contentVisibilitySchema,
-  open: openCardSchema.optional(),
+  open: pageOpenCardSchema.optional(),
   track: trackSchema.optional(),
   /** Present when the brain defines a project grouping over action items. */
   projects: projectsSchema.optional(),
@@ -295,7 +304,8 @@ function projectField(values?: string[]):
 }
 
 function openCardBlocks(
-  card: OpenCard,
+  card: z.output<typeof pageOpenCardSchema>,
+  canTake: boolean,
   projects?: z.output<typeof projectsSchema>,
 ): OperatorRegionBlock<BoardAction>[] {
   return [
@@ -338,7 +348,8 @@ function openCardBlocks(
           },
         ]
       : []),
-    ...(projects?.selected &&
+    ...(canTake &&
+    projects?.selected &&
     card.status === "open" &&
     !card.assignees.length &&
     card.projects?.includes(projects.selected.name)
@@ -353,16 +364,20 @@ function openCardBlocks(
           },
         ]
       : []),
-    {
-      type: "actions",
-      id: "card-moves",
-      // In the open card a move is a button; dropping belongs to the board.
-      items: cardMoves(card.id, card.status).map((move) => {
-        if (!("dropTarget" in move)) return move;
-        const { dropTarget: _drop, ...button } = move;
-        return button;
-      }),
-    },
+    ...(card.readOnly
+      ? []
+      : [
+          {
+            type: "actions" as const,
+            id: "card-moves",
+            // In the open card a move is a button; dropping belongs to the board.
+            items: cardMoves(card.id, card.status).map((move) => {
+              if (!("dropTarget" in move)) return move;
+              const { dropTarget: _drop, ...button } = move;
+              return button;
+            }),
+          },
+        ]),
     ...(cardLinks(card.id, card.source).length > 0
       ? [
           {
@@ -372,7 +387,7 @@ function openCardBlocks(
           },
         ]
       : []),
-    ...(projects
+    ...(projects && !card.readOnly
       ? [
           ...(card.projects ?? []).slice(0, 10),
           ...(projects.multiple === false && card.projects?.length ? [] : [""]),
@@ -399,19 +414,23 @@ function openCardBlocks(
           result: { ...noteResult, title: "Project" },
         }))
       : []),
-    {
-      type: "action",
-      id: "card-note",
-      action: noteAction,
-      label: "Add a note",
-      input: { id: card.id },
-      form: {
-        presentation: "inline",
-        submitLabel: "Add note",
-        fields: { text: { label: "Note", control: "text" } },
-      },
-      result: noteResult,
-    },
+    ...(card.readOnly
+      ? []
+      : [
+          {
+            type: "action" as const,
+            id: "card-note",
+            action: noteAction,
+            label: "Add a note",
+            input: { id: card.id },
+            form: {
+              presentation: "inline" as const,
+              submitLabel: "Add note",
+              fields: { text: { label: "Note", control: "text" as const } },
+            },
+            result: noteResult,
+          },
+        ]),
   ];
 }
 
@@ -438,6 +457,7 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     createAction,
     projectAction,
     takeAction,
+    planAction,
   ],
   lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
   // The agent reads and works the Board through action-board_list and _act.
@@ -471,6 +491,8 @@ export const boardWorkspace: StudioWorkspaceDefinition<
         expectedVisibility: data.cardVisibility,
         sourceNoteId: "",
         sourceNoteHash: "",
+        sourceDecisionId: "",
+        sourceDecisionHash: "",
       },
       form: {
         presentation: "disclosure" as const,
@@ -567,7 +589,7 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                 title: data.open.title,
                 // The card is a record of its own: Studio offers Share on it.
                 record: { entityType: "action-item", id: data.open.id },
-                blocks: openCardBlocks(data.open, data.projects),
+                blocks: openCardBlocks(data.open, data.canTake, data.projects),
               },
             }
           : {}),
@@ -691,7 +713,7 @@ function cardMoves(id: string, status: ActionItemStatus): CardMove[] {
   );
 }
 
-function cardItem(card: BoardCard): {
+function cardItem(card: z.output<typeof pageCardSchema>): {
   id: string;
   title: string;
   metadata: string[];
@@ -723,7 +745,7 @@ function cardItem(card: BoardCard): {
     link: { detail: { itemId: card.id } },
     links: cardLinks(card.id, card.source),
     actionsLabel: "Move",
-    actions: cardMoves(card.id, card.status),
+    actions: card.readOnly ? [] : cardMoves(card.id, card.status),
   };
 }
 

@@ -1,7 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { type ProgressNotification } from "@brains/utils/progress";
 import { z, type ZodRawShape } from "@brains/utils/zod";
-import { actorRefSchema, type ActorRef } from "@brains/contracts";
+import {
+  actorRefSchema,
+  type ActorRef,
+  type AnswerReaders,
+} from "@brains/contracts";
 import type { UserPermissionLevel } from "@brains/templates";
 // Re-exported beside ToolVisibility so consumers can validate an untrusted
 // permission level without reaching past mcp-service for the schema.
@@ -58,6 +62,9 @@ export interface ToolContext {
    *  means it may be read by others: only the brain's own read and update
    *  tools go by it, to reach what is kept for the asker's groups. */
   onlyAskerReads?: true;
+  /** Who reads what the turn says, as far as the interface said. Kept with
+   *  the jobs a tool starts, so a late result reaches nobody else. */
+  readers?: AnswerReaders;
   /** In-process only, beside onlyAskerReads: told the groups whose own
    *  records a tool read, so that what the turn says stays with them. */
   noteGroupRecords?: (groupIds: readonly string[]) => void;
@@ -322,11 +329,11 @@ export interface Tool<TOutput = ToolResponse> {
     | null
     | undefined;
   /**
-   * Whether the tool can serve a call now, such as asking peers when the
-   * brain has some to ask; checked as each agent turn starts, and the agent
+   * Whether the tool can serve a call by a caller of this level now, such as
+   * asking peers when the caller may see some to ask; checked as each agent turn starts, and the agent
    * is not offered the tool while it resolves false. Absent: always.
    */
-  isAvailable?: () => Promise<boolean>;
+  isAvailable?: (callerLevel: UserPermissionLevel) => Promise<boolean>;
   /** Defaults to Admin debug. Only the MCP chat and confirm adapters may use basic exposure. */
   directMcpExposure?: DirectMcpExposure;
   /** MCP protocol annotations advertised to external clients. Derived from sideEffects when omitted. */

@@ -1,8 +1,7 @@
-import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
 import { SdkError } from "@brains/sdk/services";
 import type { entityGroupingSchema } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
-import type { BoardContext } from "./board-context";
+import type { BoardContext, CardView } from "./board-context";
 import {
   ACTION_ITEM_ENTITY_TYPE,
   actionItemFrontmatter,
@@ -14,8 +13,6 @@ import {
 const PAGE_LIMIT = 100;
 /** Filter options carry the value as a label, so it must be one. */
 const LABEL_LENGTH = 160;
-
-type VisibilityScope = ContentVisibility;
 
 type Definition = z.output<typeof entityGroupingSchema>;
 
@@ -80,13 +77,13 @@ export async function definedProjectGrouping(
 export async function projectOptions(
   context: BoardContext,
   grouping: string,
-  visibilityScope: VisibilityScope,
+  view: CardView,
   requested?: string,
 ): Promise<{ value: string; label: string; count: number }[]> {
   const catalog = await context.groupings.queryGroupingCatalog({
     grouping,
     entityTypes: [ACTION_ITEM_ENTITY_TYPE],
-    visibilityScope,
+    ...view,
     limit: PAGE_LIMIT,
   });
   // A direct launch may be an empty project or beyond the first 100 options.
@@ -98,7 +95,7 @@ export async function projectOptions(
     const page = await context.groupings.queryGroupingMembers({
       grouping,
       entityTypes: [ACTION_ITEM_ENTITY_TYPE],
-      visibilityScope,
+      ...view,
       value: requested,
       limit: 1,
     });
@@ -123,7 +120,7 @@ export async function projectMembers(
   request: {
     grouping: string;
     value: string;
-    visibilityScope: VisibilityScope;
+    view: CardView;
   },
   offset = 0,
 ): Promise<ActionItemEntity[]> {
@@ -131,7 +128,7 @@ export async function projectMembers(
     grouping: request.grouping,
     value: request.value,
     entityTypes: [ACTION_ITEM_ENTITY_TYPE],
-    visibilityScope: request.visibilityScope,
+    ...request.view,
     limit: PAGE_LIMIT,
     offset,
     sort: "updated-desc",

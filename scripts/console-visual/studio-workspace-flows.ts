@@ -21,6 +21,37 @@ import {
 } from "./page";
 import { verifyCollectionFiltersFit } from "./studio-checks";
 
+export async function verifyInboxHistory(page: Bun.WebView): Promise<void> {
+  const item = "Could we share your field notes?";
+  const detail = '[aria-label="Back to Inbox"]';
+  await clickText(page, "main button", "High priority");
+  await waitForPage("filtered Inbox", () =>
+    evaluatePage(
+      page,
+      () => new URLSearchParams(location.search).get("urgency") === "high",
+    ),
+  );
+  const list = await evaluatePage(page, () => location.href);
+  await waitForText(page, item);
+  await clickText(page, "main button, main [data-row-link]", item);
+  await waitForSelector(page, detail);
+  await evaluatePage(page, () => history.back());
+  await waitForPage("Back to the filtered Inbox list", () =>
+    evaluatePageWith(
+      page,
+      (href) =>
+        location.href === href &&
+        !document.querySelector('[aria-label="Back to Inbox"]') &&
+        !!document.querySelector('main button[aria-pressed="true"]'),
+      list,
+    ),
+  );
+  await waitForText(page, item);
+  await evaluatePage(page, () => history.forward());
+  await waitForSelector(page, detail);
+  await waitForText(page, item);
+}
+
 /**
  * Desktop collapses the sidebar, then browses Publish without leaving the
  * document; phone opens the context sheet. Collapsed surfaces capture the

@@ -46,14 +46,19 @@ export async function memberGroupNames(
   return groups.map(({ name }) => name);
 }
 
-/** The records kept for the groups a Trusted person is in now. */
+/**
+ * The records kept for the groups someone is in now. None where they ask at
+ * another level than their account's: a Trusted person in a public place
+ * reads there as the public does.
+ */
 export async function keptRecordsOf(
   services: Services & Pick<ShellServices, "entityService" | "entityRegistry">,
   actor: ActorRef,
+  askedAt: GroupMember["permissionLevel"],
   entityType?: string,
 ): Promise<KeptForMember[]> {
   const member = await memberOf(services, actor);
-  if (!member) return [];
+  if (member?.permissionLevel !== askedAt) return [];
   return keptForMember(
     services.authRegistry.get(),
     {

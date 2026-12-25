@@ -355,6 +355,36 @@ describe("signing in through a brain", () => {
     ]);
   });
 
+  it("stops reading the other brain's answer when it does not end", async () => {
+    const brains = await twoBrains();
+    await linkA(brains);
+    let sent = 0;
+    brains.network.intercept = async (request, answer): Promise<Response> => {
+      if (new URL(request.url).pathname !== "/token") return answer();
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller): void {
+            // Far past any limit: a reader without one stops here.
+            if (sent > 8 * 1024 * 1024) return controller.close();
+            sent += 32 * 1024;
+            controller.enqueue(new Uint8Array(32 * 1024).fill(32));
+          },
+        }),
+      );
+    };
+    const fresh = new Browser(brains.network);
+    fresh.setCookie(A, (await brains.a.createAuthSession()).cookie);
+
+    const { callback } = await roundTrip(fresh, {
+      mode: "sign-in",
+      domain: "a.example",
+    });
+
+    expect(callback?.status).toBe(400);
+    expect(sent).toBeGreaterThan(0);
+    expect(sent).toBeLessThan(1024 * 1024);
+  });
+
   describe("refuses an ID token", () => {
     /**
      * Signs in through an A whose ID token is replaced: signed with a key A

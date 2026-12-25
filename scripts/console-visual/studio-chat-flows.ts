@@ -347,4 +347,78 @@ async function verifyShortThread(page: Bun.WebView): Promise<void> {
         );
     });
   }
+  await verifyLandscapeKeyboard(page);
+}
+
+/** The keyboard shrinks the visual viewport after rotation, not the layout viewport. */
+async function verifyLandscapeKeyboard(page: Bun.WebView): Promise<void> {
+  await evaluatePage(page, () => {
+    document
+      .querySelector<HTMLTextAreaElement>(".studio-chat-message")
+      ?.focus();
+  });
+  for (const [width, height, available] of [
+    [568, 320, 116],
+    [844, 390, 156],
+    [932, 430, 176],
+  ] as const) {
+    await page.cdp("Emulation.setDeviceMetricsOverride", {
+      mobile: true,
+      width,
+      height,
+      deviceScaleFactor: 1,
+    });
+    await settledThreadHeight(page);
+    await evaluatePageWith(
+      page,
+      (space) => {
+        const viewport = window.visualViewport;
+        if (!viewport) throw Error("No visual viewport");
+        Object.defineProperty(viewport, "height", {
+          configurable: true,
+          value: space,
+        });
+        viewport.dispatchEvent(new Event("resize"));
+      },
+      available,
+    );
+    await waitForSelector(page, "[data-chat-keyboard]");
+    const thread = await settledThreadHeight(page);
+    const fits = await evaluatePage(page, () => {
+      const field = document.querySelector<HTMLTextAreaElement>(
+        ".studio-chat-message",
+      );
+      const send = document.querySelector('[aria-label="Send message"]');
+      return (
+        field &&
+        send &&
+        field === document.activeElement &&
+        field.value === "First\nSecond" &&
+        [field, send].every((element) => {
+          const rect = element.getBoundingClientRect();
+          return (
+            rect.height >= 44 &&
+            rect.top >= 0 &&
+            rect.bottom <= (window.visualViewport?.height ?? 0) &&
+            element.contains(
+              document.elementFromPoint(
+                rect.x + rect.width / 2,
+                rect.y + rect.height / 2,
+              ),
+            )
+          );
+        })
+      );
+    });
+    if (!fits || thread < 44)
+      throw Error(
+        `Keyboard crowds out Chat at ${width}px: controls fit=${fits}, thread=${thread}px`,
+      );
+  }
+  await evaluatePage(page, () => {
+    if (window.visualViewport) {
+      Reflect.deleteProperty(window.visualViewport, "height");
+      window.visualViewport.dispatchEvent(new Event("resize"));
+    }
+  });
 }

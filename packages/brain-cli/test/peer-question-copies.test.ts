@@ -3,12 +3,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createA2AInterface } from "@brains/a2a";
+import type { AIGenerationSchema } from "@brains/ai-service";
 import type { App } from "@brains/app";
 import { AuthService, authServiceOf } from "@brains/auth-service";
 import { SHARED_COPY_ENTITY_TYPE } from "@brains/contracts";
 import type { Shell, ShellDependencies } from "@brains/core";
 import { keyFingerprint, signRequest } from "@brains/http-signatures";
 import { instantiatePluginPackageDefinition } from "@brains/plugins";
+import { createMockProgressReporter } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { MockLanguageModelV3 } from "ai/test";
 import { createFullPresetApp, fullPresetYaml } from "./helpers/full-preset-app";
@@ -20,7 +22,8 @@ import {
 /**
  * One whole brain that holds a copy of what another brain shared with it, and
  * is asked an ordinary question: by a third brain it trusts, and by one of
- * its own people. The model is scripted to use every read tool on the copy.
+ * its own people. The model is scripted to use every read tool on the copy,
+ * and to quote it to who may read it.
  */
 
 const ORIGIN = "https://brain.test";
@@ -29,6 +32,7 @@ const COPY_ID = "third-example--note--pricing";
 const COPIED_WORD = "zephyranthes";
 const OWN_WORD = "kelpworthy";
 const COMMON = "harborside";
+const AGREED = `Go with that for ${COMMON}`;
 
 type Reply = Awaited<ReturnType<MockLanguageModelV3["doGenerate"]>>;
 
@@ -39,6 +43,10 @@ const usage: Reply["usage"] = {
 
 const READS: [string, Record<string, unknown>][] = [
   ["system_search", { query: COMMON, scope: { kind: "all" }, minScore: 0 }],
+  [
+    "system_search",
+    { query: COPIED_WORD, scope: { kind: "all" }, minScore: 0 },
+  ],
   [
     "system_search",
     {
@@ -60,7 +68,14 @@ const model = new MockLanguageModelV3({
     if (told.length > 0) {
       toldToModel = JSON.stringify(told);
       return {
-        content: [{ type: "text", text: "Here is what I found." }],
+        content: [
+          {
+            type: "text",
+            text: toldToModel.includes(COPIED_WORD)
+              ? `Here is what I found. The ${COPIED_WORD} budget is 40.`
+              : "Here is what I found.",
+          },
+        ],
         finishReason: { unified: "stop", raw: "stop" },
         usage,
         warnings: [],
@@ -79,6 +94,55 @@ const model = new MockLanguageModelV3({
     };
   },
 });
+
+/**
+ * Reads a chat space as a model does: what someone agreed to there is said in
+ * full, from the lines around it, the brain's own answer among them.
+ */
+class MemoryModel extends MockLoadAIService {
+  override async generateObject<T>(
+    systemPrompt: string,
+    userPrompt: string,
+    schema: AIGenerationSchema<T>,
+    signal?: AbortSignal,
+  ): Promise<{
+    object: T;
+    usage: {
+      promptTokens: number;
+      completionTokens: number;
+      totalTokens: number;
+    };
+  }> {
+    const lines = userPrompt.split("\n");
+    const agreed = lines.find((line) => line.includes(AGREED));
+    const found = {
+      title: AGREED,
+      text: lines.filter((line) => line.includes("budget")).join(" "),
+      message: Number(agreed?.split(".")[0]),
+    };
+    const memory = [
+      {
+        language: "English",
+        candidates: [
+          { ...found, kind: "decision", decidedBy: [], replaces: "none" },
+        ],
+      },
+      {
+        items: [{ ...found, owner: "none", due: "none" }],
+        updates: [],
+        withdrawals: [],
+      },
+    ]
+      .map((said) => schema.safeParse(said))
+      .find(({ success }) => success);
+    return agreed && memory?.success
+      ? {
+          object: memory.data,
+          usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+        }
+      : super.generateObject(systemPrompt, userPrompt, schema, signal);
+  }
+}
 
 let directory: string;
 let app: App;
@@ -99,7 +163,7 @@ beforeAll(async () => {
         .replace("kind: professional", "kind: professional\ndomain: brain.test")
         .replace(
           "plugins:\n",
-          `plugins:\n  auth-service:\n    issuer: ${ORIGIN}\n`,
+          `plugins:\n  auth-service:\n    issuer: ${ORIGIN}\n  conversation-memory:\n    ownerAutomation: enabled\n    memoryVisibility: shared\n`,
         ),
       (config) => ({
         ...config,
@@ -128,7 +192,7 @@ beforeAll(async () => {
   // An app given a shell leaves its databases to whoever made the shell.
   await brain().migrate();
   app = brain({
-    aiService: new MockLoadAIService(new MockLoadTracker(), {
+    aiService: new MemoryModel(new MockLoadTracker(), {
       delayMs: 0,
       model,
     }),
@@ -220,7 +284,7 @@ async function askAsPeer(text: string): Promise<string> {
       await call("message/send", {
         message: {
           kind: "message",
-          messageId: "msg-1",
+          messageId: crypto.randomUUID(),
           role: "user",
           parts: [{ kind: "text", text }],
         },
@@ -262,4 +326,48 @@ it("still reads the copy for a trusted person of its own", async () => {
   expect(response.text).toContain("Here is what I found.");
   expect(toldToModel).toContain(COPIED_WORD);
   expect(toldToModel).toContain(OWN_WORD);
+}, 60_000);
+
+it("keeps a copy out of the memory it makes of a chat space", async () => {
+  const conversationId = "discord-space";
+  await shell
+    .getAgentService()
+    .chat(`What do you know about ${COMMON}?`, conversationId, {
+      userPermissionLevel: "trusted",
+      interfaceType: "discord",
+      channelId: "space",
+      isAnchor: false,
+    });
+  const conversations = shell.getConversationService();
+  await conversations.addMessage({
+    conversationId,
+    role: "user",
+    content: `${AGREED}.`,
+    metadata: { spaceId: "discord:space" },
+  });
+  const said = await conversations.getMessages(conversationId);
+  expect(said.map(({ content }) => content).join("\n")).toContain(COPIED_WORD);
+
+  const pickup = shell
+    .getJobQueueService()
+    .getHandler("conversation-memory:channel-action-items");
+  if (!pickup) throw new Error("No channel pickup");
+  await pickup.process(
+    pickup.validateAndParse({ conversationId }),
+    "job-under-test",
+    createMockProgressReporter(),
+    new AbortController().signal,
+  );
+
+  await askAsPeer(`What do you know about ${COMMON}?`);
+
+  expect(toldToModel).toContain(AGREED);
+  expect(toldToModel).not.toContain(COPIED_WORD);
+
+  const decisions = await shell.getEntityService().listEntities({
+    entityType: "decision",
+    options: { filter: { visibilityScope: "shared" } },
+  });
+  // What was agreed is remembered; what another brain wrote is not.
+  expect(decisions.map(({ content }) => content)).toEqual([`# ${AGREED}`]);
 }, 60_000);

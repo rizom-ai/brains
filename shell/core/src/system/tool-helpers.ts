@@ -147,6 +147,7 @@ export function createExecutionContextFrom(
     }),
     ...(toolContext.channelId && { channelId: toolContext.channelId }),
     ...(toolContext.channelName && { channelName: toolContext.channelName }),
+    ...(toolContext.readers && { readers: toolContext.readers }),
   };
 }
 
@@ -238,6 +239,9 @@ export function buildEntityMutationEventContext(
     ...(context.runId ? { runId: context.runId } : {}),
     ...(context.playbookStep ? { playbookStep: context.playbookStep } : {}),
     ...(context.toolCallId ? { toolCallId: context.toolCallId } : {}),
+    ...(context.userPermissionLevel
+      ? { userPermissionLevel: context.userPermissionLevel }
+      : {}),
   };
   return Object.keys(eventContext).length > 0 ? eventContext : undefined;
 }

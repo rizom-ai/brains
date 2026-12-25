@@ -80,7 +80,7 @@ self.addEventListener("message", event => {
 // take an action, or navigate to a URL supplied by a push or notification.
 self.addEventListener("push", event => {
   const kind = event.data?.text();
-  if (kind !== "inbox" && kind !== "approval" && kind !== "test") return;
+  if (kind !== "inbox" && kind !== "approval" && kind !== "assignment" && kind !== "test") return;
   event.waitUntil(Promise.all([
     self.registration.showNotification("Studio", {
       body: kind === "test" ? "Test notification. This device can receive reminders." : "Open Studio to review what needs your attention.",
@@ -94,7 +94,7 @@ self.addEventListener("notificationclick", event => {
   event.notification.close();
   const kind = event.notification.data;
   const url = kind === "inbox" ? scope.href + "/workspaces/unified-inbox%3Ainbox"
-    : kind === "approval" ? scope.origin + "/chat"
+    : kind === "approval" || kind === "assignment" ? scope.origin + "/chat"
     : kind === "test" ? scope.href + "/workspaces/studio%3Aaccount?section=notifications"
     : null;
   if (url) event.waitUntil(self.clients.openWindow(url));

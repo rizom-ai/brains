@@ -1,5 +1,229 @@
 # @brains/studio
 
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- Updated dependencies [[`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce)]:
+  - @brains/sdk@0.2.0-alpha.1227
+  - @brains/operator-view-react@0.2.0-alpha.1227
+  - @brains/document@0.2.0-alpha.1227
+  - @brains/app-ui-react@0.2.0-alpha.1227
+  - @brains/brand-rizom@0.2.0-alpha.1227
+  - @brains/console-theme@0.2.0-alpha.1227
+  - @brains/contracts@0.2.0-alpha.1227
+  - @brains/installable@0.2.0-alpha.1227
+  - @brains/utils@0.2.0-alpha.1227
+
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- [#2019](https://github.com/rizom-ai/brains/pull/2019) [`d673e7f`](https://github.com/rizom-ai/brains/commit/d673e7fe641893df0f50567fd75d3a0dbf92f40a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Someone with a Public account who is in a people group, such as an advisor or a partner, now reads the records kept for that group when they ask the brain over MCP or in a direct message, beside what is public. What is shared with everyone invited in stays out of their reach, and nothing changes for a Public account in no group or a visitor. Rights a brain grants a group through `permissions.groupActions` now hold for such a member too; without them they only read. Studio's editor, Studio Chat and the drive still need a Trusted account.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1226
+  - @brains/document@0.2.0-alpha.1226
+  - @brains/operator-view-react@0.2.0-alpha.1226
+  - @brains/app-ui-react@0.2.0-alpha.1226
+  - @brains/brand-rizom@0.2.0-alpha.1226
+  - @brains/console-theme@0.2.0-alpha.1226
+  - @brains/contracts@0.2.0-alpha.1226
+  - @brains/installable@0.2.0-alpha.1226
+  - @brains/utils@0.2.0-alpha.1226
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- [#2020](https://github.com/rizom-ai/brains/pull/2020) [`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Who carries a project, and who asked to, now changes only through the carrier actions: asking, and an Admin's decision. Before, a Trusted member could name themselves by saving the brief on the drive. Any other save keeps the carrier as it was, and a new brief made on the drive has none. The brief's file in the content folder still holds the carrier, so a brain restored from its files keeps it, and an operator who edits that file still changes it.
+
+  A member of a group can take a Board card that is kept for their group, from the project's page. The Board now lists, opens and counts such a card for them too, and lets them move it, plan it, write a note on it and change its project if they may edit cards. Nobody outside the group sees or counts it, and the assistant's Board tools leave it out. Take, and asking to carry a project, now need the right to edit cards or projects, by role or through a group, and are shown only to people who have it.
+
+  On a project's page, a card added with **Review as card** appears at once. **Review as card** is offered only where the card can be linked: for an active decision shared with the team, on a Board whose cards are shared. A card assigned to someone without an account counts as theirs, not as unclaimed or to take.
+
+  On the Board, a project's Done count is every finished card rather than at most 20, the project's counts and blocked cards stay those of the whole project while **Assigned to me** is on, and an empty Done column no longer speaks of the last 14 days. A card whose title is too long for its heading keeps the whole title in its text.
+
+- [#2020](https://github.com/rizom-ai/brains/pull/2020) [`3ee6d24`](https://github.com/rizom-ai/brains/commit/3ee6d24d506ea81520f6337481157659bde7c903) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Private room work is no longer lost. An assignment's result stays when the room talks on, scheduled analyses are kept for a day and remind you when they are ready, and watches and schedules wait while your rooms start after a restart. A topic watch reads everything said since its last check, or says that it could not. Meeting minutes survive a failed update and keep to their meeting, and an update you are editing stays when the assignment finishes.
+- Updated dependencies [[`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0), [`a9d457e`](https://github.com/rizom-ai/brains/commit/a9d457e472a1bf1eb62de518983cf9815ac7beaa), [`3ee6d24`](https://github.com/rizom-ai/brains/commit/3ee6d24d506ea81520f6337481157659bde7c903)]:
+  - @brains/contracts@0.2.0-alpha.1225
+  - @brains/sdk@0.2.0-alpha.1225
+  - @brains/document@0.2.0-alpha.1225
+  - @brains/operator-view-react@0.2.0-alpha.1225
+  - @brains/app-ui-react@0.2.0-alpha.1225
+  - @brains/brand-rizom@0.2.0-alpha.1225
+  - @brains/console-theme@0.2.0-alpha.1225
+  - @brains/installable@0.2.0-alpha.1225
+  - @brains/utils@0.2.0-alpha.1225
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- [#2014](https://github.com/rizom-ai/brains/pull/2014) [`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can review earlier renders, failed placeholders and superseded records in Studio → Brain → Operations → Cleanup. The list is read-only.
+
+  The brain removes unused generation placeholders 30 days after failure, only when it can verify they were never edited. Older unverified failures, uploads and finished work whose publication failed stay in place.
+
+  Refine keeps the original notes as history. Existing links still work, and Studio links to the refined note when it can. Search and agent listings omit superseded entries and frozen applications unless you ask for history.
+
+  Local notes and refined notes linked as applications are read-only while their opportunity is submitted, won or lost. Make a copy for revisions. References to other brains are unaffected.
+
+  After a successful render, the brain removes unused older versions of the same attachment. Files referenced in saved entries or chat, shared directly, or kept under a fixed name stay in place. Rendering does not change a published post's attachments.
+
+- Updated dependencies [[`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33)]:
+  - @brains/contracts@0.2.0-alpha.1224
+  - @brains/sdk@0.2.0-alpha.1224
+  - @brains/document@0.2.0-alpha.1224
+  - @brains/operator-view-react@0.2.0-alpha.1224
+  - @brains/app-ui-react@0.2.0-alpha.1224
+  - @brains/brand-rizom@0.2.0-alpha.1224
+  - @brains/console-theme@0.2.0-alpha.1224
+  - @brains/installable@0.2.0-alpha.1224
+  - @brains/utils@0.2.0-alpha.1224
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1223
+  - @brains/app-ui-react@0.2.0-alpha.1223
+  - @brains/brand-rizom@0.2.0-alpha.1223
+  - @brains/console-theme@0.2.0-alpha.1223
+  - @brains/contracts@0.2.0-alpha.1223
+  - @brains/document@0.2.0-alpha.1223
+  - @brains/installable@0.2.0-alpha.1223
+  - @brains/operator-view-react@0.2.0-alpha.1223
+  - @brains/utils@0.2.0-alpha.1223
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- [#2018](https://github.com/rizom-ai/brains/pull/2018) [`dd62252`](https://github.com/rizom-ai/brains/commit/dd6225264a79699cc594a7b734646fb3c9f925c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Chat's message field and Send button above the landscape keyboard. Browser Back now returns from an Inbox item to the filtered list. Studio also gives screen readers clearer page headings, landmarks and Home status updates.
+- Updated dependencies [[`dd62252`](https://github.com/rizom-ai/brains/commit/dd6225264a79699cc594a7b734646fb3c9f925c1)]:
+  - @brains/operator-view-react@0.2.0-alpha.1222
+  - @brains/sdk@0.2.0-alpha.1222
+  - @brains/app-ui-react@0.2.0-alpha.1222
+  - @brains/brand-rizom@0.2.0-alpha.1222
+  - @brains/console-theme@0.2.0-alpha.1222
+  - @brains/contracts@0.2.0-alpha.1222
+  - @brains/document@0.2.0-alpha.1222
+  - @brains/installable@0.2.0-alpha.1222
+  - @brains/utils@0.2.0-alpha.1222
+
+## 0.2.0-alpha.1221
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1221
+  - @brains/app-ui-react@0.2.0-alpha.1221
+  - @brains/brand-rizom@0.2.0-alpha.1221
+  - @brains/console-theme@0.2.0-alpha.1221
+  - @brains/contracts@0.2.0-alpha.1221
+  - @brains/document@0.2.0-alpha.1221
+  - @brains/installable@0.2.0-alpha.1221
+  - @brains/operator-view-react@0.2.0-alpha.1221
+  - @brains/utils@0.2.0-alpha.1221
+
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- [#1957](https://github.com/rizom-ai/brains/pull/1957) [`6597fdd`](https://github.com/rizom-ai/brains/commit/6597fdd9c58684dd53fe208aaa666aea85f81656) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain reads and writes comments for you. With an entry open in Studio, or in the room about it, the brain is given the entry's open comments, so you can ask what is still open. Ask it to comment on a passage, reply in a thread, or resolve or reopen one, and it does so in your words under your name. It reads only what you may read, and removes nothing.
+
+- [#2015](https://github.com/rizom-ai/brains/pull/2015) [`524f7bf`](https://github.com/rizom-ai/brains/commit/524f7bf0a6817014a9ec1149ebbbb22ecce8febd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Track commitments, dependencies and milestones in Projects. Store reviews and brain assignments as shared or restricted Markdown records, check personal follow-ups in For you, review cross-project work and turn a weekly pulse into a draft playbook.
+- Updated dependencies [[`6597fdd`](https://github.com/rizom-ai/brains/commit/6597fdd9c58684dd53fe208aaa666aea85f81656), [`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3)]:
+  - @brains/contracts@0.2.0-alpha.1220
+  - @brains/utils@0.2.0-alpha.1220
+  - @brains/sdk@0.2.0-alpha.1220
+  - @brains/document@0.2.0-alpha.1220
+  - @brains/operator-view-react@0.2.0-alpha.1220
+  - @brains/app-ui-react@0.2.0-alpha.1220
+  - @brains/console-theme@0.2.0-alpha.1220
+  - @brains/brand-rizom@0.2.0-alpha.1220
+  - @brains/installable@0.2.0-alpha.1220
+
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1219
+  - @brains/app-ui-react@0.2.0-alpha.1219
+  - @brains/brand-rizom@0.2.0-alpha.1219
+  - @brains/console-theme@0.2.0-alpha.1219
+  - @brains/contracts@0.2.0-alpha.1219
+  - @brains/document@0.2.0-alpha.1219
+  - @brains/installable@0.2.0-alpha.1219
+  - @brains/operator-view-react@0.2.0-alpha.1219
+  - @brains/utils@0.2.0-alpha.1219
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- [#1987](https://github.com/rizom-ai/brains/pull/1987) [`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain refuses a request whose body is over 1 MB with 413, where it used to hold up to 128 MB of anyone's. A body that names no length is cut off at the limit. Routes that need more say how much: a chat conversation 32 MB, a message from another agent 8 MB, MCP calls and Slack events 4 MB, an open entry synced with a chat 2 MB, A2A requests 2 MB, chat uploads 50 MB, Studio saves 32 MB, uploads 25 MB and room files 24 MB. Studio says so when a file for a chat is too large. The drive and the Matrix homeserver still apply limits of their own.
+
+  What another brain answers is read up to a limit too, during sign-in and when asking it for entries or skills, and Paperstage's record of who asked in the last hour holds at most 2,000 networks.
+
+- Updated dependencies [[`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c)]:
+  - @brains/utils@0.2.0-alpha.1218
+  - @brains/sdk@0.2.0-alpha.1218
+  - @brains/contracts@0.2.0-alpha.1218
+  - @brains/document@0.2.0-alpha.1218
+  - @brains/operator-view-react@0.2.0-alpha.1218
+  - @brains/app-ui-react@0.2.0-alpha.1218
+  - @brains/console-theme@0.2.0-alpha.1218
+  - @brains/brand-rizom@0.2.0-alpha.1218
+  - @brains/installable@0.2.0-alpha.1218
+
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- Updated dependencies [[`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2)]:
+  - @brains/contracts@0.2.0-alpha.1217
+  - @brains/sdk@0.2.0-alpha.1217
+  - @brains/document@0.2.0-alpha.1217
+  - @brains/operator-view-react@0.2.0-alpha.1217
+  - @brains/app-ui-react@0.2.0-alpha.1217
+  - @brains/brand-rizom@0.2.0-alpha.1217
+  - @brains/console-theme@0.2.0-alpha.1217
+  - @brains/installable@0.2.0-alpha.1217
+  - @brains/utils@0.2.0-alpha.1217
+
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- [#1996](https://github.com/rizom-ai/brains/pull/1996) [`945d600`](https://github.com/rizom-ai/brains/commit/945d600c1782ade0bfa2696cb7534d75bf216f25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review commitments and follow up on decisions in Studio. Draft plans, reminders and retrospectives, find relevant contributions, share reviewed assignment updates and see workload and risks in Projects.
+- Updated dependencies [[`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3)]:
+  - @brains/contracts@0.2.0-alpha.1216
+  - @brains/sdk@0.2.0-alpha.1216
+  - @brains/document@0.2.0-alpha.1216
+  - @brains/operator-view-react@0.2.0-alpha.1216
+  - @brains/app-ui-react@0.2.0-alpha.1216
+  - @brains/brand-rizom@0.2.0-alpha.1216
+  - @brains/console-theme@0.2.0-alpha.1216
+  - @brains/installable@0.2.0-alpha.1216
+  - @brains/utils@0.2.0-alpha.1216
+
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1215
+  - @brains/app-ui-react@0.2.0-alpha.1215
+  - @brains/brand-rizom@0.2.0-alpha.1215
+  - @brains/console-theme@0.2.0-alpha.1215
+  - @brains/contracts@0.2.0-alpha.1215
+  - @brains/document@0.2.0-alpha.1215
+  - @brains/installable@0.2.0-alpha.1215
+  - @brains/operator-view-react@0.2.0-alpha.1215
+  - @brains/utils@0.2.0-alpha.1215
+
 ## 0.2.0-alpha.1214
 
 ### Patch Changes

@@ -1,7 +1,7 @@
 import type { EntityMarkdownCodec } from "@brains/sdk/entities";
 import {
   noteFrontmatterSchema,
-  type NoteMetadata,
+  type NoteFrontmatter,
   type noteMetadataSchema,
 } from "../schemas/note";
 
@@ -45,11 +45,7 @@ export function noteTitle(stated: string | undefined, body: string): string {
 }
 
 /** The note fields a document's frontmatter states. */
-function statedFields(frontmatter: Record<string, unknown>): {
-  readonly title?: string | undefined;
-  readonly status?: NoteMetadata["status"];
-  readonly error?: string | undefined;
-} {
+function statedFields(frontmatter: Record<string, unknown>): NoteFrontmatter {
   const parsed = noteFrontmatterSchema.safeParse(frontmatter);
   return parsed.success ? parsed.data : {};
 }
@@ -69,6 +65,8 @@ export const noteMarkdown: EntityMarkdownCodec<typeof noteMetadataSchema> = {
         title: noteTitle(stated.title, content),
         ...(stated.status && { status: stated.status }),
         ...(stated.error && { error: stated.error }),
+        ...(stated.superseded && { superseded: true as const }),
+        ...(stated.supersededBy && { supersededBy: stated.supersededBy }),
         // A blank stated title states nothing: the title is derived.
         ...(stated.title?.trim() && { titleStated: true }),
       },
@@ -81,6 +79,8 @@ export const noteMarkdown: EntityMarkdownCodec<typeof noteMetadataSchema> = {
       ...(metadata.titleStated === true && { title: metadata.title }),
       ...(metadata.status !== undefined && { status: metadata.status }),
       ...(metadata.error !== undefined && { error: metadata.error }),
+      ...(metadata.superseded && { superseded: true }),
+      ...(metadata.supersededBy && { supersededBy: metadata.supersededBy }),
     },
   }),
 };

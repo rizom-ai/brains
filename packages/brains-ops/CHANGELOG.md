@@ -1,5 +1,57 @@
 # @brains/ops
 
+## 0.2.0-alpha.1227
+
+No changes in this release.
+
+## 0.2.0-alpha.1226
+
+No changes in this release.
+
+## 0.2.0-alpha.1225
+
+No changes in this release.
+
+## 0.2.0-alpha.1224
+
+No changes in this release.
+
+## 0.2.0-alpha.1223
+
+No changes in this release.
+
+## 0.2.0-alpha.1222
+
+No changes in this release.
+
+## 0.2.0-alpha.1221
+
+No changes in this release.
+
+## 0.2.0-alpha.1220
+
+No changes in this release.
+
+## 0.2.0-alpha.1219
+
+No changes in this release.
+
+## 0.2.0-alpha.1218
+
+No changes in this release.
+
+## 0.2.0-alpha.1217
+
+No changes in this release.
+
+## 0.2.0-alpha.1216
+
+No changes in this release.
+
+## 0.2.0-alpha.1215
+
+No changes in this release.
+
 ## 0.2.0-alpha.1214
 
 No changes in this release.

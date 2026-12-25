@@ -38,13 +38,12 @@ import { getErrorMessage } from "@brains/utils/error";
 
 /**
  * The entities a generation is written from, one type and one or more
- * entries, as its confirmation names them. `usedUp` when the generated
- * type's generation removes them once saved.
+ * entries, as its confirmation names them, and how the generation changes them.
  */
 interface WrittenFrom {
   entityType: string;
   entries: readonly { entityId: string; label: string }[];
-  usedUp: boolean;
+  action: "delete" | "update" | undefined;
 }
 
 /** Quoted names as a sentence lists them: "A", "B" and "C". */
@@ -73,15 +72,19 @@ function buildGenerateConfirmation(
   const label = input.title ? ` "${input.title}"` : ` ${input.entityType}`;
   const sourceAttachment =
     input.from?.kind === "entity-attachment" ? input.from : undefined;
-  // What a generation removes is said where the caller agrees to it.
-  const removed = writtenFrom?.usedUp ? writtenFrom : undefined;
+  const changed = writtenFrom?.action ? writtenFrom : undefined;
+  const keepsHistory = changed?.action === "update";
+  const effect = keepsHistory
+    ? "kept as history and hidden from normal search"
+    : "removed";
   const previewParts = [
     `Entity type: ${input.entityType}`,
     ...(input.title ? [`Title: ${input.title}`] : []),
     // A prompt the tool wrote for a caller who gave none is not theirs.
     ...(statedPrompt ? [`Prompt: ${statedPrompt}`] : []),
-    ...(removed?.entries.map(
-      ({ entityId }) => `Removes: ${removed.entityType}/${entityId}`,
+    ...(changed?.entries.map(
+      ({ entityId }) =>
+        `${keepsHistory ? "Keeps as history" : "Removes"}: ${changed.entityType}/${entityId}`,
     ) ?? []),
     ...(sourceAttachment
       ? [
@@ -94,14 +97,13 @@ function buildGenerateConfirmation(
   ];
 
   return {
-    summary: removed
-      ? `Generate${label} from ${namesOf(removed)}? ${
-          removed.entries.length === 1 ? "It" : "They"
-        } will be removed.`
+    summary: changed
+      ? `Generate${label} from ${namesOf(changed)}? ${
+          changed.entries.length === 1 ? "It" : "They"
+        } will be ${effect}.`
       : `Generate${label}?`,
-    // Confirming queues the generation; its sources go once it is saved.
-    ...(removed && {
-      completionSummary: `Generating${label} from ${namesOf(removed)}, which will be removed once it is saved.`,
+    ...(changed && {
+      completionSummary: `Generating${label} from ${namesOf(changed)}, which will be ${effect} once it is saved.`,
     }),
     preview: previewParts.join("\n"),
   };
@@ -117,6 +119,7 @@ async function resolveGenerateSources(
   entityType: string,
   ids: readonly string[],
   context: ToolContext,
+  supersedes: boolean,
 ): Promise<Guarded<WrittenFrom["entries"]>> {
   const resolved = await Promise.all(
     ids.map((id) =>
@@ -135,6 +138,18 @@ async function resolveGenerateSources(
   const missing = resolved.find((result) => !result.ok);
   if (missing)
     return guardError(notFoundHere(missing.error, context), "source-not-found");
+  if (supersedes) {
+    for (const result of resolved) {
+      if (result.ok && result.entity.frozen)
+        return guardError(
+          `${entityType}/${result.entity.id} is frozen. Make a copy to refine it.`,
+        );
+      if (result.ok && result.entity.metadata["superseded"] === true)
+        return guardError(
+          `${entityType}/${result.entity.id} is already superseded.`,
+        );
+    }
+  }
   const entries = resolved.flatMap((result) =>
     result.ok
       ? [
@@ -154,24 +169,8 @@ async function resolveGenerateSources(
   };
 }
 
-/** The source types a type's generation uses up, none for most types. */
-function usedUpBy(
-  services: SystemServices,
-  entityType: string,
-): readonly string[] {
-  return (
-    services.entityRegistry.getEntityTypeConfig(entityType).consumesSources ??
-    []
-  );
-}
-
-/**
- * Why a generation may not be asked for, when its type uses up what it is
- * written from: asked for with no source, with a source of a type it does
- * not use up, or by a caller who may not delete the source. Checked before
- * the source is read, so a caller who may not delete learns nothing else.
- */
-async function usedUpSourceRefusal(
+/** Check the source action before reading any entry. */
+async function sourceActionRefusal(
   services: SystemServices,
   operation: GenerateToolInput["operation"],
   toolContext: GenerateToolContext,
@@ -179,9 +178,15 @@ async function usedUpSourceRefusal(
   if (operation.kind !== "prompt" && operation.kind !== "prompt-from-source") {
     return undefined;
   }
-  const usedUp = usedUpBy(services, operation.entityType);
-  if (usedUp.length === 0) return undefined;
-  const writtenFrom = `A ${operation.entityType} is written from ${usedUp.join(" or ")} entries`;
+  const config = services.entityRegistry.getEntityTypeConfig(
+    operation.entityType,
+  );
+  const types = [
+    ...(config.supersedesSources ?? []),
+    ...(config.consumesSources ?? []),
+  ];
+  if (types.length === 0) return undefined;
+  const writtenFrom = `A ${operation.entityType} is written from ${types.join(" or ")} entries`;
   if (operation.kind === "prompt") {
     return {
       success: false,
@@ -189,7 +194,7 @@ async function usedUpSourceRefusal(
       code: "unsupported-generation",
     };
   }
-  if (!usedUp.includes(operation.source.entityType)) {
+  if (!types.includes(operation.source.entityType)) {
     return {
       success: false,
       error: `${writtenFrom}, and '${operation.source.entityType}' is not one of them.`,
@@ -199,7 +204,9 @@ async function usedUpSourceRefusal(
   return entityActionRefusal(
     services,
     operation.source.entityType,
-    "delete",
+    config.supersedesSources?.includes(operation.source.entityType)
+      ? "update"
+      : "delete",
     toolContext,
   );
 }
@@ -320,6 +327,7 @@ async function executePromptGenerate(
     const result = await entityService.createEntity({
       entity: stub,
       options: {
+        generationStub: true,
         deduplicateId: true,
         ...(eventContext ? { eventContext } : {}),
       },
@@ -401,7 +409,7 @@ interface PreparedGenerate {
   writtenFrom: WrittenFrom | undefined;
   /**
    * The id of the first entity it is written from, where that names the
-   * entity: its caller stated no prompt, or it uses its sources up. Unset
+   * entity: its caller stated no prompt, or it changes its sources. Unset
    * where the prompt names it.
    */
   sourceName: string | undefined;
@@ -442,15 +450,18 @@ async function resolveGenerateOperation(
   const title = normalizeOptionalString(operation.title);
 
   if (operation.kind === "prompt" || operation.kind === "prompt-from-source") {
-    if (
-      services.entityRegistry.getEntityTypeConfig(operation.entityType)
-        .binaryStorage
-    ) {
+    const config = services.entityRegistry.getEntityTypeConfig(
+      operation.entityType,
+    );
+    if (config.binaryStorage) {
       return guardError(
         `Prompt generation does not support binary entity type '${operation.entityType}'. Use operation.kind 'attachment' for source-derived artifacts, or 'standalone-image' or 'cover-image' for generated images.`,
         "unsupported-generation",
       );
     }
+    const supersedes =
+      operation.kind === "prompt-from-source" &&
+      config.supersedesSources?.includes(operation.source.entityType) === true;
     const sources =
       operation.kind === "prompt-from-source"
         ? await resolveGenerateSources(
@@ -461,6 +472,7 @@ async function resolveGenerateOperation(
               ...(operation.additionalSourceIds ?? []),
             ],
             context,
+            supersedes,
           )
         : undefined;
     if (sources?.kind === "error") return sources;
@@ -469,9 +481,11 @@ async function resolveGenerateOperation(
         ? {
             entityType: operation.source.entityType,
             entries: sources.value,
-            usedUp: usedUpBy(services, operation.entityType).includes(
-              operation.source.entityType,
-            ),
+            action: supersedes
+              ? "update"
+              : config.consumesSources?.includes(operation.source.entityType)
+                ? "delete"
+                : undefined,
           }
         : undefined;
     const [first] = writtenFrom?.entries ?? [];
@@ -574,12 +588,8 @@ async function prepareGenerate(
   toolContext: GenerateToolContext,
 ): Promise<Guarded<PreparedGenerate>> {
   const operation = input.operation;
-  const usedUpRefusal = await usedUpSourceRefusal(
-    services,
-    operation,
-    toolContext,
-  );
-  if (usedUpRefusal) return guardRefusal(usedUpRefusal);
+  const refusal = await sourceActionRefusal(services, operation, toolContext);
+  if (refusal) return guardRefusal(refusal);
 
   const resolved = await resolveGenerateOperation(
     services,
@@ -589,12 +599,12 @@ async function prepareGenerate(
   if (resolved.kind === "error") return resolved;
   const { createInput: named, sourceAttachment, writtenFrom } = resolved.value;
   // Named after its first source when its caller stated no prompt, or when
-  // it uses its sources up, where a prompt directs the writing and names
+  // it changes its sources, where a prompt directs the writing and names
   // nothing: by that source's id, the name it was saved under, since a
   // title its text supplies (a plain note's first line) makes a poor id.
   const prompted = "prompt" in operation && operation.prompt !== undefined;
   const sourceName =
-    prompted && !writtenFrom?.usedUp
+    prompted && !writtenFrom?.action
       ? undefined
       : writtenFrom?.entries[0]?.entityId;
 

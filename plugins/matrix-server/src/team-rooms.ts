@@ -191,7 +191,12 @@ export class TeamRooms {
           : [],
     };
     if (account?.access !== "ready") {
-      return { rooms: everyone ? [everyone] : [], people, ...beyond };
+      return {
+        rooms: everyone ? [everyone] : [],
+        people,
+        ...beyond,
+        waitsFor: account?.access ?? "starting",
+      };
     }
     // Without what they left, there are still the rooms they are in.
     const over = await this.roomsOver(asker, listed).catch((error: unknown) => {
@@ -678,12 +683,14 @@ export class TeamRooms {
               {
                 id,
                 from: name ?? who?.name ?? localpart(from),
+                ...(asker.accounts.includes(from) && { own: true }),
                 sentAt,
                 text,
               },
             ];
       }),
       isAll: isAll && !views.some(({ body }) => body.kind === "unreadable"),
+      reaches: events.at(-1)?.sentAt,
     };
   }
 

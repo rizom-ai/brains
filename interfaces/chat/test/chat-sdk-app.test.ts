@@ -52,6 +52,9 @@ function createFakeApp(options?: { withWebhook?: boolean }): FakeApp {
     onNewMessage: (): void => {},
     onSubscribedMessage: (): void => {},
     onAction: (): void => {},
+    thread: (): never => {
+      throw new Error("These tests post into no thread");
+    },
     channel: (): never => {
       throw new Error("These tests post into no channel");
     },

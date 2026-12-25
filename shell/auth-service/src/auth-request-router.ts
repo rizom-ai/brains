@@ -13,6 +13,7 @@ import type { WebAuthnEndpoints } from "./webauthn-endpoints";
 import {
   BRAIN_SIGN_IN_CALLBACK_PATH,
   BRAIN_SIGN_IN_CLIENT_PATH,
+  BRAIN_SIGN_IN_RETRY_AFTER_SECONDS,
   BRAIN_SIGN_IN_START_PATH,
   BrainSignInError,
   type BrainSignIn,
@@ -156,7 +157,7 @@ export class AuthRequestRouter {
         method: "POST",
         path: BRAIN_SIGN_IN_START_PATH,
         handler: (request, context): Promise<Response> =>
-          handleBrainSignInStart(request, context.issuer, options.brainSignIn),
+          handleBrainSignInStart(request, context, options.brainSignIn),
       },
       {
         method: "GET",
@@ -318,23 +319,35 @@ function handleLoginPage(request: Request): Response {
 
 async function handleBrainSignInStart(
   request: Request,
-  issuer: string,
+  { issuer, visitorAddress }: AuthRouteContext,
   brainSignIn: BrainSignIn,
 ): Promise<Response> {
   const originError = requireSameOriginJson(request);
   if (originError) return originError;
   const body: unknown = await request.json().catch(() => undefined);
   try {
-    const started = await brainSignIn.start(request, issuer, body);
+    const started = await brainSignIn.start(
+      request,
+      issuer,
+      body,
+      visitorAddress,
+    );
     const response = privateJsonResponse({ location: started.location });
     response.headers.append("Set-Cookie", started.cookie);
     return response;
   } catch (error) {
     if (!(error instanceof BrainSignInError)) throw error;
-    return privateJsonResponse(
+    const response = privateJsonResponse(
       { error: error.reason, error_description: error.message },
       error.status,
     );
+    if (error.status === 429) {
+      response.headers.set(
+        "Retry-After",
+        String(BRAIN_SIGN_IN_RETRY_AFTER_SECONDS),
+      );
+    }
+    return response;
   }
 }
 

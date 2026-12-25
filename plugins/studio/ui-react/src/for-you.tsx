@@ -25,6 +25,7 @@ import { entityTitle, studioPrincipalId } from "./ui-utils";
 import { useStudioLinkNavigation } from "./studio-markdown";
 import { getStudioRouterBasePath } from "./studio-router";
 import { readBriefs, readProjectMembers } from "./project-home-model";
+import { workCycle } from "./work-cycle";
 import { RoomDelegation } from "./room-delegation";
 import { attention } from "./room-attention";
 import { focusOf, readRooms } from "./room-focus";
@@ -80,6 +81,7 @@ export default function Personal({
   const projects = useQuery({
     ...options,
     queryKey: ["studio", "briefing-projects", owner],
+    refetchInterval: 300000,
     queryFn: async ({ signal }) => {
       const nav = await api.fetchNavigation();
       if (
@@ -98,6 +100,11 @@ export default function Personal({
         result.push({
           id: brief.id,
           name: entityTitle(brief),
+          follow: workCycle(
+            members,
+            owner,
+            new Date().toISOString().slice(0, 10),
+          ).follow,
           latest: entityTitle(latest),
           at: Date.parse(latest.updated),
         });
@@ -329,6 +336,24 @@ export default function Personal({
           )}
           {["Briefing", "Needs you", "Notifications"].includes(tab) && (
             <>
+              {projects.isError && tab !== "Briefing" && (
+                <p role="alert">Commitment checks unavailable.</p>
+              )}
+              {!projects.isError &&
+                projects.data?.flatMap((p) =>
+                  p.follow.map((card) => (
+                    <div key={JSON.stringify([p.id, card.id])}>
+                      {link(
+                        `${studioWorkspacePath(getStudioRouterBasePath(), "studio:projects")}?${new URLSearchParams({ id: p.id })}`,
+                        `Check commitment · ${p.name} · ${entityTitle(card)}`,
+                      )}
+                      <p>
+                        Due soon, blocked or quiet for a week. Review the card
+                        before following up.
+                      </p>
+                    </div>
+                  )),
+                )}
               {approvals.isError && <p role="alert">Approvals unavailable.</p>}
               {targets
                 .filter((r) => data?.assignments?.includes(r.id))
@@ -389,8 +414,8 @@ export default function Personal({
               <strong>Watch a topic while Chat is closed</strong>
               <p>
                 Check new messages in a room with the brain every 15 minutes for
-                one day. Up to 96 AI checks per watch. Matches appear here while
-                the message is still in the recent window.
+                one day. Up to 96 AI checks per watch. The latest match stays
+                here until the watch ends.
               </p>
               <NativeSelect
                 aria-label="Room to watch"
@@ -439,6 +464,8 @@ export default function Personal({
                     </strong>
                     <p>
                       {r.status} · {r.remaining} checks left
+                      {r.skipped &&
+                        " · More was said than one check can read. Open the room for the rest."}
                     </p>
                     {r.match &&
                       link(studioRoomPath(r.roomId, r.match), "Latest match")}

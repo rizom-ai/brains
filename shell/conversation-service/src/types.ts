@@ -95,6 +95,10 @@ export const conversationGuestMessageAddedChannel: Channel<
  */
 export interface ConversationMetadata {
   guest?: GuestConversationOwnership;
+  /** Local account that initiated a site consultation, never a guest id. */
+  reviewerId?: string;
+  /** Fixed retention deadline of an account review; activity cannot renew it. */
+  consultationUntil?: string;
   channelName: string; // Human-readable name for the channel/room
   interfaceType: string; // Interface that created the conversation (e.g., 'matrix', 'cli')
   channelId: string; // Original channel/room identifier
@@ -305,6 +309,9 @@ export interface IConversationService {
   forgetMessages(request: ForgetMessagesRequest): Promise<number>;
   /** Trusted host maintenance; never an anonymous conversation action. */
   deleteExpiredGuestConversations(limit?: number): Promise<number>;
+
+  /** Internal retention check for stored attachment cards and links. */
+  mentionsArtifact?(id: string): Promise<boolean>;
 
   // Search operations
   searchConversations(

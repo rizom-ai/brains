@@ -30,6 +30,7 @@ import { guestEntityTarget, namedGuestPage } from "./guest-citations";
 import { reasoningProviderOptions } from "./generation-options";
 import { toolConfirmationSchema, type Tool } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
+import type { UserPermissionLevel } from "@brains/templates";
 import type { IMessageBus } from "@brains/messaging-service";
 import {
   brainCallOptionsSchema,
@@ -70,10 +71,10 @@ export function filterToolsForCallOptions(
     : tools;
 }
 
-/** The tools that can serve a call now; a tool whose check fails cannot. */
+/** The tools that can serve this caller now; one whose check fails cannot. */
 export async function availableTools(
   tools: Tool[],
-  options: { prepareModelInputs: boolean },
+  options: { callerLevel: UserPermissionLevel; prepareModelInputs: boolean },
 ): Promise<Tool[]> {
   const available = await Promise.all(
     tools.map(async (tool) => {
@@ -81,7 +82,9 @@ export async function availableTools(
         // A model input whose state cannot be read is shown as it stands;
         // the tool's own schema still validates every call.
         await tool.modelInput?.prepare?.().catch(() => undefined);
-      return tool.isAvailable ? tool.isAvailable().catch(() => false) : true;
+      return tool.isAvailable
+        ? tool.isAvailable(options.callerLevel).catch(() => false)
+        : true;
     }),
   );
   return tools.filter((_, index) => available[index]);
@@ -372,8 +375,11 @@ export function createBrainAgentFactory(
                 ),
                 callOptions,
               ),
-              // Only a model held to strict tools is shown a model input.
-              { prepareModelInputs: toolOptions.strictTools },
+              {
+                callerLevel: callOptions.userPermissionLevel,
+                // Only a model held to strict tools is shown a model input.
+                prepareModelInputs: toolOptions.strictTools,
+              },
             );
         const allowedToolNames = allowedTools.map((t) => t.name);
         const guestSearch = guest && allowedToolNames.includes("system_search");
@@ -426,6 +432,7 @@ export function createBrainAgentFactory(
           {
             ...toolOptions,
             userText: callOptions.userText,
+            precedingMessage: callOptions.precedingMessage,
             judge: options.judge,
             ...(guestSourceRequested && {
               isGuestPage: pageMatcher(guestPageId),
@@ -603,7 +610,13 @@ export function createBrainAgentFactory(
           ),
           guestScreening:
             judgment.kind === "judged"
-              ? { outcome: "answered" as const }
+              ? {
+                  outcome: "answered" as const,
+                  ...(!declined &&
+                    judgment.suggestConsultation && {
+                      suggestConsultation: true as const,
+                    }),
+                }
               : { outcome: "unscreened" as const },
         };
       },
