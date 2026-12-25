@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1231
+
+### Patch Changes
+
+- [#2012](https://github.com/rizom-ai/brains/pull/2012) [`056580c`](https://github.com/rizom-ai/brains/commit/056580cf2c3fe6fc47cf3e7718d2952d5fac4772) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Removing what someone wrote from a connected Discord or Slack channel now says what stays. The dialog in Studio says that decisions, insights and action items made from the messages stay, and where to delete them. The note in a newly connected channel tells its people the same.
+
+- [#2009](https://github.com/rizom-ai/brains/pull/2009) [`b5bcceb`](https://github.com/rizom-ai/brains/commit/b5bcceb025ad7badc3c09f9b67332df2ee51b60d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain backup` no longer refuses a brain that ran `brain assets:migrate`: the run record `data/binary-asset-migration.json` is part of the backup. Directory sync skips an empty `.yaml` file, as it does an empty `.md` file, instead of quarantining it. An empty save over an image, a PDF or an EPUB on the WebDAV drive keeps the file and is answered as saved, so a client that empties a file before it writes it can go on. A client that creates a file empty before it writes it can save a new image, PDF, EPUB or document that way too: the empty file is taken and shown to that client, and the save that follows creates the entity.
+
 ## 0.2.0-alpha.1230
 
 ### Patch Changes

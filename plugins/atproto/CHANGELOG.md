@@ -1,5 +1,17 @@
 # @brains/atproto
 
+## 0.2.0-alpha.1231
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1231
+  - @brains/atproto-client@0.2.0-alpha.1231
+  - @brains/atproto-contracts@0.2.0-alpha.1231
+  - @brains/contracts@0.2.0-alpha.1231
+  - @brains/site-composition@0.2.0-alpha.1231
+  - @brains/utils@0.2.0-alpha.1231
+
 ## 0.2.0-alpha.1230
 
 ### Patch Changes
