@@ -13,6 +13,7 @@ import { commentMarking } from "./comment-marks";
 import {
   NoteComments,
   commentMarks,
+  markedThreads,
   selectedPassage,
   type CommentsBrain,
 } from "./comments-model";
@@ -66,13 +67,14 @@ export function commentOnNotes(
 
   /** Mark the open note's passages in its editors, and no other note's. */
   const paint = (): void => {
-    const { path, threads, active } = comments.shown;
+    const { path, threads, proposals, active } = comments.shown;
+    const marked = markedThreads(threads, proposals, active);
     for (const view of editors) {
       const shows =
         path !== undefined &&
         view.state.field(editorInfoField, false)?.file?.path === path;
       const marks = shows
-        ? commentMarks(view.state.doc.toString(), threads)
+        ? commentMarks(view.state.doc.toString(), marked)
         : [];
       if (marks.length === 0 && marking.marksOf(view.state).length === 0) {
         continue;
