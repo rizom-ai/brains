@@ -210,7 +210,7 @@ const studioService = defineServicePlugin(
       const roomPreferences = vault ? new RoomPreferences(vault) : undefined;
       const roomPlan = vault ? new RoomPlan(vault) : undefined;
       if (roomPlan && !runtime.executionOnly)
-        slot.lifecycle.onCleanup(roomPlan.start(runtime, context));
+        slot.lifecycle.onCleanup(roomPlan.start(runtime, context, assignments));
       if (vault && !runtime.executionOnly) {
         const sweep = (): void => {
           void vault

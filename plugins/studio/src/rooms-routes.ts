@@ -193,7 +193,13 @@ export function roomsRoutes({
             input.data.plan,
           );
           return result
-            ? jsonResponse(result)
+            ? jsonResponse({
+                ...result,
+                assignments: await roomPlan.assignments(
+                  { userId, personId },
+                  rooms.data.rooms,
+                ),
+              })
             : jsonResponse({ error: "Refresh to check settings" }, 409);
         }
         if (body && typeof body === "object" && "watch" in body) {

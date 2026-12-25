@@ -50,17 +50,17 @@ export class RoomVault {
         : await this.store.compareAndSet(key, token, sealed);
     return ok ? sealed : null;
   }
-  async plans(): Promise<Set<string>> {
+  async keys(keyPrefix: "plan:" | "assignment:"): Promise<Set<string>> {
     const keys = new Set<string>();
     let afterKey: string | undefined;
     if (this.store.list)
       for (;;) {
         const rows = await this.store.list({
-          keyPrefix: "plan:",
+          keyPrefix,
           afterKey,
           limit: 100,
         });
-        for (const row of rows) keys.add(row.key);
+        for (const row of rows) if (row.value) keys.add(row.key);
         if (rows.length < 100) break;
         afterKey = rows.at(-1)?.key;
       }

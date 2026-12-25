@@ -8,6 +8,7 @@ import {
 import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
 import type { StudioContext } from "./studio-context";
 import type { RoomVault } from "./room-vault";
+import { roomAnalyst, type RoomAssignments } from "./room-assignments";
 import { relatedMessage } from "./room-missed";
 import {
   ruleSchema,
@@ -110,7 +111,14 @@ export class RoomPlan {
       plan.through = Math.max(plan.through, Math.min(now, action.through));
     if (action.kind === "stop")
       plan.entries = plan.entries.filter((e) => e.rule.id !== action.id);
-    if (action.kind === "watch") {
+    if (action.kind === "watch" || action.kind === "schedule") {
+      const schedule = action.kind === "schedule" ? action : undefined;
+      if (
+        schedule &&
+        (schedule.first <= now || schedule.first > now + 7 * 86400000)
+      )
+        return null;
+      const days = schedule?.cadence === "weekly" ? 28 : 7;
       const room = eligible(rooms, action.roomId);
       const person = room?.people.find((p) => p.is === "you")?.id;
       plan.entries = plan.entries.filter((e) => e.expires > now);
@@ -126,14 +134,15 @@ export class RoomPlan {
       plan.entries.push({
         person,
         since: now,
-        expires: now + 86400000,
+        expires: schedule ? schedule.first + days * 86400000 : now + 86400000,
         seen: room.recent?.map((m) => m.id) ?? [],
         rule: {
           id: crypto.randomUUID(),
           roomId: room.id,
           topic: action.topic,
-          next: now + interval,
-          remaining: 96,
+          next: schedule?.first ?? now + interval,
+          cadence: schedule?.cadence,
+          remaining: schedule ? (days === 28 ? 4 : 7) : 96,
           status: "scheduled",
         },
       });
@@ -166,30 +175,80 @@ export class RoomPlan {
       .filter((m) => m.sentAt >= entry.since && !entry.seen.includes(m.id))
       .map((m) => m.id);
     entry.seen = Array.from(new Set([...ids, ...entry.seen])).slice(0, 100);
-    rule.next = now + interval;
-    rule.remaining--;
-    rule.status = ids.length ? "checking" : "quiet";
+    const period = rule.cadence === "weekly" ? 7 * 86400000 : 86400000;
+    if (rule.cadence) {
+      const elapsed = Math.floor((now - rule.next) / period) + 1;
+      rule.next += elapsed * period;
+      rule.remaining = Math.max(0, rule.remaining - elapsed);
+    } else {
+      rule.next = now + interval;
+      rule.remaining--;
+    }
+    // Only the current slot can run. Do not send stale analysis hours after its scheduled time.
+    const active = rule.cadence
+      ? now - (rule.next - period) < interval
+      : ids.length > 0;
+    rule.status = active ? "checking" : "quiet";
     const claim = await this.vault.replace(key, token, plan);
-    if (!claim || !ids.length) return;
+    if (!claim || !active) return;
     try {
       const match = await run(ids, rule);
-      if (match && ids.includes(match)) {
+      if (rule.cadence) {
+        rule.status =
+          match === "started"
+            ? "started"
+            : match === "busy"
+              ? "busy"
+              : "failed";
+      } else if (match && ids.includes(match)) {
         rule.match = match;
         rule.status = "matched";
       } else rule.status = "quiet";
     } catch {
+      // Preserve a visible failure, not provider details or private text. A claimed interval must never be replayed.
       rule.status = "failed";
     }
-    await this.vault.replace(key, claim, plan);
+    if (await this.vault.replace(key, claim, plan)) return;
+    // A concurrent preference change may coexist with a completed check, never a cancelled or superseded generation.
+    const latest = await this.snapshot(owner);
+    const slot = latest.plan.entries.find(
+      (e) =>
+        e.rule.id === rule.id &&
+        e.rule.next === rule.next &&
+        e.rule.status === "checking",
+    );
+    if (slot) {
+      slot.rule = rule;
+      await this.vault.replace(key, latest.token, latest.plan);
+    }
   }
-  start(runtime: ServiceRuntime, context: StudioContext): () => void {
+  async assignments(owner: Owner, rooms: Room[]): Promise<string[]> {
+    const keys = await this.vault.keys("assignment:");
+    return rooms
+      .filter(
+        (room) =>
+          eligible([room], room.id) &&
+          keys.has(
+            this.vault.key(
+              "assignment",
+              JSON.stringify([owner.personId, owner.userId, room.id]),
+            ),
+          ),
+      )
+      .map((room) => room.id);
+  }
+  start(
+    runtime: ServiceRuntime,
+    context: StudioContext,
+    assignments: RoomAssignments,
+  ): () => void {
     const stop = new AbortController();
     let busy = false;
     const poll = async (): Promise<void> => {
       if (busy || stop.signal.aborted) return;
       busy = true;
       try {
-        const keys = await this.vault.plans();
+        const keys = await this.vault.keys("plan:");
         if (!keys.size) return;
         const people = await runtime.auth()?.listUsers();
         for (const owner of people ?? []) {
@@ -221,6 +280,20 @@ export class RoomPlan {
             });
             if (source.status !== "answered" || !source.data.hasBrain)
               throw new Error("Room unavailable");
+            stop.signal.throwIfAborted();
+            if (rule.cadence) {
+              const result = await assignments.request(
+                JSON.stringify([owner.personId, userId, rule.roomId]),
+                {
+                  action: "start",
+                  id: crypto.randomUUID(),
+                  instruction: rule.topic,
+                },
+                source.data,
+                roomAnalyst(context),
+              );
+              return result.state === "working" ? "started" : result.state;
+            }
             return (
               await relatedMessage(
                 context,

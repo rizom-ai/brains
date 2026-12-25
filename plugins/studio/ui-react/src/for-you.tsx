@@ -24,6 +24,7 @@ import { entityTitle, studioPrincipalId } from "./ui-utils";
 import { useStudioLinkNavigation } from "./studio-markdown";
 import { getStudioRouterBasePath } from "./studio-router";
 import { readBriefs, readProjectMembers } from "./project-home-model";
+import { RoomDelegation } from "./room-delegation";
 import { attention } from "./room-attention";
 import { focusOf, readRooms } from "./room-focus";
 
@@ -159,23 +160,27 @@ export default function Personal({
         <DialogTitle>For you</DialogTitle>
         <div className={css("", s.stack)}>
           <div className={css("", s.row)}>
-            {["Briefing", "Needs you", "Notifications", "Watches"].map(
-              (label) => (
-                <Button
-                  key={label}
-                  type="button"
-                  size="sm"
-                  variant={tab === label ? "secondary" : "ghost"}
-                  aria-pressed={tab === label}
-                  onClick={() => {
-                    select(label);
-                    tell("");
-                  }}
-                >
-                  {label}
-                </Button>
-              ),
-            )}
+            {[
+              "Briefing",
+              "Needs you",
+              "Notifications",
+              "Watches",
+              "Assignments",
+            ].map((label) => (
+              <Button
+                key={label}
+                type="button"
+                size="sm"
+                variant={tab === label ? "secondary" : "ghost"}
+                aria-pressed={tab === label}
+                onClick={() => {
+                  select(label);
+                  tell("");
+                }}
+              >
+                {label}
+              </Button>
+            ))}
           </div>
           {rooms.isError && <p role="alert">Room activity unavailable.</p>}
           {plan.isError && (
@@ -232,9 +237,30 @@ export default function Personal({
               </small>
             </>
           )}
-          {tab !== "Watches" && (
+          {tab === "Assignments" && data && (
+            <RoomDelegation
+              data={data}
+              rooms={targets}
+              save={save}
+              pending={pending}
+              refresh={() => void plan.refetch()}
+            />
+          )}
+          {["Briefing", "Needs you", "Notifications"].includes(tab) && (
             <>
               {approvals.isError && <p role="alert">Approvals unavailable.</p>}
+              {targets
+                .filter((r) => data?.assignments?.includes(r.id))
+                .map((r) => (
+                  <Button
+                    key={r.id}
+                    type="button"
+                    variant="secondary"
+                    onClick={() => select("Assignments")}
+                  >
+                    Assignment · {r.name}
+                  </Button>
+                ))}
               {approvals.data?.items.map((item) => (
                 <div key={item.id}>
                   {link(
@@ -323,31 +349,33 @@ export default function Personal({
               >
                 Start 24-hour watch
               </Button>
-              {data.rules.map((r) => (
-                <div key={r.id}>
-                  <strong>
-                    {targets.find((t) => t.id === r.roomId)?.name} · {r.topic}
-                  </strong>
-                  <p>
-                    {r.status} · {r.remaining} checks left
-                  </p>
-                  {r.match &&
-                    link(studioRoomPath(r.roomId, r.match), "Latest match")}
-                  <Button
-                    type="button"
-                    disabled={pending}
-                    onClick={() =>
-                      void save({
-                        kind: "stop",
-                        revision: data.revision,
-                        id: r.id,
-                      })
-                    }
-                  >
-                    Stop watch
-                  </Button>
-                </div>
-              ))}
+              {data.rules
+                .filter((r) => !r.cadence)
+                .map((r) => (
+                  <div key={r.id}>
+                    <strong>
+                      {targets.find((t) => t.id === r.roomId)?.name} · {r.topic}
+                    </strong>
+                    <p>
+                      {r.status} · {r.remaining} checks left
+                    </p>
+                    {r.match &&
+                      link(studioRoomPath(r.roomId, r.match), "Latest match")}
+                    <Button
+                      type="button"
+                      disabled={pending}
+                      onClick={() =>
+                        void save({
+                          kind: "stop",
+                          revision: data.revision,
+                          id: r.id,
+                        })
+                      }
+                    >
+                      Stop watch
+                    </Button>
+                  </div>
+                ))}
             </>
           )}
           <small role="status">{notice}</small>

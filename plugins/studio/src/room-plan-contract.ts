@@ -6,6 +6,14 @@ export type PlanAction =
   | { kind: "visit"; revision: number; through: number }
   | { kind: "profile"; revision: number; text: string }
   | { kind: "watch"; revision: number; roomId: string; topic: string }
+  | {
+      kind: "schedule";
+      revision: number;
+      roomId: string;
+      topic: string;
+      first: number;
+      cadence: "daily" | "weekly";
+    }
   | { kind: "stop"; revision: number; id: string };
 export const planAction: z.ZodType<PlanAction> = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("read") }),
@@ -25,6 +33,14 @@ export const planAction: z.ZodType<PlanAction> = z.discriminatedUnion("kind", [
     roomId,
     topic: z.string().trim().min(1).max(120),
   }),
+  z.strictObject({
+    kind: z.literal("schedule"),
+    revision,
+    roomId,
+    topic: z.string().trim().min(1).max(1200),
+    first: z.number().int().positive(),
+    cadence: z.enum(["daily", "weekly"]),
+  }),
   z.strictObject({ kind: z.literal("stop"), revision, id: z.uuid() }),
 ]);
 export interface Rule {
@@ -33,7 +49,15 @@ export interface Rule {
   topic: string;
   next: number;
   remaining: number;
-  status: "scheduled" | "checking" | "matched" | "failed" | "quiet";
+  cadence?: "daily" | "weekly" | undefined;
+  status:
+    | "scheduled"
+    | "checking"
+    | "matched"
+    | "failed"
+    | "quiet"
+    | "started"
+    | "busy";
   match?: string | undefined;
 }
 export const ruleSchema: z.ZodType<Rule> = z.object({
@@ -42,7 +66,16 @@ export const ruleSchema: z.ZodType<Rule> = z.object({
   topic: z.string(),
   next: z.number(),
   remaining: z.number().int().nonnegative(),
-  status: z.enum(["scheduled", "checking", "matched", "failed", "quiet"]),
+  cadence: z.enum(["daily", "weekly"]).optional(),
+  status: z.enum([
+    "scheduled",
+    "checking",
+    "matched",
+    "failed",
+    "quiet",
+    "started",
+    "busy",
+  ]),
   match: z.string().optional(),
 });
 export interface PlanView {
@@ -51,6 +84,7 @@ export interface PlanView {
   profile: string;
   rules: Rule[];
   observed: number;
+  assignments?: string[] | undefined;
 }
 export const planView: z.ZodType<PlanView> = z.object({
   revision,
@@ -58,4 +92,5 @@ export const planView: z.ZodType<PlanView> = z.object({
   profile: z.string(),
   rules: ruleSchema.array(),
   observed: z.number(),
+  assignments: z.array(z.string()).optional(),
 });
