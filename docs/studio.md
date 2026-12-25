@@ -128,6 +128,8 @@ Opening an entry shows it as a document with its properties beside it:
 
 A thread stays with its words while the entry is edited. When the words are deleted, the thread says they are no longer in the entry: select the words it is about now and choose **Attach to the selected words**. Someone who can read an entry but not edit it comments the same way, on the page as it reads. Comments are never public and are not part of the entry's file. The same threads show in the Obsidian plugin and in Neovim; see [Drive and Obsidian](./drive-and-obsidian.md).
 
+**Ask the brain.** With an entry open, the brain reads its open comments along with the entry, so you can ask what is still open or have it summarize a thread. Ask it to comment on a passage, reply in a thread, or resolve one, and it does so in your words under your name.
+
 **Suggested from conversations.** When a brain is set to (`captureComments`, off unless turned on), it notices when people say something about a passage of an entry, in the room about that entry or in a channel where they linked to it, and suggests it as a comment. Suggestions stand above the threads, with where it was said and each person's own words; **Comments** at the top of the entry counts them. Press the quote to see the passage. **Add to comments** makes it a thread for everyone who can read the entry; **Dismiss** removes it. Until then it is suggested only to the people of that conversation; like any restricted record, an Admin can also look it up among the brain's records.
 
 In a collection whose entries can be combined (notes into a refined note), pick rows by their number and choose **Refine**. Studio asks the brain to write one refined entry from them and says when it is written; the picked entries are removed.
@@ -284,6 +286,18 @@ Tap your initial → **Your account**. Check your name, role and Brain before ma
 1. Open your name → **Your account → Apps & devices → AI tools** on the Brain you want to use. If the section is absent, ask the operator whether your role and the Brain's [MCP setup](./interface-setup.md#mcp) allow it.
 2. Follow the instructions for your assistant there. Use the address that page gives you, not the handbook URL. Check the destination and the account before approving access. Do not paste a passkey or setup link into chat.
 3. Ask the assistant to find a harmless note you can already open in Studio. Ask for its title and a quote. Compare both with the original before using real material. The assistant is a separate service; review what it will receive.
+
+## Planning and reviewing project work
+
+**Home → Projects → Team pulse** shows a rolling seven-day review of work you can see. Open cards count once across projects. Overlap means the same card or the same assigned person in more than one project, not a match by title. The pulse lists recently updated completed cards and decisions, current risks and assignments awaiting review. It refreshes while Projects is open. It does not send a weekly message or save a report by itself.
+
+- **Review weekly pulse** opens an editable review. Check the audience carefully: your view can combine details from several restricted projects. Admin drafts start restricted. A shared record is readable by the team, not just participants in the source discussion.
+- **Make a review playbook** prepares a reusable restricted admin draft with no project content embedded. Activate and run it through the existing playbook controls. The review step requires a creation receipt. Saving a playbook neither schedules a run nor grants prior approval for a future write.
+- In a project, **Project records & brief** lists linked records and lets permitted editors create a milestone, assignment or progress review. Open the saved record to edit its owner, status and body. **Suggest brief update** prepares text from visible work; check the proposed addition and confirm before appending it. A changed brief must be reviewed again.
+- **Timeline & commitments** shows dated milestones, linked cards and dependencies. Take an unclaimed card first. As its sole owner, choose **Plan my card** to record a commitment, choose a milestone or select prerequisite cards. Shared links must be in the same project. Missing prerequisites are unresolved, not completed. The sequence is advisory; it does not move cards automatically.
+- **Chat → For you** checks visible project commitments when opened and every five minutes while visible. A personal reminder appears when a commitment is blocked, waiting on another card, due within two days, overdue or unchanged for at least seven days. Completing or dropping the card ends the reminder. Nothing is sent to another person.
+
+Room results stay private by default. **Save as review** copies reviewed text from a meeting, plan, retrospective or decision proposal, not the room transcript or evidence links. **Review as assignment record** stages instructions and any result as a new record. Edit before saving. The record is independent of the private run and its expiry. It never starts, restarts or cancels an AI task. Creating these records requires the corresponding Studio permission.
 
 ## Coordinating work in rooms and Projects
 
