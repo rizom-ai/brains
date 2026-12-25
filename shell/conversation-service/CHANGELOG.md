@@ -1,5 +1,45 @@
 # @brains/conversation-service
 
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1207
+  - @brains/db@0.2.0-alpha.1207
+  - @brains/utils@0.2.0-alpha.1207
+  - @brains/messaging-service@0.2.0-alpha.1207
+
+## 0.2.0-alpha.1206
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1206
+  - @brains/db@0.2.0-alpha.1206
+  - @brains/utils@0.2.0-alpha.1206
+  - @brains/messaging-service@0.2.0-alpha.1206
+
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- Updated dependencies [[`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63)]:
+  - @brains/contracts@0.2.0-alpha.1205
+  - @brains/messaging-service@0.2.0-alpha.1205
+  - @brains/db@0.2.0-alpha.1205
+  - @brains/utils@0.2.0-alpha.1205
+
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/messaging-service@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/db@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+
 ## 0.2.0-alpha.1203
 
 ### Patch Changes

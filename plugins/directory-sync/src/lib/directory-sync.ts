@@ -12,6 +12,7 @@ import type {
   DirectoryProjectionBatchRef,
   DirectorySyncStatus,
   ExportResult,
+  FileRename,
   IDirectorySync,
   ImportResult,
   JobRequest,
@@ -38,6 +39,13 @@ import {
   type PendingDeleteRegistry,
 } from "./pending-delete-registry";
 import { captureImportPlan } from "./import-plan";
+import {
+  findRenames,
+  matchRenames,
+  settleRenames,
+  type SettleRenamesDeps,
+} from "./settle-renames";
+import type { SyncConflicts } from "./sync-base";
 import { withoutStoredEchoes } from "./stored-echoes";
 import type { DirectoryImportPlan } from "../types/jobs";
 import { isDocumentSidecarFile } from "./document-file-utils";
@@ -83,6 +91,7 @@ export class DirectorySync implements IDirectorySync {
   private progressOperations: ProgressOperations;
   private operationDeps: DirectoryOperationDeps;
   private readonly guard: SyncGuard;
+  private readonly conflicts: SyncConflicts | undefined;
   private jobQueueCallback?:
     ((job: JobRequest) => Promise<string | undefined>) | undefined;
   private readonly pendingDeletes: PendingDeleteRegistry;
@@ -118,6 +127,7 @@ export class DirectorySync implements IDirectorySync {
     );
     this.batchQueue = dependencies.batchQueue;
     this.progressOperations = dependencies.progressOperations;
+    this.conflicts = options.conflicts;
     this.guard = new SyncGuard({
       entityService: this.entityService,
       fileOperations: this.fileOperations,
@@ -181,6 +191,7 @@ export class DirectorySync implements IDirectorySync {
     return this.runBulkMutation("sync", () =>
       runDirectorySync({
         logger: this.logger,
+        settleMovedFiles: this.settleMovedFilesUnbatched.bind(this),
         importEntities: this.importEntitiesUnbatched.bind(this),
         removeOrphanedEntities: this.removeOrphanedEntitiesUnbatched.bind(this),
         markSynced: (syncedAt) => {
@@ -399,6 +410,7 @@ export class DirectorySync implements IDirectorySync {
       jobQueueCallback: this.jobQueueCallback,
       fileOperations: this.fileOperations,
       deleteOnFileRemoval: this.deleteOnFileRemoval,
+      settleRenames: this.settleWatchedRenames.bind(this),
     });
   }
 
@@ -421,6 +433,63 @@ export class DirectorySync implements IDirectorySync {
       },
       paths,
     );
+  }
+
+  /**
+   * What settling renames needs, or nothing where a removed file does not
+   * remove its entity, or no version is recorded to tell a rename by.
+   */
+  private renameDeps(): SettleRenamesDeps | undefined {
+    if (!this.deleteOnFileRemoval || !this.conflicts) return undefined;
+    return {
+      syncPath: this.syncPath,
+      logger: this.logger,
+      entityService: this.entityService,
+      fileOperations: this.fileOperations,
+      base: this.conflicts.base,
+      keptOutOfRepo: (entityType) =>
+        this.operationDeps.keptOutOfRepo(entityType),
+    };
+  }
+
+  async settleRenames(renames: FileRename[]): Promise<FileRename[]> {
+    const deps = this.renameDeps();
+    if (!deps || renames.length === 0) return [];
+    return this.runBulkMutation("rename", () => settleRenames(deps, renames));
+  }
+
+  async settleMovedFiles(): Promise<void> {
+    await this.runBulkMutation("rename", () =>
+      this.settleMovedFilesUnbatched(),
+    );
+  }
+
+  private async settleMovedFilesUnbatched(): Promise<void> {
+    const deps = this.renameDeps();
+    if (!deps) return;
+    await settleRenames(
+      deps,
+      await findRenames(
+        deps,
+        this.operationDeps.createCleanupDeps(
+          this.deleteOnFileRemoval,
+          this.entityTypes,
+        ),
+      ),
+    );
+  }
+
+  /** The removed files among a watcher's burst whose entities were renamed. */
+  private async settleWatchedRenames(
+    removed: string[],
+    added: string[],
+  ): Promise<string[]> {
+    const deps = this.renameDeps();
+    if (!deps) return [];
+    const settled = await this.settleRenames(
+      await matchRenames(deps, removed, added),
+    );
+    return settled.map(({ from }) => from);
   }
 
   async recordPendingPullDeletes(

@@ -1,5 +1,96 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- [#1956](https://github.com/rizom-ai/brains/pull/1956) [`101ea72`](https://github.com/rizom-ai/brains/commit/101ea726cb8388ba42d1759e7083b30649027500) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord, Slack and Matrix, when several people write while the brain is still answering, it answers the last person who mentioned it, with that person's permissions and files. Before, an ordinary line from someone else after the mention made the brain answer with that other person's permissions.
+- Updated dependencies [[`6685d02`](https://github.com/rizom-ai/brains/commit/6685d0299975d61348c46aea7065c20278cb3c32)]:
+  - @brains/ai-service@0.2.0-alpha.1207
+  - @brains/content-service@0.2.0-alpha.1207
+  - @brains/atproto-contracts@0.2.0-alpha.1207
+  - @brains/content-formatters@0.2.0-alpha.1207
+  - @brains/contracts@0.2.0-alpha.1207
+  - @brains/site-composition@0.2.0-alpha.1207
+  - @brains/utils@0.2.0-alpha.1207
+  - @brains/conversation-service@0.2.0-alpha.1207
+  - @brains/entity-service@0.2.0-alpha.1207
+  - @brains/identity-service@0.2.0-alpha.1207
+  - @brains/job-queue@0.2.0-alpha.1207
+  - @brains/mcp-service@0.2.0-alpha.1207
+  - @brains/messaging-service@0.2.0-alpha.1207
+  - @brains/recurring-checks@0.2.0-alpha.1207
+  - @brains/runtime-state@0.2.0-alpha.1207
+  - @brains/templates@0.2.0-alpha.1207
+
+## 0.2.0-alpha.1206
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1206
+  - @brains/content-formatters@0.2.0-alpha.1206
+  - @brains/contracts@0.2.0-alpha.1206
+  - @brains/site-composition@0.2.0-alpha.1206
+  - @brains/utils@0.2.0-alpha.1206
+  - @brains/ai-service@0.2.0-alpha.1206
+  - @brains/content-service@0.2.0-alpha.1206
+  - @brains/conversation-service@0.2.0-alpha.1206
+  - @brains/entity-service@0.2.0-alpha.1206
+  - @brains/identity-service@0.2.0-alpha.1206
+  - @brains/job-queue@0.2.0-alpha.1206
+  - @brains/mcp-service@0.2.0-alpha.1206
+  - @brains/messaging-service@0.2.0-alpha.1206
+  - @brains/recurring-checks@0.2.0-alpha.1206
+  - @brains/runtime-state@0.2.0-alpha.1206
+  - @brains/templates@0.2.0-alpha.1206
+
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- [#1977](https://github.com/rizom-ai/brains/pull/1977) [`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A record kept for a group stays with it. Its file names the group in `groups`, beside `visibility`, so an edit outside Studio, a rename or a rebuild from the content repository no longer ends the group's access. An Admin places many records at once by writing `groups` in their files. A member cannot change it. Images keep their group through edits in the brain, but not through a rebuild from files, which cannot name one.
+- Updated dependencies [[`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63)]:
+  - @brains/contracts@0.2.0-alpha.1205
+  - @brains/entity-service@0.2.0-alpha.1205
+  - @brains/atproto-contracts@0.2.0-alpha.1205
+  - @brains/content-formatters@0.2.0-alpha.1205
+  - @brains/site-composition@0.2.0-alpha.1205
+  - @brains/ai-service@0.2.0-alpha.1205
+  - @brains/content-service@0.2.0-alpha.1205
+  - @brains/conversation-service@0.2.0-alpha.1205
+  - @brains/identity-service@0.2.0-alpha.1205
+  - @brains/job-queue@0.2.0-alpha.1205
+  - @brains/mcp-service@0.2.0-alpha.1205
+  - @brains/messaging-service@0.2.0-alpha.1205
+  - @brains/templates@0.2.0-alpha.1205
+  - @brains/recurring-checks@0.2.0-alpha.1205
+  - @brains/utils@0.2.0-alpha.1205
+  - @brains/runtime-state@0.2.0-alpha.1205
+
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- [#1972](https://github.com/rizom-ai/brains/pull/1972) [`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The actions a brain grants a people group under `permissions.groupActions` now apply to its members in Studio, through the brain's own tools and on the drive, and a member can move a group's entry to Shared in Studio. Making an entry public now takes the right to publish its type: a Trusted person without it saves new entries as shared, and is told to ask an Admin.
+- Updated dependencies [[`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64)]:
+  - @brains/entity-service@0.2.0-alpha.1204
+  - @brains/templates@0.2.0-alpha.1204
+  - @brains/ai-service@0.2.0-alpha.1204
+  - @brains/content-service@0.2.0-alpha.1204
+  - @brains/identity-service@0.2.0-alpha.1204
+  - @brains/mcp-service@0.2.0-alpha.1204
+  - @brains/messaging-service@0.2.0-alpha.1204
+  - @brains/job-queue@0.2.0-alpha.1204
+  - @brains/conversation-service@0.2.0-alpha.1204
+  - @brains/recurring-checks@0.2.0-alpha.1204
+  - @brains/atproto-contracts@0.2.0-alpha.1204
+  - @brains/content-formatters@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/site-composition@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+  - @brains/runtime-state@0.2.0-alpha.1204
+
 ## 0.2.0-alpha.1203
 
 ### Patch Changes

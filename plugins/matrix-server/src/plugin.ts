@@ -78,6 +78,7 @@ import {
 import { setUpBotKeys, type SetUpBotKeysOptions } from "./bot-keys-device";
 import { sealedFields } from "./sealed-state";
 import { BotSession } from "./bot-session";
+import { signInBot } from "./bot-sign-in";
 import {
   HOMESERVER_CLIENT_ID,
   homeserverCallbackUrl,
@@ -166,13 +167,7 @@ function brainItCameWith(
   return issuer && URL.canParse(issuer) ? new URL(issuer).host : undefined;
 }
 
-/** The longest the bot waits when its homeserver limits its sign-ins. */
-const LOGIN_RETRY_CAP_MS = 2 * 60_000;
-
 const readMarkSchema = z.object({ event_id: z.string() });
-const rateLimitSchema = z.object({
-  retry_after_ms: z.number().default(LOGIN_RETRY_CAP_MS),
-});
 
 /** How often the brain tends the bot's devices: old ones out, the new one signed. */
 const BOT_DEVICES_ROUND_MS = 15_000;
@@ -182,12 +177,6 @@ interface ChatEncryption {
   deviceId: string;
   recoveryKey: string;
 }
-
-const botLoginSchema = z.object({
-  user_id: z.string().min(1),
-  access_token: z.string().min(1),
-  device_id: z.string().min(1),
-});
 
 /**
  * What the shell seals the Matrix keys the brain holds for. Unchanged since
@@ -749,41 +738,15 @@ export function createMatrixServerPackage(
               get: (): Promise<BotKeysState | null> => botKeysState.get("bot"),
               set: (value): Promise<void> => botKeysState.set("bot", value),
             },
-            login: async (deviceId): Promise<PersonSession> => {
-              const attempt = (): Promise<Response> =>
-                fetchForBot(`${homeserverBase}/login`, {
-                  method: "POST",
-                  headers: { "content-type": "application/json" },
-                  body: JSON.stringify({
-                    type: "m.login.password",
-                    identifier: {
-                      type: "m.id.user",
-                      user: BRAIN_BOT_LOCALPART,
-                    },
-                    password: held.botPassword,
-                    device_id: deviceId,
-                    initial_device_display_name: "your brain's keys",
-                  }),
-                });
-              let response = await attempt();
-              if (response.status === 429) {
-                // The bot signs in several times as the brain starts; when the
-                // homeserver asks it to slow down, wait as long as it says.
-                const { retry_after_ms: wait } = rateLimitSchema.parse(
-                  await response.json(),
-                );
-                await new Promise((resolve) =>
-                  setTimeout(resolve, Math.min(wait, LOGIN_RETRY_CAP_MS)),
-                );
-                response = await attempt();
-              }
-              const login = botLoginSchema.parse(await response.json());
-              return {
-                userId: login.user_id,
-                accessToken: login.access_token,
-                deviceId: login.device_id,
-              };
-            },
+            login: (deviceId): Promise<PersonSession> =>
+              signInBot({
+                homeserverUrl: config.homeserverUrl,
+                password: held.botPassword,
+                deviceId,
+                deviceName: "your brain's keys",
+                retries: runtime.retries,
+                fetch: fetchForBot,
+              }),
             logout: async (accessToken): Promise<void> => {
               await fetchForBot(`${homeserverBase}/logout`, {
                 method: "POST",
@@ -1392,6 +1355,8 @@ export function createMatrixServerPackage(
             },
             ...forwardingRoutes({
               homeserverUrl: config.homeserverUrl,
+              botPassword: async (): Promise<string | undefined> =>
+                (await secrets)?.botPassword,
               ...(deps.fetch ? { fetch: deps.fetch } : {}),
               onUnreachable: (error, path): void =>
                 runtime.logger.warn("The homeserver did not answer", {

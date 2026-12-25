@@ -1,5 +1,55 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- [#1974](https://github.com/rizom-ai/brains/pull/1974) [`8a1e1df`](https://github.com/rizom-ai/brains/commit/8a1e1df12d19f63f64857725881710df808058a8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Board card tracked from an entry in a project now joins that project. For notes, posts, links, decisions and most other entries the project was dropped without a message.
+
+- [#1975](https://github.com/rizom-ai/brains/pull/1975) [`bb30003`](https://github.com/rizom-ai/brains/commit/bb300032c8eecbc34c2c50f92446e3838d4ee110) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A setting that does not validate at start prints one line naming it as you wrote it, such as `BRAIN_ENCRYPTION_KEY` or `modelRuntime.url`, instead of raw JSON, and is no longer reported as a failed migration. A model with an unsupported provider prefix, such as `mistral:large`, says so and lists the supported providers. Errors in the log show their message and the first lines of their stack, without pages of bundled source code.
+
+- [#1969](https://github.com/rizom-ai/brains/pull/1969) [`17a010c`](https://github.com/rizom-ai/brains/commit/17a010cc1d4fa9f5d851f36f67ca31fa68476843) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A finished generated draft stays finished. When a step after the text was saved failed (writing a link, removing the notes it was written from, queueing its cover image), the draft was relabeled "failed", and retrying generated over it. The job now reports "Saved …, but a step after it failed", the draft keeps its text and status, and the retry runs only the steps that are left. A note the draft was written from that could not be removed is tried again on each retry, and the job keeps failing with its name until it is gone.
+
+  A generation that runs again after its worker stopped finishes from the text it already saved, so an edit made in between is kept. A placeholder someone wrote in or finished themselves while it waited to be generated is no longer written over: the job fails and says so.
+
+- [#1979](https://github.com/rizom-ai/brains/pull/1979) [`68d3f9d`](https://github.com/rizom-ai/brains/commit/68d3f9ddad87965635418494f6ddd93de8dd5bc3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file with an accent, another script or a quote in its name, such as `Café.md`, is now imported and deleted with the Git pull that brings the change. Before, it waited for a full sync. When a type's deleted files are removed from Git history, such files are now removed too.
+
+- [#1973](https://github.com/rizom-ai/brains/pull/1973) [`d9d84c2`](https://github.com/rizom-ai/brains/commit/d9d84c2af74872c9a05800cfb705608f839457b9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Renaming a file in the content repository or the synced directory now renames its entry. Its comments, and everything else kept for the entry, move with it instead of being deleted. The file has to hold exactly what it held before: a file renamed and edited in the same sync is still a removed entry and a new one, and the comments on it are removed.
+
+- [#1968](https://github.com/rizom-ai/brains/pull/1968) [`7d9ec44`](https://github.com/rizom-ai/brains/commit/7d9ec449604847d05b2279f768eae1c8b39a65bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init --deploy`, `brains-ops init` and `brains-ops upgrade` no longer replace a deploy file you changed. Before, an added `env.secret` entry in `deploy.yml`, or an edit to a deploy script or workflow, was reverted without a word, and the next deploy ran without that secret. Now a file is upgraded in place only when it is exactly what an earlier version generated. That now includes files that used to stay out of date: a standalone brain's workflows, Dockerfile and `extract-brain-config.rb`, and every pilot workflow and guide. `brain init --deploy` prints one line for each file it keeps; `--regen` replaces them.
+
+- [#1956](https://github.com/rizom-ai/brains/pull/1956) [`101ea72`](https://github.com/rizom-ai/brains/commit/101ea726cb8388ba42d1759e7083b30649027500) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord, Slack and Matrix, when several people write while the brain is still answering, it answers the last person who mentioned it, with that person's permissions and files. Before, an ordinary line from someone else after the mention made the brain answer with that other person's permissions.
+
+## 0.2.0-alpha.1206
+
+### Patch Changes
+
+- [#1964](https://github.com/rizom-ai/brains/pull/1964) [`9f4ab9d`](https://github.com/rizom-ai/brains/commit/9f4ab9db5a06d27fbf02ecb0b78448a22190fd0b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The test in a new service, entity or interface package (`brain package create`) has a minute to run. It starts a brain, which on a busy machine or a small CI runner could take longer than Bun's default 5 seconds and fail the test.
+
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- [#1977](https://github.com/rizom-ai/brains/pull/1977) [`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A record kept for a group stays with it. Its file names the group in `groups`, beside `visibility`, so an edit outside Studio, a rename or a rebuild from the content repository no longer ends the group's access. An Admin places many records at once by writing `groups` in their files. A member cannot change it. Images keep their group through edits in the brain, but not through a rebuild from files, which cannot name one.
+
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- [#1965](https://github.com/rizom-ai/brains/pull/1965) [`2f43de1`](https://github.com/rizom-ai/brains/commit/2f43de192b400c49fd931229867a7cf431de230a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Calendar page's month is readable on a phone: a day shows a dot for each event, and tapping a day lists its events under the calendar.
+
+- [#1953](https://github.com/rizom-ai/brains/pull/1953) [`c6389a9`](https://github.com/rizom-ai/brains/commit/c6389a9d28df8c33aca957d7ee064d873cd8dec0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A comment suggested from a conversation that only some people were part of is no longer readable by the rest of the team through the assistant's record tools or Studio's lists. It opens to everyone who can read the entry once one of those people adds it to the comments. Suggestions already stored are restricted the next time the brain starts.
+
+- [#1947](https://github.com/rizom-ai/brains/pull/1947) [`79ac61b`](https://github.com/rizom-ai/brains/commit/79ac61b4fc40345bd1bf7d6d5be574a5f6092f8e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio, a member can write a note for a group they are in. Only that group's members read and edit it. A note made from a group's room is written for that group.
+
+- [#1970](https://github.com/rizom-ai/brains/pull/1970) [`7d303cf`](https://github.com/rizom-ai/brains/commit/7d303cf6a7d22bde65209f430da2d00af4cd9a1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A member finds the records kept for their groups where they work: in Studio's Library, folders, search and Home, on the drive, and when they ask the brain in a chat only they read. An answer made from a group's records stays with that group if the chat is shared later.
+
+- [#1972](https://github.com/rizom-ai/brains/pull/1972) [`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The actions a brain grants a people group under `permissions.groupActions` now apply to its members in Studio, through the brain's own tools and on the drive, and a member can move a group's entry to Shared in Studio. Making an entry public now takes the right to publish its type: a Trusted person without it saves new entries as shared, and is told to ask an Admin.
+
+- [#1949](https://github.com/rizom-ai/brains/pull/1949) [`91686fa`](https://github.com/rizom-ai/brains/commit/91686fa7cc0e943c3f3e789b54a8123adb15b51b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open For you from Studio Chat or Unified Inbox to brief yourself, review personal alerts, watch discussion topics and schedule private assignments. Draft decisions and live meeting minutes with source links and optional approved preferences.
+
+- [#1952](https://github.com/rizom-ai/brains/pull/1952) [`e7c8212`](https://github.com/rizom-ai/brains/commit/e7c821282cbc36a0f639f3d33e0310b40d568641) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Saving an empty file over a note on the mounted drive no longer empties the note. Many programs empty a file before they write it, and one that stopped in between left the note without its text. The text that follows is saved as before.
+
 ## 0.2.0-alpha.1203
 
 ### Minor Changes

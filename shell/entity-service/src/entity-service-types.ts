@@ -191,6 +191,13 @@ export interface ICoreEntityService extends EntityGetter {
   getWeightMap(): Record<string, number>;
 }
 
+/** A record's address and the people groups it is kept for, by name. */
+export interface RecordWithGroups {
+  entityType: string;
+  id: string;
+  groups: string[];
+}
+
 /** One visibility-scoped, mixed-type member page. */
 export interface EntityGroupingMembers {
   entities: BaseEntity[];
@@ -301,6 +308,9 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
    * search index, embeddings and files. Refuses a registered type.
    */
   purgeEntityType(entityType: string): Promise<number>;
+  /** Every record that names a people group, whatever its visibility: for the
+   * runtime to bring access in line, never for a reader. */
+  listRecordsWithGroups(): Promise<RecordWithGroups[]>;
   foldEntity(request: FoldEntityRequest): Promise<EntityMutationResult>;
   renameEntity(request: RenameEntityRequest): Promise<RenameEntityResult>;
   getEntityMutationReceipt(

@@ -1,5 +1,6 @@
 import {
   encodeEntityIdPath,
+  canWriteGroups,
   canWriteVisibility,
   generateMarkdownWithFrontmatter,
   makesPublic,
@@ -26,7 +27,8 @@ import {
   resolveStudioVisibility,
   splitEntityContent,
   stripStudioPolicyMetadata,
-  withStudioVisibility,
+  statedGroups,
+  withStudioPolicy,
 } from "./editor-content";
 import {
   type StudioRequestAccess,
@@ -238,7 +240,10 @@ function prepareStudioCreation(
   fallback: BaseEntity["visibility"],
 ):
   | (Partial<BaseEntity> &
-      Pick<BaseEntity, "entityType" | "content" | "metadata" | "visibility">)
+      Pick<BaseEntity, "entityType" | "content" | "metadata" | "visibility"> & {
+        /** The groups the request names, for its writer's level to allow. */
+        groups?: string[];
+      })
   | Response {
   const { entityType } = payload;
   const schema = context.entities.getEffectiveFrontmatterSchema(entityType);
@@ -296,11 +301,16 @@ function prepareStudioCreation(
           context,
         ).body
       : (payload.body ?? "");
+  const named = statedGroups(
+    payload.frontmatter,
+    raw ? payload.body : undefined,
+  );
+  if (named instanceof Response) return named;
   const content = raw
     ? (payload.body ?? "")
     : generateMarkdownWithFrontmatter(
         body,
-        withStudioVisibility(header, visibility.visibility),
+        withStudioPolicy(header, visibility.visibility, named.groups),
       );
   const parsed = deserializeStudioEntity(context, entityType, content);
   if (parsed instanceof Response) return parsed;
@@ -311,6 +321,7 @@ function prepareStudioCreation(
     content,
     metadata: stripStudioPolicyMetadata(parsed.metadata ?? {}),
     visibility: visibility.visibility,
+    ...named,
   };
 }
 
@@ -429,6 +440,30 @@ export async function handleCreateEntity(
     await defaultVisibility(context, access, entityType),
   );
   if (entity instanceof Response) return entity;
+  // Another group's entry is an Admin's to write; one's own is chosen above.
+  if (
+    !canWriteGroups(
+      access.permissionLevel,
+      group && [group.name],
+      entity.groups,
+    )
+  ) {
+    await recordStudioMutationAudit(
+      recordAuditEvent,
+      access,
+      "create",
+      "denied",
+      entityType,
+      undefined,
+      "visibility-policy",
+    );
+    return jsonResponse(
+      { error: "Only an Admin can keep an entry for another group." },
+      403,
+    );
+  }
+  // Written with its group, so it is never saved as one nobody was given.
+  if (group) entity.groups = [...(entity.groups ?? []), group.name];
   // A member writes for their own group what their role alone may not.
   if (
     !group &&

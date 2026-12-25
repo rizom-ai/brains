@@ -73,6 +73,34 @@ describe("upgradePilotRepo", () => {
     expect(result).toEqual({ from: "0.2.0-alpha.1", to: "0.2.0-alpha.2" });
   });
 
+  it("keeps the edits the operator made to deploy files", async () => {
+    const root = await createTempDir("brains-ops-upgrade-");
+    const repo = join(root, "rover-pilot");
+    await initPilotRepo(repo);
+    const paths = [
+      "deploy/kamal/deploy.yml",
+      "deploy/scripts/update-dns.ts",
+      ".github/workflows/reconcile.yml",
+    ].map((path) => join(repo, path));
+    const edited = await Promise.all(
+      paths.map(async (path) => {
+        const content = `${await readFile(path, "utf8")}# operator edit\n`;
+        await writeFile(path, content);
+        return content;
+      }),
+    );
+
+    await upgradePilotRepo(repo, {
+      exec: async (command) => {
+        if (command.includes("init")) await initPilotRepo(repo);
+      },
+    });
+
+    expect(
+      await Promise.all(paths.map((path) => readFile(path, "utf8"))),
+    ).toEqual(edited);
+  });
+
   it("targets an explicit version when one is given", async () => {
     const repo = await makeRepo("0.2.0-alpha.1");
     const { exec, calls } = fakeExec(repo, "0.2.0-alpha.5");

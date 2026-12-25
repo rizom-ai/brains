@@ -1,5 +1,6 @@
 import {
   canWriteVisibility,
+  extractGroupsFromMarkdown,
   extractVisibilityFromMarkdown,
   type CreateCheckResult,
   type CreateInput,
@@ -33,6 +34,7 @@ import {
   createExecutionContextFrom,
   createSystemTool,
   entityTypeRefusal,
+  groupsRefusal,
   guardError,
   guardRefusal,
   normalizeOptionalString,
@@ -151,6 +153,11 @@ function resolveCreateVisibility(
       `Cannot create entity with visibility "${effective}" — caller permission "${acting}" is not allowed to write at that level.`,
     );
   }
+  const groupsError = groupsRefusal(acting, undefined, {
+    visibility: effective,
+    groups: document ? (extractGroupsFromMarkdown(document) ?? []) : [],
+  });
+  if (groupsError) return guardError(groupsError);
   return { kind: "ok", value: declared };
 }
 

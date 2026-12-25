@@ -8,6 +8,7 @@ import { EntityMutationReceiptStore } from "./entity-mutation-receipt-store";
 import {
   EntityMutationAlreadyAppliedError,
   type EntityMutationReceipt,
+  type EntityMutationReceiptEntry,
   type EntityMutationReceiptKey,
 } from "./entity-mutation-receipt";
 import { snapshotEntityMutation } from "./entity-mutation-request";
@@ -262,11 +263,12 @@ export class EntityMutations {
         receipt: await this.mutationReceipts.completeWithoutWrite(key),
         applied: false,
       };
+    const entry = { ...key, followUps: mutation.followUps };
     try {
       const result =
         mutation.operation === "create"
-          ? await this.writeCreatedEntity(mutation.request, key)
-          : await this.writeUpdatedEntity(mutation.request, undefined, key);
+          ? await this.writeCreatedEntity(mutation.request, entry)
+          : await this.writeUpdatedEntity(mutation.request, undefined, entry);
       if (result.skipReason === "content-conflict") {
         throw new EntityWriteConflictError(
           mutation.request.entity.entityType,
@@ -295,7 +297,7 @@ export class EntityMutations {
 
   private async writeCreatedEntity<T extends BaseEntity>(
     request: CreateEntityRequest<T>,
-    receipt?: EntityMutationReceiptKey,
+    receipt?: EntityMutationReceiptEntry,
   ): Promise<EntityMutationResult> {
     const plan = await this.planner.prepareCreate(request, receipt);
 
@@ -330,6 +332,7 @@ export class EntityMutations {
           content: markdown,
           contentHash: plan.contentHash,
           visibility: entity.visibility,
+          groups: entity.groups ?? null,
           metadata,
           created: new Date(entity.created).getTime(),
           updated: new Date(entity.updated).getTime(),
@@ -445,7 +448,7 @@ export class EntityMutations {
   private async writeUpdatedEntity<T extends BaseEntity>(
     request: UpdateEntityRequest<T>,
     fold?: FoldRemoval,
-    receipt?: EntityMutationReceiptKey,
+    receipt?: EntityMutationReceiptEntry,
   ): Promise<EntityMutationResult> {
     const prepared = await this.planner.prepareUpdate(request, fold, receipt);
     if (prepared.stale) return contentConflict(prepared.entityId);
@@ -578,6 +581,7 @@ export class EntityMutations {
               content: markdown,
               contentHash,
               visibility: entity.visibility,
+              groups: entity.groups ?? null,
               metadata,
               updated: new Date(entity.updated).getTime(),
             })
