@@ -315,6 +315,26 @@ describe("rooms in Studio", () => {
     ]);
   });
 
+  test("preference writes reject foreign pages, account changes and absent secure storage", async () => {
+    const body = {
+      expectedUserId: "ada",
+      preference: {
+        roomId: ROOM,
+        expectedPerson: "@ada",
+        revision: 0,
+        focus: { mode: "mentions" },
+      },
+    };
+    expect(
+      (await call("rooms", { body, origin: "https://evil.test" })).status,
+    ).toBe(403);
+    expect(
+      (await call("rooms", { body: { ...body, expectedUserId: "bob" } }))
+        .status,
+    ).toBe(403);
+    expect((await call("rooms", { body })).status).toBe(503);
+    expect(asked).toEqual([]);
+  });
   test("take a message from Studio's own page only, and not an empty one", async () => {
     carries(roomSendContract.name, { messageId: "$1" });
     const message = { roomId: ROOM, sendId: SEND_ID, text: "hi" };
