@@ -14,7 +14,7 @@ import type {
 import { answeringTo } from "./answering";
 import type { ChatInputBuilder } from "./chat-input-builder";
 import { roomEntryAttachment, type ReadEntry } from "./room-entry";
-import { resolveSpeaker } from "./chat-identity";
+import { resolveOwnIdentity, resolveSpeaker } from "./chat-identity";
 import type {
   ChatIdentityAccess,
   ChatIdentityResolution,
@@ -259,14 +259,15 @@ export class ChatTurnController {
       if (!isEnabledChatPlatform(this.deps.config, platform)) return;
       const platformConfig = this.getPlatformConfig(event.thread);
       if (!shouldHandleChatAction(event.thread, platformConfig)) return;
-      // A configured space trusts whoever writes there, guests too, so the
-      // level alone does not say that someone is on the team.
-      const { principal, permissionLevel } = await this.identityOf(
+      // A configured space trusts whoever writes there, guests too. Undo asks
+      // for the clicker's own level, wherever they click.
+      const { isAnchor, permissionLevel } = await resolveOwnIdentity(
+        context.permissions,
         platform,
-        event.thread,
-        event.user,
+        event.user.userId,
+        this.deps.identityAccess(),
       );
-      if (!principal || permissionLevel === "public") {
+      if (!isAnchor && permissionLevel === "public") {
         await event.thread.post(
           formatChatNoticePayload(
             "Only team members can undo a record.",

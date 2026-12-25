@@ -16,6 +16,8 @@ import {
   stubFetch,
 } from "./harness/chat-interface-harness";
 
+type PermissionConfig = ConstructorParameters<typeof PermissionService>[0];
+
 const CHANNEL = "discord:guild-123:channel-123";
 
 const request: SpaceNoticeRequest = {
@@ -213,6 +215,33 @@ describe("ChatInterface space notices", () => {
       });
     });
 
+    for (const [who, config] of [
+      ["in `admins`", { admins: ["discord:user-789"] }],
+      ["in `trusted`", { trusted: ["discord:user-789"] }],
+      ["in `anchors`", { anchors: ["discord:user-789"] }],
+      [
+        "by a trusted pattern",
+        { rules: [{ pattern: "discord:user-*", level: "trusted" }] },
+      ],
+    ] satisfies [string, PermissionConfig][]) {
+      it(`counts for an account without a person that the configuration names ${who}`, async () => {
+        suite.harness.setPermissionService(new PermissionService(config));
+        await suite.harness.installPlugin(createPlugin());
+        const answer = mock(() => ({
+          success: true,
+          data: { title: "Added to the board", lines: ["Gone"], actions: [] },
+        }));
+        suite.harness.subscribe(spaceNoticeActionContract.name, answer);
+        space.post.mockClear();
+
+        const editMessage = await click();
+
+        expect(answer).toHaveBeenCalledTimes(1);
+        expect(editMessage).toHaveBeenCalledTimes(1);
+        expect(space.post).not.toHaveBeenCalled();
+      });
+    }
+
     describe("by someone who is not on the team", () => {
       const refusal = "Only team members can undo a record.";
 
@@ -250,10 +279,17 @@ describe("ChatInterface space notices", () => {
         ],
       };
 
-      it("changes nothing without a brain account, though the space trusts who writes there", async () => {
-        suite.harness.setPermissionService(
-          new PermissionService({}, { spaces: ["discord:channel-123"] }),
+      it("changes nothing for an account trusted only because it writes in the space", async () => {
+        const permissions = new PermissionService(
+          {},
+          { spaces: ["discord:channel-123"] },
         );
+        expect(
+          permissions.determineUserLevel("discord", "user-789", {
+            channelId: "channel-123",
+          }),
+        ).toBe("trusted");
+        suite.harness.setPermissionService(permissions);
         expect(await outcome()).toEqual(nothingButTheReply);
       });
 
