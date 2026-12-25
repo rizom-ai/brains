@@ -1,5 +1,23 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- [#1989](https://github.com/rizom-ai/brains/pull/1989) [`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - This brain's approval to contact a peer now ends when the contact is deleted or archived, by whichever route. A contact saved again under the same domain has to be approved again. Approvals whose contact is already gone or archived are removed at the next start.
+
+  Only an admin can delete a contact, also in a brain whose `entityActions` let others delete by default. Name `agent` there to decide otherwise.
+
+  `network_ask` picks among every contact the asker may see. A contact saved as Shared can now be asked for a trusted or admin asker, and one saved as Restricted for an admin. Nobody else is told of them.
+
+- [#1996](https://github.com/rizom-ai/brains/pull/1996) [`945d600`](https://github.com/rizom-ai/brains/commit/945d600c1782ade0bfa2696cb7534d75bf216f25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review commitments and follow up on decisions in Studio. Draft plans, reminders and retrospectives, find relevant contributions, share reviewed assignment updates and see workload and risks in Projects.
+
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- [#1963](https://github.com/rizom-ai/brains/pull/1963) [`27848b8`](https://github.com/rizom-ai/brains/commit/27848b82a4765fb304fcfa8f7e87b36efbe660ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord and Slack, only team members can use the Undo on a notice about picked-up action items and decisions: a person linked to the brain at Trusted level or above, or an account the brain's configuration trusts. Before, anyone who could see the notice could remove the record. Others, including people trusted only because they write in a configured space, now read that only team members can undo a record, and nothing changes.
+
 ## 0.2.0-alpha.1214
 
 ### Patch Changes

@@ -38,8 +38,8 @@ export const askRoomCopySchema: AskRoomCopySchema = z.object({
 });
 
 const DEFAULT_COPY = {
-  claim: "Ask the network",
-  body: "Rizom answers from published work and links you to the original sources.",
+  claim: "Ask Rizom",
+  body: "Start with Rizom’s published work. If another Brain could help, you can ask it too.",
 };
 
 /** The live network with the drafted questions and whether Web Chat serves the box (see ./opening-datasource). */

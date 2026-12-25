@@ -1,5 +1,6 @@
 ---
 id: A9
+# Reviewed at alpha.1214: project risks do not enter shared Inbox totals.
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: For you adds a private view without altering Admin Inbox access or counts.
 theme: Capture and retain what people know

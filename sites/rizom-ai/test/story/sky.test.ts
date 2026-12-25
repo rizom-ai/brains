@@ -168,7 +168,10 @@ describe("the Ask room's mycelium", () => {
       ?.split("@media (prefers-reduced-motion: reduce)")[0];
     expect(css).toMatch(/\.net-pulse \{\s*display: none;/);
     expect(motion).toMatch(/\.net-stem path \{[^}]*animation: net-grow/);
-    expect(motion).toMatch(/\.asking \.net-pulse,[^}]*animation: net-travel/);
+    expect(motion).not.toContain(".asking .net-pulse");
+    expect(motion).toMatch(
+      /\.net-reply\.is-outgoing \.net-pulse,[^}]*animation: net-travel/,
+    );
     expect(motion).toMatch(
       /\.net-reply\.is-lit \.net-pulse \{[^}]*animation-direction: reverse/,
     );

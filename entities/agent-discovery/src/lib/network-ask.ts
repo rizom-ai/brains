@@ -126,6 +126,8 @@ export interface PeerRouting {
    * question.
    */
   readonly askAllApproved?: boolean | undefined;
+  /** A site may suggest consultation only on a positive topic match. */
+  readonly requireMatch?: boolean;
 }
 
 /**
@@ -156,7 +158,7 @@ export function choosePeers(
     )
     .slice(0, MAX_ASKED_PEERS)
     .map(({ peer }) => peer);
-  if (matched.length > 0) return matched;
+  if (matched.length > 0 || routing.requireMatch) return matched;
   return approved
     .filter((peer) => peer.distance !== undefined)
     .sort(byDistanceThenId)

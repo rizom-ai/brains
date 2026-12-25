@@ -1,5 +1,6 @@
 ---
 id: A52
+# Reviewed at alpha.1214: decision follow-through requires matching revision and team audience.
 theme: Shared team memory
 title: A board for action items
 canDo: "Work the action items from conversations on a board: filter and create cards by project, find your assignments, confirm project, owner and due date changes in chat, move cards between columns, add cards by hand or from saved notes; blocked items go to the Inbox"
