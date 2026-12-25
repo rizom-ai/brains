@@ -1,4 +1,8 @@
-import type { AuthPrincipal, PeopleGroup } from "@brains/contracts";
+import type {
+  AuthPrincipal,
+  EntitySharingTarget,
+  PeopleGroup,
+} from "@brains/contracts";
 import {
   internalFullScope,
   isVisibleWithinScope,
@@ -130,6 +134,18 @@ export interface ServiceEntitySharing {
     principal: AuthPrincipal,
     address: Pick<BaseEntity, "entityType" | "id">,
   ): Promise<KeptRecord | null>;
+  /**
+   * What a Trusted member's groups are given, for a read's own
+   * `keptTargets`: it admits these records beside what their role reads.
+   * One per record, of types that may reach a reader. None for an Admin, who
+   * reads by role, nor for a Public or inactive account. Membership is read
+   * at the call: ask once per request and never keep the result for another,
+   * or someone who left a group goes on reading its records.
+   */
+  keptTargets(
+    principal: AuthPrincipal,
+    entityType?: string,
+  ): Promise<EntitySharingTarget[]>;
   /**
    * Keep a record for one of this person's groups and nobody else. Refused
    * for a public record, a type that never reaches a reader, and anyone who
@@ -268,6 +284,35 @@ export function entitySharingOf(
       }));
     },
     kept,
+    async keptTargets(principal, entityType): Promise<EntitySharingTarget[]> {
+      const store = context.auth.get()?.entityReadGrants;
+      // `groupsOf` gives an Admin every group; they read by role instead.
+      if (!store || principal.permissionLevel !== "trusted") return [];
+      const holding: { groupId: string; targets: EntitySharingTarget[] }[] = [];
+      for (const { id } of await groupsOf(principal))
+        holding.push({ groupId: id, targets: await store.forGroup(id) });
+      if (!holding.length) return [];
+      // Leaving a group, or its deletion, during the reads ends it at once.
+      const still = new Set(
+        (await groupsOf(principal)).map((group) => group.id),
+      );
+      const byRecord = new Map<string, EntitySharingTarget>();
+      for (const { groupId, targets } of holding) {
+        if (!still.has(groupId)) continue;
+        for (const target of targets) {
+          if (entityType !== undefined && target.entityType !== entityType)
+            continue;
+          if (!readableType(granted, target.entityType)) continue;
+          // The binding alone: a grant's ID is no part of a read.
+          const { entityId, sharingKey } = target;
+          byRecord.set(
+            JSON.stringify([target.entityType, entityId, sharingKey]),
+            { entityType: target.entityType, entityId, sharingKey },
+          );
+        }
+      }
+      return [...byRecord.values()];
+    },
     async keep(principal, { entityType, id }, groupId): Promise<void> {
       const auth = authority(principal);
       // Read for the grant alone: nothing of it goes back to the caller.
