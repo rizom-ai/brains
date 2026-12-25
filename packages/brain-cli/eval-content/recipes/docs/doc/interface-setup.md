@@ -406,7 +406,7 @@ MATRIX_DATA_DIR=/app/matrix                      # the directory the brain share
 # MATRIX_PUBLIC_URL defaults to https://<MATRIX_SERVER_NAME>
 ```
 
-People sign in to the homeserver with their brain account, through the brain's [OpenID Connect provider](#openid-connect-provider): Matrix clients show "your brain" as the sign-in, and the brain's passkey sign-in follows. A person's Matrix id is `@<username>:<server>`, with a username the brain fixes on their first sign-in and keeps through renames, and the brain records that id as a verified claim on the person. People have no Matrix password.
+People sign in to the homeserver with their brain account, through the brain's [OpenID Connect provider](#openid-connect-provider): Matrix clients show "your brain" as the sign-in, and the brain's passkey sign-in follows. A person's Matrix id is `@<username>:<server>`, with a username the brain fixes on their first sign-in and keeps through renames, and the brain records that id as a verified claim on the person. People have no Matrix password, and the brain refuses a password sign-in from outside unless it carries its own bot's.
 
 Someone who already has a Matrix id elsewhere is invited by that address. The invitation arrives as a DM over federation, and completing setup records the id as theirs, so no second account is created.
 
