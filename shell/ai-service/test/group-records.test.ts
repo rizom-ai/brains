@@ -225,6 +225,26 @@ describe("a turn that reads a group's own records", () => {
     expect(tagsOf(history.at(-1))).toBeUndefined();
   });
 
+  it("is a guest's too, whose account is Public, while they are in the group", async () => {
+    members["gail"] = ["grp_board"];
+    const guest = (more?: Partial<ChatContext>): ChatContext => ({
+      ...speaker("gail", more),
+      userPermissionLevel: "public",
+    });
+    next = "read";
+    await ask(guest(), "What will the board do?");
+    expect(tagsOf(history.at(-1))).toEqual(["grp_board"]);
+    await ask(guest());
+    expect(given.at(-1)).toContain(SECRET);
+    // Where others may read, and once they have left, it is gone.
+    await ask(guest({}));
+    expect(given.at(-1)).not.toContain(SECRET);
+    members["gail"] = [];
+    await ask(guest());
+    expect(given.at(-1)).not.toContain(SECRET);
+    expect(given.at(-1)).not.toContain("What will the board do?");
+  });
+
   it("gives an Admin what they may read by role, still marked", async () => {
     await readAloneByAlice();
     await ask(speaker("ada", { userPermissionLevel: "admin" }));

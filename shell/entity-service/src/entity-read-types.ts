@@ -58,7 +58,7 @@ export interface ListOptions<
     /** Restricted records kept for the reader's groups, admitted beside the scope. */
     keptTargets?: readonly EntitySharingTarget[] | undefined;
   };
-  /** Filter to only entities with metadata.status = "published" */
+  /** Only entities with metadata.status = "published", and what `keptTargets` admits. */
   publishedOnly?: boolean;
   source?: SourceReadOption;
 }

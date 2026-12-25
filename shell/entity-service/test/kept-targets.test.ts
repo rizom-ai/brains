@@ -285,23 +285,67 @@ describe("reads that admit kept records", () => {
       ]);
     });
 
+    // Whether a draft is published is about who reads it by role. A group
+    // works on its drafts, whatever level its members have.
+    test("a kept draft is admitted where only published records are, and no other draft", async () => {
+      const draft = { status: "draft" };
+      await add("post", "room:draft", "restricted", "Draft minutes", draft);
+      await add("post", "public-draft", "public", "Draft minutes", draft);
+      await add("post", "room:other", "restricted", "Draft minutes", draft);
+      const kept = [...targets, await keep("post", "room:draft")];
+      const published = { publishedOnly: true };
+      expect(await listed("post", "public", kept, published)).toEqual([
+        "public",
+        "room:draft",
+        KEPT,
+      ]);
+      for (const none of [undefined, []])
+        expect(await listed("post", "public", none, published)).toEqual([
+          "public",
+        ]);
+      const found = async (
+        keptTargets?: EntitySharingTarget[],
+      ): Promise<string[]> =>
+        names(
+          (
+            await ctx.entityService.search({
+              query: "Draft",
+              options: {
+                visibilityScope: "public",
+                publishedOnly: true,
+                ...(keptTargets && { keptTargets }),
+              },
+            })
+          ).map(({ entity }) => entity),
+        );
+      expect(await found(kept)).toEqual(["post/room:draft"]);
+      expect(await found()).toEqual([]);
+      const read = async (
+        id: string,
+        keptTargets?: EntitySharingTarget[],
+      ): Promise<string | undefined> =>
+        (
+          await ctx.entityService.getEntityRaw({
+            entityType: "post",
+            id,
+            visibilityScope: "public",
+            publishedOnly: true,
+            ...(keptTargets && { keptTargets }),
+          })
+        )?.id;
+      expect(await read("room:draft", kept)).toBe("room:draft");
+      expect(await read("room:draft")).toBeUndefined();
+      expect(await read("public-draft", kept)).toBeUndefined();
+      expect(await read("room:other", kept)).toBeUndefined();
+    });
+
     test("every other filter still applies to a kept record", async () => {
-      await add("post", "room:draft", "restricted", "Draft minutes", {
-        status: "draft",
-      });
+      await add("post", "room:draft", "restricted", "Draft minutes");
       const kept = [...targets, await keep("post", "room:draft")];
       expect(await listed("post", "public", kept)).toContain("room:draft");
       expect(
-        await listed("post", "public", kept, { publishedOnly: true }),
-      ).toEqual(["public", KEPT]);
-      expect(
         await listed("post", "public", kept, { contentContains: "draft min" }),
       ).toEqual(["room:draft"]);
-      const get = { entityType: "post", id: "room:draft", keptTargets: kept };
-      expect(await ctx.entityService.getEntityRaw(get)).not.toBeNull();
-      expect(
-        await ctx.entityService.getEntityRaw({ ...get, publishedOnly: true }),
-      ).toBeNull();
     });
 
     test("matches an id holding a NUL whole", async () => {
@@ -635,6 +679,42 @@ describe("reads that admit kept records", () => {
       expect(await nearest(KEPT)).toEqual([]);
       expect(await nearest("room:unkept", targets)).toEqual([]);
       expect(await nearest("room:stale", targets)).toEqual([]);
+    });
+
+    test("a kept draft is found where only published records are", async () => {
+      const draft = { status: "draft" };
+      await add("post", "room:draft", "restricted", "Draft", draft);
+      await add("post", "public-draft", "public", "Draft", draft);
+      await storeEmbeddings();
+      const read = { publishedOnly: true, visibilityScope: "public" } as const;
+      const found = async (
+        keptTargets: EntitySharingTarget[],
+      ): Promise<string[][]> => [
+        names(
+          (
+            await ctx.entityService.search({
+              query: "anything",
+              options: { ...read, keptTargets, types: ["post"] },
+            })
+          ).map(({ entity }) => entity),
+        ),
+        names(
+          (
+            await ctx.entityService.nearestToEntity({
+              origin: { entityType: "test", entityId: "public" },
+              types: ["post"],
+              ...read,
+              keptTargets,
+            })
+          ).map((row) => ({ entityType: row.entityType, id: row.entityId })),
+        ),
+      ];
+      const kept = ["post/public", "post/room:draft"];
+      expect(await found([await keep("post", "room:draft")])).toEqual([
+        kept,
+        kept,
+      ]);
+      expect(await found([])).toEqual([["post/public"], ["post/public"]]);
     });
 
     test.each([...LEVELS])("semantic space at %s", async (visibilityScope) => {

@@ -489,7 +489,7 @@ permissions:
       "*": [create, update]
 ```
 
-The grants apply to a signed-in member with a Trusted or Admin account in Studio, when they ask the brain to change something, and on the drive. Membership is read at each request, so leaving a group ends them at once. Entries the brain generates in the background, the Publishing page and the Inbox go by role alone.
+The grants apply to a signed-in member in Studio, when they ask the brain to change something, and on the drive. A member with a Public account holds them too, but Studio's editor, the drive and the brain's writing tools are open only to Trusted and Admin accounts. Membership is read at each request, so leaving a group ends them at once. Entries the brain generates in the background, the Publishing page and the Inbox go by role alone.
 
 Each group lists the actions it is granted per entity type: `create`, `update`, `delete`, `extract` or `publish`. `"*"` covers every type the group has no entry for; a type's own entry replaces it. Group names ignore case and surrounding spaces, and a name no group in the brain has does nothing.
 
