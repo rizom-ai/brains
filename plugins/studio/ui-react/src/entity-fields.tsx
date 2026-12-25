@@ -660,7 +660,7 @@ function FieldControl(props: {
           <option value="">—</option>
           {(descriptor.options ?? []).map((option) => (
             <option key={option} value={option}>
-              {optionLabel(option)}
+              {descriptor.optionLabels?.[option] ?? optionLabel(option)}
             </option>
           ))}
         </NativeSelect>

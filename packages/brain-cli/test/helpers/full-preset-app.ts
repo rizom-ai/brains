@@ -1,6 +1,7 @@
 import defaultSite from "@brains/site-default";
 import {
   App,
+  type AppConfigInput,
   parseInstanceOverrides,
   registerPackage,
   resolve,
@@ -26,10 +27,15 @@ plugins:
     seedContent: false
 `;
 
-/** A brain with every bundle, its databases and content under one directory. */
+/**
+ * A brain with every bundle, its databases and content under one directory.
+ * `adjust` has the last word on its config, such as a plugin given a test's
+ * own collaborators.
+ */
 export function createFullPresetApp(
   dataDir: string,
   presetYaml: string = fullPresetYaml,
+  adjust: (config: AppConfigInput) => AppConfigInput = (config) => config,
 ): App {
   const overrides = parseInstanceOverrides(presetYaml);
   const config = resolve(
@@ -46,18 +52,20 @@ export function createFullPresetApp(
       },
     },
   );
-  return App.create({
-    ...config,
-    shellConfig: {
-      ...config.shellConfig,
-      database: { url: `file:${dataDir}/entities.db` },
-      jobQueueDatabase: { url: `file:${dataDir}/jobs.db` },
-      conversationDatabase: { url: `file:${dataDir}/conversations.db` },
-      runtimeStateDatabase: { url: `file:${dataDir}/runtime-state.db` },
-      embeddingDatabase: { url: `file:${dataDir}/embeddings.db` },
-      embedding: { enabled: true },
-      dataDir: `${dataDir}/content`,
-      logging: { level: "error" },
-    },
-  });
+  return App.create(
+    adjust({
+      ...config,
+      shellConfig: {
+        ...config.shellConfig,
+        database: { url: `file:${dataDir}/entities.db` },
+        jobQueueDatabase: { url: `file:${dataDir}/jobs.db` },
+        conversationDatabase: { url: `file:${dataDir}/conversations.db` },
+        runtimeStateDatabase: { url: `file:${dataDir}/runtime-state.db` },
+        embeddingDatabase: { url: `file:${dataDir}/embeddings.db` },
+        embedding: { enabled: true },
+        dataDir: `${dataDir}/content`,
+        logging: { level: "error" },
+      },
+    }),
+  );
 }

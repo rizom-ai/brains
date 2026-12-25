@@ -1,8 +1,13 @@
-import type { CreateInput } from "@brains/entity-service";
-import type {
-  ConfirmationGate,
-  ToolContext,
-  ToolResponse,
+import {
+  canWriteVisibility,
+  makesPublic,
+  type CreateInput,
+} from "@brains/entity-service";
+import {
+  actingPermissionLevel,
+  type ConfirmationGate,
+  type ToolContext,
+  type ToolResponse,
 } from "@brains/mcp-service";
 import type { z } from "@brains/utils/zod";
 import { entityActionRefusal } from "./entity-action-policy";
@@ -10,6 +15,7 @@ import type { createInputSchema } from "./schemas";
 import type { SystemServices } from "./types";
 import {
   entityTypeRefusal,
+  guardError,
   guardRefusal,
   removeFailedTarget,
   replacesFailedLine,
@@ -39,14 +45,14 @@ export type CreateInterceptor = ReturnType<
  * Admit a create of an entity type: the type is registered and the caller
  * may create it. Admitted, it carries the type's interceptor.
  */
-export function admitCreate(
+export async function admitCreate(
   services: SystemServices,
   entityType: string,
   toolContext: ToolContext,
-): Guarded<{ interceptor: CreateInterceptor }> {
+): Promise<Guarded<{ interceptor: CreateInterceptor }>> {
   const unregistered = entityTypeRefusal(services, entityType);
   if (unregistered) return guardRefusal(unregistered);
-  const disallowed = entityActionRefusal(
+  const disallowed = await entityActionRefusal(
     services,
     entityType,
     "create",
@@ -59,6 +65,33 @@ export function admitCreate(
       interceptor: services.entityRegistry.getCreateInterceptor(entityType),
     },
   };
+}
+
+/**
+ * A create at a level its caller may put it on. Public takes the right to
+ * publish the type: asked for without it, it is refused; a level nobody
+ * named is shared instead.
+ */
+export async function atAllowedVisibility(
+  services: SystemServices,
+  createInput: CreateInput,
+  context: ToolContext,
+): Promise<Guarded<CreateInput>> {
+  const { entityType } = createInput;
+  if (!makesPublic(entityType, undefined, createInput, services.entityRegistry))
+    return { kind: "ok", value: createInput };
+  const refusal = await entityActionRefusal(
+    services,
+    entityType,
+    "publish",
+    context,
+    true,
+  );
+  if (!refusal) return { kind: "ok", value: createInput };
+  return createInput.visibility === undefined &&
+    canWriteVisibility(actingPermissionLevel(context), "shared")
+    ? { kind: "ok", value: { ...createInput, visibility: "shared" } }
+    : guardError(refusal.error);
 }
 
 /** The confirmation a create asks for, and the args its approval replays. */

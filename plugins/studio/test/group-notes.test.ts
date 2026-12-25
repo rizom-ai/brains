@@ -329,7 +329,7 @@ describe("a group's own notes in Studio", () => {
     ).toEqual([]);
   });
 
-  it("keeps a group's note with its group: no move, and no access after leaving", async () => {
+  it("keeps a restricted note with its group, and gives no access after leaving", async () => {
     const id = await minutes();
     const note = await open(id, bob);
     const save = (frontmatter: Record<string, unknown>): Promise<Response> =>
@@ -341,13 +341,10 @@ describe("a group's own notes in Studio", () => {
         baseContentHash: note.contentHash,
         ...(note.audience && { audience: note.audience }),
       });
-    expect((await save({ forGroup: "", visibility: "shared" })).status).toBe(
-      403,
-    );
-    expect(
-      (await save({ forGroup: "Board", visibility: "shared" })).status,
-    ).toBe(403);
     expect((await save({ forGroup: "" })).status).toBe(403);
+    expect(
+      (await save({ forGroup: "", visibility: "restricted" })).status,
+    ).toBe(403);
     expect(await stored(id)).toMatchObject({ visibility: "restricted" });
     expect((await stored(id)).content).not.toContain("Moved");
 

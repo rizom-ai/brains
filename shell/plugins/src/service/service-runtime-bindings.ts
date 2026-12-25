@@ -89,8 +89,8 @@ export function bindServiceSlot<TContext extends object>(
         throw new Error(
           "Only the drive reads the records of a person's groups",
         );
-      const { keptTargets, kept } = entitySharingOf(context);
-      return Object.freeze({ keptTargets, kept });
+      const { keptTargets, kept, memberGroupNames } = entitySharingOf(context);
+      return Object.freeze({ keptTargets, kept, memberGroupNames });
     },
     peopleGroup: (groupId) => peopleGroupOf(context, owner.pluginId, groupId),
     ...busBindingOf(context),

@@ -18,12 +18,12 @@ export interface StudioRefineTarget {
  * create that type. No such type, or no such permission, and Studio offers
  * no Refine there.
  */
-export function refineTargetOf(
+export async function refineTargetOf(
   context: StudioContext,
   entityType: string,
   access: StudioRequestAccess,
   entityDisplay?: StudioEntityDisplayMap,
-): StudioRefineTarget | undefined {
+): Promise<StudioRefineTarget | undefined> {
   const target = context.entityService
     .getEntityTypes()
     .find((candidate) =>
@@ -33,8 +33,8 @@ export function refineTargetOf(
     );
   if (
     target === undefined ||
-    !canPerformEntityAction(context, entityType, "delete", access) ||
-    !canPerformEntityAction(context, target, "create", access)
+    !(await canPerformEntityAction(context, entityType, "delete", access)) ||
+    !(await canPerformEntityAction(context, target, "create", access))
   ) {
     return undefined;
   }
@@ -88,7 +88,12 @@ export async function handleRefine(
   if (!refinable) {
     return jsonResponse({ error: `Nothing refines ${entityType}` }, 400);
   }
-  const target = refineTargetOf(context, entityType, access, entityDisplay);
+  const target = await refineTargetOf(
+    context,
+    entityType,
+    access,
+    entityDisplay,
+  );
   if (!target) {
     return jsonResponse({ error: "Refining needs delete permission" }, 403);
   }

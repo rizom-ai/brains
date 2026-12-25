@@ -151,7 +151,12 @@ export async function saveMediaMetadata(
       409,
     );
   }
-  const denied = requireEntityAction(context, entityType, "update", access);
+  const denied = await requireEntityAction(
+    context,
+    entityType,
+    "update",
+    access,
+  );
   if (denied) {
     await recordStudioMutationAudit(
       recordAuditEvent,

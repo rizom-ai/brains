@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "bun:test";
+import { beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import type {
   AuthPrincipal,
   EntitySharingTarget,
@@ -6,6 +6,7 @@ import type {
 } from "@brains/contracts";
 import { baseEntitySchema } from "@brains/entity-service";
 import { createTestEntityAdapter } from "@brains/entity-service/test";
+import { PermissionService } from "@brains/templates";
 import { z } from "@brains/utils/zod";
 import {
   defineServicePlugin,
@@ -23,6 +24,8 @@ describe("the kept records a person's reads may admit", () => {
   let groups: PeopleGroup[];
   let grants: Record<string, EntitySharingTarget[]>;
   let duringRead: () => void;
+  let permissions: PermissionService;
+  let list: ReturnType<typeof mock<() => Promise<PeopleGroup[]>>>;
 
   const target = (
     entityType: string,
@@ -65,7 +68,12 @@ describe("the kept records a person's reads may admit", () => {
       staff: [minutes, budget],
     };
     duringRead = (): void => {};
+    permissions = new PermissionService({
+      groupActions: { board: { note: ["update"] } },
+    });
+    list = mock(async () => groups);
     const shell = createMockShell();
+    shell.getPermissionService = (): PermissionService => permissions;
     const registry = shell.getEntityRegistry();
     for (const type of ["note", "post"])
       registry.registerEntityType(
@@ -92,7 +100,7 @@ describe("the kept records a person's reads may admit", () => {
           }));
         },
       },
-      peopleGroups: { ...backend.peopleGroups, list: async () => groups },
+      peopleGroups: { ...backend.peopleGroups, list },
     });
     let runtime: ServiceRuntime | undefined;
     const [plugin] = instantiatePluginPackageDefinition(
@@ -143,6 +151,34 @@ describe("the kept records a person's reads may admit", () => {
     expect(
       await sharing.keptTargets(person("bob", "trusted", "suspended")),
     ).toEqual([]);
+  });
+
+  it("are apart from the groups a right to act is asked of", async () => {
+    const reads = (): number => list.mock.calls.length;
+    // While nothing is granted to a group, nobody's memberships are read.
+    const granting = spyOn(permissions, "hasGroupActions");
+    granting.mockReturnValue(false);
+    expect(await sharing.memberGroupNames(person("alice"))).toEqual([]);
+    expect(reads()).toBe(0);
+    granting.mockRestore();
+
+    expect(await sharing.memberGroupNames(person("alice"))).toEqual([
+      "board",
+      "staff",
+    ]);
+    // An Admin is in the groups they are in, not in every one.
+    expect(await sharing.memberGroupNames(person("bob", "admin"))).toEqual([
+      "board",
+    ]);
+    for (const other of [
+      person("carol"),
+      person("bob", "public"),
+      person("bob", "trusted", "suspended"),
+    ])
+      expect(await sharing.memberGroupNames(other)).toEqual([]);
+    // Read at each call.
+    groups = [];
+    expect(await sharing.memberGroupNames(person("alice"))).toEqual([]);
   });
 
   it("end when someone leaves, even while they are being read", async () => {
