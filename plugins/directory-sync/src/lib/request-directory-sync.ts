@@ -66,6 +66,7 @@ export async function requestDirectorySync(
       };
     }
 
+    await options.directorySync.settleMovedFiles();
     const result = await options.directorySync.queueSyncBatch(
       options.context,
       options.source,

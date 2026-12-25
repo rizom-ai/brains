@@ -7,6 +7,7 @@ import {
   shellConfigSchema,
 } from "../src/config";
 import { createAIModelConfig } from "../src/initialization/service-config";
+import { getErrorMessage, InvalidSettingsError } from "@brains/utils/error";
 
 describe("shell config schema", () => {
   it("exposes the log level and reasoning effort enums it validates with", () => {
@@ -16,6 +17,60 @@ describe("shell config schema", () => {
     expect(shellConfigSchema.shape.ai.shape.reasoningEffort.unwrap()).toBe(
       reasoningEffortSchema,
     );
+  });
+});
+
+describe("a shell config with settings that do not validate", () => {
+  const messageOf = (
+    input: Parameters<typeof createShellConfig>[0],
+  ): string => {
+    try {
+      createShellConfig(input);
+    } catch (error) {
+      expect(error).toBeInstanceOf(InvalidSettingsError);
+      return getErrorMessage(error);
+    }
+    throw new Error("The config was accepted");
+  };
+
+  it("names each setting as it was written, on a line of its own", () => {
+    expect(
+      messageOf({
+        ai: { model: "local:qwen3:4b", temperature: 3 },
+        encryptionKey: "too-short",
+        jobQueue: { workerConcurrency: 99 },
+      }).split("\n"),
+    ).toEqual([
+      "Invalid settings:",
+      "  - jobQueue.workerConcurrency: Too big: expected number to be <=32",
+      "  - temperature: Too big: expected number to be <=2",
+      "  - modelRuntime.url: required by local:qwen3:4b",
+      "  - BRAIN_ENCRYPTION_KEY (environment variable): Too small: expected string to have >=32 characters",
+    ]);
+  });
+
+  it("says a model's provider is not supported, and which are", () => {
+    for (const [model, provider] of [
+      ["groq:llama-3.1-70b", "groq"],
+      // A known local model family, but written as a provider prefix.
+      ["mistral:large", "mistral"],
+    ]) {
+      const message = messageOf({ ai: { model: model ?? "" } });
+      expect(message).toContain(
+        `  - model: "${provider}" is not a supported provider`,
+      );
+      expect(message).toContain("anthropic, openai, google, local");
+      expect(message).toContain(`local:${model}`);
+      expect(message).not.toContain("modelRuntime.url:");
+    }
+  });
+
+  it("still takes a runtime's bare model tag once the runtime is set", () => {
+    expect(
+      createShellConfig({
+        ai: { model: "mistral:7b", modelRuntimeUrl: "http://models:11434" },
+      }).ai.model,
+    ).toBe("mistral:7b");
   });
 });
 
@@ -152,7 +207,7 @@ describe("shell config", () => {
           embeddingModel: "local:embeddinggemma-2:270m",
         },
       }),
-    ).toThrow(/local:embeddinggemma-2:270m needs modelRuntime\.url/);
+    ).toThrow(/modelRuntime\.url: required by local:embeddinggemma-2:270m/);
   });
 
   it("rejects a local text model without the model runtime's URL", () => {
@@ -160,7 +215,7 @@ describe("shell config", () => {
       createShellConfig({
         ai: { providerKeys: { openai: "test-key" }, model: "local:qwen3:4b" },
       }),
-    ).toThrow(/local:qwen3:4b needs modelRuntime\.url/);
+    ).toThrow(/modelRuntime\.url: required by local:qwen3:4b/);
     expect(
       createShellConfig({
         ai: {
@@ -206,7 +261,9 @@ describe("shell config", () => {
           answerModel: "local:qwen3:30b-a3b-instruct-2507-q4_K_M",
         },
       }),
-    ).toThrow(/qwen3:30b-a3b-instruct-2507-q4_K_M needs modelRuntime\.url/);
+    ).toThrow(
+      /modelRuntime\.url: required by local:qwen3:30b-a3b-instruct-2507-q4_K_M/,
+    );
   });
 
   it("takes a local vision model", () => {
@@ -243,7 +300,7 @@ describe("shell config", () => {
           visionModel: "local:qwen3-vl:8b",
         },
       }),
-    ).toThrow(/qwen3-vl:8b needs modelRuntime\.url/);
+    ).toThrow(/modelRuntime\.url: required by local:qwen3-vl:8b/);
   });
 
   it("takes an image model and hands it to the AI service", () => {
@@ -268,7 +325,7 @@ describe("shell config", () => {
           imageModel: "local:z-image-turbo",
         },
       }),
-    ).toThrow(/z-image-turbo needs modelRuntime\.url/);
+    ).toThrow(/modelRuntime\.url: required by local:z-image-turbo/);
   });
 
   it("rejects a text model of an unknown provider", () => {
@@ -279,7 +336,7 @@ describe("shell config", () => {
           model: "groq:llama-3.1-70b",
         },
       }),
-    ).toThrow(/Unsupported model .*groq:llama-3\.1-70b/);
+    ).toThrow(/model: "groq" is not a supported provider/);
   });
 
   it("uses the standard database paths unless a database is overridden", () => {

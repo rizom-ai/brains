@@ -158,6 +158,8 @@ export function createMockDirectorySync(
     stopWatching: mock(() => Promise.resolve()),
     ignorePulledWatchPaths: mock(() => {}),
     withoutStoredEchoes: mock(async (paths: string[]) => paths),
+    settleRenames: mock(async () => []),
+    settleMovedFiles: mock(async () => {}),
     recordPendingPullDeletes: mock(async () => {}),
     pendingDelete: mock(async () => undefined),
     completePendingDelete: mock(async () => {}),

@@ -1,7 +1,7 @@
 import type { SimpleGit } from "simple-git";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
-import type { PullResult } from "../../types";
+import type { FileRename, PullResult } from "../../types";
 import {
   commitGitChanges,
   pushGitChanges,
@@ -208,6 +208,11 @@ async function getPullChanges(
       ? await getChangedPaths(git, remoteHeadBefore, remoteHeadAfter)
       : undefined;
 
+  const renames =
+    headBefore === headAfter
+      ? []
+      : await getRenamedPaths(git, headBefore, headAfter);
+
   return {
     files: [
       ...new Set([...localChanges.files, ...(remoteChanges?.files ?? [])]),
@@ -216,6 +221,7 @@ async function getPullChanges(
       git,
       remoteChanges?.deletedFiles ?? localChanges.deletedFiles,
     ),
+    ...(renames.length > 0 && { renames }),
   };
 }
 
@@ -271,24 +277,64 @@ async function withUnacknowledgedConflicts(
   return conflicts.length === 0 ? result : { ...result, conflicts };
 }
 
+/**
+ * The files that hold the same under another name between two commits. One
+ * that was edited too is left out: git would pair it by resemblance, which
+ * also pairs a deleted file with an unrelated new one from the same
+ * template. Asked for apart from the changed paths, which list a rename as a
+ * removed file and a new one, as imports and remote deletions need them.
+ */
+export async function getRenamedPaths(
+  git: SimpleGit,
+  from: string,
+  to: string,
+): Promise<FileRename[]> {
+  const diff = await git.raw([
+    "diff",
+    "--name-status",
+    "-z",
+    "--find-renames=100%",
+    "--no-rename-empty",
+    "--diff-filter=R",
+    from,
+    to,
+  ]);
+  // A score, the old name and the new name, for each.
+  const fields = diff.split("\0");
+  return fields.flatMap((field, index) => {
+    const [before, after] = [fields[index + 1], fields[index + 2]];
+    return index % 3 === 0 && field.startsWith("R") && before && after
+      ? [{ from: before, to: after }]
+      : [];
+  });
+}
+
 export async function getChangedPaths(
   git: SimpleGit,
   from: string,
   to: string,
 ): Promise<ChangedPaths> {
-  const diff = await git.diff([from, to, "--name-status", "--no-renames"]);
-  const files: string[] = [];
-  const deletedFiles: string[] = [];
-
-  for (const line of diff.split("\n")) {
-    if (!line.trim()) continue;
-    const [status, filePath] = line.split("\t");
-    if (!status || !filePath) continue;
-    files.push(filePath);
-    if (status.startsWith("D")) deletedFiles.push(filePath);
-  }
-
-  return { files, deletedFiles };
+  // Without `-z`, git quotes and escapes a name with an accent or a quote.
+  const diff = await git.raw([
+    "diff",
+    "--name-status",
+    "-z",
+    "--no-renames",
+    from,
+    to,
+  ]);
+  // A status and a name, for each.
+  const fields = diff.split("\0");
+  const changed = fields.flatMap((status, index) => {
+    const path = fields[index + 1];
+    return index % 2 === 0 && status && path ? [{ status, path }] : [];
+  });
+  return {
+    files: changed.map(({ path }) => path),
+    deletedFiles: changed
+      .filter(({ status }) => status.startsWith("D"))
+      .map(({ path }) => path),
+  };
 }
 
 export async function tryResolveRemoteHead(

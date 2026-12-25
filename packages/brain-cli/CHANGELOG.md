@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1206
+
+### Patch Changes
+
+- [#1964](https://github.com/rizom-ai/brains/pull/1964) [`9f4ab9d`](https://github.com/rizom-ai/brains/commit/9f4ab9db5a06d27fbf02ecb0b78448a22190fd0b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The test in a new service, entity or interface package (`brain package create`) has a minute to run. It starts a brain, which on a busy machine or a small CI runner could take longer than Bun's default 5 seconds and fail the test.
+
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- [#1977](https://github.com/rizom-ai/brains/pull/1977) [`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A record kept for a group stays with it. Its file names the group in `groups`, beside `visibility`, so an edit outside Studio, a rename or a rebuild from the content repository no longer ends the group's access. An Admin places many records at once by writing `groups` in their files. A member cannot change it. Images keep their group through edits in the brain, but not through a rebuild from files, which cannot name one.
+
 ## 0.2.0-alpha.1204
 
 ### Patch Changes

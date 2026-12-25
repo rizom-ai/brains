@@ -12,6 +12,15 @@ export type EntityMutationReceiptKey = z.output<
   typeof entityMutationReceiptKeySchema
 >;
 
+/**
+ * An identity to record with a write, and what its caller still has to do
+ * once the write is committed. The receipt hands `followUps` back, so a
+ * caller that died after the commit can finish from it.
+ */
+export interface EntityMutationReceiptEntry extends EntityMutationReceiptKey {
+  followUps?: Record<string, unknown> | undefined;
+}
+
 export const entityMutationReceiptSchema: z.ZodUnion<
   [
     z.ZodObject<{ operation: z.ZodLiteral<"none"> }, z.core.$strict>,
@@ -20,6 +29,7 @@ export const entityMutationReceiptSchema: z.ZodUnion<
         operation: z.ZodEnum<{ create: "create"; update: "update" }>;
         entityType: z.ZodString;
         entityId: z.ZodString;
+        followUps: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
       },
       z.core.$strict
     >,
@@ -30,6 +40,7 @@ export const entityMutationReceiptSchema: z.ZodUnion<
     operation: z.enum(["create", "update"]),
     entityType: z.string().min(1),
     entityId: z.string().min(1),
+    followUps: z.record(z.string(), z.unknown()).optional(),
   }),
 ]);
 export type EntityMutationReceipt = z.output<

@@ -120,7 +120,11 @@ function createTrackingContext(stub: BaseEntity): {
     request,
   ): Promise<EntityMutationReceipt> => {
     if (request.operation === "none") return { operation: "none" };
-    createdEntity = request.request.entity;
+    if (request.operation === "update") {
+      updatedEntity = { ...stub, ...request.request.entity };
+    } else {
+      createdEntity = request.request.entity;
+    }
     return {
       operation: request.operation,
       entityType: request.request.entity.entityType,
