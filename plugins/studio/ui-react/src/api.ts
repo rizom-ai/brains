@@ -189,12 +189,15 @@ export interface EntryComments {
   /** Whether this brain keeps comments at all. */
   available: boolean;
   threads: CommentThread[];
+  /** What the brain proposes as threads, for this person to accept or dismiss. */
+  proposals: CommentThread[];
   me: string;
   admin: boolean;
 }
 const entryCommentsSchema: z.ZodType<EntryComments> = z.object({
   available: z.boolean(),
   threads: z.array(commentThreadSchema),
+  proposals: z.array(commentThreadSchema),
   me: z.string(),
   admin: z.boolean(),
 });
@@ -959,7 +962,10 @@ export class StudioApi {
     ).seen;
   }
 
-  /** Open, answer, resolve, reopen, attach or remove a thread of comments. */
+  /**
+   * Open, answer, resolve, reopen, attach or remove a thread of comments;
+   * accept or dismiss one the brain proposes.
+   */
   async commentAct(action: CommentAction): Promise<CommentThread | undefined> {
     return commentActContract.response.parse(
       await this.sendJson<unknown>(this.path("comments"), action),

@@ -111,8 +111,8 @@ describe("finding a passage again", () => {
       after: "",
     };
     expect(wordsAt(source, locatePassage(source, anchor))).toBe(
-      // The closing mark is no part of the words, so it is left out.
-      "The **lanterns** go out at _eleven",
+      // With the mark that closes what the passage opens.
+      "The **lanterns** go out at _eleven_",
     );
   });
 
@@ -165,6 +165,33 @@ describe("finding a passage again", () => {
   it("gives up on a text too long to search for a changed passage", () => {
     const anchor = { quote: "x".repeat(2000), before: "", after: "" };
     expect(locatePassage("y".repeat(200_000), anchor)).toBeUndefined();
+  });
+});
+
+describe("finding words read off the page in the entry's Markdown", () => {
+  const marked = NOTE.replace("at eleven,", "at **eleven**,").replace(
+    "The choir",
+    "_The choir_",
+  );
+  const found = (quote: string): string | undefined => {
+    const range = locatePassage(marked, { quote, before: "", after: "" });
+    return range && marked.slice(range.from, range.to);
+  };
+
+  it("takes in the mark that closes what the passage opens", () => {
+    expect(found("The lanterns go out at eleven")).toBe(
+      "The lanterns go out at **eleven**",
+    );
+  });
+
+  it("takes in the mark that opens what the passage closes", () => {
+    expect(found("The choir begins on the quay")).toBe(
+      "_The choir_ begins on the quay",
+    );
+  });
+
+  it("leaves marks alone that stand around the whole passage", () => {
+    expect(found("eleven")).toBe("eleven");
   });
 });
 

@@ -1,0 +1,46 @@
+id: channel-comments-room-pointing
+name: Proposes a comment in a room about the entry, where people point at a passage without quoting it
+description: >-
+  In the room beside the entry nobody announces or links it. Tomas points at
+  the part about volunteers in his own words and Mira agrees. The pickup
+  finds one comment on that sentence, in their words.
+type: plugin
+tags:
+  - conversation-memory
+  - channel-comments
+plugin: conversation-memory
+handler: extractChannelComments
+
+input:
+  entry:
+    title: Lantern night
+    content: |
+      # Lantern night
+
+      Lantern night is on the last Saturday of the month, on the east quay.
+
+      Doors open at six. The choir begins on the quay at eight, and sings for about forty minutes.
+
+      The lanterns go out at **eleven**, before the last ferry. Anyone who misses it can take the night bus from the market square.
+
+      Volunteers meet at the boathouse at four to bring the boats in and hang the lines.
+  messages:
+    - speaker: Tomas
+      userId: usr_tomas
+      content: The bit about when volunteers come in, that is too late. Hanging the lines took two hours last year.
+    - speaker: Mira
+      userId: usr_mira
+      content: Agreed, make it three.
+
+expectedOutput:
+  validateEach:
+    - path: count
+      equals: 1
+    - path: comments[0].message
+      equals: 1
+    - path: comments[0].quote
+      matches: "Volunteers meet at the boathouse"
+    - path: comments[0].by
+      matches: "Tomas, Mira"
+    - path: comments[0].said
+      matches: "two hours"

@@ -272,7 +272,7 @@ export function fakeBrain(
           return { message: brain.commentRefusal };
         }
         brain.commentsListed.push(request);
-        return { threads: brain.threads };
+        return { threads: brain.threads, proposals: [] };
       },
       commentAct: async (request) => {
         if (!brain.commentsAvailable) return undefined;

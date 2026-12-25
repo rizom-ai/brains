@@ -12,6 +12,10 @@ export const commentStyles: Record<
   | "card"
   | "cardActive"
   | "cardLost"
+  | "cardProposed"
+  | "proposals"
+  | "proposalsHead"
+  | "source"
   | "quote"
   | "lost"
   | "remarks"
@@ -150,6 +154,20 @@ export const commentStyles: Record<
   spacer: { marginInlineStart: "auto" },
   error: { margin: 0, fontSize: 13, color: "var(--console-err)" },
   resolved: { display: "flex", flexDirection: "column", gap: 12 },
+  proposals: { display: "flex", flexDirection: "column", gap: 12 },
+  proposalsHead: {
+    margin: 0,
+    fontSize: 13,
+    fontWeight: 600,
+    color: "var(--console-text-muted)",
+  },
+  // Not a thread yet: outlined, not filled.
+  cardProposed: { backgroundColor: "transparent" },
+  source: {
+    margin: 0,
+    fontSize: 12.5,
+    color: "var(--console-text-dim)",
+  },
   resolvedHead: {
     fontSize: 13,
     fontWeight: 600,

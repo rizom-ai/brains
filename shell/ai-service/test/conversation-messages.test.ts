@@ -4,6 +4,7 @@ import {
   buildMessageWithAttachments,
   collectUploadRefsFromMessages,
   filterConversationHistoryForPermission,
+  historyForTurn,
   resolveConversationUploadContinuity,
   toModelMessages,
   type ConversationUploadRef,
@@ -140,6 +141,40 @@ describe("a cancelled proposal in history", () => {
     const text = cancelled({ ...args, content: "x".repeat(3000) });
 
     expect(text).not.toContain("cancelled this system_create proposal");
+  });
+});
+
+describe("historyForTurn", () => {
+  const said = (id: string, metadata: Record<string, unknown>): Message => ({
+    id,
+    conversationId: "conversation-1",
+    role: "user",
+    content: id,
+    metadata: JSON.stringify({ userPermissionLevel: "trusted", ...metadata }),
+    timestamp: new Date().toISOString(),
+  });
+
+  it("leaves out what a room about an entry said, which is kept for comments alone", () => {
+    const history = [
+      said("for comments", { commentsFor: ["usr_noor"] }),
+      said("to the brain", {}),
+    ];
+    const ids = (turn: Parameters<typeof historyForTurn>[1]): string[] =>
+      historyForTurn(history, turn).map(({ id }) => id);
+
+    expect(
+      ids({ userPermissionLevel: "admin", sharedPlace: undefined }),
+    ).toEqual(["to the brain"]);
+    expect(
+      ids({
+        userPermissionLevel: "trusted",
+        sharedPlace: {
+          sharedChat: true,
+          actorPermissionLevel: "trusted",
+          directMessages: false,
+        },
+      }),
+    ).toEqual(["to the brain"]);
   });
 });
 

@@ -158,7 +158,7 @@ export function StudioEditorPane(
   const bodyComments = useMemo(
     () =>
       comments && {
-        threads: comments.threads,
+        threads: comments.marked,
         active: comments.active,
         draft: comments.draft,
         onActivate: (threadId: string): void => {

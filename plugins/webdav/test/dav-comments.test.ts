@@ -77,7 +77,7 @@ describe("reading the comments on the entry a file is", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ threads: [thread] });
+    expect(await response.json()).toEqual({ threads: [thread], proposals: [] });
     expect(brain.commentsListed).toEqual([
       { entityType: "post", entityId: "tea", person },
     ]);
@@ -99,9 +99,9 @@ describe("reading the comments on the entry a file is", () => {
     // Answered all the same; "not found" is what a brain from before this
     // call answers.
     expect(none.status).toBe(200);
-    expect(await none.json()).toEqual({ threads: [] });
+    expect(await none.json()).toEqual({ threads: [], proposals: [] });
     expect(hidden.status).toBe(200);
-    expect(await hidden.json()).toEqual({ threads: [] });
+    expect(await hidden.json()).toEqual({ threads: [], proposals: [] });
     expect(brain.commentsListed).toEqual([]);
   });
 

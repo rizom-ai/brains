@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   commentActContract,
   commentListContract,
+  commentProposeContract,
   commentWaitContract,
 } from "@brains/contracts";
 import type { Plugin } from "@brains/plugins";
@@ -123,6 +124,37 @@ describe("the comments service", () => {
       status: "failed",
       error: { code: "not_found", message: "There is no such thread" },
     });
+  });
+
+  it("takes what the brain proposes in every process, people's requests only where it is served", async () => {
+    const proposal = {
+      entityType: "note",
+      entityId: "no-such-note",
+      quote: "The lanterns go out at eleven",
+      remarks: [
+        {
+          by: noor.userId,
+          name: noor.displayName,
+          at: "2026-12-24T13:40:00.000Z",
+          text: "Is eleven right?",
+        },
+      ],
+      conversationId: "room-lantern-night",
+      key: "room-lantern-night:12",
+    };
+    const served = (await running()).getServiceContext("comments").messaging;
+    expect(await served.request(commentProposeContract, proposal)).toEqual({
+      status: "answered",
+      data: { outcome: "no-entry" },
+    });
+
+    // A worker reads conversations too, and serves no people.
+    const bus = (
+      await installed({ executionOnly: true })
+    ).shell.getMessageBus();
+    expect(bus.hasHandlers?.(commentProposeContract.name)).toBe(true);
+    expect(bus.hasHandlers?.(commentListContract.name)).toBe(false);
+    expect(bus.hasHandlers?.(commentActContract.name)).toBe(false);
   });
 
   it("says at once what is current to whoever has seen nothing yet", async () => {

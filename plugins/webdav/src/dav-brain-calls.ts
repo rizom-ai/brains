@@ -415,7 +415,7 @@ export async function commentsAnswer(
     return new Response("Name the file with ?path=", { status: 400 });
   }
   const located = await dav.tree.entityAt(path.split("/"));
-  if (!located) return jsonAnswer({ threads: [] });
+  if (!located) return jsonAnswer({ threads: [], proposals: [] });
   return commentsSaid(
     await server.options.comments?.({
       entityType: located.entity.entityType,

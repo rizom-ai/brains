@@ -43,6 +43,8 @@ let windowInstance: Window;
 let root: Root;
 /** The threads as the brain has them. */
 let threads: CommentThread[];
+/** What the brain proposes to this reader. */
+let proposals: CommentThread[];
 let available: boolean;
 let admin: boolean;
 let refusal: string | null;
@@ -69,6 +71,14 @@ const fetch: FetchLike = async (input, init) => {
     acted.push(action);
     if (refusal) return Response.json({ error: refusal }, { status: 409 });
     const now = { ...NOOR, at: "2026-12-24T15:00:00.000Z" };
+    const proposed = proposals.find(({ id }) => id === action.threadId);
+    if (proposed) {
+      proposals = proposals.filter(({ id }) => id !== action.threadId);
+      const { proposed: _mark, ...accepted } = proposed;
+      if (action.act === "accept") threads = [...threads, accepted];
+      version += 1;
+      return Response.json(action.act === "accept" ? { thread: accepted } : {});
+    }
     const held = threads.find(({ id }) => id === action.threadId);
     const next =
       action.act === "open"
@@ -98,7 +108,13 @@ const fetch: FetchLike = async (input, init) => {
     return Response.json(next ? { thread: next } : {});
   }
   if (pathname.endsWith("/comments"))
-    return Response.json({ available, threads, me: "noor", admin });
+    return Response.json({
+      available,
+      threads,
+      proposals,
+      me: "noor",
+      admin,
+    });
   return Response.json({});
 };
 
@@ -126,6 +142,7 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   threads = [];
+  proposals = [];
   available = true;
   admin = false;
   refusal = null;
@@ -175,6 +192,78 @@ async function write(label: string, value: string): Promise<void> {
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+describe("comments the brain proposes", () => {
+  const proposal = (): CommentThread =>
+    thread("proposed", {
+      proposed: { place: "Lantern night" },
+      remarks: [
+        {
+          ...TOMAS,
+          at: "2026-12-24T13:40:00.000Z",
+          text: "Is eleven right? The last ferry leaves at 22:40.",
+        },
+        {
+          ...NOOR,
+          at: "2026-12-24T13:42:00.000Z",
+          text: "On festival nights it leaves at 23:45.",
+        },
+      ],
+    });
+
+  it("stand apart from the threads, with what was said and where", async () => {
+    proposals = [proposal()];
+    await show();
+    expect(text()).toContain("Suggested from conversations");
+    expect(text()).toContain("From the conversation in Lantern night");
+    expect(text()).toContain(
+      "Is eleven right? The last ferry leaves at 22:40.",
+    );
+    expect(text()).toContain("On festival nights it leaves at 23:45.");
+    expect(text()).not.toContain("No comments yet");
+    // No thread yet: nothing to reply to or resolve.
+    expect(document.querySelector('textarea[aria-label="Reply"]')).toBeNull();
+    expect(state?.threads).toEqual([]);
+  });
+
+  it("mark their passage in the entry only while they are looked at", async () => {
+    proposals = [proposal()];
+    await show();
+    expect(state?.marked).toEqual([]);
+    await press("The lanterns go out at eleven");
+    expect(state?.marked.map(({ id }) => id)).toEqual(["proposed"]);
+  });
+
+  it("become a thread when added", async () => {
+    proposals = [proposal()];
+    await show();
+    await press("Add to comments");
+    expect(acted).toEqual([{ act: "accept", threadId: "proposed" }]);
+    expect(text()).not.toContain("Suggested from conversations");
+    expect(state?.threads.map(({ id }) => id)).toEqual(["proposed"]);
+    expect(state?.active).toBe("proposed");
+    expect(
+      document.querySelector('textarea[aria-label="Reply"]'),
+    ).not.toBeNull();
+  });
+
+  it("are gone when dismissed", async () => {
+    proposals = [proposal()];
+    await show();
+    await press("Dismiss");
+    expect(acted).toEqual([{ act: "dismiss", threadId: "proposed" }]);
+    expect(text()).toContain("No comments yet");
+  });
+
+  it("say why one could not be added", async () => {
+    proposals = [proposal()];
+    refusal = "There is no such proposal";
+    await show();
+    await press("Add to comments");
+    expect(text()).toContain("There is no such proposal");
+    expect(text()).toContain("Suggested from conversations");
+  });
+});
 
 describe("comments beside an entry", () => {
   it("are not offered in a brain that keeps none", async () => {

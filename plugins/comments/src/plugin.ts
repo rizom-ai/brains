@@ -4,9 +4,11 @@ import {
   commentActContract,
   commentFollowContract,
   commentListContract,
+  commentProposeContract,
   commentWaitContract,
   type CommentActResponse,
   type CommentListResponse,
+  type CommentProposalOutcome,
 } from "@brains/contracts";
 import {
   defineServicePlugin,
@@ -126,6 +128,15 @@ export const commentsPackage: ServicePackageDefinition<
       { mode: "execution" },
     );
 
+    // Whatever reads a conversation proposes from the process it runs in.
+    runtime.answer(
+      commentProposeContract,
+      async ({ request }): Promise<{ outcome: CommentProposalOutcome }> => ({
+        outcome: await store.propose(request),
+      }),
+      { everyProcess: true },
+    );
+
     if (runtime.executionOnly) return {};
 
     // Whoever has an entry open hears of a thread changed in any process.
@@ -152,6 +163,11 @@ export const commentsPackage: ServicePackageDefinition<
       ({ request }): Promise<CommentListResponse> =>
         answering(async () => ({
           threads: await store.list(
+            request.entityType,
+            request.entityId,
+            request.person,
+          ),
+          proposals: await store.proposals(
             request.entityType,
             request.entityId,
             request.person,

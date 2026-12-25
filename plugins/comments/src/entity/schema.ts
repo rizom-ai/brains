@@ -15,6 +15,10 @@ type CommentFieldsSchema = z.ZodObject<{
   resolvedBy: z.ZodOptional<z.ZodString>;
   resolvedName: z.ZodOptional<z.ZodString>;
   resolvedAt: z.ZodOptional<z.ZodISODateTime>;
+  proposedFrom: z.ZodOptional<z.ZodString>;
+  proposedPlace: z.ZodOptional<z.ZodString>;
+  proposedFor: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  proposedKey: z.ZodOptional<z.ZodString>;
 }>;
 
 /**
@@ -38,6 +42,17 @@ export const commentFieldsSchema: CommentFieldsSchema = z.object({
   resolvedBy: z.string().min(1).optional(),
   resolvedName: z.string().min(1).optional(),
   resolvedAt: z.iso.datetime().optional(),
+  /**
+   * While the brain proposes the thread and nobody has accepted it: the
+   * conversation its remarks were said in, the name of that place, and the
+   * user ids of the people it was said among, when not everyone who reads
+   * the entry may see it yet.
+   */
+  proposedFrom: z.string().min(1).optional(),
+  proposedPlace: z.string().min(1).optional(),
+  proposedFor: z.array(z.string().min(1)).min(1).optional(),
+  /** What the remarks were proposed under; kept so they are proposed once. */
+  proposedKey: z.string().min(1).optional(),
 });
 
 export type CommentFields = z.output<typeof commentFieldsSchema>;

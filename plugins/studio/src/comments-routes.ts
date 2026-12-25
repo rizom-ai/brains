@@ -40,12 +40,18 @@ export function commentsRoutes({
         admin: access.permissionLevel === "admin",
       };
       if (result.status === "unavailable") {
-        return jsonResponse({ available: false, threads: [], ...reader });
+        return jsonResponse({
+          available: false,
+          threads: [],
+          proposals: [],
+          ...reader,
+        });
       }
       return result.status === "answered"
         ? jsonResponse({
             available: true,
             threads: result.data.threads,
+            proposals: result.data.proposals,
             ...reader,
           })
         : refused(result);
