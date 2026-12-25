@@ -328,6 +328,55 @@ describe("forwarding", () => {
     });
   });
 
+  /** What the brain answers an app that asks how it can sign in. */
+  async function askSignIns(
+    answer: Response,
+    path = "/_matrix/client/v3/login",
+  ): Promise<Response> {
+    return forwardToHomeserver(
+      new Request(`https://brain.example.com${path}`),
+      {
+        homeserverUrl: HOMESERVER,
+        botPassword: async () => "bot-password",
+        fetch: async () => answer,
+      },
+    );
+  }
+
+  it("does not offer apps a password sign-in, which works for nobody", async () => {
+    const sso = {
+      type: "m.login.sso",
+      identity_providers: [{ id: "brain", name: "your brain" }],
+    };
+    const token = { type: "m.login.token", get_login_token: true };
+    const offered = (): Response =>
+      Response.json(
+        { flows: [{ type: "m.login.password" }, sso, token] },
+        { headers: { "access-control-allow-origin": "*" } },
+      );
+
+    const v3 = await askSignIns(offered());
+    expect(v3.status).toBe(200);
+    expect(v3.headers.get("access-control-allow-origin")).toBe("*");
+    expect(v3.headers.get("content-type")).toContain("application/json");
+    expect(await v3.json()).toEqual({ flows: [sso, token] });
+    const r0 = await askSignIns(offered(), "/_matrix/client/r0/login");
+    expect(await r0.json()).toEqual({ flows: [sso, token] });
+  });
+
+  it("passes on an answer about sign-ins that lists none", async () => {
+    const limited = { errcode: "M_LIMIT_EXCEEDED", retry_after_ms: 100 };
+    const refused = await askSignIns(Response.json(limited, { status: 429 }));
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toEqual(limited);
+
+    const starting = await askSignIns(
+      new Response("starting", { status: 503 }),
+    );
+    expect(starting.status).toBe(503);
+    expect(await starting.text()).toBe("starting");
+  });
+
   it("passes the homeserver's redirects back unfollowed", async () => {
     const response = await forwardToHomeserver(
       new Request(
