@@ -20,6 +20,7 @@ import type {
   ContentVisibility,
   ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
+import { pageVisit, pageVisitSchema } from "@brains/utils/page-visit";
 import { firstSentence } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import { actionItem, decision, insight } from "../../memory-entities";
@@ -451,37 +452,6 @@ async function loadMemory(
 }
 
 /** How long a reader may look around before coming back counts as a new visit. */
-const VISIT_MS = 30 * 60 * 1000;
-
-/**
- * A member's visits to the page: when they were last here, and the visit
- * before that, which is the line between what they have seen and what is
- * new to them while they look around.
- */
-const visitSchema: z.ZodObject<{
-  since: z.ZodISODateTime;
-  visitedAt: z.ZodISODateTime;
-}> = z.object({
-  since: z.iso.datetime(),
-  visitedAt: z.iso.datetime(),
-});
-
-type Visit = z.output<typeof visitSchema>;
-
-/**
- * The visit a page view makes of the one before it. A first visit finds
- * nothing new. Coming back later, what was recorded since the last visit is
- * new; a view soon after another is the same visit, so what was new stays
- * marked while the reader filters and opens entries.
- */
-function visiting(previous: Visit | null, now: Date): Visit {
-  const visitedAt = now.toISOString();
-  if (!previous) return { since: visitedAt, visitedAt };
-  return now.getTime() - Date.parse(previous.visitedAt) > VISIT_MS
-    ? { since: previous.visitedAt, visitedAt }
-    : { since: previous.since, visitedAt };
-}
-
 const KIND_LABEL: Record<Kind, string> = {
   decision: "Decision",
   insight: "Insight",
@@ -903,7 +873,7 @@ export async function registerMemoryWorkspace(
   if (!studio.isAvailable()) return undefined;
   const visits = runtime.classRuntimeState.scoped({
     namespace: "conversation-memory.memory-page",
-    schema: visitSchema,
+    schema: pageVisitSchema,
   });
   return studio.register(
     studio.source({
@@ -915,7 +885,7 @@ export async function registerMemoryWorkspace(
             const previous = await visits.get(caller.actor.id);
             const visit =
               reading === "page"
-                ? visiting(previous, options.now?.() ?? new Date())
+                ? pageVisit(previous, options.now?.() ?? new Date())
                 : undefined;
             if (visit) await visits.set(caller.actor.id, visit);
             return loadMemory(

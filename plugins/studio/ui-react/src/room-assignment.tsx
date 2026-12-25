@@ -18,6 +18,7 @@ import type {
   RoomAssignmentView,
 } from "../../src/room-assignment-contract";
 import { useStudioApi } from "./studio-api-context";
+import { WorkDraft } from "./work-draft";
 import { studioPrincipalId } from "./ui-utils";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
@@ -281,6 +282,17 @@ export function RoomAssignment({
                 }[view.state]
               }
             </p>
+            {view.id && view.instruction && (
+              <WorkDraft
+                key={`${view.id}-${view.state}`}
+                type="assignment"
+                label="Review as assignment record"
+                initial={view.instruction}
+                body={[view.instruction, view.result]
+                  .filter(Boolean)
+                  .join("\n\n")}
+              />
+            )}
             {view.result?.split("\n").map((line, i) => (
               <p key={i}>{line}</p>
             ))}
