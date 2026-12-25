@@ -22,6 +22,7 @@ import { admitKept, keptTargetsSchema } from "./kept-targets";
 import { readerConditions, withheldFromPeerBrain } from "./reader-conditions";
 import type { FreezeRegistry } from "./entity-type-config";
 import { currentEntities, frozenColumn } from "./current-entities";
+import { noteRowRead } from "./shared-copy-reads";
 import { SemanticIndexingDisabledError } from "./errors";
 import {
   publishedAcrossTypesCondition,
@@ -804,6 +805,7 @@ export class EntitySearch {
       (await this.fileTexts?.(results)) ?? new Map<string, string>();
 
     for (const row of results) {
+      noteRowRead(row);
       try {
         const metadata = entityMetadataSchema.parse(row.metadata);
 

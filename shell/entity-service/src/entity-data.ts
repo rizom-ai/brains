@@ -4,6 +4,7 @@ import {
   normalizeContentVisibility,
   type ContentVisibility,
 } from "@brains/contracts";
+import { noteRowRead } from "./shared-copy-reads";
 
 const metadataSchema = z.record(z.string(), z.unknown());
 
@@ -30,6 +31,7 @@ export interface EntityData {
 export function normalizeEntityRow(
   row: Entity & { frozen?: boolean },
 ): EntityData {
+  noteRowRead(row);
   return {
     ...(row.frozen && { frozen: true }),
     id: row.id,

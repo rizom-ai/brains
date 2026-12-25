@@ -278,6 +278,7 @@ export {
 export { buildGenerationStubEntity } from "./generation-stub";
 export { internalFullScope } from "./internal-scope";
 export { readAsPeerBrain } from "./reader-conditions";
+export { hasReadSharedCopy, trackSharedCopyReads } from "./shared-copy-reads";
 export { scopeEntityReads } from "./scoped-entity-reads";
 export type { EntityReadScope } from "./scoped-entity-reads";
 export { scopedDerivedId } from "./scoped-derived-id";
