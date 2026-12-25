@@ -94,6 +94,57 @@ describe("what is shared with a group", () => {
     }
   });
 
+  it("only retrieves group history on request, without granting the replacement", async () => {
+    const { run } = setup([
+      {
+        ...budget,
+        entity: {
+          ...budget.entity,
+          metadata: {
+            superseded: true,
+            supersededBy: "doc/private-replacement",
+          },
+        },
+      },
+    ]);
+    for (const [tool, input] of [
+      ["system_search", search],
+      ["system_list", list],
+    ] as const) {
+      expect(await run(tool, input, room("board"))).not.toContain(
+        "Budget 2027",
+      );
+      const history = await run(
+        tool,
+        { ...input, includeHistory: true },
+        room("board"),
+      );
+      expect(history).toContain("Budget 2027");
+      expect(history).toContain("superseded");
+      expect(history).not.toContain("private-replacement");
+    }
+    expect(await run("system_get", get, room("board"))).toContain("superseded");
+  });
+
+  it("keeps a frozen group entry out of current answers but readable as history", async () => {
+    const { run } = setup([
+      { ...budget, entity: { ...budget.entity, frozen: true } },
+    ]);
+    expect(await run("system_search", search, room("board"))).not.toContain(
+      "Budget 2027",
+    );
+    expect(
+      await run(
+        "system_list",
+        { ...list, includeHistory: true },
+        room("board"),
+      ),
+    ).toContain('"frozen":true');
+    expect(await run("system_get", get, room("board"))).not.toContain(
+      "superseded",
+    );
+  });
+
   it("shows a long one, or a file's text, by the part that matches", async () => {
     const long = `# Other\n\n${"filler ".repeat(4000)}\n\n# Budget\n\nIt is 40.`;
     const { run } = setup([

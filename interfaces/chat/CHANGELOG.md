@@ -1,5 +1,124 @@
 # @brains/chat
 
+## 0.2.0-alpha.1234
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1234
+  - @brains/contracts@0.2.0-alpha.1234
+  - @brains/utils@0.2.0-alpha.1234
+
+## 0.2.0-alpha.1233
+
+### Patch Changes
+
+- [#2008](https://github.com/rizom-ai/brains/pull/2008) [`40563a2`](https://github.com/rizom-ai/brains/commit/40563a2e6506d41453be17309711319ef3fc8c58) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Matrix account an admin attaches under People is invited to the team's rooms by its Matrix ID, whatever display label it has. Before, a label such as "Ada at work" was used as the ID, so the person was never invited and the brain logged the failure every minute. An invitation that fails now waits a minute before the next try, then twice as long each time, up to a day. When it is down to once a day, one warning in the log names the person and the account. An account that cannot be invited no longer keeps the person's other accounts out.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1233
+  - @brains/contracts@0.2.0-alpha.1233
+  - @brains/utils@0.2.0-alpha.1233
+
+## 0.2.0-alpha.1232
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1232
+  - @brains/contracts@0.2.0-alpha.1232
+  - @brains/utils@0.2.0-alpha.1232
+
+## 0.2.0-alpha.1231
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1231
+  - @brains/contracts@0.2.0-alpha.1231
+  - @brains/utils@0.2.0-alpha.1231
+
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1230
+  - @brains/contracts@0.2.0-alpha.1230
+  - @brains/utils@0.2.0-alpha.1230
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1229
+  - @brains/contracts@0.2.0-alpha.1229
+  - @brains/utils@0.2.0-alpha.1229
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1228
+  - @brains/contracts@0.2.0-alpha.1228
+  - @brains/utils@0.2.0-alpha.1228
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- [#2004](https://github.com/rizom-ai/brains/pull/2004) [`38e7cb3`](https://github.com/rizom-ai/brains/commit/38e7cb3193788d31212f6b34033aa837bc6015e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord, Slack and Matrix, a suggested action or approval button now always answers in the thread it is in. Before, a click in a thread that was idle for over an hour ran the action and posted nothing, and so did an approval clicked after a restart. The end of a background job is now also reported in such a thread. After a restart the job's file is still not sent there. When more people can read the thread than when the job was asked for, it now says that the job ended and keeps the result and the file back; before, the file could still be sent.
+- Updated dependencies [[`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce)]:
+  - @brains/sdk@0.2.0-alpha.1227
+  - @brains/contracts@0.2.0-alpha.1227
+  - @brains/utils@0.2.0-alpha.1227
+
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1226
+  - @brains/contracts@0.2.0-alpha.1226
+  - @brains/utils@0.2.0-alpha.1226
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- Updated dependencies [[`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0), [`a9d457e`](https://github.com/rizom-ai/brains/commit/a9d457e472a1bf1eb62de518983cf9815ac7beaa), [`3ee6d24`](https://github.com/rizom-ai/brains/commit/3ee6d24d506ea81520f6337481157659bde7c903)]:
+  - @brains/contracts@0.2.0-alpha.1225
+  - @brains/sdk@0.2.0-alpha.1225
+  - @brains/utils@0.2.0-alpha.1225
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- Updated dependencies [[`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33)]:
+  - @brains/contracts@0.2.0-alpha.1224
+  - @brains/sdk@0.2.0-alpha.1224
+  - @brains/utils@0.2.0-alpha.1224
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1223
+  - @brains/contracts@0.2.0-alpha.1223
+  - @brains/utils@0.2.0-alpha.1223
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1222
+  - @brains/contracts@0.2.0-alpha.1222
+  - @brains/utils@0.2.0-alpha.1222
+
 ## 0.2.0-alpha.1221
 
 ### Patch Changes

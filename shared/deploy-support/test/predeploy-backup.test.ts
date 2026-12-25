@@ -91,7 +91,15 @@ VERIFICATION=passed
       parsePredeployBackupOutput(
         "pre-deploy snapshot: not applicable (new server)\n",
       ),
-    ).toEqual({ applicable: false });
+    ).toEqual({ applicable: false, reason: "new server" });
+    expect(
+      parsePredeployBackupOutput(
+        "pre-deploy snapshot: not applicable (restored from 1b4e28ba-2fa1-11d2-883f-0016d3cca427)\n",
+      ),
+    ).toEqual({
+      applicable: false,
+      reason: "restored from 1b4e28ba-2fa1-11d2-883f-0016d3cca427",
+    });
     expect(() =>
       parsePredeployBackupOutput("SNAPSHOT_ID=incomplete\n"),
     ).toThrow("Incomplete predeploy backup result");

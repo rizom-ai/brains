@@ -72,6 +72,7 @@ import {
   answerPeerRequests,
   forwardRequestsToPeer,
 } from "../peer-request-relay";
+import { nightlyBackupHealth } from "../nightly-backup-health";
 import { createProviderKeyGuard } from "../provider-key-guard";
 import { initializeIdentityAndAgentServices } from "./identity-agent-services";
 import { initializeJobServices } from "./job-services";
@@ -203,6 +204,12 @@ export function createShellServices(options: {
       "shell",
       "ai-credentials",
       guard.health,
+      { onlyOnFailure: true },
+    ),
+    operationalHealthRegistry.register(
+      "shell",
+      "nightly-backup",
+      nightlyBackupHealth(config.runtimeStateDatabase.url),
       { onlyOnFailure: true },
     ),
   );
@@ -363,6 +370,19 @@ export function createShellServices(options: {
         logger: logger.child("RecordGroups"),
       }),
     );
+  registerShellDaemon(
+    "shell:generation-retention",
+    createScheduledMaintenanceDaemon({
+      intervalMs: 60 * 60 * 1000,
+      logger,
+      run: async (): Promise<void> => {
+        await entityService.expireGenerationStubs(
+          async (id) =>
+            (await conversationService.mentionsArtifact?.(id)) ?? true,
+        );
+      },
+    }),
+  );
   registerShellDaemon(
     "shell:guest-retention",
     createScheduledMaintenanceDaemon({

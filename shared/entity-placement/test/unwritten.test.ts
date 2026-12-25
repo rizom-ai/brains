@@ -13,6 +13,11 @@ describe("unwrittenFile", () => {
       "empty-frontmatter",
       "empty-frontmatter",
     ]);
+    // An empty YAML file is read as the header of a document.
+    expect(["---\n\n---\n", "---\n \r\n\n---\n"].map(unwrittenFile)).toEqual([
+      "empty-frontmatter",
+      "empty-frontmatter",
+    ]);
     expect(
       ["a", "---\ntitle: Tea\n---\n", "---\n---\nText"].map(unwrittenFile),
     ).toEqual([undefined, undefined, undefined]);

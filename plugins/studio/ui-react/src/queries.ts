@@ -186,7 +186,6 @@ export async function invalidateProjectPickup(
     client.invalidateQueries({
       queryKey: studioKeys.workspaceScope("conversation-memory:memory"),
     }),
-    client.invalidateQueries({ queryKey: ["studio", "project-home"] }),
   ]);
 }
 
@@ -194,15 +193,23 @@ export async function invalidateAfterWorkspaceAction(
   queryClient: QueryClient,
   workspaceId: string,
 ): Promise<void> {
-  // The agenda also shows how many Board cards are still available to take.
-  const affected =
-    workspaceId === boardId ? [boardId, agendaId] : [workspaceId];
+  // The agenda and the projects also show the Board cards, those still
+  // available to take among them.
+  const onBoard = workspaceId === boardId;
+  const affected = onBoard ? [boardId, agendaId] : [workspaceId];
   await Promise.all([
     ...affected.map((id) =>
       queryClient.invalidateQueries({
         queryKey: studioKeys.workspaceScope(id),
       }),
     ),
+    ...(onBoard
+      ? [
+          queryClient.invalidateQueries({
+            queryKey: ["studio", "project-home"],
+          }),
+        ]
+      : []),
     // Rail badges ride the navigation payload, so any workspace action can
     // stale them.
     queryClient.invalidateQueries({ queryKey: studioKeys.navigation() }),

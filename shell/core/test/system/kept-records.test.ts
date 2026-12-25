@@ -139,7 +139,8 @@ describe("what is kept for someone's groups", () => {
       createMockSystemServices({
         entityService: service,
         entityRegistry: registry,
-        keptRecords: (actor, type) => keptRecordsOf(shell, actor, type),
+        keptRecords: (actor, askedAt, type) =>
+          keptRecordsOf(shell, actor, askedAt, type),
         memberGroupIds: (actor) => memberGroupIds(shell, actor),
       }),
     );
@@ -453,14 +454,134 @@ describe("what is kept for someone's groups", () => {
     expect(noted.size).toBe(0);
   });
 
-  it("keeps a Public member of the group out", async () => {
-    groups = groups.map((group) => ({
-      ...group,
-      memberPersonIds: ["person-guest"],
-    }));
-    const before = await all(at(user("guest")));
-    await keep("minutes");
-    expect(await all(at(user("guest")))).toEqual(before);
+  describe("for a guest: a Public account in the group", () => {
+    const guest = (): ToolContext => at(user("guest"));
+    const read = (id: string, context = guest()): Promise<unknown> =>
+      run("system_get", { entityType: "note", id }, context);
+    beforeEach(() => {
+      groups = groups.map((group) =>
+        group.id === "grp_board"
+          ? {
+              ...group,
+              memberPersonIds: [...group.memberPersonIds, "person-guest"],
+            }
+          : group,
+      );
+    });
+
+    it("is found, and nothing shared or another group's", async () => {
+      await keep("minutes");
+      await keep("receipt", "grp_board", "slip");
+      await keep("payroll", "grp_staff");
+      await save("note", "memo", "shared", `The ${SECRET} is for us all.`);
+
+      expect(await read("minutes")).toMatchObject({
+        success: true,
+        data: { entity: { id: "minutes", keptFor: ["Board"] } },
+      });
+      expect([...noted]).toEqual(["grp_board"]);
+      const listed = await run("system_list", { entityType: "note" }, guest());
+      expect(listed).toMatchObject({
+        data: { count: 1, entities: [{ id: "minutes" }] },
+      });
+      const found = JSON.stringify(
+        await run(
+          "system_search",
+          { query: SECRET, scope: { kind: "all" }, minScore: 0 },
+          guest(),
+        ),
+      );
+      expect(found).toContain("is in minutes");
+      expect(found).toContain("is in receipt");
+      expect(found).not.toContain("payroll");
+      expect(found).not.toContain("for us all");
+      for (const id of ["open", "memo", "payroll"])
+        expect(await read(id)).toMatchObject({ success: false });
+    });
+
+    it("is found as a draft too, though a public draft is not", async () => {
+      await keep("minutes");
+      const draft = async (
+        id: string,
+        visibility: "public" | "restricted",
+      ): Promise<void> => {
+        await service.createEntity({
+          entity: createTestEntity("note", {
+            id,
+            content: "Unfinished.",
+            visibility,
+            metadata: { title: id, status: "draft" },
+          }),
+        });
+      };
+      await draft("agenda", "restricted");
+      await draft("teaser", "public");
+      const record = await service.getEntity({
+        entityType: "note",
+        id: "agenda",
+        visibilityScope: "restricted",
+      });
+      const target = record && (await service.sharingTarget(record, true));
+      if (!target) throw new Error("Not kept");
+      grants["grp_board"] = [...(grants["grp_board"] ?? []), target];
+
+      expect(await read("agenda")).toMatchObject({ success: true });
+      expect(await read("teaser")).toMatchObject({ success: false });
+      const listed = JSON.stringify(
+        await run("system_list", { entityType: "note" }, guest()),
+      );
+      expect(listed).toContain("agenda");
+      expect(listed).not.toContain("teaser");
+    });
+
+    it("is not found where others read the answer, or once they left", async () => {
+      const { onlyAskerReads: _, ...unmarked } = guest();
+      const { noteGroupRecords: __, ...untold } = guest();
+      const elsewhere: ToolContext[] = [
+        unmarked,
+        untold,
+        at(user("guest"), { actorPermissionLevel: "public" }),
+        at(user("guest"), { readerGroupId: "grp_staff" }),
+        // Nobody signed in, at the same level.
+        at({ kind: "external", externalActorId: "visitor" }),
+        at({ kind: "service", serviceId: "site" }),
+      ];
+      const before = await Promise.all(elsewhere.map(all));
+      await keep("minutes");
+      expect(await Promise.all(elsewhere.map(all))).toEqual(before);
+
+      expect(await read("minutes")).toMatchObject({ success: true });
+      groups = [];
+      expect(await read("minutes")).toMatchObject({ success: false });
+    });
+
+    it("stays the group's, whatever a guest asks to change of it", async () => {
+      await keep("minutes");
+      for (const visibility of ["shared", "public"])
+        expect(
+          await confirmed(
+            "system_update",
+            {
+              entityType: "note",
+              id: "minutes",
+              operation: { fields: { visibility } },
+            },
+            "guest",
+          ),
+        ).toMatchObject({
+          success: false,
+          error: expect.stringContaining("kept for Board"),
+        });
+      expect(await stored()).toMatchObject({ visibility: "restricted" });
+    });
+
+    it("ends when their account does", async () => {
+      await keep("minutes");
+      expect(await read("minutes")).toMatchObject({ success: true });
+      const asked = guest();
+      delete levels["guest"];
+      expect(await read("minutes", asked)).toMatchObject({ success: false });
+    });
   });
 
   it("reads by role for an Admin, as before", async () => {

@@ -277,12 +277,46 @@ describe("what a group may do through the system tools", () => {
         "outside",
       ),
     ).toEqual(refused);
-    expect(await create("guest", "note", "public")).toMatchObject({
-      success: false,
-    });
     expect(await create("alice", "sealed", "never")).toMatchObject({
       success: false,
       error: expect.stringContaining("not allowed through system tools"),
+    });
+  });
+
+  // The tools that write are offered to no Public caller: this is what they
+  // would answer one.
+  it("a guest edits what their group may, and never widens who reads it", async () => {
+    await add("note", "news", "public");
+    await add("note", "plan", "shared");
+    const amend = { content: "Amended." };
+    expect(await update("guest", "note", "news", amend)).toMatchObject({
+      success: true,
+    });
+    expect((await stored("note", "news"))?.content).toContain("Amended.");
+    // What is shared is not there for them, whatever their group may do.
+    expect(await update("guest", "note", "plan", amend)).toMatchObject({
+      success: false,
+    });
+    expect(
+      await create("guest", "note", "memo", { visibility: "shared" }),
+    ).toMatchObject({ success: false });
+    for (const more of [{}, { visibility: "public" }])
+      expect(await create("guest", "note", "memo", more)).toMatchObject({
+        success: false,
+        error: expect.stringContaining(
+          "ask an Admin to set its visibility to public",
+        ),
+      });
+    expect(await stored("note", "memo")).toBeNull();
+    expect(await create("guest", "sealed", "never")).toMatchObject({
+      success: false,
+      error: expect.stringContaining("not allowed through system tools"),
+    });
+    start({ entityActions: rights.entityActions });
+    expect(await update("guest", "note", "news", amend)).toMatchObject({
+      success: false,
+      error:
+        "Updating `note` requires Admin permission; your current permission is Public.",
     });
   });
 

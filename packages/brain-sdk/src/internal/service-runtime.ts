@@ -227,6 +227,7 @@ export {
 export {
   conversationMessageMetadataSchema,
   groupHeldMessageIds,
+  isFromSharedCopy,
   jobProgressChannel,
   matchSpaceSelector,
   permissionToVisibilityScope,

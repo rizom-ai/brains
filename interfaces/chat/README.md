@@ -137,6 +137,8 @@ Use `discord:*` and `slack:*` permission rules for their respective adapters. Op
 
 `src/place-level.ts` reads who can read along, anew for every answer, and passes it to the agent as the turn's `audience`. The agent answers with the lower of the asker's level and the place's; the coordinator applies the same level to files, cards and later job results, and holds an answer back when more people can read along by the time it is ready.
 
+A job keeps who could read the answer of the turn that started it (`readers` in its metadata) and who asked. Its progress, result and file are posted only while the thread is open to no more people than that. Otherwise, or when the job does not say, as one queued by an earlier version, the thread hears only that the job ended and that whoever asked can ask for the result.
+
 - **Discord and Slack:** `teamChannels` lists the channels only the team can read. Unset, the brain's `spaces` count as the team's. Every other channel, and a Slack group message, is public.
 - **Matrix:** the room's members decide, invited ones included, read from the homeserver each time. When that fails, the room is public. `src/matrix-history.ts` sets a private room's history to begin at the invitation, on joining, at start and before each answer, where the bot's power level allows it: with `shared` history, Matrix apps pass earlier keys on to whoever is invited.
 - **Direct messages** keep the asker's own level. On Matrix that means exactly the bot and one person, whatever the room is marked as; the same count decides whether a message needs a mention.
@@ -194,13 +196,14 @@ Discord parity coverage includes:
 - trusted/admin-only text, image, and PDF uploads as durable native agent attachments with Discord source metadata
 - prior upload follow-up reuse by filename, first/oldest, or most-recent wording, including restart reload from stored conversation metadata
 - queued input for a busy thread: while a turn runs, up to five newer messages in that thread wait in memory. When the turn ends, the latest waiting message gets the next turn, with the others passed in as coalesced context, each under its speaker's name. Where the brain needs a mention, a mention in any of them is enough: the turn then answers whoever mentioned it last, as that person and with their permissions and files, and what others wrote is context. A message the brain will answer carries ⏳ while it waits and loses it when it is picked up. A sixth waiting message drops the oldest one, and a message still waiting 30 minutes after it arrived is dropped when the turn ends; the brain then replies "I didn't get to this one. Send it again if it still matters." and takes the ⏳ away. A brain that stops sends the same reply to its waiting messages, after giving the running turn three seconds to end; after a crash, the next one does. On Discord it is a reply to the message itself; on Slack and Matrix it quotes the message in its thread. Channel chatter the brain only listens to gets neither. Without permission to react, a waiting message is not marked, and the replies still go out
-- a turn that is running when the brain stops is cut off and not resumed: its sender sees "Message failed", or nothing after a crash
+- a turn that is running when the brain stops is cut off and not resumed: its sender is told it failed and can send it again, or nothing after a crash
 - user-visible skipped-upload notices for unsupported, oversized, or spoofed uploads using shared message-interface upload policy
 - yes/no/cancel confirmation flow with readable pending-approval instructions, SDK approval cards with Confirm/Cancel buttons for single pending approvals, card-based confirmation result summaries, chained approvals, remaining-approval reminders, retry after confirmation errors, restart reload from stored approval cards, unrecognized replies, and exact approval-id selection for multiple pending approvals
-- agent error responses
+- a turn that fails says so in one fixed sentence, to anyone; the error itself is only in the brain's log
 - structured artifact, approval, source, action, and confirmation result summaries formatted with shared message-interface display rules without raw JSON leakage, including SDK artifact/source cards with link buttons for absolute URLs, prompt-action buttons for suggested actions, disabled unavailable buttons for event actions, stale suggested-action notices after restart, suppression of relative/localhost browser links in Discord summaries, and visibility-scoped native Discord file posting for trusted/Admin generated image/PDF artifacts returned by chat or confirmations, with link/metadata suppression for artifacts out of the caller's visibility scope
 - live tool activity status cards edited in place, with failed-tool fallback cards
-- async job progress, completion, and failure cards for tracked tool-result or artifact-card responses and standalone progress messages
+- async job progress, completion, and failure cards for tracked tool-result or artifact-card responses and standalone progress messages; the end of a job is also reported in a thread that was idle for over an hour or was forgotten in a restart
+- suggested-action and approval buttons answer in the thread they are clicked in, however long it was idle; an approval that is no longer pending says so
 - platform response chunking for Discord's 2000-character limit
 - Discord webhook route delegation
 - stored Discord upload download route
@@ -218,7 +221,7 @@ Suggested-action button tokens are intentionally not durable: they reference in-
 
 ## Known gaps
 
-- Which thread a job reports to, and which file it still owes that thread, is kept in memory only. A job that finishes after a restart does not report in the channel unless a new turn has run in that thread since, and its file is not delivered there in any case. The same happens without a restart once a thread's entry expires, an hour after the last turn, link capture or job progress in it: the end of the job is not reported and its file is not delivered later either.
+- Which file a job still owes a thread is kept in memory only. A job that finishes after a restart reports its end in the thread stored with the job, but its file is not delivered there. Nothing is reported for a job that ends before the chat app is connected again, in a direct message of a Discord bot connected in Studio, or in a Matrix room the bot has not synced within seven seconds.
 - Files on messages that waited behind a running turn are not read. The text of the earlier messages is passed on as context, but only the answered message's attachments are fetched, and no notice says that the others were left out.
 - HTTP Discord webhook/interactions endpoint validation is conditional. Test it only when a deployment explicitly configures a Discord Interactions Endpoint URL or a shared gateway forwarder; gateway-mode deployments do not need it.
 - Public/external access to protected generated artifacts is intentionally not implemented; fallback links are only rendered when they do not point at an out-of-scope stored artifact.

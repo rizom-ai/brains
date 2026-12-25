@@ -155,6 +155,10 @@ export function groupMemberRow(
     frontmatter: {
       ...splitEntityContent(entity.entityType, entity.content, context)
         .frontmatter,
+      // A header lists only the owners with an account; the record has all.
+      ...(Array.isArray(entity.metadata["assignedTo"]) && {
+        assignedTo: entity.metadata["assignedTo"],
+      }),
       visibility: entity.visibility,
     },
     displayTitle: entityDisplayTitle(context, entity),

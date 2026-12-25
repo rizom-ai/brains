@@ -238,20 +238,20 @@ it("guards the route and issues a stable public key without subscribing", async 
 it("isolates approvals, skips old Inbox items and keeps a sealed cursor across restarts", async () => {
   const { admin, trusted, store, enable, create, push, times, sent, handle } =
     setup();
-  await push.approval(admin.userId);
+  await push.remind(admin.userId, "approval");
   await enable(admin);
   await enable(trusted);
   expect(await store.get("browsers")).not.toContain("fcm.googleapis.com");
   await push.scan();
   expect(sent).toEqual([]);
-  await push.approval(trusted.userId);
+  await push.remind(trusted.userId, "approval");
   await Bun.sleep(5);
   times.push(Date.now(), Date.now());
   await Promise.all([push.scan(), push.scan()]);
   await create().scan();
   expect(sent).toEqual(["second:approval", "first:inbox"]);
   await handle(trusted, { action: "disable" });
-  await push.approval(trusted.userId);
+  await push.remind(trusted.userId, "approval");
   expect(sent).toHaveLength(2);
 });
 
@@ -350,7 +350,7 @@ it("groups Inbox bursts per browser across restarts without delaying approvals o
     clock.mockReturnValue(now + 60_000);
     times.push(Date.now());
     await create().scan();
-    await push.approval(admin.userId);
+    await push.remind(admin.userId, "approval");
     expect(sent).toEqual(["first:inbox", "other:inbox", "first:approval"]);
     clock.mockReturnValue(now + 600_010);
     await create().scan();
@@ -543,15 +543,15 @@ it("respects revocation and role changes and drops expired subscriptions", async
   await enable(trusted);
   users.delete(trusted.userId);
   users.set(admin.userId, person(admin.userId, "trusted"));
-  await push.approval(trusted.userId);
+  await push.remind(trusted.userId, "approval");
   await push.scan();
   users.set(admin.userId, admin);
-  await push.approval(admin.userId);
+  await push.remind(admin.userId, "approval");
   expect(sent).toEqual([]);
   await enable(admin);
   setResult("expired");
-  await push.approval(admin.userId);
-  await push.approval(admin.userId);
+  await push.remind(admin.userId, "approval");
+  await push.remind(admin.userId, "approval");
   expect(sent).toEqual(["first:approval"]);
 });
 
@@ -566,7 +566,7 @@ it("drops a subscription its push service keeps refusing, never for a transient 
   const approve = async (result: PushResult, after: number): Promise<void> => {
     clock += after;
     setResult(result);
-    await push.approval(admin.userId);
+    await push.remind(admin.userId, "approval");
   };
   await enable(admin);
 
@@ -619,7 +619,7 @@ it("keeps refusal counts outside the registration record, across restarts, until
   const refuse = async (push: StudioPush): Promise<void> => {
     clock += 12 * hour;
     setResult("refused");
-    await push.approval(admin.userId);
+    await push.remind(admin.userId, "approval");
   };
   await enable(admin);
   await enable(trusted);

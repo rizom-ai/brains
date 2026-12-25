@@ -104,6 +104,7 @@ function pendingImage(input: {
   return {
     content: entityData.content,
     metadata: entityData.metadata,
+    ...(!input.sourceUploadId && { generationStub: true as const }),
     ...(input.visibility !== undefined && { visibility: input.visibility }),
   };
 }

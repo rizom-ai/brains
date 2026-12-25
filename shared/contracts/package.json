@@ -1,7 +1,7 @@
 {
   "name": "@brains/contracts",
   "license": "Apache-2.0",
-  "version": "0.2.0-alpha.1221",
+  "version": "0.2.0-alpha.1234",
   "dependencies": {
     "@brains/assets": "workspace:*",
     "@brains/utils": "workspace:*"

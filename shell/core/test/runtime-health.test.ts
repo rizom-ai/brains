@@ -105,6 +105,23 @@ const runtimeOptions = {
 };
 
 describe("getRuntimeReadiness", () => {
+  it("stays operational while a check only warns", async () => {
+    const warning = {
+      name: "shell:nightly-backup",
+      status: "warning" as const,
+      message: "Nightly backups have stopped",
+    };
+    const readiness = await getRuntimeReadiness({
+      ...createDependencies(),
+      ...runtimeOptions,
+      operationalHealthRegistry: { getChecks: async () => [warning] },
+    });
+
+    expect(readiness.status).toBe("ready");
+    expect(readiness.operationalStatus).toBe("operational");
+    expect(readiness.checks).toContainEqual(warning);
+  });
+
   it("reports healthy dependencies and bounded resource signals", async () => {
     const readiness = await getRuntimeReadiness({
       ...createDependencies(),

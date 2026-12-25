@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { SHARED_COPY_ENTITY_TYPE } from "@brains/contracts";
 import { readAsPeerBrain } from "../src/reader-conditions";
+import {
+  hasReadSharedCopy,
+  trackSharedCopyReads,
+} from "../src/shared-copy-reads";
 import { createTestEntity, createTestEntityAdapter } from "../src/test/index";
 import { baseEntitySchema, type EntityService } from "../src/types";
 import { MOCK_DIMENSIONS } from "./helpers/mock-services";
@@ -142,5 +146,45 @@ describe("a read made for another brain", () => {
         options: { filter: { visibilityScope: "shared" } },
       }),
     ).toBe(2);
+  });
+
+  it("is told apart from a read of this brain's own, whatever read it was", async () => {
+    const service = ctx.entityService;
+    const visibilityScope = "shared" as const;
+    const readsCopy = (read: () => Promise<unknown>): Promise<boolean> =>
+      trackSharedCopyReads(async () => {
+        await read();
+        return hasReadSharedCopy();
+      });
+    const reads = (entityType: string): (() => Promise<unknown>)[] => [
+      (): Promise<unknown> =>
+        service.getEntity({ entityType, id: "tea", visibilityScope }),
+      (): Promise<unknown> =>
+        service.getEntityRaw({ entityType, id: "tea", visibilityScope }),
+      (): Promise<unknown> =>
+        service.listEntities({
+          entityType,
+          options: { filter: { visibilityScope } },
+        }),
+      (): Promise<unknown> =>
+        service.queryEntityHierarchy({ entityType, visibilityScope }),
+      (): Promise<unknown> =>
+        service.search({
+          query: "tea",
+          options: { visibilityScope, types: [entityType] },
+        }),
+    ];
+
+    expect(
+      await Promise.all(reads(SHARED_COPY_ENTITY_TYPE).map(readsCopy)),
+    ).toEqual([true, true, true, true, true]);
+    expect(await Promise.all(reads("note").map(readsCopy))).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(hasReadSharedCopy()).toBe(false);
   });
 });

@@ -111,7 +111,8 @@ brain init . --deploy --regen
 
 1. Set the GitHub Actions repository variable `HCLOUD_PROJECT` to the operator's stable project identifier. Check that `HCLOUD_TOKEN` is scoped to that project. The variable is a configuration check, not independent proof of the token's scope.
 2. In that project confirm exactly one running server with label `brain=<repository-name>` and record its numeric ID. Verify its Ed25519 public host key against a trusted record for **that server ID**. The deployment client key is not the server key. Preserve existing fingerprint pins. A mismatch stops enrollment. If no trusted record exists, follow the [operator review procedure](https://github.com/rizom-ai/brains/blob/main/docs/plans/deploy-host-identity.md#flow-enrolling-an-existing-host); never automatically trust a scan.
-3. In a separate reviewed change record `deploy/hosts/<repository-name>.json` on `main`. Use the full public key without comments. Keep evidence and approvals in private operator records. Example shape (replace all sample values):
+3. **For nightly backups**, attach an empty disk and set `BRAIN_VOLUME_DEVICE` **now**, as [described below](#live-backup-volume). The first deploy starts by itself after the next step, and only a server without a brain can be prepared this way.
+4. In a separate reviewed change record `deploy/hosts/<repository-name>.json` on `main`. Use the full public key without comments. Keep evidence and approvals in private operator records. Example shape (replace all sample values):
 
 ```json
 {
@@ -127,7 +128,7 @@ brain init . --deploy --regen
 
 Only `active` permits deployment. `pending`, `revoked` and `retired` block it. Use `operator-tofu` only for an explicitly approved first-use exception, never replacement or mismatch. For a planned rotation on the same server, use the verified new `key` and optionally `previous: { key, expiresAt }` with a fixed UTC ISO timestamp. Remove the previous key after verification. For compromise revoke immediately and stop running jobs.
 
-4. Run Deploy from current `main`. The checkout's record must still match `origin/main` at every new SSH connection. If trust changed or the lookup failed, investigate and start a fresh job; do not disable checking. Verify the actual target, backup, readiness, access and configured integrations. A new empty server has no prior snapshot. For a rollback, deploy the earlier application version using current trust, not an old workflow.
+5. Pushing the record starts Publish Image and then Deploy. To run Deploy again, dispatch it from current `main`. The checkout's record must still match `origin/main` at every new SSH connection. If trust changed or the lookup failed, investigate and start a fresh job; do not disable checking. Verify the actual target, backup, readiness, access and configured integrations. A new empty server has no prior snapshot. For a rollback, deploy the earlier application version using current trust, not an old workflow.
 
 ### Keep an enrollment private in a public repository
 
@@ -448,13 +449,16 @@ The brain refuses a request whose body is over 1 MB with status 413. Routes that
 - writes multiline `$GITHUB_ENV` values with heredoc syntax and keeps `/tmp/varlock-env.json` available for PEM/SSH handling
 - writes the SSH key and `.kamal/secrets`
 - verifies one enrolled Hetzner server over strict SSH, then refreshes its firewall and updates Cloudflare DNS
+- with the variable `BRAIN_VOLUME_DEVICE`, puts a new server's directories on [a volume for live backups](#live-backup-volume) before anything runs there
 - creates and verifies a rollback snapshot immediately before stale-lock handling and `kamal setup --skip-push`; failures stop deployment before replacement
 - pulls the `local:` models `brain.yaml` names into `/opt/brain-models`, when there are any
 - deploys `VERSION: ${{ github.event.workflow_run.head_sha || github.sha }}`
 - restarts the Matrix homeserver when the brain wrote it a new configuration, with the `matrix` bundle
 - installs the container health watchdog
 - finishes with `Verify origin TLS` for every served hostname
+- with the variable `BRAIN_NIGHTLY_BACKUP`, installs [nightly backups](#nightly-backup) as its last step
 - runs remote diagnostics only after successful verification, using the same isolated trust configuration
+- waits for a deploy that is still running; it never cancels one
 - stops after 40 minutes; Provision stops after 15
 
 ### <a name="pre-deploy-rollback-snapshot"></a>Pre-deploy rollback snapshot
@@ -469,11 +473,28 @@ The default retention is the five most recent verified snapshots per target, by 
 
 ### <a name="live-backup-volume"></a>A volume for live backups
 
-`brain backup --live --runtime /app` needs the brain's directories in one btrfs subvolume. Set that up **before the first deploy**, on a new server with an empty extra disk: run `bun deploy/scripts/prepare-brain-volume.ts` with `SERVER_IP` and `BRAIN_SSH_CONFIG` from the deploy job, and `BRAIN_VOLUME_DEVICE` set to the disk's `/dev/disk/by-id/` path. It logs in as `root`.
+`brain backup --live --runtime /app` needs the brain's directories in one btrfs subvolume. The Deploy workflow sets that up, logged in as `root` on the enrolled server.
+
+**A new server:** between provisioning and enrollment, before you push the enrollment record:
+
+1. Create a volume of at least 10 GB in the server's location, in the Hetzner console or with `hcloud volume create`, and attach it to the server. Leave it unformatted and do not mount it.
+2. Set the GitHub Actions repository variable `BRAIN_VOLUME_DEVICE` to its path, `/dev/disk/by-id/scsi-0HC_Volume_<volume ID>`:
+
+   ```bash
+   gh variable set BRAIN_VOLUME_DEVICE --body /dev/disk/by-id/scsi-0HC_Volume_<volume ID>
+   ```
+
+Every deploy then runs `deploy/scripts/prepare-brain-volume.ts` right after it has verified the server. The first one prepares the disk; later ones find it in place and change nothing. If the disk cannot be prepared, the deploy stops before it starts a brain.
 
 It formats the disk, mounts it at `/opt/brain-volume` and keeps the directories at the `/opt/brain-*` paths a deploy uses. It refuses a disk that holds anything and a server that already has containers or brain data; for a running brain, use the move below. If the disk is missing at boot, the server stays reachable and Docker stays stopped. Attach the disk and reboot to start again.
 
-For a brain that already runs, `bun deploy/scripts/move-brain-volume.ts` makes the volume as a file on the server's own disk and moves the brain into it. It needs `SERVER_IP` and `BRAIN_SSH_CONFIG`, logs in as `root` and reserves 10 GB; set `BRAIN_VOLUME_SIZE_GB` for another size. The size must be more than twice the brain's data, with 4 GB left free beside it.
+**A brain that already runs:** leave `BRAIN_VOLUME_DEVICE` unset and dispatch Deploy once with
+
+```bash
+gh workflow run Deploy --ref main -f move_to_backup_volume=true
+```
+
+After the rollback snapshot and before the new version starts, it runs `deploy/scripts/move-brain-volume.ts`. That makes the volume as a file on the server's own disk, reserves 10 GB for it and moves the brain into it. Set the repository variable `BRAIN_VOLUME_SIZE_GB` for another size. The size must be more than twice the brain's data, with 4 GB left free beside it.
 
 - **Downtime:** it copies while the brain runs, then stops it for a second copy of what changed and starts it on the volume.
 - **If the brain does not become ready:** it puts everything back and starts the brain from its old directories. If the server goes down halfway, run it again: that run puts everything back, and the next one moves the brain.
@@ -484,14 +505,31 @@ The volume shares the server's disk: losing that disk loses the brain and the ba
 
 ### <a name="nightly-backup"></a>Nightly backups off the server
 
-On a server with that volume, `bun deploy/scripts/install-nightly-backup.ts` installs a timer that stores one encrypted recovery point in your bucket every night, between 01:00 and 03:00 UTC, while the brain keeps running. It needs `SERVER_IP` and `BRAIN_SSH_CONFIG` from the deploy job, `BRAIN_DOMAIN`, both keys and the [bucket settings](/docs/cli-reference#brain-backup-upload). It logs in as `root` and keeps the keys on the server in `/etc/brains-nightly-backup`, readable by `root` only. Run it again after changing a key.
+On a server with that volume, one encrypted recovery point goes to your bucket every night, between 01:00 and 03:00 UTC, while the brain keeps running. To switch it on:
 
-- **Set the bucket first:** lock objects for as long as you keep copies, for example 29 days, and expire them after 30. The server's key can delete whatever is not locked.
+1. **Set up the bucket.** Lock objects for as long as you keep copies, for example 29 days, and expire them after 30. The server's key can delete whatever is not locked.
+2. **Make a backup key**, separate from `BRAIN_ENCRYPTION_KEY`, and keep both in your password manager: GitHub does not give a secret back, and without them no copy can be read.
+
+   ```bash
+   openssl rand -base64 32 | tr '+/' '-_' | tr -d =
+   ```
+
+3. **Push the settings.** Put `BRAIN_BACKUP_KEY` and the [bucket settings](/docs/cli-reference#brain-backup-upload) in `.env.local` and run `brain secrets:push` as for the other secrets. A `.env.schema` from before this version does not name them: add `BRAIN_BACKUP_KEY`, `BRAIN_BACKUP_S3_ENDPOINT`, `BRAIN_BACKUP_S3_BUCKET`, `BRAIN_BACKUP_S3_ACCESS_KEY_ID`, `BRAIN_BACKUP_S3_SECRET_ACCESS_KEY` and, if your bucket needs one, `BRAIN_BACKUP_S3_REGION`, each on a line of its own followed by `=`, with `# @sensitive` above the three keys. Then run `brain init . --deploy`, so that the workflows pass them on.
+4. **Switch it on** and deploy:
+
+   ```bash
+   gh variable set BRAIN_NIGHTLY_BACKUP --body true
+   gh workflow run Deploy --ref main
+   ```
+
+The last step of each deploy then runs `deploy/scripts/install-nightly-backup.ts`, which installs the timer, or updates it and its keys. It keeps the keys on the server in `/etc/brains-nightly-backup`, readable by `root` only. After changing a key, deploy again.
+
+- **It refuses, and says why,** on a server without the volume, and for a brain with the `matrix` bundle, whose homeserver a backup does not cover yet. The brain itself is deployed by then.
 - **On the server:** the newest point stays in `/opt/brain-volume/points`.
 - **If a night fails:** it tries again every 30 minutes, four times in all, and uploads the point it already captured. Up to three points stay on the server until an upload succeeds; only the newest is uploaded then.
-- **Check it:** `systemctl list-timers brains-nightly-backup.timer` and `journalctl -u brains-nightly-backup`, or start it now with `systemctl start brains-nightly-backup`. `brain backup list` shows what the bucket holds. Nothing warns you yet when backups stop, so check the list yourself.
-
-The [offline recovery drill](/guides/self-hosting#rehearse-an-encrypted-local-restore) is for a stopped local instance with the standard layout. It does not read these rollback snapshots, cover deployed volumes or change the deployment gate.
+- **Check it:** `systemctl list-timers brains-nightly-backup.timer` and `journalctl -u brains-nightly-backup`, or run it now with `systemctl restart brains-nightly-backup`. `brain backup list` shows what the bucket holds.
+- **When backups stop:** once the newest stored point is more than 50 hours old, so after two nights without one, the brain warns. Studio Home tells an admin, and the brain's log gives the date of the newest point. `/health/operate` lists the check `shell:nightly-backup` as `warning` and still answers 200, so a deploy that repairs the backup goes out. To be told, let your [uptime monitor](#health-checks-and-recovery) look for `"status":"warning"` in that answer. A server that is down cannot report anything.
+- **To switch it off:** remove `BRAIN_NIGHTLY_BACKUP`, and on the server run `systemctl disable --now brains-nightly-backup.timer` and `rm /opt/brain-state/backups/nightly-backup.json`, or the brain warns of missing backups.
 
 A deploy started by Publish Image always takes a snapshot. The one exception is a runtime whose own startup work keeps its job queue busy: it never passes the idle gate, so no deploy can replace it. For that case only, a manually dispatched Deploy can skip the snapshot once the operator has confirmed that the last verified snapshot stands:
 
@@ -500,6 +538,62 @@ gh workflow run Deploy --ref main -f skip_predeploy_backup=true
 ```
 
 The input is off by default and exists only on a dispatched run.
+
+### <a name="restore-deployed-brain"></a>Restore a deployed brain on a new server
+
+Use this when the server or its data is lost. You need a nightly recovery point, `BRAIN_BACKUP_KEY` and `BRAIN_ENCRYPTION_KEY` from your password manager, and a checkout of the instance repository. Everything up to the first deploy runs on your own machine. It does not use the rollback snapshots, which are lost with the server.
+
+1. **Make sure the old server cannot come back.** Shut it down or delete it, and remove its `brain=<repository-name>` label. Never run two copies. Remove `deploy/hosts/<repository-name>.json` from `main`: that blocks deploys until the new server is enrolled.
+2. **Provision a new server** and verify its host key, as under [Enroll the server](#enroll-the-server), up to and including the empty disk and `BRAIN_VOLUME_DEVICE`, which has a new volume ID. **Do not push the enrollment record yet.** The first deploy would start an empty brain.
+3. **Fetch and restore the newest point.** The repository must pin the version the point was made with; `download` prints it. If it pins a newer one, go back to the older version first and upgrade after the restore.
+
+   ```bash
+   cd mybrain
+   bun install --frozen-lockfile
+   export BRAIN_BACKUP_KEY=... BRAIN_ENCRYPTION_KEY=...   # and the BRAIN_BACKUP_S3_* settings
+   mkdir -p ~/recovery/points
+   bunx brain backup list
+   bunx brain backup download <snapshot-id> --store ~/recovery/points
+   bunx brain restore <snapshot-id> --domain mybrain.example.org --store ~/recovery/points --to ~/recovery/restored
+   ```
+
+4. **Review it, then release the hold.** The restored brain is on recovery hold and does not start. Check it as in [the local rehearsal](/guides/self-hosting#rehearse-an-encrypted-local-restore), steps 4 and 5: access revoked and entries deleted since the backup, and deliveries that may already have gone out. Then approve it here, before it goes to the server. The restored directory has no installed packages, so use the repository's CLI:
+
+   ```bash
+   BRAIN="$PWD/node_modules/.bin/brain"
+   (cd ~/recovery/restored && "$BRAIN" recovery exports)
+   (cd ~/recovery/restored && "$BRAIN" recovery approve <snapshot-id> --domain mybrain.example.org --reconciled)
+   ```
+
+5. **Put it on the server.** Write an SSH configuration that accepts only the host key you verified, in `~/recovery/ssh_config`:
+
+   ```text
+   Host *
+     IdentityFile ~/.ssh/mybrain_deploy_ed25519
+     IdentitiesOnly yes
+     UserKnownHostsFile ~/recovery/known_hosts
+     StrictHostKeyChecking yes
+   ```
+
+   `~/recovery/known_hosts` holds one line, `<server IP> ssh-ed25519 <base64-public-key>`. Then, from the repository:
+
+   ```bash
+   export BRAIN_SSH_CONFIG=~/recovery/ssh_config SERVER_IP=<server IP>
+   export BRAIN_VOLUME_DEVICE=/dev/disk/by-id/scsi-0HC_Volume_<volume ID>
+   bun deploy/scripts/prepare-brain-volume.ts
+   RESTORED_BRAIN=~/recovery/restored bun deploy/scripts/place-restored-brain.ts
+   ```
+
+   Without a backup volume, skip `prepare-brain-volume.ts`. The second script copies the databases, accounts and content into the `/opt/brain-*` directories a deploy mounts, and checks every file there. It refuses a brain on recovery hold, another version than the repository pins, and a server that already has containers or brain data. If a file does not arrive whole, it removes everything it placed.
+
+6. **Deploy.** Push the enrollment record; the Deploy starts by itself. Its predeploy backup says "not applicable (restored from <snapshot-id>)": no brain has run on this data yet, so the recovery point still holds all of it. If this deploy fails before the brain starts, run it again.
+
+   The backup compares every file with the list `place-restored-brain.ts` left on the server. If it stops with "persistent state exists without an identifiable runtime", the data is no longer what you placed: something changed it, or a brain ran on it and is gone. Find out what before you deploy.
+
+7. **Check it.** Sign in with your passkey, open recent notes, and look at `/health/operate`. Passkeys and accounts are kept. Everyone signs in again, reconnects OAuth clients and makes new Drive passwords. Semantic search fills up again as the brain rebuilds its index. With `BRAIN_NIGHTLY_BACKUP` set, the deploy also installed the nightly backup; run one now with `systemctl restart brains-nightly-backup`.
+8. **Clean up.** Delete `~/recovery`: the restored directory is not encrypted.
+
+What was written after the recovery point is lost, except what a content repository still holds. A brain with the `matrix` bundle has no nightly backup and cannot be restored this way.
 
 ## Rolling deploys and background jobs
 
@@ -621,7 +715,7 @@ The brain's HTTP host exposes three health surfaces:
 - `/health/operate` checks worker sessions, queue leases, projection circuits,
   daemons, and operational app metadata in addition to routing dependencies.
 
-These answer without a session, so each check shows only its name and status (`healthy`, `degraded` or `unhealthy`). The reason a check failed is in the brain's log (`kamal app logs`), written when an endpoint's problems change.
+These answer without a session, so each check shows only its name and status (`healthy`, `warning`, `degraded` or `unhealthy`). A `warning` asks for an operator's attention but leaves the answer at 200. The reason behind a check that is not healthy is in the brain's log (`kamal app logs`), written when an endpoint's problems change.
 
 Kamal uses `/health/ready` for zero-downtime rollout, so worker-only degradation
 does not replace a web-serving container. Configure the deployment's external

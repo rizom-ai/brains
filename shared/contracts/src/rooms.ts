@@ -256,7 +256,15 @@ const markFields = {
 };
 export const roomMarkSchema: z.ZodType<RoomMark, RoomMark> =
   z.object(markFields);
+/** New words for a message on an earlier page. Only its writer can edit one. */
+export interface RoomEditView {
+  target: string;
+  from: string;
+  text: string;
+}
 export interface RoomPageView {
+  /** Edits on messages that are not on this page, newest first. */
+  edits?: RoomEditView[] | undefined;
   /** Studio reaction and pin changes, newest first. */
   marks?: RoomMarkEvent[] | undefined;
   /** Oldest first. */
@@ -265,6 +273,15 @@ export interface RoomPageView {
   before?: string | undefined;
 }
 export const roomPageSchema: z.ZodType<RoomPageView, RoomPageView> = z.object({
+  edits: z
+    .array(
+      z.object({
+        target: z.string().min(1),
+        from: z.string().min(1),
+        text: z.string(),
+      }),
+    )
+    .optional(),
   marks: z
     .array(
       z.object({
@@ -319,6 +336,11 @@ export interface RoomsView {
   teams: RoomTeam[];
   /** To this team, for an admin to answer. */
   invitations: RoomInvitation[];
+  /**
+   * Why their rooms cannot be told yet; absent when `rooms` is all of them.
+   * While it is there, a room that is missing says nothing.
+   */
+  waitsFor?: "starting" | "keys-elsewhere" | undefined;
 }
 /** Another team asks this one into a room. */
 export interface RoomInvitation {
@@ -348,6 +370,7 @@ export const roomsListContract: BusContract<
         team: roomTeamSchema,
       }),
     ),
+    waitsFor: z.enum(["starting", "keys-elsewhere"]).optional(),
   }),
   delivery: "request",
 });
@@ -440,11 +463,18 @@ export interface RoomMissedView {
   said: {
     id?: string | undefined;
     from: string;
+    /** Whether the person who asks said it themselves. */
+    own?: boolean | undefined;
     sentAt: number;
     text: string;
   }[];
   /** Whether that is everything since. */
   isAll: boolean;
+  /**
+   * When the oldest event it looked at happened. What was said before that
+   * was not looked at, rather than gone. Absent where it looked at nothing.
+   */
+  reaches?: number | undefined;
 }
 export type RoomMissedRequest = RoomMissedInput & { userId: string };
 /** What was said in a room since they last read it, for the brain to tell. */
@@ -462,11 +492,13 @@ export const roomMissedContract: BusContract<
       z.object({
         id: z.string().optional(),
         from: z.string(),
+        own: z.boolean().optional(),
         sentAt: z.number(),
         text: z.string(),
       }),
     ),
     isAll: z.boolean(),
+    reaches: z.number().optional(),
   }),
   delivery: "request",
 });

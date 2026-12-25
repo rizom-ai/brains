@@ -1,5 +1,57 @@
 # @brains/neovim-plugin
 
+## 0.2.0-alpha.1234
+
+No changes in this release.
+
+## 0.2.0-alpha.1233
+
+No changes in this release.
+
+## 0.2.0-alpha.1232
+
+No changes in this release.
+
+## 0.2.0-alpha.1231
+
+No changes in this release.
+
+## 0.2.0-alpha.1230
+
+No changes in this release.
+
+## 0.2.0-alpha.1229
+
+No changes in this release.
+
+## 0.2.0-alpha.1228
+
+No changes in this release.
+
+## 0.2.0-alpha.1227
+
+No changes in this release.
+
+## 0.2.0-alpha.1226
+
+No changes in this release.
+
+## 0.2.0-alpha.1225
+
+No changes in this release.
+
+## 0.2.0-alpha.1224
+
+No changes in this release.
+
+## 0.2.0-alpha.1223
+
+No changes in this release.
+
+## 0.2.0-alpha.1222
+
+No changes in this release.
+
 ## 0.2.0-alpha.1221
 
 ### Patch Changes

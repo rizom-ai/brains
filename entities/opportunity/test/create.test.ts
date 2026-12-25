@@ -37,6 +37,17 @@ describe("creating an opportunity", () => {
     await install({ defaultApplicant: "foundation" });
   });
 
+  it("freezes only local application notes throughout submission and its outcome", () => {
+    expect(
+      harness.getEntityRegistry().getEntityTypeConfig("opportunity")
+        .freezesReferences,
+    ).toEqual({
+      field: "applications",
+      types: ["note", "refined-note"],
+      statuses: ["submitted", "won", "lost"],
+    });
+  });
+
   it("exposes no tools of its own", () => {
     expect(harness.getCapabilities().tools).toHaveLength(0);
   });

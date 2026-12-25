@@ -49,7 +49,7 @@ describe("the generate-from-sources contract", () => {
     services.entityRegistry.getEntityTypeConfig = (
       type: string,
     ): EntityTypeConfig =>
-      type === "refined-note" ? { consumesSources: ["note"] } : {};
+      type === "refined-note" ? { supersedesSources: ["note"] } : {};
     unsubscribe = registerSystemCapabilities(
       services,
       createMockMCPService(),
@@ -89,8 +89,32 @@ describe("the generate-from-sources contract", () => {
     expect(answer).toMatchObject({
       status: "confirm",
       summary:
-        'Generate refined-note from "Loose thought" and "Second thought"? They will be removed.',
-      preview: expect.stringContaining("Removes: note/second-thought"),
+        'Generate refined-note from "Loose thought" and "Second thought"? They will be kept as history and hidden from normal search.',
+      preview: expect.stringContaining("Keeps as history: note/second-thought"),
+    });
+    expect(services.getLastEnqueuedJob()).toBeUndefined();
+  });
+
+  it("refuses to refine a frozen source before allocating a stub", async () => {
+    services.addEntities([{ ...note("sent", "Sent"), frozen: true }]);
+    expect(
+      await ask({ source: { entityType: "note", entityIds: ["sent"] } }),
+    ).toMatchObject({
+      status: "refused",
+      error: expect.stringContaining("is frozen"),
+    });
+    expect(services.getLastEnqueuedJob()).toBeUndefined();
+  });
+
+  it("refuses a historical source before allocating a stub", async () => {
+    services.addEntities([
+      { ...note("old", "Old"), metadata: { title: "Old", superseded: true } },
+    ]);
+    expect(
+      await ask({ source: { entityType: "note", entityIds: ["old"] } }),
+    ).toMatchObject({
+      status: "refused",
+      error: expect.stringContaining("already superseded"),
     });
     expect(services.getLastEnqueuedJob()).toBeUndefined();
   });
@@ -185,13 +209,13 @@ describe("the generate-from-sources contract", () => {
   it("answers the tool's refusal as the caller named in the request", async () => {
     unsubscribe();
     start(
-      new PermissionService({ entityActions: { note: { delete: "admin" } } }),
+      new PermissionService({ entityActions: { note: { update: "admin" } } }),
     );
 
     expect(await ask({}, "trusted")).toEqual({
       status: "refused",
       error:
-        "Deleting `note` requires Admin permission; your current permission is Trusted.",
+        "Updating `note` requires Admin permission; your current permission is Trusted.",
     });
   });
 

@@ -8,6 +8,8 @@ import {
 import {
   claimRoomMaking,
   EVERYONE_ROOM,
+  InviteWaits,
+  type StuckInvite,
   keepRoom,
   type RoomClaim,
   type TeamMember,
@@ -33,6 +35,8 @@ class Homeserver {
   readonly aliases = new Map<string, string>();
   readonly requests: string[] = [];
   refuseInvite: string | undefined;
+  /** What it answers when it refuses. */
+  refusal = 500;
 
   addRoom(
     alias: string,
@@ -124,7 +128,8 @@ class Homeserver {
       ];
     }
     const { user_id: who } = z.looseObject({ user_id: z.string() }).parse(body);
-    if (parts[2] === "invite" && this.refuseInvite === who) return refuse(500);
+    if (parts[2] === "invite" && this.refuseInvite === who)
+      return refuse(this.refusal);
     room.members.set(who, {
       membership: parts[2] === "invite" ? "invite" : "leave",
       sender: BOT,
@@ -142,6 +147,7 @@ beforeEach(() => {
 function member(name: string, more: Partial<TeamMember> = {}): TeamMember {
   const id = `@${name}:brain`;
   return {
+    name,
     active: true,
     accounts: [id],
     device: {
@@ -176,6 +182,15 @@ beforeEach(() => {
 });
 
 const problems: unknown[] = [];
+let waits: InviteWaits;
+let stuck: StuckInvite[];
+beforeEach(() => {
+  stuck = [];
+  waits = new InviteWaits(
+    () => now,
+    (invite) => void stuck.push(invite),
+  );
+});
 let left: string[] | undefined;
 const keep = async (...people: TeamMember[]): Promise<string | undefined> => {
   const kept = await keepRoom({
@@ -186,6 +201,7 @@ const keep = async (...people: TeamMember[]): Promise<string | undefined> => {
     serverName: "brain",
     people,
     mayMake: () => claimRoomMaking(claims, () => now),
+    waits,
     failed: (error) => void problems.push(error),
   });
   left = kept?.left;
@@ -325,8 +341,74 @@ describe("the team's room", () => {
     expect(membership("@bob:brain")).toBe("join");
     expect(problems).toHaveLength(1);
     server.refuseInvite = undefined;
+    now += 60_000;
     await keep(member("ada"), member("bob"));
     expect(membership("@ada:brain")).toBe("join");
+  });
+
+  const MINUTE = 60_000;
+  const elsewhere = "@ada:no-such.server";
+  const invitesIn = async (
+    minutes: number,
+    ada: TeamMember,
+  ): Promise<number[]> => {
+    const asked: number[] = [];
+    for (const minute of Array.from({ length: minutes }, (_, at) => at)) {
+      server.requests.splice(0);
+      await keep(ada);
+      if (server.requests.includes("POST invite")) asked.push(minute);
+      now += MINUTE;
+    }
+    return asked;
+  };
+
+  for (const status of [400, 403, 429, 500])
+    it(`waits twice as long after each invitation answered with ${status}`, async () => {
+      server.refuseInvite = elsewhere;
+      server.refusal = status;
+      const ada = member("ada", { accounts: [elsewhere, "@ada:brain"] });
+      await keep(ada);
+      // Her other account comes in all the same.
+      expect(membership("@ada:brain")).toBe("join");
+      now += MINUTE;
+      expect(await invitesIn(31, ada)).toEqual([0, 2, 6, 14, 30]);
+      // Each is logged, and nothing between them.
+      expect(problems).toHaveLength(6);
+    });
+
+  it("says once who cannot be invited, when it is down to once a day", async () => {
+    server.refuseInvite = elsewhere;
+    const ada = member("ada", { accounts: [elsewhere] });
+    const days = 6 * 24 * 60;
+    const asked = await invitesIn(days, ada);
+    expect(
+      asked.slice(-3).map((at, i, all) => at - (all[i - 1] ?? at)),
+    ).toEqual([0, 24 * 60, 24 * 60]);
+    expect(stuck).toEqual([
+      expect.objectContaining({ person: "ada", account: elsewhere }),
+    ]);
+    // That line stands for the attempt it was about.
+    expect(problems).toHaveLength(asked.length - 1);
+  });
+
+  it("starts over once the account came in, or was changed", async () => {
+    server.refuseInvite = elsewhere;
+    const ada = member("ada", { accounts: [elsewhere] });
+    await invitesIn(40, ada);
+    waits.keepOnly(["@ada:some.server"]);
+    server.requests.splice(0);
+    await keep(ada);
+    expect(server.requests).toContain("POST invite");
+
+    server.refuseInvite = undefined;
+    now += MINUTE;
+    await keep(ada);
+    expect(membership(elsewhere)).toBe("invite");
+    server.rooms
+      .get(server.aliases.get(ALIAS) ?? "")
+      ?.members.delete(elsewhere);
+    server.refuseInvite = elsewhere;
+    expect(await invitesIn(4, ada)).toEqual([0, 1, 3]);
   });
 
   it("keeps everyone when the list of people comes back empty", async () => {
@@ -362,6 +444,7 @@ describe("a group's room", () => {
         delete: async (key) => void kept.delete(key),
       },
       mayMake: async () => true,
+      waits,
       failed: (error) => void problems.push(error),
     });
   const room = (): Room => {

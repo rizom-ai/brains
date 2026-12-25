@@ -318,6 +318,11 @@ describe("a channel of another chat app", () => {
     expect(shown()).toContain("Remove what ines.m wrote on Discord?");
     expect(shown()).toContain("One message in this room.");
     expect(document.querySelector('a[href="/studio/note/n"]')).not.toBeNull();
+    expect(shown()).toContain("The brain deletes its own copy.");
+    expect(shown()).toContain(
+      "Decisions, insights and action items made from it stay. Delete them on the Memory page or in the Library.",
+    );
+    expect(shown()).not.toContain("forgets");
     outcome = "partly";
     await press(button("Remove"));
     expect(shown()).toContain("Some messages could not be removed yet.");

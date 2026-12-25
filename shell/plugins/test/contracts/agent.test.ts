@@ -102,6 +102,35 @@ describe("public agent contracts", () => {
     });
   });
 
+  // Every interface answers through this namespace: MCP, A2A, web chat, Studio
+  // and the chat platforms.
+  it("never hands an interface why a turn failed", async () => {
+    const failed = {
+      text: "It failed.",
+      error: "It failed.",
+      failureCause: "organization org-SECRET123",
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    };
+    const agent = createPublicAgentNamespace({
+      chat: async () => failed,
+      confirmPendingAction: async () => failed,
+      invalidateAgent: (): void => {},
+    });
+
+    const answers = [
+      await agent.chat("Hello", "room"),
+      await agent.confirmPendingAction("room", true, "approval-1", {
+        userPermissionLevel: "admin",
+      }),
+    ];
+
+    expect(answers.map(({ text }) => text)).toEqual([
+      "It failed.",
+      "It failed.",
+    ]);
+    expect(JSON.stringify(answers)).not.toContain("org-SECRET123");
+  });
+
   it("forwards native attachments and cancellation through the public agent namespace", async () => {
     const calls: unknown[] = [];
     const signals: Array<AbortSignal | undefined> = [];

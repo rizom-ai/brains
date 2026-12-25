@@ -169,6 +169,13 @@ export const predeployBackupSkipInput = `      skip_predeploy_backup:
 export const predeployBackupSkipCondition =
   "        if: ${{ !inputs.skip_predeploy_backup }}";
 
+/** Off by default: a deploy Publish Image started carries no inputs. */
+const moveToBackupVolumeInput = `      move_to_backup_volume:
+        description: Move the running brain into a volume for live backups; it is down for the last part of the copy
+        required: false
+        type: boolean
+        default: false`;
+
 function secretsEnv(names: string[]): string {
   return names
     .map((name) => `          ${name}: \${{ secrets.${name} }}`)
@@ -244,6 +251,7 @@ on:
         required: false
         type: boolean
         default: false
+${moveToBackupVolumeInput}
 ${predeployBackupSkipInput}
 
 permissions:
@@ -258,6 +266,11 @@ jobs:
     # A deploy takes about four minutes; the predeploy backup's SSH session
     # stops at twenty, and a first model pull needs the rest.
     timeout-minutes: 40
+    # A second push waits for the running deploy instead of failing on its
+    # locks, and never cancels it halfway.
+    concurrency:
+      group: deploy-\${{ github.repository }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
         with:
@@ -394,6 +407,14 @@ ${installKamal}
           SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \\
             bun deploy/scripts/verify-host.ts --refresh-firewall
 
+      # On a new server only, and before anything runs there. Once prepared, it
+      # changes nothing.
+      - name: Prepare the volume for live backups
+        if: vars.BRAIN_VOLUME_DEVICE != ''
+        env:
+          BRAIN_VOLUME_DEVICE: \${{ vars.BRAIN_VOLUME_DEVICE }}
+        run: bun deploy/scripts/prepare-brain-volume.ts
+
       - name: Update Cloudflare DNS
         env:
           SERVER_IP: \${{ steps.provision.outputs.server_ip }}
@@ -412,6 +433,12 @@ ${predeployBackupSkipCondition}
           TARGET_VERSION: \${{ github.event.workflow_run.head_sha || github.sha }}
           SERVICE_NAME: brain
         run: bun deploy/scripts/create-predeploy-backup.ts
+
+      - name: Move the brain to a volume for live backups
+        if: \${{ inputs.move_to_backup_volume }}
+        env:
+          BRAIN_VOLUME_SIZE_GB: \${{ vars.BRAIN_VOLUME_SIZE_GB || '10' }}
+        run: bun deploy/scripts/move-brain-volume.ts
 
       - name: Pull local models
         env:
@@ -467,6 +494,11 @@ ${predeployBackupSkipCondition}
             check "https://$WWW_DOMAIN/"
           fi
           check "https://$PREVIEW_DOMAIN/"
+
+      # Last: a wrong bucket setting must not hide the checks above.
+      - name: Install nightly backups off the server
+        if: vars.BRAIN_NIGHTLY_BACKUP == 'true'
+        run: bun deploy/scripts/install-nightly-backup.ts
 
       - name: Dump remote proxy diagnostics
         if: failure() && steps.provision.outcome == 'success'
