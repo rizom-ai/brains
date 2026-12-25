@@ -48,7 +48,7 @@ import type {
   AuthIdentityProposalInput,
   AuthIdentityReconciliationResponse,
   AuthBrainAnchorSummary,
-  AuthIdentitySummary,
+  AuthIdentityDetail,
   AuthInvitationChannelSummary,
   AuthInvitationSummary,
   AuthPasskeySummary,
@@ -577,7 +577,7 @@ export class AuthService implements AuthBackend {
     });
   }
 
-  async listUserIdentities(userId: string): Promise<AuthIdentitySummary[]> {
+  async listUserIdentities(userId: string): Promise<AuthIdentityDetail[]> {
     return this.operations.run(async () => {
       await this.runtime.ensureStarted();
       return this.runtime.getAdministrationService().listUserIdentities(userId);
