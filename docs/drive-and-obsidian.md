@@ -175,9 +175,9 @@ A link to another brain's entry that stops resolving, because the entry is gone 
 
 ## Comment on a passage
 
-People who can read an entry comment on a passage of it and answer each other in a thread, in Studio and in Obsidian. In Obsidian, **Comment on selection** starts a thread on the selected words, the **Comments** panel lists the threads of the open note, and their passages are highlighted in the editor. [Writing in Obsidian](./guides/obsidian.md#comment-on-a-passage) has the steps.
+People who can read an entry comment on a passage of it and answer each other in a thread, in Studio and in Obsidian. In Obsidian, **Comment on selection** starts a thread on the selected words, the **Comments** panel lists the threads of the open note, and their passages are highlighted in the editor. Comments the brain suggests from conversations stand above the threads, in the Obsidian panel and in Neovim's list, to be added to the comments or dismissed. [Writing in Obsidian](./guides/obsidian.md#comment-on-a-passage) has the steps.
 
-The drive answers for a sync client: `GET .brain/comments?path=<file>` lists the threads on the entry a file is, and `POST .brain/comments` opens a thread, answers, resolves, reopens, attaches a thread to another passage or removes one, as the person the app password belongs to. A passage is sent as its words and the words around it, never as a position, so the brain finds it in its own copy of the entry and a file with unsent edits needs no upload first. Threads are kept by the brain and are not files on the drive.
+The drive answers for a sync client: `GET .brain/comments?path=<file>` lists the threads on the entry a file is, with the comments the brain suggests to that person apart from them, and `POST .brain/comments` opens a thread, answers, resolves, reopens, attaches a thread to another passage or removes one, and adds a suggested comment to the threads or dismisses it, as the person the app password belongs to. A passage is sent as its words and the words around it, never as a position, so the brain finds it in its own copy of the entry and a file with unsent edits needs no upload first. Threads are kept by the brain and are not files on the drive.
 
 ## Related docs
 

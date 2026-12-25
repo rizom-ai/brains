@@ -13,5 +13,5 @@ bundles: [web]
 docs: [docs/drive-and-obsidian]
 maturity: Pilot
 note: installed by hand; not yet in Obsidian's community directory
-checkedAt: 0.2.0-alpha.1196 # Comments review: people can comment on a passage of an entry from Studio, Obsidian and Neovim (A60); what this capability offers is unchanged. Comment proposals review: with captureComments on, what a channel says about a passage of a linked entry is suggested as a comment for a person to accept (A60); what this capability offers is unchanged.
+checkedAt: 0.2.0-alpha.1202 # Comments review: people can comment on a passage of an entry from Studio, Obsidian and Neovim (A60); what this capability offers is unchanged. Comment proposals review: with captureComments on, what a channel says about a passage of a linked entry is suggested as a comment for a person to accept (A60); what this capability offers is unchanged. Comment suggestions in editors review: suggested comments show in the Obsidian plugin and in Neovim, with add and dismiss (A60); what this capability offers is unchanged.
 ---

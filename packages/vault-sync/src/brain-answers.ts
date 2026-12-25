@@ -92,8 +92,11 @@ export type AskAnswer =
 
 /** The threads of comments on a file's entry, or why they could not be read. */
 export type CommentsAnswer =
-  /** Every thread, resolved ones too, oldest first. */
-  | { status: "ok"; threads: CommentThread[] }
+  /**
+   * Every thread, resolved ones too, oldest first; and what the brain
+   * suggests as threads, for this person to add or dismiss.
+   */
+  | { status: "ok"; threads: CommentThread[]; proposals: CommentThread[] }
   /** The brain's own sentence on why not. */
   | { status: "refused"; reason: string }
   /** The file is the vault's only, or has not gone up yet. */
@@ -104,7 +107,7 @@ export type CommentsAnswer =
 
 /** What came of opening a thread or doing something with one. */
 export type CommentAnswer =
-  /** The thread as it is now; none once it is removed. */
+  /** The thread as it is now; none once it is removed or dismissed. */
   | { status: "ok"; thread?: CommentThread }
   /** The brain's own sentence on why not. */
   | { status: "refused"; reason: string }
