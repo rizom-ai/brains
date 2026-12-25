@@ -63,11 +63,11 @@ export const searchInputSchema: z.ZodObject<{
     .describe(
       "Minimum relevance score. Default is 0.5; lower it only for exploratory or loose recall when weak candidates are acceptable.",
     ),
-  includeHistory,
   includeUngenerated: z
     .boolean()
     .optional()
     .describe("Include queued/failed generation stubs in results"),
+  includeHistory,
 });
 
 export const getInputSchema: z.ZodObject<{
@@ -86,12 +86,11 @@ export const getInputSchema: z.ZodObject<{
 });
 
 export const listInputSchema: z.ZodObject<{
-  includeHistory: typeof includeHistory;
   entityType: z.ZodString;
   status: z.ZodOptional<z.ZodString>;
   limit: z.ZodOptional<z.ZodNumber>;
+  includeHistory: typeof includeHistory;
 }> = z.object({
-  includeHistory,
   entityType: z.string().describe("Entity type to list"),
   status: z
     .string()
@@ -103,6 +102,7 @@ export const listInputSchema: z.ZodObject<{
     .number()
     .optional()
     .describe("Maximum number of results (default: 20)"),
+  includeHistory,
 });
 
 const uploadIdInputSchema: z.ZodString = z

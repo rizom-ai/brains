@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, spyOn } from "bun:test";
 import type { Tool, ToolContext } from "@brains/mcp-service";
-import { toolResponseSchema } from "@brains/mcp-service";
+import { mapArgsToInput, toolResponseSchema } from "@brains/mcp-service";
 import type {
   BaseEntity,
   ContentVisibility,
@@ -83,14 +83,43 @@ const baseContext = (
 });
 
 describe("read tool model contracts", () => {
+  it("keeps positional CLI arguments in place when adding the history switch", () => {
+    expect(mapArgsToInput(listInputSchema.shape, ["bookmark"], {})).toEqual({
+      entityType: "bookmark",
+    });
+    expect(
+      mapArgsToInput(listInputSchema.shape, ["note", "any", "5"], {
+        includeHistory: true,
+      }),
+    ).toEqual({
+      entityType: "note",
+      status: "any",
+      limit: 5,
+      includeHistory: true,
+    });
+    expect(
+      mapArgsToInput(
+        searchInputSchema.shape,
+        ["report", '{"kind":"all"}', "10", "0.5", "true"],
+        {},
+      ),
+    ).toEqual({
+      query: "report",
+      scope: { kind: "all" },
+      limit: 10,
+      minScore: 0.5,
+      includeUngenerated: true,
+    });
+  });
+
   it("describes scope.kind all as the broad search path", () => {
     expect(Object.keys(searchInputSchema.shape)).toEqual([
       "query",
       "scope",
       "limit",
       "minScore",
-      "includeHistory",
       "includeUngenerated",
+      "includeHistory",
     ]);
     expect(searchInputSchema.shape.scope.description).toContain("kind: 'all'");
     const services = createMockSystemServices();
