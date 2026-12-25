@@ -228,10 +228,10 @@ function isUnwritten(bytes: Uint8Array): boolean {
 }
 
 /**
- * An empty file sent over an entry that has text: a client emptying the file
- * before it writes it, in a save of its own. It is answered as saved, so the
- * client goes on to send the text, and changes nothing: a client that stops
- * here has not emptied the entry. No ETag is named, as the stored version is
+ * An empty file sent over an entry that has text or bytes: a client emptying
+ * the file before it writes it, in a save of its own. It is answered as saved,
+ * so the client goes on to send the rest, and changes nothing: a client that
+ * stops here has not emptied the entry. No ETag is named, as the stored version is
  * not what was sent.
  */
 async function takeEmptySave(
@@ -245,7 +245,7 @@ async function takeEmptySave(
     "update",
   ]);
   if (refused) return refused;
-  // The text that follows is over the version emptied here, unless this
+  // What follows is over the version emptied here, unless this
   // mount last held an older one: then it loses, as it would on its own.
   if (request.ifMatch !== null || (await deps.mount.base()) === undefined) {
     await deps.mount.held(existing.contentHash);
@@ -627,6 +627,9 @@ async function saveBytesFile(
   if (bytes.byteLength > writes.maxAssetBytes) return tooLarge();
   if (located && request.onlyIfAbsent) return taken();
   if (located && !matches(request.ifMatch, located.file.etag)) return stale();
+  if (located && request.sentWhole !== true && bytes.byteLength === 0) {
+    return takeEmptySave(deps, request, located);
+  }
 
   const described = await files.describe({
     bytes,

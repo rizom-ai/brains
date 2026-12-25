@@ -47,8 +47,7 @@ export async function snapshotSubvolume(
 // A bind mount can cover one file. The snapshot would contain the file
 // underneath the mount, which need not match the running instance.
 const backedUp: readonly string[] = [
-  ...requiredFiles.filter((path) => !path.includes("/")),
-  ...optionalFiles,
+  ...[...requiredFiles, ...optionalFiles].filter((path) => !path.includes("/")),
   "data",
   ...trees,
   deployedTrees.state,

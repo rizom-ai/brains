@@ -10,6 +10,37 @@ const EDITED = doc("Readme, edited");
 const laptop: As = { user: "laptop" };
 const desktop: As = { user: "desktop" };
 
+const PNG = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  ),
+  (char) => char.charCodeAt(0),
+);
+const PDF = Uint8Array.from(
+  new TextEncoder().encode(
+    "%PDF-1.7\n1 0 obj << /Type /Pages /Count 2 >> endobj\n%%EOF\n",
+  ),
+);
+const OLD_REF = `asset://sha256/${"b".repeat(64)}` as const;
+
+/** A brain with an image and a PDF it stores by their bytes. */
+function files(): FakeBrain {
+  return fakeBrain(
+    [
+      entity("image", "cover", {
+        content: OLD_REF,
+        metadata: { format: "png" },
+      }),
+      entity("document", "report", {
+        content: OLD_REF,
+        metadata: { mimeType: "application/pdf", filename: "report.pdf" },
+      }),
+    ],
+    ["note", "image", "document"],
+    { [OLD_REF]: Uint8Array.from([1, 2, 3]) },
+  );
+}
+
 function library(): FakeBrain {
   return fakeBrain([
     entity("note", "readme", { content: ORIGINAL }),
@@ -83,6 +114,69 @@ describe("An empty save over an existing entry", () => {
     expect(stored(brain)).toBe(ORIGINAL);
     expect(brain.updates).toEqual([]);
     expect(brain.audit).toEqual([]);
+  });
+
+  it.each([
+    ["an image", "/dav/image/cover.png", "cover", PNG],
+    ["a PDF", "/dav/document/report.pdf", "report", PDF],
+  ])(
+    "keeps the bytes of %s, and takes the ones that follow",
+    async (_name, path, id, bytes) => {
+      const brain = files();
+      const dav = drive(brain);
+      const etag = (await dav("GET", path)).headers.get("etag") ?? "";
+
+      const emptied = await dav("PUT", path, {
+        body: "",
+        headers: { "if-match": etag },
+      });
+
+      expect(emptied.status).toBe(204);
+      expect(emptied.headers.get("etag")).toBeNull();
+      expect(stored(brain, id)).toBe(OLD_REF);
+      expect(brain.updates).toEqual([]);
+      // A client that checks its upload finds the size it sent.
+      expect((await dav("HEAD", path)).headers.get("content-length")).toBe("0");
+
+      const written = await dav("PUT", path, { body: bytes });
+      expect(written.status).toBe(204);
+      expect(
+        new Uint8Array(await (await dav("GET", path)).arrayBuffer()),
+      ).toEqual(bytes);
+    },
+  );
+
+  it("refuses an empty image where the save itself would be, a new one and a sync client's", async () => {
+    const brain = files();
+    const dav = drive(brain);
+    const empty = async (
+      path: string,
+      headers: Record<string, string> = {},
+    ): Promise<number> =>
+      (await dav("PUT", path, { body: "", headers })).status;
+
+    expect([
+      await empty("/dav/image/cover.png", { "if-match": '"some-older-hash"' }),
+      await empty("/dav/image/cover.png", { "if-none-match": "*" }),
+      await empty("/dav/image/new.png"),
+      await empty("/dav/image/cover.png", { "x-brain-sync": "1" }),
+    ]).toEqual([412, 412, 422, 422]);
+    expect(stored(brain, "cover")).toBe(OLD_REF);
+  });
+
+  it("does not write bytes over an image changed after it was emptied", async () => {
+    const brain = files();
+    const dav = drive(brain);
+    await dav("PUT", "/dav/image/cover.png", { body: "" });
+    const index = brain.entities.findIndex(({ id }) => id === "cover");
+    const current = brain.entities[index];
+    if (!current) throw new Error("No such entity");
+    brain.entities[index] = { ...current, contentHash: "hash-from-studio" };
+
+    const written = await dav("PUT", "/dav/image/cover.png", { body: PNG });
+
+    expect(written.status).toBe(409);
+    expect(stored(brain, "cover")).toBe(OLD_REF);
   });
 
   it("is shown back to the client that sent it, to nobody else, and not for long", async () => {
