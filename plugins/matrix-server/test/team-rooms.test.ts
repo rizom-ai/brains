@@ -959,6 +959,54 @@ describe("the team's room, for one person", () => {
     ]);
   });
 
+  it("tells of an edit whose message is on an earlier page", async () => {
+    const edit = (sender: string, text: string): RoomMessage =>
+      said(
+        `$edit-${text}`,
+        {
+          msgtype: "m.text",
+          body: `* ${text}`,
+          "m.new_content": { msgtype: "m.text", body: text },
+          "m.relates_to": { rel_type: "m.replace", event_id: "$1" },
+        },
+        { sender },
+      );
+    const pages = new Map<string | undefined, RoomMessage[]>([
+      // Nothing but edits: the page before it is read at once.
+      [undefined, [edit(BOB, "forged"), edit("@ada:else", "newest")]],
+      ["1", [edit(ADA, "newer"), said("$2", { msgtype: "m.text", body: "x" })]],
+      ["0", [edit(ADA, "new"), said("$1", { msgtype: "m.text", body: "old" })]],
+    ]);
+    deps.devices.read = async ({
+      before,
+    }): ReturnType<TeamRoomsDeps["devices"]["read"]> => ({
+      messages: pages.get(before) ?? [],
+      before:
+        { "1": "0", "0": undefined }[before ?? ""] ??
+        (before ? undefined : "1"),
+    });
+
+    const newest = await rooms.read({ userId: "ada", roomId: ROOM });
+    expect(newest.messages.map(({ id }) => id)).toEqual(["$2"]);
+    expect(newest.edits).toEqual([
+      { target: "$1", from: BOB, text: "forged" },
+      { target: "$1", from: ADA, text: "newest" },
+      { target: "$1", from: ADA, text: "newer" },
+    ]);
+    // An edit beside its message is in the message, as before.
+    const older = await rooms.read({
+      userId: "ada",
+      roomId: ROOM,
+      before: "0",
+    });
+    expect(older.messages[0]?.body).toEqual({
+      kind: "text",
+      text: "new",
+      edited: true,
+    });
+    expect(older.edits).toBeUndefined();
+  });
+
   it("is written in as them, once per message", async () => {
     const message = { userId: "bob", roomId: ROOM, sendId: "s-1", text: "hi" };
     expect(await rooms.send(message)).toBe("$sent");

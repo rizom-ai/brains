@@ -52,7 +52,13 @@ import {
   type ActingAccount,
   type Newcomer,
 } from "./room-making";
-import { fileOf, fileType, messagesOf } from "./room-messages";
+import {
+  editsBeyond,
+  fileOf,
+  fileType,
+  messagesOf,
+  writerOf,
+} from "./room-messages";
 import { withoutHearts } from "./display-names";
 import type { TeamPerson } from "./team-person";
 import { RoomActivity } from "./room-activity";
@@ -623,19 +629,20 @@ export class TeamRooms {
     const marks = page.messages.flatMap((event) => {
       if (event.type !== "ai.rizom.room.mark") return [];
       const data = roomMarkSchema.safeParse(event.content).data;
-      const from =
-        this.deps.people().find((p) => p.accounts.includes(event.sender))
-          ?.accounts[0] ?? event.sender;
+      const from = writerOf(event.sender, this.deps.people());
       return data ? [{ ...data, from, id: event.eventId }] : [];
     });
-    // Include marks even on pages without visible messages.
+    const edits = editsBeyond(page.messages, this.deps.people());
+    // Include marks and edits even on pages without visible messages.
     const visible: RoomPageView =
       messages.length === 0 && page.before && page.before !== before
         ? await this.read({ userId, roomId, before: page.before })
         : { messages, before: page.before };
-    return marks.length
-      ? { ...visible, marks: [...marks, ...(visible.marks ?? [])] }
-      : visible;
+    return {
+      ...visible,
+      ...(marks.length && { marks: [...marks, ...(visible.marks ?? [])] }),
+      ...(edits.length && { edits: [...edits, ...(visible.edits ?? [])] }),
+    };
   }
 
   /** What was said since they last read, unless the brain is not there. */
