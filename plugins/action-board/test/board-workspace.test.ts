@@ -69,6 +69,11 @@ function daysAgo(days: number): string {
  * A note as a brain holds one: a declared type, so a read hands back its
  * body and its header is only in the stored document.
  */
+const decision = defineEntity({
+  type: "decision",
+  purpose: "A team decision.",
+  metadata: z.object({ status: z.string() }),
+});
 const note = defineEntity({
   type: "note",
   purpose: "A note read as its body.",
@@ -89,7 +94,7 @@ async function brain(cards: Card[]): Promise<ServicePluginContext> {
   await registerAll(
     shell,
     instantiatePluginPackageDefinition(
-      defineEntityPackage({ id: "notes", entities: [note] }),
+      defineEntityPackage({ id: "notes", entities: [note, decision] }),
       {},
       { name: "@fixture/notes", version: "0.1.0" },
     ),
@@ -605,6 +610,54 @@ describe("the Board workspace", () => {
     );
   });
 
+  it("checks decision access, standing, revision and audience before adding a linked card", async () => {
+    const context = await brain([]);
+    const registration = await registered(context);
+    const run = registration.actionHandler;
+    if (!run) throw new Error("Missing Board");
+    for (const id of ["active", "superseded", "hidden"]) {
+      await context.entityService.createEntity({
+        entity: {
+          id,
+          entityType: "decision",
+          metadata: { status: id === "superseded" ? id : "active" },
+          content: "Launch",
+          visibility: id === "hidden" ? "restricted" : "shared",
+        },
+      });
+      const source = await context.entityService.getEntity({
+        entityType: "decision",
+        id,
+        visibilityScope: "restricted",
+      });
+      if (!source) throw new Error("Missing source");
+      const input = {
+        title: "Launch",
+        sourceDecisionId: id,
+        sourceDecisionHash: source.contentHash,
+        expectedVisibility: "shared",
+      };
+      for (const patch of [
+        { sourceDecisionHash: "stale" },
+        { sourceNoteId: "note" },
+        { expectedVisibility: "public" },
+      ])
+        expect(
+          await run(
+            { actionId: "create", input: { ...input, ...patch } },
+            niels,
+          ),
+        ).toHaveProperty("status");
+      const result = await run({ actionId: "create", input }, niels);
+      if (id === "active") expect(result).toEqual({});
+      else expect(result).toHaveProperty("status");
+    }
+    const cards = column(await board(registration), "open");
+    expect(cards).toHaveLength(1);
+    expect(cards[0]?.links).toContainEqual(
+      expect.objectContaining({ label: "Open source decision" }),
+    );
+  });
   it("checks source access, audience and the saved revision before linking a note", async () => {
     const context = await brain([]);
     const registration = await registered(context);

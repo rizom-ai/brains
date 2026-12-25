@@ -18,8 +18,15 @@ export interface CommentPickupDeps {
   extractor: Pick<ChannelCommentExtractor, "extract">;
   /** The entry the messages are about, when they are about one. */
   about: (messages: PositionedMessage[]) => EntryRef | undefined;
-  /** The entry as stored, if the people of the conversation may read it. */
-  entry: (ref: EntryRef) => Promise<CommentedEntry | undefined>;
+  /**
+   * The entry as stored, if the people of the conversation may read it. In
+   * the entry's own room it is read whoever else may read it: a proposal is
+   * shown only to people of the room who can read the entry themselves.
+   */
+  entry: (
+    ref: EntryRef,
+    inItsRoom: boolean,
+  ) => Promise<CommentedEntry | undefined>;
   /** Hands a proposal to whatever keeps comments; nothing when nothing does. */
   propose: (
     proposal: CommentProposal,
@@ -57,7 +64,7 @@ export async function proposeComments(
   // Said among people of whom none is left: there is nobody to propose it to.
   if (batch.audience?.length === 0) return [];
   const ref = batch.about ?? deps.about([...batch.context, ...batch.fresh]);
-  const entry = ref && (await deps.entry(ref));
+  const entry = ref && (await deps.entry(ref, batch.about !== undefined));
   if (!entry) return [];
   const { comments } = await deps.extractor.extract({
     entry,

@@ -103,8 +103,7 @@ export class NewsletterSignups {
   /** Take one sign-up. Throws when it could not be taken. */
   async request(input: NewsletterSubscribeInput): Promise<SignupResult> {
     if ((await this.provider.signupConfirmation()) !== "brain") {
-      await this.provider.createSubscriber(input);
-      return "done";
+      return this.handOver(input);
     }
     const origin = this.origin();
     if (!origin || !(await this.available())) {
@@ -139,6 +138,22 @@ export class NewsletterSignups {
       throw new Error("Newsletter confirmation was not sent");
     }
     return "confirming";
+  }
+
+  /** Have the provider take a sign-up. It mails an address that still has to
+   * confirm each time, so an address with its day's sign-ups is only answered. */
+  private async handOver(input: NewsletterSubscribeInput): Promise<"done"> {
+    await this.sweep();
+    const person = personKey(input.email);
+    if (!(await this.take(person, MAILS_PER_ADDRESS_PER_DAY, DAY)))
+      return "done";
+    try {
+      await this.provider.createSubscriber(input);
+    } catch (error) {
+      await this.giveBack(person);
+      throw error;
+    }
+    return "done";
   }
 
   /** Whether a link still works, without using it. */

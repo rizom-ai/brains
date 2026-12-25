@@ -90,6 +90,12 @@ const WRITE_METHODS = [
 ] as const;
 const METHODS = [...READ_METHODS, ...WRITE_METHODS] as const;
 type DavMethod = (typeof METHODS)[number];
+/**
+ * What the host lets through to a save, far over what the drive accepts: the
+ * drive has to see a save it refuses, so the removal a client may send after
+ * it does not take the file that is there. It reads no more than its limit.
+ */
+const PUT_MAX_BODY_BYTES = 128 * 1024 * 1024;
 /** What a WebDAV client is told it may do: the POST is not WebDAV's. */
 const ALLOW = METHODS.filter((method) => method !== "POST").join(", ");
 
@@ -135,6 +141,7 @@ export function createDavRoutes(
     method,
     // Admitted by the host; authenticated here.
     public: true,
+    ...(method === "PUT" ? { maxBodyBytes: PUT_MAX_BODY_BYTES } : {}),
     handler: async (request): Promise<Response> => {
       // Clients probe with OPTIONS before they have asked for a password.
       if (method === "OPTIONS") return inert(optionsResponse());
