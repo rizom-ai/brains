@@ -82,6 +82,112 @@ describe("convertToSDKTools", () => {
     expect(handler).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps a rejected repeat answerable without starting another review", async () => {
+    const handler = mock(async () => ({ success: true as const }));
+    const { judge } = createMockAIService({
+      returns: { generateObject: { met: false, request: "" } },
+    });
+    const tool = convertToSDKTools(
+      [
+        {
+          name: "playbook_manage",
+          description: "review",
+          visibility: "admin",
+          sideEffects: "writes",
+          inputSchema: {},
+          handler,
+          agentRequest: (args): string | undefined =>
+            args["repeatAfter"] ? "Was a fresh review requested?" : undefined,
+        },
+      ],
+      { conversationId: "room", interfaceType: "web-chat" },
+      { emit: mock(() => {}) },
+      { userText: "Finish the review.", judge },
+    )["playbook_manage"];
+    if (!tool?.execute) throw new Error("Missing review tool");
+    for (const repeatAfter of ["prior", "other"]) {
+      const result = await tool.execute(
+        { action: "start", repeatAfter },
+        { toolCallId: repeatAfter, messages: [], context: {} },
+      );
+      expect(result).toMatchObject({
+        success: false,
+        code: "invalid_input",
+        error: expect.stringContaining("live records"),
+      });
+    }
+    expect(judge).toHaveBeenCalledTimes(1);
+    expect(handler).not.toHaveBeenCalled();
+    await tool.execute(
+      { action: "status" },
+      { toolCallId: "status", messages: [], context: {} },
+    );
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([true, false])(
+    "shows only the opened card's deadline for a detail read (local: %s)",
+    async (localReads) => {
+      const room = { id: "room", status: "done", dueDate: "2027-01-08" };
+      const cards = [{ id: "grant", dueDate: "2027-01-07" }, room];
+      const data = {
+        cards,
+        open: room,
+        members: [{ id: "one", name: "Mina" }],
+        you: "one",
+      };
+      const output = { success: true as const, data };
+      const tool = convertToSDKTools(
+        [
+          {
+            name: "action-board_list",
+            description: "Board",
+            inputSchema: { card: z.string().optional() },
+            visibility: "trusted",
+            sideEffects: "none",
+            handler: async (): Promise<typeof output> => output,
+          },
+        ],
+        { conversationId: "room", interfaceType: "web-chat" },
+        { emit: mock(() => {}) },
+        { localReads },
+      )["action-board_list"];
+      if (!tool?.toModelOutput || !tool.execute)
+        throw new Error("Missing Board tool");
+      const result = await tool.execute(
+        { card: "room" },
+        { toolCallId: "lookup", messages: [], context: {} },
+      );
+      const detail = await tool.toModelOutput({
+        toolCallId: "lookup",
+        input: { card: "room" },
+        output: result,
+      });
+      expect(detail).toEqual({
+        type: "json",
+        value: {
+          success: true,
+          data: { open: room, members: data.members, you: "one" },
+        },
+      });
+      expect(result).toHaveProperty("data.cards.0.dueDate", "2027-01-07");
+      for (const input of [
+        { card: "other" },
+        { card: "room", status: "done" },
+        { card: "room", project: "library" },
+      ]) {
+        expect(
+          await tool.toModelOutput({ toolCallId: "combined", input, output }),
+        ).toEqual({ type: "json", value: output });
+      }
+      const list = { success: true, data: { cards } };
+      for (const input of [{}, { card: "missing" }])
+        expect(
+          await tool.toModelOutput({ toolCallId: "list", input, output: list }),
+        ).toEqual({ type: "json", value: list });
+    },
+  );
+
   it("does not retry or write on an unavailable request check", async () => {
     const handler = mock(async () => ({ success: true as const }));
     const judge = mock(async (): Promise<never> => {

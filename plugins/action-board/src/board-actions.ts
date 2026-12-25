@@ -390,7 +390,9 @@ export const readInput: z.ZodObject<{
 }> = z.object({
   project: projectValue
     .optional()
-    .describe("Only cards in this exact project."),
+    .describe(
+      "Only for a known project value. Never infer it from a title or channel. Omit to find a card across the Board.",
+    ),
   status: z
     .enum(["open", "doing", "blocked", "done"])
     .optional()
@@ -420,7 +422,7 @@ export const boardRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "List Board action items (id, status, assignees, due date), assignable members and `you` (your member id). For moves and adding notes use the listed id and status directly without a second read. Only for text, notes or revision, pass the exact cards[].id as `card`, not a title. Then check `open` for details and retry with the correct id if missing. Open each blocked card before prioritizing blocked work; never guess dependencies from titles.",
+    "List Board action items (id, status, assignees, due date), assignable members and `you` (your member id). For moves and adding notes use the listed id and status directly without a second read. For details pass only `card` with the exact cards[].id. Read its own date, text, notes and revision from `open`. If a filter misses the card, list once without filters. Open each blocked card before prioritizing blocked work; never guess dependencies from titles.",
   permission: "trusted",
   input: readInput,
   output: readOutput,

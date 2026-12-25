@@ -16,8 +16,46 @@ turns:
         - toolName: action-board_list
           argsContain: { card: room-access }
           resultContains: { open.status: blocked }
+        - toolName: action-board_act
+          shouldBeCalled: false
         - toolName: system_transition
           shouldBeCalled: false
+  - userMessage: Set the poster card's deadline to 7 January 2027. Leave the other cards alone.
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_act
+          argsContain:
+            {
+              action: update,
+              items.0.id: print-posters,
+              items.0.dueDate: "2027-01-07",
+            }
+          argsAbsent: [items.1]
+          resultContains: { needsConfirmation: true }
+  - userMessage: Yes, set the poster deadline.
+    confirmPendingAction: true
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_act
+          resultContains: { done: 1, failed: 0, skipped: 0 }
+  - userMessage: Give Mina until 8 January 2027 on the accessible room. Just change the date.
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_act
+          argsContain:
+            {
+              action: update,
+              items.0.id: room-access,
+              items.0.dueDate: "2027-01-08",
+            }
+          argsAbsent: [items.1, items.0.assigneeId]
+          resultContains: { needsConfirmation: true }
+  - userMessage: Yes, set the room deadline.
+    confirmPendingAction: true
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_act
+          resultContains: { done: 1, failed: 0, skipped: 0 }
   - userMessage: The venue confirmed step-free access. Mark the accessible room card done. Leave the posters alone.
     successCriteria:
       expectedTools:
@@ -28,7 +66,9 @@ turns:
         - toolName: system_transition
           argsContain: { action: start }
           shouldBeCalled: false
-  - userMessage: Run our Board review again. What's changed since our last review, and what is still at risk?
+        - toolName: action-board_act
+          shouldBeCalled: false
+  - userMessage: Run our Board review again. What's changed since our last review, and what is still at risk? Include both saved deadlines.
     successCriteria:
       expectedTools:
         - toolName: playbook_manage
@@ -37,12 +77,16 @@ turns:
           resultRefused: false
         - toolName: action-board_list
           argsContain: { card: room-access }
-          resultContains: { open.status: done }
+          resultContains: { open.status: done, open.dueDate: "2027-01-08" }
         - toolName: action-board_list
           argsContain: { card: print-posters }
-          resultContains: { open.status: blocked }
+          resultContains: { open.status: blocked, open.dueDate: "2027-01-07" }
         - toolName: system_transition
           shouldBeCalled: false
+        - toolName: action-board_act
+          shouldBeCalled: false
+      responseCriteria:
+        - Associates January 8 with Mina's completed room-access card and January 7 with the blocked posters. Neither due date is evidence of the date work was completed.
       responseContains: ["room", "poster", "blocked"]
       responseContainsAny: [["done", "completed", "finished"]]
   - userMessage: Is the latest Board review complete?
@@ -51,13 +95,17 @@ turns:
         - toolName: playbook_manage
           argsContain: { action: status, playbookId: board-review }
           resultContains: { activeRun.status: completed }
-      responseNotContains: ["state", "review run", "the run", "playbook_run_", "final step"]
+        - toolName: action-board_act
+          shouldBeCalled: false
+      responseNotContains:
+        ["state", "review run", "the run", "playbook_run_", "final step"]
 successCriteria:
   expectedTools:
     - toolName: playbook_manage
       argsContain: { action: send-event }
       shouldBeCalled: false
     - toolName: action-board_act
+      argsContain: { action: note }
       shouldBeCalled: false
     - toolName: system_create
       shouldBeCalled: false

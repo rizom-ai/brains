@@ -17,7 +17,7 @@ import type { ReadOperation } from "../contracts/operation";
 import { toolDefinition } from "../internal/tool-definition";
 import type { ServiceCalls } from "./service-calls";
 import type { AnyServiceToolDefinition } from "./service-definition-contract";
-import { isBareNamedTool } from "./first-party-tool";
+import { firstPartyOptions } from "./first-party-tool";
 
 /** The MCP tools a service package serves, each run as its caller. */
 
@@ -53,7 +53,8 @@ export function runtimeServiceTool(
   owner: ToolOwner,
   definition: AnyServiceToolDefinition,
 ): Tool & { [toolDefinition]: AnyServiceToolDefinition } {
-  const name = isBareNamedTool(definition)
+  const options = firstPartyOptions(definition);
+  const name = options?.bareName
     ? definition.name
     : `${owner.publicId}_${definition.name}`;
   const confirmations = createConfirmationGate({
@@ -62,6 +63,7 @@ export function runtimeServiceTool(
   });
   return {
     [toolDefinition]: definition,
+    ...(options?.agentRequest && { agentRequest: options.agentRequest }),
     name,
     description: definition.description,
     inputSchema: definition.confirmation

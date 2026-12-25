@@ -117,6 +117,32 @@ describe("buildTurnToolCalls", () => {
     ]);
   });
 
+  it("keeps a completed review as the lookup target, never a new start", () => {
+    const toolName = "playbook_manage";
+    const completed = { id: "prior", status: "completed" };
+    const named = { playbookId: "opportunity-review" };
+    const lookup = { toolName, ok: true, checkedRunId: "prior" };
+    expect(
+      buildTurnToolCalls([
+        {
+          toolName,
+          args: { action: "status", ...named },
+          data: { activeRun: completed },
+        },
+        {
+          toolName,
+          args: { action: "start", ...named },
+          data: { completedReview: completed },
+        },
+        {
+          toolName,
+          args: { action: "status" },
+          data: { activeRun: completed },
+        },
+      ]),
+    ).toEqual([lookup, lookup, { toolName, ok: true }]);
+  });
+
   it("records each call in order, by name and whether it answered", () => {
     expect(
       buildTurnToolCalls([
