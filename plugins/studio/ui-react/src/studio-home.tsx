@@ -40,6 +40,8 @@ const CONVERSATION_LIMIT = 2;
 
 export interface StudioHomeProps {
   role: AuthAccountRole;
+  /** They may not make a note public. */
+  noPublicNotes?: boolean | undefined;
   /** Opens a Studio path in place. */
   onNavigate: (href: string) => void;
   /** Opens Chat with the text ready to send. */
@@ -233,6 +235,7 @@ function RecentlyPublished(props: {
 /** The capture box: a note saved without choosing a type, or a question for Chat. */
 function Composer(props: {
   role: StudioHomeProps["role"];
+  noPublicNotes: StudioHomeProps["noPublicNotes"];
   onAsk: (text: string) => void;
   onNavigate: (href: string) => void;
   canAsk: boolean;
@@ -344,11 +347,13 @@ function Composer(props: {
               notes.updateHome({ visibility: event.currentTarget.value })
             }
           >
-            {noteAudiences(props.role).map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
+            {noteAudiences(props.role, props.noPublicNotes).map(
+              ({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ),
+            )}
           </NativeSelect>
         </span>
         <Button
@@ -491,6 +496,7 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
       </header>
       <Composer
         role={props.role}
+        noPublicNotes={props.noPublicNotes}
         onAsk={props.onAsk}
         onNavigate={props.onNavigate}
         canAsk={props.chatApiPath !== undefined}

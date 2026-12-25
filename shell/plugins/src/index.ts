@@ -283,6 +283,7 @@ export {
 export {
   groupsOfMember,
   keptForMember,
+  membershipsOf,
   type GroupMember,
   type HoldingGroup,
   type KeptForMember,
@@ -646,6 +647,8 @@ export {
   generateMarkdownWithFrontmatter,
   preserveSourceFrontmatter,
   getPublishBoundaryState,
+  makesPublic,
+  makingPublicRefusal,
   requiredUpdateActions,
   parseMarkdownWithFrontmatter,
   EntityValidationError,

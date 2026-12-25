@@ -37,7 +37,7 @@ describe("WebDAV creating files", () => {
           entityType: "post",
           id: "brand-new",
           content: body,
-          visibility: "public",
+          visibility: "shared",
           metadata: { title: "Brand new", status: "draft" },
         }),
       }),

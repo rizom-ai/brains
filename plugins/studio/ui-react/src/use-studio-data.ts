@@ -9,6 +9,7 @@ import { STUDIO_CHAT_WORKSPACE_RENDERER } from "../../src/chat-workspace";
 import { STUDIO_OVERVIEW_WORKSPACE_ID } from "../../src/overview-constants";
 import { type AgentTarget, type StudioWorkspaceInfo } from "./api";
 import { visibleFieldValues } from "./entity-fields";
+import { withEntryAccess } from "./entry-access";
 import { creationIdPath } from "./editor-workflow";
 import {
   removeEntity,
@@ -221,7 +222,13 @@ export function useStudioData(input: StudioDataInput): StudioData {
     // its own.
     enabled: entityType !== null && (activeEntityId === null || types !== null),
   });
-  const schema = entityType ? (entitySchemaQuery.data ?? null) : null;
+  const typeSchema = entityType ? (entitySchemaQuery.data ?? null) : null;
+  const accessFields =
+    mode.kind === "edit" ? mode.entity.accessFields : undefined;
+  const schema = useMemo(
+    () => withEntryAccess(typeSchema, accessFields),
+    [typeSchema, accessFields],
+  );
   const createPath = creationIdPath(mode);
   const destinationQuery = useQuery(
     destinationQueryOptions(

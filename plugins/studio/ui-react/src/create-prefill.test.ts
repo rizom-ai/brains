@@ -203,3 +203,23 @@ describe("Studio create prefill", () => {
     });
   });
 });
+
+it("keeps the default level when the one asked for is not offered", () => {
+  const { draft } = createPrefilledDraft(
+    [
+      {
+        name: "visibility",
+        label: "Visibility",
+        widget: "select",
+        default: "shared",
+        options: ["shared"],
+      },
+    ],
+    {
+      title: "Launch",
+      visibility: "public",
+      source: { label: "Room", href: "/studio" },
+    },
+  );
+  expect(draft["visibility"]).toBe("shared");
+});

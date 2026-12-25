@@ -168,7 +168,7 @@ export async function runCreateInterceptor(
       },
     };
   }
-  const transformedPolicyError = entityActionRefusal(
+  const transformedPolicyError = await entityActionRefusal(
     services,
     transformedInput.entityType,
     "create",
@@ -352,7 +352,12 @@ export async function resolveCreateTarget(
   if (
     existing.metadata["status"] === "failed" &&
     actingPermissionLevel(toolContext) === "admin" &&
-    !entityActionRefusal(services, target.entityType, "delete", toolContext)
+    !(await entityActionRefusal(
+      services,
+      target.entityType,
+      "delete",
+      toolContext,
+    ))
   ) {
     return {
       kind: "ok",

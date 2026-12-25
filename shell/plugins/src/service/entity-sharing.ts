@@ -21,7 +21,7 @@ import {
   type GrantedRecordsDeps,
   type ReceivedRecord,
 } from "./granted-records";
-import { groupsOfMember, keptForMember } from "./kept-targets";
+import { groupsOfMember, keptForMember, membershipsOf } from "./kept-targets";
 
 export type { ReaderView } from "./entity-reader";
 export type { ReceivedRecord } from "./granted-records";
@@ -127,6 +127,14 @@ export interface ServiceEntitySharing {
    */
   groups(principal: AuthPrincipal): Promise<KeepingGroup[]>;
   /**
+   * The names of the groups this person is a member of, for what their groups
+   * let them do: an Admin's own, not every one, and none for a Public or
+   * inactive account. Membership is read at the call: ask once per request
+   * and never keep it for another. Nothing is read, and there are none, while
+   * the brain grants no group an action.
+   */
+  memberGroupNames(principal: AuthPrincipal): Promise<string[]>;
+  /**
    * A restricted record kept for a group this person can name, as its source,
    * whatever their role reads. Membership is read now; a view is still
    * required, so a type that never reaches a reader is never kept.
@@ -171,12 +179,13 @@ export interface ServiceEntitySharing {
 
 /**
  * What a surface that lists and saves records for a signed-in person needs
- * of their groups: which records those are given, and whether one is still
- * kept for them. Nothing here keeps, shares or ends anything.
+ * of their groups: which records those are given, whether one is still kept
+ * for them, and the groups' names. Nothing here keeps, shares or ends
+ * anything.
  */
 export type ServiceGroupRecords = Pick<
   ServiceEntitySharing,
-  "keptTargets" | "kept"
+  "keptTargets" | "kept" | "memberGroupNames"
 >;
 
 // A grant, an editor save and a Board action may come from different plugins
@@ -282,6 +291,15 @@ export function entitySharingOf(
         groupId: id,
         name,
       }));
+    },
+    async memberGroupNames(principal): Promise<string[]> {
+      if (
+        principal.status !== "active" ||
+        !context.permissions.hasGroupActions()
+      )
+        return [];
+      const groups = await membershipsOf(context.auth.get(), principal);
+      return groups.map(({ name }) => name);
     },
     kept,
     async keptTargets(principal, entityType): Promise<EntitySharingTarget[]> {
