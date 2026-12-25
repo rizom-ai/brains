@@ -5,7 +5,7 @@ import type {
   AssignableMember,
   AuthAppPasswordGrant,
   AttachAuthIdentityInput,
-  AuthIdentitySummary,
+  AuthIdentityDetail,
   AuthAdminRole,
   AuthAdminStatus,
   AuthAdminUserSummary,
@@ -99,7 +99,7 @@ export interface AuthBackend {
     userId: string;
     identityId: string;
   }): Promise<void>;
-  listUserIdentities(userId: string): Promise<AuthIdentitySummary[]>;
+  listUserIdentities(userId: string): Promise<AuthIdentityDetail[]>;
   revokePasskey(
     credentialId: string,
     context?: AuthMutationContext,

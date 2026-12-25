@@ -1,5 +1,83 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1233
+
+### Patch Changes
+
+- [#2008](https://github.com/rizom-ai/brains/pull/2008) [`40563a2`](https://github.com/rizom-ai/brains/commit/40563a2e6506d41453be17309711319ef3fc8c58) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Matrix account an admin attaches under People is invited to the team's rooms by its Matrix ID, whatever display label it has. Before, a label such as "Ada at work" was used as the ID, so the person was never invited and the brain logged the failure every minute. An invitation that fails now waits a minute before the next try, then twice as long each time, up to a day. When it is down to once a day, one warning in the log names the person and the account. An account that cannot be invited no longer keeps the person's other accounts out.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1233
+  - @brains/contracts@0.2.0-alpha.1233
+  - @brains/db@0.2.0-alpha.1233
+  - @brains/utils@0.2.0-alpha.1233
+  - @brains/plugins@0.2.0-alpha.1233
+
+## 0.2.0-alpha.1232
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1232
+  - @brains/contracts@0.2.0-alpha.1232
+  - @brains/db@0.2.0-alpha.1232
+  - @brains/utils@0.2.0-alpha.1232
+  - @brains/plugins@0.2.0-alpha.1232
+
+## 0.2.0-alpha.1231
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1231
+  - @brains/contracts@0.2.0-alpha.1231
+  - @brains/db@0.2.0-alpha.1231
+  - @brains/utils@0.2.0-alpha.1231
+  - @brains/plugins@0.2.0-alpha.1231
+
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1230
+  - @brains/contracts@0.2.0-alpha.1230
+  - @brains/db@0.2.0-alpha.1230
+  - @brains/utils@0.2.0-alpha.1230
+  - @brains/plugins@0.2.0-alpha.1230
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1229
+  - @brains/contracts@0.2.0-alpha.1229
+  - @brains/db@0.2.0-alpha.1229
+  - @brains/utils@0.2.0-alpha.1229
+  - @brains/plugins@0.2.0-alpha.1229
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1228
+  - @brains/contracts@0.2.0-alpha.1228
+  - @brains/db@0.2.0-alpha.1228
+  - @brains/utils@0.2.0-alpha.1228
+  - @brains/plugins@0.2.0-alpha.1228
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- Updated dependencies [[`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce)]:
+  - @brains/plugins@0.2.0-alpha.1227
+  - @brains/notifications@0.2.0-alpha.1227
+  - @brains/contracts@0.2.0-alpha.1227
+  - @brains/db@0.2.0-alpha.1227
+  - @brains/utils@0.2.0-alpha.1227
+
 ## 0.2.0-alpha.1226
 
 ### Patch Changes

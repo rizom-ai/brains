@@ -111,6 +111,26 @@ CERTIFICATE_PEM=
 PRIVATE_KEY_PEM=
 `;
 
+export const nightlyBackupEnvSchema = `# ---- nightly backups off the server (optional; used by the deploy job, not the brain) ----
+
+# 32 random bytes as unpadded base64url; keep a copy outside GitHub
+# @sensitive
+BRAIN_BACKUP_KEY=
+
+BRAIN_BACKUP_S3_ENDPOINT=
+
+BRAIN_BACKUP_S3_BUCKET=
+
+# @sensitive
+BRAIN_BACKUP_S3_ACCESS_KEY_ID=
+
+# @sensitive
+BRAIN_BACKUP_S3_SECRET_ACCESS_KEY=
+
+# Only for a bucket that needs a region; R2 does not
+BRAIN_BACKUP_S3_REGION=
+`;
+
 export function backendBootstrapEnvSchema(backend: string): string {
   if (backend === "none") {
     return "";
@@ -141,6 +161,7 @@ export const deployScriptNames = [
   "install-nightly-backup.ts",
   "move-brain-volume.ts",
   "origin-firewall.ts",
+  "place-restored-brain.ts",
   "predeploy-backup-capture.ts",
   "predeploy-backup-remote-steps.ts",
   "predeploy-backup-report.ts",

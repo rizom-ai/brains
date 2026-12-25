@@ -1,3 +1,4 @@
+import { matrixUserIdSchema, type AuthIdentityDetail } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 
 /** A link waiting to be opened: whose it is, for which account, until when. */
@@ -13,7 +14,20 @@ export const matrixLinkStateSchema: z.ZodObject<{
 
 export type MatrixLinkState = z.output<typeof matrixLinkStateSchema>;
 
-const MATRIX_USER_ID = /^@[a-z0-9._=/+-]+:[A-Za-z0-9.-]+(:[0-9]+)?$/;
+/**
+ * The Matrix account an identity stands for; none for anything else, or for
+ * one that is gone. Its label is a name for people, which only for identities
+ * kept without their account can be the id itself.
+ */
+export function matrixIdOf(
+  identity: Pick<
+    AuthIdentityDetail,
+    "type" | "revokedAt" | "subject" | "label"
+  >,
+): string | undefined {
+  if (identity.type !== "matrix" || identity.revokedAt) return undefined;
+  return matrixUserIdSchema.safeParse(identity.subject ?? identity.label).data;
+}
 
 /** Where the one-time link points; the brain serves it. */
 export const MATRIX_LINK_PATH = "/matrix/link";
@@ -49,8 +63,10 @@ export class MatrixLinks {
   }
 
   async start(input: { userId: string; matrixUserId: string }): Promise<void> {
-    const matrixUserId = input.matrixUserId.trim();
-    if (!MATRIX_USER_ID.test(matrixUserId)) {
+    const { data: matrixUserId } = matrixUserIdSchema.safeParse(
+      input.matrixUserId,
+    );
+    if (!matrixUserId) {
       throw new Error("Enter a full Matrix id, like @name:server");
     }
     if (matrixUserId.endsWith(`:${this.deps.serverName}`)) {

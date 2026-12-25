@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { Window, type HTMLElement } from "happy-dom";
+import type { Window, HTMLElement } from "happy-dom";
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "@rizom/site";
 import site from "../src";
 import { supportSections } from "../src/foundation/support";
+import { pageWindow } from "./page-window";
 
 const component = z.custom<ComponentType<Record<string, unknown>>>(
   (value) => typeof value === "function",
@@ -85,7 +86,7 @@ async function send(values: Record<string, string>): Promise<void> {
 
 describe("the pledge form on /support", () => {
   beforeEach(() => {
-    window = new Window({ url: "https://rizom.test/support" });
+    window = pageWindow("/support");
     window.document.body.innerHTML = html;
     requests = [];
   });

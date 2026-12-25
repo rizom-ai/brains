@@ -11,6 +11,7 @@ import {
   spaceNoticeContract,
   type AgentResponse,
   type DoorSpeaker,
+  MATRIX_USER_ID_PATTERN,
   type MatrixBotCredentials,
   type MatrixEncryptAnswer,
   type StudioEntryContext,
@@ -83,11 +84,7 @@ import { DiscordDoor } from "./discord-door";
 import { SlackDoor } from "./slack-door";
 import { openForgottenMessages } from "./forgotten-messages";
 import type { TellSlackDoor } from "./door-slack-adapter";
-import {
-  MATRIX_USER_ID_PATTERN,
-  MatrixDelivery,
-  checkMatrixLogin,
-} from "./matrix-delivery";
+import { MatrixDelivery, checkMatrixLogin } from "./matrix-delivery";
 import { encryptAsBot } from "./matrix-encryption";
 import { matrixInviteDecision } from "./matrix-invites";
 import { CHAT_PLATFORMS, type ChatPlatform, type ChatThread } from "./types";

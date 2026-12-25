@@ -1132,6 +1132,34 @@ describe("ServerManager (in-process)", () => {
     expect(await operate.json()).toEqual(report);
   });
 
+  it("answers 200 with a warning listed", async () => {
+    const report: RuntimeReadiness = {
+      status: "ready",
+      operationalStatus: "operational",
+      checkedAt: "2026-07-30T12:00:00.000Z",
+      checks: [
+        {
+          name: "shell:nightly-backup",
+          status: "warning",
+          message: "Nightly backups have stopped",
+        },
+      ],
+      resources: testResourceSignals(),
+    };
+    const m = setup({ getReadinessData: async () => report });
+    await m.start();
+
+    const operate = await fetch(
+      `${m.getStatus().productionUrl}/health/operate`,
+    );
+
+    expect(operate.status).toBe(200);
+    expect(await operate.json()).toEqual({
+      ...report,
+      checks: [{ name: "shell:nightly-backup", status: "warning" }],
+    });
+  });
+
   it("reports operational metadata failures without changing routing readiness", async () => {
     const m = setup({
       getReadinessData: async () => ({
