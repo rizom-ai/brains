@@ -81,6 +81,7 @@ import {
 } from "../../src/room-notes-contract";
 import {
   roomAssignmentView,
+  type AssignmentUpdate,
   type RoomAssignmentAction,
   type RoomAssignmentView,
 } from "../../src/room-assignment-contract";
@@ -221,7 +222,7 @@ export class StudioApi {
   ): Promise<ReviewView> {
     return reviewView.parse(
       await this.sendJson<unknown>(
-        this.path("room-missed"),
+        this.path("room-review"),
         { expectedUserId, roomId, review },
         { signal },
       ),
@@ -229,7 +230,7 @@ export class StudioApi {
   }
   async roomPlan(expectedUserId: string, plan: PlanAction): Promise<PlanView> {
     return planView.parse(
-      await this.sendJson<unknown>(this.path("room-missed"), {
+      await this.sendJson<unknown>(this.path("room-plan"), {
         expectedUserId,
         plan,
       }),
@@ -1021,8 +1022,8 @@ export class StudioApi {
     signal: AbortSignal,
   ): Promise<string | null> {
     const response = await this.sendJson<{ id: string | null }>(
-      this.path("room-missed"),
-      { roomId, expectedUserId, watch },
+      this.path("room-topic"),
+      { roomId, expectedUserId, ...watch },
       { signal },
     );
     return response.id && watch.ids.includes(response.id) ? response.id : null;
@@ -1031,20 +1032,13 @@ export class StudioApi {
   async shareAssignment(
     roomId: string,
     expectedUserId: string,
-    assignmentUpdate: {
-      id: string;
-      state: string;
-      sendId: string;
-      text: string;
-      confirmed: true;
-      thread?: string;
-    },
+    update: AssignmentUpdate,
   ): Promise<string> {
     return roomSendContract.response.parse(
-      await this.sendJson<unknown>(this.path("room-missed"), {
+      await this.sendJson<unknown>(this.path("room-assignment-update"), {
         roomId,
         expectedUserId,
-        assignmentUpdate,
+        update,
       }),
     ).messageId;
   }
@@ -1054,7 +1048,7 @@ export class StudioApi {
     assignment: RoomAssignmentAction,
   ): Promise<RoomAssignmentView> {
     return roomAssignmentView.parse(
-      await this.sendJson<unknown>(this.path("room-missed"), {
+      await this.sendJson<unknown>(this.path("room-assignment"), {
         roomId,
         expectedUserId,
         assignment,

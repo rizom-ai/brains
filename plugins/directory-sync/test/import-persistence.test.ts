@@ -120,6 +120,7 @@ describe("persistImportEntity authority", () => {
           persistenceOrigin: "directory-sync",
           conditionalWrite: { expectedRevision: null },
           contentForm: "document",
+          guardedFields: "all",
         },
       }),
     );
@@ -134,6 +135,7 @@ describe("persistImportEntity authority", () => {
           replaceInstance: true,
           conditionalWrite: { expectedRevision: "observed-revision" },
           contentForm: "document",
+          guardedFields: "all",
         },
       }),
     );

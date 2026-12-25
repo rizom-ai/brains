@@ -3,7 +3,11 @@ import {
   type ContentVisibility,
 } from "@brains/sdk/internal/service-runtime";
 import type { IEntityService } from "@brains/sdk/internal/entity-runtime";
-import { actorRefKey, type ActorRef } from "@brains/contracts";
+import {
+  actorRefKey,
+  type ActorRef,
+  type EntitySharingTarget,
+} from "@brains/contracts";
 import { ACTION_ITEM_ENTITY_TYPE } from "./constants";
 import {
   actionItemAssigneeHash,
@@ -48,6 +52,8 @@ export interface ActionItemMoveDeps {
   entityService: Pick<IEntityService, "getEntity" | "updateEntity">;
   /** The writer's reach: a card they cannot read is a card they cannot change. */
   visibilityScope: ContentVisibility;
+  /** The cards kept for the writer's groups, beside those of their level. */
+  keptTargets?: readonly EntitySharingTarget[] | undefined;
   now?: () => Date;
 }
 
@@ -99,6 +105,7 @@ async function writeActionItem(
         entityType: ACTION_ITEM_ENTITY_TYPE,
         id,
         visibilityScope: deps.visibilityScope,
+        ...(deps.keptTargets && { keptTargets: deps.keptTargets }),
       },
       actionItemSchema,
     );
@@ -386,6 +393,18 @@ function originMetadata(
   };
 }
 
+/** A card's heading, and its words: its text, or its title before any cut. */
+function wording(request: { title: string; text: string }): {
+  title: string;
+  text: string;
+} {
+  const whole = request.title.replace(/\s+/g, " ").trim();
+  return {
+    title: truncateText(whole, 80),
+    text: request.text.trim() || whole,
+  };
+}
+
 /** Add an open card someone asked for, naming who asked and where. */
 export async function createActionItem(
   deps: Omit<TrackInboxItemDeps, "entityService"> & {
@@ -393,7 +412,7 @@ export async function createActionItem(
   },
   request: CreateActionItemRequest,
 ): Promise<CreateActionItemResult> {
-  const title = truncateText(request.title.replace(/\s+/g, " ").trim(), 80);
+  const { title, text } = wording(request);
   const id = request.id ?? boardCardId(title);
   if (
     request.id !== undefined &&
@@ -421,7 +440,6 @@ export async function createActionItem(
       },
     ],
   };
-  const text = request.text.trim() || title;
   const card = request.projected
     ? foundCard(title, text, metadata)
     : {
@@ -519,8 +537,8 @@ export async function reviseActionItem(
     dueDate: _dueDate,
     ...unassigned
   } = entity.metadata;
-  const title = truncateText(request.title.replace(/\s+/g, " ").trim(), 80);
-  const revised = foundCard(title, request.text.trim() || title, {
+  const { title, text } = wording(request);
+  const revised = foundCard(title, text, {
     ...unassigned,
     ...(request.dueDate ? { dueDate: request.dueDate } : {}),
     ...(request.assignee

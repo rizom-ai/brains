@@ -11,9 +11,12 @@
 import type { ReviewComparisonReader } from "./review-comparison";
 import { getErrorMessage } from "@brains/utils/error";
 import { createPrefixedId } from "@brains/utils/id";
+import { z } from "@brains/utils/zod";
 import {
   ASSISTANT_TURN_METADATA_KEY,
+  agentContextPermissionLevelSchema,
   assistantTurnSchema,
+  type AssistantTurn,
 } from "@brains/contracts";
 import type {
   ConversationMessageAddedPayload,
@@ -33,8 +36,11 @@ import {
   getState,
   hasSatisfiedGateVerdicts,
   playbookStepKey,
+  proofMatchesWrite,
   transitionRequiresGateVerdict,
+  type PlaybookWrite,
 } from "./run-machine";
+import type { RunResolver, TurnTargets } from "./run-resolver";
 
 // The event's snapshot travels only to this check, never into run history.
 interface GateTrigger {
@@ -71,6 +77,7 @@ export interface GoalCheck {
 
 export interface RunEngineDeps {
   store: PlaybookRunStore;
+  resolver: Pick<RunResolver, "resolve">;
   reviews?: Pick<ReviewComparisonReader, "capture" | "definitions">;
   goalCheck: GoalCheck;
   getPlaybook: (
@@ -111,25 +118,34 @@ function gateVerdictKey(verdict: PlaybookGateVerdict): string {
   return [verdict.stateId, ...verdict.goal].join("\u0000");
 }
 
+const recordedWriteSchema: z.ZodType<PlaybookWrite> = z.object({
+  operation: z.enum(["created", "updated"]),
+  entityType: z.string(),
+  entityId: z.string(),
+});
+
+/** The level of everyone who reads the answer; unstated, it was a visitor. */
+const replyLevelSchema = z.object({
+  userPermissionLevel: agentContextPermissionLevelSchema.default("public"),
+});
+
 function matchingWriteProof(
   proofs: string[],
   evidence: PlaybookRunEvidence[],
   run: PlaybookRun,
 ): string | undefined {
-  return proofs.find((proof) => {
-    const [operation, type, id] = proof.split(":");
-    return evidence.some(
-      ({ kind, stateId, data, observedAt }) =>
-        kind === "entity_event" &&
-        stateId === run.currentState &&
-        (!run.stateEnteredAt || observedAt >= run.stateEnteredAt) &&
-        data["entityType"] === type &&
-        (id === "*" || data["entityId"] === id) &&
-        (operation === "saved"
-          ? data["operation"] === "created" || data["operation"] === "updated"
-          : data["operation"] === operation),
-    );
+  const writes = evidence.flatMap(({ kind, stateId, data, observedAt }) => {
+    const write = recordedWriteSchema.safeParse(data);
+    return kind === "entity_event" &&
+      stateId === run.currentState &&
+      (!run.stateEnteredAt || observedAt >= run.stateEnteredAt) &&
+      write.success
+      ? [write.data]
+      : [];
   });
+  return proofs.find((proof) =>
+    writes.some((write) => proofMatchesWrite(proof, write)),
+  );
 }
 
 const MAX_REPLY_EVIDENCE_CHARACTERS = 4000;
@@ -167,6 +183,17 @@ function previewText(value: string): string {
   return normalized.length > 500
     ? `${normalized.slice(0, 497)}...`
     : normalized;
+}
+
+/** The runs this turn's successful calls started or looked up by name. */
+function turnTargets(turn: AssistantTurn): TurnTargets {
+  const calls = (turn.toolCalls ?? []).filter(
+    (call) => call.ok && call.toolName === "playbook_manage",
+  );
+  return {
+    started: new Set(calls.flatMap(({ startedRunId }) => startedRunId ?? [])),
+    checked: new Set(calls.flatMap(({ checkedRunId }) => checkedRunId ?? [])),
+  };
 }
 
 export class RunEngine {
@@ -251,23 +278,17 @@ export class RunEngine {
     operation: "created" | "updated",
     change: EntityChangePayload,
   ): Promise<{ recorded: boolean }> {
-    const { entityType, entityId, runId, conversationId, toolCallId } = change;
-    const run = runId
-      ? await this.deps.store.findById(runId)
-      : conversationId
-        ? await this.deps.store.findActiveByConversation(conversationId)
-        : undefined;
-    if (run?.status !== "active") return { recorded: false };
-    if (change.playbookStep) {
-      if (change.playbookStep !== playbookStepKey(run))
-        return { recorded: false };
-    } else {
-      // Save only does not add the detour to the guide's history. A later
-      // step must not treat that note as something the guide had saved.
-      const playbook = await this.deps.getPlaybook(run.playbookId);
-      if (playbook && getState(playbook.body, run.currentState)?.verifyWrite)
-        return { recorded: false };
-    }
+    const { entityType, entityId, conversationId, toolCallId } = change;
+    const resolved = await this.deps.resolver.resolve({
+      kind: "write",
+      level: change.userPermissionLevel ?? "public",
+      write: { operation, entityType, entityId },
+      conversationId,
+      runId: change.runId,
+      step: change.playbookStep,
+    });
+    if (resolved.kind !== "one") return { recorded: false };
+    const { run } = resolved.found;
 
     const evidence: PlaybookRunEvidence = {
       id: createPrefixedId("playbook_evidence"),
@@ -312,36 +333,21 @@ export class RunEngine {
     const turn = recordedTurn.data;
     const { conversationId, messageId, content } = reply;
 
-    // A conversation can have several paused reviews. A successful start is
-    // authoritative; otherwise a named status read can identify a resumption,
-    // but never grant first-turn proof. Don't guess from storage order.
-    const active = (
-      await this.deps.store.listActiveByConversation(conversationId)
-    ).filter((candidate) => candidate.status === "active");
-    const calls =
-      turn.toolCalls?.filter(
-        (call) => call.ok && call.toolName === "playbook_manage",
-      ) ?? [];
-    const targets = new Set(
-      calls.flatMap((call) => (call.startedRunId ? [call.startedRunId] : [])),
+    const { userPermissionLevel: level } = replyLevelSchema.parse(
+      reply.metadata,
     );
-    if (!targets.size) {
-      for (const call of calls)
-        if (call.checkedRunId) targets.add(call.checkedRunId);
-    }
-    const run =
-      targets.size === 1
-        ? active.find((candidate) => targets.has(candidate.id))
-        : targets.size === 0 && active.length === 1
-          ? active[0]
-          : undefined;
-    if (!run) return { recorded: false };
+    const resolved = await this.deps.resolver.resolve({
+      kind: "reply",
+      conversationId,
+      level,
+      targets: turnTargets(turn),
+    });
+    if (resolved.kind !== "one") return { recorded: false };
+    const { run, guide, state } = resolved.found;
     if (!run.stateEnteredAt) return { recorded: false };
-    const playbook = await this.deps.getPlaybook(run.playbookId);
-    if (run.playbookVersion !== playbook?.version) return { recorded: false };
     if (run.stateEnteredAt > turn.startedAt) {
       const startedHere =
-        run.currentState === playbook.body.initialState &&
+        run.currentState === guide?.body.initialState &&
         run.stateEnteredAt === run.startedAt &&
         run.completedStates.length === 0 &&
         turn.toolCalls?.some(
@@ -352,7 +358,6 @@ export class RunEngine {
         );
       if (!startedHere) return { recorded: false };
     }
-    const state = getState(playbook.body, run.currentState);
     if (!state?.provenBy?.includes("reply")) return { recorded: false };
 
     // A progress check can describe a plausible first move without delivering

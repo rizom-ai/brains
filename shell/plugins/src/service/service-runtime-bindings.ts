@@ -85,9 +85,9 @@ export function bindServiceSlot<TContext extends object>(
       return entitySharingOf(context);
     },
     groupRecords: () => {
-      if (owner.pluginId !== "webdav")
+      if (owner.pluginId !== "webdav" && owner.pluginId !== "action-board")
         throw new Error(
-          "Only the drive reads the records of a person's groups",
+          "Only the drive and the Board read the records of a person's groups",
         );
       const { keptTargets, kept, memberGroupNames } = entitySharingOf(context);
       return Object.freeze({ keptTargets, kept, memberGroupNames });

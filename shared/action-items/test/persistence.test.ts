@@ -1034,3 +1034,57 @@ describe("the card an Inbox item and the board both write", () => {
     ]);
   });
 });
+
+describe("a card whose title is longer than a heading", () => {
+  const long = `Ask the harbor office ${"about the lease ".repeat(8)}today`;
+  const card = { title: long, text: "", actor: niels } as const;
+
+  async function body(service: EntityService, id: string): Promise<string> {
+    const entity = await service.getEntity(
+      { entityType: "action-item", id, visibilityScope: "shared" },
+      actionItemSchema,
+    );
+    if (!entity) throw new Error("No card");
+    return actionItemBody(entity.content);
+  }
+
+  it("keeps every word in its body, when added and when revised", async () => {
+    const service = await brain();
+    const deps = {
+      entityService: service,
+      visibility: "shared",
+      now: at,
+    } as const;
+    const { id } = await createActionItem(deps, {
+      ...card,
+      origin: { kind: "board" },
+    });
+    expect(await body(service, id)).toContain(long);
+
+    const found = await createActionItem(deps, {
+      ...card,
+      title: "Ask",
+      id: "found",
+      projected: true,
+      origin: {
+        kind: "conversation",
+        conversationId: "conv-1",
+        interfaceType: "cli",
+        channelId: "cli",
+      },
+    });
+    expect(
+      await reviseActionItem(
+        { entityService: service, visibilityScope: "shared" },
+        {
+          id: found.id,
+          title: long,
+          text: "",
+          assignee: undefined,
+          dueDate: undefined,
+        },
+      ),
+    ).toEqual({ status: "revised" });
+    expect(await body(service, found.id)).toContain(long);
+  });
+});

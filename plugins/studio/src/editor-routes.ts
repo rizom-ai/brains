@@ -71,6 +71,7 @@ import {
 } from "./editor-assist";
 import {
   getTypeCapabilities,
+  requireEntityAction,
   studioMutationOptions,
   toStudioWorkspaceActor,
 } from "./editor-access";
@@ -456,6 +457,14 @@ export function createEditorRoutes(
         );
         if (!change.success)
           return jsonResponse({ error: "Invalid carrier change" }, 400);
+        // As the page offers it: to whoever may update a project.
+        const denied = await requireEntityAction(
+          getContext(),
+          "project",
+          "update",
+          access,
+        );
+        if (denied) return denied;
         const outcome = await changeProjectCarrier(
           getContext(),
           {
