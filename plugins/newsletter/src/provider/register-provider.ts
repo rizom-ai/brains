@@ -34,8 +34,8 @@ export interface NewsletterProviderRegistration {
 const SIGNUP_TAKEN: Readonly<Record<SignupConfirmation, string>> = {
   brain: "Check your email for a link to confirm your subscription.",
   provider:
-    "Thanks, we have your request. If you're new here, check your email to confirm.",
-  none: "Thanks, we have your request.",
+    "Thanks, we have your request. If you're new here or coming back, check your email to confirm.",
+  none: "Thanks, we have your request. If you're coming back, check your email to confirm.",
 };
 
 /**
