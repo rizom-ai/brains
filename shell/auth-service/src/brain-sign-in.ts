@@ -780,6 +780,13 @@ export class BrainSignIn {
     }
   }
 
+  /** Ends what a person started here and has not come back from. */
+  endPendingFor(userId: string): void {
+    for (const [state, pending] of this.pending) {
+      if (pending.userId === userId) this.pending.delete(state);
+    }
+  }
+
   private prune(): void {
     const now = this.now();
     for (const [state, pending] of this.pending) {

@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { z } from "@brains/utils/zod";
-import { AuthService } from "../src";
+import { AuthService, reinitializeAuthAccessStorage } from "../src";
 import { signJwt } from "../src/jwt";
 import { AuthKeyStore } from "../src/key-store";
+import { RuntimeRefreshTokenStore } from "../src/refresh-token-store";
 import { AuthRuntimeDatabase } from "../src/runtime-db";
 import { oauthClients } from "../src/runtime-schema";
 
@@ -55,11 +56,11 @@ function form(path: string, fields: Record<string, string>): Request {
   });
 }
 
-/** An MCP client the person approved, with the tokens it holds. */
-async function connect(
+/** An MCP client the person approved, with a code it has not used yet. */
+async function approve(
   service: AuthService,
   cookie: string,
-): Promise<Connection> {
+): Promise<{ clientId: string; code: string }> {
   const { client_id: clientId } = await service.registerClient({
     redirect_uris: [REDIRECT],
     client_name: "Claude",
@@ -81,14 +82,21 @@ async function connect(
     await page.text(),
   )?.[1];
   if (!approval) throw new Error("expected the consent page");
-  const approve = form("/authorize", { ...params, approval_token: approval });
-  approve.headers.set("cookie", cookie);
-  const approved = await service.handleRequest(approve);
+  const consent = form("/authorize", { ...params, approval_token: approval });
+  consent.headers.set("cookie", cookie);
+  const approved = await service.handleRequest(consent);
   const code = new URL(approved.headers.get("location") ?? "").searchParams.get(
     "code",
   );
   if (!code) throw new Error("expected a code");
-  const tokens = await service.handleRequest(
+  return { clientId, code };
+}
+
+function redeem(
+  service: AuthService,
+  { clientId, code }: { clientId: string; code: string },
+): Promise<Response> {
+  return service.handleRequest(
     form("/token", {
       grant_type: "authorization_code",
       client_id: clientId,
@@ -97,7 +105,19 @@ async function connect(
       code_verifier: VERIFIER,
     }),
   );
-  return { clientId, ...tokensSchema.parse(await tokens.json()) };
+}
+
+/** An MCP client the person approved, with the tokens it holds. */
+async function connect(
+  service: AuthService,
+  cookie: string,
+): Promise<Connection> {
+  const approved = await approve(service, cookie);
+  const tokens = await redeem(service, approved);
+  return {
+    clientId: approved.clientId,
+    ...tokensSchema.parse(await tokens.json()),
+  };
 }
 
 async function refresh(
@@ -256,5 +276,131 @@ describe("an access token already issued", () => {
     expect(await accepted(service, unnamed)).toEqual(REFUSED);
     // An ID token says who someone is; it opens nothing.
     expect(await accepted(service, idToken)).toEqual(REFUSED);
+  });
+});
+
+describe("an approval not yet used", () => {
+  async function refusal(response: Response): Promise<unknown> {
+    return { status: response.status, body: await response.json() };
+  }
+  const INVALID_GRANT = {
+    status: 400,
+    body: expect.objectContaining({ error: "invalid_grant" }),
+  };
+
+  async function collaborator(
+    service: AuthService,
+  ): Promise<{ userId: string; cookie: string }> {
+    const { userId } = await service.createUser({
+      displayName: "Collaborator",
+      role: "trusted",
+    });
+    return { userId, cookie: (await service.createAuthSession(userId)).cookie };
+  }
+
+  it("ends when the person revokes all their sessions", async () => {
+    const { service } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const approved = await approve(service, cookie);
+
+    expect((await revokeAllSessions(service, cookie)).status).toBe(200);
+
+    expect(await refusal(await redeem(service, approved))).toEqual(
+      INVALID_GRANT,
+    );
+  });
+
+  it("ends when an admin revokes the person's sessions", async () => {
+    const { service } = await makeBrain();
+    const { userId, cookie } = await collaborator(service);
+    const approved = await approve(service, cookie);
+
+    await service.revokeUserSessionsAndRefreshTokens(userId);
+
+    expect(await refusal(await redeem(service, approved))).toEqual(
+      INVALID_GRANT,
+    );
+  });
+
+  it("ends with a suspension, and stays ended once they are active again", async () => {
+    const { service } = await makeBrain();
+    const { userId, cookie } = await collaborator(service);
+    const approved = await approve(service, cookie);
+
+    await service.updateUserStatus(userId, "suspended");
+    await service.updateUserStatus(userId, "active");
+
+    expect(await refusal(await redeem(service, approved))).toEqual(
+      INVALID_GRANT,
+    );
+  });
+
+  it("ends when access is reinitialized", async () => {
+    const { service, storageDir } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const approved = await approve(service, cookie);
+
+    await reinitializeAuthAccessStorage(storageDir, {
+      admins: [],
+      trusted: [],
+      anchors: [],
+    });
+
+    expect(await refusal(await redeem(service, approved))).toEqual(
+      INVALID_GRANT,
+    );
+  });
+
+  // The code itself is left in place here: the exchange reads the person and
+  // the session, whatever became of the cleanup.
+  it("is refused at the exchange for a person who is not active", async () => {
+    const { service } = await makeBrain();
+    const { userId, cookie } = await collaborator(service);
+    const approved = await approve(service, cookie);
+
+    await service["runtime"]
+      .getUserStore()
+      .updateUserStatus(userId, "suspended");
+
+    expect(await refusal(await redeem(service, approved))).toEqual(
+      INVALID_GRANT,
+    );
+  });
+
+  it("is refused at the exchange once its session was revoked", async () => {
+    const { service } = await makeBrain();
+    const { userId, cookie } = await collaborator(service);
+    const approved = await approve(service, cookie);
+
+    await service["runtime"].sessionStore.revokeSessionsForSubject(userId);
+
+    expect(await refusal(await redeem(service, approved))).toEqual(
+      INVALID_GRANT,
+    );
+  });
+
+  it("gives no tokens when the revocation falls within the exchange", async () => {
+    const { service, storageDir } = await makeBrain();
+    const { authCodeStore, sessionStore } = service["runtime"];
+    const { userId, cookie } = await collaborator(service);
+    const { clientId, code } = await approve(service, cookie);
+    await authCodeStore.consumeCode({
+      code,
+      clientId,
+      redirectUri: REDIRECT,
+      codeVerifier: VERIFIER,
+    });
+
+    await sessionStore.revokeSessionsForSubject(userId);
+
+    const database = new AuthRuntimeDatabase({ storageDir });
+    await database.start();
+    cleanups.push(() => database.stop());
+    const issued = new RuntimeRefreshTokenStore(database).issueToken({
+      clientId,
+      subject: userId,
+      redeemedCode: code,
+    });
+    await expect(issued).rejects.toThrow("no longer valid");
   });
 });

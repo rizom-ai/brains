@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { hashToken } from "./token-hash";
 import { nowSeconds } from "@brains/utils/date";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
-import { InvalidGrantError } from "./auth-code-store";
+import { InvalidGrantError, isApprovalStanding } from "./auth-code-store";
 import type { AuthRuntimeDatabase, AuthRuntimeWriter } from "./runtime-db";
 import { oauthAuthCodes, oauthRefreshTokens } from "./runtime-schema";
 
@@ -25,8 +25,9 @@ export interface IssueRefreshTokenInput {
   subject: string;
   scope?: string;
   /**
-   * The code the client redeemed for it. What ends a person's access deletes
-   * their codes, so one redeemed just before gives no token after.
+   * The code the client redeemed for it. Its approval is read again as the
+   * token is written, so one redeemed just before a revocation gives no token
+   * after.
    */
   redeemedCode?: string;
 }
@@ -77,7 +78,12 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
         const [code] = await tx
           .select({ codeHash: oauthAuthCodes.codeHash })
           .from(oauthAuthCodes)
-          .where(eq(oauthAuthCodes.codeHash, hashToken(redeemedCode)));
+          .where(
+            and(
+              eq(oauthAuthCodes.codeHash, hashToken(redeemedCode)),
+              isApprovalStanding(this.database.db),
+            ),
+          );
         if (!code) {
           throw new InvalidGrantError("Authorization code no longer valid");
         }

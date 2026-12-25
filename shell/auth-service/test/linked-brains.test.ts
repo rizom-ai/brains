@@ -721,3 +721,63 @@ describe("the Matrix account that comes with a linked brain", () => {
     expect(await matrixOnB(brains)).toEqual([]);
   });
 });
+
+describe("a link started and not finished", () => {
+  /** Starts a second link to A; answers where A sends the browser back. */
+  async function startedLink(brains: Brains): Promise<string> {
+    // A remembers the approval, so it answers without asking again.
+    await addPasskey(brains.network, B, brains.personOnB, "own");
+    await linkA(brains);
+    expect((await removeA(brains)).status).toBe(200);
+    await signInAgain(brains);
+    const start = await brains.browser.request(
+      `${B}/auth/brain-sign-in/start`,
+      {
+        method: "POST",
+        headers: { origin: B, "content-type": "application/json" },
+        body: JSON.stringify({ mode: "link", domain: "a.example" }),
+      },
+    );
+    const { location } = startAnswerSchema.parse(await start.json());
+    const answer = await brains.browser.request(location);
+    return answer.headers.get("location") ?? "";
+  }
+
+  async function signInAgain(brains: Brains): Promise<void> {
+    brains.browser.setCookie(
+      B,
+      (await brains.b.createAuthSession(brains.personOnB)).cookie,
+    );
+  }
+
+  it("finishes for the person who started it", async () => {
+    const brains = await twoBrains();
+    await brains.browser.request(await startedLink(brains));
+
+    expect((await account(brains.browser, B)).linkedBrains).toHaveLength(1);
+  });
+
+  it("ends when they revoke all their sessions", async () => {
+    const brains = await twoBrains();
+    const callback = await startedLink(brains);
+    expect(
+      (await mutate(brains.browser, B, { action: "revokeAllSessions" })).status,
+    ).toBe(200);
+    await signInAgain(brains);
+
+    await brains.browser.request(callback);
+
+    expect((await account(brains.browser, B)).linkedBrains).toEqual([]);
+  });
+
+  it("ends when an admin revokes their sessions", async () => {
+    const brains = await twoBrains();
+    const callback = await startedLink(brains);
+    await brains.b.revokeUserSessionsAndRefreshTokens(brains.personOnB);
+    await signInAgain(brains);
+
+    await brains.browser.request(callback);
+
+    expect((await account(brains.browser, B)).linkedBrains).toEqual([]);
+  });
+});

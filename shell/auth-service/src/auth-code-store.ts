@@ -1,13 +1,41 @@
 import { randomUUID } from "node:crypto";
 import { hashToken } from "./token-hash";
 import { nowSeconds } from "@brains/utils/date";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, exists, isNull, or, type SQL } from "drizzle-orm";
 import { redirectUriMatches } from "./redirect-uri";
-import type { AuthRuntimeDatabase, AuthRuntimeWriter } from "./runtime-db";
+import type {
+  AuthRuntimeDatabase,
+  AuthRuntimeDB,
+  AuthRuntimeWriter,
+} from "./runtime-db";
 import { authUsers, oauthAuthCodes } from "./runtime-schema";
-import { isLiveSession } from "./session-store";
+import { isLiveSession, isUnrevokedSession } from "./session-store";
 
 const AUTH_CODE_TTL_SECONDS = 10 * 60;
+
+/**
+ * Whether a code's approval still holds, as a condition on its row: the person
+ * is active, and the session they approved it from was not revoked.
+ */
+export function isApprovalStanding(db: AuthRuntimeDB): SQL | undefined {
+  return and(
+    exists(
+      db
+        .select({ id: authUsers.id })
+        .from(authUsers)
+        .where(
+          and(
+            eq(authUsers.id, oauthAuthCodes.userId),
+            eq(authUsers.status, "active"),
+          ),
+        ),
+    ),
+    or(
+      isNull(oauthAuthCodes.sessionId),
+      isUnrevokedSession(db, oauthAuthCodes.sessionId),
+    ),
+  );
+}
 
 export interface AuthorizationCodeRecord {
   code: string;
@@ -31,7 +59,10 @@ export interface CreateAuthorizationCodeInput {
   scope?: string;
   nonce?: string;
   subject: string;
-  /** The session that approves: once it has ended, no code is made. */
+  /**
+   * The session that approves: once it has ended, no code is made, and once it
+   * is revoked the code is refused.
+   */
   sessionId?: string;
 }
 
@@ -104,7 +135,7 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
           );
         if (!live) throw new SessionEndedError();
       }
-      await tx.insert(oauthAuthCodes).values(codeToRow(record, input.subject));
+      await tx.insert(oauthAuthCodes).values(codeToRow(record, input));
     });
     return record;
   }
@@ -145,11 +176,12 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
         and(
           eq(oauthAuthCodes.codeHash, codeHash),
           isNull(oauthAuthCodes.consumedAt),
+          isApprovalStanding(this.database.db),
         ),
       )
       .returning({ codeHash: oauthAuthCodes.codeHash });
     if (consumed.length === 0) {
-      throw new InvalidGrantError("Authorization code already consumed");
+      throw new InvalidGrantError("Authorization code no longer valid");
     }
     return {
       code: input.code,
@@ -180,16 +212,17 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
 
 function codeToRow(
   record: AuthorizationCodeRecord,
-  userId: string,
+  { subject, sessionId }: CreateAuthorizationCodeInput,
 ): typeof oauthAuthCodes.$inferInsert {
   return {
     codeHash: hashToken(record.code),
     clientId: record.client_id,
-    userId,
+    userId: subject,
     redirectUri: record.redirect_uri,
     pkceChallenge: record.code_challenge,
     scope: record.scope ?? "",
     nonce: record.nonce ?? null,
+    sessionId: sessionId ?? null,
     expiresAt: record.expires_at,
     consumedAt: record.consumed_at ?? null,
     createdAt: record.created_at,

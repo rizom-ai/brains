@@ -77,6 +77,8 @@ Request authorization follows one path:
 
 Exact grants from `brain.yaml` are first-start bootstrap and explicit recovery input, not a request-time authorization fallback. Reversible channel destinations remain private person claims and are omitted from public responses, model context, logs, invitation attempts, and audit metadata.
 
+Revoking a person's access (all sessions, a role change, suspension, access reinitialization) ends their sessions, then their authorization codes, then their refresh tokens with the access tokens issued under them, and any sign-in with another brain they started. The token exchange does not rely on that cleanup: a code is refused unless its person is active and the session it was approved from was not revoked, checked when the code is consumed and again as the refresh token is written.
+
 ## Individual read grants
 
 Ordinary invitations can create Public readers. Peer invitations still require Trusted or Admin. Activation verifies the delivery identity but grants no record access. A separate active Admin action grants read access to an active person and one entity instance. Grants, retry receipts and content-free audit events are private to `auth.db`. Studio rechecks the current instance in the entity store; ordinary role-scoped reads never consult these grants.
