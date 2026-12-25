@@ -29,7 +29,11 @@ import {
   type A2APeerAnswer,
 } from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
-import { executeAgentCall, type A2AClientDeps } from "./client";
+import {
+  executeAgentCall,
+  type A2AClientDeps,
+  type ExecuteAgentCallOptions,
+} from "./client";
 
 /** The directory's refusals to contact an agent, before any network contact. */
 const directoryRefusals = new Set([
@@ -72,8 +76,12 @@ async function answerWithinBudget(
   agent: string,
   message: string,
   budgetMs: number,
-  signal?: AbortSignal,
+  asker: {
+    signal?: AbortSignal | undefined;
+    userPermissionLevel?: ExecuteAgentCallOptions["userPermissionLevel"];
+  } = {},
 ): Promise<A2APeerAnswer> {
+  const { signal, userPermissionLevel } = asker;
   const budget = AbortSignal.timeout(budgetMs);
   const timedOut = (cause?: unknown): SdkError =>
     new SdkError("deadline_exceeded", {
@@ -87,6 +95,7 @@ async function answerWithinBudget(
       { ...deps, maxNetworkAttempts: 1 },
       {
         requireSaved: true,
+        userPermissionLevel,
         signal: signal ? AbortSignal.any([signal, budget]) : budget,
       },
     );
@@ -130,9 +139,9 @@ const PEER_ASKS = { everyProcess: true } as const;
  * Register the in-process A2A surface used by packages that must not depend
  * on this interface directly. Calls use the exact outbound validation,
  * Agent Card verification, signing, and network path as agent_call, but are
- * restricted to saved approved agents the requester can see: a Studio call
- * and the agent list carry the author's level, and a network ask, which
- * carries none, sees agents saved public, the peers network_ask picks.
+ * restricted to saved approved agents the requester can see: a Studio call,
+ * the agent list and a network ask carry the asker's level. An ask without
+ * one, and a turn of an exchange, see agents saved public.
  */
 export function registerA2ACallMessageHandlers(
   runtime: Pick<InterfaceRuntime, "answer" | "entityReads">,
@@ -149,13 +158,18 @@ export function registerA2ACallMessageHandlers(
   delete publicCaller.requestSigner;
   runtime.answer(
     a2aAskContract,
-    ({ request: { agent, question, signal, publicOnly } }) =>
+    ({
+      request: { agent, question, signal, userPermissionLevel, publicOnly },
+    }) =>
       answerWithinBudget(
         publicOnly ? publicCaller : deps,
         agent,
         networkAskMessage(question),
         options.networkAskTimeoutMs,
-        signal,
+        {
+          signal,
+          userPermissionLevel: publicOnly ? "public" : userPermissionLevel,
+        },
       ),
     PEER_ASKS,
   );

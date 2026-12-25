@@ -23,7 +23,7 @@ import {
 import { BoundContactApprovals } from "./lib/contact-approvals";
 import { BoundInboundTrust } from "./lib/inbound-trust";
 import { registerContactApprovalSync } from "./lib/contact-approval-sync";
-import { registerInboundTrustSync } from "./lib/inbound-trust-sync";
+import { registerContactGrantsSync } from "./lib/contact-grants-sync";
 import { registerEntryLinks } from "./lib/entry-link-sync";
 import { registerEntrySearch } from "./lib/entry-search-sync";
 import { registerConnectedBrains } from "./lib/connected-brains";
@@ -148,7 +148,7 @@ export function createAgentDiscoveryPackages(
         runtime.dataSource(proximityMapDataSource);
         registerAtprotoBrainCardHandlers(runtime, context);
         registerContactApprovalSync(runtime, context, approvals);
-        registerInboundTrustSync(runtime, context, trust);
+        registerContactGrantsSync(runtime, context, { trust, approvals });
         registerEntryLinks(runtime, approvals);
         registerEntrySearch(runtime, approvals);
         registerConnectedBrains(runtime, approvals);

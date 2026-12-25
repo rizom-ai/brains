@@ -267,7 +267,7 @@ export class TurnProcessor {
     const tool = this.deps.mcpService
       .listAgentToolsForPermissionLevel("public")
       .find(({ tool }) => tool.name === "network_ask")?.tool;
-    if (!tool || (tool.isAvailable && !(await tool.isAvailable())))
+    if (!tool || (tool.isAvailable && !(await tool.isAvailable("public"))))
       return { text: "Network unavailable.", usage: emptyUsage };
     signal?.throwIfAborted();
     const args = { question: input.message };

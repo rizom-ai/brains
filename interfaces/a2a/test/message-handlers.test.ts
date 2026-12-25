@@ -397,6 +397,7 @@ describe("A2A network ask channel", () => {
     harness: ReturnType<typeof createPluginHarness>,
     agent: string,
     signal?: AbortSignal,
+    userPermissionLevel?: "public" | "trusted" | "admin",
   ): ReturnType<Bus["send"]> =>
     harness
       .getMockShell()
@@ -407,6 +408,7 @@ describe("A2A network ask channel", () => {
           agent,
           question: "What do you know about gardens?",
           ...(signal && { signal }),
+          ...(userPermissionLevel && { userPermissionLevel }),
         },
         sender: "agent",
       });
@@ -463,6 +465,49 @@ describe("A2A network ask channel", () => {
       );
       expect(response).toMatchObject({ success: false });
       expect(fetchFn).not.toHaveBeenCalled();
+    } finally {
+      await harness.getMockShell().getDaemonRegistry().stopPlugin("a2a");
+    }
+  });
+
+  it("asks a peer saved above public only for a caller who may see it", async () => {
+    const fetchFn = citingFetch();
+    const harness = await installed(fetchFn);
+    harness.addEntities([
+      {
+        id: "approved.example",
+        entityType: "agent",
+        content: "Approved",
+        metadata: { name: "Approved Agent", status: "approved" },
+        visibility: "shared",
+      },
+    ]);
+    try {
+      for (const level of [undefined, "public"] as const)
+        expect(
+          await ask(harness, "approved.example", undefined, level),
+        ).toMatchObject({ success: false });
+      // A public-only consultation cannot use an elevated directory level.
+      expect(
+        await harness
+          .getMockShell()
+          .getMessageBus()
+          .send({
+            type: a2aAskContract.name,
+            sender: "agent",
+            payload: {
+              agent: "approved.example",
+              question: "Compost?",
+              publicOnly: true,
+              userPermissionLevel: "admin",
+            },
+          }),
+      ).toMatchObject({ success: false });
+      expect(fetchFn).not.toHaveBeenCalled();
+
+      expect(
+        await ask(harness, "approved.example", undefined, "trusted"),
+      ).toMatchObject({ success: true });
     } finally {
       await harness.getMockShell().getDaemonRegistry().stopPlugin("a2a");
     }

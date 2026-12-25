@@ -283,6 +283,16 @@ Tap your initial → **Your account**. Check your name, role and Brain before ma
 2. Follow the instructions for your assistant there. Use the address that page gives you, not the handbook URL. Check the destination and the account before approving access. Do not paste a passkey or setup link into chat.
 3. Ask the assistant to find a harmless note you can already open in Studio. Ask for its title and a quote. Compare both with the original before using real material. The assistant is a separate service; review what it will receive.
 
+## Coordinating work in rooms and Projects
+
+In a room with the brain, open **Commitments** and choose **Find commitments**. Expand a possible promise or unanswered question to check its source. **Copy reminder** prepares a draft, not a delivery. A response may be outside the recent messages. For an action, choose **Review as card** to edit the wording, project, due date and owner in the shared Board form. Only submitting creates a card. The message link and excerpt are not attached; remove private details from the proposed title before sharing.
+
+Under **Team review**, **Plan together** uses your goal and recent discussion to propose milestones, responsibilities and dependencies. **Who could help?** links relevant contributions to their speakers, not an expertise ranking or availability estimate. **Retrospective** looks for progress, obstacles, lessons and next experiments. Check the evidence. Edit the private summary to copy it with links, or review individual proposed actions separately for the Board. Editing the summary does not change those suggestions.
+
+To work on an assignment together, agree on the instructions in the room. One person starts it under **Assignments**. In a local team room, **Review room update** lets that person edit and post a progress message or result. Confirm the exact text for everyone in the named room. A later update from the same open assignment panel replies in that thread. Teammates can discuss it there. Closing the panel loses the thread shortcut, not posted messages. Clearing private work does not retract posts. There is no automatic sharing, shared control of the private run or update button in connected or cross-team rooms.
+
+In **Home → Projects**, expand **Project health** on a project. It counts visible open cards per person (a shared card counts once for each owner), not time or spare capacity. It flags blocked or unclaimed cards, overdue or upcoming dates within seven days, and cards unchanged for at least 14 days. **Decision follow-through** shows current decisions and their explicitly linked open or completed cards in this project. No visible link does not prove nothing happened. **Review as card** can link an active shared decision to a shared Board card. The server checks the source revision and audience again. No title matching or automatic assignment.
+
 ## For you
 
 Use **For you** above your rooms in Chat. Admins can also open it from **Home → Inbox** when Chat is available. This is the same personal view, not a second shared queue. Opening it does not grant access to the Admin Inbox. Your private work does not enter its counts, reminders or digest.
