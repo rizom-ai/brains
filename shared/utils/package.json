@@ -62,6 +62,7 @@
     "./process-signals": "./src/process-signals.ts",
     "./query": "./src/query.ts",
     "./safe-public-fetch": "./src/safe-public-fetch.ts",
+    "./live-instances": "./src/live-instances.ts",
     "./serial-queue": "./src/serial-queue.ts",
     "./single-use-store": "./src/single-use-store.ts",
     "./sort": "./src/sort.ts",

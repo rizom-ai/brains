@@ -47,6 +47,7 @@ import {
   uploadMatrixMedia,
   type MatrixMediaSession,
 } from "@brains/utils/matrix-media";
+import { INSTANCE_BEAT_MS } from "@brains/utils/live-instances";
 import { SerialQueue } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
 import { accountRooms, type AccountRoom } from "./account-rooms";
@@ -68,6 +69,7 @@ import {
 import { personRequest } from "./person-request";
 import {
   BotKeys,
+  botInstanceSchema,
   botKeysStateSchema,
   type BotKeysState,
   type KeysDevice,
@@ -747,6 +749,11 @@ export function createMatrixServerPackage(
               get: (): Promise<BotKeysState | null> => botKeysState.get("bot"),
               set: (value): Promise<void> => botKeysState.set("bot", value),
             },
+            instances: runtime.classRuntimeState.scoped({
+              namespace: "matrix-server.bot-instances",
+              schema: botInstanceSchema,
+            }),
+            now: Date.now,
             login: async (deviceId): Promise<PersonSession> => {
               const attempt = (): Promise<Response> =>
                 fetchForBot(`${homeserverBase}/login`, {
@@ -819,6 +826,18 @@ export function createMatrixServerPackage(
             );
             chatEncryptionReady(undefined);
           });
+          setInterval(
+            () =>
+              void botKeys
+                .beat()
+                .catch((error: unknown) =>
+                  runtime.logger.warn(
+                    "Could not say that this start uses its Matrix devices",
+                    { error },
+                  ),
+                ),
+            INSTANCE_BEAT_MS,
+          ).unref();
           setInterval(
             () =>
               void botKeys.maintain().catch((error: unknown) =>

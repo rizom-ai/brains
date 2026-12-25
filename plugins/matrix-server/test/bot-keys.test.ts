@@ -1,11 +1,19 @@
 import { describe, expect, it } from "bun:test";
-import { BotKeys, type BotKeysState, type KeysOutcome } from "../src/bot-keys";
+import { INSTANCE_STALE_MS } from "@brains/utils/live-instances";
+import {
+  BotKeys,
+  type BotInstance,
+  type BotKeysState,
+  type KeysOutcome,
+} from "../src/bot-keys";
 import type { PersonSession } from "../src/person-sign-in";
 
 interface Harness {
   keys: BotKeys;
   state: { value: BotKeysState | null };
   devices: Set<string>;
+  instances: Map<string, BotInstance>;
+  clock: { now: number };
   loggedOut: string[];
   deleted: string[];
   crossSigned: string[];
@@ -23,6 +31,9 @@ function harness(options: {
 }): Harness {
   const state = options.sharedWith?.state ?? { value: options.state ?? null };
   const devices = options.sharedWith?.devices ?? new Set(options.devices ?? []);
+  const instances =
+    options.sharedWith?.instances ?? new Map<string, BotInstance>();
+  const clock = options.sharedWith?.clock ?? { now: 0 };
   const loggedOut: string[] = [];
   const deleted: string[] = [];
   const crossSigned: string[] = [];
@@ -35,6 +46,15 @@ function harness(options: {
         state.value = value;
       },
     },
+    instances: {
+      set: async (key, value): Promise<void> => {
+        instances.set(key, value);
+      },
+      delete: async (key): Promise<boolean> => instances.delete(key),
+      list: async (): Promise<{ key: string; value: BotInstance }[]> =>
+        [...instances].map(([key, value]) => ({ key, value })),
+    },
+    now: (): number => clock.now,
     login: async (deviceId): Promise<PersonSession> => {
       devices.add(deviceId);
       return {
@@ -78,7 +98,17 @@ function harness(options: {
     },
     logger: { info: (): void => undefined, warn: (): void => undefined },
   });
-  return { keys, state, devices, loggedOut, deleted, crossSigned, setUps };
+  return {
+    keys,
+    state,
+    devices,
+    instances,
+    clock,
+    loggedOut,
+    deleted,
+    crossSigned,
+    setUps,
+  };
 }
 
 describe("BotKeys", () => {
@@ -171,6 +201,75 @@ describe("BotKeys", () => {
     expect(newer.state.value).toMatchObject({
       chatDeviceId: started?.deviceId,
     });
+  });
+
+  /** An older start, chatting, and a newer one beside it, as in a deploy. */
+  async function deploy(): Promise<{
+    older: Harness;
+    newer: Harness;
+    olderChat: string;
+    newerChat: string;
+  }> {
+    const older = harness({});
+    const olderChat = (await older.keys.start())?.deviceId ?? "";
+    older.devices.add(olderChat);
+    const newer = harness({
+      sharedWith: older,
+      idBase: 100,
+      outcome: { status: "restored" },
+    });
+    const newerChat = (await newer.keys.start())?.deviceId ?? "";
+    newer.devices.add(newerChat);
+    return { older, newer, olderChat, newerChat };
+  }
+
+  it("a newer start keeps the chat device of an older one that still runs", async () => {
+    const { older, newer, olderChat } = await deploy();
+
+    await newer.keys.maintain();
+    expect(newer.deleted).toEqual([]);
+    newer.clock.now += INSTANCE_STALE_MS;
+    // The older one says it runs, though it tends no devices any more.
+    await older.keys.maintain();
+    await older.keys.beat();
+    newer.clock.now += INSTANCE_STALE_MS;
+    await newer.keys.maintain();
+
+    expect(newer.deleted).toEqual([]);
+    expect(newer.devices).toContain(olderChat);
+  });
+
+  it("removes the devices of an older start once it is gone, never its own", async () => {
+    const { newer, olderChat, newerChat } = await deploy();
+    newer.devices.add("brain-keys-2");
+
+    // The older one ended without a word; the newer has not said it runs
+    // for as long.
+    newer.clock.now += INSTANCE_STALE_MS + 1;
+    await newer.keys.maintain();
+
+    expect(newer.deleted.sort()).toEqual([olderChat, "brain-keys-2"].sort());
+    expect([...newer.devices].sort()).toEqual([newerChat, "brain-keys-102"]);
+    // What is kept of the older one goes with its devices.
+    expect([...newer.instances.keys()]).toEqual([newerChat]);
+  });
+
+  it("says which devices it has before it makes one", async () => {
+    const h = harness({});
+    const recorded: boolean[] = [];
+    const originalAdd = h.devices.add.bind(h.devices);
+    h.devices.add = (id: string): Set<string> => {
+      recorded.push(
+        [...h.instances.values()].some(({ deviceIds }) =>
+          deviceIds.includes(id),
+        ),
+      );
+      return originalAdd(id);
+    };
+
+    await h.keys.start();
+
+    expect(recorded).toEqual([true]);
   });
 
   it("claims the handover before it creates a device, so an older process that lists devices after it stops", async () => {
