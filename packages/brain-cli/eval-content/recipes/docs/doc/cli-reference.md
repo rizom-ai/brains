@@ -255,6 +255,17 @@ When exports are pending, run `brain recovery exports` again after your edits an
 
 `--reconciled` is your confirmation, not an automated check. The command checks the snapshot ID, domain, configuration and version, then removes the local hold without starting anything. The next normal start may run jobs and transfer Git changes. Keep network controls in place until cutover. Do not delete `data/restore-hold.json` by hand or run other software against the copy: this CLI guard does not stop external programs. If the hold is damaged, restore again to a new directory.
 
+### <a name="brain-auth-new-setup-link"></a>`brain auth new-setup-link`
+
+Print a new first setup link while nobody can sign in to the brain yet, and end the one before it, a mailed link included. Use it when the mail never arrived, for example because `MAIL_TO` was mistyped. Run it in the instance directory on the machine the brain runs on; the brain can keep running. It has no `--remote` form and is not a tool, so nobody can end a mailed link over the network.
+
+```bash
+cd mybrain
+brain auth new-setup-link
+```
+
+Whoever opens the link first becomes the owner. It works once, for as long as any first setup link (24 hours by default). A restart or redeploy does not end it: while it is active the brain sends and logs no other. After it expires unused, the next start sends or logs a new one as usual. Once someone can sign in the command refuses.
+
 ### <a name="brain-auth-reset-passkeys"></a>`brain auth reset-passkeys`
 
 **Last resort, not a single-user reset.** Try [account recovery](/docs/access) first. Stop the instance and back up its full state before using one of the alternatives below.

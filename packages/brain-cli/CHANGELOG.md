@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1235
+
+### Patch Changes
+
+- [#1999](https://github.com/rizom-ai/brains/pull/1999) [`2897cec`](https://github.com/rizom-ai/brains/commit/2897cec266fa6c849ebbbf5cd258bac26e6cd799) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the brain fails to answer, the person who asked now reads one plain sentence that it could not answer and that the message can be sent again. Before, Discord, Slack, Matrix and MCP showed the error itself, which could name the model provider's account, and nothing was logged. The full error is now logged once with its conversation. Trusted peer brains no longer receive the text of an unexpected error either. An approved action that breaks off says that it is unknown whether it was done, instead of showing the error, and logs it. Evaluation reports still name the real error.
+
 ## 0.2.0-alpha.1234
 
 ### Patch Changes
