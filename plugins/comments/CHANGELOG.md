@@ -1,5 +1,15 @@
 # @brains/comments
 
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- [#1953](https://github.com/rizom-ai/brains/pull/1953) [`c6389a9`](https://github.com/rizom-ai/brains/commit/c6389a9d28df8c33aca957d7ee064d873cd8dec0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A comment suggested from a conversation that only some people were part of is no longer readable by the rest of the team through the assistant's record tools or Studio's lists. It opens to everyone who can read the entry once one of those people adds it to the comments. Suggestions already stored are restricted the next time the brain starts.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+
 ## 0.2.0-alpha.1203
 
 ### Patch Changes
