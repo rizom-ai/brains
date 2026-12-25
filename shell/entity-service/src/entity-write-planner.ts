@@ -225,8 +225,6 @@ export interface EntityUpdatePlan extends EntityWriteGuard {
   fold: FoldRemoval | undefined;
   receipt: EntityMutationReceiptEntry | undefined;
   previousMetadata: BaseEntity["metadata"];
-  /** The brains the stored row was written from. */
-  previousFromBrains: readonly string[];
   /** Only an explicit generation failure can transition a tracked placeholder. */
   generationRevision?: string;
   /** Every persisted field already matches the stored row. */
@@ -601,7 +599,6 @@ export class EntityWritePlanner {
         quotedBrains,
         stagedUpload,
         previousMetadata: existingEntity.metadata,
-        previousFromBrains: existingEntity.fromBrains ?? [],
         ...(options?.generationFailure &&
           !options.replaceInstance &&
           !fold && { generationRevision: entityRevision(existingEntity) }),

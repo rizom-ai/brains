@@ -118,7 +118,7 @@ describe("persistImportEntity authority", () => {
     await f.importFile();
     expect(f.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        options: withKeptHereConsent(note, {
+        options: withKeptHereConsent(note, [], {
           persistenceOrigin: "directory-sync",
           conditionalWrite: { expectedRevision: null },
           contentForm: "document",
@@ -133,7 +133,7 @@ describe("persistImportEntity authority", () => {
     await f.importFile();
     expect(f.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        options: withKeptHereConsent(note, {
+        options: withKeptHereConsent(note, [], {
           persistenceOrigin: "directory-sync",
           replaceInstance: true,
           conditionalWrite: { expectedRevision: "observed-revision" },

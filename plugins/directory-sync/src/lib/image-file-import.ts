@@ -121,7 +121,7 @@ export async function importImageFile(
     result,
     snapshot,
     stagedAsset,
-    true,
+    { file: "image" },
   );
 }
 

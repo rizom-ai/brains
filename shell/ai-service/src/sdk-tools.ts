@@ -81,6 +81,7 @@ const INTERNAL_CONFIRMATION_FIELDS = new Set([
   "confirmed",
   "confirmationToken",
   "_rizomConfirmationToken",
+  "keptHereFor",
   "contentHash",
   "expiresAt",
 ]);

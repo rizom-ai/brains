@@ -4,7 +4,7 @@ import type { EntityDB } from "./db";
 import { quotingOf, TRANSLATION_TYPE, versionsOf } from "./entity-dependents";
 import type { EntityUpdatePlan } from "./entity-write-planner";
 import { untouchedStub } from "./generation-retention";
-import { agreedToKeepHere } from "./kept-here-consent";
+import { takeKeptHereConsent } from "./kept-here-consent";
 import { readerConditions } from "./reader-conditions";
 import { entities } from "./schema/entities";
 import type { EntityRegistry } from "./types";
@@ -48,15 +48,34 @@ async function isOnTheSite(
  * quoting entries that follow the change. A caller with someone to ask
  * passes their agreement; any other handles the refusal. A new entry takes
  * nothing away, so it is made and kept here.
+ *
+ * It goes by the row as it is in the transaction, never as the write was
+ * planned: an Admin may have chosen Allow sharing since, which a write that
+ * still names the brain must not undo. Answers the brains the row named.
  */
 export async function assertStaysOnTheSite(
   db: Database,
   registry: EntityRegistry,
-  { entity, options, fold, previousFromBrains }: EntityUpdatePlan,
-): Promise<void> {
+  plan: EntityUpdatePlan,
+  /** It follows an entry whose own write settled this for both. */
+  follows: boolean,
+): Promise<readonly string[]> {
+  const { entity, options, fold } = plan;
+  const [row] = await db
+    .select({ fromBrains: entities.fromBrains })
+    .from(entities)
+    .where(
+      and(
+        eq(entities.entityType, entity.entityType),
+        eq(entities.id, entity.id),
+      ),
+    )
+    .limit(1);
+  const previously = row?.fromBrains ?? [];
   const brains = entity.fromBrains ?? [];
-  const added = brains.filter((brain) => !previousFromBrains.includes(brain));
-  if (brains.length === 0 || agreedToKeepHere(options, entity)) return;
+  const agreed = takeKeptHereConsent(options, entity, brains, plan);
+  if (brains.length === 0 || agreed || follows) return previously;
+  const added = brains.filter((brain) => !previously.includes(brain));
   const leaving = [
     ...(added.length > 0
       ? [
@@ -74,4 +93,5 @@ export async function assertStaysOnTheSite(
   );
   const taken = leaving.find((_entry, index) => onTheSite[index]);
   if (taken) throw StaysHereRefusal.of(taken, brains);
+  return previously;
 }

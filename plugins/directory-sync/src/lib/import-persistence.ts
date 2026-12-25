@@ -26,7 +26,7 @@ import {
   isLegacyPendingImageBytes,
 } from "@brains/image";
 import type { ImportResult, RawEntity } from "../types";
-
+import { documentSidecarHash } from "./document-file-utils";
 import { resolveInSyncPath } from "./path-utils";
 import {
   recordedStatus,
@@ -193,11 +193,15 @@ export async function persistImportEntity(
   /** Bytes already staged from the file; otherwise inline content is staged here. */
   staged?: StagedAsset,
   /**
-   * The file is an image. An image is settled against its base as text is,
-   * but one that loses is not kept: the brain's image stands.
+   * What a binary file is. An image is settled against its base as text is,
+   * but one that loses is not kept: the brain's image stands. A document's
+   * sidecar is settled before this, and its bytes win; one whose sidecar did
+   * not stand is written back.
    */
-  imageFile = false,
+  binary: { file?: "image" | "document"; writeBack?: boolean } = {},
 ): Promise<void> {
+  const imageFile = binary.file === "image";
+  const documentFile = binary.file === "document";
   // Staged bytes no upsert takes are discarded on every other way out.
   let unpublished = staged;
   try {
@@ -269,6 +273,13 @@ export async function persistImportEntity(
     // matches this hash and shouldUpdateEntity returns false.
     const stored = deps.entityService.serializeEntity(entity);
     entity.contentHash = computeContentHash(stored);
+    /** The hash its base records of the file itself; see `SyncBaseStore`. */
+    const fileHash = (agreed: BaseEntity): string | undefined =>
+      documentFile
+        ? documentSidecarHash(agreed)
+        : staged || stagedAsset
+          ? undefined
+          : computeContentHash(rawEntity.content);
     // A key the type does not name is kept as written; its author is told.
     const unknownKeys = deps.entityService.unknownFrontmatterKeys(
       rawEntity.content,
@@ -286,6 +297,7 @@ export async function persistImportEntity(
     // A retained tier or group is written back too, so the file stops
     // understating it.
     const writeBack =
+      binary.writeBack === true ||
       retainedFrom !== undefined ||
       retainedGroups ||
       dropsFrontmatterFields(rawEntity.content, stored);
@@ -323,9 +335,7 @@ export async function persistImportEntity(
         entity.entityType,
         entity.id,
         existing.contentHash,
-        staged || stagedAsset
-          ? undefined
-          : computeContentHash(rawEntity.content),
+        fileHash(existing),
       );
       recordSkippedImport(result);
       return;
@@ -336,7 +346,7 @@ export async function persistImportEntity(
     if (
       existing &&
       deps.conflicts &&
-      (imageFile || (!staged && !stagedAsset))
+      (imageFile || (!documentFile && !staged && !stagedAsset))
     ) {
       const settled = await settleAgainstBase(
         deps,
@@ -372,7 +382,7 @@ export async function persistImportEntity(
       ...(stagedAsset && { stagedAsset }),
       // Whoever writes the file decides who reads the entry: brains it names
       // take a public one off the site, as leaving them out lets it go again.
-      options: withKeptHereConsent(entity, options),
+      options: withKeptHereConsent(entity, entity.fromBrains ?? [], options),
     });
     result.imported++;
     result.jobIds.push(upsertResult.jobId);
@@ -388,9 +398,7 @@ export async function persistImportEntity(
       entity.entityType,
       entity.id,
       entity.contentHash,
-      writeBack || staged || stagedAsset
-        ? undefined
-        : computeContentHash(rawEntity.content),
+      writeBack ? undefined : fileHash(entity),
     );
     await deps.quarantine.markAsRecoveredIfNeeded(filePath);
   } catch (error) {

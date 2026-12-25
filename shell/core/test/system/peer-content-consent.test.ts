@@ -148,6 +148,16 @@ describe("a public entry written from another brain's words", () => {
     expect((await read("page"))?.fromBrains).toEqual([PEER]);
   });
 
+  it("is not kept here for a brain the approval did not name", async () => {
+    const asked = confirmation.parse(await call(update, edit, "approval"));
+    const refused = failure.parse(
+      await call(update, asked.args, "approval", [PEER, "later.example"]),
+    );
+    expect(refused.error).toContain("later.example");
+    expect(refused.error).toContain("Request it again");
+    expect(await read("page", "public")).not.toBeNull();
+  });
+
   it("is refused to a direct call that does not say it may stay here", async () => {
     const refused = failure.parse(await call(update, edit, "input"));
     expect(refused.error).toContain(PEER);

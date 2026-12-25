@@ -304,7 +304,9 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
     the audit log records. Nothing else does: a save that leaves the field out
     keeps it. Removing `fromBrains` from the file in the content repo also
     ends it, since whoever can push there decides what an entry holds, and
-    the repo's history records it.
+    the repo's history records it. A file that did not change since the brain
+    last wrote or read it, a document's `.meta.json` included, is written
+    back instead and marks nothing again.
   - An image has no header, so its mark is stored with the entry only and is
     lost if the brain is rebuilt from its files, as an image's visibility is.
   - **The rule for an outside assistant.** Each MCP call is a turn of its own,

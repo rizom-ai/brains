@@ -32,6 +32,8 @@ import type { SystemServices } from "./types";
 export interface PeerContentInput {
   confirmed?: true | undefined;
   keepHere?: true | undefined;
+  /** In an approval, the brains the person was told of. */
+  keptHereFor?: string[] | undefined;
   writtenFrom?: string[] | undefined;
 }
 
@@ -41,6 +43,8 @@ export interface PeerContentConsent {
   refusal?: ToolResponse;
   /** The entry would stay here, and the person is told so. */
   notice?: string;
+  /** The brains the notice names. */
+  brains?: readonly string[];
 }
 
 /** The type a brain keeps the brains it knows under, each by its domain. */
@@ -127,17 +131,24 @@ export function peerContentConsent(
     brains,
   ) ||
     (stored && leavesTheSite(stored, brains))
-    ? { notice: keptHereNotice(brains) }
+    ? { notice: keptHereNotice(brains), brains }
     : {};
 }
 
 /** Why the call stops here, when it does: refused, or not yet agreed to. */
 export function consentMissing(
-  { refusal, notice }: PeerContentConsent,
+  { refusal, notice, brains = [] }: PeerContentConsent,
   input: PeerContentInput,
 ): ToolResponse | undefined {
   if (refusal) return refusal;
-  if (!notice || input.keepHere) return undefined;
+  if (!notice) return undefined;
+  const { keptHereFor } = input;
+  // The conversation may have read more since the approval was asked for.
+  if (keptHereFor && brains.some((brain) => !keptHereFor.includes(brain)))
+    return failure(
+      `Nothing was saved. The approval did not name every brain this was written from. ${notice} Request it again.`,
+    );
+  if (input.keepHere) return undefined;
   // A request for approval tells the person, who then decides.
   if (!input.confirmed && peerContentAsk() !== "input") return undefined;
   return failure(
@@ -177,13 +188,13 @@ export function withConsentAsked<
  * a notice there was nothing to agree to, and the options stay as they are.
  */
 export function agreedOptions<T extends EntityJobOptions>(
-  { notice }: PeerContentConsent,
+  { brains }: PeerContentConsent,
   input: PeerContentInput,
   entry: { entityType: string; id: string },
   options: T,
 ): T {
-  return notice && input.keepHere
-    ? withKeptHereConsent(entry, options)
+  return brains && input.keepHere
+    ? withKeptHereConsent(entry, brains, options)
     : options;
 }
 

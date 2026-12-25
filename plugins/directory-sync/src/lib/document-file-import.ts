@@ -7,6 +7,7 @@ import {
 import { extname } from "path";
 import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import {
+  type BaseEntity,
   entityGroupsSchema,
   readFromBrains,
   sameBrains,
@@ -18,6 +19,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import type { ImportResult, RawEntity } from "../types";
 import { statAdmittedFile } from "./admitted-file";
+import { documentSidecarHash } from "./document-file-utils";
 import {
   fileDigest,
   storedBytesDigest,
@@ -28,6 +30,7 @@ import {
   persistImportEntity,
   type ImportPersistenceDeps,
 } from "./import-persistence";
+import { compareWithBase } from "./sync-base";
 import {
   recordImportIssue,
   recordLegacyPlaceholderSkip,
@@ -130,6 +133,44 @@ export async function importDocumentFile(
     sameBrains(fromBrains, existing.fromBrains) &&
     sameMetadata(existing.metadata, sidecar)
   ) {
+    // The two agree: that is their base, whatever was recorded before.
+    await deps.conflicts?.base.set(
+      existing.entityType,
+      existing.id,
+      existing.contentHash,
+      documentSidecarHash(existing),
+    );
+    recordSkippedImport(result);
+    return;
+  }
+
+  // A sidecar nobody changed, or that both did, says what the document was:
+  // the stored one stands and the sidecar is written back. New bytes beside
+  // it are taken all the same, since nothing else holds them.
+  const settled =
+    existing &&
+    (await settleSidecar(
+      deps,
+      {
+        existing,
+        sidecar: documentSidecarHash({
+          metadata: sidecar,
+          visibility: visibility ?? "public",
+          groups,
+          fromBrains,
+        }),
+        filePath,
+      },
+      result,
+    ));
+  if (settled && sameBytes) {
+    await deps.restoreEntityFile?.(existing);
+    await deps.conflicts?.base.set(
+      existing.entityType,
+      existing.id,
+      existing.contentHash,
+      documentSidecarHash(existing),
+    );
     recordSkippedImport(result);
     return;
   }
@@ -146,7 +187,11 @@ export async function importDocumentFile(
         expectedSize: file.sizeBytes,
       });
   const content = stagedAsset?.ref ?? kept ?? "";
-  const metadata = { ...sidecar, sizeBytes: file.sizeBytes };
+  const stands = settled ? existing : undefined;
+  const metadata = {
+    ...(stands?.metadata ?? sidecar),
+    sizeBytes: file.sizeBytes,
+  };
   const rawEntity: RawEntity = {
     entityType: file.entityType,
     id: file.id,
@@ -163,15 +208,61 @@ export async function importDocumentFile(
       id: file.id,
       content,
       metadata,
-      ...(visibility && { visibility }),
-      ...(groups && { groups }),
-      fromBrains,
+      ...(stands
+        ? {
+            visibility: stands.visibility,
+            ...(stands.groups && { groups: stands.groups }),
+            fromBrains: stands.fromBrains ?? [],
+          }
+        : {
+            ...(visibility && { visibility }),
+            ...(groups && { groups }),
+            fromBrains,
+          }),
     },
     filePath,
     result,
     snapshot,
     stagedAsset,
+    { file: "document", ...(stands && { writeBack: true }) },
   );
+}
+
+/**
+ * Whether the stored document stands over its sidecar, against what the two
+ * last agreed on, as a text file is settled against its base. Where neither
+ * was recorded, or only the sidecar changed, the sidecar is an edit.
+ */
+async function settleSidecar(
+  deps: DocumentFileImportDeps,
+  edit: {
+    existing: BaseEntity;
+    /** `documentSidecarHash` of the sidecar on disk. */
+    sidecar: string;
+    filePath: string;
+  },
+  result: ImportResult,
+): Promise<boolean> {
+  const { existing, sidecar, filePath } = edit;
+  const verdict = compareWithBase({
+    base: await deps.conflicts?.base.fileBytes(
+      existing.entityType,
+      existing.id,
+    ),
+    fileHash: sidecar,
+    entityHash: documentSidecarHash(existing),
+  });
+  // The sidecar says what is stored: there is nothing to settle.
+  if (verdict === "import" || sidecar === documentSidecarHash(existing))
+    return false;
+  // Its text is no entry's, so one that loses is not kept for the Inbox.
+  if (verdict === "conflict")
+    recordImportIssue(
+      result,
+      filePath,
+      "The document's details changed in the brain too, so those in the file were not imported. The file now holds the brain's.",
+    );
+  return true;
 }
 
 /**

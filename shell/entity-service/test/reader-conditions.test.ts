@@ -481,7 +481,11 @@ describe("a read made for another brain", () => {
         },
         targetRevision: own.revision,
         entity: { ...own.entity, content: "Both" },
-        options: withKeptHereConsent({ entityType: "note", id: "own" }, {}),
+        options: withKeptHereConsent(
+          { entityType: "note", id: "own" },
+          [COPIED_FROM],
+          {},
+        ),
       });
       expect((await note("own"))?.fromBrains).toEqual([COPIED_FROM]);
     });

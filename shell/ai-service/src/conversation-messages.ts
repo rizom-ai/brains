@@ -73,6 +73,7 @@ function getCancelledProposalNote(metadata: Message["metadata"]): string {
       const {
         confirmed: _confirmed,
         confirmationToken: _token,
+        keptHereFor: _brains,
         ...args
       } = parsed.data.input;
       const call = JSON.stringify(args);

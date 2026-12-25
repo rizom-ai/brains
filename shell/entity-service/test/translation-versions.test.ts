@@ -123,7 +123,9 @@ describe("an entry's language versions", () => {
       if (!page) throw new Error("Missing page");
       await ctx.entityService.updateEntity({
         entity: { ...page, fromBrains },
-        options: withKeptHereConsent(page, { statesFromBrains: true }),
+        options: withKeptHereConsent(page, fromBrains, {
+          statesFromBrains: true,
+        }),
       });
     };
     const versions = (): Promise<Array<string[] | undefined>> =>

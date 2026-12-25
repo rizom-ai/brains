@@ -361,6 +361,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       args: confirmationGate.buildArgs((confirmationToken) => ({
         ...input,
         ...asked.args,
+        ...(consent.brains && { keptHereFor: [...consent.brains] }),
         ...(source ? { operation: { source } } : {}),
         id: entity.id,
         confirmed: true,

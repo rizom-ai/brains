@@ -28,8 +28,11 @@ function refused(write: Promise<unknown> | undefined): Promise<Error> {
 
 describe("a public entry that would leave the site", () => {
   let ctx: EntityServiceTestContext;
+  /** Runs once an update is planned, before its transaction. */
+  let beforeCommit = async (): Promise<void> => {};
 
   beforeEach(async () => {
+    beforeCommit = async (): Promise<void> => {};
     ctx = await setupEntityService(
       ["note", "remark"].map((name) => ({
         name,
@@ -39,6 +42,11 @@ describe("a public entry that would leave the site", () => {
           config: { quotesEntry: { typeField: "onType", idField: "onId" } },
         }),
       })),
+      {
+        mutationAdmission: {
+          assertMutationAdmission: (): Promise<void> => beforeCommit(),
+        },
+      },
     );
     await create("page");
   });
@@ -82,9 +90,16 @@ describe("a public entry that would leave the site", () => {
     })) !== null;
 
   type Options = Pick<UpdateEntityOptions, "statesFromBrains">;
-  const agreed = (entry = PAGE): Options =>
-    withKeptHereConsent<Options>(entry, {});
+  const agreed = (entry = PAGE, brains = [BRAIN]): Options =>
+    withKeptHereConsent<Options>(entry, brains, {});
   type Write = (options: Options) => Promise<unknown>;
+
+  /** What Allow sharing does. */
+  const clear = async (): Promise<unknown> =>
+    ctx.entityService.updateEntity({
+      entity: { ...(await stored("page")).entity, fromBrains: [] },
+      options: { statesFromBrains: true },
+    });
 
   /** Every way an existing entry is written, each naming the brain its own way. */
   const writes: Record<string, Write> = {
@@ -190,11 +205,75 @@ describe("a public entry that would leave the site", () => {
     });
   }
 
-  it("takes an agreement for that entry only", async () => {
-    const refusal = await refused(
-      writes["update"]?.(agreed({ ...PAGE, id: "other" })),
-    );
+  it.each<[string, () => Options]>([
+    ["another entry", (): Options => agreed({ ...PAGE, id: "other" })],
+    ["another brain", (): Options => agreed(PAGE, ["other.example"])],
+    ["more brains", (): Options => agreed(PAGE, [BRAIN, "other.example"])],
+    [
+      "nobody, by a name for it",
+      (): Options =>
+        Object.assign(
+          {},
+          { [Symbol.for("@brains/kept-here-consent")]: "note/page" },
+        ),
+    ],
+    [
+      "nobody, by a value of its own",
+      (): Options =>
+        Object.fromEntries(
+          Object.getOwnPropertySymbols(agreed()).map((key) => [key, {}]),
+        ),
+    ],
+  ])("takes no agreement given for %s", async (_, options) => {
+    const refusal = await refused(writes["update"]?.(options()));
     expect(refusal).toBeInstanceOf(StaysHereRefusal);
+    expect(await onTheSite("page")).toBe(true);
+  });
+
+  it("takes an agreement for one write", async () => {
+    const options = agreed();
+    await writes["update"]?.(options);
+    await clear();
+    const refusal = await refused(writes["update"]?.(options));
+    expect(refusal).toBeInstanceOf(StaysHereRefusal);
+    expect(await onTheSite("page")).toBe(true);
+  });
+
+  describe("when an Admin allows sharing while a write is under way", () => {
+    beforeEach(async () => {
+      await writes["update"]?.(agreed());
+    });
+
+    /** Runs the write; the entry is cleared once the write has been planned. */
+    const overtaken = async (
+      options: UpdateEntityOptions,
+    ): Promise<unknown> => {
+      const { entity } = await stored("page");
+      let planned = false;
+      beforeCommit = async (): Promise<void> => {
+        if (planned) return;
+        planned = true;
+        await clear();
+      };
+      return ctx.entityService.updateEntity({
+        entity: { ...entity, metadata: { touched: true } },
+        options: { carriesNoReadContent: true, ...options },
+      });
+    };
+
+    it("does not take the entry off the site again", async () => {
+      expect(await refused(overtaken({}))).toBeInstanceOf(StaysHereRefusal);
+      expect(await onTheSite("page")).toBe(true);
+      expect((await stored("page")).entity).not.toHaveProperty("fromBrains");
+    });
+
+    it("takes no agreement to another brain's words for it", async () => {
+      const options = agreed(PAGE, ["other.example"]);
+      expect(await refused(overtaken(options))).toBeInstanceOf(
+        StaysHereRefusal,
+      );
+      expect(await onTheSite("page")).toBe(true);
+    });
   });
 
   it("is not folded away into a kept entry either", async () => {

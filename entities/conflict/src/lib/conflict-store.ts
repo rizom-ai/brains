@@ -354,7 +354,9 @@ export class ConflictStore {
     };
     const result = await writes.updateEntity({
       entity,
-      options: leaves ? withKeptHereConsent(target, options) : options,
+      options: leaves
+        ? withKeptHereConsent(target, fromBrains, options)
+        : options,
     });
     if (result.skipReason === "content-conflict") {
       throw new Error(

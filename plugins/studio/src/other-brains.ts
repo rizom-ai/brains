@@ -108,7 +108,7 @@ export function reviewedOptions<T extends EntityJobOptions>(
   options: T,
 ): T {
   return leavesTheSite(stored, brains)
-    ? withKeptHereConsent(stored, options)
+    ? withKeptHereConsent(stored, brains, options)
     : options;
 }
 

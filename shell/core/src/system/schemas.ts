@@ -762,6 +762,7 @@ export const updateInputSchema: StrictObjectSchema<{
   writtenFrom: z.ZodOptional<z.ZodArray<z.ZodString>>;
   confirmed: z.ZodOptional<z.ZodLiteral<true>>;
   confirmationToken: z.ZodOptional<z.ZodString>;
+  keptHereFor: z.ZodOptional<z.ZodArray<z.ZodString>>;
   contentHash: z.ZodOptional<z.ZodString>;
 }> = z
   .object({
@@ -778,6 +779,11 @@ export const updateInputSchema: StrictObjectSchema<{
       .describe(
         "Internal confirmation token returned by the confirmation flow",
       ),
+    keptHereFor: z
+      .array(brainNameSchema)
+      .max(50)
+      .optional()
+      .describe("Internal: the brains the approval named"),
     contentHash: z
       .string()
       .optional()
