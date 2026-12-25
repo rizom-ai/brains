@@ -29,6 +29,10 @@ it.each(["projects", "initiatives"])(
       expect(project).toMatchObject({ field: key, multiple: true });
       expect(project?.types).toContain("action-item");
       expect(project?.types).toContain("note");
+      for (const entityType of ["review", "assignment", "milestone"]) {
+        expect(project?.types).toContain(entityType);
+        expect(await service.countEntities({ entityType })).toBe(0);
+      }
       if (key !== "projects")
         expect(groups.some((g) => g.key === "projects")).toBe(false);
       expect(

@@ -285,6 +285,18 @@ Tap your initial → **Your account**. Check your name, role and Brain before ma
 2. Follow the instructions for your assistant there. Use the address that page gives you, not the handbook URL. Check the destination and the account before approving access. Do not paste a passkey or setup link into chat.
 3. Ask the assistant to find a harmless note you can already open in Studio. Ask for its title and a quote. Compare both with the original before using real material. The assistant is a separate service; review what it will receive.
 
+## Planning and reviewing project work
+
+**Home → Projects → Team pulse** shows a rolling seven-day review of work you can see. Open cards count once across projects. Overlap means the same card or the same assigned person in more than one project, not a match by title. The pulse lists recently updated completed cards and decisions, current risks and assignments awaiting review. It refreshes while Projects is open. It does not send a weekly message or save a report by itself.
+
+- **Review weekly pulse** opens an editable review. Check the audience carefully: your view can combine details from several restricted projects. Admin drafts start restricted. A shared record is readable by the team, not just participants in the source discussion.
+- **Make a review playbook** prepares a reusable restricted admin draft with no project content embedded. Activate and run it through the existing playbook controls. The review step requires a creation receipt. Saving a playbook neither schedules a run nor grants prior approval for a future write.
+- In a project, **Project records & brief** lists linked records and lets permitted editors create a milestone, assignment or progress review. Open the saved record to edit its owner, status and body. **Suggest brief update** prepares text from visible work; check the proposed addition and confirm before appending it. A changed brief must be reviewed again.
+- **Timeline & commitments** shows dated milestones, linked cards and dependencies. Take an unclaimed card first. As its sole owner, choose **Plan my card** to record a commitment, choose a milestone or select prerequisite cards. Shared links must be in the same project. Missing prerequisites are unresolved, not completed. The sequence is advisory; it does not move cards automatically.
+- **Chat → For you** checks visible project commitments when opened and every five minutes while visible. A personal reminder appears when a commitment is blocked, waiting on another card, due within two days, overdue or unchanged for at least seven days. Completing or dropping the card ends the reminder. Nothing is sent to another person.
+
+Room results stay private by default. **Save as review** copies reviewed text from a meeting, plan, retrospective or decision proposal, not the room transcript or evidence links. **Review as assignment record** stages instructions and any result as a new record. Edit before saving. The record is independent of the private run and its expiry. It never starts, restarts or cancels an AI task. Creating these records requires the corresponding Studio permission.
+
 ## Coordinating work in rooms and Projects
 
 In a room with the brain, open **Commitments** and choose **Find commitments**. Expand a possible promise or unanswered question to check its source. **Copy reminder** prepares a draft, not a delivery. A response may be outside the recent messages. For an action, choose **Review as card** to edit the wording, project, due date and owner in the shared Board form. Only submitting creates a card. The message link and excerpt are not attached; remove private details from the proposed title before sharing.
