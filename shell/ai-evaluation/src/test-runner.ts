@@ -211,6 +211,7 @@ export class TestRunner implements ITestRunner {
     let pendingApprovalIds: string[] = [];
     let previousAttachments: ChatAttachment[] = [];
     let lastSources: ResponseSource[] = [];
+    const toolOrder: TurnMeasure["toolOrder"] = [];
 
     for (let i = 0; i < testCase.turns.length; i++) {
       const turn = testCase.turns[i];
@@ -256,6 +257,7 @@ export class TestRunner implements ITestRunner {
               ),
       );
       const response = measured.value;
+      toolOrder.push(...measured.toolOrder);
       pendingApprovalIds = this.extractPendingApprovalIds(response);
       const metrics = {
         ...collector.endTurn({
@@ -297,7 +299,11 @@ export class TestRunner implements ITestRunner {
       const turnCriteriaResults = turn.successCriteria
         ? evaluateCriteria(
             turn.successCriteria,
-            { text: response.text, sources: lastSources },
+            {
+              text: response.text,
+              sources: lastSources,
+              toolOrder: measured.toolOrder,
+            },
             toolCalls,
           )
         : [];
@@ -335,6 +341,7 @@ export class TestRunner implements ITestRunner {
       {
         text: turnResults.at(-1)?.assistantResponse ?? "",
         sources: lastSources,
+        toolOrder,
       },
       collector.getAllToolCalls(),
     ).filter((result) => !result.passed);

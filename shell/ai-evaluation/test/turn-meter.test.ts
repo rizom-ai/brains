@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { generateText } from "ai";
+import { generateText, stepCountIs, tool } from "ai";
+import { z } from "@brains/utils/zod";
 import { MockLanguageModelV3 } from "ai/test";
 import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
 import { measureTurn } from "../src/turn-meter";
@@ -23,6 +24,57 @@ function model(text: string, priced = false): MockLanguageModelV3 {
 }
 
 describe("measureTurn", () => {
+  it("records completed results only for later steps of the same generation", async () => {
+    const operation = tool({
+      inputSchema: z.strictObject({}),
+      execute: async () => ({ success: false, error: "refused" }),
+    });
+    async function run(steps: string[][]): Promise<void> {
+      let index = 0;
+      await generateText({
+        prompt: "Do the work",
+        tools: { scan: operation, report: operation },
+        stopWhen: stepCountIs(steps.length),
+        model: new MockLanguageModelV3({
+          doGenerate: async (): Promise<ModelResponse> => ({
+            content: (steps[index++] ?? []).map((toolName) => ({
+              type: "tool-call",
+              toolName,
+              toolCallId: `${toolName}-${index}`,
+              input: "{}",
+            })),
+            finishReason: { unified: "tool-calls", raw: "tool-calls" },
+            usage: {
+              inputTokens: {
+                total: 1,
+                noCache: 1,
+                cacheRead: 0,
+                cacheWrite: 0,
+              },
+              outputTokens: { total: 1, text: 1, reasoning: 0 },
+            },
+            warnings: [],
+          }),
+        }),
+      });
+    }
+    const turn = await measureTurn(async () => {
+      await run([["scan"], ["report"]]);
+      await run([["scan"], ["scan", "report"]]);
+      await run([["scan", "report"]]);
+    });
+    expect(turn.toolOrder).toEqual([
+      { toolName: "scan", priorResults: [] },
+      { toolName: "report", priorResults: ["scan"] },
+      // An earlier scan doesn't make an overlapping refresh safe to report.
+      { toolName: "scan", priorResults: [] },
+      { toolName: "scan", priorResults: [] },
+      { toolName: "report", priorResults: [] },
+      { toolName: "scan", priorResults: [] },
+      { toolName: "report", priorResults: [] },
+    ]);
+  });
+
   it("counts the turn's model calls with the reference tokenizer, not the model's usage", async () => {
     const { value, calls, referenceTokens } = await measureTurn(async () => {
       const result = await generateText({

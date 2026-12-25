@@ -2,6 +2,30 @@ import { describe, expect, it } from "bun:test";
 import { evaluateCriteria } from "../src/criteria-evaluator";
 
 describe("evaluateCriteria", () => {
+  it("requires a prior result for every follow-up, not just call order", () => {
+    const calls = [{ toolName: "scan" }, { toolName: "report" }];
+    const after = { toolName: "report", priorResults: ["scan"] };
+    const parallel = { toolName: "report", priorResults: [] };
+    for (const [tools, toolOrder, passed] of [
+      [calls, [after], true],
+      [calls, [parallel], false],
+      [calls, [], false],
+      [[...calls, { toolName: "report" }], [parallel, after], false],
+      [[...calls, { toolName: "report" }], [after], false],
+    ] as const) {
+      const results = evaluateCriteria(
+        {
+          expectedTools: [
+            { toolName: "report", shouldBeCalled: true, afterResultOf: "scan" },
+          ],
+        },
+        { text: "", toolOrder: [...toolOrder] },
+        [...tools],
+      );
+      expect(results.every((result) => result.passed)).toBe(passed);
+    }
+  });
+
   it("passes responseEquals only for a byte-for-byte match", () => {
     const exact = "# Saved note\n\nKeep **this** unchanged.";
     const results = evaluateCriteria(
