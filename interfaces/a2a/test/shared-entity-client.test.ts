@@ -138,6 +138,25 @@ function peer(
   return { fetch, requests };
 }
 
+/** An answer that never ends and names no length, and how much was read. */
+function endless(): { response: () => Response; pulled: () => number } {
+  let sent = 0;
+  return {
+    pulled: () => sent,
+    response: () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller): void {
+            // Far past any limit: a reader without one stops here.
+            if (sent > 32 * 1024 * 1024) return controller.close();
+            sent += 256 * 1024;
+            controller.enqueue(new Uint8Array(256 * 1024).fill(32));
+          },
+        }),
+      ),
+  };
+}
+
 const signer: NonNullable<A2AClientDeps["requestSigner"]> = async (request) => {
   request.headers["signature"] = "signed";
 };
@@ -512,6 +531,19 @@ describe("searching any brain's entries", () => {
       },
     });
     expect(JSON.stringify(without)).not.toContain("vector");
+  });
+
+  it("stops reading an answer that does not end", async () => {
+    for (const status of [200, 429]) {
+      const answer = endless();
+      const network = peer({
+        answer: () => new Response(answer.response().body, { status }),
+      });
+      expect(await fetchEntrySearch(asked, deps(network))).toMatchObject({
+        status: "refused",
+      });
+      expect(answer.pulled()).toBeLessThan(12 * 1024 * 1024);
+    }
   });
 
   it("hears a brain past its limits as busy, with when to ask again", async () => {

@@ -80,6 +80,14 @@ export function createMockEntityRegistry(
     getAllEntityTypes: () => Array.from(store.types),
     getEntityTypeConfig: store.typeConfig,
     getWeightMap: () => ({}),
+    getReferenceFreezes: () =>
+      new Map(
+        [...store.typeConfigs].flatMap(([type, config]) =>
+          config?.freezesReferences
+            ? [[type, config.freezesReferences] as const]
+            : [],
+        ),
+      ),
     getContainment: () =>
       new Map(
         [...store.typeConfigs].flatMap(([type, config]) => {

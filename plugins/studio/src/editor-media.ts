@@ -10,7 +10,7 @@ import type {
   StudioRequestAccess,
 } from "./editor-contracts";
 import { splitEntityContent } from "./editor-content";
-import { isViaGroup, ownView } from "./group-notes";
+import { isViaGroup, ownView, type OwnView } from "./group-notes";
 import { entityDisplayTitle } from "./entity-display-title";
 import { jsonResponse } from "./editor-response";
 import { editorValidationResponse } from "./editor-validation";
@@ -77,14 +77,14 @@ const libraryQuerySchema = z.object({
 });
 
 /**
- * A page of one media type, newest first, read at the caller's visibility.
+ * A page of one media type, newest first, of what the caller's view admits.
  * Null when the request names no valid page.
  */
 export async function listMedia(
   context: StudioContext,
   media: StudioMediaType,
   request: Request,
-  access: StudioRequestAccess,
+  filter: OwnView,
 ): Promise<{ total: number; entities: BaseEntity[] } | null> {
   const params = new URL(request.url).searchParams;
   const query = libraryQuerySchema.safeParse({
@@ -94,7 +94,6 @@ export async function listMedia(
   if (!query.success) return null;
   if (!context.entityService.getEntityTypes().includes(media.entityType))
     return { total: 0, entities: [] };
-  const filter = await ownView(context, access);
   const [entities, total] = await Promise.all([
     context.entityService.listEntities({
       entityType: media.entityType,

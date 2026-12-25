@@ -279,10 +279,10 @@ Shared features include mentions, DMs, channel allowlists, subscribed-thread fol
 
 While the brain works on an answer, up to five newer messages in that thread wait their turn, marked with ⏳. They are answered together when the turn ends. The brain reads the text of all of them, but only the files on the one it answers, the last: send a file again if it was on an earlier one. When a message is left out, because a sixth arrived, it waited over 30 minutes or the brain restarted, the brain replies to it: “I didn't get to this one. Send it again if it still matters.”
 
-**Results of background jobs.** The brain remembers only in memory which thread a job, such as a generated PDF, belongs to. It does not report a job's end in the channel when the job finishes:
+**Results of background jobs.** When a job, such as a generated PDF, finishes, the brain reports it in the thread where it was asked for and sends the file there, however long the thread was idle. After a restart it reports the end of the job but does not send the file. When more people can read the thread than when the job was asked for, it says only that the job ended and keeps the result and the file back. It reports nothing when the job:
 
-- after the brain restarted, unless someone has started a new turn in that thread since. The file is not sent there in any case;
-- after an hour in which nobody asked the brain anything in that thread and the job reported no progress. The file is not sent later either.
+- finishes before chat is connected again;
+- was asked for in a direct message to a Discord bot connected in Studio, and the brain restarted or the message was idle for an hour.
 
 What the job made is still stored in the brain.
 
@@ -400,7 +400,7 @@ plugins:
 
 ### The brain's own homeserver
 
-The `matrix` bundle adds the `matrix-server` plugin, which fronts a [Tuwunel](https://github.com/matrix-construct/tuwunel) homeserver at the brain's own domain. The brain forwards `/_matrix` and `/_tuwunel` to it and serves `/.well-known/matrix/server` and `/.well-known/matrix/client`, so federation and clients find the homeserver at the brain's domain. Nobody sets a Matrix secret. The brain writes the homeserver's configuration into a directory they share: on its first start with fresh secrets, and afterwards keeping the ones that file holds. That file, next to the homeserver's database, is the only place the secrets live, so a backup or a restore takes them together. When the brain is ready, the plugin registers the bot with the registration token, the only way registration is open, and registers the homeserver as the OAuth client people sign in through. The chat interface asks the plugin for the bot's password.
+The `matrix` bundle adds the `matrix-server` plugin, which fronts a [Tuwunel](https://github.com/matrix-construct/tuwunel) homeserver at the brain's own domain. The brain forwards `/_matrix` and the homeserver's own sign-in pages (`/_tuwunel/oidc` and `/_tuwunel/sso`) to it, and serves `/.well-known/matrix/server` and `/.well-known/matrix/client`, so federation and clients find the homeserver at the brain's domain. Nobody sets a Matrix secret. The brain writes the homeserver's configuration into a directory they share: on its first start with fresh secrets, and afterwards keeping the ones that file holds. That file, next to the homeserver's database, is the only place the secrets live, so a backup or a restore takes them together. When the brain is ready, the plugin registers the bot with the registration token, the only way registration is open, and registers the homeserver as the OAuth client people sign in through. The chat interface asks the plugin for the bot's password.
 
 In a deploy, adding the `matrix` bundle to brain.yaml is the whole setup. The deploy runs Tuwunel as a Kamal accessory on `/opt/brain-matrix`, which the brain mounts too, and sets the values below from the brain's domain. On the first deploy the homeserver restarts until the brain has written its configuration, then starts on it. Later deploys restart the homeserver only when the brain has written it a new configuration, such as after a domain change. Before each deploy, the predeploy backup takes an online backup of the homeserver into `/opt/brain-matrix/backup`.
 
@@ -411,7 +411,7 @@ MATRIX_DATA_DIR=/app/matrix                      # the directory the brain share
 # MATRIX_PUBLIC_URL defaults to https://<MATRIX_SERVER_NAME>
 ```
 
-People sign in to the homeserver with their brain account, through the brain's [OpenID Connect provider](#openid-connect-provider): Matrix clients show "your brain" as the sign-in, and the brain's passkey sign-in follows. A person's Matrix id is `@<username>:<server>`, with a username the brain fixes on their first sign-in and keeps through renames, and the brain records that id as a verified claim on the person. People have no Matrix password, and the brain refuses a password sign-in from outside unless it carries its own bot's.
+People sign in to the homeserver with their brain account, through the brain's [OpenID Connect provider](#openid-connect-provider): Matrix clients show "your brain" as the sign-in, and the brain's passkey sign-in follows. A person's Matrix id is `@<username>:<server>`, with a username the brain fixes on their first sign-in and keeps through renames, and the brain records that id as a verified claim on the person. People have no Matrix password, so the brain does not offer Matrix apps a password sign-in, and refuses one from outside unless it carries its own bot's.
 
 Someone who already has a Matrix id elsewhere is invited by that address. The invitation arrives as a DM over federation, and completing setup records the id as theirs, so no second account is created.
 

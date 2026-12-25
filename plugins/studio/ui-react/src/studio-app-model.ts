@@ -90,10 +90,11 @@ export function deriveEditorCapabilities(
       ? !mode.prefix
       : props.collectionQuery.prefix === null);
   const canCreate = capabilities?.canCreate === true && atCreatableLevel;
+  const frozen = mode.kind === "edit" && mode.entity.frozen;
   const canEdit =
     mode.kind === "create"
       ? canCreate
-      : mode.kind === "edit" && capabilities?.canUpdate === true;
+      : mode.kind === "edit" && !frozen && capabilities?.canUpdate === true;
   const namedCreate = mode.kind === "create" && mode.segment !== undefined;
   const destination = props.creationDestination;
   const destinationIssues =
@@ -103,8 +104,8 @@ export function deriveEditorCapabilities(
   return {
     canCreate,
     canEdit,
-    canDelete: capabilities?.canDelete === true,
-    canPublish: capabilities?.canPublish === true,
+    canDelete: !frozen && capabilities?.canDelete === true,
+    canPublish: !frozen && capabilities?.canPublish === true,
     canAssist: canEdit && capabilities?.canAssist === true,
     canAsk: mode.kind === "edit" && capabilities?.canRead === true,
     namedCreate,

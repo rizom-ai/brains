@@ -189,6 +189,16 @@ describe("the faq package", () => {
     expect(await queuedCaptures()).toEqual([]);
   });
 
+  // A guest, whose account is Public, was answered from their group's records.
+  it("does not capture a reply made from a group's records", async () => {
+    await addMessage("assistant", {
+      userPermissionLevel: "public",
+      groupRecordsOf: ["grp_board"],
+    });
+
+    expect(await queuedCaptures()).toEqual([]);
+  });
+
   it("ignores user messages", async () => {
     await addMessage("user", { userPermissionLevel: "admin" });
 

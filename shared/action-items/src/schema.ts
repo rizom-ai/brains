@@ -116,6 +116,9 @@ type ActionItemMetadataSchema = z.ZodObject<{
   assignedTo: z.ZodOptional<z.ZodArray<typeof actionItemAssigneeSchema>>;
   requestedBy: z.ZodOptional<z.ZodArray<typeof actionItemRequesterSchema>>;
   dueDate: z.ZodOptional<z.ZodISODate>;
+  commitment: z.ZodOptional<z.ZodBoolean>;
+  dependsOn: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  milestone: z.ZodOptional<z.ZodString>;
   projectedBodyHash: z.ZodOptional<z.ZodString>;
   projectedAssigneeHash: z.ZodOptional<z.ZodString>;
   projectedDueDate: z.ZodOptional<z.ZodISODate>;
@@ -159,6 +162,23 @@ const provenance = { studioWidget: "provenance" } as const;
 /** Ids the origin is routed by; unreadable chat-app ids, so never shown. */
 const routing = { studioWidget: "hidden" } as const;
 
+const reference = z
+  .string()
+  .min(1)
+  .max(500)
+  .refine((id) => id.trim() === id);
+const planningFields = {
+  commitment: z.boolean().optional(),
+  dependsOn: z
+    .array(reference)
+    .max(50)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      "Choose each dependency once.",
+    )
+    .optional(),
+  milestone: reference.optional(),
+};
 const originShape = {
   origin: z
     .enum(["conversation", "inbox", "board"])
@@ -175,6 +195,7 @@ const originShape = {
 export const actionItemMetadataSchema: ActionItemMetadataSchema = z
   .object({
     ...originShape,
+    ...planningFields,
     status: actionItemStatusSchema,
     // Studio assigns from the brain's members and shows people by name.
     assignedTo: z
@@ -212,6 +233,7 @@ export const actionItemStoredMetadataSchema: z.ZodPreprocess<
   z
     .object({
       ...originShape,
+      ...planningFields,
       status: actionItemStatusSchema,
       assignedTo: z.array(storedAssigneeSchema).optional(),
       requestedBy: z.array(storedRequesterSchema).optional(),

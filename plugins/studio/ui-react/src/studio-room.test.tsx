@@ -113,7 +113,7 @@ const api = new StudioApi({
         people: [{ id: "@dot:brain", name: "Dot" }],
         brainReads: true,
       });
-    if (url.pathname.endsWith("/room-missed")) {
+    if (/\/room-(missed|assignment)$/.test(url.pathname)) {
       const request = JSON.parse(String(init?.body));
       missed.push(request);
       if (request.assignment)

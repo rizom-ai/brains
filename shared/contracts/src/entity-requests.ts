@@ -35,6 +35,8 @@ export interface EntityMutationEventContext {
   runId?: string;
   playbookStep?: string;
   toolCallId?: string;
+  /** What everyone who reads the conversation's answer may see. */
+  userPermissionLevel?: "admin" | "trusted" | "public";
   actor?: ActorRef;
   interfaceType?: string;
 }
@@ -57,10 +59,18 @@ export interface EntityJobOptions {
    * either way.
    */
   contentForm?: EntityContentForm | undefined;
+  /**
+   * The fields its type guards (`guardedFields`) that this write may set,
+   * its writer having settled who asks: the named ones, or `all` for an
+   * import of the record's own file. Any other is left as stored.
+   */
+  guardedFields?: readonly string[] | "all" | undefined;
 }
 
 /** Options for updating an existing entity. */
 export interface UpdateEntityOptions extends EntityJobOptions {
+  /** A generation handler is recording a failure, not an ordinary edit or publication. */
+  generationFailure?: true;
   /** An import replaced the record at this address, not an in-place edit. */
   replaceInstance?: boolean;
   /** Cancel before the atomic write boundary, not after a mutation commits. */

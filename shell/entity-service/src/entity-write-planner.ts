@@ -8,12 +8,13 @@ import type { EntityDB } from "./db";
 import type { EntityMutationReceiptEntry } from "./entity-mutation-receipt";
 import type { EntityQueries } from "./entity-queries";
 import type { EntitySerializer } from "./entity-serializer";
-import { stableJson } from "./entity-revision";
+import { entityRevision, stableJson } from "./entity-revision";
 import {
   entityWriteConditionSchema,
   EntityWriteConflictError,
 } from "./entity-write-contracts";
 import type { EntityWritePrecondition } from "./entity-write-state";
+import { withheldFields, withStoredFields } from "./frontmatter-extensions";
 import {
   isSchemaPhaseValidationError,
   toEntityValidationError,
@@ -110,6 +111,8 @@ export interface EntityUpdatePlan extends EntityWriteGuard {
   fold: FoldRemoval | undefined;
   receipt: EntityMutationReceiptEntry | undefined;
   previousMetadata: BaseEntity["metadata"];
+  /** Only an explicit generation failure can transition a tracked placeholder. */
+  generationRevision?: string;
   /** Every persisted field already matches the stored row. */
   unchanged: boolean;
 }
@@ -184,8 +187,11 @@ export class EntityWritePlanner {
     // The document is framed first: a body is never read for a header, so
     // a retired key is dropped from a header the writer stated, never from
     // a block of fields its body opens with.
-    const current = this.entitySerializer.withoutRetiredFields(
-      this.entitySerializer.asDocument(entity, options?.contentForm),
+    const current = withStoredFields(
+      this.entitySerializer.withoutRetiredFields(
+        this.entitySerializer.asDocument(entity, options?.contentForm),
+      ),
+      this.withheldFields(entity.entityType, options),
     );
     const entityWithDefaults = {
       ...current,
@@ -238,10 +244,28 @@ export class EntityWritePlanner {
     };
   }
 
+  /** The guarded fields of a type this write has no leave to set. */
+  private withheldFields(
+    entityType: string,
+    options: CreateEntityOptions | UpdateEntityOptions | undefined,
+  ): readonly string[] {
+    return withheldFields(
+      this.entityRegistry.getEntityTypeConfig(entityType),
+      options,
+    );
+  }
+
   /** The markdown an update replaces, when it is stored. */
   private async storedContent(entity: BaseEntity): Promise<string | undefined> {
+    return (await this.storedText(entity))?.content;
+  }
+
+  /** The markdown and metadata an update replaces, when they are stored. */
+  private async storedText(
+    entity: BaseEntity,
+  ): Promise<Pick<BaseEntity, "content" | "metadata"> | undefined> {
     const rows = await this.db
-      .select({ content: entities.content })
+      .select({ content: entities.content, metadata: entities.metadata })
       .from(entities)
       .where(
         and(
@@ -250,7 +274,7 @@ export class EntityWritePlanner {
         ),
       )
       .limit(1);
-    return rows.at(0)?.content;
+    return rows.at(0);
   }
 
   /** The groups the stored row is kept for, when it is stored. */
@@ -305,8 +329,13 @@ export class EntityWritePlanner {
     // Validate and serialize first to compute the new content hash
     const form = options?.contentForm;
     // Framed first, as a create is: a body is never read for a header.
-    const written = this.entitySerializer.withoutRetiredFields(
-      this.entitySerializer.asDocument(entity, form),
+    const withheld = this.withheldFields(entity.entityType, options);
+    const written = withStoredFields(
+      this.entitySerializer.withoutRetiredFields(
+        this.entitySerializer.asDocument(entity, form),
+      ),
+      withheld,
+      withheld.length > 0 ? await this.storedText(entity) : undefined,
     );
     const current = this.entitySerializer.withFrontmatterWrites(
       written,
@@ -430,6 +459,9 @@ export class EntityWritePlanner {
         contentHash,
         stagedUpload,
         previousMetadata: existingEntity.metadata,
+        ...(options?.generationFailure &&
+          !options.replaceInstance &&
+          !fold && { generationRevision: entityRevision(existingEntity) }),
         unchanged:
           !options?.replaceInstance &&
           !precondition &&

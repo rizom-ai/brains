@@ -1,23 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseInstanceOverrides, resolve } from "@brains/app";
 import chatInterface from "@brains/chat";
 import {
   instantiatePluginPackageDefinition,
-  isPackageDefinitionPlugin,
   type ApiRouteDefinition,
   type Plugin,
   type WebRouteDefinition,
 } from "@brains/plugins";
-import {
-  baseEntitySchema,
-  createMockAuthBackend,
-  createMockShell,
-  createTestEntityAdapter,
-} from "@brains/plugins/test";
 import { canonicalBrain } from "../src/model/canonical-brain";
 import { refuseNetwork } from "./helpers/refuse-network";
+import {
+  resolveTestApp,
+  shellWithIdentityTypes,
+} from "./helpers/route-composition";
 
 interface WebRoutePlugin extends Plugin {
   getWebRoutes(): WebRouteDefinition[];
@@ -86,67 +82,6 @@ function readExpected(name: string): string[] {
     "utf8",
   ).trim();
   return contents.length > 0 ? contents.split("\n") : [];
-}
-
-/** A mock shell with the identity types the shell registers before any plugin. */
-function shellWithIdentityTypes(
-  servesHttp = false,
-): ReturnType<typeof createMockShell> {
-  // The site URL a brain's forms serve on, as the app's local runtime gives it.
-  const shell = createMockShell({
-    servesHttp,
-    localSiteUrl: "http://localhost:8080",
-  });
-  for (const type of ["anchor-profile", "brain-character"]) {
-    shell
-      .getEntityRegistry()
-      .registerEntityType(
-        type,
-        baseEntitySchema,
-        createTestEntityAdapter(type, { isSingleton: true }),
-      );
-  }
-  return shell;
-}
-
-/**
- * A test app's plugins, with the routes the shell collects from them: a
- * declared service or interface builds its routes when it registers, so it
- * is registered on a mock shell first, among the app's other plugins and
- * serving HTTP where the app does, as the shell registers every plugin
- * before it collects routes.
- */
-async function resolveTestApp(name: string): Promise<Plugin[]> {
-  const source = readFileSync(
-    join(import.meta.dir, "..", "test-apps", name, "brain.yaml"),
-    "utf8",
-  );
-  const {
-    brain: _brain,
-    site: _site,
-    ...overrides
-  } = parseInstanceOverrides(source);
-  const resolved = resolve(canonicalBrain, {}, overrides);
-  const plugins = resolved.plugins ?? [];
-  for (const plugin of plugins) {
-    // Directory sync serves no routes (its registration test pins that), and
-    // registering it reaches the git broker a test app's Git sync names.
-    if (plugin.id === "directory-sync") continue;
-    if (isPackageDefinitionPlugin(plugin)) {
-      const shell = shellWithIdentityTypes(resolved.http.enabled === true);
-      for (const other of plugins) shell.addPlugin(other);
-      // Each plugin here gets a separate shell, so the auth-service that
-      // registered on its own shell cannot have bound MCP's backend.
-      if (
-        plugin.id === "mcp" &&
-        plugins.some((other) => other.id === "auth-service")
-      ) {
-        shell.getAuthRegistry().bindBackend(createMockAuthBackend());
-      }
-      await plugin.register(shell);
-    }
-  }
-  return plugins;
 }
 
 const minimal = routeManifest(await resolveTestApp("minimal"));

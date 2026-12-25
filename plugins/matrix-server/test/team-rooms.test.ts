@@ -268,6 +268,7 @@ describe("the team's room, for one person", () => {
       access: "keys-elsewhere",
     });
     expect((await theRoom())?.access).toBe("keys-elsewhere");
+    expect((await rooms.list("ada")).waitsFor).toBe("keys-elsewhere");
   });
 
   it("is not there for someone the brain does not count among its people", async () => {
@@ -548,6 +549,12 @@ describe("the team's room, for one person", () => {
       ["Bob", "$5"],
     ]);
     expect(told).toMatchObject({ hasBrain: true, you: "Ada", isAll: true });
+    expect(told.said.map(({ own }) => own ?? false)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
   });
 
   it("marks catch-up partial while an earlier message cannot be read, but not for removals", async () => {
@@ -573,6 +580,7 @@ describe("the team's room, for one person", () => {
       after: "$gone",
     });
     expect(told.isAll).toBe(false);
+    expect(told.reaches).toBe(page.at(-1)?.sentAt);
     expect(asked).toHaveLength(5);
   });
 

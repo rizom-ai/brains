@@ -284,7 +284,9 @@ describe("document-backed runtime definitions with real adapters", () => {
       ).json(),
     ).toMatchObject({
       values: [{ value: "Acme", count: 1 }],
-      grouping: { types: ["note", "post"] },
+      grouping: {
+        types: ["note", "post", "review", "assignment", "milestone"],
+      },
     });
     const schema = await (
       await current.request("GET", "schema?type=prompt")
@@ -336,7 +338,7 @@ describe("document-backed runtime definitions with real adapters", () => {
       definitions.groupingDefinitions.contributorTypes.map(
         (info: { entityType: string }) => info.entityType,
       ),
-    ).toEqual(["note", "post"]);
+    ).toEqual(["note", "post", "review", "assignment", "milestone"]);
     expect(
       current.source.getSnapshot().groupings["areas"]?.excludeTypes,
     ).toEqual(["prompt", "missing"]);
@@ -1599,9 +1601,12 @@ describe("document-backed runtime definitions with real adapters", () => {
     });
     expect((await save(fixture, { areas })).status).toBe(201);
     expect(fixture.registry.getGroupings()[0]?.types).toEqual([
+      "assignment",
       "document",
+      "milestone",
       "note",
       "post",
+      "review",
     ]);
     const response = await fixture.request(
       "GET",
@@ -1612,7 +1617,14 @@ describe("document-backed runtime definitions with real adapters", () => {
       schema.groupingDefinitions.contributorTypes
         .map((item: { entityType: string }) => item.entityType)
         .sort(),
-    ).toEqual(["document", "note", "post"]);
+    ).toEqual([
+      "assignment",
+      "document",
+      "milestone",
+      "note",
+      "post",
+      "review",
+    ]);
     expect(
       fixture.registry.getEffectiveFrontmatterSchema("settings")?.shape[
         "areas"
@@ -1631,7 +1643,7 @@ describe("document-backed runtime definitions with real adapters", () => {
         key: "areas",
         field: "areas",
         label: "Areas",
-        types: ["note", "post"],
+        types: ["assignment", "milestone", "note", "post", "review"],
         multiple: true,
       },
     ]);

@@ -4085,6 +4085,26 @@ describe("studio upload limits", () => {
     expect(stored).toEqual(["document"]);
   });
 
+  it("asks the host for room for files and whole entries, and nothing else", async () => {
+    const { plugin } = await limitShell();
+
+    expect(
+      plugin
+        .getWebRoutes()
+        .flatMap(({ method, path, maxBodyBytes }) =>
+          maxBodyBytes ? [[method, path, maxBodyBytes]] : [],
+        ),
+    ).toEqual([
+      ["POST", "/studio/api/room-files", 24 * MB + 64 * 1024],
+      ["POST", "/studio/api/form-trial", 32 * MB],
+      ["POST", "/studio/api/form-file", 32 * MB],
+      ["PUT", "/studio/api/entities", 32 * MB],
+      ["PUT", "/studio/api/translations", 32 * MB],
+      ["POST", "/studio/api/entities", 32 * MB],
+      ["POST", "/studio/api/upload", 25 * MB + 64 * 1024],
+    ]);
+  });
+
   it("refuses a file over its type's limit with 413 and the limit", async () => {
     const { plugin, cookie, stored } = await limitShell();
 

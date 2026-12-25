@@ -1,7 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { ensureBotAccount } from "../src/bot-account";
 import { z } from "@brains/utils/zod";
-import { forwardToHomeserver, wellKnownRoutes } from "../src/routes";
+import {
+  forwardingRoutes,
+  forwardToHomeserver,
+  wellKnownRoutes,
+} from "../src/routes";
 import { renderHomeserverConfig } from "../src/homeserver-config";
 
 const HOMESERVER = "http://homeserver.internal:8008";
@@ -198,6 +202,16 @@ describe("discovery", () => {
 });
 
 describe("forwarding", () => {
+  it("leaves the size of an upload to the homeserver", () => {
+    const routes = forwardingRoutes({
+      homeserverUrl: "http://homeserver",
+      botPassword: async () => undefined,
+    });
+    expect(routes.map(({ maxBodyBytes }) => maxBodyBytes)).toEqual(
+      routes.map(() => 128 * 1024 * 1024),
+    );
+  });
+
   it("forwards a request to the homeserver with its path, query, method, headers and body", async () => {
     const seen: Request[] = [];
     const response = await forwardToHomeserver(
@@ -320,12 +334,85 @@ describe("forwarding", () => {
     ).toEqual({ status: 413, errcode: "M_TOO_LARGE", passedOn: [] });
   });
 
+  it("stops reading a sign-in that names no length once it is too large", async () => {
+    let read = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller): void {
+        read += 16_384;
+        if (read > 4_000_000) controller.close();
+        else controller.enqueue(new Uint8Array(16_384));
+      },
+    });
+    const response = await forwardToHomeserver(
+      new Request("https://brain.example.com/_matrix/client/v3/login", {
+        method: "POST",
+        body: endless,
+      }),
+      {
+        homeserverUrl: HOMESERVER,
+        botPassword: async () => "bot-password",
+        fetch: async () => Response.json({}),
+      },
+    );
+    expect(response.status).toBe(413);
+    expect(read).toBeLessThan(200_000);
+  });
+
   it("lets the brain's own bot sign in through its public address", async () => {
     const login = { ...passwordLogin("bot-password"), device_id: "chat" };
     expect(await signInFromOutside(JSON.stringify(login))).toEqual({
       status: 200,
       passedOn: [login],
     });
+  });
+
+  /** What the brain answers an app that asks how it can sign in. */
+  async function askSignIns(
+    answer: Response,
+    path = "/_matrix/client/v3/login",
+  ): Promise<Response> {
+    return forwardToHomeserver(
+      new Request(`https://brain.example.com${path}`),
+      {
+        homeserverUrl: HOMESERVER,
+        botPassword: async () => "bot-password",
+        fetch: async () => answer,
+      },
+    );
+  }
+
+  it("does not offer apps a password sign-in, which works for nobody", async () => {
+    const sso = {
+      type: "m.login.sso",
+      identity_providers: [{ id: "brain", name: "your brain" }],
+    };
+    const token = { type: "m.login.token", get_login_token: true };
+    const offered = (): Response =>
+      Response.json(
+        { flows: [{ type: "m.login.password" }, sso, token] },
+        { headers: { "access-control-allow-origin": "*" } },
+      );
+
+    const v3 = await askSignIns(offered());
+    expect(v3.status).toBe(200);
+    expect(v3.headers.get("access-control-allow-origin")).toBe("*");
+    expect(v3.headers.get("content-type")).toContain("application/json");
+    expect(await v3.json()).toEqual({ flows: [sso, token] });
+    const r0 = await askSignIns(offered(), "/_matrix/client/r0/login");
+    expect(await r0.json()).toEqual({ flows: [sso, token] });
+  });
+
+  it("passes on an answer about sign-ins that lists none", async () => {
+    const limited = { errcode: "M_LIMIT_EXCEEDED", retry_after_ms: 100 };
+    const refused = await askSignIns(Response.json(limited, { status: 429 }));
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toEqual(limited);
+
+    const starting = await askSignIns(
+      new Response("starting", { status: 503 }),
+    );
+    expect(starting.status).toBe(503);
+    expect(await starting.text()).toBe("starting");
   });
 
   it("passes the homeserver's redirects back unfollowed", async () => {
