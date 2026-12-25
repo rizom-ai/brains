@@ -893,6 +893,7 @@ export {
   type RoomFileSendRequest,
   type RoomMessageView,
   type RoomPageView,
+  type RoomEditView,
   type RoomMark,
   type RoomMarkEvent,
   type RoomMarkInput,
