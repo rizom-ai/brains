@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, mock, setSystemTime } from "bun:test";
+import type { AnswerReaders } from "@brains/contracts";
+import { createExternalActorId } from "@brains/contracts";
 import type { IConversationService } from "@brains/plugins";
 import {
   MockChatSdk,
@@ -13,10 +15,18 @@ import {
   setupChatInterfaceTest,
   type MockThread,
 } from "./harness/chat-interface-harness";
-import { ROOM } from "./harness/matrix-room";
+import { ROOM, matrixRoom } from "./harness/matrix-room";
 
 const usage = { promptTokens: 1, completionTokens: 2, totalTokens: 3 };
 const THREAD = "discord:guild-123:channel-123:thread-456";
+const HERE = { interfaceType: "discord", channelId: THREAD };
+const MIRA = "@mira:brain.example.com";
+const JO = "@jo:brain.example.com";
+const STRANGER = "@guest:elsewhere.example.com";
+/** Said in place of a result whose readers may be others now. */
+const HELD_BACK = "I kept the result back";
+const EVERYONE: AnswerReaders = { kind: "place", permissionLevel: "public" };
+const TEAM: AnswerReaders = { kind: "place", permissionLevel: "trusted" };
 
 const image = {
   id: "generated",
@@ -83,7 +93,12 @@ describe("ChatInterface in a thread it no longer remembers", () => {
 
   function finishJob(
     status: "completed" | "processing" = "completed",
-    routing = { interfaceType: "discord", channelId: THREAD },
+    metadata: {
+      interfaceType: string;
+      channelId: string;
+      readers?: AnswerReaders;
+      requestedByActor?: unknown;
+    } = { ...HERE, readers: EVERYONE },
   ): Promise<unknown> {
     return suite.harness.sendMessage("job-progress", {
       id: "job-1",
@@ -94,7 +109,7 @@ describe("ChatInterface in a thread it no longer remembers", () => {
         rootJobId: "job-1",
         operationType: "content_operations",
         operationTarget: "Poster",
-        ...routing,
+        ...metadata,
       },
     });
   }
@@ -314,9 +329,193 @@ describe("ChatInterface in a thread it no longer remembers", () => {
     MockChatSdk.instances[0]?.threads.set(ROOM, thread);
     await daemons().startPlugin("chat");
 
-    await finishJob("completed", { interfaceType: "matrix", channelId: ROOM });
+    await finishJob("completed", {
+      interfaceType: "matrix",
+      channelId: ROOM,
+      readers: EVERYONE,
+    });
 
     expect(fetchChannelInfo).toHaveBeenCalledTimes(2);
     expect(posted(thread)).toContain("Job completed");
+  });
+
+  function link(people: Record<string, "admin" | "trusted">): void {
+    authState.resolveIdentityAccess = mock(
+      async ({ subject }: { subject: string }) => {
+        const role = people[subject];
+        return role
+          ? {
+              state: "resolved" as const,
+              principal: {
+                userId: subject,
+                personId: subject,
+                displayName: subject,
+                role,
+                status: "active" as const,
+                permissionLevel: role,
+                isAnchor: false,
+              },
+            }
+          : { state: "unbound" as const };
+      },
+    );
+  }
+
+  /** Everything the thread was shown after a restart and a job's end. */
+  async function shownInDiscord(
+    teamChannels: string[],
+    readers?: AnswerReaders,
+  ): Promise<string> {
+    await suite.harness.installPlugin(createPlugin({ teamChannels }));
+    await daemons().startPlugin("chat");
+    await finishJob("completed", { ...HERE, ...(readers && { readers }) });
+    return posted(MockChatSdk.instances[0]?.threads.get(THREAD));
+  }
+
+  it("reports a team's job after a restart while only the team reads there", async () => {
+    const shown = await shownInDiscord(["channel-123"], TEAM);
+
+    expect(shown).toContain("Poster ready");
+    expect(shown).not.toContain(HELD_BACK);
+  });
+
+  it("says only that a job ended once more people can read there", async () => {
+    const shown = await shownInDiscord([], TEAM);
+
+    expect(shown).toContain(HELD_BACK);
+    expect(shown).not.toContain("Poster");
+  });
+
+  it("says only that a job ended when it does not say who could read", async () => {
+    const shown = await shownInDiscord(["channel-123"]);
+
+    expect(shown).toContain(HELD_BACK);
+    expect(shown).not.toContain("Poster");
+  });
+
+  async function matrixAfterRestart(
+    members: string[],
+  ): Promise<ReturnType<typeof matrixRoom>> {
+    await suite.harness.installPlugin(
+      createChatPlugin(
+        { adapters: { matrix: baseMatrixConfig }, gatewayRunMs: 50 },
+        () => {
+          const resolver = authState.resolveIdentityAccess;
+          return resolver ? { resolveIdentityAccess: resolver } : undefined;
+        },
+        { fetch: async () => Response.json({ access_token: "t" }) },
+      ),
+    );
+    const room = matrixRoom(members);
+    Object.assign(room.thread.adapter, {
+      channelIdFromThreadId: (id: string): string => id,
+      fetchChannelInfo: async () => ({
+        id: ROOM,
+        metadata: {},
+        memberCount: members.length + 1,
+      }),
+    });
+    MockChatSdk.instances[0]?.threads.set(ROOM, room.thread);
+    await daemons().startPlugin("chat");
+    return room;
+  }
+
+  function finishMatrixJob(
+    readers: AnswerReaders,
+    requestedByActor?: unknown,
+  ): Promise<unknown> {
+    return finishJob("completed", {
+      interfaceType: "matrix",
+      channelId: ROOM,
+      readers,
+      requestedByActor,
+    });
+  }
+
+  it("reports a team's job after a restart in its Matrix room", async () => {
+    link({ [MIRA]: "admin", [JO]: "trusted" });
+    const { thread } = await matrixAfterRestart([MIRA, JO]);
+
+    await finishMatrixJob(TEAM);
+
+    expect(posted(thread)).toContain("Poster ready");
+  });
+
+  it("says only that a job ended in a Matrix room a guest was invited to", async () => {
+    link({ [MIRA]: "admin", [JO]: "trusted" });
+    const { thread, invite } = await matrixAfterRestart([MIRA, JO]);
+    invite(STRANGER);
+
+    await finishMatrixJob(TEAM);
+
+    expect(posted(thread)).toContain(HELD_BACK);
+    expect(posted(thread)).not.toContain("Poster");
+  });
+
+  it("reports a job asked for in private to the person who asked alone", async () => {
+    link({ [MIRA]: "admin", [JO]: "trusted" });
+    const { thread, invite } = await matrixAfterRestart([MIRA]);
+    const mira = { kind: "user", userId: MIRA };
+    const guest = {
+      kind: "external",
+      externalActorId: createExternalActorId("matrix", MIRA),
+    };
+
+    await finishMatrixJob({ kind: "asker" }, mira);
+    expect(posted(thread)).toContain("Poster ready");
+
+    // Someone who had no account when they asked is known by their address.
+    thread.post.mockClear();
+    await finishMatrixJob({ kind: "asker" }, guest);
+    expect(posted(thread)).toContain("Poster ready");
+
+    thread.post.mockClear();
+    await finishMatrixJob({ kind: "asker" }, { kind: "user", userId: JO });
+    expect(posted(thread)).toContain(HELD_BACK);
+
+    thread.post.mockClear();
+    invite(JO);
+    await finishMatrixJob({ kind: "asker" }, mira);
+    expect(posted(thread)).toContain(HELD_BACK);
+    expect(posted(thread)).not.toContain("Poster");
+  });
+
+  it("keeps a job's result and file back when a room opened up while it was idle", async () => {
+    link({ [MIRA]: "admin", [JO]: "trusted" });
+    const { thread, invite } = await matrixAfterRestart([MIRA, JO]);
+    suite.harness.addEntities([image]);
+    suite.agentService.chat.mockResolvedValueOnce({
+      text: "Queued.",
+      usage,
+      cards: [
+        {
+          kind: "attachment",
+          id: "card-1",
+          title: "Poster",
+          jobId: "job-1",
+          attachment: {
+            mediaType: "image/png",
+            url: "/api/chat/attachments/image?id=generated",
+            filename: "poster.png",
+            source: { entityType: "image", entityId: "generated" },
+          },
+        },
+      ],
+    });
+    await MockChatSdk.instances[0]?.handlers.mentions[0]?.(
+      thread,
+      createMessage({
+        author: { ...createMessage().author, userId: MIRA },
+      }),
+    );
+    thread.post.mockClear();
+    goIdle();
+    invite(STRANGER);
+
+    await finishMatrixJob(TEAM);
+
+    expect(thread.post).toHaveBeenCalledTimes(1);
+    expect(posted(thread)).toContain(HELD_BACK);
+    expect(posted(thread)).not.toContain('"files"');
   });
 });

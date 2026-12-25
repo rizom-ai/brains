@@ -437,7 +437,8 @@ describe("ChatInterface keeps to the place's level", () => {
     sent.edit.mockClear();
     room.invite(STRANGER);
     await progress("completed");
-    expect(shown()).toBe("[[],[]]");
+    expect(shown()).toContain("I kept the result back");
+    expect(shown()).not.toContain("team's page");
   });
 
   it("sends a public file to a trusted asker in a public channel", async () => {
@@ -485,7 +486,8 @@ describe("ChatInterface keeps to the place's level", () => {
       },
     });
 
-    expect(room.thread.post).not.toHaveBeenCalled();
+    expect(postedText(room.thread)).toContain("I kept the result back");
+    expect(postedText(room.thread)).not.toContain("eam image");
   });
 
   it("answers a suggested action for the place it was clicked in", async () => {

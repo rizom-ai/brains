@@ -147,6 +147,7 @@ export function createExecutionContextFrom(
     }),
     ...(toolContext.channelId && { channelId: toolContext.channelId }),
     ...(toolContext.channelName && { channelName: toolContext.channelName }),
+    ...(toolContext.readers && { readers: toolContext.readers }),
   };
 }
 

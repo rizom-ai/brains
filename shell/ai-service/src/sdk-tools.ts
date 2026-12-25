@@ -26,7 +26,7 @@ import { inlineToolDefinitions } from "./inline-tool-definitions";
 import { publishedSourceUrl, type EntityLinks } from "./entity-citation";
 import { guestEntityTarget, type GuestPageRead } from "./guest-citations";
 import { getToolDataSchema } from "./tool-data-schemas";
-import { groupReadContext } from "./shared-place";
+import { groupReadContext, readersContext } from "./shared-place";
 import { readForTurn } from "./turn-reads";
 import type { IAIService } from "./types";
 
@@ -548,6 +548,12 @@ export function convertToSDKTools(
             readerGroupId: contextInfo.readerGroupId,
           }),
           ...groupReadContext(groupReads),
+          ...readersContext({
+            userPermissionLevel: contextInfo.userPermissionLevel,
+            shared: contextInfo.actorPermissionLevel !== undefined,
+            groupId: contextInfo.readerGroupId,
+            groupReads,
+          }),
           ...(contextInfo.isAnchor !== undefined && {
             isAnchor: contextInfo.isAnchor,
           }),

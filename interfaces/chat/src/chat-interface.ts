@@ -1,5 +1,6 @@
 import {
   commentRoomsContract,
+  createExternalActorId,
   matrixBotCredentialsContract,
   matrixEncryptContract,
   permissionToVisibilityScope,
@@ -91,7 +92,7 @@ import { encryptAsBot } from "./matrix-encryption";
 import { matrixInviteDecision } from "./matrix-invites";
 import { CHAT_PLATFORMS, type ChatPlatform, type ChatThread } from "./types";
 import { matrixRoomSynced } from "./waiting-message-actions";
-import type { ChatIdentityAccess } from "./chat-identity";
+import { resolveOwnIdentity, type ChatIdentityAccess } from "./chat-identity";
 import {
   PlaceLevels,
   type KeptRoom,
@@ -363,7 +364,24 @@ export function createChatInterface(
       });
       const placeOf = (thread: PlacedThread): Promise<Place> =>
         places.of(thread);
-      const progressPlaces = new ProgressPlaces(placeOf);
+      const progressPlaces = new ProgressPlaces({
+        placeOf,
+        isRequester: async (person, requester): Promise<boolean> => {
+          if (requester?.kind === "external")
+            return (
+              requester.externalActorId ===
+              createExternalActorId("matrix", person)
+            );
+          if (requester?.kind !== "user") return false;
+          const { principal } = await resolveOwnIdentity(
+            runtime.permissions,
+            "matrix",
+            person,
+            identityAccess(),
+          );
+          return principal?.userId === requester.userId;
+        },
+      });
       const forgottenMessages = openForgottenMessages(
         runtime.classRuntimeState,
       );
@@ -1225,10 +1243,17 @@ export function createChatInterface(
               ? await state.findThread(channelId)
               : state.threadRegistry.get(channelId ?? null);
           if (
-            !thread ||
-            (await state.progressPlaces.mayPost(routedEvent, thread))
-          )
-            await next(routedEvent);
+            thread &&
+            !(await state.progressPlaces.mayPost(routedEvent, thread))
+          ) {
+            if (ended)
+              await state.responseCoordinator.holdBackJob(
+                routedEvent.id,
+                thread,
+              );
+            return;
+          }
+          await next(routedEvent);
           await state.responseCoordinator.deliverCompletedJobArtifacts(
             routedEvent,
           );

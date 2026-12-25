@@ -137,6 +137,8 @@ Use `discord:*` and `slack:*` permission rules for their respective adapters. Op
 
 `src/place-level.ts` reads who can read along, anew for every answer, and passes it to the agent as the turn's `audience`. The agent answers with the lower of the asker's level and the place's; the coordinator applies the same level to files, cards and later job results, and holds an answer back when more people can read along by the time it is ready.
 
+A job keeps who could read the answer of the turn that started it (`readers` in its metadata) and who asked. Its progress, result and file are posted only while the thread is open to no more people than that. Otherwise, or when the job does not say, as one queued by an earlier version, the thread hears only that the job ended and that whoever asked can ask for the result.
+
 - **Discord and Slack:** `teamChannels` lists the channels only the team can read. Unset, the brain's `spaces` count as the team's. Every other channel, and a Slack group message, is public.
 - **Matrix:** the room's members decide, invited ones included, read from the homeserver each time. When that fails, the room is public. `src/matrix-history.ts` sets a private room's history to begin at the invitation, on joining, at start and before each answer, where the bot's power level allows it: with `shared` history, Matrix apps pass earlier keys on to whoever is invited.
 - **Direct messages** keep the asker's own level. On Matrix that means exactly the bot and one person, whatever the room is marked as; the same count decides whether a message needs a mention.
@@ -219,7 +221,7 @@ Suggested-action button tokens are intentionally not durable: they reference in-
 
 ## Known gaps
 
-- Which file a job still owes a thread is kept in memory only. A job that finishes after a restart reports its end in the thread stored with the job, but its file is not delivered there. Who could read the thread when the job started is forgotten too, so the report is then posted for whoever reads the thread now. Nothing is reported for a job that ends before the chat app is connected again, in a direct message of a Discord bot connected in Studio, or in a Matrix room the bot has not synced within seven seconds.
+- Which file a job still owes a thread is kept in memory only. A job that finishes after a restart reports its end in the thread stored with the job, but its file is not delivered there. Nothing is reported for a job that ends before the chat app is connected again, in a direct message of a Discord bot connected in Studio, or in a Matrix room the bot has not synced within seven seconds.
 - Files on messages that waited behind a running turn are not read. The text of the earlier messages is passed on as context, but only the answered message's attachments are fetched, and no notice says that the others were left out.
 - HTTP Discord webhook/interactions endpoint validation is conditional. Test it only when a deployment explicitly configures a Discord Interactions Endpoint URL or a shared gateway forwarder; gateway-mode deployments do not need it.
 - Public/external access to protected generated artifacts is intentionally not implemented; fallback links are only rendered when they do not point at an out-of-scope stored artifact.
