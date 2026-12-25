@@ -14,6 +14,7 @@ import { roomStyles } from "./studio-rooms.styles";
 import { RoomMissed, type RoomNews } from "./room-missed";
 import type { OpenRoom } from "./use-room";
 import { DiscussionReview } from "./room-review";
+import type { ReviewInput } from "../../src/room-review-contract";
 import { RoomAssignment } from "./room-assignment";
 
 export type RoomLens =
@@ -51,7 +52,7 @@ export function RoomFilters({
   const focus = useRoomFocus(room);
   const [error, fail] = useState(false);
   const [assign, setAssign] = useState(false);
-  const [review, setReview] = useState<"meeting" | "decision">();
+  const [review, setReview] = useState<ReviewInput["kind"]>();
   const brain =
     room.kind !== "brain" &&
     room.access === "ready" &&
@@ -66,7 +67,13 @@ export function RoomFilters({
       />
     );
   if (assign && brain)
-    return <RoomAssignment roomId={room.id} close={() => setAssign(false)} />;
+    return (
+      <RoomAssignment
+        roomId={room.id}
+        room={room}
+        close={() => setAssign(false)}
+      />
+    );
   const following = lens.kind === "thread" && focus.follow?.includes(lens.root);
   return (
     <div className={chatClass("", roomStyles.missed)}>
@@ -118,6 +125,34 @@ export function RoomFilters({
               >
                 Meeting mode
               </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setReview("commitments")}
+              >
+                Commitments
+              </Button>
+              <details>
+                <summary>Team review</summary>
+                {(
+                  [
+                    ["planning", "Plan together"],
+                    ["expertise", "Who could help?"],
+                    ["retro", "Retrospective"],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    key={mode}
+                    onClick={() => setReview(mode)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </details>
             </>
           )}
         </>

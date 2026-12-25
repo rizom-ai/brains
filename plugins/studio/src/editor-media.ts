@@ -40,6 +40,17 @@ export function mediaUnavailable(media: StudioMediaType): Response {
   );
 }
 
+/** The answer for a save made against another version than the stored one. */
+function mediaChanged(media: StudioMediaType, current: BaseEntity): Response {
+  return jsonResponse(
+    {
+      error: `This ${media.noun} changed since it was opened. Reload to review before saving again.`,
+      currentContentHash: current.contentHash,
+    },
+    409,
+  );
+}
+
 /**
  * One media entry as stored: the bytes stay an asset reference and are never
  * loaded. Null when the brain has no such type or the caller cannot read it.
@@ -143,13 +154,7 @@ export async function saveMediaMetadata(
     input.baseContentHash !== undefined &&
     input.baseContentHash !== existing.contentHash
   ) {
-    return jsonResponse(
-      {
-        error: `This ${noun} changed since it was opened. Reload to review before saving again.`,
-        currentContentHash: existing.contentHash,
-      },
-      409,
-    );
+    return mediaChanged(media, existing);
   }
   const denied = await requireEntityAction(
     context,
@@ -198,6 +203,10 @@ export async function saveMediaMetadata(
     const invalid = editorValidationResponse(error);
     if (invalid) return invalid;
     throw error;
+  }
+  if (result.skipReason === "content-conflict") {
+    const current = await readMedia(context, media, input.id, access);
+    return current ? mediaChanged(media, current) : mediaUnavailable(media);
   }
   await recordStudioMutationAudit(
     recordAuditEvent,

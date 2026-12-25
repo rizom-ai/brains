@@ -1,9 +1,11 @@
 import { createMockShell } from "@brains/plugins/test";
-import { describe, expect, it } from "bun:test";
-import type { QueueEntry } from "chat";
 import {
   INSTANCE_BEAT_MS,
   INSTANCE_STALE_MS,
+} from "@brains/utils/live-instances";
+import { describe, expect, it } from "bun:test";
+import type { QueueEntry } from "chat";
+import {
   LEAVE_NOTICES_MS,
   LEAVE_TURN_MS,
   YIELD_MS,
@@ -464,6 +466,39 @@ describe("two instances of a brain, side by side in a deploy", () => {
     expect(await old.kept()).toEqual(["one"]);
     await connect(next);
     expect(told(next)).toEqual(["!one"]);
+  });
+
+  it("leaves a notice that failed beside a newer instance to that one", async () => {
+    const { old, next, clock } = await setUpPair({
+      actions: { reply: () => Promise.reject(new Error("Unauthorized")) },
+    });
+    await old.arrive("late");
+    await settle();
+    clock.now = TTL + 1;
+    await connect(next);
+    // Left out before the older one is asked to stop.
+    await old.waiting.dequeue(THREAD);
+    await settle();
+    expect(await old.kept()).toEqual(["late"]);
+    await next.beat();
+    expect(told(next)).toEqual([]);
+
+    await old.waiting.leave();
+    await next.beat();
+    expect(told(next)).toEqual(["!late"]);
+    expect(await next.kept()).toEqual([]);
+  });
+
+  it("does not keep a notice that failed while no newer instance runs", async () => {
+    const { old, clock } = await setUpPair({
+      actions: { reply: () => Promise.reject(new Error("Room is gone")) },
+    });
+    await old.arrive("late");
+    await settle();
+    clock.now = TTL + 1;
+    await old.waiting.dequeue(THREAD);
+    await settle();
+    expect(await old.kept()).toEqual([]);
   });
 
   it("gives a notice still on its way time to arrive before another sends it", async () => {

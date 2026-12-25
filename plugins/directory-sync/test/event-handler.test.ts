@@ -63,6 +63,64 @@ describe("EventHandler", () => {
         });
       });
 
+      it("deletes only the removed files that were not renamed", async () => {
+        const settleRenames = mock(async () => ["/test/old.md"]);
+        const handler = new EventHandler(
+          logger,
+          mockImportFn,
+          mockJobQueueCallback,
+          mockFileOperations,
+          true,
+          settleRenames,
+        );
+
+        await handler.handleFileChanges(
+          new Map([
+            ["/test/old.md", "delete"],
+            ["/test/gone.md", "delete"],
+            ["/test/new.md", "add"],
+          ]),
+        );
+
+        expect(settleRenames).toHaveBeenCalledWith(
+          ["/test/old.md", "/test/gone.md"],
+          ["/test/new.md"],
+        );
+        expect(
+          mockJobQueueCallback.mock.calls.map(([job]) => [
+            job.type,
+            job.data.filePath ?? job.data.paths,
+          ]),
+        ).toEqual([
+          ["directory-delete", "/test/gone.md"],
+          ["directory-import", ["/test/new.md"]],
+        ]);
+      });
+
+      it("keeps a burst a removal and a new file when renames cannot be told", async () => {
+        const handler = new EventHandler(
+          logger,
+          mockImportFn,
+          mockJobQueueCallback,
+          mockFileOperations,
+          true,
+          async () => {
+            throw new Error("database is locked");
+          },
+        );
+
+        await handler.handleFileChanges(
+          new Map([
+            ["/test/old.md", "delete"],
+            ["/test/new.md", "add"],
+          ]),
+        );
+
+        expect(
+          mockJobQueueCallback.mock.calls.map(([job]) => job.type),
+        ).toEqual(["directory-delete", "directory-import"]);
+      });
+
       it("should queue import job for 'add' event", async () => {
         await eventHandler.handleFileChange("add", "/test/file.md");
 

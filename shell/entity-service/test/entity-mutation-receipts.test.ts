@@ -98,6 +98,27 @@ describe("native entity mutation receipts (real SQLite)", () => {
       .catch((error: unknown) => error);
   }
 
+  test("hands back what its caller had left to do after the write", async () => {
+    const followUps = { linkInto: { entityId: "shelf" }, read: ["a"] };
+    const request = { ...creation(), followUps };
+
+    const first = await ctx.entityService.applyEntityMutationOnce(request);
+
+    expect(first).toEqual({
+      operation: "create",
+      entityType: "test",
+      entityId: "target",
+      followUps,
+    });
+    expect(await ctx.entityService.getEntityMutationReceipt(key)).toEqual(
+      first,
+    );
+    // A replay is told what the committed write left, not what it asks.
+    expect(await ctx.entityService.applyEntityMutationOnce(creation())).toEqual(
+      first,
+    );
+  });
+
   test("creates once with journals and attribution; a replay cannot pick another destination", async () => {
     const first = await ctx.entityService.applyEntityMutationOnce(creation());
     const committed = await state();

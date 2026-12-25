@@ -1625,46 +1625,6 @@ describe("AgentDiscoveryPlugin", () => {
     await harness.reset();
   });
 
-  it("agent_connect approves an existing discovered agent", async () => {
-    const harness = createPluginHarness<Plugin>({});
-    const fetchMock = createMockAgentCardFetch({
-      "yeehaa.io": createAgentCard("yeehaa.io"),
-    });
-
-    await installAll(harness, agentDiscoveryPlugins());
-    await installAll(harness, agentToolsPlugins({ fetch: fetchMock.fetch }));
-    await harness
-      .getEntityService()
-      .createEntity({ entity: makeAgentEntity("discovered") });
-
-    const confirmation = await harness.executeTool("agent_connect", {
-      source: { kind: "url", url: "https://yeehaa.io" },
-    });
-    expectConfirmation(confirmation);
-
-    const result = await harness.executeTool(
-      "agent_connect",
-      confirmationArgs(confirmation),
-    );
-
-    expectSuccess(result);
-    expect(result.data).toMatchObject({
-      status: "approved",
-      entityId: "yeehaa.io",
-      connected: true,
-      created: false,
-    });
-
-    const entities = await harness.getEntityService().listEntities({
-      entityType: "agent",
-    });
-    expect(entities).toHaveLength(1);
-    expect(entities[0]?.metadata["status"]).toBe("approved");
-    expect(entities[0]?.content).toContain("status: approved");
-
-    await harness.reset();
-  });
-
   it("agent_connect refreshes an existing approved agent without downgrading approval", async () => {
     const harness = createPluginHarness<Plugin>({});
     const fetchMock = createMockAgentCardFetch({

@@ -11,6 +11,7 @@ import type {
   NewsletterSubscriberList,
   NewsletterSubscriberListInput,
   NewsletterSubscribeInput,
+  SignupConfirmation,
 } from "./contracts";
 import { renderNewsletterEmail } from "./email-renderer";
 import { readSubject } from "./publish-handler";
@@ -21,6 +22,7 @@ const BUTTONDOWN_HTML_MODE = "<!-- buttondown-editor-mode: fancy -->";
 export class ButtondownNewsletterProvider implements NewsletterDeliveryProvider {
   readonly name = "buttondown";
   private readonly client: ButtondownClient;
+  private readonly confirmation: SignupConfirmation;
 
   constructor(
     config: ButtondownConfig,
@@ -28,6 +30,7 @@ export class ButtondownNewsletterProvider implements NewsletterDeliveryProvider 
     deps: ButtondownClientDeps = {},
   ) {
     this.client = new ButtondownClient(config, logger, deps);
+    this.confirmation = config.doubleOptIn ? "provider" : "none";
   }
 
   async publish(
@@ -42,6 +45,15 @@ export class ButtondownNewsletterProvider implements NewsletterDeliveryProvider 
       status: "about_to_send",
     });
     return { id: email.id };
+  }
+
+  /**
+   * With double opt-in Buttondown mails a new address its own confirmation.
+   * An address it already has, unsubscribed ones included, it refuses as a
+   * duplicate: nothing changes and no mail goes out.
+   */
+  async signupConfirmation(): Promise<SignupConfirmation> {
+    return this.confirmation;
   }
 
   async createSubscriber(

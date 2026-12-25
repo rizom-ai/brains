@@ -1,6 +1,7 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { join } from "node:path";
 import type { QueueEntry } from "chat";
+import { PermissionService } from "@brains/plugins/test";
 // First: it puts stand-ins in the place of the chat apps, which what follows
 // would load.
 import {
@@ -280,9 +281,7 @@ describe("ChatInterface queued messages", () => {
       expect(suite.agentService.chat).toHaveBeenCalledTimes(1);
       const [input] = suite.agentService.chat.mock.calls[0] ?? [];
       expect(input).toContain("@brain which one?");
-      expect(input).toContain(
-        "Latest message to answer:\nThe blue one, I think",
-      );
+      expect(input).toContain("Message to answer:\nThe blue one, I think");
       // It was mentioned, so it does not ask for a mention.
       expect(thread.post.mock.calls).toEqual([
         [{ markdown: "Agent response text." }],
@@ -294,6 +293,142 @@ describe("ChatInterface queued messages", () => {
       expect(suite.agentService.chat.mock.calls[0]?.[0]).toBe(
         "@brain which one?",
       );
+    });
+
+    describe("runs the turn as the person who mentioned it", () => {
+      const person = (
+        userId: string,
+        fullName: string,
+      ): MockMessage["author"] => ({
+        ...createMessage().author,
+        userId,
+        userName: fullName.toLowerCase(),
+        fullName,
+      });
+      const guest = person("U-GUEST", "Gil");
+      const admin = person("U-ADMIN", "Ada");
+      const other = person("U-OTHER", "Oz");
+      const request = "@brain publish my draft";
+      const upload = (): NonNullable<MockMessage["attachments"]>[number] & {
+        fetchData: ReturnType<typeof mock>;
+      } => ({
+        name: "notes.md",
+        mimeType: "text/markdown",
+        size: 7,
+        fetchData: mock(() => Promise.resolve(Buffer.from("# Notes"))),
+      });
+      const givenLevels = (): void =>
+        suite.harness.setPermissionService(
+          new PermissionService({
+            rules: [
+              { pattern: "slack:U-ADMIN", level: "admin" },
+              { pattern: "slack:U-OTHER", level: "trusted" },
+            ],
+          }),
+        );
+      const turn = (): {
+        input: string;
+        level: unknown;
+        actor: unknown;
+        source: unknown;
+        attachments: unknown;
+      } => {
+        expect(suite.agentService.chat).toHaveBeenCalledTimes(1);
+        const [input, , context] = suite.agentService.chat.mock.calls[0] ?? [];
+        return {
+          input: input ?? "",
+          level: context?.userPermissionLevel,
+          actor: context?.actor,
+          source: context?.source,
+          attachments: context?.attachments,
+        };
+      };
+      const saidBy = (author: MockMessage["author"]): unknown =>
+        expect.objectContaining({ username: author.userName });
+
+      it("when an admin writes an ordinary line after a guest's mention", async () => {
+        givenLevels();
+        const file = upload();
+        await endTurn([{ ...mention, author: guest, text: request }], {
+          ...chatter,
+          author: admin,
+          attachments: [file],
+        });
+        const { input, level, actor, source, attachments } = turn();
+        expect(level).toBe("public");
+        expect(actor).toEqual(saidBy(guest));
+        expect(source).toMatchObject({ messageId: "17.02" });
+        expect(input).toContain(`Message to answer:\n${request}`);
+        expect(input).toContain("- Ada: The blue one, I think");
+        expect(file.fetchData).not.toHaveBeenCalled();
+        expect(attachments).toBeUndefined();
+      });
+
+      it("when a guest writes an ordinary line after an admin's mention", async () => {
+        givenLevels();
+        const file = upload();
+        await endTurn(
+          [{ ...mention, author: admin, text: request, attachments: [file] }],
+          { ...chatter, author: guest },
+        );
+        const { input, level, actor, attachments } = turn();
+        expect(level).toBe("admin");
+        expect(actor).toEqual(saidBy(admin));
+        expect(input).toContain(`Message to answer:\n${request}`);
+        expect(input).toContain("- Gil: The blue one, I think");
+        expect(file.fetchData).toHaveBeenCalledTimes(1);
+        expect(attachments).toHaveLength(1);
+      });
+
+      it("when two people mention it: the later one", async () => {
+        givenLevels();
+        await endTurn(
+          [
+            { ...mention, id: "17.01", author: admin, text: "@brain list all" },
+            { ...mention, author: guest, text: request },
+          ],
+          { ...chatter, author: other },
+        );
+        const { input, level, actor } = turn();
+        expect(level).toBe("public");
+        expect(actor).toEqual(saidBy(guest));
+        expect(input).toContain("- Ada: @brain list all");
+        expect(input).toContain("- Oz: The blue one, I think");
+        expect(input).toContain(`Message to answer:\n${request}`);
+      });
+
+      it("in a channel it does not follow yet", async () => {
+        givenLevels();
+        await install();
+        await MockChatSdk.instances[0]?.handlers.mentions[0]?.(
+          givenThread({ id: SLACK_THREAD }),
+          { ...chatter, author: admin },
+          {
+            skipped: [{ ...mention, author: guest, text: request }],
+            totalSinceLastHandler: 2,
+          },
+        );
+        expect(turn()).toMatchObject({
+          level: "public",
+          actor: saidBy(guest),
+        });
+      });
+
+      it("unless no mention is needed, when the last message is answered", async () => {
+        givenLevels();
+        await install({ requireMention: false });
+        await MockChatSdk.instances[0]?.handlers.mentions[0]?.(
+          givenThread({ id: SLACK_THREAD }),
+          { ...chatter, author: admin },
+          {
+            skipped: [{ ...mention, author: guest, text: request }],
+            totalSinceLastHandler: 2,
+          },
+        );
+        const { input, level } = turn();
+        expect(level).toBe("admin");
+        expect(input).toContain(`- Gil: ${request}`);
+      });
     });
 
     it("stays silent when none of the messages mentions it", async () => {

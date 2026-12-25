@@ -5,9 +5,10 @@ import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import { agentEntitySchema, agentSkillSchema } from "../schemas/agent";
 import type { AgentSkill } from "../schemas/agent";
-import type {
-  ClassRuntimeStateStore,
-  ContentVisibility,
+import {
+  internalFullScope,
+  type ClassRuntimeStateStore,
+  type ContentVisibility,
 } from "@brains/sdk/internal/service-runtime";
 import type { AgentContext } from "./agent-context";
 
@@ -125,7 +126,16 @@ export async function refreshAllTrustedSkills(
   now: string = new Date().toISOString(),
 ): Promise<void> {
   const agents = await context.entityService.listEntities(
-    { entityType: "agent" },
+    {
+      entityType: "agent",
+      options: {
+        filter: {
+          visibilityScope: internalFullScope(
+            "peers saved at any visibility are asked, and only one no longer saved is forgotten",
+          ),
+        },
+      },
+    },
     agentEntitySchema,
   );
   for (const agent of agents) {

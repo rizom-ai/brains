@@ -21,7 +21,9 @@ import { trustedSkillsByAgent } from "../lib/trusted-skills";
 import {
   createConfirmationGate,
   permissionToVisibilityScope,
+  type ContentVisibility,
   type Tool,
+  type ToolContext,
   type ToolResponse,
 } from "@brains/sdk/internal/service-runtime";
 import type { AgentContext } from "../lib/agent-context";
@@ -48,11 +50,13 @@ const BRAIN_CHARACTER = {
 /** Each indexed agent's semantic distance from this brain; none when the index is unavailable. */
 async function peerDistances(
   context: NetworkAskContext,
+  visibilityScope: ContentVisibility,
 ): Promise<Map<string, number>> {
   try {
     const projection = await context.semantic.project({
       types: [AGENT_ENTITY_TYPE],
       origin: BRAIN_CHARACTER,
+      visibilityScope,
     });
     return new Map(
       projection.points.map((point) => [
@@ -69,22 +73,27 @@ async function peerDistances(
 }
 
 /**
- * The peers a question may go to, with the skills each shows. A peer's
+ * The peers a question may go to, with the skills each shows: the contacts
+ * the asker may read, so no other is asked or named. A peer's
  * trusted-only skills, which it shows this brain alone, count only for an
  * asker who may read what this brain keeps shared.
  */
 async function listPeers(
   context: NetworkAskContext,
-  callerLevel: Parameters<typeof permissionToVisibilityScope>[0],
+  callerLevel: ToolContext["userPermissionLevel"],
 ): Promise<PeerCandidate[]> {
   if (!context.entityService.hasEntityType(AGENT_ENTITY_TYPE)) return [];
+  const visibilityScope = permissionToVisibilityScope(callerLevel);
   const [agents, distances, trusted] = await Promise.all([
     context.entityService.listEntities(
-      { entityType: AGENT_ENTITY_TYPE },
+      {
+        entityType: AGENT_ENTITY_TYPE,
+        options: { filter: { visibilityScope } },
+      },
       agentEntitySchema,
     ),
-    peerDistances(context),
-    trustedSkillsByAgent(context, permissionToVisibilityScope(callerLevel)),
+    peerDistances(context, visibilityScope),
+    trustedSkillsByAgent(context, visibilityScope),
   ]);
   return agents.map((agent) => {
     const { frontmatter, body } = parseAgentEntity(agent);
@@ -102,12 +111,20 @@ async function listPeers(
   });
 }
 
-/** Whether the directory holds a peer the network may ask: an approved one. */
-async function hasApprovedPeer(context: NetworkAskContext): Promise<boolean> {
+/** Whether the caller may see a peer the network may ask: an approved one. */
+async function hasApprovedPeer(
+  context: NetworkAskContext,
+  callerLevel: ToolContext["userPermissionLevel"],
+): Promise<boolean> {
   if (!context.entityService.hasEntityType(AGENT_ENTITY_TYPE)) return false;
   const approved = await context.entityService.countEntities({
     entityType: AGENT_ENTITY_TYPE,
-    options: { filter: { metadata: { status: "approved" } } },
+    options: {
+      filter: {
+        metadata: { status: "approved" },
+        visibilityScope: permissionToVisibilityScope(callerLevel),
+      },
+    },
   });
   return approved > 0;
 }
@@ -117,13 +134,15 @@ async function askPeer(
   context: NetworkAskContext,
   peer: PeerCandidate,
   question: string,
-  signal?: AbortSignal,
+  caller: Pick<ToolContext, "userPermissionLevel" | "signal">,
 ): Promise<PeerReply> {
+  const { signal, userPermissionLevel } = caller;
   try {
     signal?.throwIfAborted();
     return await context.messaging.request(a2aAskContract, {
       agent: peer.id,
       question,
+      userPermissionLevel,
       ...(signal && { signal }),
     });
   } catch (error) {
@@ -178,7 +197,7 @@ export function createNetworkAskTool(
     visibility: "public",
     sideEffects: "none",
     annotations: { readOnlyHint: true, openWorldHint: true },
-    isAvailable: () => hasApprovedPeer(context),
+    isAvailable: (callerLevel) => hasApprovedPeer(context, callerLevel),
     handler: async (rawInput, caller): Promise<ToolResponse> => {
       if (
         caller.interfaceType === guestInterfaceType ||
@@ -252,7 +271,7 @@ export function createNetworkAskTool(
       const replies = await Promise.all(
         peers.map(async (peer) => ({
           peer,
-          reply: await askPeer(context, peer, question, caller.signal),
+          reply: await askPeer(context, peer, question, caller),
         })),
       );
       const data = collectNetworkAnswers(question, replies);

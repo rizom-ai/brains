@@ -27,6 +27,7 @@ import { publishedSourceUrl, type EntityLinks } from "./entity-citation";
 import { guestEntityTarget, type GuestPageRead } from "./guest-citations";
 import { getToolDataSchema } from "./tool-data-schemas";
 import { groupReadContext } from "./shared-place";
+import { readForTurn } from "./turn-reads";
 import type { IAIService } from "./types";
 
 const GUEST_RETRIEVAL_UNAVAILABLE = {
@@ -555,11 +556,15 @@ export function convertToSDKTools(
             t.name === "system_search" &&
             isGuestPage && { isGuestPage }),
         };
+        const run = (): ReturnType<typeof runToolAtPlaceLevel> =>
+          readForTurn(contextInfo.interfaceType, () =>
+            runToolAtPlaceLevel(t, args, context),
+          );
         if (t.sideEffects !== "none" || peer) {
           if (t.sideEffects === "writes" || t.sideEffects === "external") {
             readCache.clear();
           }
-          return runToolAtPlaceLevel(t, args, context);
+          return run();
         }
 
         const cacheKey = `${t.name}:${JSON.stringify(args)}`;
@@ -570,7 +575,7 @@ export function convertToSDKTools(
         try {
           result = guest
             ? guestOutcome(await t.handler(args, context))
-            : await runToolAtPlaceLevel(t, args, context);
+            : await run();
         } catch (error) {
           if (!guest) throw error;
           // Storage/provider exceptions may contain private internals or SQL parameters.

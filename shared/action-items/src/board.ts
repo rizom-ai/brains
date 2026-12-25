@@ -228,6 +228,15 @@ export interface ActionItemSource {
 export function actionItemSource(entity: ActionItemEntity): ActionItemSource {
   const origin = actionItemOrigin(entity.metadata);
   if (origin.kind === "board") {
+    if (origin.sourceRef?.entityType === "decision")
+      return {
+        place: "Decision",
+        link: {
+          label: "Open source decision",
+          entityType: "decision",
+          entityId: origin.sourceRef.entityId,
+        },
+      };
     return origin.sourceRef?.entityType === "note"
       ? {
           place: "Note",

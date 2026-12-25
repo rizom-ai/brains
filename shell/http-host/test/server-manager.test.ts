@@ -252,6 +252,74 @@ describe("ServerManager (in-process)", () => {
     });
   });
 
+  it("hands on X-Forwarded-Host only from where the configured proxy connects", async () => {
+    testDir = mkdtempSync(join(tmpdir(), "forwarded-host-"));
+    const seen = async (
+      proxy: NonNullable<ServerManagerOptions["proxy"]>,
+      address: string | undefined,
+    ): Promise<unknown> => {
+      let dispatch: Parameters<ServeFn>[0]["fetch"] | undefined;
+      const configured = new ServerManager({
+        logger: createSilentLogger("test"),
+        productionDistDir: testDir,
+        sharedImagesDir: testDir,
+        productionPort: 0,
+        proxy,
+        getRoutes: (): RegisteredHttpRoute[] => [
+          handlerRoute(
+            "test",
+            "/host",
+            async (request, transport) =>
+              Response.json({
+                forwarded: request.headers.get("x-forwarded-host"),
+                body: await request.text(),
+                peer: transport?.remoteAddress ?? null,
+              }),
+            { method: "POST" },
+          ),
+        ],
+        serve: (options): ReturnType<ServeFn> => {
+          dispatch = options.fetch;
+          return { port: 0, stop(): void {} };
+        },
+      });
+      await configured.start();
+      if (!dispatch) throw new Error("Fetch handler missing");
+      const response = await dispatch(
+        new Request("http://127.0.0.1/host", {
+          method: "POST",
+          headers: { "X-Forwarded-Host": "evil.test" },
+          body: "kept",
+        }),
+        { requestIP: () => (address ? { address } : null) },
+      );
+      return response.json();
+    };
+    const body = "kept";
+    const proxy = "172.18.0.2";
+    const visitor = "198.51.100.1";
+    expect(await seen("cloudflare", visitor)).toEqual({
+      forwarded: null,
+      body,
+      peer: visitor,
+    });
+    expect(await seen("cloudflare", undefined)).toEqual({
+      forwarded: null,
+      body,
+      peer: null,
+    });
+    expect(await seen("none", proxy)).toEqual({
+      forwarded: null,
+      body,
+      peer: proxy,
+    });
+    expect(await seen("cloudflare", proxy)).toEqual({
+      forwarded: "evil.test",
+      body,
+      peer: proxy,
+    });
+  });
+
   it("reads the visitor from the configured proxy's header only", async () => {
     testDir = mkdtempSync(join(tmpdir(), "visitor-proxy-"));
     const visitorFor = async (

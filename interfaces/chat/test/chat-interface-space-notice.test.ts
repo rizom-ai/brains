@@ -4,8 +4,10 @@ import {
   spaceNoticeContract,
   type SpaceNoticeRequest,
 } from "@brains/contracts";
+import { PermissionService } from "@brains/plugins/test";
 import {
   MockChatSdk,
+  authState,
   baseMatrixConfig,
   createChatPlugin,
   createPlugin,
@@ -13,6 +15,8 @@ import {
   setupChatInterfaceTest,
   stubFetch,
 } from "./harness/chat-interface-harness";
+
+type PermissionConfig = ConstructorParameters<typeof PermissionService>[0];
 
 const CHANNEL = "discord:guild-123:channel-123";
 
@@ -126,6 +130,22 @@ describe("ChatInterface space notices", () => {
   describe("a click on a notice's button", () => {
     const space = createThread({ id: CHANNEL, channelId: CHANNEL });
 
+    /** What the clicker's Discord account is linked to in the brain. */
+    function clickerIs(level: "admin" | "trusted" | "public"): void {
+      authState.resolveIdentityAccess = mock(async () => ({
+        state: "resolved" as const,
+        principal: {
+          userId: "usr_mira",
+          personId: "usr_mira",
+          displayName: "Mira",
+          role: level,
+          status: "active" as const,
+          permissionLevel: level,
+          isAnchor: false,
+        },
+      }));
+    }
+
     async function click(): Promise<ReturnType<typeof mock>> {
       const editMessage = mock(() => Promise.resolve({}));
       const handler = MockChatSdk.instances[0]?.handlers.actions.find(
@@ -152,6 +172,7 @@ describe("ChatInterface space notices", () => {
     }
 
     it("goes to the notice's poster, and the notice is edited to its answer", async () => {
+      clickerIs("trusted");
       await suite.harness.installPlugin(createPlugin());
       // Another plugin's notices share the channel; it passes on this one.
       suite.harness.subscribe(spaceNoticeActionContract.name, () => ({
@@ -194,7 +215,92 @@ describe("ChatInterface space notices", () => {
       });
     });
 
+    for (const [who, config] of [
+      ["in `admins`", { admins: ["discord:user-789"] }],
+      ["in `trusted`", { trusted: ["discord:user-789"] }],
+      ["in `anchors`", { anchors: ["discord:user-789"] }],
+      [
+        "by a trusted pattern",
+        { rules: [{ pattern: "discord:user-*", level: "trusted" }] },
+      ],
+    ] satisfies [string, PermissionConfig][]) {
+      it(`counts for an account without a person that the configuration names ${who}`, async () => {
+        suite.harness.setPermissionService(new PermissionService(config));
+        await suite.harness.installPlugin(createPlugin());
+        const answer = mock(() => ({
+          success: true,
+          data: { title: "Added to the board", lines: ["Gone"], actions: [] },
+        }));
+        suite.harness.subscribe(spaceNoticeActionContract.name, answer);
+        space.post.mockClear();
+
+        const editMessage = await click();
+
+        expect(answer).toHaveBeenCalledTimes(1);
+        expect(editMessage).toHaveBeenCalledTimes(1);
+        expect(space.post).not.toHaveBeenCalled();
+      });
+    }
+
+    describe("by someone who is not on the team", () => {
+      const refusal = "Only team members can undo a record.";
+
+      /** Clicks, and says who heard of it and what the channel read. */
+      const outcome = async (): Promise<{
+        asked: number;
+        edited: number;
+        posted: unknown[][];
+      }> => {
+        await suite.harness.installPlugin(createPlugin());
+        const answer = mock(() => ({ success: true, data: null }));
+        suite.harness.subscribe(spaceNoticeActionContract.name, answer);
+        space.post.mockClear();
+        const editMessage = await click();
+        return {
+          asked: answer.mock.calls.length,
+          edited: editMessage.mock.calls.length,
+          posted: space.post.mock.calls,
+        };
+      };
+      const nothingButTheReply = {
+        asked: 0,
+        edited: 0,
+        posted: [
+          [
+            {
+              card: {
+                type: "card",
+                title: "Undo not available",
+                children: [{ type: "text", content: refusal }],
+              },
+              fallbackText: refusal,
+            },
+          ],
+        ],
+      };
+
+      it("changes nothing for an account trusted only because it writes in the space", async () => {
+        const permissions = new PermissionService(
+          {},
+          { spaces: ["discord:channel-123"] },
+        );
+        expect(
+          permissions.determineUserLevel("discord", "user-789", {
+            channelId: "channel-123",
+          }),
+        ).toBe("trusted");
+        suite.harness.setPermissionService(permissions);
+        expect(await outcome()).toEqual(nothingButTheReply);
+      });
+
+      it("changes nothing for a person at the Public level", async () => {
+        clickerIs("public");
+        expect(await outcome()).toEqual(nothingButTheReply);
+      });
+    });
+
     it("leaves the notice alone when no plugin answers for it", async () => {
+      clickerIs("trusted");
       await suite.harness.installPlugin(createPlugin());
 
       const editMessage = await click();

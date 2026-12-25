@@ -327,6 +327,8 @@ export const createInput: z.ZodObject<{
   project: z.ZodOptional<z.ZodString>;
   sourceNoteId: z.ZodOptional<z.ZodString>;
   sourceNoteHash: z.ZodOptional<z.ZodString>;
+  sourceDecisionId: z.ZodOptional<z.ZodString>;
+  sourceDecisionHash: z.ZodOptional<z.ZodString>;
   expectedVisibility: z.ZodOptional<typeof contentVisibilitySchema>;
   title: z.ZodString;
   text: z.ZodOptional<z.ZodString>;
@@ -336,6 +338,8 @@ export const createInput: z.ZodObject<{
   project: projectValue.optional(),
   sourceNoteId: z.string().max(LINKABLE_ID_LENGTH).optional(),
   sourceNoteHash: z.string().max(256).optional(),
+  sourceDecisionId: z.string().max(LINKABLE_ID_LENGTH).optional(),
+  sourceDecisionHash: z.string().max(256).optional(),
   expectedVisibility: contentVisibilitySchema.optional(),
   title: z.string().trim().min(1).max(500),
   text: z.string().max(4_000).optional(),

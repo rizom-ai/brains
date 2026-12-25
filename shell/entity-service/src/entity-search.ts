@@ -1,6 +1,5 @@
 import type { EntitySearchDB } from "./db";
 import {
-  getVisibleContentVisibilities,
   type BaseEntity,
   type ContentVisibility,
   type SearchResult,
@@ -19,7 +18,8 @@ import { z } from "@brains/utils/zod";
 import { sql, and, asc, desc, inArray, type SQL } from "drizzle-orm";
 import { entities } from "./schema/entities";
 import type { SharingTarget } from "./entity-sharing";
-import { admitKept, keptTargetsSchema } from "./kept-targets";
+import { keptTargetsSchema } from "./kept-targets";
+import { readerConditions, withheldFromPeerBrain } from "./reader-conditions";
 import { SemanticIndexingDisabledError } from "./errors";
 import {
   publishedAcrossTypesCondition,
@@ -244,7 +244,7 @@ export class EntitySearch {
       weightMultiplier,
       [
         ...typeConditions,
-        ...this.buildVisibilityConditions(
+        ...readerConditions(
           visibilityScope,
           keptTargets,
           types.length > 0 ? types : undefined,
@@ -335,7 +335,7 @@ export class EntitySearch {
       );
     }
     conditions.push(
-      ...this.buildVisibilityConditions(
+      ...readerConditions(
         options.visibilityScope,
         options.keptTargets,
         options.types.length > 0 ? options.types : undefined,
@@ -376,25 +376,6 @@ export class EntitySearch {
       .offset(options.offset);
     options.signal?.throwIfAborted();
     return this.mapSearchResults(results, query);
-  }
-
-  private buildVisibilityConditions(
-    visibilityScope?: ContentVisibility,
-    keptTargets?: readonly SharingTarget[],
-    entityTypes?: readonly string[],
-  ): SQL[] {
-    // Fail closed: undefined scope filters to public-only.
-    const scope: ContentVisibility = visibilityScope ?? "public";
-    if (scope === "restricted") {
-      return [];
-    }
-    return [
-      admitKept(
-        inArray(entities.visibility, getVisibleContentVisibilities(scope)),
-        keptTargets,
-        entityTypes,
-      ),
-    ];
   }
 
   private buildGenerationStatusConditions(includeUngenerated: boolean): SQL[] {
@@ -602,7 +583,7 @@ export class EntitySearch {
     keptTargets?: readonly SharingTarget[],
   ): Promise<SemanticEmbedding[]> {
     const conditions = [
-      ...this.buildVisibilityConditions(visibilityScope, keptTargets, types),
+      ...readerConditions(visibilityScope, keptTargets, types),
       ...this.buildPublishedConditions(publishedOnly),
     ];
     // Only the types the brain loads: a row of a type it no longer loads
@@ -691,7 +672,7 @@ export class EntitySearch {
       )
       .where(
         and(
-          ...this.buildVisibilityConditions(
+          ...readerConditions(
             request.visibilityScope,
             request.keptTargets,
             request.types,
@@ -755,6 +736,7 @@ export class EntitySearch {
       )
       .where(
         and(
+          ...withheldFromPeerBrain(),
           // Only the types the brain loads, as every embedding read.
           loaded.length > 0 || this.registeredTypes
             ? inArray(entities.entityType, loaded)
