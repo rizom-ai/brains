@@ -21,6 +21,7 @@ import {
   type GrantedRecordsDeps,
   type ReceivedRecord,
 } from "./granted-records";
+import { groupsOfMember, keptForMember } from "./kept-targets";
 
 export type { ReaderView } from "./entity-reader";
 export type { ReceivedRecord } from "./granted-records";
@@ -168,6 +169,16 @@ export interface ServiceEntitySharing {
   ): Promise<AudienceCheck | null>;
 }
 
+/**
+ * What a surface that lists and saves records for a signed-in person needs
+ * of their groups: which records those are given, and whether one is still
+ * kept for them. Nothing here keeps, shares or ends anything.
+ */
+export type ServiceGroupRecords = Pick<
+  ServiceEntitySharing,
+  "keptTargets" | "kept"
+>;
+
 // A grant, an editor save and a Board action may come from different plugins
 // and stores. Each reads the record, reviews its audience and writes as one
 // step per record in this runtime. Revocations never queue here, so ending
@@ -202,20 +213,9 @@ export function entitySharingOf(
     recordView(granted, record);
   /** A person's own groups; every group for an Admin; none for Public. */
   async function groupsOf(principal: AuthPrincipal): Promise<PeopleGroup[]> {
-    const auth = context.auth.get();
-    if (
-      !auth ||
-      principal.status !== "active" ||
-      !principal.personId ||
-      principal.permissionLevel === "public"
-    )
-      return [];
-    const all = await auth.peopleGroups.list();
-    return principal.permissionLevel === "admin"
-      ? all
-      : all.filter(({ memberPersonIds }) =>
-          memberPersonIds.includes(principal.personId),
-        );
+    return principal.status === "active"
+      ? groupsOfMember(context.auth.get(), principal)
+      : [];
   }
   async function kept(
     principal: AuthPrincipal,
@@ -285,33 +285,14 @@ export function entitySharingOf(
     },
     kept,
     async keptTargets(principal, entityType): Promise<EntitySharingTarget[]> {
-      const store = context.auth.get()?.entityReadGrants;
-      // `groupsOf` gives an Admin every group; they read by role instead.
-      if (!store || principal.permissionLevel !== "trusted") return [];
-      const holding: { groupId: string; targets: EntitySharingTarget[] }[] = [];
-      for (const { id } of await groupsOf(principal))
-        holding.push({ groupId: id, targets: await store.forGroup(id) });
-      if (!holding.length) return [];
-      // Leaving a group, or its deletion, during the reads ends it at once.
-      const still = new Set(
-        (await groupsOf(principal)).map((group) => group.id),
+      if (principal.status !== "active") return [];
+      const records = await keptForMember(
+        context.auth.get(),
+        granted,
+        principal,
+        entityType,
       );
-      const byRecord = new Map<string, EntitySharingTarget>();
-      for (const { groupId, targets } of holding) {
-        if (!still.has(groupId)) continue;
-        for (const target of targets) {
-          if (entityType !== undefined && target.entityType !== entityType)
-            continue;
-          if (!readableType(granted, target.entityType)) continue;
-          // The binding alone: a grant's ID is no part of a read.
-          const { entityId, sharingKey } = target;
-          byRecord.set(
-            JSON.stringify([target.entityType, entityId, sharingKey]),
-            { entityType: target.entityType, entityId, sharingKey },
-          );
-        }
-      }
-      return [...byRecord.values()];
+      return records.map(({ target }) => target);
     },
     async keep(principal, { entityType, id }, groupId): Promise<void> {
       const auth = authority(principal);

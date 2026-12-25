@@ -39,7 +39,12 @@ import {
 import { entryBodyFields } from "./section-fields";
 import type { StudioContext } from "./studio-context";
 import { readEditorEntity } from "./editor-entity-read";
-import { groupOf, readWorkEntity, requestedGroup } from "./group-notes";
+import {
+  groupOf,
+  ownView,
+  readWorkEntity,
+  requestedGroup,
+} from "./group-notes";
 
 const updateEntityPayloadSchema = z.object({
   audience: z.string().length(64).optional(),
@@ -423,7 +428,7 @@ async function staleStudioSave(
     (await readEditorEntity(context, {
       entityType: existing.entityType,
       id: existing.id,
-      visibilityScope: access.visibilityScope,
+      ...(await ownView(context, access)),
     })) ?? existing;
   const kept = await context.messaging.request(recordConflictContract, {
     entityType: current.entityType,

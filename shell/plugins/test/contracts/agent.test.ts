@@ -188,6 +188,12 @@ describe("public agent contracts", () => {
     });
     await agent.chat("Asked in a channel", "channel", sharedContext);
     expect(calls[2]).toEqual(sharedContext);
+    const ownContext = ChatContextSchema.parse({
+      interfaceType: "web-chat",
+      onlyAskerReads: true,
+    });
+    await agent.chat("Asked alone", "own", ownContext);
+    expect(calls[3]).toEqual(ownContext);
     // Restricted content never appears in a shared place.
     expect(
       ChatContextSchema.safeParse({
