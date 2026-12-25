@@ -40,6 +40,23 @@ describe("a first-party service's entity action checks", () => {
     ).not.toThrow();
   });
 
+  it("pass a caller whose group is granted the action", async () => {
+    const shell = createMockShell();
+    shell.getPermissionService = (): PermissionService =>
+      new PermissionService({
+        entityActions: { note: { update: "admin" } },
+        groupActions: { Team: { note: ["update"] } },
+      });
+    const { runtime } = await probeService(shell);
+
+    expect(() =>
+      runtime.permissions.assertEntityActionAllowed("note", "update", {
+        userPermissionLevel: "trusted",
+        groups: ["Team"],
+      }),
+    ).not.toThrow();
+  });
+
   it("pass an action no policy restricts", async () => {
     const { runtime } = await probeService(brainWithPublishPolicy());
 

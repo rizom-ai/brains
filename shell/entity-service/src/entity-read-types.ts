@@ -2,6 +2,7 @@ import type {
   BaseEntity,
   ContentVisibility,
   EntityReadOptions,
+  EntitySharingTarget,
   GetEntityRequest,
   SourceReadOption,
 } from "@brains/contracts";
@@ -54,6 +55,8 @@ export interface ListOptions<
     /** Exact visibility, intersected with visibilityScope rather than widening it. */
     visibility?: ContentVisibility | undefined;
     visibilityScope?: ContentVisibility | undefined;
+    /** Restricted records kept for the reader's groups, admitted beside the scope. */
+    keptTargets?: readonly EntitySharingTarget[] | undefined;
   };
   /** Filter to only entities with metadata.status = "published" */
   publishedOnly?: boolean;
@@ -85,6 +88,8 @@ export interface SearchOptions extends EntityReadOptions {
   /** Score multipliers per entity type - applied after initial search */
   weight?: Record<string, number>;
   visibilityScope?: ContentVisibility | undefined;
+  /** Restricted records kept for the reader's groups, admitted beside the scope. */
+  keptTargets?: readonly EntitySharingTarget[] | undefined;
   /** Include queued/failed generation stubs in search results (default: false) */
   includeUngenerated?: boolean;
   /** Only entities their type counts as published, as for published-only listings (default: false) */
@@ -120,6 +125,8 @@ export interface QueryEntityHierarchyRequest {
   includeDescendants?: boolean | undefined;
   /** Omitted fails closed to public, including folder names and counts. */
   visibilityScope?: ContentVisibility | undefined;
+  /** Restricted records kept for the reader's groups, admitted beside the scope. */
+  keptTargets?: readonly EntitySharingTarget[] | undefined;
   limit?: number | undefined;
   offset?: number | undefined;
   sortFields?: SortField[] | undefined;
@@ -180,6 +187,8 @@ export interface NearestToEntityRequest {
   limit?: number | undefined;
   /** Undefined fails closed to public-only visibility, origin included. */
   visibilityScope?: ContentVisibility | undefined;
+  /** Restricted records kept for the reader's groups, origin included. */
+  keptTargets?: readonly EntitySharingTarget[] | undefined;
   /** Only entries their type counts as published, as for published-only listings. */
   publishedOnly?: boolean | undefined;
   /**
@@ -212,6 +221,8 @@ export interface ProjectSemanticSpaceRequest {
   maxNeighborDistance?: number;
   /** Undefined fails closed to public-only visibility. */
   visibilityScope?: ContentVisibility | undefined;
+  /** Restricted records kept for the reader's groups, origin included. */
+  keptTargets?: readonly EntitySharingTarget[] | undefined;
   /**
    * Only entities their type counts as published, origin included, as for
    * published-only listings.

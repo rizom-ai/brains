@@ -1,5 +1,28 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- Updated dependencies [[`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64)]:
+  - @brains/plugins@0.2.0-alpha.1204
+  - @brains/notifications@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/db@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+
+## 0.2.0-alpha.1203
+
+### Patch Changes
+
+- [#1946](https://github.com/rizom-ai/brains/pull/1946) [`a551fe1`](https://github.com/rizom-ai/brains/commit/a551fe176254fffee0c5edccddbed9f3304b06fc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Approving a sign-in twice, too late or after the brain started again no longer ends on "Invalid authorization approval token". The brain asks for the approval once more, or goes straight on where it was already given.
+- Updated dependencies [[`d1443a2`](https://github.com/rizom-ai/brains/commit/d1443a2d28f6423ce2816b303f116219a1e4fc5d)]:
+  - @brains/plugins@0.2.0-alpha.1203
+  - @brains/notifications@0.2.0-alpha.1203
+  - @brains/contracts@0.2.0-alpha.1203
+  - @brains/db@0.2.0-alpha.1203
+  - @brains/utils@0.2.0-alpha.1203
+
 ## 0.2.0-alpha.1202
 
 ### Patch Changes

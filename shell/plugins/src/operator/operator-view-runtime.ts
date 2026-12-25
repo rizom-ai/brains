@@ -41,6 +41,8 @@ export type {
   RuntimeOperatorSeriesBlock,
   RuntimeOperatorTimelineBlock,
   RuntimeOperatorTimelineItem,
+  RuntimeOperatorMonthBlock,
+  RuntimeOperatorMonthItem,
   RuntimeOperatorQueryOption,
   RuntimeOperatorQueryDefinition,
   RuntimeOperatorQueryBlock,

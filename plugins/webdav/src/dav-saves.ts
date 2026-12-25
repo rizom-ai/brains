@@ -9,6 +9,8 @@ import type {
 import {
   canWriteVisibility,
   getPublishBoundaryState,
+  makesPublic,
+  makingPublicRefusal,
   requiredUpdateActions,
   isEntityValidationError,
   type BaseEntity,
@@ -24,6 +26,7 @@ import {
   getExtensionForFormat,
   DOCUMENT_EXTENSIONS,
   getExtensionForDocumentMediaType,
+  unwrittenFile,
 } from "@brains/entity-placement";
 import { createHash } from "node:crypto";
 import {
@@ -87,6 +90,12 @@ export interface WriteDeps {
    * or undefined when nothing holds one now.
    */
   recordConflict(request: RecordConflictRequest): Promise<string | undefined>;
+  /** Whether a record is, at this moment, kept for a group this person is in. */
+  keptForGroup(
+    address: Pick<BaseEntity, "entityType" | "id">,
+  ): Promise<boolean>;
+  /** The names of the groups this person is a member of, asked once a request. */
+  memberGroupNames(): Promise<string[]>;
   /** Whether a folder is there for this person: real, or one they made. */
   folderExists(segments: string[]): Promise<boolean>;
 }
@@ -104,6 +113,11 @@ export interface SaveRequest {
    * shows the person where the other version went.
    */
   keepAsConflict?: boolean;
+  /**
+   * The client sends a file only once it is written, as a sync client does:
+   * an empty one is what the person made of it.
+   */
+  sentWhole?: boolean;
   grant: AuthAppPasswordGrant;
 }
 
@@ -169,9 +183,13 @@ export async function saveEntityFile(
         : "A document is stored as its PDF or EPUB file",
     );
   }
-  return located
-    ? updateEntityFile(deps, request, located)
-    : createEntityFile(deps, request, extension);
+  if (!located) return createEntityFile(deps, request, extension);
+  // Asked of the file as it was sent: a YAML file's stored form has a header.
+  return sent.sentWhole !== true &&
+    isUnwritten(sent.bytes) &&
+    unwrittenFile(located.entity.content) === undefined
+    ? takeEmptySave(deps, request, located)
+    : updateEntityFile(deps, request, located);
 }
 
 /**
@@ -198,6 +216,38 @@ function asStoredDocument(
     ...request,
     bytes: new Uint8Array(Buffer.from(contentOfYamlFile(text), "utf8")),
   };
+}
+
+/** Whether a sent file is text with nothing written in it yet. */
+function isUnwritten(bytes: Uint8Array): boolean {
+  const text = decodeUtf8(bytes);
+  return text !== undefined && unwrittenFile(text) !== undefined;
+}
+
+/**
+ * An empty file sent over an entry that has text: a client emptying the file
+ * before it writes it, in a save of its own. It is answered as saved, so the
+ * client goes on to send the text, and changes nothing: a client that stops
+ * here has not emptied the entry. No ETag is named, as the stored version is
+ * not what was sent.
+ */
+async function takeEmptySave(
+  deps: WriteDeps,
+  request: SaveRequest,
+  { entity: existing, file }: Located,
+): Promise<WriteOutcome> {
+  if (request.onlyIfAbsent) return taken();
+  if (!matches(request.ifMatch, file.etag)) return stale();
+  const refused = await refusal(deps, request.grant, "update", existing, [
+    "update",
+  ]);
+  if (refused) return refused;
+  // The text that follows is over the version emptied here, unless this
+  // mount last held an older one: then it loses, as it would on its own.
+  if (request.ifMatch !== null || (await deps.mount.base()) === undefined) {
+    await deps.mount.held(existing.contentHash);
+  }
+  return { status: 204 };
 }
 
 async function updateEntityFile(
@@ -246,6 +296,7 @@ async function updateEntityFile(
     "update",
     entity,
     requiredUpdateActions(existing.entityType, existing, entity, deps.reader),
+    existing,
   );
   if (refused) return refused;
 
@@ -375,7 +426,9 @@ async function createEntityFile(
   if ("status" in document) return document;
 
   const { visibility: _policy, ...metadata } = document.parsed.metadata ?? {};
-  const visibility: ContentVisibility = document.parsed.visibility ?? "public";
+  const visibility =
+    document.parsed.visibility ??
+    (await defaultVisibility(deps, request.grant, placement.entityType));
   const entity = {
     ...document.parsed,
     id: placement.id,
@@ -391,7 +444,8 @@ async function createEntityFile(
       undefined,
       metadata["status"],
       deps.reader,
-    ) !== "non-publish";
+    ) !== "non-publish" ||
+    makesPublic(placement.entityType, undefined, entity, deps.reader);
   const refused = await refusal(
     deps,
     request.grant,
@@ -573,9 +627,19 @@ async function saveBytesFile(
   const target = {
     id: placement.id,
     entityType: files.entityType,
-    visibility: located?.entity.visibility ?? ("public" as const),
+    visibility:
+      located?.entity.visibility ??
+      (await defaultVisibility(deps, grant, files.entityType)),
   };
-  const refused = await refusal(deps, grant, operation, target, [operation]);
+  const refused = await refusal(
+    deps,
+    grant,
+    operation,
+    target,
+    !located && makesPublic(files.entityType, undefined, target, deps.reader)
+      ? ["create", "publish"]
+      : [operation],
+  );
   if (refused) return refused;
 
   // A save that names no version is based on the file this mount last
@@ -747,25 +811,61 @@ function readDocument(
       };
 }
 
-/** Why this person may not make the change, recorded, or nothing. */
+/**
+ * Who reads a new file that names no visibility: everyone, from someone who
+ * may publish its type, and otherwise everyone invited in.
+ */
+async function defaultVisibility(
+  { writes, reader, memberGroupNames }: WriteDeps,
+  grant: AuthAppPasswordGrant,
+  entityType: string,
+): Promise<ContentVisibility> {
+  const level = grant.principal.permissionLevel;
+  if (
+    !makesPublic(entityType, undefined, {}, reader) ||
+    !canWriteVisibility(level, "shared")
+  )
+    return "public";
+  const groups = await memberGroupNames();
+  return attempt(() =>
+    writes.permissions.assertEntityActionAllowed(entityType, "publish", {
+      userPermissionLevel: level,
+      groups,
+    }),
+  ).ok
+    ? "public"
+    : "shared";
+}
+
+/**
+ * Why this person may not make the change, recorded, or nothing. A record
+ * their role does not read is on their drive because it is kept for their
+ * group: they edit its text, given as `edited`, and leave its readers as
+ * they are. Creating, deleting, renaming and replacing a file's bytes stay
+ * with whoever may write at its level; the last two would also end the
+ * group's access.
+ */
 async function refusal(
   deps: WriteDeps,
   grant: AuthAppPasswordGrant,
   operation: Operation,
   entity: Pick<BaseEntity, "id" | "entityType" | "visibility">,
   actions: Array<"create" | "update" | "delete" | "publish">,
+  edited?: BaseEntity,
 ): Promise<WriteOutcome | undefined> {
   const level = grant.principal.permissionLevel;
-  const allowed = attempt(() =>
-    actions.forEach((action) =>
+  const groups = await deps.memberGroupNames();
+  const [denied] = actions.flatMap((action) => {
+    const allowed = attempt(() =>
       deps.writes.permissions.assertEntityActionAllowed(
         entity.entityType,
         action,
-        { userPermissionLevel: level },
+        { userPermissionLevel: level, groups },
       ),
-    ),
-  );
-  if (!allowed.ok) {
+    );
+    return allowed.ok ? [] : [{ action, error: allowed.error }];
+  });
+  if (denied) {
     await audit(
       deps.writes,
       grant,
@@ -774,9 +874,22 @@ async function refusal(
       entity,
       "entity-action-policy",
     );
-    return forbidden(getErrorMessage(allowed.error, "Not allowed"));
+    return forbidden(
+      denied.action === "publish" &&
+        (operation === "create" || edited !== undefined) &&
+        makesPublic(entity.entityType, edited, entity, deps.reader)
+        ? makingPublicRefusal(entity.entityType, denied.error)
+        : getErrorMessage(denied.error, "Not allowed"),
+    );
   }
-  if (operation !== "delete" && !canWriteVisibility(level, entity.visibility)) {
+  const current = edited ?? entity;
+  const viaGroup =
+    operation !== "create" && !canWriteVisibility(level, current.visibility);
+  const writable = viaGroup
+    ? edited?.visibility === entity.visibility &&
+      (await deps.keptForGroup(entity))
+    : canWriteVisibility(level, entity.visibility);
+  if (!writable) {
     await audit(
       deps.writes,
       grant,
@@ -786,7 +899,9 @@ async function refusal(
       "visibility-policy",
     );
     return forbidden(
-      `Cannot set visibility to "${entity.visibility}" at ${level} permission`,
+      viaGroup
+        ? "This is kept for a group: its members edit its text here, and nothing else"
+        : `Cannot set visibility to "${entity.visibility}" at ${level} permission`,
     );
   }
   return undefined;

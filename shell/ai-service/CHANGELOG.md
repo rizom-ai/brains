@@ -1,5 +1,36 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- Updated dependencies [[`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64)]:
+  - @brains/entity-service@0.2.0-alpha.1204
+  - @brains/templates@0.2.0-alpha.1204
+  - @brains/document@0.2.0-alpha.1204
+  - @brains/identity-service@0.2.0-alpha.1204
+  - @brains/mcp-service@0.2.0-alpha.1204
+  - @brains/messaging-service@0.2.0-alpha.1204
+  - @brains/conversation-service@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+
+## 0.2.0-alpha.1203
+
+### Patch Changes
+
+- [#1945](https://github.com/rizom-ai/brains/pull/1945) [`d1443a2`](https://github.com/rizom-ai/brains/commit/d1443a2d28f6423ce2816b303f116219a1e4fc5d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat checks that you asked for a fresh review before repeating a completed one. Looking up a completed review keeps the answer separate from other open reviews. Chat shows the assistant a single Board card without other cards' deadlines alongside it, and each blocker in the Inbox includes its own saved deadline when available.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1203
+  - @brains/document@0.2.0-alpha.1203
+  - @brains/utils@0.2.0-alpha.1203
+  - @brains/conversation-service@0.2.0-alpha.1203
+  - @brains/entity-service@0.2.0-alpha.1203
+  - @brains/identity-service@0.2.0-alpha.1203
+  - @brains/mcp-service@0.2.0-alpha.1203
+  - @brains/messaging-service@0.2.0-alpha.1203
+  - @brains/templates@0.2.0-alpha.1203
+
 ## 0.2.0-alpha.1202
 
 ### Patch Changes

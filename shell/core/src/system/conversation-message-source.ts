@@ -1,4 +1,6 @@
 import {
+  groupHeldMessageIds,
+  groupRecordsOf,
   isSavableAssistantMessage,
   parseConversationMessageMetadata,
 } from "@brains/conversation-service";
@@ -32,7 +34,7 @@ export async function resolveConversationMessageContent(
   services: SystemServices,
   input: ConversationMessageRef,
   toolContext: ToolContext,
-  { confirmed }: { confirmed: boolean },
+  { confirmed, checkField }: { confirmed: boolean; checkField?: string },
 ): Promise<
   | {
       success: true;
@@ -40,6 +42,8 @@ export async function resolveConversationMessageContent(
       content: string;
       /** The user-message source as it was read, with the mode it implied. */
       source?: UserMessageSource;
+      /** A model-supplied field was absent outside the latest pasted text. */
+      unstatedField?: true;
     }
   | { success: false; error: string }
 > {
@@ -58,6 +62,19 @@ export async function resolveConversationMessageContent(
   );
   const userSource = input.kind === "user-message";
   const level = toolContext.userPermissionLevel ?? "public";
+  // An answer made from a group's own records, and what was asked for it, is
+  // for its members where nobody else reads along, and is never a source.
+  const ownPlace =
+    toolContext.onlyAskerReads === true &&
+    toolContext.actorPermissionLevel === undefined;
+  const grouped = messages.some((one) => groupRecordsOf(one).length > 0);
+  const held =
+    grouped && level !== "admin"
+      ? groupHeldMessageIds(
+          messages,
+          ownPlace ? await services.memberGroupIds(toolContext.actor) : [],
+        )
+      : new Set<string>();
   // A turn from when the room was held to a higher level stays out of reach.
   const candidates = messages.filter((candidate) => {
     if (
@@ -67,6 +84,7 @@ export async function resolveConversationMessageContent(
     )
       return false;
     if (level === "admin") return true;
+    if (held.has(candidate.id)) return false;
     const stored = parseConversationMessageMetadata(candidate.metadata);
     const groupId = stored?.["groupId"];
     // Nor one from when it was a group's.
@@ -99,6 +117,14 @@ export async function resolveConversationMessageContent(
       success: false,
       error:
         "Conversation message is not accessible in this conversation or does not exist.",
+    };
+  }
+
+  if (groupRecordsOf(message).length > 0) {
+    return {
+      success: false,
+      error:
+        "This answer was made from records kept for a group, so it cannot be saved from here, where the group would not own it. Write it for the group in Studio.",
     };
   }
 
@@ -183,7 +209,32 @@ export async function resolveConversationMessageContent(
         "User-message source changed after the proposal. Request the change again and confirm the new approval.",
     };
   }
-  return { success: true, messageId: message.id, content, source };
+  // Only the turn that supplied the page can be checked this way. When
+  // the model reselects it after a question, the answer is a later message.
+  const unstated =
+    !confirmed &&
+    checkField !== undefined &&
+    message === candidates.at(-1) &&
+    ![
+      message.content.slice(0, start.offset),
+      message.content.slice(end.offset),
+    ].some((instruction) => namesField(instruction, checkField));
+  return {
+    success: true,
+    messageId: message.id,
+    content,
+    source,
+    ...(unstated && { unstatedField: true as const }),
+  };
+}
+
+function namesField(instruction: string, value: string): boolean {
+  const name = collapseWhitespace(value);
+  if (!name || name.length > instruction.length) return false;
+  const word = "[\\p{L}\\p{M}\\p{N}_]";
+  return new RegExp(`(?<!${word})${escapeRegExp(name)}(?!${word})`, "iu").test(
+    collapseWhitespace(instruction),
+  );
 }
 
 /**

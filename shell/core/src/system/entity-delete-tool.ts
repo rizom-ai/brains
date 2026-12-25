@@ -36,7 +36,7 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
         };
       }
 
-      const policyError = entityActionRefusal(
+      const policyError = await entityActionRefusal(
         services,
         input.entityType,
         "delete",

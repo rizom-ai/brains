@@ -1,6 +1,8 @@
 /** @jsxImportSource react */
 import { useEffect, useState, type ReactElement } from "react";
 import { studioPrincipalId } from "../ui-utils";
+import { getStudioRouterBasePath } from "../studio-router";
+import { studioEntityPath } from "../../../src/studio-paths";
 import { watchVisiblePage } from "./watch-visible-page";
 import { Input, NativeSelect } from "@brains/app-ui-react";
 import type { SharedRecord, SharedDetail } from "../../../src/record-sharing";
@@ -262,13 +264,31 @@ function ReadingPane({
             <AccountRow
               key={record.grantId}
               name={record.title}
-              detail={`${record.label} · Can read · ${new Date(record.updated).toLocaleDateString()}${"snippet" in record && record.snippet ? ` — ${record.snippet}` : ""}`}
+              detail={`${record.label} · ${record.edit ? "Your group’s: can edit" : "Can read"} · ${new Date(record.updated).toLocaleDateString()}${"snippet" in record && record.snippet ? ` — ${record.snippet}` : ""}`}
               action={
-                <AccountButton
-                  onClick={() => select({ grant: record.grantId })}
-                >
-                  Read
-                </AccountButton>
+                <>
+                  <AccountButton
+                    onClick={() => select({ grant: record.grantId })}
+                  >
+                    Read
+                  </AccountButton>
+                  {record.edit && (
+                    <AccountButton
+                      onClick={() =>
+                        record.edit &&
+                        window.location.assign(
+                          studioEntityPath(
+                            getStudioRouterBasePath(),
+                            record.edit.entityType,
+                            record.edit.id,
+                          ),
+                        )
+                      }
+                    >
+                      Edit
+                    </AccountButton>
+                  )}
+                </>
               }
             />
           ))}

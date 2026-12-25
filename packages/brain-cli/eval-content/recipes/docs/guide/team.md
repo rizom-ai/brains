@@ -62,7 +62,7 @@ Exact steps: [Interface setup](/docs/interface-setup).
 
 ## Bring your shared documents
 
-Start with a document you can make public. A note saved without an explicit audience is public. For internal material, check [who can read it](/docs/visibility) **before uploading**, including the channel and model provider. Ask explicitly for Shared and verify the proposed audience. If the audience isn't clear, cancel and save the text in Studio with Shared selected.
+Start with a document you can make public. A note an Admin saves without an explicit audience is public; one from someone who may not publish notes is shared. For internal material, check [who can read it](/docs/visibility) **before uploading**, including the channel and model provider. Ask explicitly for Shared and verify the proposed audience. If the audience isn't clear, cancel and save the text in Studio with Shared selected.
 
 Export documents from your shared drive as Markdown or PDF. Upload the files in the brain's chat, in Studio or in your channel, and ask the brain to keep them as notes. It lists every file with the title it will get, a Markdown file's first top-level `#` heading or else the file name, and asks you once to confirm before it saves them. Each PDF's text is extracted into its note.
 

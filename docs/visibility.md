@@ -1,6 +1,6 @@
 # Who can see my information?
 
-New Studio notes start **Shared** on Team brains and **Public** elsewhere by default. Check the audience shown before saving. A personal Brain is not a private folder. You don't need a website for public callers to read a public note.
+New Studio notes start **Shared** on Team brains and **Public** elsewhere by default. Check the audience shown before saving. A personal Brain is not a private folder. You don't need a website for public callers to read a public note. Making something Public takes the right to publish it: without it, Public is not offered and new entries start **Shared**.
 
 ## <a name="choose-an-audience"></a>Public, Shared or Restricted? Choose an audience
 
@@ -35,7 +35,7 @@ visibility: shared
 We need someone to answer on our busiest day.
 ```
 
-Use `restricted` instead for an admin-only note. With the Drive, a new note without visibility starts Public; omitting the field when editing an existing note keeps its stored audience. Check the first sync plan and verify one saved note in Studio before copying the rest. See [Drive and Obsidian](./drive-and-obsidian.md) or [local folders](./guides/self-hosting.md#bring-a-folder).
+Use `restricted` instead for an admin-only note. With the Drive, a new note without visibility starts Public from someone who may publish notes, such as an Admin, and Shared from anyone else; omitting the field when editing an existing note keeps its stored audience. Check the first sync plan and verify one saved note in Studio before copying the rest. See [Drive and Obsidian](./drive-and-obsidian.md) or [local folders](./guides/self-hosting.md#bring-a-folder).
 
 ## <a name="copies"></a>Where else can the information go?
 

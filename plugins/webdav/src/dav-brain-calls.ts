@@ -179,7 +179,7 @@ async function relatedAcross(
 ): Promise<EntrySearchAcrossBrainsResponse> {
   const { searchBrains } = server.options;
   const query = searchBrains
-    ? await dav.tree.relatedQuery(segments)
+    ? await dav.roleTree.relatedQuery(segments)
     : undefined;
   if (!searchBrains || query === undefined) return NO_OTHER_BRAINS;
   const answer = await searchBrains({
@@ -315,7 +315,7 @@ export async function post(
 ): Promise<Response> {
   const path = dav.sync ? dav.path?.segments.join("/") : undefined;
   const askDeps = (): AskDeps => ({
-    tree: dav.tree,
+    tree: dav.roleTree,
     grant: dav.grant,
     ask: server.options.ask,
     confirmAsk: server.options.confirmAsk,
@@ -354,7 +354,7 @@ async function publishEntry(
   if (!body.success) {
     return new Response('Name the file: { "path": "…" }', { status: 400 });
   }
-  const located = await dav.tree.entityAt(body.data.path.split("/"));
+  const located = await dav.roleTree.entityAt(body.data.path.split("/"));
   // Refused, not "not found": a brain from before this call answers that.
   if (!located) {
     return new Response("There is no entry at this path.", { status: 409 });
@@ -414,7 +414,7 @@ export async function commentsAnswer(
   if (path === "" || path.length > MAX_PATH_LENGTH) {
     return new Response("Name the file with ?path=", { status: 400 });
   }
-  const located = await dav.tree.entityAt(path.split("/"));
+  const located = await dav.roleTree.entityAt(path.split("/"));
   if (!located) return jsonAnswer({ threads: [], proposals: [] });
   return commentsSaid(
     await server.options.comments?.({
@@ -446,7 +446,7 @@ async function commentAct(
   if (opens && body.data.path === undefined) return invalid();
   const located =
     opens && body.data.path !== undefined
-      ? await dav.tree.entityAt(body.data.path.split("/"))
+      ? await dav.roleTree.entityAt(body.data.path.split("/"))
       : undefined;
   // Refused, not "not found": a brain from before this call answers that.
   if (opens && !located) {

@@ -35,7 +35,7 @@ interface Held extends SaveHold {
 
 /**
  * Saves the drive answered as saved but did not store as sent: kept as a
- * conflict, or stored in another form. Each is shown back as sent to the app
+ * conflict, stored in another form, or empty over an entry that has text. Each is shown back as sent to the app
  * password that sent it, and to nobody else, until the hold ends; in memory,
  * so a restart ends every hold.
  */

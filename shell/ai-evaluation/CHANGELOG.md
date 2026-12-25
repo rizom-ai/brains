@@ -1,5 +1,34 @@
 # @brains/ai-evaluation
 
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- [#1962](https://github.com/rizom-ai/brains/pull/1962) [`e5fb11d`](https://github.com/rizom-ai/brains/commit/e5fb11d1de1c6b66fc1d1fc93c16dbdd38a4c4c2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Evaluation cases can require a tool call to follow exactly one completed prerequisite from an earlier step of the same model generation. Parallel calls and calls without observed step evidence do not satisfy this check.
+- Updated dependencies [[`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64)]:
+  - @brains/app@0.2.0-alpha.1204
+  - @brains/plugins@0.2.0-alpha.1204
+  - @brains/templates@0.2.0-alpha.1204
+  - @brains/ai-service@0.2.0-alpha.1204
+  - @brains/mcp-service@0.2.0-alpha.1204
+  - @brains/content-formatters@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+
+## 0.2.0-alpha.1203
+
+### Patch Changes
+
+- Updated dependencies [[`d1443a2`](https://github.com/rizom-ai/brains/commit/d1443a2d28f6423ce2816b303f116219a1e4fc5d)]:
+  - @brains/plugins@0.2.0-alpha.1203
+  - @brains/ai-service@0.2.0-alpha.1203
+  - @brains/app@0.2.0-alpha.1203
+  - @brains/content-formatters@0.2.0-alpha.1203
+  - @brains/contracts@0.2.0-alpha.1203
+  - @brains/utils@0.2.0-alpha.1203
+  - @brains/mcp-service@0.2.0-alpha.1203
+  - @brains/templates@0.2.0-alpha.1203
+
 ## 0.2.0-alpha.1202
 
 ### Patch Changes

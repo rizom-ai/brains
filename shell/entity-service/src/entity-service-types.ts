@@ -167,10 +167,12 @@ export interface ICoreEntityService extends EntityGetter {
   /**
    * Group counts by entity type. Fails closed: undefined visibilityScope
    * filters to public-only counts so aggregate reports cannot reveal
-   * non-public entity existence.
+   * non-public entity existence. Kept targets add the restricted records
+   * kept for the reader's groups.
    */
   getEntityCounts(
     visibilityScope?: ContentVisibility,
+    keptTargets?: readonly EntitySharingTarget[],
   ): Promise<Array<{ entityType: string; count: number }>>;
 
   /** Get configuration for a specific entity type */

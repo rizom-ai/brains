@@ -37,6 +37,10 @@ import {
 } from "@brains/contracts";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { jsonResponse } from "./editor-response";
+import { reviewInput } from "./room-review-contract";
+import { reviewDiscussion, draftSchema } from "./room-review";
+import { planAction } from "./room-plan-contract";
+import type { RoomPlan } from "./room-plan";
 import { tellMissed, relatedMessage } from "./room-missed";
 import { RoomAssignments, roomAnalyst } from "./room-assignments";
 import type { RoomPreferences } from "./room-preferences";
@@ -56,9 +60,11 @@ export function roomsRoutes({
   routePath,
   assignments = new RoomAssignments(),
   roomPreferences,
+  roomPlan,
 }: {
   assignments?: RoomAssignments | undefined;
   roomPreferences?: RoomPreferences | undefined;
+  roomPlan?: RoomPlan | undefined;
   api: ApiRoute;
   getContext: () => StudioContext;
   routePath: string;
@@ -172,6 +178,73 @@ export function roomsRoutes({
       async (request, access) => {
         const body: unknown = await request.json().catch(() => null);
         const { userId, personId } = access.principal;
+        if (body && typeof body === "object" && "review" in body) {
+          const input = z
+            .strictObject({
+              roomId: z.string().min(1).max(500),
+              expectedUserId: z.string(),
+              review: reviewInput,
+            })
+            .safeParse(body);
+          if (!input.success) return invalid();
+          if (input.data.expectedUserId !== userId)
+            return jsonResponse({ error: "Account changed" }, 403);
+          const { roomId, review } = input.data;
+          const source = await ask().request(roomMissedContract, {
+            userId,
+            roomId,
+          });
+          if (source.status !== "answered") return answer(source);
+          if (!source.data.hasBrain)
+            return jsonResponse({ error: "Brain not present" }, 409);
+          const profile = review.personal
+            ? (await roomPlan?.view({ personId, userId }, []))?.profile
+            : "";
+          if (review.personal && !profile)
+            return jsonResponse({ error: "No approved preferences" }, 409);
+          return reviewDiscussion(
+            source.data,
+            review,
+            profile ?? "",
+            async (prompt) =>
+              (
+                await getContext().ai.generateObject(
+                  prompt,
+                  draftSchema,
+                  request.signal,
+                )
+              ).object,
+          ).then(
+            (result) => jsonResponse(result),
+            () => jsonResponse({ error: "Could not review discussion" }, 502),
+          );
+        }
+        if (body && typeof body === "object" && "plan" in body) {
+          const input = z
+            .strictObject({ expectedUserId: z.string(), plan: planAction })
+            .safeParse(body);
+          if (!input.success) return invalid();
+          if (input.data.expectedUserId !== userId)
+            return jsonResponse({ error: "Account changed" }, 403);
+          if (!roomPlan)
+            return jsonResponse({ error: "Private settings unavailable" }, 503);
+          const rooms = await ask().request(roomsListContract, { userId });
+          if (rooms.status !== "answered") return answer(rooms);
+          const result = await roomPlan.change(
+            { userId, personId },
+            rooms.data.rooms,
+            input.data.plan,
+          );
+          return result
+            ? jsonResponse({
+                ...result,
+                assignments: await roomPlan.assignments(
+                  { userId, personId },
+                  rooms.data.rooms,
+                ),
+              })
+            : jsonResponse({ error: "Refresh to check settings" }, 409);
+        }
         if (body && typeof body === "object" && "watch" in body) {
           const input = z
             .strictObject({

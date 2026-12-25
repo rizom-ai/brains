@@ -3,6 +3,7 @@ import { entityTypeLabels, type EntityDisplayLabel } from "./config";
 import type { StudioPalette, StudioPaletteItem } from "./palette-contract";
 import type { StudioContext } from "./studio-context";
 import type { StudioRequestAccess } from "./editor-contracts";
+import { ownView } from "./group-notes";
 import { studioEntityPath, studioWorkspacePath } from "./studio-paths";
 import type { StudioPaletteWorkspaceAction } from "@brains/sdk/internal/service-runtime";
 
@@ -115,7 +116,7 @@ export function paletteGroups(input: {
 }
 
 /**
- * The entries a palette query finds, read at the caller's scope. Chat asks
+ * The entries a palette query finds, read in the caller's own view. Chat asks
  * for related reading, not incidental matches on the Brain's own identity.
  */
 export async function paletteEntries(input: {
@@ -123,7 +124,7 @@ export async function paletteEntries(input: {
   routePath: string;
   query: string;
   related?: boolean;
-  visibilityScope: StudioRequestAccess["visibilityScope"];
+  access: StudioRequestAccess;
   entityDisplay: Partial<Record<string, EntityDisplayLabel>> | undefined;
 }): Promise<StudioPaletteItem[]> {
   const query = input.query.trim();
@@ -132,7 +133,7 @@ export async function paletteEntries(input: {
     query,
     options: {
       limit: MAX_ENTRIES,
-      visibilityScope: input.visibilityScope,
+      ...(await ownView(input.context, input.access)),
       ...(input.related && { minScore: 0.5 }),
     },
   });

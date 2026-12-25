@@ -1,5 +1,43 @@
 # @brains/studio
 
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- [#1947](https://github.com/rizom-ai/brains/pull/1947) [`79ac61b`](https://github.com/rizom-ai/brains/commit/79ac61b4fc40345bd1bf7d6d5be574a5f6092f8e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio, a member can write a note for a group they are in. Only that group's members read and edit it. A note made from a group's room is written for that group.
+
+- [#1970](https://github.com/rizom-ai/brains/pull/1970) [`7d303cf`](https://github.com/rizom-ai/brains/commit/7d303cf6a7d22bde65209f430da2d00af4cd9a1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A member finds the records kept for their groups where they work: in Studio's Library, folders, search and Home, on the drive, and when they ask the brain in a chat only they read. An answer made from a group's records stays with that group if the chat is shared later.
+
+- [#1972](https://github.com/rizom-ai/brains/pull/1972) [`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The actions a brain grants a people group under `permissions.groupActions` now apply to its members in Studio, through the brain's own tools and on the drive, and a member can move a group's entry to Shared in Studio. Making an entry public now takes the right to publish its type: a Trusted person without it saves new entries as shared, and is told to ask an Admin.
+
+- [#1949](https://github.com/rizom-ai/brains/pull/1949) [`91686fa`](https://github.com/rizom-ai/brains/commit/91686fa7cc0e943c3f3e789b54a8123adb15b51b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open For you from Studio Chat or Unified Inbox to brief yourself, review personal alerts, watch discussion topics and schedule private assignments. Draft decisions and live meeting minutes with source links and optional approved preferences.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1204
+  - @brains/document@0.2.0-alpha.1204
+  - @brains/operator-view-react@0.2.0-alpha.1204
+  - @brains/app-ui-react@0.2.0-alpha.1204
+  - @brains/brand-rizom@0.2.0-alpha.1204
+  - @brains/console-theme@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/installable@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+
+## 0.2.0-alpha.1203
+
+### Patch Changes
+
+- [#1943](https://github.com/rizom-ai/brains/pull/1943) [`ae877dc`](https://github.com/rizom-ai/brains/commit/ae877dc1edc8b3982a54b7c5383d11f9c536124b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio keeps edits made while a save is in progress. Restoring a browser draft based on an older version pauses autosave and asks before replacing newer work.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1203
+  - @brains/operator-view-react@0.2.0-alpha.1203
+  - @brains/app-ui-react@0.2.0-alpha.1203
+  - @brains/brand-rizom@0.2.0-alpha.1203
+  - @brains/console-theme@0.2.0-alpha.1203
+  - @brains/contracts@0.2.0-alpha.1203
+  - @brains/document@0.2.0-alpha.1203
+  - @brains/installable@0.2.0-alpha.1203
+  - @brains/utils@0.2.0-alpha.1203
+
 ## 0.2.0-alpha.1202
 
 ### Patch Changes

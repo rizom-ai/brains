@@ -27,7 +27,6 @@ import {
   type RuntimePendingConfirmation,
 } from "./agent-machine";
 import type { AgentResponse, ChatContext } from "./agent-types";
-import type { ChatAudience } from "./chat-context";
 import { actingLevelOf, turnLevels, type SharedPlace } from "./shared-place";
 
 type ConversationActor = ReturnType<typeof createActor<typeof agentMachine>>;
@@ -40,6 +39,7 @@ export interface ConfirmationContext {
   channelName: string;
   userPermissionLevel: NonNullable<ChatContext["userPermissionLevel"]>;
   sharedPlace: SharedPlace | undefined;
+  groupReads?: Set<string> | undefined;
   isAnchor: boolean;
   actor: ConversationMessageActor | null;
   source: ConversationMessageSource | null;
@@ -138,6 +138,7 @@ export class ConfirmationCoordinator {
     conversationId: string,
     response: AgentResponse,
     context: ConfirmationContext,
+    groupRecordsOf?: readonly string[],
   ) => Promise<void>;
 
   constructor(
@@ -149,6 +150,7 @@ export class ConfirmationCoordinator {
       conversationId: string,
       response: AgentResponse,
       context: ConfirmationContext,
+      groupRecordsOf?: readonly string[],
     ) => Promise<void>,
     approvalTtlMs?: number,
   ) {
@@ -173,12 +175,16 @@ export class ConfirmationCoordinator {
   /**
    * Runs inside the conversation queue, before interpreting a click or a
    * reply. A request shown when the place was held to a higher level expires
-   * too: its outcome would show what not everyone there may see any more.
+   * too: its outcome would show what not everyone there may see any more. So
+   * does one that may show a group's own records, unless `place` still says
+   * only the asker reads along. Without a place, only age counts.
    */
   public async expire(
     actor: ConversationActor,
-    audience?: ChatAudience,
+    place?: Pick<ChatContext, "audience" | "onlyAskerReads">,
   ): Promise<void> {
+    const audience = place?.audience;
+    const othersRead = place !== undefined && !turnLevels(place).groupReads;
     const ttl = this.approvalTtlMs;
     const snapshot = actor.getSnapshot();
     if (!snapshot.matches("awaitingConfirmation")) return;
@@ -187,6 +193,7 @@ export class ConfirmationCoordinator {
     const expired = context.pendingConfirmations.filter(
       (action) =>
         action.requestedAt <= cutoff ||
+        (othersRead && Boolean(action.requester.groupRecordsOf?.length)) ||
         (audience !== undefined &&
           !PermissionService.hasPermission(
             audience.permissionLevel,
@@ -205,6 +212,7 @@ export class ConfirmationCoordinator {
       context.conversationId,
       { ...expiredResponse(), cards },
       context,
+      expired.flatMap(({ requester }) => requester.groupRecordsOf ?? []),
     );
   }
 
@@ -236,7 +244,7 @@ export class ConfirmationCoordinator {
       };
     }
 
-    await this.expire(actor, context?.audience);
+    await this.expire(actor, context ?? {});
     const snapshotBeforeConfirm = actor.getSnapshot();
     if (snapshotBeforeConfirm.context.expiredApprovalIds.includes(approvalId))
       return expiredResponse();
@@ -344,6 +352,7 @@ export class ConfirmationCoordinator {
         channelName: confirmationContext.channelName,
         userPermissionLevel: confirmationContext.userPermissionLevel,
         sharedPlace: confirmationContext.sharedPlace,
+        groupReads: confirmationContext.groupReads,
         isAnchor: confirmationContext.isAnchor,
         actor: confirmationContext.actor,
         source: confirmationContext.source,
@@ -389,6 +398,7 @@ export class ConfirmationCoordinator {
           conversationId,
           response,
           confirmationContext,
+          pendingConfirmation.requester.groupRecordsOf,
         );
         signal?.throwIfAborted();
       }

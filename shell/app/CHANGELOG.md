@@ -1,5 +1,48 @@
 # @brains/app
 
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- [#1972](https://github.com/rizom-ai/brains/pull/1972) [`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The actions a brain grants a people group under `permissions.groupActions` now apply to its members in Studio, through the brain's own tools and on the drive, and a member can move a group's entry to Shared in Studio. Making an entry public now takes the right to publish its type: a Trusted person without it saves new entries as shared, and is told to ask an Admin.
+- Updated dependencies [[`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64), [`b14bff4`](https://github.com/rizom-ai/brains/commit/b14bff4ea6c9f6f0ae188440b39b8a755dd5765e)]:
+  - @brains/core@0.2.0-alpha.1204
+  - @brains/entity-service@0.2.0-alpha.1204
+  - @brains/plugins@0.2.0-alpha.1204
+  - @brains/templates@0.2.0-alpha.1204
+  - @brains/sdk@0.2.0-alpha.1204
+  - @brains/chat-repl@0.2.0-alpha.1204
+  - @brains/mcp-service@0.2.0-alpha.1204
+  - @brains/messaging-service@0.2.0-alpha.1204
+  - @brains/job-queue@0.2.0-alpha.1204
+  - @brains/conversation-service@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/site-composition@0.2.0-alpha.1204
+  - @brains/theme-base@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+  - @brains/runtime-state@0.2.0-alpha.1204
+
+## 0.2.0-alpha.1203
+
+### Patch Changes
+
+- Updated dependencies [[`d1443a2`](https://github.com/rizom-ai/brains/commit/d1443a2d28f6423ce2816b303f116219a1e4fc5d)]:
+  - @brains/plugins@0.2.0-alpha.1203
+  - @brains/chat-repl@0.2.0-alpha.1203
+  - @brains/sdk@0.2.0-alpha.1203
+  - @brains/core@0.2.0-alpha.1203
+  - @brains/contracts@0.2.0-alpha.1203
+  - @brains/site-composition@0.2.0-alpha.1203
+  - @brains/theme-base@0.2.0-alpha.1203
+  - @brains/utils@0.2.0-alpha.1203
+  - @brains/conversation-service@0.2.0-alpha.1203
+  - @brains/entity-service@0.2.0-alpha.1203
+  - @brains/job-queue@0.2.0-alpha.1203
+  - @brains/mcp-service@0.2.0-alpha.1203
+  - @brains/messaging-service@0.2.0-alpha.1203
+  - @brains/runtime-state@0.2.0-alpha.1203
+  - @brains/templates@0.2.0-alpha.1203
+
 ## 0.2.0-alpha.1202
 
 ### Patch Changes

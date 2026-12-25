@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it } from "bun:test";
+import type { z } from "@brains/utils/zod";
+import { listOutput } from "../src/reading";
+import { calendarBrain, MEMBER, type CalendarBrain } from "./brain";
+
+type Listed = z.output<typeof listOutput>;
+
+// Now is Wednesday 10 March 2027, 09:00 in Amsterdam.
+describe("reading the calendar", () => {
+  let brain: CalendarBrain;
+
+  async function list(
+    input: Record<string, unknown> = {},
+    caller?: typeof MEMBER,
+  ): Promise<Listed> {
+    const result = await brain.call("calendar_list", input, caller);
+    if (!result.success) throw new Error(result.error);
+    return listOutput.parse(result.data);
+  }
+
+  beforeEach(async () => {
+    brain = await calendarBrain();
+    await brain.event(
+      "Kickoff",
+      {
+        start: "2027-03-15T10:00:00+01:00",
+        end: "2027-03-15T11:30:00+01:00",
+        location: "Room 1",
+      },
+      { notes: "Bring the plan." },
+    );
+    await brain.event("Standup", {
+      start: "2027-03-08T09:30:00+01:00",
+      end: "2027-03-08T09:45:00+01:00",
+      timezone: "Europe/Amsterdam",
+      recurrence: "FREQ=WEEKLY;BYDAY=MO",
+    });
+    await brain.event(
+      "Team day",
+      { start: "2027-03-12T00:00:00Z", allDay: true },
+      { visibility: "shared" },
+    );
+  });
+
+  it("lists the next thirty days from today, in the calendar's zone", async () => {
+    const listed = await list();
+    expect(listed.timezone).toBe("Europe/Amsterdam");
+    // Today began at midnight in Amsterdam.
+    expect(listed.from).toBe("2027-03-09T23:00:00.000Z");
+    expect(listed.to).toBe("2027-04-08T22:00:00.000Z");
+    expect(
+      listed.events.map(({ title, day, time }) => [title, day, time]),
+    ).toEqual([
+      ["Team day", "2027-03-12", undefined],
+      ["Standup", "2027-03-15", "09:30–09:45"],
+      ["Kickoff", "2027-03-15", "10:00–11:30"],
+      ["Standup", "2027-03-22", "09:30–09:45"],
+      // Summer time began on 28 March; the standup keeps its clock time.
+      ["Standup", "2027-03-29", "09:30–09:45"],
+      ["Standup", "2027-04-05", "09:30–09:45"],
+    ]);
+  });
+
+  it("says what each event is", async () => {
+    const { events } = await list({ from: "2027-03-15", to: "2027-03-16" });
+    expect(events).toEqual([
+      {
+        id: "brain:standup-2027-03-08:2027-03-15T08:30:00.000Z",
+        calendar: "Test Brain",
+        kind: "brain",
+        event: "standup-2027-03-08",
+        title: "Standup",
+        start: "2027-03-15T08:30:00.000Z",
+        end: "2027-03-15T08:45:00.000Z",
+        allDay: false,
+        day: "2027-03-15",
+        time: "09:30–09:45",
+        repeats: true,
+        cancelled: false,
+      },
+      {
+        id: "brain:kickoff-2027-03-15:2027-03-15T09:00:00.000Z",
+        calendar: "Test Brain",
+        kind: "brain",
+        event: "kickoff-2027-03-15",
+        title: "Kickoff",
+        start: "2027-03-15T09:00:00.000Z",
+        end: "2027-03-15T10:30:00.000Z",
+        allDay: false,
+        day: "2027-03-15",
+        time: "10:00–11:30",
+        location: "Room 1",
+        notes: "Bring the plan.",
+        repeats: false,
+        cancelled: false,
+      },
+    ]);
+  });
+
+  it("takes a window as days or as instants", async () => {
+    const days = await list({ from: "2027-03-12", to: "2027-03-13" });
+    expect(days.events.map((event) => event["title"])).toEqual(["Team day"]);
+    const instants = await list({
+      from: "2027-03-15T09:00:00Z",
+      to: "2027-03-15T12:00:00Z",
+    });
+    expect(instants.events.map((event) => event["title"])).toEqual(["Kickoff"]);
+  });
+
+  it("shows a member only what is shared", async () => {
+    const listed = await list({}, MEMBER);
+    expect(listed.events.map((event) => event["title"])).toEqual(["Team day"]);
+  });
+
+  it("names the calendars it read", async () => {
+    expect((await list()).calendars).toEqual([
+      { id: "brain", name: "Test Brain", kind: "brain", events: 3 },
+    ]);
+  });
+
+  it("refuses a window that ends before it starts", async () => {
+    const result = await brain.call("calendar_list", {
+      from: "2027-03-15",
+      to: "2027-03-01",
+    });
+    expect(result.success).toBe(false);
+  });
+});

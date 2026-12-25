@@ -279,11 +279,13 @@ export function createPermissionsNamespace(
 ): IPermissionsNamespace {
   const permissionService = shell.getPermissionService();
   return {
+    hasGroupActions: () => permissionService.hasGroupActions(),
     assertEntityActionAllowed: (entityType, action, context): void => {
       permissionService.assertEntityActionAllowed(
         entityType,
         action,
         context.userPermissionLevel,
+        context.groups,
       );
     },
   };
