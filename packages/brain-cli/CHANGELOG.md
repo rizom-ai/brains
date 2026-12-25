@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1206
+
+### Patch Changes
+
+- [#1964](https://github.com/rizom-ai/brains/pull/1964) [`9f4ab9d`](https://github.com/rizom-ai/brains/commit/9f4ab9db5a06d27fbf02ecb0b78448a22190fd0b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The test in a new service, entity or interface package (`brain package create`) has a minute to run. It starts a brain, which on a busy machine or a small CI runner could take longer than Bun's default 5 seconds and fail the test.
+
 ## 0.2.0-alpha.1205
 
 ### Patch Changes
