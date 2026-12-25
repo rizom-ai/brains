@@ -161,6 +161,7 @@ export const deployScriptNames = [
   "install-nightly-backup.ts",
   "move-brain-volume.ts",
   "origin-firewall.ts",
+  "place-restored-brain.ts",
   "predeploy-backup-capture.ts",
   "predeploy-backup-remote-steps.ts",
   "predeploy-backup-report.ts",

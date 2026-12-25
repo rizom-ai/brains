@@ -9,7 +9,8 @@ export interface PredeployAssetSummary {
 }
 
 export type PredeployBackupResult =
-  | { applicable: false }
+  /** `reason`: a new server, or one just restored from a recovery point. */
+  | { applicable: false; reason: string }
   | {
       applicable: true;
       snapshotId: string;
@@ -48,7 +49,7 @@ export function predeployBackupLogLines(
   result: PredeployBackupResult,
 ): string[] {
   if (!result.applicable) {
-    return ["pre-deploy snapshot: not applicable (new server)"];
+    return [`pre-deploy snapshot: not applicable (${result.reason})`];
   }
   return [
     `pre-deploy snapshot verified: ${result.snapshotId}`,
@@ -93,9 +94,10 @@ export function predeployBackupNotices(stderr: string): string[] {
 export function parsePredeployBackupOutput(
   output: string,
 ): PredeployBackupResult {
-  if (output.includes("pre-deploy snapshot: not applicable (new server)")) {
-    return { applicable: false };
-  }
+  const reason = /^pre-deploy snapshot: not applicable \((.+)\)$/m.exec(
+    output,
+  )?.[1];
+  if (reason !== undefined) return { applicable: false, reason };
   const values = new Map<string, string>();
   for (const line of output.split(/\r?\n/)) {
     const index = line.indexOf("=");
@@ -150,7 +152,7 @@ export function appendWorkflowResult(result: PredeployBackupResult): void {
       summaryPath,
       result.applicable
         ? `### Verified pre-deploy snapshot\n- Snapshot: \`${result.snapshotId}\`\n- Path: \`${result.backupPath}\`\n- Bytes: \`${result.totalBytes}\`\n- Duration: \`${result.durationSeconds}s\`\n- Verification: passed\n${result.assets ? `- Assets: ${result.assets.referenced} referenced, ${result.assets.verified} verified, ${result.assets.failed} failed\n` : ""}`
-        : "### Pre-deploy snapshot\nNot applicable: new server with no persistent state.\n",
+        : `### Pre-deploy snapshot\nNot applicable: ${result.reason}.\n`,
     );
   }
 }

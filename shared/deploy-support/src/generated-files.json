@@ -287,7 +287,8 @@
     "d637bd2eb45acca31707d45f119a955e1ab82553b2ef85955fa86585d764add2",
     "10bf6c30f23864b417292ab5b402307b86fff7bda72c8a6210272631ec317cc4",
     "c8ac7bcdf613297867f6a8b5be490496671982c2750a08aa489d839259153acb",
-    "b0efbdafb4a9afeb8420524b2dcd8e3ac86355f904e38bc1818ed3dd91f7e529"
+    "b0efbdafb4a9afeb8420524b2dcd8e3ac86355f904e38bc1818ed3dd91f7e529",
+    "043ba3f133a76a712d02d0ee5ad91810b0152866b4220c83b2c6535cbf623a0e"
   ],
   "deploy/scripts/decrypt-user-secrets.ts": [
     "2fd2619272b0975c1485f4a385dd747795b183d2bcd8c177b66ab1a5511932b3",
@@ -348,16 +349,22 @@
     "b6006c468ef45d4d71ac1716de1c66303988f30c3e5a5f579def6522a7088ff5",
     "120e081696cdca18c9a634d3153d530671a76842d982923ea7c9196d9f730d8e"
   ],
+  "deploy/scripts/place-restored-brain.ts": [
+    "7d651f9680a7f31764b03cd9c5dba688d3a1c7e449a58dd000871f19de0e1aa7",
+    "a116e42f73768f95d7db5a6bc5aae5159a9539d6b407d60fb176c6e862e8119d"
+  ],
   "deploy/scripts/predeploy-backup-capture.ts": [
     "bb15b0082bb867c44f3d57913dd3ae968d88ba666562aef45f28ec5941df1183"
   ],
   "deploy/scripts/predeploy-backup-remote-steps.ts": [
     "62d0dd26eebffca0c4bed88aa65d2ba2fccf33b93a28da7ddd19a2c5c6720de3",
     "df91e44e0bf6ec5d9e1ff6d5626fda4d8d04a436b83dfb95ce36a9e48cca5bc3",
-    "2f4095715004d2db13881a0890b93ac460d3361245959cc4e02750fb65fb04eb"
+    "2f4095715004d2db13881a0890b93ac460d3361245959cc4e02750fb65fb04eb",
+    "771c0976e6f798d555133e9c8b0b2d09eda48ef77bee4f98377cdb32985cfdbc"
   ],
   "deploy/scripts/predeploy-backup-report.ts": [
-    "b80689be488158fab01ce9b8d4395c1a3ce6b6244cdc21d56c1a38dc871efc8d"
+    "b80689be488158fab01ce9b8d4395c1a3ce6b6244cdc21d56c1a38dc871efc8d",
+    "a5ddf4bac757a03f18dff40f10a46c3bc47b56f5af5937fa88c9b51d52752de1"
   ],
   "deploy/scripts/prepare-brain-volume.ts": [
     "cd3b508c57b2fa46e1c6dbf7ce17c97b64ab22a6b7b3a22ea7319aa931900883",

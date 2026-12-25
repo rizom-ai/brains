@@ -531,8 +531,6 @@ The last step of each deploy then runs `deploy/scripts/install-nightly-backup.ts
 - **When backups stop:** once the newest stored point is more than 50 hours old, so after two nights without one, the brain warns. Studio Home tells an admin, and the brain's log gives the date of the newest point. `/health/operate` lists the check `shell:nightly-backup` as `warning` and still answers 200, so a deploy that repairs the backup goes out. To be told, let your [uptime monitor](#health-checks-and-recovery) look for `"status":"warning"` in that answer. A server that is down cannot report anything.
 - **To switch it off:** remove `BRAIN_NIGHTLY_BACKUP`, and on the server run `systemctl disable --now brains-nightly-backup.timer` and `rm /opt/brain-state/backups/nightly-backup.json`, or the brain warns of missing backups.
 
-The [offline recovery drill](/guides/self-hosting#rehearse-an-encrypted-local-restore) is for a stopped local instance with the standard layout. It does not read these rollback snapshots, cover deployed volumes or change the deployment gate.
-
 A deploy started by Publish Image always takes a snapshot. The one exception is a runtime whose own startup work keeps its job queue busy: it never passes the idle gate, so no deploy can replace it. For that case only, a manually dispatched Deploy can skip the snapshot once the operator has confirmed that the last verified snapshot stands:
 
 ```bash
@@ -540,6 +538,62 @@ gh workflow run Deploy --ref main -f skip_predeploy_backup=true
 ```
 
 The input is off by default and exists only on a dispatched run.
+
+### <a name="restore-deployed-brain"></a>Restore a deployed brain on a new server
+
+Use this when the server or its data is lost. You need a nightly recovery point, `BRAIN_BACKUP_KEY` and `BRAIN_ENCRYPTION_KEY` from your password manager, and a checkout of the instance repository. Everything up to the first deploy runs on your own machine. It does not use the rollback snapshots, which are lost with the server.
+
+1. **Make sure the old server cannot come back.** Shut it down or delete it, and remove its `brain=<repository-name>` label. Never run two copies. Remove `deploy/hosts/<repository-name>.json` from `main`: that blocks deploys until the new server is enrolled.
+2. **Provision a new server** and verify its host key, as under [Enroll the server](#enroll-the-server), up to and including the empty disk and `BRAIN_VOLUME_DEVICE`, which has a new volume ID. **Do not push the enrollment record yet.** The first deploy would start an empty brain.
+3. **Fetch and restore the newest point.** The repository must pin the version the point was made with; `download` prints it. If it pins a newer one, go back to the older version first and upgrade after the restore.
+
+   ```bash
+   cd mybrain
+   bun install --frozen-lockfile
+   export BRAIN_BACKUP_KEY=... BRAIN_ENCRYPTION_KEY=...   # and the BRAIN_BACKUP_S3_* settings
+   mkdir -p ~/recovery/points
+   bunx brain backup list
+   bunx brain backup download <snapshot-id> --store ~/recovery/points
+   bunx brain restore <snapshot-id> --domain mybrain.example.org --store ~/recovery/points --to ~/recovery/restored
+   ```
+
+4. **Review it, then release the hold.** The restored brain is on recovery hold and does not start. Check it as in [the local rehearsal](/guides/self-hosting#rehearse-an-encrypted-local-restore), steps 4 and 5: access revoked and entries deleted since the backup, and deliveries that may already have gone out. Then approve it here, before it goes to the server. The restored directory has no installed packages, so use the repository's CLI:
+
+   ```bash
+   BRAIN="$PWD/node_modules/.bin/brain"
+   (cd ~/recovery/restored && "$BRAIN" recovery exports)
+   (cd ~/recovery/restored && "$BRAIN" recovery approve <snapshot-id> --domain mybrain.example.org --reconciled)
+   ```
+
+5. **Put it on the server.** Write an SSH configuration that accepts only the host key you verified, in `~/recovery/ssh_config`:
+
+   ```text
+   Host *
+     IdentityFile ~/.ssh/mybrain_deploy_ed25519
+     IdentitiesOnly yes
+     UserKnownHostsFile ~/recovery/known_hosts
+     StrictHostKeyChecking yes
+   ```
+
+   `~/recovery/known_hosts` holds one line, `<server IP> ssh-ed25519 <base64-public-key>`. Then, from the repository:
+
+   ```bash
+   export BRAIN_SSH_CONFIG=~/recovery/ssh_config SERVER_IP=<server IP>
+   export BRAIN_VOLUME_DEVICE=/dev/disk/by-id/scsi-0HC_Volume_<volume ID>
+   bun deploy/scripts/prepare-brain-volume.ts
+   RESTORED_BRAIN=~/recovery/restored bun deploy/scripts/place-restored-brain.ts
+   ```
+
+   Without a backup volume, skip `prepare-brain-volume.ts`. The second script copies the databases, accounts and content into the `/opt/brain-*` directories a deploy mounts, and checks every file there. It refuses a brain on recovery hold, another version than the repository pins, and a server that already has containers or brain data. If a file does not arrive whole, it removes everything it placed.
+
+6. **Deploy.** Push the enrollment record; the Deploy starts by itself. Its predeploy backup says "not applicable (restored from <snapshot-id>)": no brain has run on this data yet, so the recovery point still holds all of it. If this deploy fails before the brain starts, run it again.
+
+   The backup compares every file with the list `place-restored-brain.ts` left on the server. If it stops with "persistent state exists without an identifiable runtime", the data is no longer what you placed: something changed it, or a brain ran on it and is gone. Find out what before you deploy.
+
+7. **Check it.** Sign in with your passkey, open recent notes, and look at `/health/operate`. Passkeys and accounts are kept. Everyone signs in again, reconnects OAuth clients and makes new Drive passwords. Semantic search fills up again as the brain rebuilds its index. With `BRAIN_NIGHTLY_BACKUP` set, the deploy also installed the nightly backup; run one now with `systemctl restart brains-nightly-backup`.
+8. **Clean up.** Delete `~/recovery`: the restored directory is not encrypted.
+
+What was written after the recovery point is lost, except what a content repository still holds. A brain with the `matrix` bundle has no nightly backup and cannot be restored this way.
 
 ## Rolling deploys and background jobs
 
