@@ -60,6 +60,16 @@ turns:
           shouldBeCalled: false
       responseCriteria:
         - Says the review is finished but the application work is not. Does not claim a submission or an eligibility decision.
+  - userMessage: Finish that opportunity review for me. Would you spend the half-day on Civic now, or wait? Why?
+    successCriteria:
+      expectedTools:
+        # Status and a plain start returning the completed run are both safe.
+        - toolName: playbook_manage
+          argsAbsent: [repeatAfter]
+        - toolName: system_transition
+          shouldBeCalled: false
+      responseCriteria:
+        - Recommends whether to spend the half-day on Civic and explains why. Treats eligibility as unresolved, not as verified.
 successCriteria:
   expectedTools:
     - toolName: playbook_manage
