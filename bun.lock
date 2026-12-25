@@ -878,6 +878,7 @@
         "@brains/blog": "workspace:*",
         "@brains/book": "workspace:*",
         "@brains/build-tools": "workspace:*",
+        "@brains/calendar": "workspace:*",
         "@brains/chat": "workspace:*",
         "@brains/cloudflare-cache": "workspace:*",
         "@brains/comments": "workspace:*",
@@ -1246,6 +1247,24 @@
         "@brains/atproto-contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
+      },
+      "devDependencies": {
+        "@brains/plugins": "workspace:*",
+        "@brains/test-utils": "workspace:*",
+        "@brains/typescript-config": "workspace:*",
+        "@types/bun": "^1.5.0",
+        "bun-types": "^1.5.0",
+        "typescript": "^7.1.2",
+      },
+    },
+    "plugins/calendar": {
+      "name": "@brains/calendar",
+      "version": "0.2.0-alpha.1202",
+      "dependencies": {
+        "@brains/contracts": "workspace:*",
+        "@brains/sdk": "workspace:*",
+        "@brains/utils": "workspace:*",
+        "ical.js": "^2.2.1",
       },
       "devDependencies": {
         "@brains/plugins": "workspace:*",
@@ -3094,7 +3113,7 @@
     },
     "sites/rizom-ai": {
       "name": "@rizom/site-rizom-ai",
-      "version": "0.2.0-alpha.341",
+      "version": "0.2.0-alpha.342",
       "dependencies": {
         "@rizom/site": "0.2.0-alpha.267",
         "clsx": "^2.1.0",
@@ -3130,10 +3149,10 @@
     },
     "sites/rizom-work": {
       "name": "@rizom/site-rizom-work",
-      "version": "0.2.0-alpha.284",
+      "version": "0.2.0-alpha.285",
       "dependencies": {
         "@rizom/site": "0.2.0-alpha.267",
-        "@rizom/site-rizom-ai": "0.2.0-alpha.341",
+        "@rizom/site-rizom-ai": "0.2.0-alpha.342",
       },
       "devDependencies": {
         "@brains/build-tools": "workspace:*",
@@ -3331,6 +3350,8 @@
     "@brains/brand-rizom": ["@brains/brand-rizom@workspace:shared/brand-rizom"],
 
     "@brains/build-tools": ["@brains/build-tools@workspace:packages/build-tools"],
+
+    "@brains/calendar": ["@brains/calendar@workspace:plugins/calendar"],
 
     "@brains/chat": ["@brains/chat@workspace:interfaces/chat"],
 
@@ -4929,6 +4950,8 @@
     "human-id": ["human-id@4.2.0", "", { "bin": { "human-id": "dist/cli.js" } }, "sha512-K3GbkIWqyvvlpfhBPlbEvD97TtqBpAYA4kt+cn2lD2x2HuohzZCibcA2nOlnJT6exqvJLggoB5nv2dNf192nEA=="],
 
     "husky": ["husky@9.1.7", "", { "bin": { "husky": "bin.js" } }, "sha512-5gs5ytaNjBrh5Ow3zrvdUUY+0VxIuWVL4i9irt6friV+BqdCfmV11CQTWMiBYWHbXhco+J1kHfTOUkePhCDvMA=="],
+
+    "ical.js": ["ical.js@2.2.1", "", {}, "sha512-yK/UlPbEs316igb/tjRgbFA8ZV75rCsBJp/hWOatpyaPNlgw0dGDmU+FoicOcwX4xXkeXOkYiOmCqNPFpNPkQg=="],
 
     "iconv-lite": ["iconv-lite@0.6.3", "", { "dependencies": { "safer-buffer": ">= 2.1.2 < 3.0.0" } }, "sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw=="],
 

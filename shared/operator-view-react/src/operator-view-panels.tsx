@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import { WebpageBlock } from "./operator-webpage";
 import { SeriesBlock } from "./operator-series";
+import { MonthBlock } from "./operator-month";
 import { TimelineBlock } from "./operator-timeline";
 import { OperatorCard } from "./operator-card";
 import { OperatorColumns } from "./operator-columns";
@@ -81,6 +82,14 @@ function PanelBlock(
       return <SeriesBlock block={props.block} />;
     case "timeline":
       return <TimelineBlock block={props.block} />;
+    case "month":
+      return (
+        <MonthBlock
+          block={props.block}
+          onOpenEntity={props.onOpenEntity}
+          onLaunch={props.onLaunch}
+        />
+      );
     case "progress":
       return <ProgressBlock block={props.block} />;
     case "query":

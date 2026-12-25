@@ -1,5 +1,11 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.342
+
+### Patch Changes
+
+- [#1942](https://github.com/rizom-ai/brains/pull/1942) [`c57e7d0`](https://github.com/rizom-ai/brains/commit/c57e7d047fda0ba924b0cba389a2073551b97c15) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The activities page lists the brain's public events from its calendar, upcoming above previous, with a link to subscribe to them. The hand-written list is gone; the brain needs the `calendar` add-on and its events as public `event` records.
+
 ## 0.2.0-alpha.341
 
 ### Patch Changes
