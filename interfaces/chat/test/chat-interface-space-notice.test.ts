@@ -4,8 +4,10 @@ import {
   spaceNoticeContract,
   type SpaceNoticeRequest,
 } from "@brains/contracts";
+import { PermissionService } from "@brains/plugins/test";
 import {
   MockChatSdk,
+  authState,
   baseMatrixConfig,
   createChatPlugin,
   createPlugin,
@@ -126,6 +128,22 @@ describe("ChatInterface space notices", () => {
   describe("a click on a notice's button", () => {
     const space = createThread({ id: CHANNEL, channelId: CHANNEL });
 
+    /** What the clicker's Discord account is linked to in the brain. */
+    function clickerIs(level: "admin" | "trusted" | "public"): void {
+      authState.resolveIdentityAccess = mock(async () => ({
+        state: "resolved" as const,
+        principal: {
+          userId: "usr_mira",
+          personId: "usr_mira",
+          displayName: "Mira",
+          role: level,
+          status: "active" as const,
+          permissionLevel: level,
+          isAnchor: false,
+        },
+      }));
+    }
+
     async function click(): Promise<ReturnType<typeof mock>> {
       const editMessage = mock(() => Promise.resolve({}));
       const handler = MockChatSdk.instances[0]?.handlers.actions.find(
@@ -152,6 +170,7 @@ describe("ChatInterface space notices", () => {
     }
 
     it("goes to the notice's poster, and the notice is edited to its answer", async () => {
+      clickerIs("trusted");
       await suite.harness.installPlugin(createPlugin());
       // Another plugin's notices share the channel; it passes on this one.
       suite.harness.subscribe(spaceNoticeActionContract.name, () => ({
@@ -194,7 +213,58 @@ describe("ChatInterface space notices", () => {
       });
     });
 
+    describe("by someone who is not on the team", () => {
+      const refusal = "Only team members can undo a record.";
+
+      /** Clicks, and says who heard of it and what the channel read. */
+      const outcome = async (): Promise<{
+        asked: number;
+        edited: number;
+        posted: unknown[][];
+      }> => {
+        await suite.harness.installPlugin(createPlugin());
+        const answer = mock(() => ({ success: true, data: null }));
+        suite.harness.subscribe(spaceNoticeActionContract.name, answer);
+        space.post.mockClear();
+        const editMessage = await click();
+        return {
+          asked: answer.mock.calls.length,
+          edited: editMessage.mock.calls.length,
+          posted: space.post.mock.calls,
+        };
+      };
+      const nothingButTheReply = {
+        asked: 0,
+        edited: 0,
+        posted: [
+          [
+            {
+              card: {
+                type: "card",
+                title: "Undo not available",
+                children: [{ type: "text", content: refusal }],
+              },
+              fallbackText: refusal,
+            },
+          ],
+        ],
+      };
+
+      it("changes nothing without a brain account, though the space trusts who writes there", async () => {
+        suite.harness.setPermissionService(
+          new PermissionService({}, { spaces: ["discord:channel-123"] }),
+        );
+        expect(await outcome()).toEqual(nothingButTheReply);
+      });
+
+      it("changes nothing for a person at the Public level", async () => {
+        clickerIs("public");
+        expect(await outcome()).toEqual(nothingButTheReply);
+      });
+    });
+
     it("leaves the notice alone when no plugin answers for it", async () => {
+      clickerIs("trusted");
       await suite.harness.installPlugin(createPlugin());
 
       const editMessage = await click();

@@ -254,10 +254,27 @@ export class ChatTurnController {
 
     app.onAction(SPACE_NOTICE_ACTION, async (event) => {
       const { context } = this.deps.host;
-      if (!event.thread) return;
-      if (!isEnabledChatPlatform(this.deps.config, event.adapter.name)) return;
+      if (!event.thread || !event.value) return;
+      const platform = event.adapter.name;
+      if (!isEnabledChatPlatform(this.deps.config, platform)) return;
       const platformConfig = this.getPlatformConfig(event.thread);
       if (!shouldHandleChatAction(event.thread, platformConfig)) return;
+      // A configured space trusts whoever writes there, guests too, so the
+      // level alone does not say that someone is on the team.
+      const { principal, permissionLevel } = await this.identityOf(
+        platform,
+        event.thread,
+        event.user,
+      );
+      if (!principal || permissionLevel === "public") {
+        await event.thread.post(
+          formatChatNoticePayload(
+            "Only team members can undo a record.",
+            "Undo not available",
+          ),
+        );
+        return;
+      }
       // Every plugin hears the click; only the notice's poster answers.
       await handleSpaceNoticeAction(async (action) => {
         const gathered = await context.gather(
