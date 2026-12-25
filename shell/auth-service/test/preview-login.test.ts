@@ -329,7 +329,8 @@ describe("the preview framed in Studio", () => {
     const grant = accepted?.headers.get("set-cookie") ?? "";
     for (const cookie of [binding, grant]) {
       expect(cookie).toContain("; HttpOnly");
-      expect(cookie).toContain("; SameSite=None; Secure; Partitioned");
+      expect(cookie).toContain("; SameSite=None;");
+      expect(cookie).toEndWith("; Secure; Partitioned");
     }
     expect(
       await auth.authorize(framed(localPreview, grant.split(";")[0])),

@@ -150,11 +150,11 @@ export class PreviewLogin {
    * that does not is told so by the refusal in {@link authorize}.
    */
   private cookie(token: string, seconds: number, crossSite: boolean): string {
+    const cookie = `${this.cookieName}=${token}; Path=/; HttpOnly; `;
+    if (crossSite)
+      return `${cookie}SameSite=None; Max-Age=${seconds}; Secure; Partitioned`;
     const secure = this.preview?.protocol === "https:" ? "; Secure" : "";
-    const scope = crossSite
-      ? "; SameSite=None; Secure; Partitioned"
-      : `; SameSite=Lax${secure}`;
-    return `${this.cookieName}=${token}; Path=/; HttpOnly; Max-Age=${seconds}${scope}`;
+    return `${cookie}SameSite=Lax; Max-Age=${seconds}${secure}`;
   }
 
   /** Runs only on the production auth route. The ordinary passkey page returns
