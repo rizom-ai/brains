@@ -218,6 +218,8 @@ Suggested-action button tokens are intentionally not durable: they reference in-
 
 ## Known gaps
 
+- Which thread a job reports to, and which file it still owes that thread, is kept in memory only. A job that finishes after a restart does not report in the channel unless a new turn has run in that thread since, and its file is not delivered there in any case. The same happens without a restart once a thread's entry expires, an hour after the last turn, link capture or job progress in it: the end of the job is not reported and its file is not delivered later either.
+- Files on messages that waited behind a running turn are not read. The text of the earlier messages is passed on as context, but only the answered message's attachments are fetched, and no notice says that the others were left out.
 - HTTP Discord webhook/interactions endpoint validation is conditional. Test it only when a deployment explicitly configures a Discord Interactions Endpoint URL or a shared gateway forwarder; gateway-mode deployments do not need it.
 - Public/external access to protected generated artifacts is intentionally not implemented; fallback links are only rendered when they do not point at an out-of-scope stored artifact.
 - Shared gateway mode is not implemented here yet.
