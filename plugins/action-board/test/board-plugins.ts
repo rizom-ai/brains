@@ -1,3 +1,4 @@
+import { permissionToVisibilityScope } from "@brains/entity-service";
 import {
   createBuiltInStudioWorkspaceRegistration,
   instantiatePluginPackageDefinition,
@@ -28,6 +29,11 @@ export function createActionBoardPlugins(
  */
 export function boardContextFor(context: ServicePluginContext): BoardContext {
   return {
+    // No accounts here: everyone reaches what their level reads.
+    cardReach: async (caller) => ({
+      view: { visibilityScope: permissionToVisibilityScope(caller.permission) },
+      canUpdate: true,
+    }),
     entityService: context.entityService,
     groupings: {
       ensureGroupingsCurrent: () => context.entities.ensureGroupingsCurrent(),

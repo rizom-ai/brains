@@ -66,11 +66,7 @@ export const COLUMNS: readonly {
   { status: "open", label: "To do", empty: "Nothing waiting to start." },
   { status: "doing", label: "Doing", empty: "Nobody is on anything yet." },
   { status: "blocked", label: "Blocked", empty: "Nothing is blocked." },
-  {
-    status: "done",
-    label: "Done",
-    empty: "Nothing finished in the last 14 days.",
-  },
+  { status: "done", label: "Done", empty: "Nothing finished yet." },
 ];
 
 /** An Inbox item a follow-up asked to track, carried in the URL. */

@@ -25,6 +25,7 @@ import {
   type StudioNavigation,
   type EntitySummary,
   type StudioMember,
+  type StudioWorkspaceData,
 } from "./api";
 import { Create } from "./chat-projects";
 import { OpportunityReview } from "./opportunity-review";
@@ -35,6 +36,7 @@ import {
   readBriefs,
   readProjectMembers,
   overturned,
+  peopleOf,
   projectNextStep,
   projectProgress,
   type Progress,
@@ -49,7 +51,7 @@ import {
   studioPrincipalIsAdmin,
 } from "./ui-utils";
 
-import { coordination } from "./project-coordination";
+import { coordination, linkableDecision } from "./project-coordination";
 import { TaskProposal } from "./task-proposal";
 const boardId = "action-board:board";
 const inboxId = "unified-inbox:inbox";
@@ -82,14 +84,6 @@ function entry(row: Row): string {
 function text(row: Row, key: string): string {
   const value = row.frontmatter[key];
   return typeof value === "string" ? value : "";
-}
-function people(row: Row, field: string): string[] {
-  const values = row.frontmatter[field];
-  if (!Array.isArray(values)) return [];
-  return values.flatMap((value: unknown) => {
-    const id = isRecord(value) ? (value["id"] ?? value["name"]) : value;
-    return typeof id === "string" && id ? [id] : [];
-  });
 }
 function Link({
   to,
@@ -221,9 +215,9 @@ export default function ProjectHome({
   const talkKey = JSON.stringify([principal, current?.id]);
   const showTalk = !!current && talking === talkKey && !!chat;
   const carried =
-    page.data?.filter(({ brief }) => people(brief, "carrier").length) ?? [];
+    page.data?.filter(({ brief }) => peopleOf(brief, "carrier").length) ?? [];
   const free =
-    page.data?.filter(({ brief }) => !people(brief, "carrier").length) ?? [];
+    page.data?.filter(({ brief }) => !peopleOf(brief, "carrier").length) ?? [];
   const common = {
     principal,
     roster: rosterRows,
@@ -232,6 +226,12 @@ export default function ProjectHome({
     admin: studioPrincipalIsAdmin(),
     inbox: navigation.workspaces.some((w) => w.id === inboxId),
     board: navigation.workspaces.some((w) => w.id === boardId),
+    // As the Board decides it: by role, or by what their groups may change.
+    canTake:
+      navigation.workspaces.some((w) => w.id === boardId) &&
+      navigation.types.some(
+        (t) => t.entityType === "action-item" && t.capabilities.canUpdate,
+      ),
   };
   const overview = (): ReactElement => (
     <>
@@ -403,37 +403,49 @@ export default function ProjectHome({
   );
 }
 
-/** Render the real Board form, including audience and the server-bound project. */
-function NewTask({
-  project,
-  principal,
-}: {
-  project: string;
-  principal: string | undefined;
-}): ReactElement | null {
+type NewCard = NonNullable<
+  StudioWorkspaceData["data"]["view"]["primaryAction"]
+>;
+
+/** The Board's own New card for this project, and who will read the card. */
+function useNewCard(
+  project: string,
+  principal: string | undefined,
+  enabled: boolean,
+): { action: NewCard; audience: unknown } | undefined {
   const api = useStudioApi();
-  const cache = useQueryClient();
   const board = useQuery({
     queryKey: ["studio", "project-create-card", principal, project],
     queryFn: () => api.fetchWorkspace(boardId, { project }),
+    enabled,
     gcTime: 0,
     retry: false,
   });
   const action = board.data?.data.view.primaryAction;
-  if (
-    board.isError ||
-    action?.actionId !== "create" ||
-    !isRecord(action.input) ||
-    action.input["project"] !== project
-  )
-    return null;
+  return enabled &&
+    !board.isError &&
+    action?.actionId === "create" &&
+    isRecord(action.input) &&
+    action.input["project"] === project
+    ? { action, audience: action.input["expectedVisibility"] }
+    : undefined;
+}
+
+/** Render the real Board form, including audience and the server-bound project. */
+function NewTask({
+  card: { action, audience },
+  principal,
+}: {
+  card: { action: NewCard; audience: unknown };
+  principal: string | undefined;
+}): ReactElement {
+  const api = useStudioApi();
+  const cache = useQueryClient();
   return (
     <OperatorActionButton
       action={{ ...action, label: "+ New card" }}
       components={STUDIO_OPERATOR_COMPONENTS}
-      formHint={
-        noteAudienceLabel(action.input["expectedVisibility"]) ?? undefined
-      }
+      formHint={noteAudienceLabel(audience) ?? undefined}
       onAction={async (request) => {
         if (!principal || principal !== studioPrincipalId())
           throw new Error("Sign in again before creating a card.");
@@ -441,12 +453,7 @@ function NewTask({
           workspaceId: boardId,
           action: request,
         });
-        await Promise.all([
-          invalidateAfterWorkspaceAction(cache, boardId),
-          cache.invalidateQueries({
-            queryKey: ["studio", "project-home", principal],
-          }),
-        ]);
+        await invalidateAfterWorkspaceAction(cache, boardId);
         return result;
       }}
     />
@@ -462,6 +469,7 @@ interface ProjectProps {
   principal: string | undefined;
   roster: StudioMember[];
   board: boolean;
+  canTake: boolean;
   canCarry: boolean;
   admin: boolean;
   inbox: boolean;
@@ -476,6 +484,7 @@ function Project({
   principal,
   roster,
   board,
+  canTake,
   canCarry,
   admin,
   inbox,
@@ -487,6 +496,7 @@ function Project({
   const [message, setMessage] = useState("");
   const me = roster.find((m) => m.id === principal);
   const mine = me ? `user:${me.id}` : undefined;
+  const newCard = useNewCard(text(brief, "value"), principal, detail && board);
   const view = carrierView(brief, { member: mine, admin, canAct: canCarry });
   const carrier = view.state === "carried" ? view.by : undefined;
   const project = text(brief, "value");
@@ -546,7 +556,9 @@ function Project({
       (error) =>
         error.status === 409
           ? "This card was taken or changed. Nothing was reassigned."
-          : undefined,
+          : error.status === 403
+            ? error.message
+            : undefined,
     );
   const said: Record<CarrierStep, string> = {
     ask: "You asked to carry this project. An admin will decide.",
@@ -689,7 +701,7 @@ function Project({
   const tasks = [...counts.todo, ...counts.doing];
   const participants = new Set([
     ...(carrier ? [carrier] : []),
-    ...rows.flatMap((row) => people(row, "assignedTo")),
+    ...rows.flatMap((row) => peopleOf(row, "assignedTo")),
   ]);
   const list = (items: Row[], take = false): ReactElement => (
     <div>
@@ -719,13 +731,13 @@ function Project({
               {text(card, "dueDate") && ` · Due ${text(card, "dueDate")}`}
             </span>
           </div>
-          {take && board && me ? (
+          {take && canTake && me ? (
             <Button disabled={pending} onClick={() => void claim(card)}>
               Take
             </Button>
           ) : (
             <div className={css("", s.line)}>
-              {people(card, "assignedTo").map(person)}
+              {peopleOf(card, "assignedTo").map(person)}
             </div>
           )}
         </div>
@@ -802,13 +814,14 @@ function Project({
                 ) : (
                   <p>No linked card visible in this project.</p>
                 )}
-                {board && (
-                  <TaskProposal
-                    title={entityTitle(decision)}
-                    decision={decision.id}
-                    project={project}
-                  />
-                )}
+                {newCard?.audience === "shared" &&
+                  linkableDecision(decision) && (
+                    <TaskProposal
+                      title={entityTitle(decision)}
+                      decision={decision.id}
+                      project={project}
+                    />
+                  )}
               </div>
             ))}
           </details>
@@ -817,7 +830,7 @@ function Project({
               <h2 className={css("", s.eyebrow)}>
                 To take · {counts.take.length}
               </h2>
-              {board && <NewTask project={project} principal={principal} />}
+              {newCard && <NewTask card={newCard} principal={principal} />}
             </div>
             {counts.take.length ? (
               list(counts.take, true)

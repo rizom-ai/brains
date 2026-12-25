@@ -791,7 +791,8 @@ export async function registerBoardWorkspace(
                               counts: COLUMNS.map((column, index) => ({
                                 status: column.status,
                                 label: column.label,
-                                count: shown[index]?.length ?? 0,
+                                // Every one, though Done shows its latest.
+                                count: columns[index]?.length ?? 0,
                               })),
                               blocked: blocked.map((entity) => ({
                                 id: entity.id,
@@ -822,9 +823,11 @@ export async function registerBoardWorkspace(
             ),
             takeAction.bind(bindingContext, async ({ caller, input }) => {
               if (!caller) throw new SdkError("unauthenticated");
-              const visibilityScope = permissionToVisibilityScope(
-                caller.permission,
-              );
+              const { view, canUpdate } = await context.cardReach(caller);
+              if (!canUpdate)
+                throw new SdkError("permission_denied", {
+                  publicMessage: "You cannot change cards on this Board.",
+                });
               const member = (await members()).find(
                 (m) => m.id === caller.actor.id,
               );
@@ -840,7 +843,7 @@ export async function registerBoardWorkspace(
                 {
                   entityType: ACTION_ITEM_ENTITY_TYPE,
                   id: input.id,
-                  visibilityScope,
+                  ...view,
                 },
                 actionItemSchema,
               );
@@ -857,7 +860,7 @@ export async function registerBoardWorkspace(
               )
                 throw unavailable;
               const result = await updateActionItemPlan(
-                { entityService: context.entityService, visibilityScope },
+                { entityService: context.entityService, ...view },
                 {
                   id: card.id,
                   revision: card.contentHash,

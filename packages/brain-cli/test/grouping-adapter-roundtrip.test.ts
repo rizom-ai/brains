@@ -4,7 +4,7 @@ import { createClient } from "@libsql/client";
 import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
 import { computeContentHash } from "@brains/utils/hash";
 import { PermissionService } from "@brains/templates";
-import { studioPlugin } from "@brains/studio/test";
+import { projectId, studioContextOn, studioPlugin } from "@brains/studio/test";
 import { DirectorySync, type ImportResult } from "@brains/directory-sync";
 import {
   authServiceOf,
@@ -20,7 +20,7 @@ const editorEntitySchema = z.object({
     contentHash: z.string(),
   }),
 });
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import {
   EntityRegistry,
   EntityService,
@@ -32,7 +32,11 @@ import opportunityPackage from "@brains/opportunity";
 import notePackage, { noteSchema } from "@brains/note";
 import { declaredType } from "./helpers/declared-type";
 import blogPackage, { blogPostSchema } from "@brains/blog";
-import { createMockShell } from "@brains/plugins/test";
+import conversationMemoryPackage from "@brains/conversation-memory";
+import { createActionBoardPlugins } from "./helpers/action-board-plugins";
+import { instantiatePluginPackageDefinition } from "@brains/plugins";
+import { createMockShell, registerAll } from "@brains/plugins/test";
+import webdavPackage from "@brains/webdav";
 import {
   createSilentLogger,
   createTestDirectory,
@@ -47,6 +51,59 @@ const clients = {
   types: ["note", "post"],
 };
 const query = { grouping: "clients", entityTypes: ["note", "post"] };
+
+type GroupActions = NonNullable<
+  ConstructorParameters<typeof PermissionService>[0]
+>["groupActions"];
+
+/** The brain's drive on the same shell, signed in to as one of its people. */
+async function openDrive(
+  shell: ReturnType<typeof createMockShell>,
+  auth: AuthService,
+  userId: string,
+): Promise<(method: string, file: string, body: string) => Promise<Response>> {
+  const { cookie } = await auth.createAuthSession(userId);
+  const issued = await auth.handleRequest(
+    new Request("https://studio.test/auth/account/mutations", {
+      method: "POST",
+      headers: {
+        Cookie: cookie,
+        Origin: "https://studio.test",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        action: "createAppPassword",
+        confirmation: "createAppPassword",
+        label: "Laptop",
+        access: "write",
+      }),
+    }),
+  );
+  const { username, password } = z
+    .looseObject({
+      appPassword: z.object({ username: z.string(), password: z.string() }),
+    })
+    .parse(await issued.json()).appPassword;
+  const plugins = instantiatePluginPackageDefinition(
+    webdavPackage,
+    {},
+    { name: "@brains/webdav", version: "0.0.0" },
+    { pluginId: "webdav" },
+  );
+  await registerAll(shell, plugins);
+  const routes = plugins.flatMap((plugin) => plugin.getWebRoutes?.() ?? []);
+  return async (method, file, body) => {
+    const route = routes.find((one) => one.method === method);
+    if (!route) throw new Error(`No ${method} route`);
+    return route.handler(
+      new Request(`https://studio.test/dav/${file}`, {
+        method,
+        headers: { authorization: `Basic ${btoa(`${username}:${password}`)}` },
+        body,
+      }),
+    );
+  };
+}
 
 describe("Clients through the real Note and BlogPost adapters", () => {
   const services: EntityService[] = [];
@@ -97,6 +154,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     ) => void,
     chat = false,
     onShell?: (shell: ReturnType<typeof createMockShell>) => void,
+    groupActions?: GroupActions,
   ): Promise<
     (
       method: string,
@@ -131,6 +189,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
             publish: "admin",
           },
         },
+        ...(groupActions && { groupActions }),
       }),
     );
     const authDirectory = await createTestDirectory();
@@ -527,6 +586,345 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     expect((await create("posters", "trusted", member)).status).toBe(403);
     expect((await create("posters", "admin", "user:missing")).status).toBe(400);
     expect((await create("posters", "admin", member)).status).toBe(201);
+  });
+  test("no save sets who carries a project, from the drive or a new file, and its own file restores it", async () => {
+    const directory = await createTestDirectory();
+    cleanups.push(directory.cleanup);
+    const service = await open(directory.dir, false);
+    const users = new Map<string, string>();
+    let shell: ReturnType<typeof createMockShell> | undefined;
+    let auth: AuthService | undefined;
+    const request = await editor(
+      service,
+      false,
+      (opened, role, id) => {
+        auth = opened;
+        users.set(role, id);
+      },
+      true,
+      (mock) => {
+        shell = mock;
+      },
+    );
+    if (!shell || !auth) throw new Error("No brain");
+    const member = `user:${users.get("trusted")}`;
+    const admin = `user:${users.get("admin")}`;
+    const drive = await openDrive(shell, auth, users.get("trusted") ?? "");
+    const created = await request(
+      "POST",
+      "entities",
+      {
+        entityType: "project",
+        frontmatter: {
+          title: "Harbor",
+          goal: "Submit",
+          grouping: "projects",
+          value: "harbor",
+          phase: "active",
+          visibility: "shared",
+          carrier: [admin],
+        },
+        body: "Keep the terms.",
+      },
+      "admin",
+    );
+    expect(created.status).toBe(201);
+    const { entityId: id } = z
+      .object({ entityId: z.string() })
+      .parse(await created.json());
+    const stored = async (
+      projectId: string,
+    ): Promise<{ metadata: Record<string, unknown>; content: string }> => {
+      const found = await service.getEntityRaw({
+        entityType: "project",
+        id: projectId,
+        visibilityScope: "shared",
+        source: true,
+      });
+      if (!found) throw new Error("No project");
+      return found;
+    };
+
+    const file = (await stored(id)).content;
+    expect(file).toContain(admin);
+    const claimed = await drive(
+      "PUT",
+      `project/${id}.md`,
+      file.replace(admin, member).replace("Keep the terms.", "New terms."),
+    );
+    expect(claimed.status).toBeLessThan(300);
+    // The client reads the file again: what it sent is not what was saved.
+    expect(claimed.headers.get("etag")).toBeNull();
+    const saved = await stored(id);
+    expect(saved.metadata["carrier"]).toEqual([admin]);
+    expect(saved.content).toContain("New terms.");
+    expect(saved.content).not.toContain(member);
+
+    const fresh = projectId({ grouping: "projects", value: "posters" });
+    const made = await drive(
+      "PUT",
+      `project/${fresh}.md`,
+      generateMarkdown(
+        {
+          title: "Posters",
+          goal: "Print",
+          grouping: "projects",
+          value: "posters",
+          phase: "active",
+          visibility: "shared",
+          carrier: [member],
+          carrierRequest: [member],
+        },
+        "Terms.",
+      ),
+    );
+    expect(made.status).toBe(201);
+    const poster = await stored(fresh);
+    expect(poster.metadata).not.toHaveProperty("carrier");
+    expect(poster.metadata).not.toHaveProperty("carrierRequest");
+    expect(poster.content).not.toContain(member);
+
+    // The file is the durable record: a brain restored from it keeps both.
+    const sync = new DirectorySync({
+      syncPath: directory.dir,
+      entityService: service,
+      logger: createSilentLogger(),
+    });
+    await mkdir(`${directory.dir}/project`, { recursive: true });
+    await writeFile(`${directory.dir}/project/${id}.md`, saved.content);
+    await service.deleteEntity({ entityType: "project", id });
+    expect((await sync.importEntities([`project/${id}.md`])).imported).toBe(1);
+    expect((await stored(id)).metadata["carrier"]).toEqual([admin]);
+  });
+  describe("a shared project with a card kept for a group", () => {
+    /** A Trusted member of Board and one outside it, over the real Board. */
+    async function kept(
+      adminWrites: boolean,
+      groupActions?: GroupActions,
+      ownerText = "",
+    ): Promise<{
+      id: string;
+      member: string;
+      send(path: string, body?: unknown): Promise<Response>;
+      leave(): Promise<void>;
+      rows(): Promise<Record<string, unknown>[]>;
+      card(): Promise<{ assignedTo?: unknown; visibility: string }>;
+    }> {
+      const directory = await createTestDirectory();
+      cleanups.push(directory.cleanup);
+      const service = await open(directory.dir, false);
+      const item = declaredType(
+        conversationMemoryPackage,
+        "@brains/conversation-memory",
+        "conversation-memory",
+        "action-item",
+      );
+      registries
+        .get(service)
+        ?.registerEntityType("action-item", item.schema, item.adapter);
+      const users = new Map<string, string>();
+      let shell: ReturnType<typeof createMockShell> | undefined;
+      let auth: AuthService | undefined;
+      const request = await editor(
+        service,
+        adminWrites,
+        (opened, role, id) => {
+          auth = opened;
+          users.set(role, id);
+        },
+        true,
+        (mock) => {
+          shell = mock;
+        },
+        groupActions,
+      );
+      if (!shell || !auth) throw new Error("No brain");
+      const board = createActionBoardPlugins();
+      await registerAll(shell, board);
+      for (const plugin of board) await plugin.ready?.();
+      const adminId = users.get("admin") ?? "";
+      const memberId = users.get("trusted") ?? "";
+      const people = await auth.listUsers();
+      const personId = people.find((one) => one.userId === memberId)?.personId;
+      const boss = people.find((one) => one.userId === adminId);
+      if (!personId || !boss) throw new Error("No accounts");
+      const groupId = (
+        await auth.peopleGroups.apply(adminId, {
+          action: "create",
+          name: "Board",
+        })
+      ).id;
+      await auth.peopleGroups.apply(adminId, {
+        action: "add-member",
+        groupId,
+        personId,
+      });
+      const made = await request(
+        "POST",
+        "entities",
+        {
+          entityType: "project",
+          frontmatter: {
+            title: "Harbor",
+            goal: "Submit",
+            grouping: "projects",
+            value: "Harbor",
+            phase: "active",
+            visibility: "shared",
+          },
+          body: "Terms.",
+        },
+        "admin",
+      );
+      expect(made.status).toBe(201);
+      const id = projectId({ grouping: "projects", value: "Harbor" });
+      await service.createEntityFromMarkdown({
+        input: {
+          entityType: "action-item",
+          id: "terms",
+          markdown: generateMarkdown(
+            {
+              origin: "board",
+              capturedAt: "2026-12-01T00:00:00.000Z",
+              status: "open",
+              projects: ["Harbor"],
+              visibility: "restricted",
+            },
+            `# Action item: Read the terms\n\nRead the terms\n${ownerText}`,
+          ),
+        },
+      });
+      const studio = await studioContextOn(shell);
+      // A brief is never one group's: only what belongs to it can be.
+      expect(studio.entitySharing().readable("project")).toBe(false);
+      await studio
+        .entitySharing()
+        .keep(boss, { entityType: "action-item", id: "terms" }, groupId);
+      return {
+        id,
+        member: `user:${memberId}`,
+        send: (path, body) => request(body ? "POST" : "GET", path, body),
+        leave: async (): Promise<void> => {
+          await auth?.peopleGroups.apply(adminId, {
+            action: "remove-member",
+            groupId,
+            personId,
+          });
+        },
+        rows: async () =>
+          z
+            .object({
+              entities: z.array(
+                z.object({ frontmatter: z.record(z.string(), z.unknown()) }),
+              ),
+            })
+            .parse(
+              await (
+                await request(
+                  "GET",
+                  "groups/members?grouping=projects&value=Harbor&limit=100",
+                )
+              ).json(),
+            )
+            .entities.map(({ frontmatter }) => frontmatter),
+        card: async (): Promise<{
+          assignedTo?: unknown;
+          visibility: string;
+        }> => {
+          const found = await service.getEntity({
+            entityType: "action-item",
+            id: "terms",
+            visibilityScope: "restricted",
+          });
+          if (!found) throw new Error("No card");
+          return { ...found.metadata, visibility: found.visibility };
+        },
+      };
+    }
+    const take = {
+      id: "action-board:board",
+      action: { actionId: "take", input: { id: "terms", project: "Harbor" } },
+    };
+    const canUpdate = async (
+      send: (path: string) => Promise<Response>,
+      type: string,
+    ): Promise<boolean | undefined> =>
+      z
+        .object({
+          types: z.array(
+            z.object({
+              entityType: z.string(),
+              capabilities: z.object({ canUpdate: z.boolean() }),
+            }),
+          ),
+        })
+        .parse(await (await send("types")).json())
+        .types.find(({ entityType }) => entityType === type)?.capabilities
+        .canUpdate;
+
+    test("a member takes the card they read on the project's page", async () => {
+      const { member, send, rows, card } = await kept(false);
+      expect(await rows()).toHaveLength(1);
+      expect(await canUpdate(send, "action-item")).toBe(true);
+      expect((await send("workspace", take)).status).toBe(200);
+      // Theirs now, and still the group's alone.
+      expect(await card()).toMatchObject({
+        assignedTo: [{ id: member }],
+        visibility: "restricted",
+      });
+      expect(await rows()).toHaveLength(1);
+      expect((await send("workspace", take)).status).toBe(409);
+    });
+
+    test("a card held by someone without an account says so to the page, and is not taken", async () => {
+      const { send, rows, card } = await kept(
+        false,
+        undefined,
+        "\n## People\n\n### Assigned to\n\n- Jan\n",
+      );
+      expect(await rows()).toMatchObject([{ assignedTo: [{ name: "Jan" }] }]);
+      expect((await send("workspace", take)).status).toBe(409);
+      expect((await card()).assignedTo).toEqual([{ name: "Jan" }]);
+    });
+
+    test("nobody outside the group takes it", async () => {
+      const { send, leave, rows, card } = await kept(false);
+      await leave();
+      expect(await rows()).toEqual([]);
+      expect((await send("workspace", take)).status).toBe(409);
+      expect((await card()).assignedTo).toBeUndefined();
+    });
+
+    test("where only a group's right lets them update, a member takes and asks to carry by it, and is neither offered nor given it without", async () => {
+      const granted = await kept(true, {
+        Board: { "action-item": ["update"], project: ["update"] },
+      });
+      expect(await canUpdate(granted.send, "action-item")).toBe(true);
+      expect(await canUpdate(granted.send, "project")).toBe(true);
+      expect((await granted.send("workspace", take)).status).toBe(200);
+      expect(
+        (
+          await granted.send("project-carrier", {
+            id: granted.id,
+            action: "ask",
+          })
+        ).status,
+      ).toBe(200);
+
+      const refused = await kept(true, { Board: { note: ["update"] } });
+      expect(await canUpdate(refused.send, "action-item")).toBe(false);
+      expect(await canUpdate(refused.send, "project")).toBe(false);
+      expect((await refused.send("workspace", take)).status).toBe(403);
+      expect((await refused.card()).assignedTo).toBeUndefined();
+      expect(
+        (
+          await refused.send("project-carrier", {
+            id: refused.id,
+            action: "ask",
+          })
+        ).status,
+      ).toBe(403);
+    });
   });
   test("Chat offers Projects immediately without writing admin settings or creating a brief", async () => {
     const directory = await createTestDirectory();

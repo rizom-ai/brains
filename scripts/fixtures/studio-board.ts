@@ -1,5 +1,6 @@
 import { mergeMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
+import { permissionToVisibilityScope } from "@brains/entity-service";
 import {
   createBuiltInStudioWorkspaceRegistration,
   createServicePluginContext,
@@ -52,6 +53,10 @@ const CARDS: ReadonlyArray<{
 /** The board's context over a test plugin context, as the runtime builds it. */
 function boardContextFor(context: ServicePluginContext): BoardContext {
   return {
+    cardReach: async ({ permission }) => ({
+      view: { visibilityScope: permissionToVisibilityScope(permission) },
+      canUpdate: true,
+    }),
     entityService: context.entityService,
     groupings: {
       ensureGroupingsCurrent: () => context.entities.ensureGroupingsCurrent(),
