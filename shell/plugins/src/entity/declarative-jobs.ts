@@ -220,7 +220,7 @@ interface GenerationRun {
   readonly source: GenerationSource | undefined;
   /** Each source's content hash before the generation read it, by id. */
   readonly read: Map<string, string>;
-  /** The used-up sources still there after the run, each with why. */
+  /** Sources that could not be updated or removed, each with why. */
   readonly kept: string[];
 }
 
@@ -312,13 +312,13 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     const result = await this.runs.run(run, () =>
       super.process(data, jobId, progressReporter),
     );
-    // What it wrote stays; a source it should have used up and could not
-    // remove is an error that names it.
+    // Report partial completion without marking the saved result as a stub.
     if (!result.success || run.kept.length === 0) return result;
+    const action = this.supersedes(run.source) ? "mark as history" : "remove";
     return {
       ...result,
       success: false,
-      error: `Saved ${this.entityType}/${result.entityId}, but could not remove what it was written from: ${run.kept.join("; ")}`,
+      error: `Saved ${this.entityType}/${result.entityId}, but could not ${action} what it was written from: ${run.kept.join("; ")}`,
     };
   }
 
@@ -455,7 +455,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
         this.currentRun().authority,
       );
     }
-    await this.removeUsedUpSourcesOnce(entityId, sourcesRead);
+    await this.finishSources(entityId, sourcesRead);
     await this.runStep({
       written: { entityId, ...definedFields({ title: generated.title }) },
     });
@@ -467,7 +467,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     }
   }
 
-  /** A source that could not be removed is all `afterCreate` leaves undone. */
+  /** Only unfinished source changes are retried after the other hooks ran. */
   protected override async retryUnfinished(
     entityId: string,
     generated: GeneratedContent,
@@ -475,6 +475,16 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     const { sourcesRead } = generationFollowUpsSchema.parse(
       generated.followUps ?? {},
     );
+    await this.finishSources(entityId, sourcesRead);
+  }
+
+  private async finishSources(
+    entityId: string,
+    sourcesRead: Readonly<Record<string, string>>,
+  ): Promise<void> {
+    const { source } = this.currentRun();
+    if (this.supersedes(source))
+      return this.markHistory(source, entityId, sourcesRead);
     await this.removeUsedUpSourcesOnce(entityId, sourcesRead);
   }
 
@@ -633,23 +643,98 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     return source && usedUp.includes(source.entityType) ? source : undefined;
   }
 
-  /**
-   * Note each used-up source's content hash before the generation reads
-   * it, so only the version it was written from is removed afterwards.
-   */
+  private supersedes(
+    source: GenerationSource | undefined,
+  ): source is GenerationSource {
+    return (
+      !!source &&
+      this.context.entityService
+        .getEntityTypeConfig(this.entityType)
+        .supersedesSources?.includes(source.entityType) === true
+    );
+  }
+
+  /** Keep the original address and links. Never name a private result in a wider source. */
+  private async markHistory(
+    source: GenerationSource,
+    writtenId: string,
+    sourcesRead: Readonly<Record<string, string>>,
+  ): Promise<void> {
+    const { authority, kept, jobId } = this.currentRun();
+    const { entityService } = this.context;
+    const written = await entityService.getEntity({
+      entityType: this.entityType,
+      id: writtenId,
+      visibilityScope: authority.scope(this.entityType),
+    });
+    const refused = authority.refusal(source.entityType, "update");
+    for (const id of source.ids) {
+      const entry = `${source.entityType}/${id}`;
+      try {
+        // A replay must not mark a new note saved under the original id.
+        const receipt = {
+          namespace: "generation.source-superseded",
+          key: JSON.stringify([jobId, entry]),
+        };
+        if (await entityService.getEntityMutationReceipt(receipt)) continue;
+        if (refused || !written) {
+          kept.push(`${entry} (${refused ?? "replacement unavailable"})`);
+          continue;
+        }
+        const held = await entityService.getEntity({
+          entityType: source.entityType,
+          id,
+          visibilityScope: authority.scope(source.entityType),
+        });
+        if (
+          !held ||
+          held.contentHash !== sourcesRead[id] ||
+          held.metadata["superseded"] === true
+        ) {
+          kept.push(`${entry} (missing or changed since it was read)`);
+          continue;
+        }
+        const metadata = {
+          ...held.metadata,
+          superseded: true,
+          ...(isVisibleWithinScope(written.visibility, held.visibility) &&
+            (written.visibility === "public" || !held.groups?.length) && {
+              supersededBy: `${this.entityType}/${writtenId}`,
+            }),
+        };
+        await entityService.applyEntityMutationOnce({
+          receipt,
+          operation: "update",
+          request: {
+            entity: { ...held, metadata },
+            options: { expectedContentHash: held.contentHash },
+          },
+        });
+      } catch (error) {
+        kept.push(`${entry} (${getErrorMessage(error)})`);
+      }
+    }
+  }
+
+  /** Only change the version the generation read. */
   private async recordSourcesRead(): Promise<void> {
-    const source = this.usedUpSource();
-    if (!source) return;
-    const { read } = this.currentRun();
+    const { read, source, authority } = this.currentRun();
+    if (!source || (!this.supersedes(source) && !this.usedUpSource())) return;
+    if (this.supersedes(source)) {
+      const refusal = authority.refusal(source.entityType, "update");
+      if (refusal) this.failEarly(refusal);
+    }
     await Promise.all(
       source.ids.map(async (id) => {
         const held = await this.context.entityService.getEntity({
           entityType: source.entityType,
           id,
           visibilityScope: internalFullScope(
-            "a used-up source is removed only as it was read; only its content hash is read",
+            "check the content hash and write policy before changing a generation source",
           ),
         });
+        if (held?.frozen && this.supersedes(source))
+          this.failEarly("A source is frozen. Make a copy to refine it.");
         if (held) read.set(id, held.contentHash);
       }),
     );

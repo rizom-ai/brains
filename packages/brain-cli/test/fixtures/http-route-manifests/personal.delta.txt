@@ -120,6 +120,8 @@
 + studio|handler|POST|/studio/api/refine|exact|true
 + studio|handler|POST|/studio/api/related-entries|exact|true
 + studio|handler|POST|/studio/api/room-activity|exact|true
++ studio|handler|POST|/studio/api/room-assignment-update|exact|true
++ studio|handler|POST|/studio/api/room-assignment|exact|true
 + studio|handler|POST|/studio/api/room-doors|exact|true
 + studio|handler|POST|/studio/api/room-files|exact|true
 + studio|handler|POST|/studio/api/room-invitation|exact|true
@@ -128,7 +130,10 @@
 + studio|handler|POST|/studio/api/room-missed|exact|true
 + studio|handler|POST|/studio/api/room-people|exact|true
 + studio|handler|POST|/studio/api/room-pickup|exact|true
++ studio|handler|POST|/studio/api/room-plan|exact|true
++ studio|handler|POST|/studio/api/room-review|exact|true
 + studio|handler|POST|/studio/api/room-seen|exact|true
++ studio|handler|POST|/studio/api/room-topic|exact|true
 + studio|handler|POST|/studio/api/room-withdraw|exact|true
 + studio|handler|POST|/studio/api/rooms|exact|true
 + studio|handler|POST|/studio/api/shared-chat|exact|true

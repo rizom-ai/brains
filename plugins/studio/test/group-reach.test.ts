@@ -17,12 +17,22 @@ import {
   parseMarkdownWithFrontmatter,
 } from "@brains/plugins";
 import { createMockShell } from "@brains/plugins/test";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { PermissionService } from "@brains/templates";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import type { StudioRequestAccess } from "../src/editor-contracts";
+import { handleListDocuments } from "../src/editor-document-details";
+import {
+  handleGetEntities,
+  handleGetEntityHierarchy,
+} from "../src/editor-entity-read";
+import { handleListImages } from "../src/editor-image-details";
 import { studioEntryContext } from "../src/entry-context";
 import { ownView } from "../src/group-notes";
+import { loadStudioHome } from "../src/home-loader";
+import { StudioOverviewRegistry } from "../src/overview-workspace";
+import { paletteEntries } from "../src/palette";
 import { draftAudiences } from "../src/note-draft-contract";
 import type { StudioContext } from "../src/studio-context";
 import { studioContextOn, studioPlugin } from "./studio-plugins";
@@ -155,6 +165,7 @@ describe("a group's records throughout Studio", () => {
     register("note", noteSchema);
     register("brief", briefSchema);
     register("document", titleSchema);
+    register("image", titleSchema);
     register("series", titleSchema, {
       memberGroup: { label: "Series", multiple: false },
     });
@@ -219,7 +230,7 @@ describe("a group's records throughout Studio", () => {
         name: "Board",
       })
     ).id;
-    // A Public account in the group reads nothing here through it.
+    // The guest's account is Public: Studio's own pages are closed to it.
     for (const { personId } of [first, second, visitor])
       await auth.peopleGroups.apply(adminId, {
         action: "add-member",
@@ -269,11 +280,13 @@ describe("a group's records throughout Studio", () => {
     });
     await add("brief", "plan", "restricted", { title: "Plan minutes" });
     await add("document", "ledger", "restricted", { title: "Ledger" });
+    await add("image", "seal", "restricted", { title: "Seal" });
     for (const [entityType, id] of [
       ["note", "room:minutes"],
       ["note", "room:done"],
       ["brief", "plan"],
       ["document", "ledger"],
+      ["image", "seal"],
     ] as const)
       await context
         .entitySharing()
@@ -614,11 +627,23 @@ describe("a group's records throughout Studio", () => {
       visibilityScope: "shared",
       isAnchor: false,
     };
-    expect((await ownView(context, access)).keptTargets).toHaveLength(4);
+    expect((await ownView(context, access)).keptTargets).toHaveLength(5);
     // A public-facing picker narrows a member's own access this way.
     expect(
       await ownView(context, { ...access, visibilityScope: "public" }),
     ).toEqual({ visibilityScope: "public" });
+    const pictures = async (path: string): Promise<unknown> =>
+      (
+        await handleListImages(
+          context,
+          new Request(`https://brain.test/studio/api/${path}`),
+          access,
+        )
+      ).json();
+    expect(await pictures("image-library")).toMatchObject({ total: 1 });
+    expect(await pictures("image-library?scope=public")).toMatchObject({
+      total: 0,
+    });
     // The asker is not named here, only a scope: nobody's groups count.
     const beside = (visibilityScope: "shared" | "restricted"): unknown =>
       studioEntryContext(context, {
@@ -628,5 +653,161 @@ describe("a group's records throughout Studio", () => {
       });
     expect(await beside("shared")).toBeNull();
     expect(await beside("restricted")).not.toBeNull();
+  });
+
+  /**
+   * What Studio's reads answer a guest, whose account is Public, once past
+   * the check that keeps these pages for Trusted accounts.
+   */
+  describe("for a guest, beneath the pages closed to a Public account", () => {
+    /** A request of its own: nothing is kept from one to the next. */
+    async function as(name: string): Promise<StudioRequestAccess> {
+      const found = (await auth.listUsers()).find(
+        ({ displayName }) => displayName === name,
+      );
+      if (!found) throw new Error(`Missing ${name}`);
+      return {
+        principal: found,
+        actor: { kind: "user", userId: found.userId },
+        permissionLevel: "public",
+        visibilityScope: "public",
+        isAnchor: false,
+      };
+    }
+    const at = (path: string): Request =>
+      new Request(`https://brain.test/studio/api/${path}`);
+    /** Each read of the Library's, Home and search, as one person has them. */
+    async function reads(name: string): Promise<Record<string, unknown>> {
+      const list = async (type: string): Promise<unknown> => {
+        const response = await handleGetEntities(
+          context,
+          at(`entities?type=${type}`),
+          await as(name),
+        );
+        return response.ok ? ids(rows.parse(await response.json())) : 404;
+      };
+      const open = async (id: string): Promise<number> =>
+        (
+          await handleGetEntities(
+            context,
+            at(`entities?type=note&id=${id}`),
+            await as(name),
+          )
+        ).status;
+      const media = async (
+        response: Promise<Response>,
+        key: "documents" | "images",
+      ): Promise<string[]> =>
+        z
+          .record(z.string(), z.unknown())
+          .transform((page) => z.array(titleRow).parse(page[key]))
+          .parse(await (await response).json())
+          .map(({ id }) => id);
+      const mine = home.parse(
+        await loadStudioHome(
+          {
+            context,
+            overview: new StudioOverviewRegistry(),
+            workspaces: new StudioWorkspaceRegistry(),
+            entityDisplay: undefined,
+            routePath: "/studio",
+          },
+          await as(name),
+        ),
+      );
+      return {
+        notes: await list("note"),
+        briefs: await list("brief"),
+        folders: hierarchy
+          .parse(
+            await (
+              await handleGetEntityHierarchy(
+                context,
+                at("hierarchy?type=note"),
+                await as(name),
+              )
+            ).json(),
+          )
+          .folders.map((folder) => folder.name),
+        opened: [
+          await open("room:minutes"),
+          await open("open"),
+          await open("room:unkept"),
+        ],
+        drafts: mine.drafts.map(({ id }) => id),
+        published: mine.published.map(({ id }) => id),
+        found: (
+          await paletteEntries({
+            context,
+            routePath: "/studio",
+            query: "minutes",
+            access: await as(name),
+            entityDisplay: undefined,
+          })
+        )
+          .map(({ id }) => id)
+          .sort(),
+        documents: await media(
+          handleListDocuments(context, at("document-library"), await as(name)),
+          "documents",
+        ),
+        images: await media(
+          handleListImages(context, at("image-library"), await as(name)),
+          "images",
+        ),
+        publicImages: await media(
+          handleListImages(
+            context,
+            at("image-library?scope=public"),
+            await as(name),
+          ),
+          "images",
+        ),
+      };
+    }
+    const publicOnly = {
+      notes: ["news"],
+      briefs: 404,
+      folders: [],
+      opened: [404, 404, 404],
+      drafts: [],
+      published: ["news"],
+      found: [],
+      documents: [],
+      images: [],
+      publicImages: [],
+    };
+
+    it("admits their group's records beside what is public, and nothing shared", async () => {
+      expect(await reads("Guest")).toEqual({
+        notes: ["news", "room:done", "room:minutes"],
+        briefs: ["plan"],
+        folders: ["room"],
+        opened: [200, 404, 404],
+        drafts: ["room:minutes"],
+        published: ["room:done", "news"],
+        found: ["brief:plan", "note:room:done", "note:room:minutes"],
+        documents: ["ledger"],
+        images: ["seal"],
+        // A public-facing picker stays public, for a guest as for a member.
+        publicImages: [],
+      });
+    });
+
+    it("ends with the next request once they leave, and is none for a Public account outside", async () => {
+      await auth.createUser({
+        displayName: "Visitor",
+        role: "public",
+        status: "active",
+      });
+      expect(await reads("Visitor")).toEqual(publicOnly);
+      const { personId } = (await as("Guest")).principal;
+      await auth.peopleGroups.apply(adminId, {
+        action: "remove-member",
+        groupId: boardId,
+        personId,
+      });
+      expect(await reads("Guest")).toEqual(publicOnly);
+    });
   });
 });

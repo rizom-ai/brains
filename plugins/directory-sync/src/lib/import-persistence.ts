@@ -330,6 +330,9 @@ export async function persistImportEntity(
       conditionalWrite: { expectedRevision: snapshot?.revision ?? null },
       // A file is a whole document: its header is the entity's fields.
       contentForm: "document" as const,
+      // And the durable record of every field, those its type guards
+      // included: a brain restored from its files keeps who carries what.
+      guardedFields: "all" as const,
     };
     // The upsert publishes the staged bytes or discards them itself.
     unpublished = undefined;

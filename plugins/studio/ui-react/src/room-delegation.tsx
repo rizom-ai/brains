@@ -154,8 +154,10 @@ export function RoomDelegation({
                 Up to four schedules and watches combined. Each run sends recent
                 room messages and instructions to the brain for private
                 analysis, even when Chat is closed. No posts or other actions.
-                Results expire after one hour. Busy rooms skip a run. Fixed
-                intervals may shift with daylight saving.
+                Each result is kept for a day or until the next run, and reminds
+                you where notifications are on. An assignment you started
+                yourself makes a run skip. Fixed intervals may shift with
+                daylight saving.
               </small>
               {review && valid ? (
                 <>

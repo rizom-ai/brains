@@ -248,6 +248,7 @@ export function createMockEntityService(
     ),
     reconcileProjectionTargets: mock(() => Promise.resolve()),
     backfillMissingReads: mock(async () => ({ queued: 0 })),
+    expireGenerationStubs: mock(async () => 0),
     searchTextOf: mock(async (entity: BaseEntity) => entity.content),
     backfillMissingEmbeddings: mock(() =>
       Promise.resolve({ queued: 0, skipped: 0 }),

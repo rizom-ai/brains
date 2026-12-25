@@ -109,6 +109,9 @@ describe("connecting a channel", () => {
   });
 });
 
+const MISSING =
+  "This channel is missing something from the room: one or more messages could not be brought over.";
+
 describe("while connected", () => {
   beforeEach(async () => {
     await world.connect();
@@ -258,6 +261,19 @@ describe("while connected", () => {
     expect(texts()).toEqual(["Fine"]);
     expect(world.said.join()).toContain("could not be brought over");
     expect(world.reported).toContain("Left out a message that could not cross");
+  });
+
+  it("tells the channel too of a message that never came there", async () => {
+    // Every time it is tried, until it is left out.
+    world.breaks = [{ call: "write", when: "before", times: 3 }];
+    world.write(MIRA, "Cursed");
+    await round();
+    world.write(MIRA, "Fine");
+    world.now += 29 * 60_000;
+    await round();
+    world.now += 2 * 60_000;
+    await round();
+    expect(texts()).toEqual([MISSING, "Fine"]);
   });
 
   it("names a file that cannot be fetched, and goes on", async () => {
@@ -508,6 +524,38 @@ describe("while connected", () => {
     world.write(TOMAS, "After it");
     await round();
     expect(world.written).toEqual([]);
+    world.now += 3 * 60_000;
+    await round();
+    expect(texts()).toEqual([MISSING, "After it"]);
+  });
+
+  it("tells the channel once of a row of messages it is missing", async () => {
+    const unreadable = (): string =>
+      world.write(TOMAS, "", {}, "m.room.encrypted");
+    unreadable();
+    unreadable();
+    world.now += 3 * 60_000;
+    await round();
+    unreadable();
+    world.write(TOMAS, "Still here");
+    world.now += 3 * 60_000;
+    world.restart();
+    await round();
+    expect(texts()).toEqual([MISSING, "Still here"]);
+
+    // Much later it is news again.
+    world.now += 61 * 60_000;
+    unreadable();
+    world.now += 3 * 60_000;
+    await round();
+    expect(texts()).toEqual([MISSING, "Still here", MISSING]);
+    // The brain's own words about the door do not come into the room.
+    expect(world.said.join()).not.toContain("missing");
+  });
+
+  it("does not tell the channel of what it wrote itself", async () => {
+    world.write(INES, "", {}, "m.room.encrypted");
+    world.write(TOMAS, "After it");
     world.now += 3 * 60_000;
     await round();
     expect(texts()).toEqual(["After it"]);

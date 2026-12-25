@@ -1,6 +1,10 @@
 import { useCallback, useRef, useState } from "react";
 import type { RefObject } from "react";
-import type { ChatClient, ChatUploadResponse } from "@brains/contracts/chat";
+import {
+  ChatApiError,
+  type ChatClient,
+  type ChatUploadResponse,
+} from "@brains/contracts/chat";
 import type { ChatUploadAttempt } from "./studio-chat-contracts";
 import { errorMessage } from "./studio-chat-errors";
 
@@ -83,7 +87,10 @@ export function useChatUploads(input: ChatUploadsInput): ChatUploads {
                   ? {
                       ...item,
                       status: "failed",
-                      error: errorMessage(cause, "Upload failed"),
+                      error:
+                        cause instanceof ChatApiError && cause.status === 413
+                          ? "This file is too large"
+                          : errorMessage(cause, "Upload failed"),
                     }
                   : item,
               ),

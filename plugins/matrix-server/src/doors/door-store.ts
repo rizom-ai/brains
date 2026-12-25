@@ -19,6 +19,8 @@ export interface Door {
   heard?: string | undefined;
   /** Why it stopped, until the room was told. */
   untold?: DoorStop | undefined;
+  /** When the channel was last told that it is missing something. */
+  toldMissing?: number | undefined;
 }
 const doorSchema: z.ZodType<Door, Door> = z.object({
   state: z.enum(["open", "stopped", "ended"]),
@@ -28,6 +30,7 @@ const doorSchema: z.ZodType<Door, Door> = z.object({
   after: z.string().optional(),
   heard: z.string().optional(),
   untold: z.enum(["closed", "outsiders", "no-brain"]).optional(),
+  toldMissing: z.number().optional(),
 });
 
 /** Someone who wrote from the channel. */

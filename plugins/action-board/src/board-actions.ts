@@ -531,7 +531,35 @@ export const takeAction: WorkspaceActionDefinition<
   output: moveResultSchema,
 });
 
+const planInput: z.ZodObject<{
+  id: z.ZodString;
+  project: z.ZodString;
+  revision: z.ZodString;
+  commitment: z.ZodBoolean;
+  dependsOn: z.ZodArray<z.ZodString>;
+  milestone: z.ZodString;
+}> = z.object({
+  id: z.string().min(1),
+  project: projectValue.min(1),
+  revision: z.string().min(1),
+  commitment: z.boolean(),
+  dependsOn: z.array(z.string().min(1).max(500)).max(50),
+  milestone: z.string().max(500),
+});
+export const planAction: WorkspaceActionDefinition<
+  "plan",
+  typeof planInput,
+  typeof moveResultSchema
+> = defineWorkspaceAction({
+  name: "plan",
+  label: "Plan my card",
+  permission: "trusted",
+  agent: false,
+  input: planInput,
+  output: moveResultSchema,
+});
 export type BoardAction =
+  | typeof planAction
   | typeof takeAction
   | typeof projectAction
   | StepAction

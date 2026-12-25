@@ -1,5 +1,196 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1228
+  - @brains/document@0.2.0-alpha.1228
+  - @brains/utils@0.2.0-alpha.1228
+  - @brains/conversation-service@0.2.0-alpha.1228
+  - @brains/entity-service@0.2.0-alpha.1228
+  - @brains/identity-service@0.2.0-alpha.1228
+  - @brains/mcp-service@0.2.0-alpha.1228
+  - @brains/messaging-service@0.2.0-alpha.1228
+  - @brains/templates@0.2.0-alpha.1228
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- [#2011](https://github.com/rizom-ai/brains/pull/2011) [`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce) Thanks [@yeehaa123](https://github.com/yeehaa123)! - What another brain shared with this one no longer reaches a third brain through channel memory. When the brain answers in a chat space from a copy of another brain's entry, that answer and the ones among the next 50 messages of the conversation are left out when decisions, insights and action items are picked up. What people wrote themselves is picked up as before. Answers given before this update are not marked.
+- Updated dependencies [[`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce)]:
+  - @brains/conversation-service@0.2.0-alpha.1227
+  - @brains/entity-service@0.2.0-alpha.1227
+  - @brains/identity-service@0.2.0-alpha.1227
+  - @brains/document@0.2.0-alpha.1227
+  - @brains/contracts@0.2.0-alpha.1227
+  - @brains/utils@0.2.0-alpha.1227
+  - @brains/mcp-service@0.2.0-alpha.1227
+  - @brains/messaging-service@0.2.0-alpha.1227
+  - @brains/templates@0.2.0-alpha.1227
+
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- Updated dependencies [[`d673e7f`](https://github.com/rizom-ai/brains/commit/d673e7fe641893df0f50567fd75d3a0dbf92f40a)]:
+  - @brains/entity-service@0.2.0-alpha.1226
+  - @brains/document@0.2.0-alpha.1226
+  - @brains/identity-service@0.2.0-alpha.1226
+  - @brains/contracts@0.2.0-alpha.1226
+  - @brains/utils@0.2.0-alpha.1226
+  - @brains/conversation-service@0.2.0-alpha.1226
+  - @brains/mcp-service@0.2.0-alpha.1226
+  - @brains/messaging-service@0.2.0-alpha.1226
+  - @brains/templates@0.2.0-alpha.1226
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- [#2020](https://github.com/rizom-ai/brains/pull/2020) [`a9d457e`](https://github.com/rizom-ai/brains/commit/a9d457e472a1bf1eb62de518983cf9815ac7beaa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guides and reviews in chat:
+
+  - With a review paused, another guide in the same chat now moves on when you save what it asked for, and Studio shows that guide's progress again. Before, the save could count for the review instead, and the guide stayed stuck.
+  - Asked for in a shared chat or channel, a review now says that it needs a private chat. Before, it reported that it had started and could never finish.
+  - When you edit a guide while it is running, its status now says that the guide changed, and starting it again begins fresh with the edited version. Before, the old run stayed open and could not be completed.
+  - A short answer to the brain's own question, such as "Two hours", now lets a review finish, and "Yes" to "Shall I run it again?" starts a new one. The checks before a Board note, a card move (also from the Inbox) and an expected decision date read what the brain said just before too, so "Yes" to such an offer counts there as well. Approvals are unchanged.
+  - After a repeat review that you closed halfway, the next one again shows what changed since the last completed review.
+  - In a chat that others can read, a guide written for admins no longer appears in their answers, and their questions no longer complete it.
+
+- Updated dependencies [[`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0), [`a9d457e`](https://github.com/rizom-ai/brains/commit/a9d457e472a1bf1eb62de518983cf9815ac7beaa), [`3ee6d24`](https://github.com/rizom-ai/brains/commit/3ee6d24d506ea81520f6337481157659bde7c903)]:
+  - @brains/contracts@0.2.0-alpha.1225
+  - @brains/entity-service@0.2.0-alpha.1225
+  - @brains/document@0.2.0-alpha.1225
+  - @brains/conversation-service@0.2.0-alpha.1225
+  - @brains/identity-service@0.2.0-alpha.1225
+  - @brains/mcp-service@0.2.0-alpha.1225
+  - @brains/messaging-service@0.2.0-alpha.1225
+  - @brains/templates@0.2.0-alpha.1225
+  - @brains/utils@0.2.0-alpha.1225
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- Updated dependencies [[`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33)]:
+  - @brains/contracts@0.2.0-alpha.1224
+  - @brains/document@0.2.0-alpha.1224
+  - @brains/entity-service@0.2.0-alpha.1224
+  - @brains/conversation-service@0.2.0-alpha.1224
+  - @brains/identity-service@0.2.0-alpha.1224
+  - @brains/mcp-service@0.2.0-alpha.1224
+  - @brains/messaging-service@0.2.0-alpha.1224
+  - @brains/templates@0.2.0-alpha.1224
+  - @brains/utils@0.2.0-alpha.1224
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1223
+  - @brains/document@0.2.0-alpha.1223
+  - @brains/utils@0.2.0-alpha.1223
+  - @brains/conversation-service@0.2.0-alpha.1223
+  - @brains/entity-service@0.2.0-alpha.1223
+  - @brains/identity-service@0.2.0-alpha.1223
+  - @brains/mcp-service@0.2.0-alpha.1223
+  - @brains/messaging-service@0.2.0-alpha.1223
+  - @brains/templates@0.2.0-alpha.1223
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1222
+  - @brains/document@0.2.0-alpha.1222
+  - @brains/utils@0.2.0-alpha.1222
+  - @brains/conversation-service@0.2.0-alpha.1222
+  - @brains/entity-service@0.2.0-alpha.1222
+  - @brains/identity-service@0.2.0-alpha.1222
+  - @brains/mcp-service@0.2.0-alpha.1222
+  - @brains/messaging-service@0.2.0-alpha.1222
+  - @brains/templates@0.2.0-alpha.1222
+
+## 0.2.0-alpha.1221
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1221
+  - @brains/document@0.2.0-alpha.1221
+  - @brains/utils@0.2.0-alpha.1221
+  - @brains/conversation-service@0.2.0-alpha.1221
+  - @brains/entity-service@0.2.0-alpha.1221
+  - @brains/identity-service@0.2.0-alpha.1221
+  - @brains/mcp-service@0.2.0-alpha.1221
+  - @brains/messaging-service@0.2.0-alpha.1221
+  - @brains/templates@0.2.0-alpha.1221
+
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- Updated dependencies [[`6597fdd`](https://github.com/rizom-ai/brains/commit/6597fdd9c58684dd53fe208aaa666aea85f81656), [`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3)]:
+  - @brains/contracts@0.2.0-alpha.1220
+  - @brains/utils@0.2.0-alpha.1220
+  - @brains/document@0.2.0-alpha.1220
+  - @brains/conversation-service@0.2.0-alpha.1220
+  - @brains/entity-service@0.2.0-alpha.1220
+  - @brains/identity-service@0.2.0-alpha.1220
+  - @brains/mcp-service@0.2.0-alpha.1220
+  - @brains/messaging-service@0.2.0-alpha.1220
+  - @brains/templates@0.2.0-alpha.1220
+
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1219
+  - @brains/document@0.2.0-alpha.1219
+  - @brains/utils@0.2.0-alpha.1219
+  - @brains/conversation-service@0.2.0-alpha.1219
+  - @brains/entity-service@0.2.0-alpha.1219
+  - @brains/identity-service@0.2.0-alpha.1219
+  - @brains/mcp-service@0.2.0-alpha.1219
+  - @brains/messaging-service@0.2.0-alpha.1219
+  - @brains/templates@0.2.0-alpha.1219
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- Updated dependencies [[`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c)]:
+  - @brains/utils@0.2.0-alpha.1218
+  - @brains/contracts@0.2.0-alpha.1218
+  - @brains/document@0.2.0-alpha.1218
+  - @brains/conversation-service@0.2.0-alpha.1218
+  - @brains/entity-service@0.2.0-alpha.1218
+  - @brains/identity-service@0.2.0-alpha.1218
+  - @brains/mcp-service@0.2.0-alpha.1218
+  - @brains/messaging-service@0.2.0-alpha.1218
+  - @brains/templates@0.2.0-alpha.1218
+
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- [#1997](https://github.com/rizom-ai/brains/pull/1997) [`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sites can enable a second opinion on Ask. An active local account can review the exact message and matching approved specialists, then send once using only public access. Anonymous questions stay local. Reviews and replies are separate from visitor chat, memory and FAQ capture.
+- Updated dependencies [[`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2)]:
+  - @brains/contracts@0.2.0-alpha.1217
+  - @brains/conversation-service@0.2.0-alpha.1217
+  - @brains/document@0.2.0-alpha.1217
+  - @brains/entity-service@0.2.0-alpha.1217
+  - @brains/identity-service@0.2.0-alpha.1217
+  - @brains/mcp-service@0.2.0-alpha.1217
+  - @brains/messaging-service@0.2.0-alpha.1217
+  - @brains/templates@0.2.0-alpha.1217
+  - @brains/utils@0.2.0-alpha.1217
+
 ## 0.2.0-alpha.1216
 
 ### Patch Changes

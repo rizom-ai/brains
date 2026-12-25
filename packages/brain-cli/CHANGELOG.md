@@ -1,5 +1,116 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- [#2002](https://github.com/rizom-ai/brains/pull/2002) [`c5d2f03`](https://github.com/rizom-ai/brains/commit/c5d2f03a86472e46aa705b6022783c81b665ddb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Matrix apps no longer show a password field for a brain's homeserver. It never worked: people sign in through their brain and have no Matrix password. The brain also stops answering `/_tuwunel/local_user_count`, which told anyone how many accounts the homeserver has, and the homeserver's other operator pages. The sign-in pages people's apps use still work.
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- [#2011](https://github.com/rizom-ai/brains/pull/2011) [`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce) Thanks [@yeehaa123](https://github.com/yeehaa123)! - What another brain shared with this one no longer reaches a third brain through channel memory. When the brain answers in a chat space from a copy of another brain's entry, that answer and the ones among the next 50 messages of the conversation are left out when decisions, insights and action items are picked up. What people wrote themselves is picked up as before. Answers given before this update are not marked.
+
+- [#2004](https://github.com/rizom-ai/brains/pull/2004) [`38e7cb3`](https://github.com/rizom-ai/brains/commit/38e7cb3193788d31212f6b34033aa837bc6015e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord, Slack and Matrix, a suggested action or approval button now always answers in the thread it is in. Before, a click in a thread that was idle for over an hour ran the action and posted nothing, and so did an approval clicked after a restart. The end of a background job is now also reported in such a thread. After a restart the job's file is still not sent there. When more people can read the thread than when the job was asked for, it now says that the job ended and keeps the result and the file back; before, the file could still be sent.
+
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- [#2019](https://github.com/rizom-ai/brains/pull/2019) [`d673e7f`](https://github.com/rizom-ai/brains/commit/d673e7fe641893df0f50567fd75d3a0dbf92f40a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Someone with a Public account who is in a people group, such as an advisor or a partner, now reads the records kept for that group when they ask the brain over MCP or in a direct message, beside what is public. What is shared with everyone invited in stays out of their reach, and nothing changes for a Public account in no group or a visitor. Rights a brain grants a group through `permissions.groupActions` now hold for such a member too; without them they only read. Studio's editor, Studio Chat and the drive still need a Trusted account.
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- [#2020](https://github.com/rizom-ai/brains/pull/2020) [`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Who carries a project, and who asked to, now changes only through the carrier actions: asking, and an Admin's decision. Before, a Trusted member could name themselves by saving the brief on the drive. Any other save keeps the carrier as it was, and a new brief made on the drive has none. The brief's file in the content folder still holds the carrier, so a brain restored from its files keeps it, and an operator who edits that file still changes it.
+
+  A member of a group can take a Board card that is kept for their group, from the project's page. The Board now lists, opens and counts such a card for them too, and lets them move it, plan it, write a note on it and change its project if they may edit cards. Nobody outside the group sees or counts it, and the assistant's Board tools leave it out. Take, and asking to carry a project, now need the right to edit cards or projects, by role or through a group, and are shown only to people who have it.
+
+  On a project's page, a card added with **Review as card** appears at once. **Review as card** is offered only where the card can be linked: for an active decision shared with the team, on a Board whose cards are shared. A card assigned to someone without an account counts as theirs, not as unclaimed or to take.
+
+  On the Board, a project's Done count is every finished card rather than at most 20, the project's counts and blocked cards stay those of the whole project while **Assigned to me** is on, and an empty Done column no longer speaks of the last 14 days. A card whose title is too long for its heading keeps the whole title in its text.
+
+- [#2020](https://github.com/rizom-ai/brains/pull/2020) [`a9d457e`](https://github.com/rizom-ai/brains/commit/a9d457e472a1bf1eb62de518983cf9815ac7beaa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guides and reviews in chat:
+
+  - With a review paused, another guide in the same chat now moves on when you save what it asked for, and Studio shows that guide's progress again. Before, the save could count for the review instead, and the guide stayed stuck.
+  - Asked for in a shared chat or channel, a review now says that it needs a private chat. Before, it reported that it had started and could never finish.
+  - When you edit a guide while it is running, its status now says that the guide changed, and starting it again begins fresh with the edited version. Before, the old run stayed open and could not be completed.
+  - A short answer to the brain's own question, such as "Two hours", now lets a review finish, and "Yes" to "Shall I run it again?" starts a new one. The checks before a Board note, a card move (also from the Inbox) and an expected decision date read what the brain said just before too, so "Yes" to such an offer counts there as well. Approvals are unchanged.
+  - After a repeat review that you closed halfway, the next one again shows what changed since the last completed review.
+  - In a chat that others can read, a guide written for admins no longer appears in their answers, and their questions no longer complete it.
+
+- [#2020](https://github.com/rizom-ai/brains/pull/2020) [`3ee6d24`](https://github.com/rizom-ai/brains/commit/3ee6d24d506ea81520f6337481157659bde7c903) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Private room work is no longer lost. An assignment's result stays when the room talks on, scheduled analyses are kept for a day and remind you when they are ready, and watches and schedules wait while your rooms start after a restart. A topic watch reads everything said since its last check, or says that it could not. Meeting minutes survive a failed update and keep to their meeting, and an update you are editing stays when the assignment finishes.
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- [#2001](https://github.com/rizom-ai/brains/pull/2001) [`25152f8`](https://github.com/rizom-ai/brains/commit/25152f8c86a394f926e4238e68bba87e20302d9e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Signing in through another brain is bounded. The start needs no account, and every one made this brain ask the other for its configuration and kept ten minutes of state. A network can now start 30 sign-ins in ten minutes and all networks together 1,000, after which the answer is 429 with a message to try again or use a passkey; people signed in or invited here are counted apart from strangers on the login page. The other brain's configuration is read at most once a minute.
+
+  A burst of signed requests to `/a2a` that name the same key now costs one request for that brain's keys in ten seconds, where each could cost two. A key a brain publishes while its old set is still remembered is found within ten seconds.
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- [#1954](https://github.com/rizom-ai/brains/pull/1954) [`1d0078a`](https://github.com/rizom-ai/brains/commit/1d0078ab8aacb0c366f51333d8e85559c9eaa18f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Signing in through another brain now matches the exact brain a person linked. Before, a brain on a hostname's default port could sign in as someone who had linked a brain on another port of the same hostname. Existing links keep working; nobody needs to link again.
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- [#2018](https://github.com/rizom-ai/brains/pull/2018) [`dd62252`](https://github.com/rizom-ai/brains/commit/dd6225264a79699cc594a7b734646fb3c9f925c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Chat's message field and Send button above the landscape keyboard. Browser Back now returns from an Inbox item to the filtered list. Studio also gives screen readers clearer page headings, landmarks and Home status updates.
+
+## 0.2.0-alpha.1221
+
+### Patch Changes
+
+- [#1958](https://github.com/rizom-ai/brains/pull/1958) [`c98ff6d`](https://github.com/rizom-ai/brains/commit/c98ff6da9144e9555984483143e7a1366545adc9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Comments the brain suggests from conversations show in the Obsidian plugin and in Neovim, as they do in Studio. In Obsidian, the Comments panel lists them under **Suggested from conversations**, above the threads, with where each was said; **Add to comments** makes one a thread and **Dismiss** removes it. In Neovim, `:Brain comments` lists them above the threads; `+` adds one to the comments and `-` dismisses it. A suggestion's passage is highlighted in the note once you go to it.
+
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- [#1957](https://github.com/rizom-ai/brains/pull/1957) [`6597fdd`](https://github.com/rizom-ai/brains/commit/6597fdd9c58684dd53fe208aaa666aea85f81656) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain reads and writes comments for you. With an entry open in Studio, or in the room about it, the brain is given the entry's open comments, so you can ask what is still open. Ask it to comment on a passage, reply in a thread, or resolve or reopen one, and it does so in your words under your name. It reads only what you may read, and removes nothing.
+
+- [#1966](https://github.com/rizom-ai/brains/pull/1966) [`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio has a Comments page under Home, so you hear of a comment without opening the entry. It lists every open thread on an entry you can read, last said first, and what the brain suggests to you from conversations. The number beside it counts what others said since you last opened the page and every suggestion still waiting. Home's "Needs you" names a suggestion, and an answer in a thread you take part in.
+
+- [#2015](https://github.com/rizom-ai/brains/pull/2015) [`524f7bf`](https://github.com/rizom-ai/brains/commit/524f7bf0a6817014a9ec1149ebbbb22ecce8febd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Track commitments, dependencies and milestones in Projects. Store reviews and brain assignments as shared or restricted Markdown records, check personal follow-ups in For you, review cross-project work and turn a weekly pulse into a draft playbook.
+
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- [#1994](https://github.com/rizom-ai/brains/pull/1994) [`99dab86`](https://github.com/rizom-ai/brains/commit/99dab86041fb1373efb55f2f4e994ec9abb227bd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With Buttondown, unsubscribing someone now always unsubscribes them. With an API key made for version 2024-09-30 or later of its API it deleted them, and with that the record that they had left. For a paying subscriber, Buttondown also ends the paid subscription. An address that is pending or undeliverable cannot be unsubscribed; the brain says so and changes nothing.
+
+  The subscriber list no longer fails when someone has another status than free, pending or unsubscribed. Paying subscribers are listed as `premium`, `gifted` or `churning`, in Buttondown's own words.
+
+  Every request now asks for one version of Buttondown's API, so the brain works the same with a key of any version, sending issues included.
+
+  Someone who never followed the confirmation mail and signs up again gets it once more, at most three times a day.
+
+- [#1950](https://github.com/rizom-ai/brains/pull/1950) [`dc0028e`](https://github.com/rizom-ai/brains/commit/dc0028e6c529224c4b11edd4237d8edf59ad7be2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Comments suggested from the room about an entry: a room about a restricted entry now suggests comments too, shown only to people of the room who can read the entry. What was said in such a room is taken out of the brain's store once it has been read for suggestions.
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- [#1987](https://github.com/rizom-ai/brains/pull/1987) [`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain refuses a request whose body is over 1 MB with 413, where it used to hold up to 128 MB of anyone's. A body that names no length is cut off at the limit. Routes that need more say how much: a chat conversation 32 MB, a message from another agent 8 MB, MCP calls and Slack events 4 MB, an open entry synced with a chat 2 MB, A2A requests 2 MB, chat uploads 50 MB, Studio saves 32 MB, uploads 25 MB and room files 24 MB. Studio says so when a file for a chat is too large. The drive and the Matrix homeserver still apply limits of their own.
+
+  What another brain answers is read up to a limit too, during sign-in and when asking it for entries or skills, and Paperstage's record of who asked in the last hour holds at most 2,000 networks.
+
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- [#1997](https://github.com/rizom-ai/brains/pull/1997) [`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sites can enable a second opinion on Ask. An active local account can review the exact message and matching approved specialists, then send once using only public access. Anonymous questions stay local. Reviews and replies are separate from visitor chat, memory and FAQ capture.
+
+- [#1992](https://github.com/rizom-ai/brains/pull/1992) [`68f007b`](https://github.com/rizom-ai/brains/commit/68f007bfd07fc6f972a9475b46652a0450b837a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With Buttondown, someone who unsubscribed can come back through the newsletter form. Buttondown mails them its confirmation, and they are on the list again once they follow it; before, nothing happened and no mail came. This also holds with `doubleOptIn: false`, since anyone can type in someone else's address. The form answers every address alike, and says that a returning reader should check their email.
+
+  Sign-ups and the subscriber list now also work with a Buttondown API key made for a current version of its API, whose answers name the address and status differently.
+
 ## 0.2.0-alpha.1216
 
 ### Patch Changes

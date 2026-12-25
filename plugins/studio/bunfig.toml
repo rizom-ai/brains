@@ -1,2 +1,5 @@
 [test]
-preload = ["@brains/build-tools/stylex-test-preload", "./test/ui-dom-preload.ts"]
+preload = [
+  "@brains/build-tools/stylex-test-preload",
+  "./test/ui-dom-preload.ts",
+]

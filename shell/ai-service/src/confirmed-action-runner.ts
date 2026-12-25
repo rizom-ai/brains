@@ -40,6 +40,7 @@ import { toTokenUsage } from "./generation-options";
 import {
   groupReadContext,
   groupRecordsRead,
+  readersContext,
   type SharedPlace,
 } from "./shared-place";
 import {
@@ -184,6 +185,12 @@ export class ConfirmedActionRunner {
           actorPermissionLevel: sharedPlace.actorPermissionLevel,
         }),
         ...groupReadContext(groupReads),
+        ...readersContext({
+          userPermissionLevel,
+          shared: sharedPlace !== undefined,
+          groupId: sharedPlace?.groupId,
+          groupReads,
+        }),
         ...(pendingConfirmation.playbookStep
           ? { playbookStep: pendingConfirmation.playbookStep }
           : {}),

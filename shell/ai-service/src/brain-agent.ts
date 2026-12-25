@@ -432,6 +432,7 @@ export function createBrainAgentFactory(
           {
             ...toolOptions,
             userText: callOptions.userText,
+            precedingMessage: callOptions.precedingMessage,
             judge: options.judge,
             ...(guestSourceRequested && {
               isGuestPage: pageMatcher(guestPageId),

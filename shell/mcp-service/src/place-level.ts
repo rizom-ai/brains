@@ -58,6 +58,7 @@ export async function runAtPlaceLevel(
     actorPermissionLevel: _actorPermissionLevel,
     onlyAskerReads: _onlyAskerReads,
     noteGroupRecords: _noteGroupRecords,
+    readers: _readers,
     ...elsewhere
   } = context;
   try {

@@ -138,6 +138,27 @@ describe("ChatInterface keeps to the place's level", () => {
     expect(lastContext()).not.toHaveProperty("audience");
   });
 
+  it("asks as a guest, alone, in the direct message of a Public account", async () => {
+    link({ "user-789": "public" });
+    await suite.harness.installPlugin(createPlugin({ teamChannels: [] }));
+
+    await mention(
+      createThread({
+        id: "discord:@me:dm-1",
+        channelId: "discord:@me:dm-1",
+        isDM: true,
+      }),
+    );
+
+    expect(lastContext()).toMatchObject({
+      userPermissionLevel: "public",
+      onlyAskerReads: true,
+      actor: { identity: { kind: "user", userId: "user-789" } },
+    });
+    await mention(createThread());
+    expect(lastContext()).not.toHaveProperty("onlyAskerReads");
+  });
+
   it("shares the team's content in a channel an admin lists", async () => {
     link({ "user-789": "admin" });
     await suite.harness.installPlugin(
@@ -437,7 +458,8 @@ describe("ChatInterface keeps to the place's level", () => {
     sent.edit.mockClear();
     room.invite(STRANGER);
     await progress("completed");
-    expect(shown()).toBe("[[],[]]");
+    expect(shown()).toContain("I kept the result back");
+    expect(shown()).not.toContain("team's page");
   });
 
   it("sends a public file to a trusted asker in a public channel", async () => {
@@ -485,7 +507,8 @@ describe("ChatInterface keeps to the place's level", () => {
       },
     });
 
-    expect(room.thread.post).not.toHaveBeenCalled();
+    expect(postedText(room.thread)).toContain("I kept the result back");
+    expect(postedText(room.thread)).not.toContain("eam image");
   });
 
   it("answers a suggested action for the place it was clicked in", async () => {
