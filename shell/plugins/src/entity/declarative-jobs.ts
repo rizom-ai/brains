@@ -213,6 +213,7 @@ function legacyGenerationData(data: unknown): LegacyGenerationData | null {
 
 /** One running generation: its signal, its input, and whom it acts as. */
 interface GenerationRun {
+  readonly jobId: string;
   readonly signal: AbortSignal;
   readonly input: unknown;
   readonly authority: EntityRunAuthority;
@@ -300,6 +301,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
           }
         : await queuedJobCall(this.context.jobAuthority, job);
     const run: GenerationRun = {
+      jobId,
       signal: signal ?? new AbortController().signal,
       input: job.input,
       authority: await runAuthority(this.context, call, this.target.ownsType),
@@ -453,7 +455,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
         this.currentRun().authority,
       );
     }
-    await this.removeUsedUpSources(entityId, sourcesRead);
+    await this.removeUsedUpSourcesOnce(entityId, sourcesRead);
     await this.runStep({
       written: { entityId, ...definedFields({ title: generated.title }) },
     });
@@ -463,6 +465,38 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
         entityId,
       });
     }
+  }
+
+  /** A source that could not be removed is all `afterCreate` leaves undone. */
+  protected override async retryUnfinished(
+    entityId: string,
+    generated: GeneratedContent,
+  ): Promise<void> {
+    const { sourcesRead } = generationFollowUpsSchema.parse(
+      generated.followUps ?? {},
+    );
+    await this.removeUsedUpSourcesOnce(entityId, sourcesRead);
+  }
+
+  /**
+   * Remove the used-up sources unless this job already removed them all, and
+   * mark that only when none is kept: a run of the job after that must not
+   * remove a source written again under the same id.
+   */
+  private async removeUsedUpSourcesOnce(
+    writtenId: string,
+    sourcesRead: Readonly<Record<string, string>>,
+  ): Promise<void> {
+    if (!this.usedUpSource()) return;
+    const service = this.context.entityService;
+    const done = {
+      namespace: "generation.sources-removed",
+      key: this.currentRun().jobId,
+    };
+    if (await service.getEntityMutationReceipt(done)) return;
+    await this.removeUsedUpSources(writtenId, sourcesRead);
+    if (this.currentRun().kept.length > 0) return;
+    await service.applyEntityMutationOnce({ receipt: done, operation: "none" });
   }
 
   protected override async onGenerationFailure(

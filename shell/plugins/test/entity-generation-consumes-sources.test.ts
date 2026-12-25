@@ -319,6 +319,79 @@ describe("a generation whose type uses up its sources", () => {
     expect(await exists(shell, SCRAP, "first")).toBe(false);
   });
 
+  describe("when a source could not be removed", () => {
+    const LOCKED = "scrap/first (database is locked)";
+
+    /** A finished run whose source could not be removed, and how to unlock it. */
+    async function keptItsSource(): Promise<{
+      shell: MockShell;
+      jobId: string;
+      unlock: () => void;
+    }> {
+      const shell = await install({ usr_admin: "admin" });
+      const service = shell.getEntityService();
+      const jobId = await queue(
+        shell,
+        "polished",
+        { sourceEntityType: SCRAP, sourceEntityIds: ["first"] },
+        toolCaller("usr_admin", "admin"),
+      );
+      const remove = service.deleteEntity.bind(service);
+      service.deleteEntity = async (): Promise<boolean> => {
+        throw new Error("database is locked");
+      };
+      expect(await runQueued(shell, jobId)).toMatchObject({
+        success: false,
+        entityId: "polished",
+        error: expect.stringContaining(LOCKED),
+      });
+      return {
+        shell,
+        jobId,
+        unlock: (): void => {
+          service.deleteEntity = remove;
+        },
+      };
+    }
+
+    it("removes it when the queue retries the job", async () => {
+      const { shell, jobId, unlock } = await keptItsSource();
+      unlock();
+
+      expect(await runQueued(shell, jobId)).toMatchObject({
+        success: true,
+        entityId: "polished",
+      });
+      expect(await exists(shell, SCRAP, "first")).toBe(false);
+      expect(await contentOf(shell, "essay", "a-plan")).toContain(
+        "[[polished/polished]]",
+      );
+    });
+
+    it("still says so when the retry cannot remove it either", async () => {
+      const { shell, jobId } = await keptItsSource();
+
+      expect(await runQueued(shell, jobId)).toMatchObject({
+        success: false,
+        entityId: "polished",
+        error: expect.stringContaining(LOCKED),
+      });
+      expect(await exists(shell, SCRAP, "first")).toBe(true);
+    });
+
+    it("leaves a source written again after it was removed", async () => {
+      const { shell, jobId, unlock } = await keptItsSource();
+      unlock();
+      await runQueued(shell, jobId);
+      await shell
+        .getEntityService()
+        .createEntity({ entity: entry("first", SCRAP, "public") });
+
+      expect(await runQueued(shell, jobId)).toMatchObject({ success: true });
+      expect(await exists(shell, SCRAP, "first")).toBe(true);
+    });
+  });
+
   // Its owner edits a source after the generation read it: what was written
   // stays, and the edited source is kept and named, so the edit is not lost.
   it("keeps a source edited while it was being written from", async () => {

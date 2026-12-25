@@ -296,6 +296,18 @@ export abstract class BaseGenerationJobHandler<
   }
 
   /**
+   * Hook called instead of `afterCreate` when a job whose hooks have all run
+   * is run again. Override to try again what `afterCreate` reported as left
+   * undone rather than threw.
+   */
+  protected async retryUnfinished(
+    _entityId: string,
+    _generated: GeneratedContent,
+  ): Promise<void> {
+    // Default: no-op
+  }
+
+  /**
    * Hook called when generation fails (either from failEarly or exceptions).
    * Override for failure notifications (e.g., messaging events).
    */
@@ -526,7 +538,7 @@ export abstract class BaseGenerationJobHandler<
 
   /**
    * Run the post-creation hooks unless this job already ran them all, then
-   * mark them done. A kill between a follow-up and the mark reruns them;
+   * mark them done; a later run tries only what they left undone. A kill between a follow-up and the mark reruns them;
    * a follow-up job queued with a key of its own is skipped while pending.
    */
   private async followUpOnce(
@@ -538,6 +550,7 @@ export abstract class BaseGenerationJobHandler<
   ): Promise<void> {
     const done = followUpsReceipt(jobId);
     if (await this.context.entityService.getEntityMutationReceipt(done)) {
+      await this.retryUnfinished(entityId, generated);
       return;
     }
     await this.afterCreate(data, entityId, progressReporter, generated);
