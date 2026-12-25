@@ -1,5 +1,36 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1208
+
+### Patch Changes
+
+- Updated dependencies [[`3017966`](https://github.com/rizom-ai/brains/commit/301796612877418df759158f8ddac70731c80eee)]:
+  - @brains/utils@0.2.0-alpha.1208
+  - @brains/contracts@0.2.0-alpha.1208
+  - @brains/document@0.2.0-alpha.1208
+  - @brains/conversation-service@0.2.0-alpha.1208
+  - @brains/entity-service@0.2.0-alpha.1208
+  - @brains/identity-service@0.2.0-alpha.1208
+  - @brains/mcp-service@0.2.0-alpha.1208
+  - @brains/messaging-service@0.2.0-alpha.1208
+  - @brains/templates@0.2.0-alpha.1208
+
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- [#1988](https://github.com/rizom-ai/brains/pull/1988) [`6685d02`](https://github.com/rizom-ai/brains/commit/6685d0299975d61348c46aea7065c20278cb3c32) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guide image descriptions by the attached picture rather than its filename, and keep answers about one person's phone number focused on that person.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1207
+  - @brains/document@0.2.0-alpha.1207
+  - @brains/utils@0.2.0-alpha.1207
+  - @brains/conversation-service@0.2.0-alpha.1207
+  - @brains/entity-service@0.2.0-alpha.1207
+  - @brains/identity-service@0.2.0-alpha.1207
+  - @brains/mcp-service@0.2.0-alpha.1207
+  - @brains/messaging-service@0.2.0-alpha.1207
+  - @brains/templates@0.2.0-alpha.1207
+
 ## 0.2.0-alpha.1206
 
 ### Patch Changes

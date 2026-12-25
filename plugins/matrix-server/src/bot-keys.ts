@@ -1,3 +1,7 @@
+import {
+  otherLiveInstances,
+  type InstanceRecords,
+} from "@brains/utils/live-instances";
 import { z } from "@brains/utils/zod";
 import type { PersonSession } from "./person-sign-in";
 
@@ -32,6 +36,18 @@ export const botKeysStateSchema: z.ZodDiscriminatedUnion<
 
 export type BotKeysState = z.output<typeof botKeysStateSchema>;
 
+/** A running start of the brain, with the bot's devices it uses. */
+export const botInstanceSchema: z.ZodObject<{
+  beatAt: z.ZodNumber;
+  deviceIds: z.ZodArray<z.ZodString>;
+}> = z.object({
+  /** When it last said that it runs. */
+  beatAt: z.number(),
+  deviceIds: z.array(z.string().min(1)),
+});
+
+export type BotInstance = z.output<typeof botInstanceSchema>;
+
 /**
  * What the brain found and did on its bot's account:
  * - `created`: the account had no keys; the brain set up cross-signing,
@@ -56,6 +72,11 @@ export interface BotKeysDeps {
     get(): Promise<BotKeysState | null>;
     set(value: BotKeysState): Promise<void>;
   };
+  /** The starts that run, each under its chat device's id. */
+  instances: InstanceRecords<BotInstance> & {
+    set(key: string, value: BotInstance): Promise<void>;
+  };
+  now(): number;
   /** Sign the bot in with its password as the given device. */
   login(deviceId: string): Promise<PersonSession>;
   /** End a session; the homeserver removes its device with it. */
@@ -78,7 +99,8 @@ export interface BotKeysDeps {
  * keys change, and the chat's crypto lives in memory, so each start gives
  * the chat a fresh device: the bot's keys device, holding the cross-signing
  * keys restored with the recovery key, signs it once it appears, and the
- * devices of earlier starts are removed.
+ * devices of earlier starts are removed once those starts no longer run:
+ * in a deploy the older one still answers with its chat device for a while.
  */
 export class BotKeys {
   private readonly deps: BotKeysDeps;
@@ -86,6 +108,8 @@ export class BotKeys {
   private chatDeviceId: string | undefined;
   private keysDeviceId: string | undefined;
   private chatSigned = false;
+  /** This start's record among the running ones, from before its devices. */
+  private instance: { key: string; deviceIds: string[] } | undefined;
 
   constructor(deps: BotKeysDeps) {
     this.deps = deps;
@@ -101,14 +125,20 @@ export class BotKeys {
     // in the shared state, before any device exists, tells it to stop
     // removing devices, so it never removes the ones made here.
     const chatDeviceId = this.deps.newDeviceId(CHAT_DEVICE_PREFIX);
+    const keysDeviceId = this.deps.newDeviceId(KEYS_DEVICE_PREFIX);
+    // Recorded first as well, so that no start ever finds one of these
+    // devices without its owner.
+    this.instance = {
+      key: chatDeviceId,
+      deviceIds: [chatDeviceId, keysDeviceId],
+    };
+    await this.beat();
     if (held) {
       await this.deps.store.set({ ...held, chatDeviceId });
       await this.deps.logout(held.keysAccessToken).catch(() => undefined);
     }
 
-    const session = await this.deps.login(
-      this.deps.newDeviceId(KEYS_DEVICE_PREFIX),
-    );
+    const session = await this.deps.login(keysDeviceId);
     const { outcome, device } = await this.deps.setUpKeys({
       session,
       recoveryKey: held?.recoveryKey,
@@ -117,6 +147,8 @@ export class BotKeys {
       device.stop();
       await this.deps.logout(session.accessToken).catch(() => undefined);
       await this.deps.store.set({ keys: "elsewhere" });
+      this.instance = undefined;
+      await this.deps.instances.delete(chatDeviceId);
       this.deps.logger.warn(
         "The Matrix bot's keys were set up elsewhere; its chat runs without encryption",
       );
@@ -142,8 +174,18 @@ export class BotKeys {
   }
 
   /**
-   * Remove the bot's chat and keys devices from earlier starts, and sign
-   * this start's chat device once the chat has brought it up.
+   * Say that this start runs and uses its devices. It goes on saying so after
+   * a newer start took over, until the process ends.
+   */
+  async beat(): Promise<void> {
+    if (!this.instance) return;
+    const { key, deviceIds } = this.instance;
+    await this.deps.instances.set(key, { beatAt: this.deps.now(), deviceIds });
+  }
+
+  /**
+   * Remove the bot's chat and keys devices of starts that no longer run, and
+   * sign this start's chat device once the chat has brought it up.
    */
   async maintain(): Promise<void> {
     const device = this.keysDevice;
@@ -160,12 +202,23 @@ export class BotKeys {
       );
       return;
     }
-    for (const id of ids) {
-      const stale =
-        (id.startsWith(CHAT_DEVICE_PREFIX) && id !== this.chatDeviceId) ||
-        (id.startsWith(KEYS_DEVICE_PREFIX) && id !== this.keysDeviceId);
-      if (stale) await this.deps.deleteDevice(id);
-    }
+    const others = await otherLiveInstances(this.deps.instances, {
+      ownKey: this.chatDeviceId,
+      keyPrefix: CHAT_DEVICE_PREFIX,
+      now: this.deps.now(),
+    });
+    const inUse = new Set([
+      this.chatDeviceId,
+      this.keysDeviceId,
+      ...others.flatMap(({ value }) => value.deviceIds),
+    ]);
+    const unused = ids.filter(
+      (id) =>
+        (id.startsWith(CHAT_DEVICE_PREFIX) ||
+          id.startsWith(KEYS_DEVICE_PREFIX)) &&
+        !inUse.has(id),
+    );
+    for (const id of unused) await this.deps.deleteDevice(id);
     if (
       !this.chatSigned &&
       this.chatDeviceId &&

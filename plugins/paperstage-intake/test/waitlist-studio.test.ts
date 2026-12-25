@@ -134,6 +134,7 @@ describe("the paid waitlist in Studio", () => {
     expect(stats?.items?.map(({ label, value }) => [label, value])).toEqual([
       ["Waiting", "3"],
       ["On the newsletter", "2"],
+      ["Asked to confirm", "0"],
       ["Not added yet", "1"],
     ]);
     // Counts only: no address is shown.
@@ -157,7 +158,7 @@ describe("the paid waitlist for the owner's agent", () => {
     const read = await counts();
     expect(read).toMatchObject({
       success: true,
-      data: { waiting: 2, onNewsletter: 1, pending: 1 },
+      data: { waiting: 2, onNewsletter: 1, confirming: 0, pending: 1 },
     });
     expect(JSON.stringify(read)).not.toContain("@example.com");
   });
