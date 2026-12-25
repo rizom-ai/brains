@@ -115,3 +115,26 @@ test("a select's hint is on the page it points to", () => {
   }
   expect(html).toContain("Who can read this entry.");
 });
+
+test.each([false, true])(
+  "names a group's own level for the group (readOnly=%p)",
+  (readOnly) => {
+    const html = renderToStaticMarkup(
+      <StudioSystemFields
+        fields={[
+          {
+            ...visibility,
+            options: ["restricted", "shared"],
+            optionLabels: { restricted: "Only Board" },
+          },
+        ]}
+        draft={{ visibility: "restricted" }}
+        title="Access"
+        readOnly={readOnly}
+        onChange={() => {}}
+      />,
+    );
+    expect(html).toContain("Only Board");
+    expect(html).not.toContain("Restricted");
+  },
+);

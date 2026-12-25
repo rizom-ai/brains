@@ -586,7 +586,9 @@ export function RoomTalk({
             </strong>{" "}
             {room.kind === "team"
               ? "The team can read the note once you save it."
-              : "Check who can read the note before you save it."}
+              : room.kind === "group"
+                ? "Only this group can read and edit the note once you save it."
+                : "Check who can read the note before you save it."}
           </p>
           <Button
             type="button"

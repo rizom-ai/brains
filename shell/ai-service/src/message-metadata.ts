@@ -1,5 +1,6 @@
 import {
   ANSWER_LEVEL_METADATA_KEY,
+  GROUP_RECORDS_METADATA_KEY,
   type ConversationMessageActor,
   type ConversationMessageMetadata,
   type ConversationMessageSource,
@@ -40,6 +41,8 @@ export interface AgentMessageMetadata extends ConversationMessageMetadata {
   assistantTurn?: AssistantTurn;
   /** The lowest level that may read everything an answer was made from. */
   answerLevel?: UserPermissionLevel;
+  /** The groups whose own records the answer was made from. */
+  groupRecordsOf?: string[];
   /** Legacy metadata key from older builds. Do not write new values. */
   entityMemoryNote?: string;
 }
@@ -74,6 +77,7 @@ export async function buildMessageMetadata(params: {
   agentContactCandidates?: AgentContactCandidate[];
   assistantTurn?: AssistantTurn | undefined;
   answerLevel?: UserPermissionLevel | undefined;
+  groupRecordsOf?: readonly string[] | undefined;
   canonicalIdentityResolver?: ActorEnricher;
 }): Promise<AgentMessageMetadata> {
   const {
@@ -87,6 +91,7 @@ export async function buildMessageMetadata(params: {
     agentContactCandidates = [],
     assistantTurn,
     answerLevel,
+    groupRecordsOf = [],
     canonicalIdentityResolver,
   } = params;
   const enrichedActor = actor
@@ -114,6 +119,9 @@ export async function buildMessageMetadata(params: {
     ...(agentContactCandidates.length > 0 ? { agentContactCandidates } : {}),
     ...(assistantTurn ? { [ASSISTANT_TURN_METADATA_KEY]: assistantTurn } : {}),
     ...(answerLevel ? { [ANSWER_LEVEL_METADATA_KEY]: answerLevel } : {}),
+    ...(groupRecordsOf.length > 0
+      ? { [GROUP_RECORDS_METADATA_KEY]: [...groupRecordsOf] }
+      : {}),
   };
 }
 

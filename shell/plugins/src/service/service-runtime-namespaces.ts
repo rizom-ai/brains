@@ -189,9 +189,7 @@ export interface ServiceEntityReads {
   hasEntityType(entityType: string): boolean;
   /** How many records of a type the request's scope sees. */
   countEntities(request: CountEntitiesRequest): Promise<number>;
-  getEntityCounts(
-    visibilityScope?: ContentVisibility,
-  ): Promise<Array<{ entityType: string; count: number }>>;
+  getEntityCounts: IEntityService["getEntityCounts"];
   listEntities(request: ListEntitiesRequest): Promise<BaseEntity[]>;
   getEntity(request: GetEntityRequest): Promise<BaseEntity | null>;
   /**

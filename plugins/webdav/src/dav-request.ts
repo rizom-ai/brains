@@ -26,7 +26,7 @@ import type { SaveHold, SaveHolds } from "./dav-holds";
 import type { LockStore } from "./dav-locks";
 import type { ChangeFeed } from "./dav-changes";
 import type { VaultShapeSource } from "./dav-shapes";
-import type { DavNode, DavReader, DavTree } from "./dav-tree";
+import type { DavNode, DavReader, DavTree, GroupRecords } from "./dav-tree";
 
 export interface DavRoutesOptions {
   /** Where the drive is mounted, without a trailing slash: `/dav`. */
@@ -39,6 +39,11 @@ export interface DavRoutesOptions {
   resolveAppPassword: (
     request: Request,
   ) => Promise<AuthAppPasswordGrant | undefined>;
+  /**
+   * The records kept for a person's groups, asked at each request; a drive
+   * without it shows a person what their role reads.
+   */
+  groupRecords?: GroupRecords;
   /** Milliseconds since the epoch; the clock temporary files age by. */
   now?: () => number;
   /** Where a person's `.obsidian` outlives the process; memory when not given. */
@@ -137,7 +142,14 @@ export interface DavPath {
 export interface DavRequest {
   request: Request;
   grant: AuthAppPasswordGrant;
+  /** The files this person has: their role's, and their groups' records. */
   tree: DavTree;
+  /**
+   * The files their role alone reads. What hands an entry to something else
+   * (the agent, other brains, publishing, comments) finds it here: a
+   * group's record is read and saved on the drive and goes nowhere from it.
+   */
+  roleTree: DavTree;
   /**
    * The request is a sync client's (`X-Brain-Sync: 1`): it keeps its own
    * copy and wants the stored version at once, so no save is held back for
@@ -279,11 +291,20 @@ export function mountView(server: DavServer, dav: DavRequest): MountView {
 }
 
 export function writeDeps(server: DavServer, dav: DavRequest): WriteDeps {
+  let groupNames: Promise<string[]> | undefined;
   return {
+    memberGroupNames: () =>
+      (groupNames ??=
+        server.options.groupRecords?.memberGroupNames(dav.grant.principal) ??
+        Promise.resolve([])),
     tree: dav.tree,
     reader: server.options.reader,
     writes: server.options.writes,
     mount: mountView(server, dav),
+    keptForGroup: async (address) =>
+      Boolean(
+        await server.options.groupRecords?.kept(dav.grant.principal, address),
+      ),
     recordConflict: async (request) => server.options.recordConflict?.(request),
     folderExists: (segments) => folderExists(server, dav, segments),
   };

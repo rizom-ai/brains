@@ -19,6 +19,11 @@ import {
   type RuntimeAppInfo,
 } from "@brains/plugins";
 import type { ShellServices } from "./types/shell-types";
+import {
+  keptRecordsOf,
+  memberGroupIds,
+  memberGroupNames,
+} from "./initialization/member-groups";
 import { registerSystemCapabilities } from "./system/register";
 import { searchBudgetFor } from "./system/search-excerpt";
 
@@ -79,6 +84,10 @@ export function registerShellSystemCapabilities(
             )
           : [];
       },
+      keptRecords: (actor, entityType) =>
+        keptRecordsOf(services, actor, entityType),
+      memberGroupIds: (actor) => memberGroupIds(services, actor),
+      memberGroupNames: (actor) => memberGroupNames(services, actor),
       query,
       getIdentity: () => services.identityService.getCharacter(),
       getProfile: () => services.profileService.getProfile(),

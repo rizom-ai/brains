@@ -1,4 +1,6 @@
 import {
+  groupHeldMessageIds,
+  groupRecordsOf,
   isSavableAssistantMessage,
   parseConversationMessageMetadata,
 } from "@brains/conversation-service";
@@ -58,6 +60,19 @@ export async function resolveConversationMessageContent(
   );
   const userSource = input.kind === "user-message";
   const level = toolContext.userPermissionLevel ?? "public";
+  // An answer made from a group's own records, and what was asked for it, is
+  // for its members where nobody else reads along, and is never a source.
+  const ownPlace =
+    toolContext.onlyAskerReads === true &&
+    toolContext.actorPermissionLevel === undefined;
+  const grouped = messages.some((one) => groupRecordsOf(one).length > 0);
+  const held =
+    grouped && level !== "admin"
+      ? groupHeldMessageIds(
+          messages,
+          ownPlace ? await services.memberGroupIds(toolContext.actor) : [],
+        )
+      : new Set<string>();
   // A turn from when the room was held to a higher level stays out of reach.
   const candidates = messages.filter((candidate) => {
     if (
@@ -67,6 +82,7 @@ export async function resolveConversationMessageContent(
     )
       return false;
     if (level === "admin") return true;
+    if (held.has(candidate.id)) return false;
     const stored = parseConversationMessageMetadata(candidate.metadata);
     const groupId = stored?.["groupId"];
     // Nor one from when it was a group's.
@@ -99,6 +115,14 @@ export async function resolveConversationMessageContent(
       success: false,
       error:
         "Conversation message is not accessible in this conversation or does not exist.",
+    };
+  }
+
+  if (groupRecordsOf(message).length > 0) {
+    return {
+      success: false,
+      error:
+        "This answer was made from records kept for a group, so it cannot be saved from here, where the group would not own it. Write it for the group in Studio.",
     };
   }
 

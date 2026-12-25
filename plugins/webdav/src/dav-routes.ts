@@ -146,14 +146,21 @@ export function createDavRoutes(
       }
 
       const sync = request.headers.get("x-brain-sync")?.trim() === "1";
+      const scope = permissionToVisibilityScope(
+        grant.principal.permissionLevel,
+      );
+      // Asked at every request, so leaving a group ends at the next one.
+      const keptTargets = await options.groupRecords?.keptTargets(
+        grant.principal,
+      );
       const dav: DavRequest = {
         request,
         grant,
-        tree: new DavTree(
-          options.reader,
-          permissionToVisibilityScope(grant.principal.permissionLevel),
-          { everyType: sync },
-        ),
+        tree: new DavTree(options.reader, scope, {
+          everyType: sync,
+          ...(keptTargets && { keptTargets }),
+        }),
+        roleTree: new DavTree(options.reader, scope, { everyType: sync }),
         path: pathBelow(options.basePath, new URL(request.url).pathname),
         sync,
       };
@@ -377,6 +384,7 @@ async function put(server: DavServer, dav: DavRequest): Promise<Response> {
     keepAsConflict:
       dav.sync &&
       dav.request.headers.get("x-brain-keep")?.trim() === "conflict",
+    sentWhole: dav.sync,
     grant: dav.grant,
   });
   if (dav.sync) return syncWritten(server, dav, path.segments, bytes, outcome);
@@ -384,6 +392,8 @@ async function put(server: DavServer, dav: DavRequest): Promise<Response> {
   // upload a client takes as failed and cleans up after with a delete.
   if ("message" in outcome || outcome.etag === undefined) {
     server.cleanups.expect(userId, path.segments);
+  } else {
+    server.cleanups.forget(userId, path.segments);
   }
   await holdSave(server, dav, path.segments, bytes, outcome);
   return written(server, dav, path.segments, outcome);
@@ -437,7 +447,7 @@ async function storedAsSent(file: DavFile, sent: Uint8Array): Promise<boolean> {
 
 /**
  * A save answered as saved that the brain did not store as sent, kept as a
- * conflict or stored in another form, is shown back as sent to the app
+ * conflict, stored in another form or empty over an entry, is shown back as sent to the app
  * password that sent it. rclone reads a file's size back after it uploads
  * it, and takes any other size as a corrupted upload it deletes and sends
  * again for as long as it is mounted. A save stored as sent ends the hold.

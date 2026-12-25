@@ -409,6 +409,7 @@ export function createShellServices(options: {
     mcpService,
     conversationService,
     runtimeUploadRegistry,
+    authRegistry,
     disposables,
     executionOnly: !role.serves,
   });
