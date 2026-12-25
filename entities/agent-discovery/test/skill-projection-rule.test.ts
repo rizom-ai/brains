@@ -1,7 +1,7 @@
 import { createSkillContent } from "../src/lib/agent-content";
 import { createMockEntityService } from "@brains/entity-service/test";
 import { createMockEntityPluginContext } from "@brains/plugins/test";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, jest, spyOn } from "bun:test";
 import type {
   BaseEntity,
   ProjectionExecutionContext,
@@ -135,6 +135,110 @@ function executionContext(generatedSkills: SkillFrontmatter[]): {
 }
 
 describe("skill projection rule", () => {
+  it.each(["request deadline", "worker cancellation"] as const)(
+    "discards a late result after %s and generates only once per attempt",
+    async (reason) => {
+      const rule = createSkillProjectionRule();
+      const attempt = new AbortController();
+      const deadline = new AbortController();
+      const selected = await rule.selectInput(
+        { waveId: "slow", inputs: [] },
+        inputContext([topic("Architecture")]),
+        attempt.signal,
+      );
+      const { context, generate } = executionContext([
+        {
+          name: "Systems",
+          description: "Systems design",
+          tags: ["design"],
+          examples: ["Design an app"],
+        },
+      ]);
+      const timer = spyOn(AbortSignal, "timeout").mockReturnValueOnce(
+        deadline.signal,
+      );
+      try {
+        // The mock resolves successfully in the next microtask, even on abort.
+        const first = rule.derive(selected, context, attempt.signal);
+        const failure = new Error(reason);
+        (reason === "request deadline" ? deadline : attempt).abort(failure);
+        await expect(first).rejects.toBe(failure);
+        expect(timer).toHaveBeenCalledWith(90_000);
+        expect(generate).toHaveBeenCalledTimes(1);
+        expect(generate).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.objectContaining({ aborted: true }),
+        );
+      } finally {
+        timer.mockRestore();
+      }
+      const retry = await rule.derive(
+        selected,
+        context,
+        new AbortController().signal,
+      );
+      expect(generate).toHaveBeenCalledTimes(2);
+      expect(retry).toHaveLength(1);
+      expect(retry[0]?.operation).toBe("upsert");
+    },
+  );
+
+  it("interrupts a pending hosted request before the worker deadline", async () => {
+    const rule = createSkillProjectionRule();
+    const attempt = new AbortController();
+    const selected = await rule.selectInput(
+      { waveId: "pending", inputs: [] },
+      inputContext([topic("Architecture")]),
+      attempt.signal,
+    );
+    const { context } = executionContext([]);
+    const deadline = new AbortController();
+    const timer = spyOn(AbortSignal, "timeout").mockReturnValueOnce(
+      deadline.signal,
+    );
+    try {
+      const pending = rule.derive(
+        selected,
+        {
+          ...context,
+          ai: {
+            ...context.ai,
+            generate: async (_config, _schema, signal): Promise<never> => {
+              if (!signal) throw new Error("Missing generation signal");
+              return new Promise((_resolve, reject) => {
+                signal.addEventListener("abort", () => reject(signal.reason), {
+                  once: true,
+                });
+              });
+            },
+          },
+        },
+        attempt.signal,
+      );
+      const failure = new Error("Generation timed out");
+      deadline.abort(failure);
+      expect(attempt.signal.aborted).toBe(false);
+      await expect(pending).rejects.toBe(failure);
+    } finally {
+      timer.mockRestore();
+      attempt.abort();
+    }
+  });
+
+  it("keeps the worker's full budget for local generation", async () => {
+    const rule = createSkillProjectionRule();
+    const signal = new AbortController().signal;
+    const selected = await rule.selectInput(
+      { waveId: "local", inputs: [] },
+      inputContext([topic("Architecture")]),
+      signal,
+    );
+    const { context, generate } = executionContext([]);
+    await rule.derive({ ...selected, model: "local:small" }, context, signal);
+    expect(jest.mocked(generate).mock.calls[0]?.[2]).toBe(signal);
+  });
+
   it("derives desired skills, deletes stale projection outputs, and preserves authored skills", async () => {
     const existing = {
       name: "Existing",

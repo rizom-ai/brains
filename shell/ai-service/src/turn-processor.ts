@@ -20,6 +20,7 @@ import {
   getGuestDisplayCards,
   RELATED_READING_ID,
   guestInterfaceType,
+  isPeerMessageTool,
   type GuestExecutionPolicy,
   type GuestTurnSettlement,
 } from "@brains/contracts/chat";
@@ -81,6 +82,7 @@ import {
   buildRetrievedEntityRefs,
 } from "./entity-memory-refs";
 import { buildBrainCallOptions } from "./call-options";
+import { isPeerReviewer } from "./peer-reviewer";
 import {
   MISSING_APPROVAL_REMINDER,
   asksForConfirmation,
@@ -775,6 +777,23 @@ export class TurnProcessor {
   ): Promise<AgentResponse> {
     const { conversationId, channelId, channelName, userPermissionLevel } =
       turn.input;
+    // The SDK sees an identity, not the transport's role and bot flag. Never
+    // persist or queue a review that its original speaker cannot resolve.
+    const blockedPeer =
+      pendingConfirmations.some(({ toolName }) =>
+        isPeerMessageTool(toolName),
+      ) &&
+      (!isPeerReviewer(turn.input.actor) ||
+        turn.input.actor?.interfaceType !== turn.input.interfaceType);
+    if (blockedPeer) {
+      pendingConfirmations = pendingConfirmations.filter(
+        ({ toolName }) => !isPeerMessageTool(toolName),
+      );
+      cards = cards.filter(
+        (card) =>
+          card.kind !== "tool-approval" || !isPeerMessageTool(card.toolName),
+      );
+    }
     const awaitingConfirmation = pendingConfirmations.length > 0;
     if (awaitingConfirmation && userPermissionLevel === "admin") {
       // A guide may have started or advanced in this very turn.
@@ -795,10 +814,13 @@ export class TurnProcessor {
     const sourcesCard = buildSourcesCardFromContextItems(prepared.contextItems);
     const responseCards = sourcesCard ? [...cards, sourcesCard] : cards;
 
+    const answer = blockedPeer
+      ? "Nothing sent. A personal account is required to review peer messages."
+      : result.text;
     const responseText = awaitingConfirmation
-      ? composeConfirmationReply(result.text, pendingConfirmations)
-      : result.text.trim().length > 0
-        ? result.text
+      ? composeConfirmationReply(answer, pendingConfirmations)
+      : answer.trim().length > 0
+        ? answer
         : (buildToolResultPromptFallback(toolResults) ??
           buildToolErrorFallback(toolResults) ??
           result.text);

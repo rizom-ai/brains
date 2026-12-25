@@ -172,13 +172,25 @@ async function selectSkillInput(
     : { ...base, targetVisibility: "public" };
 }
 
+// Bound this small hosted generation well inside the five-minute job deadline.
+// The queue owns retries; never start a second generation in the same attempt.
+const SKILL_GENERATION_TIMEOUT_MS = 90_000;
+
 async function deriveSkillIntents(
   input: SkillProjectionInput,
   context: Parameters<ProjectionRule["derive"]>[1],
+  attempt: AbortSignal,
 ): Promise<readonly ProjectionWriteIntent[]> {
   // Nothing left to describe: withdraw what was derived, never authored skills.
   if (input.topicTitles.length === 0) return withdrawals(input, new Set());
 
+  const signal = input.model.startsWith("local:")
+    ? attempt
+    : AbortSignal.any([
+        attempt,
+        AbortSignal.timeout(SKILL_GENERATION_TIMEOUT_MS),
+      ]);
+  signal.throwIfAborted();
   const generated = await context.ai.generate(
     {
       prompt: input.prompt,
@@ -186,7 +198,10 @@ async function deriveSkillIntents(
       representedIdentity: "brain",
     },
     z.object({ skills: z.array(skillFrontmatterSchema) }),
+    signal,
   );
+  // A late result is not a new skill set, even if the client ignored abort.
+  signal.throwIfAborted();
   const coveredIds = new Set(
     (input.targetVisibility === "shared" ? input.coveredSkillNames : []).map(
       (name) => generateIdFromText(name),

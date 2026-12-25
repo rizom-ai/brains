@@ -4,6 +4,7 @@ import { dynamicTool, jsonSchema, type Schema } from "ai";
 export type SDKToolSet = Record<string, ReturnType<typeof dynamicTool>>;
 import { guestInterfaceType, isPeerMessageTool } from "@brains/contracts/chat";
 import { assertGuestPermission, isGuestToolAllowed } from "./guest-execution";
+import { hasPeerReviewer } from "./peer-reviewer";
 import {
   jsonValueSchema,
   type ActorRef,
@@ -21,12 +22,9 @@ import type { UserPermissionLevel } from "@brains/templates";
 import { createToolExecuteWrapper, type ToolEventEmitter } from "./tool-events";
 import { definedFields } from "@brains/utils/strip-undefined";
 import { dropModelNulls, toStrictModelSchema } from "./strict-model-schema";
+import { inlineToolDefinitions } from "./inline-tool-definitions";
 import { publishedSourceUrl, type EntityLinks } from "./entity-citation";
-import {
-  guestEntityTarget,
-  guestPeerTarget,
-  type GuestPageRead,
-} from "./guest-citations";
+import { guestEntityTarget, type GuestPageRead } from "./guest-citations";
 import { getToolDataSchema } from "./tool-data-schemas";
 import type { IAIService } from "./types";
 
@@ -171,7 +169,10 @@ export function toSDKInputSchema(
   // A model that takes strict tools is held to the tool's strict form; the
   // nulls it writes there for left-out fields are dropped before the tool's
   // own schema validates the call.
-  const strictSchema = strictTools ? toStrictModelSchema(draft7) : undefined;
+  const prompt =
+    strictTools && draft7["definitions"] ? structuredClone(draft7) : draft7;
+  if (strictTools) inlineToolDefinitions(prompt);
+  const strictSchema = strictTools ? toStrictModelSchema(prompt) : undefined;
   // A grouped wire projection only helps if the provider can enforce it.
   if (!strictSchema && modelInput?.preserveInput)
     return toSDKInputSchema(shape, strictTools);
@@ -355,10 +356,7 @@ function modelReadOutput(
   const withCitation = (hit: unknown): unknown => {
     if (!isPlainRecord(hit)) return hit;
     if (guest) {
-      const ref =
-        name === "network_ask"
-          ? guestPeerTarget(hit)
-          : guestEntityTarget(hit["entity"], links);
+      const ref = guestEntityTarget(hit["entity"], links);
       // Only the runtime supplies citation fields, never forwarded tool data.
       const {
         url: _url,
@@ -379,11 +377,6 @@ function modelReadOutput(
     const visible = name === "system_search" ? compactSearchHit(hit) : hit;
     return sourceUrl ? { ...visible, sourceUrl } : visible;
   };
-  if (guest && name === "network_ask" && Array.isArray(data["sources"]))
-    return {
-      ...output,
-      data: { ...data, sources: data["sources"].map(withCitation) },
-    };
   if (name === "system_get") return { ...output, data: withCitation(data) };
   if (name !== "system_search") return output;
   const results = data["results"];
@@ -451,6 +444,7 @@ export function convertToSDKTools(
     if (guest && !isGuestToolAllowed(t)) continue;
     const page =
       guest && t.name === "system_get" ? options.guestPageRead : undefined;
+    const peer = isPeerMessageTool(t.name);
     const wrappedExecute = createToolExecuteWrapper(
       t.name,
       async (
@@ -465,14 +459,17 @@ export function convertToSDKTools(
         // Approval replay runs outside the model loop. Never accept approval
         // fields from a model, even one that ignores its input schema.
         if (
-          contextInfo.interfaceType === "web-chat" &&
-          isPeerMessageTool(t.name) &&
-          isPlainRecord(args) &&
-          ("confirmed" in args || "confirmationToken" in args)
+          peer &&
+          (!hasPeerReviewer(contextInfo.actor) ||
+            contextInfo.interfaceType === "a2a" ||
+            !isPlainRecord(args) ||
+            "confirmed" in args ||
+            "confirmationToken" in args)
         ) {
           return {
             success: false,
-            error: "Review the message in Chat before sending.",
+            error:
+              "Nothing sent. The requester must review the recipients and message before sending.",
           };
         }
         const signal = options?.abortSignal;
@@ -493,6 +490,7 @@ export function convertToSDKTools(
         }
         const context: ToolContext = {
           interfaceType: contextInfo.interfaceType,
+          ...(peer && { peerMessageReview: true }),
           ...(contextInfo.interfaceId && {
             interfaceId: contextInfo.interfaceId,
           }),
@@ -527,11 +525,7 @@ export function convertToSDKTools(
             t.name === "system_search" &&
             isGuestPage && { isGuestPage }),
         };
-        if (
-          t.sideEffects !== "none" ||
-          (contextInfo.interfaceType === "web-chat" &&
-            isPeerMessageTool(t.name))
-        ) {
+        if (t.sideEffects !== "none" || peer) {
           if (t.sideEffects === "writes" || t.sideEffects === "external") {
             readCache.clear();
           }

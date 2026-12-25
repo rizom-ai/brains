@@ -301,6 +301,51 @@ describe("MCP tools", () => {
     });
   });
 
+  it("shows exact peer reviews over MCP without disclosing replay credentials", async () => {
+    const agentService: AgentService = {
+      ...createAgentService(),
+      chat: async () => ({
+        text: "Nothing sent yet.",
+        pendingConfirmations: ["agent_call", "network_ask"].map(
+          (toolName, index) => ({
+            id: `approval:peer-${index}`,
+            toolName,
+            summary: "To: peer.example",
+            preview: "Exact  message\nnext line",
+            args: {
+              confirmed: true,
+              confirmationToken: "private",
+              message: "Exact  message\nnext line",
+            },
+          }),
+        ),
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      }),
+    };
+    const shell = createMockShell({
+      logger: createSilentLogger("peer-review"),
+      agentService,
+    });
+    const [chat] = createMCPTools(createInterfacePluginContext(shell, "mcp"));
+    if (!chat) throw new Error("Expected chat tool");
+    const response = await chat.handler(
+      { message: "Ask" },
+      externalToolContext("operator"),
+    );
+    const preview = {
+      summary: "To: peer.example",
+      preview: "Exact  message\nnext line",
+    };
+    expect(response).toMatchObject({
+      ...preview,
+      args: { approvalId: "approval:peer-0" },
+      additionalConfirmations: [
+        { ...preview, args: { approvalId: "approval:peer-1" } },
+      ],
+    });
+    expect(JSON.stringify(response)).not.toContain("private");
+  });
+
   it("maps pending confirmations to MCP confirmation responses", async () => {
     const agentService: AgentService = {
       ...createAgentService(),

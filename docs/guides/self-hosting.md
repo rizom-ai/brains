@@ -56,7 +56,7 @@ visibility: restricted
 
 Keep a copy of the originals. Try one file first and check its visibility in Studio → Library → Notes. See [visibility levels](../content-management.md#visibility).
 
-Your content lives in `brain-data/`. A Markdown file at the top becomes a note. Every folder is read as an entity type: one named after a type, such as `brain-data/link/`, holds files of that type, each with the fields the type needs at the top, and images go in `brain-data/image/`. Other top-level folders are skipped. Keep the structure of a notes folder by putting it under `note/`: `brain-data/note/projects/client.md` appears in the Projects folder in Notes. A file that does not match its type is renamed with `.invalid` and left for you to fix.
+Your content lives in `brain-data/`. A Markdown file at the top becomes a note. One placed directly in `note/` is moved to the top. Every folder is read as an entity type: one named after a type, such as `brain-data/link/`, holds files of that type, each with the fields the type needs at the top, and images go in `brain-data/image/`. Other top-level folders are skipped. Keep the structure of a notes folder by putting it under `note/`: `brain-data/note/projects/client.md` appears in the Projects folder in Notes. A file that does not match its type is renamed with `.invalid` and left for you to fix.
 
 The brain keeps the folder and itself in step while it runs: add or edit a file and the brain updates; change something in chat or Studio and the file changes.
 

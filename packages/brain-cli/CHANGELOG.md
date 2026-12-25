@@ -1,5 +1,21 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1199
+
+### Patch Changes
+
+- [#1935](https://github.com/rizom-ai/brains/pull/1935) [`adb4260`](https://github.com/rizom-ai/brains/commit/adb4260db07b4565f5fdeb73b6cf034a3b6ef35d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio Chat, find recent mentions, choose room alerts, react, pin messages, search and follow threads. In rooms with the brain, catch up on demand, watch a topic by choice and delegate a private background analysis.
+
+## 0.2.0-alpha.1198
+
+No changes in this release.
+
+## 0.2.0-alpha.1197
+
+### Patch Changes
+
+- [#1927](https://github.com/rizom-ai/brains/pull/1927) [`2b1b965`](https://github.com/rizom-ai/brains/commit/2b1b9657efa544b884a59f40df948c413e276765) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note file placed directly in `brain-data/note/` is moved to the top level of `brain-data/` and kept. It was imported and then deleted from the Brain by the next cleanup.
+
 ## 0.2.0-alpha.1196
 
 ### Patch Changes

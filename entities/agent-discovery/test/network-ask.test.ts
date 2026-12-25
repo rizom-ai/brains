@@ -247,20 +247,64 @@ describe("network_ask", () => {
     return tool;
   }
 
-  const guestContext = {
-    interfaceType: "web-chat-guest",
+  const directContext = {
+    interfaceType: "cli",
     actor: { kind: "agent" as const, agentId: "brain-agent" },
     userPermissionLevel: "public" as const,
     isAnchor: false,
   };
 
-  it("is a public read tool a guest turn may use", async () => {
+  it.each(["web-chat-guest", "a2a"])(
+    "blocks %s even outside the model adapter",
+    async (interfaceType) => {
+      const harness = await setup();
+      let calls = 0;
+      harness.subscribe(a2aAskContract.name, async () => {
+        calls++;
+        return { success: true, data: {} };
+      });
+      expect(
+        await networkAsk(harness).handler(
+          { question: "How do I plan a permaculture garden?" },
+          { ...directContext, interfaceType },
+        ),
+      ).toMatchObject({ success: false });
+      expect(calls).toBe(0);
+    },
+  );
+
+  it("retains the public direct-tool contract", async () => {
     const tool = networkAsk(await setup());
     expect(tool.visibility).toBe("public");
     expect(tool.sideEffects).toBe("none");
     expect(tool.annotations).toMatchObject({
       readOnlyHint: true,
       openWorldHint: true,
+    });
+  });
+
+  it("distinguishes a network broadcast from a directed message without changing direct inputs", async () => {
+    const tool = networkAsk(await setup());
+    expect(Object.keys(tool.inputSchema)).toEqual(["question"]);
+    const model = tool.agentVariant?.("public");
+    if (!model) throw new Error("Expected a broadcast-specific model input");
+    const question = "What does my network think about garden design?";
+    expect(Object.keys(model.inputSchema)).toEqual(["question"]);
+    expect(model.description).toContain(
+      "Broadcast to multiple recipients ONLY",
+    );
+    expect(model.description).toContain("refuse without calling any tool");
+    expect(tool.agentVariant?.("trusted")).toBeUndefined();
+    const proposal = await model.handler(
+      { question },
+      {
+        ...directContext,
+        peerMessageReview: true,
+      },
+    );
+    expect(proposal).toMatchObject({
+      needsConfirmation: true,
+      preview: expect.stringContaining(question),
     });
   });
 
@@ -305,70 +349,106 @@ describe("network_ask", () => {
     expect(await networkAsk(harness).isAvailable?.()).toBe(false);
   });
 
-  it("asks the network only after this brain's own search found little", async () => {
+  it("does not invite a network broadcast when a local lookup fails", async () => {
     const tool = networkAsk(await setup());
     expect(tool.description).toContain(
-      "Search this brain first; use it when that search holds little on the question",
+      "Never substitute it for a named recipient, a draft or a local lookup",
     );
   });
 
-  it("reviews every destination and the full wrapped message and refuses changed routing", async () => {
+  it.each(["web-chat", "mcp", "cli", "slack"])(
+    "reviews every %s agent destination and the full wrapped message and refuses changed routing",
+    async (interfaceType) => {
+      const harness = await setup();
+      const tool = networkAsk(harness);
+      const caller = {
+        ...directContext,
+        interfaceType,
+        ...(interfaceType !== "web-chat" && {
+          peerMessageReview: true as const,
+        }),
+        userPermissionLevel: "admin" as const,
+      };
+      const asked: string[] = [];
+      harness.subscribe<{ agent: string; question: string }, unknown>(
+        a2aAskContract.name,
+        async ({ payload }) => {
+          asked.push(payload.agent);
+          return {
+            success: true,
+            data: {
+              state: "completed",
+              response: "Bring a shovel.",
+              sources: [],
+            },
+          };
+        },
+      );
+      const question = "How do I plan a permaculture garden?";
+      const review = async (): Promise<unknown> => {
+        const pending = await tool.handler({ question }, caller);
+        if (!("needsConfirmation" in pending))
+          throw new Error("Expected a proposal");
+        expect(pending.summary).toBe("To: jo.example, ivy.example");
+        expect(pending.preview).toBe(
+          `${question}\n\nAsked on behalf of a visitor to another brain's site. Answer briefly, from your own public content, and cite what you draw on.`,
+        );
+        return pending.args;
+      };
+      const args = await review();
+      expect(asked).toEqual([]);
+      expect(await tool.handler(args, caller)).toMatchObject({
+        success: true,
+        completionDetail:
+          "jo.example:\nBring a shovel.\n\nivy.example:\nBring a shovel.",
+      });
+      expect(await tool.handler(args, caller)).toMatchObject({
+        success: false,
+      });
+      const changed = await review();
+      await harness.getEntityService().updateEntity({
+        entity: createTestAgent({
+          id: "jo.example",
+          name: "Jo",
+          url: "https://jo.example/a2a",
+          status: "archived",
+          skills: gardener.skills,
+        }),
+      });
+      expect(await tool.handler(changed, caller)).toMatchObject({
+        success: false,
+        error: expect.stringContaining("recipients changed"),
+      });
+      expect(asked.sort()).toEqual(["ivy.example", "jo.example"]);
+    },
+  );
+
+  it("does not dispatch when a reviewed question is cancelled during selection", async () => {
     const harness = await setup();
     const tool = networkAsk(harness);
-    const caller = {
-      ...guestContext,
-      interfaceType: "web-chat",
-      userPermissionLevel: "admin" as const,
-    };
-    const asked: string[] = [];
-    harness.subscribe<{ agent: string; question: string }, unknown>(
-      a2aAskContract.name,
-      async ({ payload }) => {
-        asked.push(payload.agent);
-        return {
-          success: true,
-          data: {
-            state: "completed",
-            response: "Bring a shovel.",
-            sources: [],
-          },
-        };
-      },
+    const caller = { ...directContext, peerMessageReview: true as const };
+    const pending = await tool.handler(
+      { question: "How do I plan a permaculture garden?" },
+      caller,
     );
-    const question = "How do I plan a permaculture garden?";
-    const review = async (): Promise<unknown> => {
-      const pending = await tool.handler({ question }, caller);
-      if (!("needsConfirmation" in pending))
-        throw new Error("Expected a proposal");
-      expect(pending.summary).toBe("To: jo.example, ivy.example");
-      expect(pending.preview).toBe(
-        `${question}\n\nAsked on behalf of a visitor to another brain's site. Answer briefly, from your own public content, and cite what you draw on.`,
-      );
-      return pending.args;
-    };
-    const args = await review();
-    expect(asked).toEqual([]);
-    expect(await tool.handler(args, caller)).toMatchObject({
-      success: true,
-      completionDetail:
-        "jo.example:\nBring a shovel.\n\nivy.example:\nBring a shovel.",
+    if (!("needsConfirmation" in pending)) throw new Error("Missing review");
+    let calls = 0;
+    harness.subscribe(a2aAskContract.name, async () => {
+      calls++;
+      return { success: true, data: {} };
     });
-    expect(await tool.handler(args, caller)).toMatchObject({ success: false });
-    const changed = await review();
-    await harness.getEntityService().updateEntity({
-      entity: createTestAgent({
-        id: "jo.example",
-        name: "Jo",
-        url: "https://jo.example/a2a",
-        status: "archived",
-        skills: gardener.skills,
-      }),
+    const controller = new AbortController();
+    const sending = tool.handler(pending.args, {
+      ...caller,
+      signal: controller.signal,
     });
-    expect(await tool.handler(changed, caller)).toMatchObject({
+    controller.abort();
+    expect(await sending).toMatchObject({ success: false });
+    expect(calls).toBe(0);
+    expect(await tool.handler(pending.args, caller)).toMatchObject({
       success: false,
-      error: expect.stringContaining("recipients changed"),
     });
-    expect(asked.sort()).toEqual(["ivy.example", "jo.example"]);
+    expect(calls).toBe(0);
   });
 
   it("asks the matching approved peers in parallel and attributes what they say", async () => {
@@ -413,7 +493,7 @@ describe("network_ask", () => {
 
     const result = await networkAsk(harness).handler(
       { question: "How do I plan a permaculture garden?" },
-      guestContext,
+      directContext,
     );
     expectSuccess(result);
     const data = networkAskResultSchema.parse(result.data);
@@ -494,7 +574,7 @@ describe("network_ask", () => {
 
     const result = await networkAsk(harness).handler(
       { question: "How do I plan a garden?" },
-      guestContext,
+      directContext,
     );
     expectSuccess(result);
     const data = networkAskResultSchema.parse(result.data);
@@ -536,7 +616,7 @@ describe("network_ask", () => {
 
     const result = await networkAsk(harness).handler(
       { question: "How do I plan a permaculture garden?" },
-      guestContext,
+      directContext,
     );
     expectSuccess(result);
     const data = networkAskResultSchema.parse(result.data);
@@ -562,7 +642,7 @@ describe("network_ask", () => {
 
     const result = await networkAsk(harness).handler(
       { question: "How do I plan a permaculture garden?" },
-      guestContext,
+      directContext,
     );
     expectSuccess(result);
     const data = networkAskResultSchema.parse(result.data);
@@ -576,7 +656,7 @@ describe("network_ask", () => {
     const harness = await setup();
     const result = await networkAsk(harness).handler(
       { question: "How do I plan a permaculture garden?" },
-      guestContext,
+      directContext,
     );
     expectSuccess(result);
     const data = networkAskResultSchema.parse(result.data);
@@ -601,7 +681,7 @@ describe("network_ask", () => {
 
     const result = await tool.handler(
       { question: "What is the weather on Mars?" },
-      guestContext,
+      directContext,
     );
 
     expectSuccess(result);
@@ -631,7 +711,7 @@ describe("network_ask", () => {
     );
     const result = await networkAsk(harness).handler(
       { question: "What is the weather on Mars?" },
-      guestContext,
+      directContext,
     );
     expectSuccess(result);
     expect(asked).toEqual([]);

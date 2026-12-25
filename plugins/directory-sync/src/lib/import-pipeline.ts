@@ -120,7 +120,7 @@ async function importFile(
       );
       return;
     }
-    const placedPath = await placeContainedFile(deps, filePath, result);
+    const placedPath = await placeMisplacedFile(deps, filePath, result);
     if (placedPath === undefined) return;
     // Asset-backed types store raw bytes, so they carry their own limit:
     // the importer's, or the type's own when it keeps larger files.
@@ -159,19 +159,20 @@ async function importFile(
 
 /**
  * The path to import a file from. A contained type's file outside its
- * container's folder moves to the path export and cleanup look for it at, so
- * the entity keeps a file. A file already at that path stays the entity's:
- * the misplaced one is left where it is, unimported (undefined).
+ * container's folder, or a note loose in `note/`, moves to the path export
+ * and cleanup look for it at, so the entity keeps a file. A file already at
+ * that path stays the entity's: the misplaced one is left where it is,
+ * unimported (undefined).
  */
-async function placeContainedFile(
+async function placeMisplacedFile(
   deps: ImportPipelineDeps,
   filePath: string,
   result: ImportResult,
 ): Promise<string | undefined> {
-  const canonicalPath = deps.fileOperations.getMisplacedContainedPath(filePath);
+  const canonicalPath = deps.fileOperations.getMisplacedPath(filePath);
   if (canonicalPath === undefined) return filePath;
   if (await deps.fileOperations.moveEntityFile(filePath, canonicalPath)) {
-    deps.logger.info("Moved a contained entity's file into its container", {
+    deps.logger.info("Moved a misplaced file to its placement", {
       path: filePath,
       canonicalPath,
     });

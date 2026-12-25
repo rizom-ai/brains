@@ -229,6 +229,13 @@ describe("system tool descriptions name the cases models miss", () => {
 // Each source branch and boundary field describes itself in the schema; the
 // description keeps only the choices between them.
 describe("system_create description leaves the source fields to the schema", () => {
+  it("keeps terminal punctuation when only an inline instruction precedes the text", () => {
+    const create = description("system_create");
+    expect(create).toContain("use only startAfter");
+    expect(create).toContain("keep the final punctuation");
+    expect(create).toContain("endBefore only for a unique suffix");
+  });
+
   it("does not restate each source branch, but keeps the lines boundary rule", () => {
     const create = description("system_create");
 

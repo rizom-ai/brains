@@ -40,6 +40,12 @@ describe("getAgentDiscoveryInstructions", () => {
       "agent_connect only to verify and save a new domain/URL",
     );
     expect(instructions).toContain("returned entity id/domain");
+    expect(instructions).toContain(
+      "Without agent_call, refuse individual contact without tools",
+    );
+    expect(instructions).not.toContain(
+      "first resolve it with one system_search",
+    );
     expect(instructions).toContain("never recommend archived contacts");
     expect(instructions).toContain("using only the requested topic verbatim");
     // A recommendation is one search; listing the directory first only adds a
@@ -48,7 +54,7 @@ describe("getAgentDiscoveryInstructions", () => {
       "scoped to entityType agent, and no system_list, using only the requested topic verbatim",
     );
     expect(instructions).toContain(
-      "after a system_search of this brain found little on the question",
+      "only for an explicit network question, never instead of a named peer or a local search",
     );
   });
 });

@@ -126,7 +126,7 @@ function lookup(
   };
 }
 
-describe("guest retrieval before peer consultation (real SDK, mocked provider)", () => {
+describe("guest retrieval stays local (real SDK, mocked provider)", () => {
   const messages = [
     { role: "user" as const, content: "How does the audit work?" },
     { role: "assistant" as const, content: "Start with a team exercise." },
@@ -166,7 +166,7 @@ describe("guest retrieval before peer consultation (real SDK, mocked provider)",
     ["an empty result", []],
     ["only a profile", [{ entity: profile }]],
   ] as const) {
-    it(`requires a second search after ${name}, before offering peers`, async () => {
+    it(`requires a second local search after ${name} without offering peers`, async () => {
       const model = sequence([
         verdict("in-scope"),
         lookup("first", { query: "team exercise" }),
@@ -189,7 +189,7 @@ describe("guest retrieval before peer consultation (real SDK, mocked provider)",
       expect(retry?.tools?.map((t) => t.name)).toEqual(["system_search"]);
       expect(retry?.toolChoice).toEqual({ type: "required" });
       expect(JSON.stringify(retry?.prompt)).toContain("the missing detail");
-      expect(final?.tools?.map((t) => t.name)).toContain("network_ask");
+      expect(final?.tools?.map((t) => t.name)).not.toContain("network_ask");
       expect(final?.toolChoice).toEqual({ type: "auto" });
       expect(JSON.stringify(final?.prompt)).toContain(page.content);
       expect(search.handler).toHaveBeenCalledTimes(2);
@@ -506,7 +506,7 @@ describe("guest retrieval before peer consultation (real SDK, mocked provider)",
     expect(search.handler).toHaveBeenCalledTimes(1);
   });
 
-  it("lets the model read a promising excerpt in full before contacting peers", async () => {
+  it("lets the model read a promising excerpt in full without contacting peers", async () => {
     const { id, entityType } = page;
     const search = publicSearch([
       {
@@ -546,7 +546,7 @@ describe("guest retrieval before peer consultation (real SDK, mocked provider)",
     expect(get.handler).toHaveBeenCalledTimes(1);
   });
 
-  it("lets peers answer after two misses instead of forcing a third search", async () => {
+  it("does not send a visitor's question even if the model attempts a peer call after two misses", async () => {
     const model = sequence([
       verdict("in-scope"),
       lookup("first", { query: "exercise" }),
@@ -572,7 +572,7 @@ describe("guest retrieval before peer consultation (real SDK, mocked provider)",
       4,
     ).generate({ messages, options });
     expect(search.handler).toHaveBeenCalledTimes(2);
-    expect(peer.handler).toHaveBeenCalledTimes(1);
+    expect(peer.handler).not.toHaveBeenCalled();
     expect(result.text).toBe("Not established.");
   });
 

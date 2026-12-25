@@ -3,7 +3,9 @@ import { createSystemTools } from "../../src/system/tools";
 import { createMockSystemServices } from "./mock-services";
 import type { BaseEntity } from "@brains/entity-service";
 import type { Tool, ToolContext } from "@brains/mcp-service";
-import { toolResponseSchema } from "@brains/mcp-service";
+import { MCPService, toolResponseSchema } from "@brains/mcp-service";
+import { createMockMessageBus } from "@brains/messaging-service/test";
+import { createSilentLogger } from "@brains/test-utils";
 import {
   defineAnalyticsReport,
   defineRead,
@@ -451,7 +453,19 @@ describe("system_analytics tool", () => {
         "system_analytics",
       );
 
+      const registry = MCPService.createFresh(
+        createMockMessageBus(),
+        createSilentLogger(),
+      );
+      registry.registerTool("system", analyticsTool);
+      expect(
+        registry.listAgentToolsForPermissionLevel("admin")[0]?.tool
+          .agentSpecialty,
+      ).toContain("operational");
       for (const level of ["public", "trusted"] as const) {
+        const offered = registry.listAgentToolsForPermissionLevel(level);
+        expect(offered).toHaveLength(1);
+        expect(offered[0]?.tool.agentSpecialty).toBeUndefined();
         const shape = analyticsTool.inputSchemaFor?.(level);
         if (!shape) throw new Error("Missing public analytics reports");
         const schema = JSON.stringify(z.toJSONSchema(z.object(shape)));
@@ -469,6 +483,7 @@ describe("system_analytics tool", () => {
         );
         expect(unknown).not.toContain("operational");
       }
+      expect(analyticsTool.agentSpecialty).toContain("operational");
       expect(analyticsTool.descriptionFor?.("admin")).toContain(
         "Operational numbers",
       );
@@ -572,6 +587,10 @@ describe("system_analytics tool", () => {
   describe("tool metadata", () => {
     it("should have correct name", () => {
       expect(tool.name).toBe("system_analytics");
+    });
+
+    it("keeps the basic reports immediately callable", () => {
+      expect(tool.agentSpecialty).toBeUndefined();
     });
 
     it("should be publicly visible", () => {

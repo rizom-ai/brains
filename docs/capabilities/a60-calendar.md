@@ -10,5 +10,5 @@ bundles: [add-on]
 docs: [docs/calendar]
 maturity: Pilot
 note: opt-in; the Google Calendar connection is tested against a stand-in for Google and has not yet run against a Google account
-checkedAt: 0.2.0-alpha.1196
+checkedAt: 0.2.0-alpha.1199
 ---
