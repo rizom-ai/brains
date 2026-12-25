@@ -5,6 +5,8 @@ import {
   type CommentMark,
   type CommentPassage,
   type CommentPerson,
+  type CommentProposal,
+  type CommentProposalOutcome,
   type CommentThread,
 } from "@brains/contracts";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
@@ -14,6 +16,7 @@ import {
   type ServiceEntityReads,
   type ServiceEntityWrites,
 } from "@brains/sdk/internal/service-runtime";
+import { computeContentHash } from "@brains/utils/hash";
 import {
   PASSAGE_CONTEXT,
   locatePassage,
@@ -83,7 +86,90 @@ export class ThreadStore {
     person: CommentPerson,
   ): Promise<CommentThread[]> {
     await this.entry(entityType, entityId, person);
-    return (await this.held(entityType, entityId)).map(threadOf);
+    return (await this.held(entityType, entityId))
+      .filter(({ fields }) => !isProposal(fields))
+      .map(threadOf);
+  }
+
+  /**
+   * What the brain proposes as threads on an entry the person can read and
+   * this person may accept or dismiss, oldest first.
+   */
+  async proposals(
+    entityType: string,
+    entityId: string,
+    person: CommentPerson,
+  ): Promise<CommentThread[]> {
+    await this.entry(entityType, entityId, person);
+    return (await this.held(entityType, entityId))
+      .filter(({ fields }) => isProposal(fields) && isFor(fields, person))
+      .map(threadOf);
+  }
+
+  /**
+   * The brain proposes a thread from what people said elsewhere. Nobody
+   * asked for it, so nothing is refused: what cannot be proposed is not.
+   */
+  async propose(proposal: CommentProposal): Promise<CommentProposalOutcome> {
+    const entry =
+      proposal.entityType === COMMENT_ENTITY_TYPE
+        ? null
+        : await this.deps.reads.getEntity({
+            entityType: proposal.entityType,
+            id: proposal.entityId,
+            visibilityScope: SYSTEM_SCOPE,
+            source: true,
+          });
+    if (!entry) return "no-entry";
+    const range = locatePassage(entry.content, {
+      quote: proposal.quote,
+      before: "",
+      after: "",
+    });
+    const passage = range && passageAt(entry.content, range);
+    if (!passage) return "no-passage";
+    const [first] = proposal.remarks;
+    if (!first) return "no-passage";
+    const held = await this.held(proposal.entityType, proposal.entityId);
+    // Accepted or not, the same remarks are one thread.
+    if (held.some(({ fields }) => fields.proposedKey === proposal.key)) {
+      return "duplicate";
+    }
+    const at = new Date(first.at);
+    const fields: CommentFields = {
+      targetType: proposal.entityType,
+      targetId: proposal.entityId,
+      ...passage,
+      author: first.by,
+      resolved: false,
+      proposedFrom: proposal.conversationId,
+      ...(proposal.place ? { proposedPlace: proposal.place } : {}),
+      ...(proposal.audience ? { proposedFor: proposal.audience } : {}),
+      proposedKey: proposal.key,
+    };
+    // One id for one key: two readers of the same conversation make one.
+    const id = threadId(
+      proposal.entityType,
+      proposal.entityId,
+      `${threadStamp(at)}-${computeContentHash(proposal.key).slice(0, 10)}`,
+    );
+    try {
+      await this.deps.writes.createEntity({
+        entity: {
+          id,
+          entityType: COMMENT_ENTITY_TYPE,
+          content: encodeRemarks(proposal.remarks),
+          metadata: fields,
+          created: at.toISOString(),
+          visibility: threadVisibility(entry.visibility),
+        },
+        options: { conditionalWrite: { expectedRevision: null } },
+      });
+      return "proposed";
+    } catch (error) {
+      if (isWriteConflict(error)) return "duplicate";
+      throw error;
+    }
   }
 
   /** What a person does with comments; the thread as it then is. */
@@ -95,6 +181,31 @@ export class ThreadStore {
     const { fields } = await this.thread(action.threadId);
     // The thread of an entry they cannot read is no thread to them.
     await this.entry(fields.targetType, fields.targetId, person);
+    if (action.act === "accept" || action.act === "dismiss") {
+      if (!isProposal(fields)) {
+        throw new CommentRefusal("not_found", "There is no such proposal");
+      }
+      // Said among others, it is nothing to this person yet.
+      if (!isFor(fields, person)) throw noSuchThread();
+      if (action.act === "dismiss") {
+        await this.deps.writes.deleteEntity({
+          entityType: COMMENT_ENTITY_TYPE,
+          id: action.threadId,
+        });
+        return undefined;
+      }
+      return this.change(action.threadId, ({ entity, fields: now }) => {
+        const {
+          proposedFrom: _from,
+          proposedPlace: _place,
+          proposedFor: _for,
+          ...thread
+        } = now;
+        return { content: entity.content, fields: thread };
+      });
+    }
+    // What nobody accepted is no thread to answer or resolve.
+    if (isProposal(fields)) throw noSuchThread();
     switch (action.act) {
       case "answer":
         return this.change(action.threadId, ({ entity, fields: now }) => {
@@ -328,13 +439,7 @@ export class ThreadStore {
       });
       return id;
     } catch (error) {
-      // The store and this package can carry separate copies of the error
-      // class: match its stable name, not its constructor.
-      if (
-        error instanceof Error &&
-        error.name === "EntityWriteConflictError" &&
-        attempt < MAX_SAME_SECOND
-      ) {
+      if (isWriteConflict(error) && attempt < MAX_SAME_SECOND) {
         return this.create(entry, fields, content, at, attempt + 1);
       }
       throw error;
@@ -435,8 +540,7 @@ export class ThreadStore {
       id,
       visibilityScope: SYSTEM_SCOPE,
     });
-    if (!entity)
-      throw new CommentRefusal("not_found", "There is no such thread");
+    if (!entity) throw noSuchThread();
     return { entity, fields: commentFieldsSchema.parse(entity.metadata) };
   }
 
@@ -457,6 +561,28 @@ export class ThreadStore {
       fields: commentFieldsSchema.parse(entity.metadata),
     }));
   }
+}
+
+function noSuchThread(): CommentRefusal {
+  return new CommentRefusal("not_found", "There is no such thread");
+}
+
+/** The brain proposed it and nobody has accepted it. */
+function isProposal(fields: CommentFields): boolean {
+  return fields.proposedFrom !== undefined;
+}
+
+/** A proposal said among some people is theirs alone until it is accepted. */
+function isFor(fields: CommentFields, person: CommentPerson): boolean {
+  return !fields.proposedFor || fields.proposedFor.includes(person.userId);
+}
+
+/**
+ * The store and this package can carry separate copies of the error class:
+ * match its stable name, not its constructor.
+ */
+function isWriteConflict(error: unknown): boolean {
+  return error instanceof Error && error.name === "EntityWriteConflictError";
 }
 
 /** The moved range of the thread at `index`, among those that had a place. */
@@ -509,6 +635,11 @@ function threadOf({ entity, fields }: Held): CommentThread {
             name: fields.resolvedName ?? fields.resolvedBy,
             at: fields.resolvedAt,
           },
+        }
+      : {}),
+    ...(isProposal(fields)
+      ? {
+          proposed: fields.proposedPlace ? { place: fields.proposedPlace } : {},
         }
       : {}),
     remarks: decodeRemarks(entity.content),

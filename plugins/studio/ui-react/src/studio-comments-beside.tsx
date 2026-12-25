@@ -19,6 +19,7 @@ import {
   canRemoveThread,
   passageLine,
   placeComments,
+  proposalSource,
   remarkTime,
 } from "./comment-model";
 import { askStyles as panel } from "./studio-ask-panel.styles";
@@ -108,12 +109,29 @@ export function StudioCommentsBeside(props: {
             }
           />
         )}
-        {!draft && comments.threads.length === 0 && (
-          <p {...stylex.props(s.empty)}>
-            No comments yet. Select words in the entry and choose Comment to say
-            something about them.
-          </p>
+        {comments.proposals.length > 0 && (
+          <section {...stylex.props(s.proposals)} aria-label="Suggested">
+            <h3 {...stylex.props(s.proposalsHead)}>
+              Suggested from conversations
+            </h3>
+            {comments.proposals.map((proposal) => (
+              <Proposal
+                key={proposal.id}
+                proposal={proposal}
+                active={active === proposal.id}
+                comments={comments}
+              />
+            ))}
+          </section>
         )}
+        {!draft &&
+          comments.threads.length === 0 &&
+          comments.proposals.length === 0 && (
+            <p {...stylex.props(s.empty)}>
+              No comments yet. Select words in the entry and choose Comment to
+              say something about them.
+            </p>
+          )}
         {placed.open.map(({ thread, range }) => (
           <Thread
             key={thread.id}
@@ -237,6 +255,80 @@ function NewThread(props: {
   );
 }
 
+/**
+ * What people said about a passage somewhere else, which the brain proposes
+ * as a thread: only this reader sees it until they add it.
+ */
+function Proposal(props: {
+  proposal: CommentThread;
+  active: boolean;
+  comments: StudioCommentsState;
+}): ReactElement {
+  const { proposal, active, comments } = props;
+  const threadId = proposal.id;
+  const [busy, error, run] = useDoing(comments.act);
+  return (
+    <article
+      {...stylex.props(s.card, s.cardProposed, active && s.cardActive)}
+      data-comment-proposal={threadId}
+      aria-current={active ? "true" : undefined}
+    >
+      <p {...stylex.props(s.source)}>{proposalSource(proposal)}</p>
+      <button
+        type="button"
+        {...stylex.props(s.quote)}
+        title="Show this passage in the entry"
+        onClick={() => comments.setActive(threadId)}
+      >
+        {passageLine(proposal.passage)}
+      </button>
+      <Remarks thread={proposal} />
+      <div {...stylex.props(s.actions)}>
+        <Button
+          type="button"
+          size="sm"
+          disabled={busy}
+          onClick={() => void run({ act: "accept", threadId })}
+        >
+          Add to comments
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={() => void run({ act: "dismiss", threadId })}
+        >
+          Dismiss
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" {...stylex.props(s.error)}>
+          {error}
+        </p>
+      )}
+    </article>
+  );
+}
+
+function Remarks(props: { thread: CommentThread }): ReactElement {
+  return (
+    <ol {...stylex.props(s.remarks)}>
+      {props.thread.remarks.map((remark, index) => (
+        <li key={`${remark.at}:${index}`} {...stylex.props(s.remark)}>
+          <span {...stylex.props(s.who)}>
+            {remark.name}
+            <time dateTime={remark.at} {...stylex.props(s.when)}>
+              {remarkTime(remark.at)}
+            </time>
+          </span>
+          <p {...stylex.props(s.said)}>{remark.text}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Thread(props: {
   thread: CommentThread;
   /** Its passage is no longer in the entry. */
@@ -293,19 +385,7 @@ function Thread(props: {
           </div>
         </>
       )}
-      <ol {...stylex.props(s.remarks)}>
-        {thread.remarks.map((remark, index) => (
-          <li key={`${remark.at}:${index}`} {...stylex.props(s.remark)}>
-            <span {...stylex.props(s.who)}>
-              {remark.name}
-              <time dateTime={remark.at} {...stylex.props(s.when)}>
-                {remarkTime(remark.at)}
-              </time>
-            </span>
-            <p {...stylex.props(s.said)}>{remark.text}</p>
-          </li>
-        ))}
-      </ol>
+      <Remarks thread={thread} />
       {thread.resolved ? (
         <>
           <p {...stylex.props(s.resolvedBy)}>

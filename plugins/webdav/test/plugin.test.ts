@@ -582,7 +582,7 @@ describe("the WebDAV plugin and comments", () => {
       .getMessageBus()
       .subscribe(commentListContract.name, async (message) => {
         asked.push(message.payload);
-        return { success: true, data: { threads: [thread] } };
+        return { success: true, data: { threads: [thread], proposals: [] } };
       });
     shell
       .getMessageBus()
@@ -596,7 +596,7 @@ describe("the WebDAV plugin and comments", () => {
       action: { act: "answer", threadId: thread.id, text: "Three minutes." },
     });
 
-    expect(await listed.json()).toEqual({ threads: [thread] });
+    expect(await listed.json()).toEqual({ threads: [thread], proposals: [] });
     expect(await answered.json()).toEqual({ thread });
     expect(asked).toEqual([
       { entityType: "note", entityId: "tea", person: mira },

@@ -115,6 +115,36 @@ export function canRemoveThread(
   return reader.admin || thread.remarks[0]?.by === reader.me;
 }
 
+/** Where a proposed thread's remarks were said, as one line. */
+export function proposalSource(thread: CommentThread): string {
+  return thread.proposed?.place
+    ? `From the conversation in ${thread.proposed.place}`
+    : "From a conversation";
+}
+
+/**
+ * What the page marks: the threads, and the proposal in view, so its
+ * passage can be seen before it is accepted.
+ */
+export function markedThreads(
+  threads: readonly CommentThread[],
+  proposals: readonly CommentThread[],
+  active: string | null,
+): CommentThread[] {
+  const shown = proposals.find(({ id }) => id === active);
+  return shown ? [...threads, shown] : [...threads];
+}
+
+/** What is still proposed once an action's answer has come back. */
+export function withoutProposal(
+  proposals: readonly CommentThread[],
+  action: CommentAction,
+): CommentThread[] {
+  return action.act === "accept" || action.act === "dismiss"
+    ? proposals.filter(({ id }) => id !== action.threadId)
+    : [...proposals];
+}
+
 /** The threads as they are once an action's answer has come back. */
 export function withThread(
   threads: readonly CommentThread[],

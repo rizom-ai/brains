@@ -19,6 +19,11 @@ export function StudioCommentsToggle(props: {
   // Pressing a button can drop the page's selection before the press counts.
   const held = useRef<CommentPassage | null>(null);
   const open = comments.threads.filter((thread) => !thread.resolved).length;
+  const suggested = comments.proposals.length;
+  const count = [
+    ...(open ? [String(open)] : []),
+    ...(suggested ? [`${suggested} suggested`] : []),
+  ];
   return (
     <Button
       type="button"
@@ -48,7 +53,7 @@ export function StudioCommentsToggle(props: {
         else comments.setOpen(!comments.open);
       }}
     >
-      {comments.selected ? "Comment" : open ? `Comments · ${open}` : "Comments"}
+      {comments.selected ? "Comment" : ["Comments", ...count].join(" · ")}
     </Button>
   );
 }

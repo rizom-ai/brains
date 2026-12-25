@@ -18,6 +18,8 @@ export const COMMENT_CONTEXT_LENGTH = 200;
 export const COMMENT_TEXT_LENGTH = 5000;
 /** The most remarks one thread holds. */
 export const COMMENT_THREAD_LENGTH = 200;
+/** The most remarks a proposed thread begins with. */
+export const COMMENT_PROPOSAL_LENGTH = 20;
 
 /**
  * A passage, kept by its words so it is found again after the entry
@@ -85,6 +87,11 @@ export interface CommentThread {
   created: string;
   /** Who resolved it, while it is resolved. */
   resolved?: CommentMark | undefined;
+  /**
+   * While the brain proposes it and nobody has accepted it: where the
+   * remarks were said, by the name people know the place under.
+   */
+  proposed?: { place?: string | undefined } | undefined;
   /** Oldest first; never empty. */
   remarks: CommentRemark[];
 }
@@ -96,6 +103,7 @@ export const commentThreadSchema: z.ZodType<CommentThread, CommentThread> =
     passage: commentPassageSchema,
     created: z.iso.datetime(),
     resolved: commentMarkSchema.optional(),
+    proposed: z.object({ place: z.string().min(1).optional() }).optional(),
     remarks: z.array(commentRemarkSchema).min(1).max(COMMENT_THREAD_LENGTH),
   });
 
@@ -114,6 +122,11 @@ export interface CommentListRequest {
 export interface CommentListResponse {
   /** Every thread of the entry, resolved ones too, oldest first. */
   threads: CommentThread[];
+  /**
+   * What the brain proposes as threads and this person may accept or
+   * dismiss, oldest first. They are no threads yet: nobody else sees them.
+   */
+  proposals: CommentThread[];
 }
 /** The threads of an entry the person can read; an error when they cannot. */
 export const commentListContract: BusContract<
@@ -123,7 +136,10 @@ export const commentListContract: BusContract<
 > = defineBusContract({
   channel: "comments:list",
   request: z.object({ ...entry, person: commentPersonSchema }),
-  response: z.object({ threads: z.array(commentThreadSchema) }),
+  response: z.object({
+    threads: z.array(commentThreadSchema),
+    proposals: z.array(commentThreadSchema),
+  }),
   delivery: "request",
 });
 
@@ -133,7 +149,9 @@ export const commentListContract: BusContract<
  * - `answer`: one more remark in a thread;
  * - `resolve` and `reopen`;
  * - `attach`: the thread is about another passage from now on;
- * - `remove`: the thread is gone; for whoever opened it, or an admin.
+ * - `remove`: the thread is gone; for whoever opened it, or an admin;
+ * - `accept`: what the brain proposed is a thread from now on;
+ * - `dismiss`: what the brain proposed is gone.
  */
 export type CommentAction =
   | {
@@ -147,7 +165,9 @@ export type CommentAction =
   | { act: "resolve"; threadId: string }
   | { act: "reopen"; threadId: string }
   | { act: "attach"; threadId: string; passage: CommentPassage }
-  | { act: "remove"; threadId: string };
+  | { act: "remove"; threadId: string }
+  | { act: "accept"; threadId: string }
+  | { act: "dismiss"; threadId: string };
 export const commentActionSchema: z.ZodType<CommentAction, CommentAction> =
   z.discriminatedUnion("act", [
     z.object({
@@ -165,6 +185,8 @@ export const commentActionSchema: z.ZodType<CommentAction, CommentAction> =
       passage: commentPassageSchema,
     }),
     z.object({ act: z.literal("remove"), threadId }),
+    z.object({ act: z.literal("accept"), threadId }),
+    z.object({ act: z.literal("dismiss"), threadId }),
   ]);
 
 export interface CommentActRequest {
@@ -240,5 +262,71 @@ export const commentFollowContract: BusContract<
   channel: "comments:follow",
   request: z.object({ ...entry, before: z.string(), after: z.string() }),
   response: z.object({ moved: z.number().int().nonnegative() }),
+  delivery: "request",
+});
+
+/**
+ * Something people said about a passage of an entry, somewhere else: the
+ * brain proposes it as a thread. It becomes one when a person accepts it.
+ */
+export interface CommentProposal {
+  entityType: string;
+  entityId: string;
+  /** The words of the entry it was about. Words the entry lacks propose nothing. */
+  quote: string;
+  /** What was said, as it was said and by whom, oldest first. */
+  remarks: CommentRemark[];
+  /** The conversation it was said in. */
+  conversationId: string;
+  /** The name people know that conversation's place under. */
+  place?: string | undefined;
+  /**
+   * The user ids of the people it was said among: only they see it until
+   * it is accepted. Without it, everyone who can read the entry does.
+   */
+  audience?: string[] | undefined;
+  /** The same for the same remarks, however often they are read. */
+  key: string;
+}
+export const commentProposalSchema: z.ZodType<
+  CommentProposal,
+  CommentProposal
+> = z.object({
+  ...entry,
+  quote: z.string().min(1).max(COMMENT_PASSAGE_LENGTH),
+  remarks: z.array(commentRemarkSchema).min(1).max(COMMENT_PROPOSAL_LENGTH),
+  conversationId: z.string().min(1).max(500),
+  place: z.string().trim().min(1).max(200).optional(),
+  audience: z.array(z.string().min(1)).min(1).max(1000).optional(),
+  key: z.string().min(1).max(500),
+});
+
+/**
+ * What became of a proposal:
+ * - `proposed`: it waits for a person;
+ * - `duplicate`: these remarks were proposed before;
+ * - `no-passage`: the entry does not have those words;
+ * - `no-entry`: there is no such entry.
+ */
+export type CommentProposalOutcome =
+  "proposed" | "duplicate" | "no-passage" | "no-entry";
+
+/**
+ * The brain proposes a thread. It names no person: nobody asked for it, and
+ * who may see it is settled by the entry and the audience.
+ */
+export const commentProposeContract: BusContract<
+  z.ZodType<CommentProposal, CommentProposal>,
+  z.ZodType<
+    { outcome: CommentProposalOutcome },
+    { outcome: CommentProposalOutcome }
+  >,
+  "request"
+> = defineBusContract({
+  channel: "comments:propose",
+  request: commentProposalSchema,
+  response: z.object({
+    outcome: z.enum(["proposed", "duplicate", "no-passage", "no-entry"]),
+  }),
   delivery: "request",
 });
