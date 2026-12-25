@@ -49,6 +49,31 @@ const input = {
   since: 2,
   personal: false,
 };
+it("anchors planning, expertise and retrospectives to the visible discussion", async () => {
+  for (const [kind, marker] of [
+    ["planning", "dependencies"],
+    ["expertise", "contribution"],
+    ["retro", "lessons"],
+  ] as const) {
+    const review = reviewInput.parse({ ...input, kind });
+    const result = await reviewDiscussion(
+      source,
+      review,
+      "",
+      async (prompt) => {
+        expect(prompt).toContain(marker);
+        expect(prompt).not.toContain("Old secret");
+        return {
+          points: [
+            { index: 0, kind: "proposal", text: "Consider the launch date" },
+            { index: 7, kind: "proposal", text: "unsupported" },
+          ],
+        };
+      },
+    );
+    expect(result.points.map((p) => p.from)).toEqual(["Ada"]);
+  }
+});
 it("requires a joined brain, rejects invented citations and excludes messages outside the meeting", async () => {
   let prompt = "";
   const generate = async (

@@ -36,6 +36,23 @@ export function DiscussionReview({
   const api = useStudioApi();
   const owner = studioPrincipalId();
   const meeting = kind === "meeting";
+  const mode = {
+    planning: ["Plan together", "Project goal", "Draft plan"],
+    expertise: [
+      "Who could help?",
+      "What do you need help with?",
+      "Find contributions",
+    ],
+    retro: [
+      "Retrospective",
+      "Focus for the retrospective",
+      "Draft retrospective",
+    ],
+    decision: ["Propose a decision", "Decision to consider", "Draft proposal"],
+    meeting: ["Meeting mode", "Meeting agenda", "Update minutes"],
+    commitments: ["Commitments", "Focus for commitments", "Find commitments"],
+  } as const;
+  const [heading, focus, runLabel] = mode[kind];
   const commitments = kind === "commitments";
   const [agenda, edit] = useState("");
   const [personal, setPersonal] = useState(false);
@@ -66,7 +83,12 @@ export function DiscussionReview({
         setView(result);
         if (!meeting)
           revise(
-            result.points.map((p) => `${labels[p.kind]}: ${p.text}`).join("\n"),
+            result.points
+              .map(
+                (p) =>
+                  `${kind === "expertise" ? p.from : labels[p.kind]}: ${p.text}`,
+              )
+              .join("\n"),
           );
       } catch {
         // Stop autonomous updates on errors; only show a private, provider-independent failure.
@@ -127,37 +149,22 @@ export function DiscussionReview({
       aria-label="Private discussion review"
       className={chatClass("", roomStyles.review)}
     >
-      <strong>
-        {commitments
-          ? "Commitments"
-          : meeting
-            ? "Meeting mode"
-            : "Propose a decision"}{" "}
-        · Private
-      </strong>
+      <strong>{heading} · Private</strong>
       <small>
         Uses recent readable room messages. Check evidence before sharing.{" "}
         {commitments
           ? "Possible promises and questions only. Someone may have followed up elsewhere. Nothing is posted or assigned automatically."
-          : "No posting or record creation."}
+          : kind === "expertise"
+            ? "Suggestions reflect recent contributions, not qualifications or availability."
+            : kind === "planning" || kind === "retro"
+              ? "Review proposed steps individually before adding shared cards."
+              : "No posting or record creation."}
       </small>
       <Textarea
-        aria-label={
-          commitments
-            ? "Focus for commitments"
-            : meeting
-              ? "Meeting agenda"
-              : "Decision to consider"
-        }
+        aria-label={focus}
         maxLength={800}
         value={agenda}
-        placeholder={
-          commitments
-            ? "Optional topic"
-            : meeting
-              ? "Agenda and questions"
-              : "What needs deciding?"
-        }
+        placeholder={focus}
         onChange={(e) => edit(e.target.value)}
       />
       <label>
@@ -173,14 +180,13 @@ export function DiscussionReview({
         <Button
           type="button"
           size="sm"
-          disabled={busy}
+          disabled={
+            busy ||
+            ((kind === "planning" || kind === "expertise") && !agenda.trim())
+          }
           onClick={() => void run(live)}
         >
-          {commitments
-            ? "Find commitments"
-            : meeting
-              ? "Update minutes"
-              : "Draft proposal"}
+          {runLabel}
         </Button>
         {meeting &&
           (live ? (
@@ -242,9 +248,11 @@ export function DiscussionReview({
       {view?.points.map((point, i) => (
         <details key={JSON.stringify([point.id, i, point.text])}>
           <summary>
-            {commitments && point.kind === "action"
-              ? "Possible commitment"
-              : labels[point.kind]}{" "}
+            {kind === "expertise"
+              ? point.from
+              : commitments && point.kind === "action"
+                ? "Possible commitment"
+                : labels[point.kind]}{" "}
             · {point.text}
           </summary>
           <p>
@@ -257,6 +265,8 @@ export function DiscussionReview({
           >
             Open evidence
           </a>
+          {(kind === "planning" || kind === "retro") &&
+            point.kind === "action" && <TaskProposal title={point.text} />}
           {commitments && (
             <>
               <p>
