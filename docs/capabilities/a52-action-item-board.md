@@ -1,5 +1,6 @@
 ---
 id: A52
+# Reviewed at alpha.1218: commitments and prerequisites extend cards, not a second board.
 # Reviewed at alpha.1214: decision follow-through requires matching revision and team audience.
 theme: Shared team memory
 title: A board for action items

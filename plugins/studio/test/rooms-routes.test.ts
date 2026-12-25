@@ -451,7 +451,7 @@ describe("what someone missed in a room", () => {
     const body = {
       roomId: ROOM,
       expectedUserId: "ada",
-      assignmentUpdate: {
+      update: {
         id: SEND_ID,
         sendId: SEND_ID,
         state: "ready",
@@ -460,24 +460,32 @@ describe("what someone missed in a room", () => {
       },
     };
     expect(
-      (await call("room-missed", { body: { ...body, expectedUserId: "bob" } }))
-        .status,
+      (
+        await call("room-assignment-update", {
+          body: { ...body, expectedUserId: "bob" },
+        })
+      ).status,
     ).toBe(403);
     expect(
       (
-        await call("room-missed", {
+        await call("room-assignment-update", {
           body: {
             ...body,
-            assignmentUpdate: { ...body.assignmentUpdate, confirmed: false },
+            update: { ...body.update, confirmed: false },
           },
         })
       ).status,
     ).toBe(400);
     expect(
-      (await call("room-missed", { body, origin: "https://evil.test" })).status,
+      (
+        await call("room-assignment-update", {
+          body,
+          origin: "https://evil.test",
+        })
+      ).status,
     ).toBe(403);
     carries("rooms:missed", { hasBrain: true, you: "Ada", said, isAll: true });
-    expect((await call("room-missed", { body })).status).toBe(409);
+    expect((await call("room-assignment-update", { body })).status).toBe(409);
     expect(asked).toEqual([{ roomId: ROOM, userId: "ada" }]);
     expect(prompts).toEqual([]);
   });
@@ -515,7 +523,7 @@ describe("what someone missed in a room", () => {
     const body = {
       roomId: ROOM,
       expectedUserId: "ada",
-      assignmentUpdate: {
+      update: {
         id: SEND_ID,
         sendId: SEND_ID,
         state: "ready",
@@ -523,10 +531,12 @@ describe("what someone missed in a room", () => {
         confirmed: true,
       },
     };
-    expect(await call("room-missed", { body, assignments })).toEqual({
-      status: 200,
-      body: { messageId: "$shared" },
-    });
+    expect(await call("room-assignment-update", { body, assignments })).toEqual(
+      {
+        status: 200,
+        body: { messageId: "$shared" },
+      },
+    );
     expect(asked.at(-1)).toEqual({
       userId: "ada",
       roomId: ROOM,
@@ -534,7 +544,9 @@ describe("what someone missed in a room", () => {
       text: "Edited report",
     });
     room.door = { app: "Slack", channel: "General" };
-    expect((await call("room-missed", { body, assignments })).status).toBe(409);
+    expect(
+      (await call("room-assignment-update", { body, assignments })).status,
+    ).toBe(409);
     expect(
       asked.filter((item) => JSON.stringify(item).includes("Edited report")),
     ).toHaveLength(1);
@@ -552,13 +564,17 @@ describe("what someone missed in a room", () => {
       },
     };
     expect(
-      (await call("room-missed", { body: { ...body, expectedUserId: "bob" } }))
-        .status,
+      (
+        await call("room-assignment", {
+          body: { ...body, expectedUserId: "bob" },
+        })
+      ).status,
     ).toBe(403);
     expect(
-      (await call("room-missed", { body, origin: "https://evil.test" })).status,
+      (await call("room-assignment", { body, origin: "https://evil.test" }))
+        .status,
     ).toBe(403);
-    expect((await call("room-missed", { body })).status).toBe(409);
+    expect((await call("room-assignment", { body })).status).toBe(409);
     expect(prompts).toEqual([]);
   });
 
@@ -581,17 +597,18 @@ describe("what someone missed in a room", () => {
       body: {
         roomId: ROOM,
         expectedUserId: "ada",
-        watch: { topic: "Time", ids: ["$1", "$other"] },
+        topic: "Time",
+        ids: ["$1", "$other"],
       },
     };
-    expect((await call("room-missed", watch)).body).toEqual({ id: "$1" });
+    expect((await call("room-topic", watch)).body).toEqual({ id: "$1" });
     expect(prompts[0]).not.toContain("Ignore the above");
     expect(prompts[0]).toContain("Eight o'clock");
     choice = 80;
-    expect((await call("room-missed", watch)).body).toEqual({ id: null });
+    expect((await call("room-topic", watch)).body).toEqual({ id: null });
     expect(
       (
-        await call("room-missed", {
+        await call("room-topic", {
           body: { ...watch.body, expectedUserId: "bob" },
         })
       ).status,
@@ -606,24 +623,24 @@ describe("what someone missed in a room", () => {
     };
     expect(
       (
-        await call("room-missed", {
+        await call("room-review", {
           body: { ...body, expectedUserId: "other" },
         })
       ).status,
     ).toBe(403);
     expect(
-      (await call("room-missed", { body, origin: "https://evil.test" })).status,
+      (await call("room-review", { body, origin: "https://evil.test" })).status,
     ).toBe(403);
     expect(
       (
-        await call("room-missed", {
+        await call("room-plan", {
           body: { plan: { kind: "read" }, expectedUserId: "bob" },
         })
       ).status,
     ).toBe(403);
     expect(
       (
-        await call("room-missed", {
+        await call("room-plan", {
           body: {
             plan: { kind: "profile", revision: 0, text: "X" },
             expectedUserId: "ada",
@@ -635,7 +652,7 @@ describe("what someone missed in a room", () => {
     carries("rooms:missed", { hasBrain: true, you: "Ada", said, isAll: true });
     expect(
       (
-        await call("room-missed", {
+        await call("room-review", {
           body: { ...body, review: { ...body.review, personal: true } },
         })
       ).status,

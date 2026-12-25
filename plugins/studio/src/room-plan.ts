@@ -4,12 +4,14 @@ import {
   roomsListContract,
   type AuthPrincipal,
   type Room,
+  type RoomMissedView,
+  type RoomsView,
 } from "@brains/contracts";
 import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
 import type { StudioContext } from "./studio-context";
 import type { RoomVault } from "./room-vault";
 import { roomAnalyst, type RoomAssignments } from "./room-assignments";
-import { relatedMessage } from "./room-missed";
+import { fitting, relatedMessage } from "./room-missed";
 import {
   ruleSchema,
   type PlanView,
@@ -46,6 +48,19 @@ const schema: z.ZodType<Plan> = z.object({
   ),
 });
 const interval = 15 * 60000;
+/** More than a room can be read back, so nothing is checked twice. */
+const MOST_SEEN = 500;
+
+/** What a check reads and does as the person who asked for it. */
+export interface PlanWork {
+  read: (roomId: string) => Promise<RoomMissedView>;
+  run: (
+    rule: Rule,
+    ids: string[],
+    source: RoomMissedView,
+  ) => Promise<string | null>;
+}
+type Rooms = Pick<RoomsView, "rooms" | "waitsFor">;
 const scope = ({ personId, userId }: Owner): string =>
   JSON.stringify([personId, userId]);
 const eligible = (
@@ -61,20 +76,20 @@ const eligible = (
       r.people.some((p) => p.is === "brain") &&
       r.people.some((p) => p.is === "you" && (!person || p.id === person)),
   );
+/** Whether a room cannot be told yet, rather than being gone for them. */
+const isAwaited = ({ rooms, waitsFor }: Rooms, roomId: string): boolean =>
+  waitsFor !== undefined ||
+  ["starting", "keys-elsewhere"].includes(
+    rooms.find(({ id }) => id === roomId)?.access ?? "",
+  );
+const isDue = (entry: Entry, now: number): boolean =>
+  entry.expires <= now || (entry.rule.remaining > 0 && entry.rule.next <= now);
+
 function visible(plan: Plan, rooms: Room[]): PlanView {
   const { profile, through, revision } = plan;
-  const rules = plan.entries.flatMap(({ rule, person }) => {
-    const room = eligible(rooms, rule.roomId, person);
-    if (!room) return [];
-    return [
-      {
-        ...rule,
-        match: room.recent?.some((m) => m.id === rule.match)
-          ? rule.match
-          : undefined,
-      },
-    ];
-  });
+  const rules = plan.entries
+    .filter(({ rule, person }) => eligible(rooms, rule.roomId, person))
+    .map(({ rule }) => rule);
   return { profile, through, revision, rules, observed: Date.now() };
 }
 /** One sealed private plan. Scheduler claims advance before generation; a stale result cannot recreate stopped work. */
@@ -152,35 +167,65 @@ export class RoomPlan {
       ? visible(plan, rooms)
       : null;
   }
+  /** Every check that is due, each on its own: one that fails holds up none. */
   async tick(
     owner: Owner,
-    rooms: Room[],
+    view: Rooms,
     now: number,
-    run: (ids: string[], rule: Rule) => Promise<string | null>,
+    work: PlanWork,
   ): Promise<void> {
+    const { plan } = await this.snapshot(owner);
+    for (const entry of plan.entries)
+      if (isDue(entry, now)) await this.check(owner, view, now, work, entry);
+  }
+  private async check(
+    owner: Owner,
+    view: Rooms,
+    now: number,
+    { read, run }: PlanWork,
+    due: Entry,
+  ): Promise<void> {
+    const { roomId } = due.rule;
+    const isOver = now >= due.expires;
+    // Its room is still starting: it stays due, and is looked at again.
+    if (!isOver && isAwaited(view, roomId)) return;
+    const isOpen = !isOver && eligible(view.rooms, roomId, due.person);
+    const source = isOpen ? await read(roomId).catch(() => null) : null;
+    if (isOpen && !source) return;
+    // Another host may have gone ahead while the room was read.
     const { key, token, plan } = await this.snapshot(owner);
     const entry = plan.entries.find(
-      (e) => e.expires <= now || (e.rule.remaining && e.rule.next <= now),
+      ({ rule }) => rule.id === due.rule.id && rule.next === due.rule.next,
     );
     if (!entry) return;
-    const { rule } = entry;
-    const room = eligible(rooms, rule.roomId, entry.person);
-    if (!room || now >= entry.expires) {
+    if (!source) {
       plan.entries = plan.entries.filter((e) => e !== entry);
       plan.revision++;
       await this.vault.replace(key, token, plan);
       return;
     }
-    const ids = (room.recent ?? [])
-      .filter((m) => m.sentAt >= entry.since && !entry.seen.includes(m.id))
-      .map((m) => m.id);
-    entry.seen = Array.from(new Set([...ids, ...entry.seen])).slice(0, 100);
+    const { rule } = entry;
+    const said = source.said.filter(
+      (message) =>
+        !message.own &&
+        message.id !== undefined &&
+        message.sentAt >= entry.since &&
+        !entry.seen.includes(message.id),
+    );
+    const checked = fitting(said);
+    const ids = checked.flatMap(({ id }) => id ?? []);
     const period = rule.cadence === "weekly" ? 7 * 86400000 : 86400000;
     if (rule.cadence) {
       const elapsed = Math.floor((now - rule.next) / period) + 1;
       rule.next += elapsed * period;
       rule.remaining = Math.max(0, rule.remaining - elapsed);
     } else {
+      const since = Math.max(entry.since, rule.next - interval);
+      rule.skipped =
+        checked.length < said.length ||
+        (!source.isAll && (source.reaches ?? 0) > since) ||
+        undefined;
+      entry.seen = [...new Set([...ids, ...entry.seen])].slice(0, MOST_SEEN);
       rule.next = now + interval;
       rule.remaining--;
     }
@@ -192,7 +237,7 @@ export class RoomPlan {
     const claim = await this.vault.replace(key, token, plan);
     if (!claim || !active) return;
     try {
-      const match = await run(ids, rule);
+      const match = await run(rule, ids, source);
       if (rule.cadence) {
         rule.status =
           match === "started"
@@ -241,8 +286,57 @@ export class RoomPlan {
     runtime: ServiceRuntime,
     context: StudioContext,
     assignments: RoomAssignments,
+    /** Tell someone that a scheduled analysis is ready for them. */
+    tell: (userId: string) => Promise<void>,
   ): () => void {
     const stop = new AbortController();
+    const unavailable = (): void =>
+      runtime.logger.warn("Private room checks unavailable");
+    const look = async (owner: AuthPrincipal): Promise<void> => {
+      const { plan } = await this.snapshot(owner);
+      const now = Date.now();
+      if (!plan.entries.some((entry) => isDue(entry, now))) return;
+      const { userId, personId } = owner;
+      const view = await context.messaging.request(roomsListContract, {
+        userId,
+      });
+      if (view.status !== "answered") return;
+      await this.tick(owner, view.data, now, {
+        read: async (roomId) => {
+          const source = await context.messaging.request(roomMissedContract, {
+            userId,
+            roomId,
+          });
+          if (source.status !== "answered" || !source.data.hasBrain)
+            throw new Error("Room unavailable");
+          return source.data;
+        },
+        run: async (rule, ids, source) => {
+          stop.signal.throwIfAborted();
+          if (!rule.cadence)
+            return (
+              await relatedMessage(
+                context,
+                source,
+                { topic: rule.topic, ids },
+                AbortSignal.any([stop.signal, AbortSignal.timeout(60000)]),
+              )
+            ).id;
+          const result = await assignments.request(
+            JSON.stringify([personId, userId, rule.roomId]),
+            {
+              action: "start",
+              id: crypto.randomUUID(),
+              instruction: rule.topic,
+            },
+            source,
+            roomAnalyst(context),
+            { finished: () => void tell(userId).catch(unavailable) },
+          );
+          return result.state === "working" ? "started" : result.state;
+        },
+      });
+    };
     let busy = false;
     const poll = async (): Promise<void> => {
       if (busy || stop.signal.aborted) return;
@@ -250,8 +344,7 @@ export class RoomPlan {
       try {
         const keys = await this.vault.keys("plan:");
         if (!keys.size) return;
-        const people = await runtime.auth()?.listUsers();
-        for (const owner of people ?? []) {
+        for (const owner of (await runtime.auth()?.listUsers()) ?? []) {
           stop.signal.throwIfAborted();
           if (
             owner.status !== "active" ||
@@ -259,60 +352,15 @@ export class RoomPlan {
             !keys.has(this.vault.key("plan", scope(owner)))
           )
             continue;
-          const { plan } = await this.snapshot(owner);
-          const now = Date.now();
-          if (
-            !plan.entries.some(
-              (e) =>
-                e.expires <= now || (e.rule.remaining && e.rule.next <= now),
-            )
-          )
-            continue;
-          const { userId } = owner;
-          const view = await context.messaging.request(roomsListContract, {
-            userId,
-          });
-          if (view.status !== "answered") continue;
-          await this.tick(owner, view.data.rooms, now, async (ids, rule) => {
-            const source = await context.messaging.request(roomMissedContract, {
-              userId,
-              roomId: rule.roomId,
-            });
-            if (source.status !== "answered" || !source.data.hasBrain)
-              throw new Error("Room unavailable");
-            stop.signal.throwIfAborted();
-            if (rule.cadence) {
-              const result = await assignments.request(
-                JSON.stringify([owner.personId, userId, rule.roomId]),
-                {
-                  action: "start",
-                  id: crypto.randomUUID(),
-                  instruction: rule.topic,
-                },
-                source.data,
-                roomAnalyst(context),
-              );
-              return result.state === "working" ? "started" : result.state;
-            }
-            return (
-              await relatedMessage(
-                context,
-                source.data,
-                { topic: rule.topic, ids },
-                AbortSignal.any([stop.signal, AbortSignal.timeout(60000)]),
-              )
-            ).id;
-          });
+          // One person's plan that cannot be read holds up nobody else's.
+          await look(owner).catch(unavailable);
         }
       } finally {
         busy = false;
       }
     };
     const timer = setInterval(
-      () =>
-        void poll().catch(() =>
-          runtime.logger.warn("Private room checks unavailable"),
-        ),
+      () => void poll().catch(unavailable),
       60000,
     ).unref();
     return (): void => {

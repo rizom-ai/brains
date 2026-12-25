@@ -76,6 +76,9 @@ describe("the Studio package's registered surface", () => {
     ).toEqual([
       ["grouping-definitions", "entity", "@brains/studio", []],
       ["project", "entity", "@brains/studio", []],
+      ["review", "entity", "@brains/studio", []],
+      ["assignment", "entity", "@brains/studio", []],
+      ["milestone", "entity", "@brains/studio", []],
       ["studio", "service", "@brains/studio", []],
     ]);
     // The agent's workspace tools are the shell's, Studio or not. Studio adds
@@ -116,6 +119,11 @@ describe("the Studio package's registered surface", () => {
       "GET /studio/api/room-messages exact",
       "POST /studio/api/room-pickup exact",
       "POST /studio/api/room-missed exact",
+      "POST /studio/api/room-review exact",
+      "POST /studio/api/room-plan exact",
+      "POST /studio/api/room-topic exact",
+      "POST /studio/api/room-assignment exact",
+      "POST /studio/api/room-assignment-update exact",
       "GET /studio/api/room-readers exact",
       "GET /studio/api/room-news exact",
       "GET /studio/api/room-file exact",
