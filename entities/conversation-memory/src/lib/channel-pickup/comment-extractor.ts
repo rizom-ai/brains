@@ -95,15 +95,18 @@ never cite one.
 
 Return under candidates everything in the new messages that is said about
 the entry, each with:
+- messages: the number of the new message that raises it, then the numbers of the new messages that answer it, in the order they were written. A message belongs to one candidate only;
+- says: in a few words, what the message claims, asks or proposes about what the entry says ("doubts the time: the ferry leaves earlier"); "nothing" when it says nothing about what the entry says;
 - kind: what it turns out to be:
-  - "passage": a question about, a doubt about, a correction of, an addition to or a proposed change of particular words of the entry ("is eleven right? the ferry leaves at 22:40");
+  - "passage": a question about, a doubt about, a correction of, an addition to or a proposed change of particular words of the entry ("is eleven right? the ferry leaves at 22:40"). It says something about what those words say: whether they are right, clear or complete;
+  - "related": on the subject of some words of the entry, but saying nothing about those words: work someone takes on, a wish, a memory, news ("I'll order the candles on Monday", "let's hope it stays dry");
   - "whole-entry": about the entry as a whole, with no particular words it is about ("nice piece", "this needs an intro");
-  - "other": anything else;
-- quote: the words of the entry it is about, copied from the entry exactly as they stand there: the shortest stretch that carries what is talked about, at most a sentence. Never words from the messages;
-- messages: the number of the new message that raises it, then the numbers of the new messages that answer it, in the order they were written. A message belongs to one candidate only.
+  - "other": anything else: telling people the entry exists or asking them to read it ("I put it in the brain, have a look"), thanks, chatter;
+- quote: the words of the entry it is about, copied from the entry exactly as they stand there: the shortest stretch that carries what is talked about, at most a sentence. Never words from the messages.
 
-Only candidates of kind "passage" are kept. Most new messages hold none:
-return an empty list then.`;
+Only candidates of kind "passage" are kept: what a reader of the entry
+would want to see beside those words. Most new messages hold none: return
+an empty list then.`;
 }
 
 /**

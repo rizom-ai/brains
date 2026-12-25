@@ -88,6 +88,7 @@ describe("ChannelCommentExtractor", () => {
   it("keeps what was said about a passage, word for word and under each speaker's name", async () => {
     const { extractor, generate } = extractorReturning([
       {
+        says: "doubts it",
         kind: "passage",
         quote: "The lanterns go out at eleven",
         messages: [11, 12],
@@ -127,6 +128,7 @@ describe("ChannelCommentExtractor", () => {
   it("proposes nothing on words the entry does not have", async () => {
     const { extractor } = extractorReturning([
       {
+        says: "doubts it",
         kind: "passage",
         quote: "The fireworks start at midnight on the west pier",
         messages: [11],
@@ -137,8 +139,18 @@ describe("ChannelCommentExtractor", () => {
 
   it("keeps only what is about a passage", async () => {
     const { extractor } = extractorReturning([
-      { kind: "whole-entry", quote: "Doors open at six", messages: [11] },
-      { kind: "other", quote: "Doors open at six", messages: [12] },
+      {
+        says: "nothing",
+        kind: "whole-entry",
+        quote: "Doors open at six",
+        messages: [11],
+      },
+      {
+        says: "nothing",
+        kind: "other",
+        quote: "Doors open at six",
+        messages: [12],
+      },
     ]);
     expect(
       (await extractor.extract(input([question, answer]))).comments,
@@ -150,10 +162,30 @@ describe("ChannelCommentExtractor", () => {
     const guest = said(13, "guest", "Eleven feels early to me.");
     const asked = said(14, tomas, "Brain, when does the ferry leave?", true);
     const { extractor } = extractorReturning([
-      { kind: "passage", quote: "on the quay", messages: [9] },
-      { kind: "passage", quote: "go out at eleven", messages: [13] },
-      { kind: "passage", quote: "the last ferry", messages: [14] },
-      { kind: "passage", quote: "Doors open at six", messages: [99] },
+      {
+        says: "doubts it",
+        kind: "passage",
+        quote: "on the quay",
+        messages: [9],
+      },
+      {
+        says: "doubts it",
+        kind: "passage",
+        quote: "go out at eleven",
+        messages: [13],
+      },
+      {
+        says: "doubts it",
+        kind: "passage",
+        quote: "the last ferry",
+        messages: [14],
+      },
+      {
+        says: "doubts it",
+        kind: "passage",
+        quote: "Doors open at six",
+        messages: [99],
+      },
     ]);
     expect(
       (await extractor.extract(input([guest, asked], [earlier]))).comments,
@@ -165,6 +197,7 @@ describe("ChannelCommentExtractor", () => {
     const later = said(13, noor, "It is on festival nights.");
     const { extractor } = extractorReturning([
       {
+        says: "doubts it",
         kind: "passage",
         quote: "The lanterns go out at eleven",
         messages: [11, 12, 13],
@@ -179,12 +212,23 @@ describe("ChannelCommentExtractor", () => {
   it("puts a message in one thread only", async () => {
     const { extractor } = extractorReturning([
       {
+        says: "doubts it",
         kind: "passage",
         quote: "The lanterns go out at eleven",
         messages: [11, 12],
       },
-      { kind: "passage", quote: "the last ferry", messages: [12] },
-      { kind: "passage", quote: "Doors open at six", messages: [11] },
+      {
+        says: "doubts it",
+        kind: "passage",
+        quote: "the last ferry",
+        messages: [12],
+      },
+      {
+        says: "doubts it",
+        kind: "passage",
+        quote: "Doors open at six",
+        messages: [11],
+      },
     ]);
     const { comments } = await extractor.extract(input([question, answer]));
     expect(comments.map(({ sourcePosition }) => sourcePosition)).toEqual([11]);

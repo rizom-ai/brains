@@ -7,16 +7,18 @@ import { z } from "@brains/utils/zod";
  */
 export const commentCandidateKindSchema: z.ZodEnum<{
   passage: "passage";
+  related: "related";
   "whole-entry": "whole-entry";
   other: "other";
-}> = z.enum(["passage", "whole-entry", "other"]);
+}> = z.enum(["passage", "related", "whole-entry", "other"]);
 
 type ChannelCommentExtractionSchema = z.ZodObject<{
   candidates: z.ZodArray<
     z.ZodObject<{
+      messages: z.ZodArray<z.ZodNumber>;
+      says: z.ZodString;
       kind: typeof commentCandidateKindSchema;
       quote: z.ZodString;
-      messages: z.ZodArray<z.ZodNumber>;
     }>
   >;
 }>;
@@ -26,11 +28,18 @@ export const channelCommentExtractionSchema: ChannelCommentExtractionSchema =
   z.object({
     candidates: z.array(
       z.object({
+        /** The message that raises it, then the answers to it, in order. */
+        messages: z.array(z.number().int()),
+        /**
+         * What the message says about words of the entry. Asked for before
+         * the kind, so the model settles what is said before it judges:
+         * left to judge first, it takes any mention of the entry for a
+         * comment on it.
+         */
+        says: z.string(),
         kind: commentCandidateKindSchema,
         /** The words of the entry it is about, copied from the entry. */
         quote: z.string(),
-        /** The message that raises it, then the answers to it, in order. */
-        messages: z.array(z.number().int()),
       }),
     ),
   });

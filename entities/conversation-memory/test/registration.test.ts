@@ -196,6 +196,7 @@ describe("the conversation-memory package's registered surface", () => {
     const main = await installed();
     expect(main.evals).toEqual([
       "conversation-memory:extractChannelActionItems",
+      "conversation-memory:extractChannelComments",
       "conversation-memory:extractChannelDecisions",
       "conversation-memory:retrieveMemory",
       "conversation-memory:buildAgentContext",

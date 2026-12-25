@@ -96,6 +96,17 @@ const evalChannelDecisionsInputSchema = z.object({
   messages: evalChannelMessagesSchema,
 });
 
+const evalChannelCommentsInputSchema = z.object({
+  /** How many leading messages an earlier run already processed. */
+  processedThrough: z.number().int().min(0).default(0),
+  /** The entry the channel is talking about. */
+  entry: z.object({
+    title: z.string().min(1).optional(),
+    content: z.string().min(1),
+  }),
+  messages: evalChannelMessagesSchema,
+});
+
 const evalChannelInputSchema = z.object({
   /** How many leading messages an earlier run already processed. */
   processedThrough: z.number().int().min(0).default(0),
@@ -408,6 +419,28 @@ export function registerChannelActionItems(
       withdrawals: withdrawals.map((withdrawal) => ({
         card: withdrawal.cardId,
         message: withdrawal.sourcePosition,
+      })),
+    };
+  });
+  runtime.evalHandler("extractChannelComments", async (input: unknown) => {
+    const parsed = evalChannelCommentsInputSchema.parse(input);
+    const positioned = evalChannelMessages(parsed.messages);
+    const { comments } = await new ChannelCommentExtractor(
+      context,
+      context.logger.child("ChannelCommentExtractor"),
+    ).extract({
+      entry: { entityType: "note", id: "eval-entry", ...parsed.entry },
+      context: positioned.slice(0, parsed.processedThrough),
+      fresh: positioned.slice(parsed.processedThrough),
+    });
+    return {
+      count: comments.length,
+      comments: comments.map((comment) => ({
+        quote: comment.quote,
+        message: comment.sourcePosition,
+        remarks: comment.remarks.length,
+        by: comment.remarks.map(({ name }) => name).join(", "),
+        said: comment.remarks.map(({ text }) => text).join("\n"),
       })),
     };
   });
