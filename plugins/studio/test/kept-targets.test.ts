@@ -143,16 +143,21 @@ describe("a group's records in its members' reads, with real auth and entities",
     ).toEqual(["minutes", "plan"]);
     expect(await sharing.keptTargets(carol)).toEqual([]);
     expect(await lists(carol)).toEqual([]);
-    // A Public account in the group, and an Admin, who reads by role.
-    expect(await sharing.keptTargets(guest)).toEqual([]);
+    // A guest, whose account is Public, is a member like the others.
+    expect(
+      (await sharing.keptTargets(guest)).map(({ entityId }) => entityId).sort(),
+    ).toEqual(["minutes", "plan"]);
+    // An Admin reads by role.
     expect(await sharing.keptTargets(await principal(adminId))).toEqual([]);
 
-    await auth.peopleGroups.apply(adminId, {
-      action: "remove-member",
-      groupId: board,
-      personId: bob.personId,
-    });
-    expect(await sharing.keptTargets(bob)).toEqual([]);
-    expect(await lists(bob)).toEqual([]);
+    for (const leaving of [bob, guest]) {
+      await auth.peopleGroups.apply(adminId, {
+        action: "remove-member",
+        groupId: board,
+        personId: leaving.personId,
+      });
+      expect(await sharing.keptTargets(leaving)).toEqual([]);
+      expect(await lists(leaving)).toEqual([]);
+    }
   });
 });

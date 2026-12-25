@@ -1,3 +1,4 @@
+import { permissionToVisibilityScope } from "@brains/contracts";
 import {
   isVisibleWithinScope,
   type BaseEntity,
@@ -62,10 +63,12 @@ export async function ownView(
   context: StudioContext,
   access: StudioRequestAccess,
 ): Promise<OwnView> {
-  const { visibilityScope } = access;
-  // A view narrowed to what is public, as for a public-facing picker, stays so.
+  const { visibilityScope, permissionLevel } = access;
+  // A view narrower than their role's, as for a public-facing picker, stays so.
   const kept =
-    visibilityScope === "public" ? [] : await keptTargets(context, access);
+    visibilityScope === permissionToVisibilityScope(permissionLevel)
+      ? await keptTargets(context, access)
+      : [];
   return { visibilityScope, ...(kept.length > 0 && { keptTargets: kept }) };
 }
 
