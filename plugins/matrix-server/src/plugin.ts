@@ -35,6 +35,7 @@ import {
   roomActivityContract,
   roomSeenContract,
   roomSendContract,
+  roomMarkContract,
   roomsListContract,
   roomWaitContract,
   type RoomPerson,
@@ -1209,6 +1210,9 @@ export function createMatrixServerPackage(
           runtime.answer(roomMissedContract, ({ request }) =>
             rooms.missed(request),
           );
+          runtime.answer(roomMarkContract, async ({ request }) => ({
+            messageId: await rooms.mark(request),
+          }));
           runtime.answer(roomSendContract, async ({ request }) => ({
             messageId: await rooms.send(request),
           }));

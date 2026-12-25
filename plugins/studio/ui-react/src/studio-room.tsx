@@ -31,8 +31,10 @@ import { brainsAsked, isTheirBrainHere } from "./room-waiting";
 import { flushSync } from "react-dom";
 import { Face, Faces } from "./room-face";
 import { isNotable, roomNote, type RoomNote } from "./room-note";
-import { newsOf, RoomMissed } from "./room-missed";
+import { newsOf } from "./room-missed";
 import { RoomPeople } from "./room-people";
+import { matching, threadOf } from "./room-focus";
+import { RoomFilters, RoomMessageActions, type RoomLens } from "./room-lens";
 import {
   bodyText,
   channelName,
@@ -312,6 +314,40 @@ export function RoomTalk({
   /** The messages picked for a note, while someone is picking. */
   const [picked, setPicked] = useState<ReadonlySet<string>>();
   const { messages, outgoing } = open;
+  const [lens, view] = useState<RoomLens>({ kind: "room" });
+  const thread = lens.kind === "thread" ? lens.root : undefined;
+  const changeLens = (next: RoomLens): void => {
+    if (open.scanning) open.stopScan();
+    setAnswering(undefined);
+    setPicked(undefined);
+    view(next);
+  };
+  const marked = new Map<string, typeof open.marks>();
+  for (const mark of open.marks)
+    if (mark.on) {
+      const list = marked.get(mark.target) ?? [];
+      list.push(mark);
+      marked.set(mark.target, list);
+    }
+  const counts = new Map<string, number>();
+  for (const m of messages ?? [])
+    if (m.thread) counts.set(m.thread, (counts.get(m.thread) ?? 0) + 1);
+  const roots = new Set(messages?.map((m) => m.id));
+  const shown =
+    messages &&
+    (lens.kind === "thread"
+      ? threadOf(messages, lens.root)
+      : lens.kind === "search"
+        ? matching(messages, room, lens.query)
+        : lens.kind === "pins"
+          ? messages.filter(
+              (m) =>
+                (m.body.kind === "text" || m.body.kind === "file") &&
+                marked.get(m.id)?.some((mark) => mark.symbol === "pin"),
+            )
+          : messages.filter(
+              (m) => !m.thread || !roots.has(m.thread) || m.id === messageId,
+            ));
   const last = messages?.at(-1)?.id;
   const { ref, onScroll, awayFromLatest, jumpToLatest } = useFollowTail({
     resetKey: room.id,
@@ -349,8 +385,18 @@ export function RoomTalk({
       ref.current
         ?.querySelector("[data-sought]")
         ?.scrollIntoView({ block: "center" });
-    } else if (hasOlder && !readingOlder && !away) readOlder();
-  }, [messages, isSoughtHere, hasOlder, readingOlder, readOlder, away, ref]);
+    } else if (hasOlder && !readingOlder && !away && !open.incomplete)
+      readOlder();
+  }, [
+    messages,
+    isSoughtHere,
+    hasOlder,
+    readingOlder,
+    readOlder,
+    away,
+    ref,
+    open.incomplete,
+  ]);
 
   const note =
     picked &&
@@ -362,7 +408,14 @@ export function RoomTalk({
 
   // Seen is what stood on a page someone could look at.
   const isVisible = usePageVisible();
-  const seen = isVisible && !hidden && !awayFromLatest ? last : undefined;
+  const seen =
+    isVisible &&
+    !hidden &&
+    !awayFromLatest &&
+    (lens.kind === "room" || lens.kind === "thread") &&
+    shown?.at(-1)?.id === last
+      ? last
+      : undefined;
   const seenChanged = useRef(onSeen);
   seenChanged.current = onSeen;
   useEffect(() => {
@@ -375,7 +428,15 @@ export function RoomTalk({
   }, [api, room.id, seen]);
   return (
     <>
-      {news && <RoomMissed room={room} news={news} />}
+      <RoomFilters
+        news={news}
+        room={room}
+        lens={lens}
+        change={changeLens}
+        older={hasOlder}
+        history={open}
+        count={shown?.length ?? 0}
+      />
       <div
         ref={ref}
         onScroll={onScroll}
@@ -385,8 +446,13 @@ export function RoomTalk({
         className={chatClass("studio-room-messages", chatLayout.threadScroll)}
       >
         <div className={chatClass("", chatLayout.manuscript)}>
+          {open.incomplete && (
+            <p role="alert">
+              Earlier messages couldn’t be loaded. Results are incomplete.
+            </p>
+          )}
           {!open.hasOlder && brainNotice(room)}
-          {open.hasOlder && (
+          {open.hasOlder && !(lens.kind === "search" && lens.query.trim()) && (
             <div className={chatClass("", chatLayout.turn)}>
               <Button
                 type="button"
@@ -409,11 +475,29 @@ export function RoomTalk({
               Nothing has been said here yet.
             </p>
           )}
-          {messages?.map((message) => (
+          {shown?.map((message) => (
             <RoomMessage
               key={message.id}
               message={message}
               room={room}
+              actions={
+                <RoomMessageActions
+                  room={room}
+                  message={message}
+                  marks={marked.get(message.id) ?? []}
+                  accepted={open.acceptedMark}
+                  replies={counts.get(message.id) ?? 0}
+                  openThread={
+                    thread
+                      ? undefined
+                      : (): void =>
+                          changeLens({
+                            kind: "thread",
+                            root: message.thread ?? message.id,
+                          })
+                  }
+                />
+              }
               from={senderOf(message)}
               roomId={room.id}
               teamName={teamOf(senderOf(message))}
@@ -428,37 +512,45 @@ export function RoomTalk({
                   : undefined
               }
               onAnswer={
-                isOver ? undefined : (): void => setAnswering(message.id)
+                isOver || lens.kind === "search" || lens.kind === "pins"
+                  ? undefined
+                  : (): void => setAnswering(message.id)
               }
             />
           ))}
-          {outgoing.map(({ sendId, text, state, replyTo }) => (
-            <article
-              key={sendId}
-              className={chatClass("", chatLayout.turn, roomStyles.message)}
-            >
-              <Face person={personOf(you ?? "")} />
-              <div className={chatClass("", roomStyles.messageBody)}>
-                <span className={chatClass("", chatLayout.speaker)}>You</span>
-                {replyTo && <Quote text={quoteOf(replyTo)} />}
-                <Words text={text} />
-                {state === "failed" ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => open.retry(sendId)}
-                  >
-                    Not sent. Try again
-                  </Button>
-                ) : (
-                  <small className={chatClass("", chatLayout.sessionNote)}>
-                    Sending…
-                  </small>
-                )}
-              </div>
-            </article>
-          ))}
+          {outgoing
+            .filter(
+              (item) =>
+                item.thread === thread ||
+                (lens.kind === "room" && item.state === "failed"),
+            )
+            .map(({ sendId, text, state, replyTo }) => (
+              <article
+                key={sendId}
+                className={chatClass("", chatLayout.turn, roomStyles.message)}
+              >
+                <Face person={personOf(you ?? "")} />
+                <div className={chatClass("", roomStyles.messageBody)}>
+                  <span className={chatClass("", chatLayout.speaker)}>You</span>
+                  {replyTo && <Quote text={quoteOf(replyTo)} />}
+                  <Words text={text} />
+                  {state === "failed" ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => open.retry(sendId)}
+                    >
+                      Not sent. Try again
+                    </Button>
+                  ) : (
+                    <small className={chatClass("", chatLayout.sessionNote)}>
+                      Sending…
+                    </small>
+                  )}
+                </div>
+              </article>
+            ))}
           {!isOver && messages && <Waiting room={room} messages={messages} />}
         </div>
       </div>
@@ -543,6 +635,8 @@ export function RoomTalk({
           )}
           <RoomComposer
             room={room}
+            thread={thread}
+            browsing={lens.kind === "pins" || lens.kind === "search"}
             visible={isVisible && !hidden}
             seen={seen}
             passage={passage}
@@ -564,6 +658,7 @@ export function RoomTalk({
               const audience = roomAudience(room, written);
               open.send({
                 text,
+                ...(thread && { thread }),
                 ...(audience && { audience }),
                 ...(mentions.size > 0 && { mentions: [...mentions] }),
                 ...(answering && { replyTo: answering }),
@@ -589,6 +684,7 @@ function toggled(
 
 function RoomMessage(props: {
   message: RoomMessageView;
+  actions: ReactNode;
   room: Room;
   from: RoomPerson;
   /** Of another team: what it is called. */
@@ -708,6 +804,7 @@ function RoomMessage(props: {
                 {bodyText(body)}
               </p>
             )}
+            {(body.kind === "text" || body.kind === "file") && props.actions}
           </div>
         </article>
       )}
@@ -938,6 +1035,8 @@ function usePageVisible(): boolean {
 
 function RoomComposer(props: {
   room: Room;
+  thread: string | undefined;
+  browsing: boolean;
   visible: boolean;
   seen: string | undefined;
   /** What the message answers, in short. */
@@ -950,14 +1049,26 @@ function RoomComposer(props: {
   onSend: (text: RoomDraft["text"], files: File[]) => void;
 }): ReactElement {
   const { id, name, kind } = props.room;
-  const prompt = {
-    brain: `Ask ${name}`,
-    person: `Message ${firstName(name)}`,
-    room: `Message ${props.room.about ? othersIn(props.room) : name}`,
-    team: `Message ${name}`,
-    group: `Message ${name}`,
-  }[kind];
-  const [text, setText] = useState(() => drafts.get(id) ?? "");
+  const prompt = props.thread
+    ? "Reply in thread"
+    : {
+        brain: `Ask ${name}`,
+        person: `Message ${firstName(name)}`,
+        room: `Message ${props.room.about ? othersIn(props.room) : name}`,
+        team: `Message ${name}`,
+        group: `Message ${name}`,
+      }[kind];
+  const draftKey = JSON.stringify([
+    id,
+    props.room.people.find((p) => p.is === "you")?.id,
+    props.thread,
+  ]);
+  const [draft, setDraft] = useState(() => ({
+    key: draftKey,
+    text: drafts.get(draftKey) ?? "",
+  }));
+  const text =
+    draft.key === draftKey ? draft.text : (drafts.get(draftKey) ?? "");
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const audience = roomAudience(props.room, text);
@@ -971,6 +1082,10 @@ function RoomComposer(props: {
   const [chosen, setChosen] = useState(0);
   const [files, setFiles] = useState<File[]>([]);
   const [tooLarge, setTooLarge] = useState<string[]>([]);
+  useEffect(() => {
+    setSuggested([]);
+    setTyping(false);
+  }, [draftKey]);
   const attach = (added: File[]): void => {
     const fits = ({ size }: File): boolean => size <= ROOM_FILE_MAX_BYTES;
     setFiles((waiting) => [...waiting, ...added.filter(fits)]);
@@ -1024,12 +1139,18 @@ function RoomComposer(props: {
     form.current?.requestSubmit();
   };
   const change = (value: string): void => {
-    setText(value);
-    drafts.set(id, value);
+    setDraft({ key: draftKey, text: value });
+    if (value) drafts.set(draftKey, value);
+    else drafts.delete(draftKey);
   };
   const submit = (event: FormEvent): void => {
     event.preventDefault();
-    if (!text.trim() && files.length === 0) return;
+    if (
+      props.browsing ||
+      (props.thread && files.length > 0) ||
+      (!text.trim() && files.length === 0)
+    )
+      return;
     setTyping(false);
     props.onSend(text.trim(), files);
     change("");
@@ -1038,7 +1159,12 @@ function RoomComposer(props: {
     setSuggested([]);
   };
   return (
-    <div className={chatClass("", chatLayout.composer)}>
+    <div hidden={props.browsing} className={chatClass("", chatLayout.composer)}>
+      {props.thread && files.length > 0 && (
+        <small role="alert">
+          Files go to the main room. Remove them to reply here.
+        </small>
+      )}
       {kind !== "brain" && (
         <RoomActivity
           room={props.room}
@@ -1190,7 +1316,11 @@ function RoomComposer(props: {
           variant="ghost"
           xstyle={chatLayout.phoneSend}
           aria-label="Send message"
-          disabled={!text.trim() && files.length === 0}
+          disabled={
+            props.browsing ||
+            (Boolean(props.thread) && files.length > 0) ||
+            (!text.trim() && files.length === 0)
+          }
         >
           <span className={chatClass("", chatLayout.sendSurface)}>
             <StudioPhoneIcon name="send" />

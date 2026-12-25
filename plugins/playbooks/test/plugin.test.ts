@@ -303,6 +303,11 @@ describe("PlaybooksPlugin", () => {
         sender?: string;
         role?: string;
         assistantTurn?: boolean;
+        retrieved?: {
+          entityType: string;
+          entityId: string;
+          revision: string;
+        }[];
         toolCalls?: { toolName: string; ok: boolean }[];
       },
     ): Promise<void> {
@@ -320,7 +325,9 @@ describe("PlaybooksPlugin", () => {
                   assistantTurn: {
                     startedAt: options.startedAt,
                     toolCalls: options.toolCalls,
-                    retrieved: [{ entityType: "note", entityId: "seed" }],
+                    retrieved: options.retrieved ?? [
+                      { entityType: "note", entityId: "seed" },
+                    ],
                   },
                 },
           timestamp: new Date().toISOString(),
@@ -494,11 +501,32 @@ describe("PlaybooksPlugin", () => {
       const first = judge.mock.calls[0]?.[0];
       if (!first) throw new Error("Missing review check");
       expect(first.instruction).not.toContain("live source was read");
+      harness.addEntities(
+        ["current", "stale"].map((id) => ({
+          entityType: "action-item",
+          id,
+          contentHash: "new",
+          content: "Private card text",
+          metadata: {
+            status: "blocked",
+            assignedTo: [{ name: "Private owner" }],
+          },
+        })),
+      );
       await reply(harness, {
         startedAt,
         content,
+        retrieved: [
+          { entityType: "action-item", entityId: "current", revision: "new" },
+          { entityType: "action-item", entityId: "stale", revision: "old" },
+        ],
         toolCalls: [{ toolName: "action-board_list", ok: true }],
       });
+      const next = judge.mock.calls[1]?.[0].material ?? "";
+      expect(JSON.parse(next).review.statuses).toEqual([
+        { entityId: "current", status: "blocked" },
+      ]);
+      expect(next).not.toContain("Private");
       expect(judge.mock.calls[1]?.[0].instruction).toContain(
         "live source was read",
       );

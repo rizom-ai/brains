@@ -40,7 +40,13 @@ import {
 interface GateTrigger {
   evidenceId: string;
   reviewTurn?:
-    { startedAt: string; intent: string; readSource: boolean } | undefined;
+    | {
+        startedAt: string;
+        intent: string;
+        readSource: boolean;
+        statuses: { entityId: string; status: string }[];
+      }
+    | undefined;
   playbookStep?: string | undefined;
   entity?: EntityChangePayload["entity"];
 }
@@ -399,6 +405,11 @@ export class RunEngine {
         ? {
             startedAt: turn.startedAt,
             intent: definition.intent,
+            // Only the statuses of revision-verified records opened for this reply.
+            statuses: (review ?? []).map(({ entityId, plan }) => ({
+              entityId,
+              status: plan.status,
+            })),
             // List tools can show records without pinning an individual revision.
             readSource:
               turn.toolCalls?.some(

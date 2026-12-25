@@ -1,5 +1,52 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1201
+
+### Patch Changes
+
+- [#1940](https://github.com/rizom-ai/brains/pull/1940) [`5f36ffb`](https://github.com/rizom-ai/brains/commit/5f36ffb2d5777da2453206ac56d23f6dad0c134e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio refreshes recent mentions when messages become readable or linked accounts change. Room summaries and assignments say when they cover only part of the conversation. If no new messages could be read, you can retry the summary.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1201
+  - @brains/contracts@0.2.0-alpha.1201
+  - @brains/utils@0.2.0-alpha.1201
+
+## 0.2.0-alpha.1200
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1200
+  - @brains/contracts@0.2.0-alpha.1200
+  - @brains/utils@0.2.0-alpha.1200
+
+## 0.2.0-alpha.1199
+
+### Patch Changes
+
+- [#1935](https://github.com/rizom-ai/brains/pull/1935) [`adb4260`](https://github.com/rizom-ai/brains/commit/adb4260db07b4565f5fdeb73b6cf034a3b6ef35d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio Chat, find recent mentions, choose room alerts, react, pin messages, search and follow threads. In rooms with the brain, catch up on demand, watch a topic by choice and delegate a private background analysis.
+- Updated dependencies [[`adb4260`](https://github.com/rizom-ai/brains/commit/adb4260db07b4565f5fdeb73b6cf034a3b6ef35d)]:
+  - @brains/contracts@0.2.0-alpha.1199
+  - @brains/sdk@0.2.0-alpha.1199
+  - @brains/utils@0.2.0-alpha.1199
+
+## 0.2.0-alpha.1198
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1198
+  - @brains/contracts@0.2.0-alpha.1198
+  - @brains/utils@0.2.0-alpha.1198
+
+## 0.2.0-alpha.1197
+
+### Patch Changes
+
+- Updated dependencies [[`b85dd62`](https://github.com/rizom-ai/brains/commit/b85dd620b03c5b724ff3f9ad51acc4b90d6d0647)]:
+  - @brains/contracts@0.2.0-alpha.1197
+  - @brains/sdk@0.2.0-alpha.1197
+  - @brains/utils@0.2.0-alpha.1197
+
 ## 0.2.0-alpha.1196
 
 ### Patch Changes

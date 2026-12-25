@@ -299,7 +299,13 @@ export function createEditorRoutes(
         );
       },
     ),
-    ...roomsRoutes({ api, getContext, routePath }),
+    ...roomsRoutes({
+      api,
+      getContext,
+      routePath,
+      assignments: options.assignments,
+      roomPreferences: options.roomPreferences,
+    }),
     ...commentsRoutes({ api, getContext }),
     ...sharingRoutes({
       api,

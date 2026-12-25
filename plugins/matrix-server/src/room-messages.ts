@@ -29,6 +29,7 @@ const contentSchema = z.object({
   "m.relates_to": z
     .object({
       rel_type: z.string().optional(),
+      is_falling_back: z.boolean().optional(),
       event_id: z.string().optional(),
       "m.in_reply_to": z.object({ event_id: z.string() }).optional(),
     })
@@ -114,6 +115,10 @@ export function messagesOf(
         sentAt,
         body,
         ...(replyTo && { replyTo }),
+        ...(data?.["m.relates_to"]?.rel_type === "m.thread" &&
+          data["m.relates_to"].event_id && {
+            thread: data["m.relates_to"].event_id,
+          }),
       },
     ];
     // What a connected channel lost is gone here too, without a trace.
@@ -142,7 +147,8 @@ export function messagesOf(
     // Only its writer can edit a message.
     const edit = edits.get(`${sender} ${id}`);
     const answers =
-      relation?.rel_type === undefined
+      relation?.rel_type === undefined ||
+      (relation.rel_type === "m.thread" && !relation.is_falling_back)
         ? relation?.["m.in_reply_to"]?.event_id
         : undefined;
     const text = edit ?? data.body;

@@ -3,7 +3,11 @@ import {
   type MatrixMediaSource,
 } from "@brains/utils/matrix-media";
 import { KeyedSerialQueue } from "@brains/utils/serial-queue";
-import { ROOM_FILE_MAX_BYTES } from "@brains/contracts";
+import {
+  ROOM_FILE_MAX_BYTES,
+  roomMarkSchema,
+  type RoomMarkInput,
+} from "@brains/contracts";
 import type {
   Room,
   RoomAddRequest,
@@ -616,10 +620,22 @@ export class TeamRooms {
     const messages = messagesOf(page.messages, this.deps.people(), (id) =>
       this.deps.isDoor(id),
     );
-    // A page of nothing but people coming and going shows nothing.
-    return messages.length === 0 && page.before
-      ? this.read({ userId, roomId, before: page.before })
-      : { messages, before: page.before };
+    const marks = page.messages.flatMap((event) => {
+      if (event.type !== "ai.rizom.room.mark") return [];
+      const data = roomMarkSchema.safeParse(event.content).data;
+      const from =
+        this.deps.people().find((p) => p.accounts.includes(event.sender))
+          ?.accounts[0] ?? event.sender;
+      return data ? [{ ...data, from, id: event.eventId }] : [];
+    });
+    // Include marks even on pages without visible messages.
+    const visible: RoomPageView =
+      messages.length === 0 && page.before && page.before !== before
+        ? await this.read({ userId, roomId, before: page.before })
+        : { messages, before: page.before };
+    return marks.length
+      ? { ...visible, marks: [...marks, ...(visible.marks ?? [])] }
+      : visible;
   }
 
   /** What was said since they last read, unless the brain is not there. */
@@ -630,23 +646,25 @@ export class TeamRooms {
     const listed = (await this.deps.accountRooms(userId)).find(
       ({ id, joined }) => id === roomId && joined,
     );
-    const isTeams = this.deps.everyone()?.roomId === roomId;
     const people = listed ? (this.describe(listed, asker)?.people ?? []) : [];
-    const hasBrain = isTeams || people.some(({ is }) => is === "brain");
+    const hasBrain =
+      listed?.members.some(
+        (m) => m.id === this.deps.brain().id && m.present && !m.invited,
+      ) ?? false;
     if (!listed || !hasBrain)
       return { hasBrain, you: asker.name, said: [], isAll: true };
     const { events, isAll } = await this.since(matrixUserId, roomId, after);
+    const team = this.deps.people();
+    const views = messagesOf(events, team, (id) => this.deps.isDoor(id));
     const names = [
       { ...this.deps.brain(), is: undefined },
-      ...this.deps.people().map((person) => viewOf(person, asker)),
+      ...team.map((person) => viewOf(person, asker)),
       ...people,
     ];
     return {
       hasBrain,
       you: asker.name,
-      said: messagesOf(events, this.deps.people(), (id) =>
-        this.deps.isDoor(id),
-      ).flatMap(({ from, name, sentAt, body }) => {
+      said: views.flatMap(({ id, from, name, sentAt, body }) => {
         const text =
           body.kind === "text"
             ? body.text
@@ -658,13 +676,14 @@ export class TeamRooms {
           ? []
           : [
               {
+                id,
                 from: name ?? who?.name ?? localpart(from),
                 sentAt,
                 text,
               },
             ];
       }),
-      isAll,
+      isAll: isAll && !views.some(({ body }) => body.kind === "unreadable"),
     };
   }
 
@@ -767,9 +786,47 @@ export class TeamRooms {
       }));
   }
 
+  private async target(
+    matrixUserId: string,
+    roomId: string,
+    eventId: string,
+  ): Promise<void> {
+    const original = await this.deps.devices.find({
+      matrixUserId,
+      roomId,
+      eventId,
+    });
+    const view = messagesOf([original], this.deps.people(), (id) =>
+      this.deps.isDoor(id),
+    )[0];
+    if (
+      view?.id !== eventId ||
+      (view.body.kind !== "text" && view.body.kind !== "file")
+    )
+      throw new Error(CLOSED);
+  }
+
+  async mark({
+    userId,
+    roomId,
+    mark,
+    sendId,
+  }: RoomMarkInput & { userId: string }): Promise<string> {
+    const matrixUserId = await this.enter(userId);
+    await this.target(matrixUserId, roomId, mark.target);
+    return this.deps.devices.send({
+      matrixUserId,
+      roomId,
+      transactionId: `studio-mark-${sendId}`,
+      type: "ai.rizom.room.mark",
+      content: { ...mark },
+    });
+  }
+
   async send(input: RoomSendRequest): Promise<string> {
     const { userId, roomId, sendId, text, mentions = [], replyTo } = input;
     const matrixUserId = await this.enter(userId);
+    if (input.thread) await this.target(matrixUserId, roomId, input.thread);
     const mentioned = mentions.flatMap(
       (id) =>
         this.deps.people().find(({ accounts }) => accounts.includes(id))
@@ -808,8 +865,15 @@ export class TeamRooms {
         // Also when there is nobody: without it, apps guess from the text.
         "m.mentions":
           mentioned.length > 0 ? { user_ids: [...new Set(mentioned)] } : {},
-        ...(replyTo && {
-          "m.relates_to": { "m.in_reply_to": { event_id: replyTo } },
+        ...((replyTo ?? input.thread) && {
+          "m.relates_to": {
+            ...(input.thread && {
+              rel_type: "m.thread",
+              event_id: input.thread,
+              ...(!replyTo && { is_falling_back: true }),
+            }),
+            "m.in_reply_to": { event_id: replyTo ?? input.thread },
+          },
         }),
       },
     });

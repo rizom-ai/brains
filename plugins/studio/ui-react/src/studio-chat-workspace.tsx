@@ -83,7 +83,9 @@ import { ChatTasks, TaskCenter } from "./studio-chat-tasks";
 import { Takeaways } from "./studio-chat-takeaways";
 import { SessionRail } from "./studio-chat-rail";
 import { NewConversation } from "./new-conversation";
-import { RoomList } from "./room-list";
+import { readRooms } from "./room-focus";
+import { RoomList, RoomAlert } from "./room-list";
+import { RoomWatchProvider } from "./room-watch";
 import { roomStyles } from "./studio-rooms.styles";
 import { lazy, Suspense } from "react";
 const ChatProjects = lazy(() => import("./chat-projects"));
@@ -248,8 +250,9 @@ export function StudioChatWorkspace(
   const [projectsOpen, showProjects] = useState(false);
   const api = useStudioApi();
   const roomsQuery = useQuery({
-    queryKey: ["studio", "rooms"],
-    queryFn: () => api.listRooms(),
+    queryKey: ["studio", "rooms", principal],
+    queryFn: () => readRooms(api),
+    gcTime: 0,
     // Until a room is ready it is asked for sooner; people come and go.
     refetchInterval: ({ state }) =>
       state.data?.rooms.some(({ access }) => access === "starting")
@@ -262,8 +265,8 @@ export function StudioChatWorkspace(
   const [invitation, setInvitation] = useState<RoomInvitation>();
   const canStartMore = team.length + teams.length > 0;
   const [isStarting, setStarting] = useState(false);
-  const showRoom = (id: string): void => {
-    props.navigate(studioRoomPath(id));
+  const showRoom = (id: string, messageId?: string): void => {
+    props.navigate(studioRoomPath(id, messageId));
     chatSessions.setConversationsOpen(false);
     closeDisclosures();
   };
@@ -567,9 +570,13 @@ export function StudioChatWorkspace(
               onSelectWorkspace={props.selectWorkspace}
             />
           </aside>
-          <main
-            className={chatClass("studio-chat-workspace", chatLayout.frame)}
-          >
+          <RoomWatchProvider key={principal} rooms={rooms} open={showRoom}>
+            <RoomAlert
+              key={principal}
+              rooms={rooms}
+              active={props.roomId ?? null}
+              open={showRoom}
+            />
             <div className={chatClass("studio-chat-room", chatLayout.room)}>
               <SessionRail
                 {...chatSessions.sessionControls}
@@ -1120,7 +1127,7 @@ export function StudioChatWorkspace(
                 </section>
               )}
             </div>
-          </main>
+          </RoomWatchProvider>
         </div>
       </div>
     </StudioLinkNavigationProvider>

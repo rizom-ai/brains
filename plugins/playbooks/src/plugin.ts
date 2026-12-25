@@ -64,7 +64,7 @@ const reviews = [
     progressExample:
       "Not yet. We still need to weigh how well each opportunity fits against the time it would take to apply.",
     intent:
-      "choose which opportunities, grants or applications are worth pursuing",
+      "choose which opportunities, grants or applications are worth pursuing or investing more time in. In means already pursuing, not committed to drafting or submitted",
   },
   {
     plugin: "action-board",
@@ -339,7 +339,7 @@ export function createPlaybooksPackage(
               `${id.replaceAll("-", " ")} → playbookId=${id}: ${intent}`,
           );
         const reviewStarts = reviewNames.length
-          ? `To explain a review or how to start one, inspect it with action=status and its playbookId, never action=start. For a new review of the person's own live work records, call action=start first. These judgments can request one implicitly: ${reviewNames.join("; ")}. Follow the guide and open the individual records it calls for, not just summaries. Don't start for lists, counts, facts or when the user declines. For general advice, a separate question or another person's choices, answer directly without review tools or record lookups. Acting on advice is NOT a new review: for edits, decisions and corrections use the record's own tools directly, even after the review completes. `
+          ? `To finish or resume a review, or explain how it works, use action=status with its playbookId, never action=start. For a new review of the person's own live work records, call action=start first. These judgments can request one implicitly: ${reviewNames.join("; ")}. Follow the guide and open the individual records it calls for, not just summaries. Don't start for lists, counts, facts or when the user declines. For general advice, a separate question or another person's choices, answer directly without review tools or record lookups. Acting on advice is NOT a new review: for edits, decisions and corrections use the record's own tools directly, even after the review completes. `
           : "";
         return [
           firstPartyTool(

@@ -1,5 +1,41 @@
 # @brains/deploy-support
 
+## 0.2.0-alpha.1201
+
+### Patch Changes
+
+- [#1941](https://github.com/rizom-ai/brains/pull/1941) [`919a84e`](https://github.com/rizom-ai/brains/commit/919a84ebf4e88f09c9c3b705d2c23f3842130ea0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The nightly backup installer now passes the optional S3 region to uploads. The timer reports a failure if it cannot acquire the lock for reasons other than contention, check the latest point's age, or find a new point after capture. Run the updated installer to apply these changes to a server.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1201
+
+## 0.2.0-alpha.1200
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1200
+
+## 0.2.0-alpha.1199
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1199
+
+## 0.2.0-alpha.1198
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1198
+
+## 0.2.0-alpha.1197
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1197
+
 ## 0.2.0-alpha.1196
 
 ### Patch Changes

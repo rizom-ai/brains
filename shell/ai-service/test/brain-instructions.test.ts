@@ -80,6 +80,33 @@ describe("brain instructions", () => {
     );
   });
 
+  it("does not expand a member's local lookup across record types or out to peers", () => {
+    for (const level of ["trusted", "admin"] as const) {
+      const instructions = buildInstructions(identity, level);
+      expect(instructions).toContain("one broad search per topic");
+      expect(instructions).toContain("never ask peers for a local lookup");
+    }
+    expect(buildInstructions(identity, "public")).not.toContain(
+      "never ask peers for a local lookup",
+    );
+  });
+
+  it("grounds each requested detail in the right subject or event", () => {
+    for (const level of ["trusted", "admin"] as const) {
+      const instructions = buildInstructions(identity, level);
+      expect(instructions).toContain(
+        "only facts explicitly linked to the requested subject",
+      );
+      expect(instructions).toContain(
+        "Omit unrelated contact details even in the same record",
+      );
+      expect(instructions).toContain(
+        "Never transfer a date or time between events",
+      );
+      expect(instructions).toContain("not stated");
+    }
+  });
+
   it("leave write confirmation to the system tool rules", () => {
     const instructions = buildInstructions(identity, "admin");
 

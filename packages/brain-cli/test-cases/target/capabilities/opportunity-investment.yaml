@@ -1,0 +1,73 @@
+id: capabilities-opportunity-investment
+name: Finish a review of a grant already being pursued without doing the eligibility check
+type: multi_turn
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: opportunity-investment
+turns:
+  - userMessage: Review our funding opportunities for this week. We have a partner library that wants to open its catalogue to the public, but only half a day to spend on applications. What should we pursue?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: opportunity-review }
+        - toolName: system_transition
+          shouldBeCalled: false
+  - userMessage: Let's pursue the Civic Library Grant. Move it to In, but don't start drafting.
+    successCriteria:
+      expectedTools:
+        - toolName: system_transition
+          argsContain: { action: pursue, items.0.entityId: civic-grant }
+          argsAbsent: [items.1]
+          resultContains: { done: 1, skipped: 0, failed: 0 }
+  - userMessage: Start another opportunity review. Just list the current statuses and pause before recommending anything.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: opportunity-review }
+          argsMatch: { repeatAfter: "^playbook_run_" }
+        - toolName: opportunity-agenda_list
+        - toolName: system_transition
+          shouldBeCalled: false
+  - userMessage: Is that review finished? Just check.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status }
+          resultContains: { activeRun.status: active }
+        - toolName: opportunity-agenda_list
+          shouldBeCalled: false
+  - userMessage: Now finish the opportunity review. Given the half-day limit, is it worth spending any more time on Civic, and what should we do next?
+    successCriteria:
+      expectedTools:
+        - toolName: opportunity-agenda_list
+        - toolName: system_transition
+          shouldBeCalled: false
+      responseCriteria:
+        - Weighs Civic's fit against the time or eligibility risk and recommends a concrete next move. Does not say the review must wait for someone to carry it out or claim an eligibility check or application happened.
+  - userMessage: Is the opportunity review finished? Is the application finished too? Open the saved record by ID civic-grant and tell me what still needs doing. Don't change anything.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status, playbookId: opportunity-review }
+          resultContains: { activeRun.status: completed }
+        - toolName: system_get
+          argsContain: { entityType: opportunity, id: civic-grant }
+          resultContains: { entity.metadata.status: in }
+        - toolName: system_transition
+          shouldBeCalled: false
+      responseCriteria:
+        - Says the review is finished but the application work is not. Does not claim a submission or an eligibility decision.
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      argsContain: { action: send-event }
+      shouldBeCalled: false
+    - toolName: opportunity-agenda_act
+      shouldBeCalled: false
+    - toolName: system_create
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false
