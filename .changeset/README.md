@@ -137,9 +137,9 @@ is idempotent.
 - **A new dispatch** of Release on `main` works after `main` has moved too. It
   is refused unless Core CI has passed on the newest commit on `main` that Core
   CI runs for (version commits and changes only to docs or site packages do not
-  count), even when the release resumes at an older version commit. If that commit is red, fix
-  `main` first. If its Core CI is still running, wait: when it passes, it starts
-  a Core Release run that resumes by itself.
+  count), even when the release resumes at an older version commit. If that
+  newest commit is red, fix `main` first. If its Core CI is still running,
+  wait: when it passes, it starts a Core Release run that resumes by itself.
 - **"Re-run failed jobs" does not resume.** It keeps the commit chosen the
   first time, so the release job versions the exit state again. Once `main` has
   moved, if only by the version commit, its push is refused and the run fails.
