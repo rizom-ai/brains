@@ -202,6 +202,9 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       fontWeight: 650,
     },
     rail: {
+      "@media (max-height: 520px)": {
+        ":is([data-chat-keyboard] *)": { display: "none" },
+      },
       minWidth: 0,
       minHeight: 0,
       overflow: "hidden",

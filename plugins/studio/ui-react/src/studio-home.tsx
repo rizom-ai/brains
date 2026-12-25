@@ -517,7 +517,7 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
           </div>
         </div>
       </div>
-      <footer role="status" className={cx(styles.status)}>
+      <div role="status" className={cx(styles.status)}>
         <span
           aria-hidden="true"
           className={cx(styles.statusDot, statusStyle[data.status.tone])}
@@ -530,7 +530,7 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
         >
           {data.status.history.label}
         </HomeLink>
-      </footer>
+      </div>
     </main>
   );
 }
