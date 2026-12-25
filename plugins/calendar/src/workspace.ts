@@ -224,12 +224,29 @@ function monthLink(
   };
 }
 
+/** What choosing an event opens. */
+type EventLink =
+  | { entity: typeof eventEntity; id: string }
+  | { external: string }
+  | { query: { view: "list" } };
+
+/**
+ * The brain's own event opens its record and a followed one its page; one
+ * with neither opens the list, which has its details.
+ */
+function linkOf(event: AgendaItem): EventLink {
+  if (event.event) return { entity: eventEntity, id: event.event };
+  if (event.url?.startsWith("https://")) return { external: event.url };
+  return { query: { view: "list" } };
+}
+
 interface GridItem {
   id: string;
   day: string;
   title: string;
   time?: string;
   tone?: "warn";
+  link: EventLink;
 }
 
 /** An event on each day it covers: its time on the day it starts. */
@@ -250,6 +267,7 @@ function onItsDays(event: AgendaItem, timezone: string): GridItem[] {
       title: event.title,
       ...(index === 0 && time ? { time } : {}),
       ...(event.cancelled ? { tone: "warn" as const } : {}),
+      link: linkOf(event),
     };
   });
 }
@@ -626,16 +644,9 @@ export const calendarWorkspace: ReturnType<
                                   ],
                                 }
                               : {}),
-                            ...(event.event
-                              ? {
-                                  link: {
-                                    entity: eventEntity,
-                                    id: event.event,
-                                  },
-                                }
-                              : event.url?.startsWith("https://")
-                                ? { link: { external: event.url } }
-                                : {}),
+                            ...(event.event || event.url?.startsWith("https://")
+                              ? { link: linkOf(event) }
+                              : {}),
                           })),
                         },
                       ],

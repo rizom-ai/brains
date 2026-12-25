@@ -35,6 +35,19 @@ const data: RuntimeStudioWorkspaceData = {
           { id: "review", day: "2027-03-11", title: "Review", time: "15:00" },
           { id: "dinner", day: "2027-03-11", title: "Dinner", time: "19:00" },
           { id: "easter", day: "2027-04-02", title: "Next month's first" },
+          {
+            id: "talk",
+            day: "2027-03-16",
+            title: "Talk",
+            link: { kind: "external", href: "https://events.example/talk" },
+          },
+          {
+            id: "planning",
+            day: "2027-03-17",
+            title: "Planning",
+            time: "13:00",
+            link: { kind: "entity", entityType: "event", id: "planning-1" },
+          },
           { id: "far", day: "2027-05-20", title: "Outside the grid" },
         ],
       },
@@ -133,6 +146,13 @@ describe("month block", () => {
     expect(day).toMatch(/<div[^>]*title="11 March, Retreat"/);
   });
 
+  it("makes a link of an event that opens a page elsewhere", () => {
+    const day = cell(render(), "2027-03-16");
+    expect(day).toMatch(
+      /<a[^>]*href="https:\/\/events\.example\/talk"[^>]*target="_blank"[^>]*><span[^>]*>16 March, Talk<\/span><\/a>/,
+    );
+  });
+
   it("marks today", () => {
     const html = render();
     expect(cell(html, "2027-03-10")).toContain('aria-current="date"');
@@ -197,5 +217,40 @@ describe("month block in the browser", () => {
         ?.hasAttribute("data-timeline-active"),
     ).toBe(true);
     expect(event.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("opens the record of an event that links to one", async () => {
+    windowInstance = new Window({ url: "https://brain.test/studio" });
+    restoreGlobals = installDomGlobals(windowInstance, {
+      Event: windowInstance.Event,
+      MutationObserver: windowInstance.MutationObserver,
+      getComputedStyle: windowInstance.getComputedStyle.bind(windowInstance),
+      matchMedia: windowInstance.matchMedia.bind(windowInstance),
+    });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const created = createRoot(container);
+    root = created;
+    const opened: string[] = [];
+    await act(async () =>
+      created.render(
+        <OperatorViewRenderer
+          data={data}
+          onAction={async () => ({})}
+          onOpenEntity={(entityType, id) => opened.push(`${entityType}:${id}`)}
+          renderHead={false}
+        />,
+      ),
+    );
+    const event = Array.from(
+      container.querySelectorAll<HTMLButtonElement>(
+        '[data-month-day="2027-03-17"] button',
+      ),
+    ).find((button) => button.textContent === "17 March, 13:00 Planning");
+    if (!event) throw new Error("Expected a button for the planning event");
+
+    await act(async () => event.click());
+
+    expect(opened).toEqual(["event:planning-1"]);
   });
 });

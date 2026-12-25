@@ -28,7 +28,6 @@ import {
   operatorMeterBlockSchema as meterBlockSchema,
   operatorSeriesBlockSchema as seriesBlockSchema,
   operatorTimelineBlockSchema as timelineBlockSchema,
-  operatorMonthBlockSchema as monthBlockSchema,
   operatorProgressBlockSchema as progressBlockSchema,
 } from "./operator-display-blocks";
 import type {
@@ -149,6 +148,41 @@ const queryBlockSchema = queryDefinitionSchema
   .superRefine(refineQueryControls);
 
 const tableQuerySchema = queryDefinitionSchema.superRefine(refineQueryControls);
+
+/**
+ * A month as a calendar: whole weeks from Monday, each event on its day. The
+ * view places events by day, so it decides the time zone; events on days the
+ * grid does not show are not drawn.
+ */
+const monthBlockSchema = z
+  .object({
+    type: z.literal("month"),
+    id: identifierSchema,
+    label: labelSchema,
+    /** The month shown: `2027-03`. */
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    /** The day to mark as today, where the view's reader is. */
+    today: z.iso.date().optional(),
+    items: z
+      .array(
+        z
+          .object({
+            id: rowIdentifierSchema,
+            day: z.iso.date(),
+            title: labelSchema,
+            /** When on that day, as the view words it, such as `09:30`. */
+            time: shortTextSchema.optional(),
+            tone: toneSchema.optional(),
+            /** What choosing the event opens. */
+            link: linkTargetSchema.optional(),
+            /** A row elsewhere in the view to mark, for an event with no link. */
+            target: rowIdentifierSchema.optional(),
+          })
+          .strict(),
+      )
+      .max(500),
+  })
+  .strict();
 
 const linksBlockSchema = z
   .object({

@@ -11,6 +11,8 @@ export const monthStyles: Record<
   | "events"
   | "event"
   | "chosen"
+  | "linked"
+  | "named"
   | "activeEvent"
   | "mark"
   | "time"
@@ -107,6 +109,31 @@ export const monthStyles: Record<
     },
     cursor: "pointer",
     outlineOffset: 2,
+  },
+  // An event that opens something: its title's link covers the whole chip,
+  // and the chip draws the hover and the focus ring.
+  linked: {
+    position: "relative",
+    backgroundColor: {
+      default: "color-mix(in srgb, var(--console-text) 7%, transparent)",
+      ":hover": "var(--console-accent-soft)",
+    },
+    outlineStyle: {
+      default: "none",
+      ":has([data-row-link]:focus-visible)": "solid",
+    },
+    outlineWidth: 2,
+    outlineOffset: 2,
+    outlineColor: "var(--console-accent)",
+  },
+  // Read, not seen.
+  named: {
+    position: "absolute",
+    width: 1,
+    height: 1,
+    overflow: "hidden",
+    clipPath: "inset(50%)",
+    whiteSpace: "nowrap",
   },
   activeEvent: { backgroundColor: "var(--console-accent-soft)" },
   // The tone, as a mark before the words: the words keep their own color.

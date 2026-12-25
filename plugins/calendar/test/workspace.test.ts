@@ -161,8 +161,14 @@ describe("the Calendar page", () => {
         day: "2027-03-11",
         title: "Kickoff",
         time: "10:00",
+        link: { kind: "entity", entityType: "event", id: "kickoff-2027-03-11" },
       },
     ]);
+    // A followed calendar's event opens its page there.
+    expect(on("2027-03-20")[0]?.["link"]).toEqual({
+      kind: "external",
+      href: "https://holidays.example/spring",
+    });
     // A cancelled event stays, marked; an event of several days is on each.
     expect(on("2027-03-10")).toMatchObject([
       { title: "Team day", tone: "warn" },
@@ -184,6 +190,21 @@ describe("the Calendar page", () => {
       [],
     ]);
     expect(on("2027-03-29").map((item) => item["time"])).toEqual(["09:30"]);
+  });
+
+  it("opens an event that has no page of its own in the list", async () => {
+    brain = await calendarBrain({
+      fetchCalendar: async () =>
+        HOLIDAYS.replace("URL:https://holidays.example/spring\r\n", ""),
+    });
+    await brain.pageAct("subscribe", {
+      url: "https://holidays.example/nl.ics",
+    });
+    const { grid } = await columns();
+    expect(grid?.items?.[0]).toMatchObject({
+      title: "Spring festival",
+      link: { kind: "query", query: { view: "list" } },
+    });
   });
 
   it("opens on the month, with the list and the setup behind their tabs", async () => {

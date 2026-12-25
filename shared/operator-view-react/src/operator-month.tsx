@@ -1,10 +1,14 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
 import { toneText } from "@brains/app-ui-react";
-import type { RuntimeStudioOperatorPanelBlock } from "@brains/sdk/internal/service-runtime";
+import type {
+  RuntimeOperatorLaunchIntent,
+  RuntimeStudioOperatorPanelBlock,
+} from "@brains/sdk/internal/service-runtime";
 import { useState, type MouseEvent, type ReactElement } from "react";
 import { monthStyles as s } from "./operator-month.styles";
 import { highlightRow } from "./operator-timeline";
+import { OperatorLink } from "./operator-view-links";
 
 type MonthBlockData = Extract<
   RuntimeStudioOperatorPanelBlock,
@@ -38,7 +42,11 @@ function daysOf(month: string): readonly string[] {
   );
 }
 
-export function MonthBlock(props: { block: MonthBlockData }): ReactElement {
+export function MonthBlock(props: {
+  block: MonthBlockData;
+  onOpenEntity: (entityType: string, id: string) => void;
+  onLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
+}): ReactElement {
   const { block } = props;
   const [active, setActive] = useState<string | null>(null);
   const days = daysOf(block.month);
@@ -103,7 +111,38 @@ export function MonthBlock(props: { block: MonthBlockData }): ReactElement {
                     );
                     return (
                       <li key={item.id} data-month-event="">
-                        {item.target ? (
+                        {item.link ? (
+                          <div
+                            data-tone={item.tone ?? "neutral"}
+                            title={label}
+                            {...stylex.props(
+                              s.event,
+                              s.linked,
+                              toneText(item.tone),
+                            )}
+                          >
+                            <span
+                              aria-hidden="true"
+                              {...stylex.props(s.mark)}
+                            />
+                            {item.time && (
+                              <span {...stylex.props(s.time)}>{item.time}</span>
+                            )}
+                            <span aria-hidden="true" {...stylex.props(s.title)}>
+                              {item.title}
+                            </span>
+                            {/* The link covers the chip; its name is read, the words above are seen. */}
+                            <OperatorLink
+                              target={item.link}
+                              emphasis="title"
+                              stretch
+                              onOpenEntity={props.onOpenEntity}
+                              onLaunch={props.onLaunch}
+                            >
+                              <span {...stylex.props(s.named)}>{label}</span>
+                            </OperatorLink>
+                          </div>
+                        ) : item.target ? (
                           <button
                             type="button"
                             data-tone={item.tone ?? "neutral"}

@@ -83,7 +83,13 @@ function PanelBlock(
     case "timeline":
       return <TimelineBlock block={props.block} />;
     case "month":
-      return <MonthBlock block={props.block} />;
+      return (
+        <MonthBlock
+          block={props.block}
+          onOpenEntity={props.onOpenEntity}
+          onLaunch={props.onLaunch}
+        />
+      );
     case "progress":
       return <ProgressBlock block={props.block} />;
     case "query":

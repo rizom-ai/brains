@@ -151,6 +151,49 @@ it("accepts a month of events placed on their days", () => {
     }).success;
 
   expect(parse(month({}))).toBe(true);
+  // An event can open something: its link reaches the page resolved.
+  const linked = safeParseRuntimeStudioOperatorView(
+    month({
+      items: [
+        {
+          id: "talk",
+          day: "2027-03-12",
+          title: "Talk",
+          link: { external: "https://events.example/talk" },
+        },
+      ],
+    }),
+    { actions: [], permission: "trusted" },
+  );
+  expect(linked).toMatchObject({
+    success: true,
+    data: {
+      blocks: [
+        {
+          items: [
+            {
+              id: "talk",
+              link: { kind: "external", href: "https://events.example/talk" },
+            },
+          ],
+        },
+      ],
+    },
+  });
+  expect(
+    parse(
+      month({
+        items: [
+          {
+            id: "talk",
+            day: "2027-03-12",
+            title: "Talk",
+            link: { external: "javascript:alert(1)" },
+          },
+        ],
+      }),
+    ),
+  ).toBe(false);
   expect(parse(month({ today: undefined }))).toBe(true);
   expect(parse(month({ month: "2027-13" }))).toBe(false);
   expect(parse(month({ month: "March" }))).toBe(false);

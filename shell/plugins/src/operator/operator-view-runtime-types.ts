@@ -12,8 +12,6 @@ import type {
   OperatorSeriesPoint,
   OperatorTimelineBlock,
   OperatorTimelineItem,
-  OperatorMonthBlock,
-  OperatorMonthItem,
   OperatorStatItem,
   OperatorStatsBlock,
   OperatorTextBlock,
@@ -156,8 +154,23 @@ export type RuntimeOperatorSeriesPoint = OperatorSeriesPoint;
 export type RuntimeOperatorSeriesBlock = OperatorSeriesBlock;
 export type RuntimeOperatorTimelineItem = OperatorTimelineItem;
 export type RuntimeOperatorTimelineBlock = OperatorTimelineBlock;
-export type RuntimeOperatorMonthItem = OperatorMonthItem;
-export type RuntimeOperatorMonthBlock = OperatorMonthBlock;
+export interface RuntimeOperatorMonthItem {
+  readonly id: string;
+  readonly day: string;
+  readonly title: string;
+  readonly time?: string | undefined;
+  readonly tone?: RuntimeOperatorTone | undefined;
+  readonly link?: RuntimeOperatorLinkTarget | undefined;
+  readonly target?: string | undefined;
+}
+export interface RuntimeOperatorMonthBlock {
+  readonly type: "month";
+  readonly id: string;
+  readonly label: string;
+  readonly month: string;
+  readonly today?: string | undefined;
+  readonly items: readonly RuntimeOperatorMonthItem[];
+}
 
 export interface RuntimeOperatorQueryOption {
   readonly value: string;
