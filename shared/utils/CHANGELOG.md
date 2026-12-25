@@ -1,5 +1,11 @@
 # @brains/utils
 
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- [#1966](https://github.com/rizom-ai/brains/pull/1966) [`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio has a Comments page under Home, so you hear of a comment without opening the entry. It lists every open thread on an entry you can read, last said first, and what the brain suggests to you from conversations. The number beside it counts what others said since you last opened the page and every suggestion still waiting. Home's "Needs you" names a suggestion, and an answer in a thread you take part in.
+
 ## 0.2.0-alpha.1219
 
 No changes in this release.

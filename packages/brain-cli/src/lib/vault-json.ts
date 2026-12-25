@@ -32,6 +32,8 @@ const commentAskSchema = z.discriminatedUnion("act", [
     selection: bufferRangeSchema,
   }),
   z.object({ act: z.literal("remove"), threadId }),
+  z.object({ act: z.literal("accept"), threadId }),
+  z.object({ act: z.literal("dismiss"), threadId }),
 ]);
 
 /** What an editor sends a running `brain vault --json`, one JSON object a line. */
