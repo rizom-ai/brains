@@ -32,7 +32,7 @@ const SHELL_TYPES = ["anchor-profile", "brain-character"] as const;
 const BINARY = new Set(["document", "image", "paperstage-piece", "video"]);
 
 /** Already in the flat format, including types born without an older form. */
-const CURRENT = new Set(["site-info", "method", "project", "comment"]);
+const CURRENT = new Set(["site-info", "method", "project", "event", "comment"]);
 
 /** Not yet moved; each phase of the plan takes its types off this list. */
 const PENDING = new Set([

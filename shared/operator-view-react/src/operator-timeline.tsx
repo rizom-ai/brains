@@ -64,8 +64,8 @@ function place(block: TimelineBlockData): readonly PlacedEvent[] {
     ).placed;
 }
 
-/** Marks the row a light names, within the view the timeline belongs to. */
-function highlightRow(source: HTMLElement, target: string): void {
+/** Marks the row a mark names, within the view its block belongs to. */
+export function highlightRow(source: HTMLElement, target: string): void {
   const scope = source.closest("[data-operator-view]") ?? document;
   for (const marked of scope.querySelectorAll("[data-timeline-active]"))
     marked.removeAttribute("data-timeline-active");
