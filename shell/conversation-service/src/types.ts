@@ -310,6 +310,9 @@ export interface IConversationService {
   /** Trusted host maintenance; never an anonymous conversation action. */
   deleteExpiredGuestConversations(limit?: number): Promise<number>;
 
+  /** Internal retention check for stored attachment cards and links. */
+  mentionsArtifact?(id: string): Promise<boolean>;
+
   // Search operations
   searchConversations(
     query: string,

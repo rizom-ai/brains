@@ -20,6 +20,8 @@ import { entities } from "./schema/entities";
 import type { SharingTarget } from "./entity-sharing";
 import { keptTargetsSchema } from "./kept-targets";
 import { readerConditions, withheldFromPeerBrain } from "./reader-conditions";
+import type { FreezeRegistry } from "./entity-type-config";
+import { currentEntities, frozenColumn } from "./current-entities";
 import { SemanticIndexingDisabledError } from "./errors";
 import {
   publishedAcrossTypesCondition,
@@ -79,6 +81,7 @@ const searchOptionsSchema = z.object({
   visibilityScope: z.enum(["public", "shared", "restricted"]).optional(),
   keptTargets: keptTargetsSchema.optional(),
   includeUngenerated: z.boolean().optional().default(false),
+  includeHistory: z.boolean().optional().default(false),
   publishedOnly: z.boolean().optional().default(false),
   minScore: z.number().min(0).optional(),
   signal: z.instanceof(AbortSignal).optional(),
@@ -123,6 +126,7 @@ export class EntitySearch {
    * the text instead.
    */
   private readonly fileTexts: FileTextLookup | undefined;
+  private readonly registry: FreezeRegistry | undefined;
 
   constructor(
     db: EntitySearchDB,
@@ -133,6 +137,7 @@ export class EntitySearch {
     publishGates: () => Record<string, PublishGate> = () => ({}),
     registeredTypes?: () => readonly string[],
     fileTexts?: FileTextLookup,
+    registry?: FreezeRegistry,
   ) {
     this.db = db;
     this.embeddingService = embeddingService;
@@ -142,6 +147,7 @@ export class EntitySearch {
     this.publishGates = publishGates;
     this.registeredTypes = registeredTypes;
     this.fileTexts = fileTexts;
+    this.registry = registry;
   }
 
   /** The requested types, or every type, narrowed to those the brain loads. */
@@ -168,6 +174,7 @@ export class EntitySearch {
       visibilityScope,
       keptTargets,
       includeUngenerated,
+      includeHistory,
       publishedOnly,
       minScore,
       signal,
@@ -196,6 +203,7 @@ export class EntitySearch {
         visibilityScope,
         keptTargets,
         includeUngenerated,
+        includeHistory,
         publishedOnly,
         minScore,
         signal,
@@ -250,12 +258,14 @@ export class EntitySearch {
           types.length > 0 ? types : undefined,
         ),
         ...this.buildGenerationStatusConditions(includeUngenerated),
+        ...(includeHistory ? [] : [currentEntities(this.registry)]),
         ...this.buildPublishedConditions(publishedOnly),
       ],
       limit,
       offset,
       preparedQuery,
       minScore,
+      includeHistory,
       signal,
     );
   }
@@ -315,6 +325,7 @@ export class EntitySearch {
       readonly visibilityScope: ContentVisibility | undefined;
       readonly keptTargets: readonly SharingTarget[] | undefined;
       readonly includeUngenerated: boolean;
+      readonly includeHistory: boolean;
       readonly publishedOnly: boolean;
       readonly minScore: number | undefined;
       readonly signal: AbortSignal | undefined;
@@ -341,6 +352,7 @@ export class EntitySearch {
         options.types.length > 0 ? options.types : undefined,
       ),
       ...this.buildGenerationStatusConditions(options.includeUngenerated),
+      ...(options.includeHistory ? [] : [currentEntities(this.registry)]),
       ...this.buildPublishedConditions(options.publishedOnly),
     );
 
@@ -363,6 +375,7 @@ export class EntitySearch {
         created: entities.created,
         updated: entities.updated,
         metadata: entities.metadata,
+        ...(options.includeHistory && frozenColumn(this.registry)),
         weighted_score: weightedScore.as("weighted_score"),
       })
       .from(entities)
@@ -430,6 +443,7 @@ export class EntitySearch {
     offset: number,
     query: string,
     minScore: number | undefined,
+    includeHistory: boolean,
     signal?: AbortSignal,
   ): Promise<SearchResult<BaseEntity>[]> {
     const alpha = EntitySearch.FTS_ALPHA;
@@ -463,6 +477,7 @@ export class EntitySearch {
         updated: entities.updated,
         metadata: entities.metadata,
         distance: distanceExpr,
+        ...(includeHistory && frozenColumn(this.registry)),
         weighted_score: combinedScore,
       })
       .from(entities)
@@ -737,6 +752,7 @@ export class EntitySearch {
       .where(
         and(
           ...withheldFromPeerBrain(),
+          currentEntities(this.registry),
           // Only the types the brain loads, as every embedding read.
           loaded.length > 0 || this.registeredTypes
             ? inArray(entities.entityType, loaded)
@@ -765,6 +781,7 @@ export class EntitySearch {
       created: number;
       updated: number;
       metadata: unknown;
+      frozen?: boolean;
       weighted_score: number;
     }>,
     query: string,
@@ -778,6 +795,7 @@ export class EntitySearch {
         const metadata = entityMetadataSchema.parse(row.metadata);
 
         const entity = this.serializer.reconstructEntity({
+          ...(row.frozen && { frozen: true }),
           id: row.id,
           entityType: row.entityType,
           content: row.content,

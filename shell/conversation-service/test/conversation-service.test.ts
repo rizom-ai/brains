@@ -187,6 +187,21 @@ describe("ConversationService", () => {
       ]);
     });
 
+    it("protects attachments in saved cards and links even outside searchable conversations", async () => {
+      await service.startConversation(guestRequest);
+      await service.addMessage({
+        conversationId: guestRequest.sessionId,
+        role: "assistant",
+        content: `/api/chat/attachments/document?id=${encodeURIComponent("old-文書")}`,
+        metadata: {
+          cards: [{ attachment: { source: { entityId: "card-file" } } }],
+        },
+      });
+      expect(await service.mentionsArtifact("old-文書")).toBe(true);
+      expect(await service.mentionsArtifact("card-file")).toBe(true);
+      expect(await service.mentionsArtifact("other-file")).toBe(false);
+    });
+
     it("excludes guests from general search and enumeration even when explicitly filtered", async () => {
       await service.startConversation(guestRequest);
       await service.addMessage({

@@ -131,7 +131,7 @@ A thread stays with its words while the entry is edited. When the words are dele
 
 **Suggested from conversations.** When a brain is set to (`captureComments`, off unless turned on), it notices when people say something about a passage of an entry, in the room about that entry or in a channel where they linked to it, and suggests it as a comment. Suggestions stand above the threads, with where it was said and each person's own words; **Comments** at the top of the entry counts them. Press the quote to see the passage. **Add to comments** makes it a thread for everyone who can read the entry; **Dismiss** removes it. Until then it is suggested only to the people of that conversation; like any restricted record, an Admin can also look it up among the brain's records. The Obsidian plugin and Neovim show the same suggestions.
 
-In a collection whose entries can be combined (notes into a refined note), pick rows by their number and choose **Refine**. Studio asks the brain to write one refined entry from them and says when it is written; the picked entries are removed.
+In a collection whose entries can be combined (notes into a refined note), pick rows by their number and choose **Refine**. You need permission to update the originals and create the result. When the refined note is saved, the originals stay in Notes as history. Existing links still open them. Open an original and choose **Open refined note** to read its replacement. The link is omitted if the replacement is more private or unavailable. Search skips superseded entries unless you ask the brain for history.
 
 **Create a post without replacing the note.** If you can create, edit and publish posts, open a saved note and choose **More document actions → Create draft from note**. Review the title, choose the same or a narrower audience, then choose **Create draft**. A Public draft is readable by everyone in the Brain even before publication. An existing post is never overwritten. If Studio can’t confirm the save, check Posts before trying again.
 
@@ -164,6 +164,8 @@ Build details, routes and automation follow under **Technical**.
 **Traffic** (Admin, with `analytics` and Cloudflare configured) shows the last 7, 30 or 90 days of site traffic; see [Publishing Integrations](./publishing-integrations.md#site-analytics).
 
 ### <a name="chat"></a>Chat
+
+Local notes and refined notes listed as applications are **Frozen** while any linked opportunity is Submitted, Won or Lost. You can read them from the library or ask the brain for what was sent. For revisions, make a copy. Links under Sources and links to another brain do not freeze entries.
 
 In **Opportunities**, an Admin can still use **Go for it** to move a watched record to In without a project. **Go for it with a project…** opens a review instead. Ask for a proposal, edit the name, goal and carrier, and choose the exact grouping value. Check the card audience: shared cards expose their titles and the grouping value to the team, so they start unticked. **Start the project** creates a restricted brief, moves the opportunity to In with that membership and adds only selected tasks. If interrupted, check the brief, record and Board before adding anything missing. The agenda links to readable briefs with the number of unassigned open cards. The In or Drafting opportunity with the earliest deadline supplies the project’s next step, falling back to the brief when none is given.
 
@@ -266,6 +268,7 @@ Pages in Brain:
   - **Groups**: named sets of people, such as Board, to share records with at once. Create a group, add people with an active account and remove them again. Whoever is in a group reads every record shared with it. Deleting a group ends that access for all its members. Its records keep the group's name, so a new group with the same name receives them.
   - **Invitations**: **Add a person** invites someone as Admin or Trusted. Pending and past invitations are listed, with **Resend** and **Cancel**. With **Automatic** delivery the brain sends the link itself; with **Manual** delivery, copy the link the invitation shows, send it yourself and choose **Confirm delivered**.
   - **Access activity**: the access audit log.
+- **Cleanup** (Admin, under **Operations**): filter by reason to review earlier renders, failed placeholders and superseded notes, documents, decisions and insights. Open **Newer render** to compare files. The list does not change or delete anything. Separately, the brain removes unused, untouched generation placeholders 30 days after failure. It keeps older failures it cannot verify, edited entries, uploads and finished work whose publication failed. Rendering a new version can remove unused earlier files. Saved drafts, published posts and chat attachments keep the files they reference. The brain cannot check links shared outside it.
 - **History** (Trusted): what happened over the last week. Repeated saves of one entry read once, and a run of the same change reads as one line.
 
 ### <a name="account"></a>Account

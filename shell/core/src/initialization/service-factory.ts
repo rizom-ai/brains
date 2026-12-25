@@ -364,6 +364,19 @@ export function createShellServices(options: {
       }),
     );
   registerShellDaemon(
+    "shell:generation-retention",
+    createScheduledMaintenanceDaemon({
+      intervalMs: 60 * 60 * 1000,
+      logger,
+      run: async (): Promise<void> => {
+        await entityService.expireGenerationStubs(
+          async (id) =>
+            (await conversationService.mentionsArtifact?.(id)) ?? true,
+        );
+      },
+    }),
+  );
+  registerShellDaemon(
     "shell:guest-retention",
     createScheduledMaintenanceDaemon({
       intervalMs: 60_000,

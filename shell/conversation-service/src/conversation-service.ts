@@ -550,9 +550,24 @@ export class ConversationService implements IConversationService {
     return query.where(and(...filters));
   }
 
-  /**
-   * Search conversations by content
-   */
+  /** A saved card can hold the only link to a file. Include every conversation,
+   * even those excluded from search, without exposing messages to the job. */
+  async mentionsArtifact(id: string): Promise<boolean> {
+    const [mention] = await this.db
+      .select({ id: messages.id })
+      .from(messages)
+      .where(
+        or(
+          ...[...new Set([id, encodeURIComponent(id)])].map(
+            (value) =>
+              sql`instr(${messages.metadata}, ${value}) > 0 OR instr(${messages.content}, ${value}) > 0`,
+          ),
+        ),
+      )
+      .limit(1);
+    return mention !== undefined;
+  }
+
   async searchConversations(
     query: string,
     sessionId?: string,

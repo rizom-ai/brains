@@ -40,6 +40,7 @@ import { entities } from "./schema/entities";
 import type { SharingTarget } from "./entity-sharing";
 import { keptTargetsSchema } from "./kept-targets";
 import { readerConditions } from "./reader-conditions";
+import { currentEntities, frozenColumn } from "./current-entities";
 import { withoutFrontmatterFields } from "./frontmatter-extensions";
 import { entityRevision } from "./entity-revision";
 import { canonicalProjectionJson } from "./projection-write-intent-applier";
@@ -92,6 +93,7 @@ const listOptionsSchema: z.ZodObject<{
       metadataIncludes: z.ZodOptional<
         z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>>
       >;
+      currentOnly: z.ZodOptional<z.ZodBoolean>;
       contentContains: z.ZodOptional<z.ZodString>;
       visibility: z.ZodOptional<
         z.ZodEnum<{
@@ -126,6 +128,7 @@ const listOptionsSchema: z.ZodObject<{
       metadataIncludes: z
         .record(z.string(), z.record(z.string(), z.string()))
         .optional(),
+      currentOnly: z.boolean().optional(),
       contentContains: z.string().max(200).optional(),
       visibility: z.enum(["public", "shared", "restricted"]).optional(),
       visibilityScope: z.enum(["public", "shared", "restricted"]).optional(),
@@ -222,6 +225,7 @@ export class EntityQueries {
     const result = await this.db
       .select({
         ...getTableColumns(entities),
+        ...frozenColumn(this.entityRegistry, entityType),
         id: sql<ArrayBuffer>`CAST(${entities.id} AS BLOB)`,
       })
       .from(entities)
@@ -295,10 +299,16 @@ export class EntityQueries {
       filter?.metadataIncludes,
       keptTargets,
     );
+    if (filter?.currentOnly)
+      whereConditions.push(currentEntities(this.entityRegistry, entityType));
     const orderByClauses = this.buildOrderByClauses(sortFields);
 
     const query = this.db
-      .select()
+      .select({
+        ...getTableColumns(entities),
+        ...(!filter?.currentOnly &&
+          frozenColumn(this.entityRegistry, entityType)),
+      })
       .from(entities)
       .where(and(...whereConditions))
       .orderBy(...orderByClauses)
@@ -483,6 +493,8 @@ export class EntityQueries {
       filter?.metadataIncludes,
       input.keptTargets,
     );
+    if (filter?.currentOnly)
+      conditions.push(currentEntities(this.entityRegistry, entityType));
     conditions.push(path.withinPrefix);
 
     const folders = input.includeDescendants
@@ -681,6 +693,7 @@ export class EntityQueries {
             metadataPrefix?: Record<string, string> | undefined;
             metadataIncludes?:
               Record<string, Record<string, string>> | undefined;
+            currentOnly?: boolean;
             contentContains?: string | undefined;
             visibility?: ContentVisibility | undefined;
             visibilityScope?: ContentVisibility | undefined;
@@ -703,6 +716,8 @@ export class EntityQueries {
       validatedOptions.filter?.metadataIncludes,
       validatedOptions.filter?.keptTargets,
     );
+    if (validatedOptions.filter?.currentOnly)
+      whereConditions.push(currentEntities(this.entityRegistry, entityType));
 
     const result = await this.db
       .select({ count: sql<number>`COUNT(*)` })

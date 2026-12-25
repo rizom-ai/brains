@@ -14,7 +14,7 @@ export interface StudioRefineTarget {
 
 /**
  * What a collection's entries are refined into, for this caller: the type
- * whose generation uses them up, when the caller may delete the entries and
+ * whose generation keeps them as history, when the caller may update them and
  * create that type. No such type, or no such permission, and Studio offers
  * no Refine there.
  */
@@ -29,11 +29,11 @@ export async function refineTargetOf(
     .find((candidate) =>
       context.entityService
         .getEntityTypeConfig(candidate)
-        .consumesSources?.includes(entityType),
+        .supersedesSources?.includes(entityType),
     );
   if (
     target === undefined ||
-    !(await canPerformEntityAction(context, entityType, "delete", access)) ||
+    !(await canPerformEntityAction(context, entityType, "update", access)) ||
     !(await canPerformEntityAction(context, target, "create", access))
   ) {
     return undefined;
@@ -83,7 +83,7 @@ export async function handleRefine(
     .some((candidate) =>
       context.entityService
         .getEntityTypeConfig(candidate)
-        .consumesSources?.includes(entityType),
+        .supersedesSources?.includes(entityType),
     );
   if (!refinable) {
     return jsonResponse({ error: `Nothing refines ${entityType}` }, 400);
@@ -95,7 +95,13 @@ export async function handleRefine(
     entityDisplay,
   );
   if (!target) {
-    return jsonResponse({ error: "Refining needs delete permission" }, 403);
+    return jsonResponse(
+      {
+        error:
+          "Refining needs permission to update the originals and create the result",
+      },
+      403,
+    );
   }
   const direction = payload.data.direction?.trim();
   const result = await context.messaging.request(generateFromSourcesContract, {
