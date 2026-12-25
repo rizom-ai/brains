@@ -621,6 +621,39 @@ describe("resolveConversationUploadContinuity", () => {
 });
 
 describe("buildMessageWithAttachments", () => {
+  it("grounds descriptions in attached pixels, not an upload name or a missing file", () => {
+    const image = {
+      kind: "file" as const,
+      filename: "forest.png",
+      mediaType: "image/png",
+      source: { kind: "upload" as const, id: "upload-image" },
+    };
+    const data = new Uint8Array([137, 80, 78, 71]);
+    const describe = "Describe the picture";
+    const cue =
+      "Describe the visible colors and shapes, not what the filename suggests";
+    const content = buildMessageWithAttachments(describe, [{ ...image, data }]);
+    expect(content).toEqual([
+      { type: "text", text: expect.stringContaining(cue) },
+      {
+        type: "file",
+        filename: image.filename,
+        mediaType: image.mediaType,
+        data,
+      },
+    ]);
+    for (const attachments of [
+      [],
+      [{ ...image, data: new Uint8Array() }],
+      [{ ...image, mediaType: "application/pdf", data }],
+    ]) {
+      const other = buildMessageWithAttachments(describe, attachments, {
+        uploadRefs: [image],
+      });
+      expect(JSON.stringify(other)).not.toContain(cue);
+    }
+  });
+
   it("names an attached video to the model instead of sending its bytes", () => {
     const content = buildMessageWithAttachments("save this video", [
       {

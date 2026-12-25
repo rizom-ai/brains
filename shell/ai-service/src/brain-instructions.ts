@@ -131,7 +131,7 @@ export function buildInstructions(
   const memberLookup =
     userPermissionLevel === "public"
       ? undefined
-      : "Give general advice without searching personal records. For saved information, run independent searches together: one broad search per topic unless a type is specified. Keep local requests local: never ask peers for a local lookup, even about peers. Report only facts explicitly linked to the requested subject. Omit unrelated contact details even in the same record. Never transfer a date or time between events. Say when a detail is not stated.";
+      : "Give general advice without searching personal records. For saved information, run independent searches together: one broad search per topic unless a type is specified. Keep local requests local: never ask peers for a local lookup, even about peers. Report only facts explicitly linked to the requested subject. For one person's number, give only that number. Omit other contacts even as context from the same record. Never transfer a date or time between events. Say when a detail is not stated.";
   const userContext = `
 ## Current User
 ${permissionContext}
