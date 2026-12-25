@@ -1,4 +1,5 @@
 import { openSync, writeSync } from "node:fs";
+import { withDescribedErrors } from "./describe-error";
 
 /**
  * Logger interface for consistent logging across the application
@@ -184,13 +185,16 @@ export class ConsoleLogger implements Logger {
    * Write a formatted log entry to the appropriate output stream.
    * JSON format: single string argument (no spread).
    * Text format: message + spread args for console formatting.
+   * Every error in the args is described rather than handed over: the console
+   * would print the source it was thrown from, and JSON nothing of it.
    */
   private write(
     consoleFn: (...data: unknown[]) => void,
     level: string,
     message: string,
-    args: unknown[],
+    loggedArgs: unknown[],
   ): void {
+    const args = loggedArgs.map(withDescribedErrors);
     // Console output
     if (this.format === "json") {
       consoleFn(this.formatEntry(level, message, args));

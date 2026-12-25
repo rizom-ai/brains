@@ -143,12 +143,6 @@ export class PasskeySetupCoordinator {
     });
   }
 
-  getPasskeySetupRequiredForDelivery(
-    issuer: string = this.issuer,
-  ): Promise<PasskeySetupRequired | undefined> {
-    return this.setupFlow.getPasskeySetupRequired(issuer);
-  }
-
   hasSetupEmailDelivery(
     setupTokenIdValue: string,
     recipient: string,

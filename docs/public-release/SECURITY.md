@@ -77,7 +77,7 @@ Things that **are** vulnerabilities:
 
 ## Security Updates
 
-Security fixes ship as patch releases (e.g., `0.1.1` → `0.1.2`). Watch the repository's [Releases](https://github.com/rizom-ai/brains/releases) page or subscribe to the security advisories feed.
+Security fixes ship to npm as new versions of the affected packages. During the `0.2.0-alpha` cycle that is the next alpha. Each package's changelog lists what its versions changed: see [`@rizom/brain`](../../packages/brain-cli/CHANGELOG.md), and the `CHANGELOG.md` in the directory of every other published package. `npm view @rizom/brain version` shows the newest published version. This project does not publish GitHub Releases. You can also subscribe to the security advisories feed.
 
 ## Acknowledgements
 

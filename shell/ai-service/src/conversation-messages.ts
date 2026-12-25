@@ -1,6 +1,10 @@
 import type { AgentContextItem } from "@brains/contracts";
 import { framedFileText } from "./file-text";
-import { heldMessageIds, type Message } from "@brains/conversation-service";
+import {
+  groupHeldMessageIds,
+  heldMessageIds,
+  type Message,
+} from "@brains/conversation-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import type { ModelMessage, UserContent } from "ai";
 import type { ChatAttachment } from "./agent-types";
@@ -152,21 +156,40 @@ export function filterConversationHistoryForPermission(
   });
 }
 
-/** What the model is given of the conversation so far, for one turn. */
-export function historyForTurn(stored: Message[], turn: TurnLevels): Message[] {
+/**
+ * What the model is given of the conversation so far, for one turn. An answer
+ * made from a group's own records is there only for a turn that names its
+ * groups: `memberGroupIds`, those the asker is in now, where nobody else
+ * reads the answer. Admins read every record.
+ */
+export function historyForTurn(
+  stored: Message[],
+  turn: TurnLevels,
+  memberGroupIds: readonly string[] = [],
+): Message[] {
   const { userPermissionLevel, sharedPlace } = turn;
   // Kept for proposing comments and nothing else: not for the brain to
   // tell someone who came into the room later.
   const messages = stored.filter(
     ({ metadata }) => !parseMessageMetadata(metadata)?.["commentsFor"],
   );
-  if (!sharedPlace?.sharedChat)
-    return filterConversationHistoryForPermission(
-      messages,
-      userPermissionLevel,
-      sharedPlace?.groupId,
-    );
-  const held = heldMessageIds(messages);
+  if (sharedPlace?.sharedChat) return without(messages, heldMessageIds);
+  const readable =
+    userPermissionLevel === "admin"
+      ? messages
+      : without(messages, (all) => groupHeldMessageIds(all, memberGroupIds));
+  return filterConversationHistoryForPermission(
+    readable,
+    userPermissionLevel,
+    sharedPlace?.groupId,
+  );
+}
+
+function without(
+  messages: Message[],
+  heldOf: (messages: Message[]) => ReadonlySet<string>,
+): Message[] {
+  const held = heldOf(messages);
   return messages.filter(({ id }) => !held.has(id));
 }
 
@@ -465,6 +488,14 @@ export function buildMessageWithAttachments(
       options.uploadRefs ?? [],
       options.priorResponseRef,
     ),
+    nativeAttachments.some(
+      (attachment) =>
+        attachment.kind === "file" &&
+        attachment.mediaType.toLowerCase().startsWith("image/") &&
+        attachment.data.byteLength > 0,
+    )
+      ? "If asked about an attached image, inspect the image itself. For a visual description, describe what you see, not what the filename suggests. Mention visible colors and shapes when relevant. For transcription or extraction, return only what was requested. If unreadable, say so."
+      : "",
   ]
     .map((part) => part.trim())
     .filter((part) => part.length > 0)

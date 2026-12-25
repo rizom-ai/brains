@@ -11,32 +11,54 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import { NewsletterSignup } from "@rizom/brain-ui/internal";
 import { createElement as h, type ReactElement } from "react";
-import type { NewsletterDeliveryProvider } from "./contracts";
+import type {
+  NewsletterDeliveryProvider,
+  SignupConfirmation,
+} from "./contracts";
+import {
+  NewsletterSignups,
+  SIGNUP_NEEDS_MAIL,
+  type SignupRuntime,
+} from "./signup";
 import { handlePublishCompleted } from "./publish-handler";
 
 export interface NewsletterProviderRegistration {
   pluginId: string;
   signupAction: string;
-  signupSuccessMessage: string;
   autoSendOnPublish: boolean;
   available?: () => Promise<boolean>;
 }
+
+/** What the form says once a sign-up is taken: true for a new address, one
+ * already on the list and one that unsubscribed, without telling which. */
+const SIGNUP_TAKEN: Readonly<Record<SignupConfirmation, string>> = {
+  brain: "Check your email for a link to confirm your subscription.",
+  provider:
+    "Thanks, we have your request. If you're new here or coming back, check your email to confirm.",
+  none: "Thanks, we have your request. If you're coming back, check your email to confirm.",
+};
 
 /**
  * Register the selected newsletter provider's shared runtime integrations,
  * as the provider classes did: publishing for newsletters once every
  * plugin registered, the site's signup slot in every process, and with
- * auto-send, an issue for each published post.
+ * auto-send, an issue for each published post. Returns what takes the
+ * sign-ups nobody verified.
  */
 export function registerNewsletterProvider(
-  runtime: Pick<
-    ServiceRuntime,
-    "listen" | "answer" | "messaging" | "entityReads" | "logger"
-  >,
+  runtime: Pick<ServiceRuntime, "listen" | "answer" | "entityReads" | "ready"> &
+    SignupRuntime,
   provider: NewsletterDeliveryProvider,
   options: NewsletterProviderRegistration,
-): void {
+): NewsletterSignups {
   const { logger } = runtime;
+  const signups = new NewsletterSignups(runtime, provider);
+  const connected = async (): Promise<boolean> =>
+    !options.available || (await options.available());
+  runtime.ready(async () => {
+    if ((await connected()) && !(await signups.available()))
+      logger.warn(SIGNUP_NEEDS_MAIL);
+  });
   runtime.listen(
     SYSTEM_CHANNELS.pluginsRegistered,
     async () => {
@@ -53,14 +75,17 @@ export function registerNewsletterProvider(
   );
 
   // Another plugin adds a reader or takes one off, such as a visitor who
-  // asked for news; answered in every process, as its jobs may ask.
+  // asked for news; answered in every process, as its jobs may ask. An
+  // address the asker did not verify confirms first, as on the site's form.
   runtime.answer(
     newsletterSubscribersContract,
     async ({ request }): Promise<NewsletterSubscriberChangeResult> => {
       try {
-        if (request.action === "subscribe")
-          await provider.createSubscriber({ email: request.email });
-        else await provider.unsubscribe(request.email);
+        const { action, email, confirmed } = request;
+        if (action === "subscribe" && !confirmed)
+          return { status: await signups.request({ email }) };
+        if (action === "subscribe") await provider.createSubscriber({ email });
+        else await provider.unsubscribe(email);
         return { status: "done" };
       } catch {
         // The provider's error may quote the address: it stays unlogged.
@@ -78,30 +103,31 @@ export function registerNewsletterProvider(
   // process never emits pluginsRegistered, so the signup answers there.
   runtime.answer(
     siteBuilderSlotsContract,
-    async () =>
-      options.available && !(await options.available())
-        ? []
-        : [
-            {
-              pluginId: options.pluginId,
-              slotName: "footer-top",
-              render: (): ReactElement =>
-                h(NewsletterSignup, {
-                  variant: "inline",
-                  action: options.signupAction,
-                  successMessage: options.signupSuccessMessage,
-                }),
-            },
-          ],
+    async () => {
+      if (!(await connected()) || !(await signups.available())) return [];
+      const successMessage = SIGNUP_TAKEN[await provider.signupConfirmation()];
+      return [
+        {
+          pluginId: options.pluginId,
+          slotName: "footer-top",
+          render: (): ReactElement =>
+            h(NewsletterSignup, {
+              variant: "inline",
+              action: options.signupAction,
+              successMessage,
+            }),
+        },
+      ];
+    },
     { everyProcess: true },
   );
 
-  if (!options.autoSendOnPublish) return;
+  if (!options.autoSendOnPublish) return signups;
 
   runtime.listen(
     publishCompletedChannel,
     async ({ payload }) => {
-      if (options.available && !(await options.available())) return;
+      if (!(await connected())) return;
       const result = await handlePublishCompleted(
         payload,
         provider,
@@ -121,4 +147,5 @@ export function registerNewsletterProvider(
   logger.info("Newsletter auto-send on publish enabled", {
     provider: provider.name,
   });
+  return signups;
 }

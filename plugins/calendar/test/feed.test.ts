@@ -36,10 +36,23 @@ describe("the calendar's feed", () => {
       { start: "2027-03-12T00:00:00Z", allDay: true },
       { visibility: "shared" },
     );
+    await brain.event(
+      "Open evening",
+      { start: "2027-03-20T19:00:00+01:00" },
+      { visibility: "public" },
+    );
   });
 
   it("gives an Admin an address for every event and one for the team's", async () => {
-    const [mine, team] = await links();
+    const [mine, team, open] = await links();
+    // The public address is no secret: it is the same for everyone.
+    expect(open).toEqual({
+      id: "public",
+      label: "Public events",
+      description:
+        "Only events anyone may see. Safe to put on a site; it is the same address for everyone.",
+      url: "https://brain.example/calendar/public.ics",
+    });
     expect(mine).toMatchObject({ id: "restricted", label: "Every event" });
     expect(team).toMatchObject({ id: "shared", label: "The team's events" });
     expect(mine?.url).toMatch(
@@ -68,13 +81,31 @@ describe("the calendar's feed", () => {
     expect(read.name).toBe("Test Brain");
     expect(read.entries.map((entry) => entry.uid).sort()).toEqual([
       "kickoff-2027-03-15@brain.example",
+      "open-evening-2027-03-20@brain.example",
       "team-day-2027-03-12@brain.example",
     ]);
   });
 
   it("serves the team's address only what is shared", async () => {
     const [, team] = await links();
-    expect(await titles(team?.url ?? "")).toEqual(["Team day"]);
+    expect(await titles(team?.url ?? "")).toEqual(["Open evening", "Team day"]);
+  });
+
+  it("serves anyone the public events, and a shared cache may keep them", async () => {
+    const url = "https://brain.example/calendar/public.ics";
+    expect(await titles(url)).toEqual(["Open evening"]);
+    const response = await brain.request(url);
+    expect(response.headers.get("content-type")).toBe(
+      "text/calendar; charset=utf-8",
+    );
+    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+    // Replacing the secret addresses leaves the public one where it was.
+    const asked = await brain.call("calendar_act", {
+      action: "reset-links",
+      items: [{}],
+    });
+    await brain.call("calendar_act", asked.args ?? {});
+    expect(await titles(url)).toEqual(["Open evening"]);
   });
 
   it("knows no other address", async () => {
@@ -90,7 +121,8 @@ describe("the calendar's feed", () => {
   });
 
   it("gives new addresses when asked, and the old ones stop working", async () => {
-    const before = (await links()).map(({ url }) => url);
+    // The two secret addresses; the public one after them never changes.
+    const before = (await links()).slice(0, 2).map(({ url }) => url);
     expect(before).toHaveLength(2);
     const asked = await brain.call("calendar_act", {
       action: "reset-links",
@@ -98,10 +130,14 @@ describe("the calendar's feed", () => {
     });
     expect(asked.needsConfirmation).toBe(true);
     await brain.call("calendar_act", asked.args ?? {});
-    const after = (await links()).map(({ url }) => url);
+    const after = (await links()).slice(0, 2).map(({ url }) => url);
     expect(after).toHaveLength(2);
     expect(after.filter((url) => before.includes(url))).toEqual([]);
     expect((await brain.request(before[0] ?? "")).status).toBe(404);
-    expect(await titles(after[0] ?? "")).toEqual(["Kickoff", "Team day"]);
+    expect(await titles(after[0] ?? "")).toEqual([
+      "Kickoff",
+      "Open evening",
+      "Team day",
+    ]);
   });
 });

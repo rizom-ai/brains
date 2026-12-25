@@ -1,5 +1,200 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1219
+  - @brains/contracts@0.2.0-alpha.1219
+  - @brains/db@0.2.0-alpha.1219
+  - @brains/utils@0.2.0-alpha.1219
+  - @brains/plugins@0.2.0-alpha.1219
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- [#1987](https://github.com/rizom-ai/brains/pull/1987) [`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain refuses a request whose body is over 1 MB with 413, where it used to hold up to 128 MB of anyone's. A body that names no length is cut off at the limit. Routes that need more say how much: a chat conversation 32 MB, a message from another agent 8 MB, MCP calls and Slack events 4 MB, an open entry synced with a chat 2 MB, A2A requests 2 MB, chat uploads 50 MB, Studio saves 32 MB, uploads 25 MB and room files 24 MB. Studio says so when a file for a chat is too large. The drive and the Matrix homeserver still apply limits of their own.
+
+  What another brain answers is read up to a limit too, during sign-in and when asking it for entries or skills, and Paperstage's record of who asked in the last hour holds at most 2,000 networks.
+
+- Updated dependencies [[`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c)]:
+  - @brains/plugins@0.2.0-alpha.1218
+  - @brains/utils@0.2.0-alpha.1218
+  - @brains/notifications@0.2.0-alpha.1218
+  - @brains/contracts@0.2.0-alpha.1218
+  - @brains/db@0.2.0-alpha.1218
+
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- Updated dependencies [[`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2)]:
+  - @brains/contracts@0.2.0-alpha.1217
+  - @brains/plugins@0.2.0-alpha.1217
+  - @brains/notifications@0.2.0-alpha.1217
+  - @brains/db@0.2.0-alpha.1217
+  - @brains/utils@0.2.0-alpha.1217
+
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- Updated dependencies [[`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3)]:
+  - @brains/contracts@0.2.0-alpha.1216
+  - @brains/plugins@0.2.0-alpha.1216
+  - @brains/notifications@0.2.0-alpha.1216
+  - @brains/db@0.2.0-alpha.1216
+  - @brains/utils@0.2.0-alpha.1216
+
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1215
+  - @brains/contracts@0.2.0-alpha.1215
+  - @brains/db@0.2.0-alpha.1215
+  - @brains/utils@0.2.0-alpha.1215
+  - @brains/plugins@0.2.0-alpha.1215
+
+## 0.2.0-alpha.1214
+
+### Patch Changes
+
+- [#1955](https://github.com/rizom-ai/brains/pull/1955) [`e7d9912`](https://github.com/rizom-ai/brains/commit/e7d99122d686d77941eacac4f48f8d430c400f89) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain without mail logs its first passkey setup link at whatever address it runs, so the owner of a deployed brain can sign in. The line says until when the link works; a restart logs a new one. With mail configured the link is emailed and never logged. One-shot commands such as `brain tool` no longer replace the link the running brain logged.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1214
+  - @brains/contracts@0.2.0-alpha.1214
+  - @brains/db@0.2.0-alpha.1214
+  - @brains/utils@0.2.0-alpha.1214
+  - @brains/plugins@0.2.0-alpha.1214
+
+## 0.2.0-alpha.1213
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1213
+  - @brains/notifications@0.2.0-alpha.1213
+  - @brains/contracts@0.2.0-alpha.1213
+  - @brains/db@0.2.0-alpha.1213
+  - @brains/utils@0.2.0-alpha.1213
+
+## 0.2.0-alpha.1212
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1212
+  - @brains/contracts@0.2.0-alpha.1212
+  - @brains/db@0.2.0-alpha.1212
+  - @brains/utils@0.2.0-alpha.1212
+  - @brains/plugins@0.2.0-alpha.1212
+
+## 0.2.0-alpha.1211
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1211
+  - @brains/contracts@0.2.0-alpha.1211
+  - @brains/db@0.2.0-alpha.1211
+  - @brains/utils@0.2.0-alpha.1211
+  - @brains/plugins@0.2.0-alpha.1211
+
+## 0.2.0-alpha.1210
+
+### Patch Changes
+
+- [#1981](https://github.com/rizom-ai/brains/pull/1981) [`4a20216`](https://github.com/rizom-ai/brains/commit/4a20216cdeba7b4821d30ee7b2ba37cdb8bb7e44) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Site page shows the site preview on a brain running on your own machine, instead of "Preview login unavailable". A browser that does not keep that login inside Studio says to choose **Open preview**.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1210
+  - @brains/contracts@0.2.0-alpha.1210
+  - @brains/db@0.2.0-alpha.1210
+  - @brains/utils@0.2.0-alpha.1210
+  - @brains/plugins@0.2.0-alpha.1210
+
+## 0.2.0-alpha.1209
+
+### Patch Changes
+
+- Updated dependencies [[`b981ead`](https://github.com/rizom-ai/brains/commit/b981ead656ce702293aeee686945a95a5c23b507), [`d449229`](https://github.com/rizom-ai/brains/commit/d44922915f6fd935979de1084d472337866f52e1), [`e7004bb`](https://github.com/rizom-ai/brains/commit/e7004bb103ace89107aed2d3c8b2bde005a3441e)]:
+  - @brains/utils@0.2.0-alpha.1209
+  - @brains/contracts@0.2.0-alpha.1209
+  - @brains/db@0.2.0-alpha.1209
+  - @brains/plugins@0.2.0-alpha.1209
+  - @brains/notifications@0.2.0-alpha.1209
+
+## 0.2.0-alpha.1208
+
+### Patch Changes
+
+- Updated dependencies [[`3017966`](https://github.com/rizom-ai/brains/commit/301796612877418df759158f8ddac70731c80eee)]:
+  - @brains/utils@0.2.0-alpha.1208
+  - @brains/contracts@0.2.0-alpha.1208
+  - @brains/db@0.2.0-alpha.1208
+  - @brains/plugins@0.2.0-alpha.1208
+  - @brains/notifications@0.2.0-alpha.1208
+
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- Updated dependencies [[`101ea72`](https://github.com/rizom-ai/brains/commit/101ea726cb8388ba42d1759e7083b30649027500)]:
+  - @brains/plugins@0.2.0-alpha.1207
+  - @brains/notifications@0.2.0-alpha.1207
+  - @brains/contracts@0.2.0-alpha.1207
+  - @brains/db@0.2.0-alpha.1207
+  - @brains/utils@0.2.0-alpha.1207
+
+## 0.2.0-alpha.1206
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1206
+  - @brains/contracts@0.2.0-alpha.1206
+  - @brains/db@0.2.0-alpha.1206
+  - @brains/utils@0.2.0-alpha.1206
+  - @brains/plugins@0.2.0-alpha.1206
+
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- [#1977](https://github.com/rizom-ai/brains/pull/1977) [`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A record kept for a group stays with it. Its file names the group in `groups`, beside `visibility`, so an edit outside Studio, a rename or a rebuild from the content repository no longer ends the group's access. An Admin places many records at once by writing `groups` in their files. A member cannot change it. Images keep their group through edits in the brain, but not through a rebuild from files, which cannot name one.
+- Updated dependencies [[`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63)]:
+  - @brains/contracts@0.2.0-alpha.1205
+  - @brains/plugins@0.2.0-alpha.1205
+  - @brains/notifications@0.2.0-alpha.1205
+  - @brains/db@0.2.0-alpha.1205
+  - @brains/utils@0.2.0-alpha.1205
+
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- Updated dependencies [[`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64)]:
+  - @brains/plugins@0.2.0-alpha.1204
+  - @brains/notifications@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/db@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+
+## 0.2.0-alpha.1203
+
+### Patch Changes
+
+- [#1946](https://github.com/rizom-ai/brains/pull/1946) [`a551fe1`](https://github.com/rizom-ai/brains/commit/a551fe176254fffee0c5edccddbed9f3304b06fc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Approving a sign-in twice, too late or after the brain started again no longer ends on "Invalid authorization approval token". The brain asks for the approval once more, or goes straight on where it was already given.
+- Updated dependencies [[`d1443a2`](https://github.com/rizom-ai/brains/commit/d1443a2d28f6423ce2816b303f116219a1e4fc5d)]:
+  - @brains/plugins@0.2.0-alpha.1203
+  - @brains/notifications@0.2.0-alpha.1203
+  - @brains/contracts@0.2.0-alpha.1203
+  - @brains/db@0.2.0-alpha.1203
+  - @brains/utils@0.2.0-alpha.1203
+
 ## 0.2.0-alpha.1202
 
 ### Patch Changes

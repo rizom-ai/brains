@@ -124,7 +124,7 @@ describe("chat metadata", () => {
 
     expect(result.message).toContain("- Mira: save the first version");
     expect(result.message).toContain(
-      "Latest message to answer:\nsave the newest version",
+      "Message to answer:\nsave the newest version",
     );
     expect(result.metadata).toEqual({
       supersededMessageCount: 1,

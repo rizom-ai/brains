@@ -1,5 +1,23 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.344
+
+### Patch Changes
+
+- [#1997](https://github.com/rizom-ai/brains/pull/1997) [`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Distinguish review, sending and replies on the Ask map. Keep local evidence visible and highlight responding Brains only after they answer.
+
+## 0.2.0-alpha.343
+
+### Patch Changes
+
+- [#1982](https://github.com/rizom-ai/brains/pull/1982) [`d449229`](https://github.com/rizom-ai/brains/commit/d44922915f6fd935979de1084d472337866f52e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The page after a newsletter sign-up no longer says you are on the list before you confirmed your address.
+
+## 0.2.0-alpha.342
+
+### Patch Changes
+
+- [#1942](https://github.com/rizom-ai/brains/pull/1942) [`c57e7d0`](https://github.com/rizom-ai/brains/commit/c57e7d047fda0ba924b0cba389a2073551b97c15) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The activities page lists the brain's public events from its calendar, upcoming above previous, with a link to subscribe to them. The hand-written list is gone; the brain needs the `calendar` add-on and its events as public `event` records.
+
 ## 0.2.0-alpha.341
 
 ### Patch Changes

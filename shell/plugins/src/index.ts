@@ -280,6 +280,15 @@ export {
   receivedText,
   type ReceivedRecord,
 } from "./service/granted-records";
+export {
+  groupsOfMember,
+  keptForMember,
+  membershipsOf,
+  type GroupMember,
+  type HoldingGroup,
+  type KeptForMember,
+} from "./service/kept-targets";
+export { followRecordGroups, nameGrantedGroups } from "./service/record-groups";
 export { createEntityReader } from "./entity/entity-reader";
 export { serviceJobStatus } from "./service/job-status";
 export { matchesToolDefinition } from "./internal/tool-definition";
@@ -600,6 +609,7 @@ export type {
 } from "@brains/entity-service";
 export {
   applyVisibilityToMarkdown,
+  extractGroupsFromMarkdown,
   extractVisibilityFromMarkdown,
   BaseEntityAdapter,
   parseTypedFrontmatter,
@@ -639,6 +649,8 @@ export {
   generateMarkdownWithFrontmatter,
   preserveSourceFrontmatter,
   getPublishBoundaryState,
+  makesPublic,
+  makingPublicRefusal,
   requiredUpdateActions,
   parseMarkdownWithFrontmatter,
   EntityValidationError,
@@ -842,7 +854,10 @@ export {
   CONVERSATION_MESSAGE_ADDED_CHANNEL,
   CONVERSATION_SOURCE_KIND,
   ANSWER_LEVEL_METADATA_KEY,
+  GROUP_RECORDS_METADATA_KEY,
   coerceConversationMetadata,
+  groupHeldMessageIds,
+  groupRecordsOf,
   heldMessageIds,
   isTeamReadableAnswer,
   conversationMessageActorSchema,

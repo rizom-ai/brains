@@ -180,10 +180,13 @@ export function createBoardHandlers(
     if (!caller) throw new SdkError("unauthenticated");
     const grouping = await definition();
     if (!grouping?.types.includes(input.entityType)) return undefined;
+    // As stored: most types read back their body alone, which holds no
+    // header, and whose own text is never read as one.
     const source = await context.entityService.getEntity({
       entityType: input.entityType,
       id: input.entityId,
       visibilityScope: permissionToVisibilityScope(caller.permission),
+      source: true,
     });
     if (!source || !isVisibleWithinScope(source.visibility, deps.visibility))
       throw new SdkError("invalid_input", {
@@ -482,6 +485,30 @@ export function createBoardHandlers(
           status:
             "The card audience changed. Review the card before adding it.",
         };
+      if (input.sourceDecisionId || input.sourceDecisionHash) {
+        const decision =
+          input.sourceDecisionId &&
+          (await context.entityService.getEntity({
+            entityType: "decision",
+            id: input.sourceDecisionId,
+            visibilityScope: permissionToVisibilityScope(caller.permission),
+          }));
+        if (
+          input.sourceNoteId ||
+          input.sourceNoteHash ||
+          !decision ||
+          !input.sourceDecisionHash ||
+          decision.contentHash !== input.sourceDecisionHash ||
+          decision.metadata["status"] !== "active" ||
+          !input.expectedVisibility ||
+          decision.visibility !== "shared" ||
+          deps.visibility !== "shared"
+        )
+          return {
+            status:
+              "Review the decision again. Only an unchanged, active team decision can be linked to a shared card.",
+          };
+      }
       if (input.sourceNoteId || input.sourceNoteHash) {
         // Never widen the note’s audience, even if it changed after the handoff.
         const note =
@@ -525,18 +552,27 @@ export function createBoardHandlers(
           actorName: caller.actor.displayName,
           // Asked for in a conversation, the card names it, as one the
           // brain found there does.
-          origin: input.sourceNoteId
+          origin: input.sourceDecisionId
             ? {
                 kind: "board",
                 sourceRef: {
-                  sourceId: "note",
-                  entityType: "note",
-                  entityId: input.sourceNoteId,
+                  sourceId: "decision",
+                  entityType: "decision",
+                  entityId: input.sourceDecisionId,
                 },
               }
-            : caller.conversation
-              ? { kind: "conversation", ...caller.conversation }
-              : { kind: "board" },
+            : input.sourceNoteId
+              ? {
+                  kind: "board",
+                  sourceRef: {
+                    sourceId: "note",
+                    entityType: "note",
+                    entityId: input.sourceNoteId,
+                  },
+                }
+              : caller.conversation
+                ? { kind: "conversation", ...caller.conversation }
+                : { kind: "board" },
         },
       );
       return {};

@@ -9,7 +9,7 @@ import {
 } from "../lib/definition-registry";
 import { sourceRunner } from "../lib/runner-type";
 import { formatBootError } from "../lib/boot-errors";
-import { getErrorMessage } from "@brains/utils/error";
+import { getErrorMessage, InvalidSettingsError } from "@brains/utils/error";
 import { ConsoleLogger } from "@brains/utils/logger";
 import { spawnBunRunner } from "../lib/spawn-bun-runner";
 import {
@@ -243,8 +243,11 @@ export async function start(
     } catch (error) {
       return {
         success: false,
-        message: formatBootError(error),
-        ...(migrating ? {} : preflightStatus),
+        message: formatBootError(error, cwd),
+        // The settings are read before anything is migrated.
+        ...(migrating && !(error instanceof InvalidSettingsError)
+          ? {}
+          : preflightStatus),
       };
     }
   }

@@ -85,10 +85,14 @@ export function RecordSharing({
   entity,
   dirty,
   onChange,
+  onWritten,
 }: {
   entity: EntitySummary & { contentHash: string };
   dirty: boolean;
   onChange: (shared: boolean) => void;
+  /** The panel closed over a newer version than `entity`: a record names its
+   * groups, so sharing with one writes it. */
+  onWritten: () => void;
 }): ReactElement {
   const api = useStudioApi();
   const [open, setOpen] = useState(false);
@@ -101,7 +105,7 @@ export function RecordSharing({
   const target = {
     entityType: entity.entityType,
     id: entity.id,
-    contentHash: entity.contentHash,
+    contentHash: panel?.contentHash ?? entity.contentHash,
   };
   // The type's own name and form come with the prepared panel.
   const file = panel?.file ?? false;
@@ -190,7 +194,13 @@ export function RecordSharing({
       >
         Share
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next && target.contentHash !== entity.contentHash) onWritten();
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>

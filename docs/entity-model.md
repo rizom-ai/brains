@@ -13,7 +13,7 @@ The entity model is a core part of the Brain architecture. It provides a unified
 
 ### Hybrid Storage Model
 
-- Database stores core fields in columns: `id`, `entityType`, `content`, `contentHash`, `visibility`, `metadata`, `created`, `updated`
+- Database stores core fields in columns: `id`, `entityType`, `content`, `contentHash`, `visibility`, `groups`, `metadata`, `created`, `updated`
 - Entity-specific content stored as markdown in the `content` column
 - Per-type fields (including `title` and `tags`) live inside the `metadata` JSON, not as top-level columns
 - Adapters handle bidirectional conversion between entities and markdown
@@ -36,6 +36,7 @@ export const baseEntitySchema = z.object({
   created: z.string().datetime(), // ISO timestamp
   updated: z.string().datetime(), // ISO timestamp
   visibility: contentVisibilitySchema, // "public" | "shared" | "restricted"
+  groups: entityGroupsSchema.optional(), // Names of the people groups it is kept for
   metadata: z.record(z.string(), z.unknown()), // Per-type fields (title, tags, etc.)
   contentHash: z.string(), // SHA256 of content, for change detection
 });
@@ -44,6 +45,8 @@ export type BaseEntity = z.infer<typeof baseEntitySchema>;
 ```
 
 `visibility` decides who can read an entity: `public` entities are open to anyone, `shared` entities to trusted people and admins, and `restricted` entities to admins only. Search, derivation, and site builds respect it.
+
+`groups` names the people groups an entity is kept for: their members read it whatever its level. Names are unique without regard to case and stored sorted. A `public` entity has none. The entity service owns both fields: it writes them to the file's frontmatter (`groups` only when there are any), takes them out before a type's schema reads the file, and keeps the stored `groups` when a write does not name any. A code path that takes a whole document from a person reads its groups with `extractGroupsFromMarkdown` and asks `canWriteGroups` before it passes them on.
 
 There is no top-level `title` or `tags` field. Per-type fields such as `title` and `tags` are stored inside the `metadata` JSON, where each entity type defines its own metadata shape.
 
@@ -514,6 +517,7 @@ CREATE TABLE entities (
   contentHash TEXT NOT NULL,      -- For change detection
   visibility TEXT NOT NULL DEFAULT 'public'
     CHECK (visibility IN ('public', 'shared', 'restricted')),
+  groups TEXT,                    -- JSON list of people-group names, or NULL
   metadata TEXT NOT NULL DEFAULT '{}', -- JSON, includes title/tags + per-type fields
   created INTEGER NOT NULL,
   updated INTEGER NOT NULL,

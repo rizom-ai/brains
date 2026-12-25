@@ -479,7 +479,31 @@ permissions:
       publish: admin
 ```
 
+`publish` also decides who may make an entry `public`, whatever its status. Someone without it saves a new entry as `shared` unless they choose another level they may set, and goes on editing one that is public already. A file imported by directory sync keeps the visibility it states.
+
 Principal seeds are unioned. Effective policy follows plugin, definition, bundle, then instance precedence, subject to validation that publishing cannot be looser than updating.
+
+### `groupActions`
+
+`groupActions` lets the members of a people group take actions their role alone does not allow:
+
+```yaml
+permissions:
+  groupActions:
+    Team:
+      note: [create, update]
+      post: [create, update, publish]
+    Board:
+      "*": [create, update]
+```
+
+The grants apply to a signed-in member with a Trusted or Admin account in Studio, when they ask the brain to change something, and on the drive. Membership is read at each request, so leaving a group ends them at once. Entries the brain generates in the background, the Publishing page and the Inbox go by role alone.
+
+Each group lists the actions it is granted per entity type: `create`, `update`, `delete`, `extract` or `publish`. `"*"` covers every type the group has no entry for; a type's own entry replaces it. Group names ignore case and surrounding spaces, and a name no group in the brain has does nothing.
+
+- Grants only add to what `entityActions` allows a role. An action set to `never` stays closed: naming it for a type is an error, and `"*"` skips it.
+- `publish` needs `update` in the same list.
+- Definition, bundle and instance settings add up per group and type; a later list for the same type replaces the earlier one.
 
 ### `spaces`
 

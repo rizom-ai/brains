@@ -167,10 +167,12 @@ export interface ICoreEntityService extends EntityGetter {
   /**
    * Group counts by entity type. Fails closed: undefined visibilityScope
    * filters to public-only counts so aggregate reports cannot reveal
-   * non-public entity existence.
+   * non-public entity existence. Kept targets add the restricted records
+   * kept for the reader's groups.
    */
   getEntityCounts(
     visibilityScope?: ContentVisibility,
+    keptTargets?: readonly EntitySharingTarget[],
   ): Promise<Array<{ entityType: string; count: number }>>;
 
   /** Get configuration for a specific entity type */
@@ -187,6 +189,13 @@ export interface ICoreEntityService extends EntityGetter {
 
   /** Get weight map for all registered entity types with non-default weights */
   getWeightMap(): Record<string, number>;
+}
+
+/** A record's address and the people groups it is kept for, by name. */
+export interface RecordWithGroups {
+  entityType: string;
+  id: string;
+  groups: string[];
 }
 
 /** One visibility-scoped, mixed-type member page. */
@@ -299,6 +308,9 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
    * search index, embeddings and files. Refuses a registered type.
    */
   purgeEntityType(entityType: string): Promise<number>;
+  /** Every record that names a people group, whatever its visibility: for the
+   * runtime to bring access in line, never for a reader. */
+  listRecordsWithGroups(): Promise<RecordWithGroups[]>;
   foldEntity(request: FoldEntityRequest): Promise<EntityMutationResult>;
   renameEntity(request: RenameEntityRequest): Promise<RenameEntityResult>;
   getEntityMutationReceipt(

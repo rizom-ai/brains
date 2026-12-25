@@ -52,7 +52,7 @@ type ScopedReads = Pick<
  * brain — a production site build, a visitor. Listings, counts, lookups,
  * search and the semantic reads (neighbours, projections) all apply the
  * scope; the configured values win over a caller's, so code handed the view
- * cannot widen it. Explicit status filters intersect the publish gate; a
+ * cannot widen it, and kept targets it passes admit nothing. Explicit status filters intersect the publish gate; a
  * conflicting filter returns no records rather than bypassing it.
  */
 export function scopeEntityReads<T extends ScopedReads>(
@@ -62,10 +62,13 @@ export function scopeEntityReads<T extends ScopedReads>(
   const { publishedOnly, visibilityScope } = scope;
   if (!publishedOnly && !visibilityScope) return base;
 
+  /** The configured scope in place of a caller's, kept targets included. */
+  const configured = { visibilityScope, keptTargets: undefined };
+
   const scopedFilter = (
     filter: ListOptions["filter"] | undefined,
   ): ListOptions["filter"] | undefined =>
-    visibilityScope ? { ...filter, visibilityScope } : filter;
+    visibilityScope ? { ...filter, ...configured } : filter;
 
   const scopedListOptions = (options: ListOptions | undefined): ListOptions => {
     const filter = scopedFilter(options?.filter);
@@ -114,7 +117,7 @@ export function scopeEntityReads<T extends ScopedReads>(
           // store fails closed to public.
           const scoped = {
             ...request,
-            visibilityScope,
+            ...configured,
             ...(publishedOnly && { publishedOnly: true }),
           };
           return schema
@@ -127,7 +130,7 @@ export function scopeEntityReads<T extends ScopedReads>(
         return (request: Parameters<RawReads["getEntityRaw"]>[0]) =>
           target.getEntityRaw({
             ...request,
-            visibilityScope,
+            ...configured,
             ...(publishedOnly && { publishedOnly: true }),
           });
       }
@@ -140,7 +143,7 @@ export function scopeEntityReads<T extends ScopedReads>(
             ...request,
             options: {
               ...request.options,
-              ...(visibilityScope && { visibilityScope }),
+              ...(visibilityScope && configured),
               ...(publishedOnly && { publishedOnly: true }),
             },
           };
@@ -151,7 +154,7 @@ export function scopeEntityReads<T extends ScopedReads>(
         return (request: Parameters<SemanticReads["nearestToEntity"]>[0]) =>
           target.nearestToEntity({
             ...request,
-            ...(visibilityScope && { visibilityScope }),
+            ...(visibilityScope && configured),
             ...(publishedOnly && { publishedOnly: true }),
           });
       }
@@ -161,7 +164,7 @@ export function scopeEntityReads<T extends ScopedReads>(
         ) =>
           target.projectSemanticSpace({
             ...request,
-            ...(visibilityScope && { visibilityScope }),
+            ...(visibilityScope && configured),
             ...(publishedOnly && { publishedOnly: true }),
           });
       }

@@ -1,4 +1,7 @@
-import type { AuthIdentityLinkedPayload } from "@brains/contracts";
+import type {
+  AuthIdentityLinkedPayload,
+  PeopleGroupCreatedPayload,
+} from "@brains/contracts";
 import { isLoopbackIssuer, normalizeIssuer } from "@brains/plugins";
 import type {
   AccountSettingsRegistry,
@@ -41,7 +44,7 @@ export interface AuthServiceOptions {
   setupTokenTtlSeconds?: number;
   /** Where a person lands after registering their first passkey; defaults to "/". */
   resolveHomePath?: () => string;
-  /** Whether this process issues and logs the first-passkey setup link at startup. */
+  /** Whether `initialize` issues the first-passkey setup link. Defaults to true. */
   issuesSetupLinks?: boolean;
   /** The brain's purpose and links for onboarding emails. */
   getOnboardingDetails?: () => Promise<OnboardingDetails>;
@@ -73,6 +76,8 @@ export interface AuthServiceOptions {
   onAccountDeleted?: (actorId: string) => void;
   /** Told when an identity came with a brain the person linked. */
   onIdentityLinked?: (linked: AuthIdentityLinkedPayload) => void;
+  /** Told when there is a new people group to keep records for. */
+  onPeopleGroupCreated?: (created: PeopleGroupCreatedPayload) => void;
   accountSettingsRegistry?: AccountSettingsRegistry;
   logger?: Logger;
 }

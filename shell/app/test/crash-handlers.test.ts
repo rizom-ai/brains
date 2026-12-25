@@ -26,6 +26,9 @@ describe("crash handlers in a supervised child", () => {
     const { exitCode, stderr } = await crash("worker", "throw");
     expect(exitCode).toBe(1);
     expect(stderr).toStartWith("[worker] ❌ brain crashed:");
+    // The error, without the source it was thrown from.
+    expect(stderr).toContain("Error: boom\n    at ");
+    expect(stderr).not.toContain("setTimeout(() =>");
   });
 
   it("label an unhandled rejection with the child's role", async () => {

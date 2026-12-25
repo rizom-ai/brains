@@ -1,11 +1,13 @@
 import {
   DEFAULT_EMBEDDING_MODEL,
   findEmbeddingProfile,
+  hasUnsupportedPrefix,
   isSupportedTextModel,
   providerKeysSchema,
   selectImageProvider,
   selectTextProvider,
   unsupportedEmbeddingModelMessage,
+  unsupportedProviderMessage,
 } from "@brains/ai-service";
 import { modelPolicySchema } from "@brains/contracts/owner-models";
 import { reasoningEffortSchema } from "@brains/contracts";
@@ -16,6 +18,7 @@ import {
   guestLinkReplacementsSchema,
 } from "@brains/site-composition";
 import { jobSlotsSchema } from "./job-slots";
+import { parseSettings } from "./parse-settings";
 import { definedFields } from "@brains/utils/strip-undefined";
 import type {
   Plugin,
@@ -150,7 +153,7 @@ export const shellConfigSchema: z.ZodObject<{
       /** Each provider's key; empty when none is configured yet. */
       providerKeys: providerKeysSchema.default({}),
       model: z.string().refine(isSupportedTextModel, {
-        error: (issue) => `Unsupported model "${String(issue.input)}"`,
+        error: (issue) => unsupportedProviderMessage(String(issue.input)),
       }),
       /** `provider:model`; changing it rebuilds the semantic index. */
       embeddingModel: z
@@ -189,12 +192,29 @@ export const shellConfigSchema: z.ZodObject<{
         });
       }
       if (ai.modelRuntimeUrl) return;
+      const textModels = Object.entries({
+        model: ai.model,
+        answerModel: ai.answerModel,
+        visionModel: ai.visionModel,
+      }).flatMap(([role, model]) =>
+        model && selectTextProvider(model) === "local" ? [{ role, model }] : [],
+      );
+      // "mistral:large" reads as a runtime's tag or as a provider that is not
+      // supported; with no runtime set, it is the second.
+      const unsupported = textModels.filter(({ model }) =>
+        hasUnsupportedPrefix(model),
+      );
+      for (const { role, model } of unsupported) {
+        context.addIssue({
+          code: "custom",
+          path: [role],
+          message: unsupportedProviderMessage(model),
+        });
+      }
       const localModels = [
-        ...(selectTextProvider(ai.model) === "local" ? [ai.model] : []),
-        ...[ai.answerModel, ai.visionModel].filter(
-          (role): role is string =>
-            role !== undefined && selectTextProvider(role) === "local",
-        ),
+        ...textModels
+          .filter((entry) => !unsupported.includes(entry))
+          .map(({ model }) => model),
         ...(ai.imageModel &&
         selectImageProvider(ai.imageModel).provider === "local"
           ? [ai.imageModel]
@@ -207,7 +227,7 @@ export const shellConfigSchema: z.ZodObject<{
         context.addIssue({
           code: "custom",
           path: ["modelRuntimeUrl"],
-          message: `${model} needs modelRuntime.url`,
+          message: `required by ${model}`,
         });
       }
     }),
@@ -308,7 +328,7 @@ export function createShellConfig(
     ...fields
   } = overrides;
 
-  const { entityDisplay, ...validated } = shellConfigSchema.parse({
+  const { entityDisplay, ...validated } = parseSettings(shellConfigSchema, {
     ...getStandardConfig(),
     ...definedFields(fields),
     ai: definedFields({ ...ai }),

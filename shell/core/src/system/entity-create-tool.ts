@@ -1,5 +1,6 @@
 import {
   canWriteVisibility,
+  extractGroupsFromMarkdown,
   extractVisibilityFromMarkdown,
   type CreateCheckResult,
   type CreateInput,
@@ -16,6 +17,7 @@ import { createModelInput, uneditableFieldsError } from "./field-changes";
 import { systemToolsNeverWrite } from "./entity-action-policy";
 import {
   admitCreate,
+  atAllowedVisibility,
   confirmOrRun,
   runCreate,
   type CreateConfirmationRequest,
@@ -32,6 +34,7 @@ import {
   createExecutionContextFrom,
   createSystemTool,
   entityTypeRefusal,
+  groupsRefusal,
   guardError,
   guardRefusal,
   normalizeOptionalString,
@@ -150,6 +153,11 @@ function resolveCreateVisibility(
       `Cannot create entity with visibility "${effective}" — caller permission "${acting}" is not allowed to write at that level.`,
     );
   }
+  const groupsError = groupsRefusal(acting, undefined, {
+    visibility: effective,
+    groups: document ? (extractGroupsFromMarkdown(document) ?? []) : [],
+  });
+  if (groupsError) return guardError(groupsError);
   return { kind: "ok", value: declared };
 }
 
@@ -408,22 +416,36 @@ async function prepareCreate(
     sourced.value,
     content,
   );
+  // A section inferred from the pasted page isn't a choice by its author.
+  // Let the type's normal check supply its only section or ask which one.
+  // A retry using pinned text carries a separate answer, not a new page.
+  const fields = { ...input.fields };
+  if (source.unstatedSection && sourced.value.retry.kind !== "pinned") {
+    delete fields["section"];
+  }
   const stated = stateCreateInput(
-    input,
+    { ...input, fields },
     source,
     resolved.value,
     sourceContentForm(confirmationSource),
     toolContext,
   );
   if (stated.kind === "error") return stated;
-  const statedInput =
+  const namedInput =
     !stated.value.title && sourced.value.retry.title
       ? { ...stated.value, title: sourced.value.retry.title }
       : stated.value;
 
-  const admitted = admitCreate(services, statedInput.entityType, toolContext);
+  const admitted = await admitCreate(
+    services,
+    namedInput.entityType,
+    toolContext,
+  );
   if (admitted.kind === "error") return admitted;
   const { interceptor } = admitted.value;
+  const levelled = await atAllowedVisibility(services, namedInput, toolContext);
+  if (levelled.kind === "error") return levelled;
+  const statedInput = levelled.value;
   if (!statedInput.content && !interceptor && !uploadPreserve) {
     return guardError(UNHANDLED_SOURCE_ERROR);
   }
@@ -578,6 +600,7 @@ async function prepareUploadItem(
       filename: prepared.uploadFilename ?? item.id,
       entityType: prepared.createInput.entityType,
       title: prepared.createInput.title ?? prepared.uploadFilename ?? "",
+      visibility: prepared.createInput.visibility ?? "public",
       ...(prepared.createInput.fields && {
         fields: prepared.createInput.fields,
       }),
@@ -631,7 +654,7 @@ export function createEntityCreateTool(services: SystemServices): Tool {
 
   const tool = createSystemTool(
     "create",
-    "Create a new entity from existing material. Never create a duplicate to save edits: use system_update for entities already created or imported in this conversation, even while an upload import is generating. Requires confirmation; call this tool without confirmed to request that confirmation instead of asking for plain-text approval. Use visibility shared for team/collaborator content such as a team note, restricted for private/admin-only content, and omit it for public content; keep visibility separate from exact source text. Public callers may write only public content, Trusted callers public or shared, and Admin callers all three. If the user only says 'not public' without saying team/shared or private/admin-only, ask which scope they mean. Entity-specific instructions may direct proactive capture of the user's request itself; in that case the request is concrete text and no separate save verb is required. Use system_generate for AI generation, generated images, cover images, and source-derived artifacts such as carousel/printable PDFs or OG images. If the user includes content in the same direct save request, use source.kind user-message, omitting messageId for the latest user message; that content is sufficient even when it is a short sentence or fragment after a colon or embedded in the request phrase (for example, 'Save this memo about the launch timeline'), so never ask the user to paste it again. For standalone delimiter lines, use boundaryMode lines with startAfter/endBefore set to the exact marker line text WITHOUT newline characters; the server preserves all intervening bytes, including final newlines. To save a pasted document that opens with --- frontmatter, use boundaryMode frontmatter without startAfter or endBefore: the server selects it from its opening fence, and the fences are content, never boundaries. For inline text after an instruction, use only startAfter with the exact prefix (e.g. 'Save this as a note: '); keep the final punctuation. Use endBefore only for a unique suffix to exclude. Omit both for a whole message. Preserve pasted text verbatim without delimiters; never retype it or ask for a shorter copy. Clarify ambiguous boundaries. If the user says save it/that/this after your immediately preceding upload summary/answer, use entityType note with source.kind prior-response unless they explicitly ask to save the uploaded file/document itself; do this even when the prior answer says there was limited readable content, and do not ask whether they meant the summary or the file after you just summarized/answered about the upload. A bare upload receipt like 'I got filename. What would you like me to do?' is not a summary/answer: for a following 'save it', preserve the latest uploaded file itself with upload transform preserve (image uploads as entityType image). Only use source.kind upload when the runtime supplies an actual upload reference/attachment, and then use it even though the file text also appears in the message; only a pasted uploaded-file transcript (for example, User uploaded a file \"name.md\": ...) with no listed upload ref is saved with source.kind user-message boundaries.",
+    "Create a new entity from existing material. Never create a duplicate to save edits: use system_update for entities already created or imported in this conversation, even while an upload import is generating. Requires confirmation; call this tool without confirmed to request that confirmation instead of asking for plain-text approval. Use visibility shared for team/collaborator content such as a team note, restricted for private/admin-only content, and public only when the user asks for it; omit it otherwise, and what is saved is public only when the caller may publish that type, shared when not. Keep visibility separate from exact source text. Public callers may write only public content, Trusted callers shared, and public with the right to publish the type, and Admin callers all three. If the user only says 'not public' without saying team/shared or private/admin-only, ask which scope they mean. Entity-specific instructions may direct proactive capture of the user's request itself; in that case the request is concrete text and no separate save verb is required. Use system_generate for AI generation, generated images, cover images, and source-derived artifacts such as carousel/printable PDFs or OG images. If the user includes content in the same direct save request, use source.kind user-message, omitting messageId for the latest user message; that content is sufficient even when it is a short sentence or fragment after a colon or embedded in the request phrase (for example, 'Save this memo about the launch timeline'), so never ask the user to paste it again. For standalone delimiter lines, use boundaryMode lines with startAfter/endBefore set to the exact marker line text WITHOUT newline characters; the server preserves all intervening bytes, including final newlines. To save a pasted document that opens with --- frontmatter, use boundaryMode frontmatter without startAfter or endBefore: the server selects it from its opening fence, and the fences are content, never boundaries. For inline text after an instruction, use only startAfter with the exact prefix (e.g. 'Save this as a note: '); keep the final punctuation. Use endBefore only for a unique suffix to exclude. Omit both for a whole message. Preserve pasted text verbatim without delimiters; never retype it or ask for a shorter copy. Clarify ambiguous boundaries. If the user says save it/that/this after your immediately preceding upload summary/answer, use entityType note with source.kind prior-response unless they explicitly ask to save the uploaded file/document itself; do this even when the prior answer says there was limited readable content, and do not ask whether they meant the summary or the file after you just summarized/answered about the upload. A bare upload receipt like 'I got filename. What would you like me to do?' is not a summary/answer: for a following 'save it', preserve the latest uploaded file itself with upload transform preserve (image uploads as entityType image). Only use source.kind upload when the runtime supplies an actual upload reference/attachment, and then use it even though the file text also appears in the message; only a pasted uploaded-file transcript (for example, User uploaded a file \"name.md\": ...) with no listed upload ref is saved with source.kind user-message boundaries.",
     createInputSchema,
     async (input, toolContext) => {
       // Grouping fields come from a definitions entity, read when first
@@ -678,7 +701,7 @@ export function createEntityCreateTool(services: SystemServices): Tool {
       visibility: "trusted",
       sideEffects: "writes",
       keepsToPlace: true,
-      localDescription: `Save existing material. Call without confirmed to request confirmation, not prose approval. Use visibility shared for team/collaborators, restricted for private/admin only, omit for public. Trusted cannot write restricted. Ask which non-public scope if ambiguous. Keep visibility separate from exact source. Edit even pending imports with system_update, never duplicate. Follow explicit proactive capture instructions.
+      localDescription: `Save existing material. Call without confirmed to request confirmation, not prose approval. Use visibility shared for team/collaborators, restricted for private/admin only, public only when asked for. Omit otherwise: saved public when the caller may publish the type, else shared. Trusted cannot write restricted. Ask which non-public scope if ambiguous. Keep visibility separate from exact source. Edit even pending imports with system_update, never duplicate. Follow explicit proactive capture instructions.
 For text in the request, even a fragment, use source.kind user-message (omit messageId for latest). Never ask for another copy or retype it. For inline text after an instruction use only startAfter with the exact prefix; keep the final punctuation. Use endBefore only for a unique suffix to exclude. For standalone markers use boundaryMode lines with exact marker text excluding newlines. For pasted --- frontmatter use boundaryMode frontmatter, no boundaries. Omit boundaries only for whole messages. Clarify ambiguous boundaries.
 “Save it” after an upload summary/answer, even partial: note from prior-response unless explicitly saving the file. After a bare receipt preserve the latest file with upload transform preserve. Use upload for real refs, user-message for pasted transcripts. Images use entityType image. Generation, covers, PDFs and OG renders: system_generate.`,
       outputSchema: createOutputSchema.loose(),

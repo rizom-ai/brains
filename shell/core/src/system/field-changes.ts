@@ -254,12 +254,12 @@ export function createModelInput(
         source: z
           .discriminatedUnion("kind", [first, ...rest])
           .describe(
-            "Concrete source selector. Use exactly one source branch. For AI generation or source-derived artifacts, use system_generate instead.",
+            "One source only. For a pasted doc, include the H1 in the source, not in startAfter. With no section named outside the page, send no section field; let this tool ask. For AI generation or source-derived artifacts, use system_generate instead.",
           ),
         fields: changes
           .optional()
           .describe(
-            "Only facts the user states outside the source text and frontmatter. Omit absent fields; never fill in one the user did not state, such as a default section: leave it out, and the tool asks for it. Each name lists its allowed entity types. Use the exact section named. Example for a post published elsewhere: [{ name: 'status', value: 'published' }, { name: 'publishedAt', value: '2025-03-12' }, { name: 'canonicalUrl', value }].",
+            "Only facts the user states outside the source text and frontmatter. Omit absent fields; never fill in one the user did not state, such as a default section: leave it out, and the tool asks for it. Never infer a doc section from its topic, title or headings. Use the exact section named. Each name lists its allowed entity types. Example for a post published elsewhere: [{ name: 'status', value: 'published' }, { name: 'publishedAt', value: '2025-03-12' }, { name: 'canonicalUrl', value }].",
           ),
       };
     },
@@ -317,7 +317,9 @@ export function updateModelInput(
           z.strictObject({ edits: required(edits) }),
           z.strictObject({ source: required(source) }),
         ])
-        .describe("Exactly one update operation"),
+        .describe(
+          "Exactly one update operation. Replace an H1 and body text together in edits, not fields. Include every requested replacement.",
+        ),
     }),
     toToolInput: (input): Record<string, unknown> => {
       const operation = input["operation"];

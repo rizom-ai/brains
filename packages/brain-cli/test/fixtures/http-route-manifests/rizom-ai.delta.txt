@@ -60,6 +60,12 @@
 + auth-service|handler|POST|/webauthn/auth/verify|exact|true
 + auth-service|handler|POST|/webauthn/register/options|exact|true
 + auth-service|handler|POST|/webauthn/register/verify|exact|true
++ calendar|handler|GET|/api/connections/google-calendar|exact|true
++ calendar|handler|GET|/calendar/feed|prefix|true
++ calendar|handler|GET|/calendar/google/oauth/callback|exact|true
++ calendar|handler|GET|/calendar/google/oauth/start|exact|true
++ calendar|handler|GET|/calendar/public.ics|exact|true
++ calendar|handler|POST|/api/connections/google-calendar|exact|true
 + contact|handler|GET|/_forms/contact|claim|true
 + contact|handler|GET|/contact/thanks|exact|true
 + contact|handler|GET|/contact|exact|true
@@ -186,6 +192,7 @@
 + web-chat|handler|POST|/api/agent/chat/confirm|exact|true
 + web-chat|handler|POST|/api/agent/chat|exact|true
 + web-chat|handler|POST|/api/chat/actions|exact|true
++ web-chat|handler|POST|/api/chat/consultation|exact|true
 + web-chat|handler|POST|/api/chat/context-sessions|exact|true
 + web-chat|handler|POST|/api/chat/continuity|exact|true
 + web-chat|handler|POST|/api/chat/guest/session|exact|true

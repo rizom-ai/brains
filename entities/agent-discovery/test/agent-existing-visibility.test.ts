@@ -85,13 +85,14 @@ async function realEntityService(): Promise<EntityService> {
 function savedAgent(
   id: string,
   visibility: AgentEntity["visibility"],
+  status: AgentEntity["metadata"]["status"] = "discovered",
 ): AgentEntity {
   return {
     ...createTestAgent({
       id,
       name: "Saved",
       url: `https://${id}/a2a`,
-      status: "discovered",
+      status,
       introducedBy: ["old.brain"],
       hops: 2,
       about: `Private notes about ${id}.`,
@@ -147,6 +148,7 @@ async function connect(
   fetchFn: FetchLike,
   host: string,
   userPermissionLevel: "admin" | "trusted",
+  approvals: Partial<ContactApprovals> = {},
 ): Promise<ToolResponse> {
   const tool = createAgentConnectTool(
     {
@@ -160,7 +162,7 @@ async function connect(
       },
       runtimeState: createMemoryRuntimeStateNamespace(),
     },
-    noApprovals,
+    { ...noApprovals, ...approvals },
     { fetch: fetchFn, resolveHostname: resolvePublicHost },
   );
   const toolContext: ToolContext = {
@@ -172,7 +174,7 @@ async function connect(
     { source: { kind: "url", url: host } },
     toolContext,
   );
-  expectConfirmation(confirmation);
+  if (!("needsConfirmation" in confirmation)) return confirmation;
   return tool.handler(confirmationArgs(confirmation), toolContext);
 }
 
@@ -210,10 +212,10 @@ describe("agent_connect for an agent already saved above public", () => {
     expect(await readFull(service, "hidden.example")).toEqual(before);
   });
 
-  it("lets an admin approve and refresh an agent saved restricted", async () => {
+  it("lets an admin refresh an approved agent saved restricted", async () => {
     const service = await realEntityService();
     await service.createEntity({
-      entity: savedAgent("hidden.example", "restricted"),
+      entity: savedAgent("hidden.example", "restricted", "approved"),
     });
 
     const result = await connect(
@@ -237,7 +239,7 @@ describe("agent_connect for an agent already saved above public", () => {
   it("lets a trusted caller and an admin update an agent saved shared", async () => {
     const service = await realEntityService();
     await service.createEntity({
-      entity: savedAgent("team.example", "shared"),
+      entity: savedAgent("team.example", "shared", "approved"),
     });
 
     const levels: Array<"trusted" | "admin"> = ["trusted", "admin"];
@@ -258,6 +260,72 @@ describe("agent_connect for an agent already saved above public", () => {
     const saved = await readFull(service, "team.example");
     expect(saved?.visibility).toBe("shared");
     expect(saved?.metadata.status).toBe("approved");
+  });
+});
+
+describe("agent_connect for a contact already saved", () => {
+  const levels: Array<"trusted" | "admin"> = ["trusted", "admin"];
+  for (const status of ["discovered", "archived"] as const) {
+    it(`leaves one saved as ${status} to agent_set_standing, whoever asks`, async () => {
+      const service = await realEntityService();
+      await service.createEntity({
+        entity: savedAgent("peer.example", "public", status),
+      });
+      const before = await readFull(service, "peer.example");
+      const approved: string[] = [];
+      const remote = network();
+
+      for (const level of levels) {
+        const result = await connect(
+          service,
+          remote.fetch,
+          "peer.example",
+          level,
+          {
+            approve: async (domain): Promise<void> =>
+              void approved.push(domain),
+          },
+        );
+        expect(result).toEqual({
+          success: false,
+          error: `Agent peer.example is already saved as ${status}. Only an admin can approve or restore it, with agent_set_standing.`,
+          code: "agent_already_saved",
+        });
+      }
+
+      expect(approved).toEqual([]);
+      expect(remote.calls).toEqual([]);
+      expect(await readFull(service, "peer.example")).toEqual(before);
+    });
+  }
+
+  it("does not undo an archive made while the peer's card was fetched", async () => {
+    const service = await realEntityService();
+    await service.createEntity({
+      entity: savedAgent("peer.example", "public", "approved"),
+    });
+    const remote = network();
+
+    const result = await connect(
+      service,
+      async (input, init) => {
+        const saved = await readFull(service, "peer.example");
+        if (saved?.metadata.status === "approved")
+          await service.updateEntity({
+            entity: savedAgent("peer.example", "public", "archived"),
+          });
+        return remote.fetch(input, init);
+      },
+      "peer.example",
+      "trusted",
+    );
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "agent_already_saved",
+    });
+    const saved = await readFull(service, "peer.example");
+    expect(saved?.metadata.status).toBe("archived");
   });
 });
 

@@ -19,6 +19,7 @@ import {
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
 import {
+  SYSTEM_CHANNELS,
   entityCreatedChannel,
   entityDeletedChannel,
   entityRenamedChannel,
@@ -180,6 +181,21 @@ export const commentsPackage: ServicePackageDefinition<
       // Registered with or without Studio, so withdrawn either way.
       context.lifecycle.onCleanup(async () => {
         await runtime.studio.unregister(COMMENTS_WORKSPACE_ID);
+      });
+
+      // Once the startup import has put every stored file's thread in place.
+      runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
+        const narrowed = await store.narrowProposals((id, error) =>
+          runtime.logger.warn(
+            "A comment suggestion stays readable by the team",
+            { id, error: getErrorMessage(error) },
+          ),
+        );
+        if (narrowed > 0) {
+          runtime.logger.info(
+            `Restricted ${narrowed} comment suggestions to the people they are for`,
+          );
+        }
       });
 
       // Whoever has an entry open hears of a thread changed in any process.

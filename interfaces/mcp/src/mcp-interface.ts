@@ -187,6 +187,9 @@ const mcp = defineInterface({
   },
 });
 
+/** As much as the MCP SDK reads of a request: a tool call may write a document. */
+const MCP_MAX_REQUEST_BYTES = 4 * 1024 * 1024;
+
 /** The shared-host routes, over HTTP only, each served by the MCP transport. */
 const withRoutes = withWebRoutes(mcp, (context: MCPSlotContext) => {
   const { config, state } = context;
@@ -218,7 +221,7 @@ const withRoutes = withWebRoutes(mcp, (context: MCPSlotContext) => {
   return [
     route("/status", "GET"),
     route("/mcp", "GET"),
-    route("/mcp", "POST"),
+    { ...route("/mcp", "POST"), maxBodyBytes: MCP_MAX_REQUEST_BYTES },
     route("/mcp", "DELETE"),
     route("/mcp", "OPTIONS"),
   ];

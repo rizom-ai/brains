@@ -1,7 +1,12 @@
 import {
   EntityActionRequiredLevelSchema,
+  EntityActionSchema,
   UserPermissionLevelSchema,
   entityActionPolicyConfigSchema,
+  groupActionPolicyConfigSchema,
+  mergeGroupActions,
+  normalizeGroupName,
+  type EntityAction,
   type EntityActionPolicyConfigInput,
   type PermissionConfig,
   type UserPermissionLevel,
@@ -21,11 +26,18 @@ const bundlePermissionConfigSchema = z.strictObject({
   trusted: z.array(z.string()).optional(),
   rules: z.array(permissionRuleSchema).optional(),
   entityActions: entityActionPolicyConfigSchema.optional(),
+  groupActions: groupActionPolicyConfigSchema.optional(),
 });
 
 interface SourcedValue<T> {
   value: T;
   sources: Set<string>;
+}
+
+interface GroupGrant {
+  group: string;
+  entityType: string;
+  actions: EntityAction[];
 }
 
 interface PermissionState {
@@ -34,6 +46,7 @@ interface PermissionState {
   trusted: Set<string>;
   rules: Map<string, SourcedValue<UserPermissionLevel>>;
   entityActions: Map<string, SourcedValue<string>>;
+  groupActions: Map<string, SourcedValue<GroupGrant>>;
 }
 
 function createPermissionState(): PermissionState {
@@ -43,7 +56,15 @@ function createPermissionState(): PermissionState {
     trusted: new Set(),
     rules: new Map(),
     entityActions: new Map(),
+    groupActions: new Map(),
   };
+}
+
+function grantsSameActions(left: GroupGrant, right: GroupGrant): boolean {
+  return EntityActionSchema.options.every(
+    (action) =>
+      left.actions.includes(action) === right.actions.includes(action),
+  );
 }
 
 function assignSourcedValue<T>(input: {
@@ -53,15 +74,17 @@ function assignSourcedValue<T>(input: {
   value: T;
   bundleId: string;
   overrides: string | undefined;
+  isSame?: (left: T, right: T) => boolean;
 }): boolean {
   const { values, key, displayPath, value, bundleId, overrides } = input;
+  const isSame = input.isSame ?? Object.is;
   const existing = values.get(key);
   if (!existing) {
     values.set(key, { value, sources: new Set([bundleId]) });
     return false;
   }
 
-  if (Object.is(existing.value, value)) {
+  if (isSame(existing.value, value)) {
     existing.sources.add(bundleId);
     return false;
   }
@@ -99,6 +122,9 @@ function parseContribution(
     ...(parsed.data.rules ? { rules: parsed.data.rules } : {}),
     ...(parsed.data.entityActions
       ? { entityActions: parsed.data.entityActions }
+      : {}),
+    ...(parsed.data.groupActions
+      ? { groupActions: parsed.data.groupActions }
       : {}),
   };
 }
@@ -148,6 +174,21 @@ function composePermissionContributions(
       }
     }
 
+    for (const [group, grants] of Object.entries(config.groupActions ?? {})) {
+      for (const [entityType, actions] of Object.entries(grants)) {
+        const didOverride = assignSourcedValue({
+          values: state.groupActions,
+          key: `${normalizeGroupName(group)}\u0000${entityType}`,
+          displayPath: `groupActions.${group}.${entityType}`,
+          value: { group, entityType, actions },
+          bundleId: contribution.bundleId,
+          overrides: contribution.overrides,
+          isSame: grantsSameActions,
+        });
+        usedOverride ||= didOverride;
+      }
+    }
+
     if (requireUsedOverrides && contribution.overrides && !usedOverride) {
       throw new Error(
         `Permission override of "${contribution.overrides}" in bundle "${contribution.bundleId}" does not replace a conflicting permission`,
@@ -166,6 +207,14 @@ function composePermissionContributions(
     };
   }
 
+  const groupActions = mergeGroupActions(
+    ...[...state.groupActions.values()].map(
+      ({ value: { group, entityType, actions } }) => ({
+        [group]: { [entityType]: actions },
+      }),
+    ),
+  );
+
   return {
     ...(state.admins.size > 0 ? { admins: [...state.admins] } : {}),
     ...(state.anchors.size > 0 ? { anchors: [...state.anchors] } : {}),
@@ -179,6 +228,7 @@ function composePermissionContributions(
         }
       : {}),
     ...(Object.keys(entityActions).length > 0 ? { entityActions } : {}),
+    ...(groupActions ? { groupActions } : {}),
   };
 }
 

@@ -34,6 +34,14 @@ export {
   type RawContentVisibility,
 } from "./content-visibility";
 export {
+  canWriteGroups,
+  entityGroupsSchema,
+  groupsAtVisibility,
+  peopleGroupNameKey,
+  peopleGroupNameSchema,
+  sameGroups,
+} from "./entity-groups";
+export {
   askContentSchema,
   askContentFrontmatterSchema,
   type AskContent,
@@ -97,6 +105,8 @@ export {
   a2aEntrySearchContract,
   entrySearchAcrossBrainsContract,
   connectedBrainsContract,
+  consultationPeersContract,
+  consultationInterfaceType,
   entryLinkResolveContract,
   type ConnectedBrains,
   type EntryLinkResolution,
@@ -454,6 +464,9 @@ export {
   authIdentityLinkedChannel,
   authIdentityLinkedPayloadSchema,
   type AuthIdentityLinkedPayload,
+  peopleGroupCreatedChannel,
+  peopleGroupCreatedPayloadSchema,
+  type PeopleGroupCreatedPayload,
 } from "./auth-events";
 export {
   ASK_BOX_STATE_KEY,

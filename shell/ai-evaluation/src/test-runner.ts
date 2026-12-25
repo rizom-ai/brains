@@ -211,6 +211,8 @@ export class TestRunner implements ITestRunner {
     let pendingApprovalIds: string[] = [];
     let previousAttachments: ChatAttachment[] = [];
     let lastSources: ResponseSource[] = [];
+    const toolOrder: TurnMeasure["toolOrder"] = [];
+    let completeOrder = true;
 
     for (let i = 0; i < testCase.turns.length; i++) {
       const turn = testCase.turns[i];
@@ -272,6 +274,21 @@ export class TestRunner implements ITestRunner {
       };
 
       const toolCalls = collector.getToolCallsForTurn(i);
+      // Pair the observed trace with this turn before combining evidence.
+      // A missing call and an extra call in different turns must not cancel
+      // out. If the tool sequences disagree, don't guess the correspondence.
+      const observed = measured.toolOrder;
+      const matchedOrder =
+        observed.length === toolCalls.length &&
+        toolCalls.every(
+          ({ toolName }, index) => observed[index]?.toolName === toolName,
+        )
+          ? observed
+          : [];
+      // An unrecorded prerequisite can otherwise disappear from the case's
+      // single-call count, even if every later turn has complete evidence.
+      if (matchedOrder !== observed) completeOrder = false;
+      toolOrder.push(...matchedOrder);
       lastSources = responseSources(response);
       // A turn the agent could not answer fails on that, once: its text is the
       // error, so holding it to the turn's criteria would only restate it.
@@ -297,7 +314,11 @@ export class TestRunner implements ITestRunner {
       const turnCriteriaResults = turn.successCriteria
         ? evaluateCriteria(
             turn.successCriteria,
-            { text: response.text, sources: lastSources },
+            {
+              text: response.text,
+              sources: lastSources,
+              toolOrder: matchedOrder,
+            },
             toolCalls,
           )
         : [];
@@ -335,6 +356,7 @@ export class TestRunner implements ITestRunner {
       {
         text: turnResults.at(-1)?.assistantResponse ?? "",
         sources: lastSources,
+        toolOrder: completeOrder ? toolOrder : [],
       },
       collector.getAllToolCalls(),
     ).filter((result) => !result.passed);

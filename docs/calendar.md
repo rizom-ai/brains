@@ -20,21 +20,34 @@ The calendar test app (`packages/brain-cli/test-apps/calendar`) is a working exa
 
 ## Events
 
-An event is an [`event`](./entity-types-reference.md#event) record: a title, a start, and optionally an end, a time zone, a place, a link and a rule for repeating. The body holds its notes. Events are **Restricted** (the owner's) or **Shared** (the team's), never public.
+An event is an [`event`](./entity-types-reference.md#event) record: a title, a start, and optionally an end, a time zone, a place, a link and a rule for repeating. The body holds its notes. An event is **Restricted** (the owner's) unless you say otherwise: **Shared** makes it the team's, and **Public** lets anyone see it. The brain never makes an event public by itself.
 
 - In Studio, **Home → Calendar** opens on a month as a calendar, each event on its day. The links above the calendar go to the month before and after. Choosing an event opens it: the record of one the brain keeps, or the page of one from a followed calendar. The **List** tab has the same days as a list with each event's details, and the **Setup** tab, for Admins, has the calendars the brain follows, the Google Calendar connection and the addresses that show its events elsewhere. Admins add an event with **Add event**.
+- On a phone a day shows a dot for each event. Tap a day to see its events under the calendar, and tap an event to open it.
 - In chat, ask the brain to plan, move or list events. It uses `calendar_act` (`add`, `reschedule`) and `calendar_list`, and works out time zone offsets itself.
 - A repeating event keeps its clock time when the clocks change.
 - Members see shared events. Admins also see the calendars the brain follows.
 
 ## Show the brain's events in another calendar
 
-Under **Show these events elsewhere**, the Calendar page's **Setup** tab gives two addresses in iCalendar format:
+Under **Show these events elsewhere**, the Calendar page's **Setup** tab gives three addresses in iCalendar format:
 
-- **Every event**: the owner's events and the team's.
-- **The team's events**: only what is shared.
+- **Every event**: the owner's events, the team's and the public ones.
+- **The team's events**: what is shared or public.
+- **Public events**: only what is public, at `/calendar/public.ics`.
 
-Subscribe Google Calendar (**Other calendars → From URL**), Apple Calendar or Outlook to an address. Whoever has an address can read those events, so share it like a password. **Replace the addresses** issues new ones, and calendars that follow the old ones stop updating. The calendar that subscribes decides how often it looks; Google Calendar can take several hours.
+Subscribe Google Calendar (**Other calendars → From URL**), Apple Calendar or Outlook to an address. Whoever has one of the first two can read those events, so share it like a password. **Replace the addresses** issues new ones for those two, and calendars that follow the old ones stop updating. The public address is the same for everyone and does not change. The calendar that subscribes decides how often it looks; Google Calendar can take several hours.
+
+## Show public events on the site
+
+A site lists the brain's public events through the `@brains/calendar:events` data source: what is planned or under way, soonest first, and what has been, newest first. A repeating event is listed once, at the next time it happens.
+
+- Make an event public when you add it (**Who sees it → Anyone**), or change its visibility on its record.
+- For a date that is not fixed yet, fill in **Date as the site words it**, such as "Early February 2027". The site shows that phrase in place of the day. The calendar still needs a start, so pick the earliest likely day.
+- The site shows the event's title, its day and clock times, its place, the first paragraph of its notes, and its link.
+- A site is built pages: an event moves from upcoming to previous the next time the site is built.
+
+rizom.ai lists them on its activities page. Other sites do not list events yet.
 
 ## Follow another calendar
 

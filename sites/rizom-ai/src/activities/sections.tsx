@@ -29,8 +29,8 @@ import { EntryList } from "./list";
 
 /**
  * The activities page: the way to its three parts beside the opening, then
- * the labs and the events, each with what is planned above what has been,
- * and the newest writing (see ./writing). A lab has a page of its own.
+ * the labs with what is planned above what has been, the brain's public
+ * events (see ./events) and the newest writing (see ./writing). A lab has a page of its own.
  */
 
 const Styles = (): JSX.Element => (
@@ -148,10 +148,6 @@ export const activitiesSections: SiteSectionGroup = sectionGroup("activities", {
   labs: defineProgram("labs", {
     title: "Labs",
     description: "The labs, planned above finished",
-  }),
-  events: defineProgram("events", {
-    title: "Events",
-    description: "The events, planned above held",
   }),
 });
 
