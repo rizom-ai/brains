@@ -78,6 +78,7 @@ describe("entity change channels", () => {
         channelId: "channel-1",
         runId: "playbook_run_1",
         toolCallId: "tool-call-1",
+        userPermissionLevel: "trusted",
         actor: { kind: "user", userId: "usr_editor" },
         interfaceType: "studio",
       };

@@ -259,11 +259,17 @@ export {
 } from "./conflict";
 export {
   agentContextContract,
+  agentContextPermissionLevelSchema,
+  type AgentContextPermissionLevel,
   agentContextRequestSchema,
   type AgentContextRequest,
   type AgentContextItem,
   type AgentContextResponse,
 } from "./agent-context";
+export {
+  PRECEDING_MESSAGE_INSTRUCTION,
+  precedingAssistantMessage,
+} from "./preceding-message";
 export {
   ASSISTANT_TURN_METADATA_KEY,
   assistantTurnSchema,
