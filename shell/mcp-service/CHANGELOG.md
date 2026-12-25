@@ -1,5 +1,15 @@
 # @brains/mcp-service
 
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1219
+  - @brains/utils@0.2.0-alpha.1219
+  - @brains/messaging-service@0.2.0-alpha.1219
+  - @brains/templates@0.2.0-alpha.1219
+
 ## 0.2.0-alpha.1218
 
 ### Patch Changes
