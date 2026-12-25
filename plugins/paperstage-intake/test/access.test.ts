@@ -27,6 +27,7 @@ import type { JobPlace } from "../src/job-place";
 import { fakeBudget } from "./paid";
 
 const ORIGIN = "https://paperstage.test";
+const PREVIEW = "https://preview.paperstage.test";
 const NOON = Date.parse("2026-12-10T12:00:00Z");
 const PEER = "203.0.113.9";
 
@@ -52,6 +53,12 @@ function setup(budgetUsd = 5): Setup {
   const list: Setup["list"] = { answers: "done" };
   const runtime: AccessRuntime = {
     state,
+    origins: [
+      ORIGIN,
+      PREVIEW,
+      "http://localhost:8080",
+      "http://preview.localhost:8080",
+    ],
     sendLink: async (to, link, purpose, code) => {
       if (!mail.works) return "unavailable";
       mails.push({ to, link, purpose, code });
@@ -105,6 +112,68 @@ const requestLink = (
     headers: { origin, "content-type": "application/json" },
     body: JSON.stringify(body),
   });
+
+describe("the address a mailed link leads to", () => {
+  const EVIL = "https://evil.test";
+  const asks = {
+    drawing: (at: string): [string, RequestInit] => [
+      `${at}${ACCESS_PATH}`,
+      {
+        method: "POST",
+        headers: { origin: at, "content-type": "application/json" },
+        body: JSON.stringify({ email: "victim@example.com", news: true }),
+      },
+    ],
+    "sign-in": (at: string): [string, RequestInit] => [
+      `${at}${SIGN_IN_PATH}`,
+      {
+        method: "POST",
+        headers: {
+          origin: at,
+          "content-type": "application/x-www-form-urlencoded",
+        },
+        body: "email=victim%40example.com",
+      },
+    ],
+  };
+  const send = (
+    s: Setup,
+    what: keyof typeof asks,
+    at: string,
+  ): Promise<Response> => {
+    const request = new Request(...asks[what](at));
+    return what === "drawing"
+      ? s.access.requestLink(request, { remoteAddress: PEER })
+      : s.access.requestSignIn(request, { remoteAddress: PEER });
+  };
+
+  it.each(["drawing", "sign-in"] as const)(
+    "mails no %s link for a request that names another site as its host, and counts nothing",
+    async (what) => {
+      const s = setup();
+      const refused = await send(s, what, EVIL);
+      expect(s.mails).toEqual([]);
+      expect(refused.status).toBe(403);
+      for (const _ of Array(LINK_LIMITS.perAddressPerHour).keys())
+        await send(s, what, ORIGIN);
+      expect(s.mails).toHaveLength(LINK_LIMITS.perAddressPerHour);
+      expect(s.mails.every(({ link }) => link.startsWith(`${ORIGIN}/`))).toBe(
+        true,
+      );
+    },
+  );
+
+  it.each([ORIGIN, PREVIEW])(
+    "leads back to the brain's own address the visitor asked at, %s",
+    async (at) => {
+      const s = setup();
+      await send(s, "sign-in", at);
+      expect(
+        s.mails[0]?.link.startsWith(`${at}${SIGN_IN_VERIFY_PATH}?t=`),
+      ).toBe(true);
+    },
+  );
+});
 
 const ASK = { prompt: "a lighthouse in a storm", stage: "riso" };
 const drawAsk = (cookie?: string): Request =>
@@ -390,7 +459,7 @@ describe("the newsletter, for those who did not decline", () => {
     const s = setup();
     await verified(s, "reader@example.com", true);
     expect(s.changes).toEqual([
-      { action: "subscribe", email: "reader@example.com" },
+      { action: "subscribe", email: "reader@example.com", confirmed: true },
     ]);
     const consent = await s.access.consentOf("reader@example.com");
     expect(consent).toEqual({
@@ -423,7 +492,7 @@ describe("the newsletter, for those who did not decline", () => {
     s.list.answers = "done";
     expect(await s.access.syncList()).toBe(1);
     expect(s.changes).toEqual([
-      { action: "subscribe", email: "reader@example.com" },
+      { action: "subscribe", email: "reader@example.com", confirmed: true },
     ]);
     expect((await s.access.consentOf("reader@example.com"))?.list).toBe(
       "added",
@@ -437,7 +506,7 @@ describe("the newsletter, for those who did not decline", () => {
     s.clock.now += 60_000;
     await verified(s, "reader@example.com", false);
     expect(s.changes).toEqual([
-      { action: "subscribe", email: "reader@example.com" },
+      { action: "subscribe", email: "reader@example.com", confirmed: true },
       { action: "unsubscribe", email: "reader@example.com" },
     ]);
     expect((await s.access.consentOf("reader@example.com"))?.list).toBe(
@@ -883,7 +952,7 @@ describe("a code from the email, for a browser or app the link does not open in"
       left: DRAWS_PER_DAY,
     });
     expect(s.changes).toEqual([
-      { action: "subscribe", email: "reader@example.com" },
+      { action: "subscribe", email: "reader@example.com", confirmed: true },
     ]);
   });
 });

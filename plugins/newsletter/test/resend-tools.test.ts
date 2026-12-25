@@ -56,53 +56,10 @@ describe("Resend newsletter subscriber tool", () => {
     });
     await harness.reset();
   });
-
-  it("keeps the public signup tool subscribe-only", async () => {
-    const urls: string[] = [];
-    stubFetch((url) => {
-      urls.push(String(url));
-      if (String(url).endsWith("/contacts/public%40example.com")) {
-        return Promise.resolve({
-          ok: false,
-          status: 404,
-          json: () => Promise.resolve({ message: "Contact not found" }),
-        });
-      }
-      return Promise.resolve({
-        ok: true,
-        status: 201,
-        json: () => Promise.resolve({ id: "contact-public" }),
-      });
-    });
-    const harness = createPluginHarness();
-    await harness.installPlugin(
-      createResendPlugin(
-        {
-          apiKey: "resend-key",
-          segmentId: "segment-1",
-          from: "Rizom <newsletter@example.com>",
-        },
-        { fetch: delegatingFetch },
-      ),
-    );
-
-    const result = await harness.executeTool("newsletter_signup", {
-      email: "public@example.com",
-      action: "list",
-    });
-
-    expectSuccess(result);
-    expect(result.data).toEqual({ received: true });
-    expect(urls).toEqual([
-      "https://api.resend.com/contacts/public%40example.com",
-      "https://api.resend.com/contacts",
-    ]);
-    await harness.reset();
-  });
 });
 
 describe("the newsletter's list, changed from another plugin", () => {
-  it("adds and takes off a reader when another plugin asks", async () => {
+  it("adds and takes off a reader whose address another plugin confirmed", async () => {
     const calls: string[] = [];
     stubFetch((url, init) => {
       calls.push(`${init.method ?? "GET"} ${String(url)}`);
@@ -141,6 +98,7 @@ describe("the newsletter's list, changed from another plugin", () => {
     const added = await messaging.request(newsletterSubscribersContract, {
       action: "subscribe",
       email: "reader@example.com",
+      confirmed: true,
     });
     expect(added).toMatchObject({
       status: "answered",

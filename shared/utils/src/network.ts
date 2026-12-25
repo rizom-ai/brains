@@ -84,6 +84,18 @@ export type TrustedProxy = z.output<typeof trustedProxySchema>;
 /** The generated deployment puts Cloudflare in front. */
 export const DEFAULT_TRUSTED_PROXY: TrustedProxy = "cloudflare";
 
+/** Whether `X-Forwarded-Host` may name the host a request was made to: only
+ * from a private peer, where the configured proxy connects from. With no
+ * proxy, only from this machine, whose processes could send any Host anyway.
+ */
+export function trustsForwardedHost(
+  peer: string | undefined,
+  proxy: TrustedProxy,
+): boolean {
+  if (proxy !== "none") return isPrivatePeer(peer);
+  return peerNetwork(peer) === "v4:127.0.0" || peer === "::1";
+}
+
 /** The visitor's own address. Only a private peer, where the configured proxy
  * connects from, has its headers read, and only the one header that proxy
  * sets: a client's copy of another header passes through it unchanged.

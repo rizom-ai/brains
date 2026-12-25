@@ -1,4 +1,9 @@
-import { KEY_PROVIDER_IDS, type ProviderKeys, type Shell } from "@brains/core";
+import {
+  KEY_PROVIDER_IDS,
+  parseSettings,
+  type ProviderKeys,
+  type Shell,
+} from "@brains/core";
 import { CLI_OPERATOR_PRINCIPAL } from "./cli-operator";
 import { type AppConfig, type AppConfigInput, appConfigSchema } from "./types";
 import { isProductionRuntime, preferLocalUrlsForRuntime } from "./runtime-env";
@@ -34,7 +39,7 @@ function startupCheckProviderKeys(): ProviderKeys {
  * config policy can build a real AppConfig without constructing an App.
  */
 export function toAppConfig(config?: AppConfigInput): AppConfig {
-  const validatedConfig = appConfigSchema.parse(config ?? {});
+  const validatedConfig = parseSettings(appConfigSchema, config ?? {});
 
   // Follow Shell's pattern: validate schema then add full Plugin objects
   const appConfig: AppConfig = {

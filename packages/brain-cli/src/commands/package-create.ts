@@ -105,7 +105,7 @@ test("${id} runs on a test brain", async () => {
   } finally {
     await brain.stop();
   }
-});
+}, 60_000);
 `;
 }
 

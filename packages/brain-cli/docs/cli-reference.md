@@ -180,6 +180,8 @@ brain restore <snapshot-id> --domain example.org --store /private/points --to /p
 
 The supported inventory is `brain.yaml`, `package.json` with a matching exact `@rizom/brain` pin, `bun.lock`, `brain-data/` (including a self-contained `.git/` if present), optional `src/`, `seed-content/` (`seedContentPath` may name only this directory, as `brain init` writes it), `tsconfig.json`, `.env.schema` and the instance's `.gitignore`, plus `data/{brain,brain-jobs,conversations,runtime-state}.db` and `data/auth/auth.db`. The administrator must confirm there is no other durable state. This does not cover custom storage, remote primaries, replicas, linked Git worktrees, symlinks, Matrix, deployment secrets, software artifacts or additional services. The temporary upload store, `data/upload/`, is never archived: the backup leaves it out and prints how many uploaded files it left out, and the restored directory has no upload store. The input of an unfinished job, such as a note import, is not kept either; the recovery plan's exception for those inputs is not built yet. Other unknown storage under `data/` still refuses the backup. A refusal names the setting, variable or path at fault. `embeddings.db` is rebuilt rather than copied.
 
+<a name="backup-migration-record"></a>**After `brain assets:migrate`:** its run record, `data/binary-asset-migration.json` by default, counts as unknown storage. The backup refuses with `Unsupported storage: data/binary-asset-migration.json.` Move the file out of `data/`, for example to where you keep your operator records, before you run `brain backup`. The brain does not need it to run. To avoid the move, have the migration write its record outside `data/`; [the `assets:migrate` section](#brain-assets) names the option.
+
 The printed ID names one encrypted directory. Keep the whole directory together. Restoration requires the original keys, expected domain, exact version and an unused destination outside the store. A brain without a domain in `brain.yaml` is backed up, restored and approved without `--domain`; its `BRAIN_ENCRYPTION_KEY` fingerprint then identifies it, and a snapshot of a brain with a domain still needs that domain. No service, job, Git transfer or automatic cutover is started.
 
 Before the new directory becomes visible, `restore` invalidates browser sessions, notification bindings, pending WebAuthn challenges, setup links, Drive app passwords, authorization codes and refresh tokens in the verified copy. It replaces the active OAuth signing key so the restored brain rejects old access tokens. External verifiers may still cache the original public key. The source, encrypted point, users, passkeys, OAuth client registrations and A2A peer key are unchanged. If any step fails, no destination is published. Review account suspensions, passkeys, grants and integrations against current records before enabling access.
@@ -376,7 +378,7 @@ the YAML syntax permits. A `brain.yaml` that already lists canonical bundle IDs 
 `professional`, or `team`) to name the reviewed target. Review the output, then apply it
 deliberately with the matching runtime version.
 
-### `brain assets:migrate`, `brain assets:verify`, `brain assets:reconcile`
+### <a name="brain-assets"></a>`brain assets:migrate`, `brain assets:verify`, `brain assets:reconcile`
 
 Offline maintenance for images and PDFs. Stop the brain first: each command opens the
 local entity database (default `<data dir>/brain.db`, or `--database <path>`) and refuses
@@ -475,6 +477,8 @@ Use `--remote` to run brain-specific commands against a deployed brain over MCP 
 # Basic mode (default): chat and confirm only
 brain --remote https://mybrain.example.com help
 brain --remote https://mybrain.example.com chat "What have I written about wetlands?"
+# Continue with the conversationId from the reply
+brain --remote https://mybrain.example.com chat "And in 2025?" --conversationId "$CONVERSATION_ID"
 
 # Debug mode only; actual commands depend on plugins and permissions
 brain --remote https://mybrain.example.com search --help
@@ -495,7 +499,7 @@ Use the exact MCP tool name in scripts. Remote lookup tries exact names, then de
 
 A failed remote call exits nonzero and reports the error on stderr. A pending confirmation exits zero but **is not a completed action**. Check `needsConfirmation` before reading `data`. For a conversational approval pass the returned `args.approvalId` and `args.conversationId` to `confirm` with `--confirmed=true` or `--confirmed=false` according to the user's decision.
 
-Remote mode applies only to brain-specific commands. Built-in commands such as `brain init`, `brain start`, and `brain tool` run in the local process and refuse `--remote` rather than boot a second brain against the same data.
+Remote mode applies only to brain-specific commands. `chat` with a message is one: it sends the message to the remote brain and prints the reply. Without a message, `brain chat` is the interactive terminal chat, which runs locally. Other built-in commands such as `brain init`, `brain start`, and `brain tool` run in the local process and refuse `--remote` rather than boot a second brain against the same data.
 
 ## Global options
 

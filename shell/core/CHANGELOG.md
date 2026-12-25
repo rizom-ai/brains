@@ -1,5 +1,114 @@
 # @brains/core
 
+## 0.2.0-alpha.1210
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1210
+  - @brains/contracts@0.2.0-alpha.1210
+  - @brains/image@0.2.0-alpha.1210
+  - @brains/operation-context@0.2.0-alpha.1210
+  - @brains/site-composition@0.2.0-alpha.1210
+  - @brains/utils@0.2.0-alpha.1210
+  - @brains/http-host@0.2.0-alpha.1210
+  - @brains/plugins@0.2.0-alpha.1210
+  - @brains/recurring-checks@0.2.0-alpha.1210
+  - @brains/runtime-state@0.2.0-alpha.1210
+  - @brains/scheduler@0.2.0-alpha.1210
+  - @brains/templates@0.2.0-alpha.1210
+
+## 0.2.0-alpha.1209
+
+### Patch Changes
+
+- Updated dependencies [[`b981ead`](https://github.com/rizom-ai/brains/commit/b981ead656ce702293aeee686945a95a5c23b507), [`d449229`](https://github.com/rizom-ai/brains/commit/d44922915f6fd935979de1084d472337866f52e1), [`e7004bb`](https://github.com/rizom-ai/brains/commit/e7004bb103ace89107aed2d3c8b2bde005a3441e)]:
+  - @brains/utils@0.2.0-alpha.1209
+  - @brains/contracts@0.2.0-alpha.1209
+  - @brains/http-host@0.2.0-alpha.1209
+  - @brains/atproto-contracts@0.2.0-alpha.1209
+  - @brains/image@0.2.0-alpha.1209
+  - @brains/site-composition@0.2.0-alpha.1209
+  - @brains/plugins@0.2.0-alpha.1209
+  - @brains/recurring-checks@0.2.0-alpha.1209
+  - @brains/runtime-state@0.2.0-alpha.1209
+  - @brains/scheduler@0.2.0-alpha.1209
+  - @brains/templates@0.2.0-alpha.1209
+  - @brains/operation-context@0.2.0-alpha.1209
+
+## 0.2.0-alpha.1208
+
+### Patch Changes
+
+- Updated dependencies [[`3017966`](https://github.com/rizom-ai/brains/commit/301796612877418df759158f8ddac70731c80eee)]:
+  - @brains/utils@0.2.0-alpha.1208
+  - @brains/atproto-contracts@0.2.0-alpha.1208
+  - @brains/contracts@0.2.0-alpha.1208
+  - @brains/image@0.2.0-alpha.1208
+  - @brains/site-composition@0.2.0-alpha.1208
+  - @brains/http-host@0.2.0-alpha.1208
+  - @brains/plugins@0.2.0-alpha.1208
+  - @brains/recurring-checks@0.2.0-alpha.1208
+  - @brains/runtime-state@0.2.0-alpha.1208
+  - @brains/scheduler@0.2.0-alpha.1208
+  - @brains/templates@0.2.0-alpha.1208
+  - @brains/operation-context@0.2.0-alpha.1208
+
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- Updated dependencies [[`101ea72`](https://github.com/rizom-ai/brains/commit/101ea726cb8388ba42d1759e7083b30649027500)]:
+  - @brains/plugins@0.2.0-alpha.1207
+  - @brains/image@0.2.0-alpha.1207
+  - @brains/http-host@0.2.0-alpha.1207
+  - @brains/atproto-contracts@0.2.0-alpha.1207
+  - @brains/contracts@0.2.0-alpha.1207
+  - @brains/operation-context@0.2.0-alpha.1207
+  - @brains/site-composition@0.2.0-alpha.1207
+  - @brains/utils@0.2.0-alpha.1207
+  - @brains/recurring-checks@0.2.0-alpha.1207
+  - @brains/runtime-state@0.2.0-alpha.1207
+  - @brains/scheduler@0.2.0-alpha.1207
+  - @brains/templates@0.2.0-alpha.1207
+
+## 0.2.0-alpha.1206
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1206
+  - @brains/contracts@0.2.0-alpha.1206
+  - @brains/image@0.2.0-alpha.1206
+  - @brains/operation-context@0.2.0-alpha.1206
+  - @brains/site-composition@0.2.0-alpha.1206
+  - @brains/utils@0.2.0-alpha.1206
+  - @brains/http-host@0.2.0-alpha.1206
+  - @brains/plugins@0.2.0-alpha.1206
+  - @brains/recurring-checks@0.2.0-alpha.1206
+  - @brains/runtime-state@0.2.0-alpha.1206
+  - @brains/scheduler@0.2.0-alpha.1206
+  - @brains/templates@0.2.0-alpha.1206
+
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- [#1977](https://github.com/rizom-ai/brains/pull/1977) [`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A record kept for a group stays with it. Its file names the group in `groups`, beside `visibility`, so an edit outside Studio, a rename or a rebuild from the content repository no longer ends the group's access. An Admin places many records at once by writing `groups` in their files. A member cannot change it. Images keep their group through edits in the brain, but not through a rebuild from files, which cannot name one.
+- Updated dependencies [[`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63)]:
+  - @brains/contracts@0.2.0-alpha.1205
+  - @brains/plugins@0.2.0-alpha.1205
+  - @brains/atproto-contracts@0.2.0-alpha.1205
+  - @brains/operation-context@0.2.0-alpha.1205
+  - @brains/site-composition@0.2.0-alpha.1205
+  - @brains/http-host@0.2.0-alpha.1205
+  - @brains/templates@0.2.0-alpha.1205
+  - @brains/image@0.2.0-alpha.1205
+  - @brains/recurring-checks@0.2.0-alpha.1205
+  - @brains/utils@0.2.0-alpha.1205
+  - @brains/runtime-state@0.2.0-alpha.1205
+  - @brains/scheduler@0.2.0-alpha.1205
+
 ## 0.2.0-alpha.1204
 
 ### Patch Changes

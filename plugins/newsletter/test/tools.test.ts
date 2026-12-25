@@ -22,6 +22,10 @@ function stubFetch(handler: ButtondownFetch): void {
   fetchFn = handler;
 }
 
+const signups = {
+  request: async (): Promise<"done"> => "done",
+};
+
 describe("Buttondown Tools", () => {
   let harness: ReturnType<typeof createPluginHarness>;
 
@@ -31,6 +35,7 @@ describe("Buttondown Tools", () => {
         { apiKey: "test-key", doubleOptIn: true },
         createSilentLogger("buttondown-tools-test"),
       ),
+      signups,
     );
 
     expect(tools.map((tool) => tool.name)).toEqual([
@@ -53,6 +58,7 @@ describe("Buttondown Tools", () => {
         { apiKey: "test-key", doubleOptIn: true },
         createSilentLogger("buttondown-tools-test"),
       ),
+      signups,
     );
 
     for (const tool of tools) {

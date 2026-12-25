@@ -1,5 +1,6 @@
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
+import { withoutAddress } from "./without-address";
 
 export interface ButtondownConfig {
   apiKey: string;
@@ -181,7 +182,7 @@ export class ButtondownClient {
     const url = `${BUTTONDOWN_API_URL}${endpoint}`;
 
     this.logger.debug("Buttondown API request", {
-      endpoint,
+      endpoint: withoutAddress(endpoint),
       method: options.method ?? "GET",
     });
 
@@ -202,10 +203,10 @@ export class ButtondownClient {
         : `HTTP ${response.status}`;
       const code = error.success ? error.data.code : undefined;
       this.logger.error("Buttondown API error", {
-        endpoint,
+        endpoint: withoutAddress(endpoint),
         status: response.status,
         code,
-        error: message,
+        error: withoutAddress(message),
       });
       throw new ButtondownApiError(
         `Buttondown API error: ${message}`,
@@ -240,7 +241,7 @@ export class ButtondownClient {
       body.tags = input.tags;
     }
 
-    this.logger.info("Creating subscriber", { email: input.email });
+    this.logger.info("Creating subscriber");
 
     try {
       return subscriberSchema.parse(
@@ -255,7 +256,7 @@ export class ButtondownClient {
         error instanceof ButtondownApiError &&
         error.code === "email_already_exists"
       ) {
-        this.logger.info("Subscriber already exists", { email: input.email });
+        this.logger.info("Subscriber already exists");
         const existing = await this.getSubscriberByEmail(input.email);
         return {
           ...existing,
@@ -279,7 +280,7 @@ export class ButtondownClient {
    * Unsubscribe a subscriber by email
    */
   async unsubscribe(email: string): Promise<void> {
-    this.logger.info("Unsubscribing", { email });
+    this.logger.info("Unsubscribing");
 
     await this.request(`/subscribers/${encodeURIComponent(email)}`, {
       method: "DELETE",

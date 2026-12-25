@@ -46,7 +46,8 @@ describe("newsletter provider registration", () => {
     });
     expect(slots[0]?.render()?.props).toMatchObject({
       action: "/api/buttondown/subscribe",
-      successMessage: "Check your email to confirm your subscription.",
+      successMessage:
+        "Thanks, we have your request. If you're new here, check your email to confirm.",
     });
     expect(
       createButtondownPlugin({ apiKey: "buttondown-key" }).getApiRoutes?.()[0]
@@ -85,6 +86,7 @@ describe("newsletter provider registration", () => {
         segmentId: "segment-1",
         from: "Rizom <newsletter@example.com>",
       }),
+      { mail: true },
     );
     expect(slots[0]).toMatchObject({
       pluginId: "resend",
@@ -92,7 +94,8 @@ describe("newsletter provider registration", () => {
     });
     expect(slots[0]?.render()?.props).toMatchObject({
       action: "/api/resend/subscribe",
-      successMessage: "You are subscribed.",
+      successMessage:
+        "Check your email for a link to confirm your subscription.",
     });
     expect(
       createResendPlugin({
@@ -137,8 +140,25 @@ async function notifyPluginsRegistered(
 
 // Site builds run in the worker process, which registers plugins but never
 // emits pluginsRegistered; the signup slot has to answer there.
-async function slotsInWorker(plugin: Plugin): Promise<SiteSlotContribution[]> {
-  const shell = createPluginHarness().getMockShell();
+async function slotsInWorker(
+  plugin: Plugin,
+  { mail = false }: { mail?: boolean } = {},
+): Promise<SiteSlotContribution[]> {
+  const shell = createPluginHarness({ domain: "brain.test" }).getMockShell();
+  if (mail) {
+    const registry = shell.getChannelRegistry();
+    registry.registerDescriptor("email-transport", {
+      type: "email",
+      displayName: "Email",
+      subjectLabel: "Email address",
+    });
+    registry.registerDeliveryProvider("email-transport", {
+      channelType: "email",
+      isAvailable: async () => true,
+      send: async () => ({ status: "sent" }),
+    });
+    registry.finalize();
+  }
   await plugin.register(shell, { executionOnly: true });
   const answers = await shell.getMessageBus().collect({
     type: siteBuilderSlotsContract.name,

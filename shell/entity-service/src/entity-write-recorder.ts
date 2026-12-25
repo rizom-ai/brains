@@ -3,7 +3,7 @@ import type {
   EntityExportStore,
   EntityExportTransaction,
 } from "./entity-export-store";
-import type { EntityMutationReceiptKey } from "./entity-mutation-receipt";
+import type { EntityMutationReceiptEntry } from "./entity-mutation-receipt";
 import type { EntityMutationReceiptStore } from "./entity-mutation-receipt-store";
 import { entityRevision } from "./entity-revision";
 import { syncEntityFts } from "./entity-search-text";
@@ -102,7 +102,7 @@ export class EntityWriteRecorder {
       contentHash: string;
       metadata: Record<string, unknown>;
     },
-    receipt: EntityMutationReceiptKey | undefined,
+    receipt: EntityMutationReceiptEntry | undefined,
     origin: EntityJobOptions["persistenceOrigin"],
   ): Promise<void> {
     const { operation, entityType, entityId } = write;

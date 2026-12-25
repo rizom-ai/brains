@@ -126,11 +126,19 @@ type Person = z.output<typeof personSchema>;
 export interface ListChange {
   action: "subscribe" | "unsubscribe";
   email: string;
+  /** The reader opened a link mailed to the address, so it is their own. */
+  confirmed?: true;
 }
+
+/** How a change went: done, waiting for the reader to confirm by mail,
+ * refused, or no list on this brain. */
+export type ListChangeResult = "done" | "confirming" | "failed" | "unavailable";
 
 /** What drawing by email takes: state, the brain's mail, and its newsletter. */
 export interface AccessRuntime {
   readonly state: Pick<IRuntimeStateNamespace, "scoped">;
+  /** The brain's own addresses, as configured: the only ones a link may lead to. */
+  readonly origins: readonly string[];
   /** Mail the visitor their link and its code: sent, or not sendable from this brain. */
   sendLink(
     email: string,
@@ -138,8 +146,8 @@ export interface AccessRuntime {
     purpose: LinkPurpose,
     code: string,
   ): Promise<"sent" | "unavailable">;
-  /** Change the newsletter's list: done, refused, or no list on this brain. */
-  changeList(change: ListChange): Promise<"done" | "failed" | "unavailable">;
+  /** Change the newsletter's list. */
+  changeList(change: ListChange): Promise<ListChangeResult>;
   /** A browser was signed in, by the link or by the code: counted, nothing more. */
   signedIn?(how: "link" | "code"): Promise<void>;
 }
@@ -284,6 +292,7 @@ export class DrawAccess {
       news: asked.data.news,
       purpose: "draw",
     });
+    if (sent === "denied") return answer(403, { error: "denied" });
     if (sent === "rate-limited") return answer(429, { error: "rate-limited" });
     if (sent === "unavailable") return answer(503, { error: "unavailable" });
     const accepted = answer(202, { status: "sent" });
@@ -321,6 +330,7 @@ export class DrawAccess {
       purpose: "sign-in",
       ...(edit !== undefined && { edit }),
     });
+    if (sent === "denied") return answer(403, { error: "denied" });
     if (typeof sent === "object")
       return see(`${MINE_PATH}?sent=1`, { "Set-Cookie": sent.cookie });
     return mine(`error=${sent}`);
@@ -341,7 +351,9 @@ export class DrawAccess {
   /**
    * Mail a link and its code, if the hour's limits allow: per network, per
    * address and for the brain. Sent, it comes with the cookie that lets the
-   * browser that asked use the code instead of the link.
+   * browser that asked use the code instead of the link. The link leads to
+   * the brain's own address the visitor asked at; a request that names any
+   * other host is refused, or its sender would choose where the token goes.
    */
   private async mailLink(
     request: Request,
@@ -353,7 +365,10 @@ export class DrawAccess {
       purpose: LinkPurpose;
       edit?: string;
     },
-  ): Promise<{ cookie: string } | "rate-limited" | "unavailable"> {
+  ): Promise<{ cookie: string } | "denied" | "rate-limited" | "unavailable"> {
+    const asked = visitorUrl(request, transport).origin;
+    const origin = this.runtime.origins.find((own) => own === asked);
+    if (!origin) return "denied";
     if (
       (await this.networks.count(network)) !== "allowed" ||
       (await this.addresses.count(personKey(link.email))) !== "allowed" ||
@@ -370,15 +385,9 @@ export class DrawAccess {
       codeHash: codeHash(key, code),
       tries: 0,
     });
-    const url = visitorUrl(request, transport);
     const path = link.purpose === "draw" ? VERIFY_PATH : SIGN_IN_VERIFY_PATH;
     const sent = await this.runtime
-      .sendLink(
-        link.email,
-        `${url.origin}${path}?t=${token}`,
-        link.purpose,
-        code,
-      )
+      .sendLink(link.email, `${origin}${path}?t=${token}`, link.purpose, code)
       .catch(() => "unavailable" as const);
     if (sent !== "sent") {
       await this.links.delete(key);
@@ -626,7 +635,12 @@ export class DrawAccess {
       return false;
     const action = current.list === "pending" ? "subscribe" : "unsubscribe";
     const result = await this.runtime
-      .changeList({ action, email: current.email })
+      .changeList({
+        action,
+        email: current.email,
+        // Kept only once the link or its code was used.
+        ...(action === "subscribe" && { confirmed: true as const }),
+      })
       .catch(() => "failed" as const);
     if (result !== "done") return false;
     return this.people.compareAndSet(person, current, {

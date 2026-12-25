@@ -488,6 +488,14 @@ export function buildMessageWithAttachments(
       options.uploadRefs ?? [],
       options.priorResponseRef,
     ),
+    nativeAttachments.some(
+      (attachment) =>
+        attachment.kind === "file" &&
+        attachment.mediaType.toLowerCase().startsWith("image/") &&
+        attachment.data.byteLength > 0,
+    )
+      ? "If asked about an attached image, inspect the image itself. For a visual description, describe what you see, not what the filename suggests. Mention visible colors and shapes when relevant. For transcription or extraction, return only what was requested. If unreadable, say so."
+      : "",
   ]
     .map((part) => part.trim())
     .filter((part) => part.length > 0)

@@ -1,7 +1,7 @@
 {
   "name": "@brains/utils",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1204",
+  "version": "0.2.0-alpha.1210",
   "dependencies": {
     "@effect/platform-bun": "4.0.1",
     "effect": "4.0.1",
@@ -38,6 +38,7 @@
     "./env-aliases": "./src/env-aliases.ts",
     "./env-schema": "./src/env-schema.ts",
     "./analytics-csp": "./src/analytics-csp.ts",
+    "./describe-error": "./src/describe-error.ts",
     "./error": "./src/error.ts",
     "./fetch-like": "./src/fetch-like.ts",
     "./freeze": "./src/freeze.ts",
@@ -62,6 +63,7 @@
     "./process-signals": "./src/process-signals.ts",
     "./query": "./src/query.ts",
     "./safe-public-fetch": "./src/safe-public-fetch.ts",
+    "./live-instances": "./src/live-instances.ts",
     "./serial-queue": "./src/serial-queue.ts",
     "./single-use-store": "./src/single-use-store.ts",
     "./sort": "./src/sort.ts",
