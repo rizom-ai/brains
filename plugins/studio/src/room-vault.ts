@@ -22,7 +22,7 @@ export class RoomVault {
     this.store = store;
     this.sealer = sealer;
   }
-  key(kind: "assignment" | "preferences", scope: string): string {
+  key(kind: "assignment" | "preferences" | "plan", scope: string): string {
     return `${kind}:${sha256Hex(scope)}`;
   }
   async read<T>(
@@ -49,6 +49,22 @@ export class RoomVault {
         ? await this.store.setIfNotExists(key, sealed)
         : await this.store.compareAndSet(key, token, sealed);
     return ok ? sealed : null;
+  }
+  async keys(keyPrefix: "plan:" | "assignment:"): Promise<Set<string>> {
+    const keys = new Set<string>();
+    let afterKey: string | undefined;
+    if (this.store.list)
+      for (;;) {
+        const rows = await this.store.list({
+          keyPrefix,
+          afterKey,
+          limit: 100,
+        });
+        for (const row of rows) if (row.value) keys.add(row.key);
+        if (rows.length < 100) break;
+        afterKey = rows.at(-1)?.key;
+      }
+    return keys;
   }
   async sweep(): Promise<void> {
     if (!this.store.list) return;

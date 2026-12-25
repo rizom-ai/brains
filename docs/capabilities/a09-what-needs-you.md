@@ -1,5 +1,6 @@
 ---
 id: A9
+# Reviewed at alpha.1203: For you adds a private view without altering Admin Inbox access or counts.
 theme: Capture and retain what people know
 title: See what needs you at a glance
 # At alpha.1190 connection links do not change Home or the public Dashboard.

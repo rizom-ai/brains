@@ -50,11 +50,12 @@ A save goes through what a Studio edit goes through:
 - a file that names no `visibility` keeps the stored one;
 - the write only goes through over the version it was based on: the one `If-Match` names, or else the one this app password last read or saved. A save naming an older version answers 412. A save naming none, over a newer version than this app password last had, is kept as a conflict in the Inbox, where it can be applied or dismissed, and answers 204; the newer version stays;
 - a markdown file larger than `maxFileBytes` (default 5 MiB) answers 413;
-- a save that changes nothing succeeds and writes nothing.
+- a save that changes nothing succeeds and writes nothing;
+- an empty file (no text, or a header with no fields) saved over an entry that has text answers 204 and changes nothing. Many clients empty a file before they write it, in a save of its own; the save with the text then goes through, and a client that stops in between has not emptied the entry. A sync client sends whole files only, so its empty file is stored.
 
 ### Saves shown back as sent
 
-rclone reads a file's size back after it uploads it, and takes any other size as a corrupted upload: it deletes the file and uploads it again, with a growing wait, for as long as the drive is mounted. A save the drive answers as saved but does not store as sent, because it is kept as a conflict or stored in another form (frontmatter written differently, a blank line dropped), would be such an upload.
+rclone reads a file's size back after it uploads it, and takes any other size as a corrupted upload: it deletes the file and uploads it again, with a growing wait, for as long as the drive is mounted. A save the drive answers as saved but does not store as sent, because it is kept as a conflict, stored in another form (frontmatter written differently, a blank line dropped) or empty over an entry that has text, would be such an upload.
 
 So for ten minutes after such a save, the app password that sent it reads that file (GET, HEAD and PROPFIND) as it was sent, with the size it had. Nothing else changes: every other app password, Studio and the brain itself have the stored version, and nothing of the held save is stored. The hold:
 

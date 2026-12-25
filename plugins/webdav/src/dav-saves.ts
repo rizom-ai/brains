@@ -29,6 +29,7 @@ import {
   getExtensionForFormat,
   DOCUMENT_EXTENSIONS,
   getExtensionForDocumentMediaType,
+  unwrittenFile,
 } from "@brains/entity-placement";
 import { createHash } from "node:crypto";
 import {
@@ -115,6 +116,11 @@ export interface SaveRequest {
    * shows the person where the other version went.
    */
   keepAsConflict?: boolean;
+  /**
+   * The client sends a file only once it is written, as a sync client does:
+   * an empty one is what the person made of it.
+   */
+  sentWhole?: boolean;
   grant: AuthAppPasswordGrant;
 }
 
@@ -180,9 +186,13 @@ export async function saveEntityFile(
         : "A document is stored as its PDF or EPUB file",
     );
   }
-  return located
-    ? updateEntityFile(deps, request, located)
-    : createEntityFile(deps, request, extension);
+  if (!located) return createEntityFile(deps, request, extension);
+  // Asked of the file as it was sent: a YAML file's stored form has a header.
+  return sent.sentWhole !== true &&
+    isUnwritten(sent.bytes) &&
+    unwrittenFile(located.entity.content) === undefined
+    ? takeEmptySave(deps, request, located)
+    : updateEntityFile(deps, request, located);
 }
 
 /**
@@ -209,6 +219,38 @@ function asStoredDocument(
     ...request,
     bytes: new Uint8Array(Buffer.from(contentOfYamlFile(text), "utf8")),
   };
+}
+
+/** Whether a sent file is text with nothing written in it yet. */
+function isUnwritten(bytes: Uint8Array): boolean {
+  const text = decodeUtf8(bytes);
+  return text !== undefined && unwrittenFile(text) !== undefined;
+}
+
+/**
+ * An empty file sent over an entry that has text: a client emptying the file
+ * before it writes it, in a save of its own. It is answered as saved, so the
+ * client goes on to send the text, and changes nothing: a client that stops
+ * here has not emptied the entry. No ETag is named, as the stored version is
+ * not what was sent.
+ */
+async function takeEmptySave(
+  deps: WriteDeps,
+  request: SaveRequest,
+  { entity: existing, file }: Located,
+): Promise<WriteOutcome> {
+  if (request.onlyIfAbsent) return taken();
+  if (!matches(request.ifMatch, file.etag)) return stale();
+  const refused = await refusal(deps, request.grant, "update", existing, [
+    "update",
+  ]);
+  if (refused) return refused;
+  // The text that follows is over the version emptied here, unless this
+  // mount last held an older one: then it loses, as it would on its own.
+  if (request.ifMatch !== null || (await deps.mount.base()) === undefined) {
+    await deps.mount.held(existing.contentHash);
+  }
+  return { status: 204 };
 }
 
 async function updateEntityFile(

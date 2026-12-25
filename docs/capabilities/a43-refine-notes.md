@@ -1,5 +1,6 @@
 ---
 id: A43
+# Reviewed at alpha.1203: discussion drafts do not write notes.
 theme: Capture and retain what people know
 title: Refine notes
 # Connection setup at alpha.1190 does not alter note refinement or replacement.

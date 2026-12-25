@@ -1,5 +1,6 @@
 ---
 id: A46
+# Reviewed at alpha.1203: no guest access to schedules or private views.
 theme: Find answers and ask questions
 title: Let visitors ask on the site
 # At alpha.1190 setup links remain Admin-only; visitor access and spending limits are unchanged.

@@ -1,5 +1,6 @@
 ---
 id: A59
+# Reviewed at alpha.1203: personal notifications do not change system push subscriptions.
 theme: Ownership and control
 title: Install Studio as an app
 # Connection setup at alpha.1190 leaves installation and passkey sign-in unchanged.

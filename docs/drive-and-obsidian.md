@@ -77,6 +77,7 @@ A file saved on the drive goes through the same checks as a Studio edit:
 - A file that names no `visibility` keeps the stored one; a new note without one is Public from someone who may publish notes, such as an Admin, and Shared from anyone else. The local file may not show the field after saving. Reopen the note in Studio to verify the stored audience.
 - `groups` names [the groups a record is kept for](./visibility.md#groups). Only an Admin's save can change it; a file without it keeps the stored ones.
 - A save that changes nothing writes nothing.
+- An empty file saved over an entry that has text does not empty the entry: many programs empty a file before they write it. The computer that sent it may show the file as empty for up to ten minutes. To empty a note on purpose, edit it in Studio.
 
 **Creating.** A new file creates the entry its path names: `post/first.md` is the post `first`, and a file at the root is a note. The path must be one `brain-data/` could hold, and the id must be free. A new folder is only a place to save into until an entry is saved inside it.
 

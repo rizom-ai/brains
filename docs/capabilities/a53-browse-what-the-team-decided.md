@@ -1,5 +1,6 @@
 ---
 id: A53
+# Reviewed at alpha.1203: a proposed decision is not a standing decision.
 theme: Shared team memory
 title: Browse what the team decided
 # Connection setup at alpha.1190 does not read or change team decisions.
