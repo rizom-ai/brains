@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { createTempDirSync } from "@brains/test-utils";
 import { runProcess } from "@brains/utils/run-process";
 import {
@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { renderPredeployBackupRemoteScript } from "../src/deploy-scripts/create-predeploy-backup";
 import {
   placeRestoredBrain,
   renderPlaceRestoredBrainScript,
@@ -26,6 +27,7 @@ const write = (path: string, text: string): void => {
   mkdirSync(join(path, ".."), { recursive: true });
   writeFileSync(path, text);
 };
+const point = "1b4e28ba-2fa1-11d2-883f-0016d3cca427";
 const manifest = (version: string): string =>
   JSON.stringify({ dependencies: { "@rizom/brain": version } });
 const command = (name: string, body: string): void =>
@@ -48,6 +50,10 @@ beforeEach(() => {
   write(join(instance, "package.json"), manifest("1.2.3"));
   write(join(restored, "package.json"), manifest("1.2.3"));
   write(join(restored, "brain.yaml"), "brain: brain\n");
+  write(
+    join(restored, "recovery-point.json"),
+    JSON.stringify({ snapshotId: point }),
+  );
   write(join(restored, "data/brain.db"), "entities");
   write(join(restored, "data/runtime-state.db"), "state");
   write(join(restored, "data/auth/auth.db"), "passkeys");
@@ -85,6 +91,7 @@ test("puts every file where the deploy mounts it, and nothing else", async () =>
     "brain-data/.git/HEAD",
     "brain-data/a note.md",
     "brain-runtime/auth/auth.db",
+    "brain-state/backups/restored.sha256",
     "brain-state/brain.db",
     "brain-state/runtime-state.db",
   ]);
@@ -94,6 +101,68 @@ test("puts every file where the deploy mounts it, and nothing else", async () =>
   // Git refuses a checkout without its empty directories.
   expect(existsSync(join(server, "brain-data/.git/refs/tags"))).toBe(true);
   expect(statSync(join(server, "brain-state")).mode & 0o777).toBe(0o755);
+});
+
+describe("the predeploy backup on a restored server", () => {
+  const predeploy = (): ReturnType<typeof runProcess> =>
+    runProcess(["bash", "-s", "--", "mybrain", "v2", "brain", "5"], {
+      stdin: renderPredeployBackupRemoteScript({ hostRoot: server }),
+      env: { PATH: `${join(root, "bin")}:${process.env["PATH"] ?? ""}` },
+    });
+  const refusal =
+    "pre-deploy snapshot: persistent state exists without an identifiable runtime\n";
+
+  test("has nothing to capture before the first deploy, however often it is tried", async () => {
+    await place();
+    // An earlier deploy that failed before the brain started got this far.
+    write(join(server, "brain.yaml"), "brain: brain\n");
+    mkdirSync(join(server, "brain-dist"));
+    const [first, second] = [await predeploy(), await predeploy()];
+    expect([first.exitCode, second.exitCode]).toEqual([0, 0]);
+    expect(first.stdout).toBe(
+      `pre-deploy snapshot: not applicable (restored from ${point})\n`,
+    );
+  });
+
+  test.each([
+    ["a changed file", "brain-state/brain.db", "entities, and more"],
+    ["an added file", "brain-data/written since.md", "new"],
+    ["a database in use", "brain-state/brain.db-wal", "wal"],
+    ["a built site", "brain-dist/index.html", "built"],
+  ])(
+    "refuses data that is not what was placed: %s",
+    async (_name, path, text) => {
+      await place();
+      write(join(server, path), text);
+      expect(await predeploy()).toMatchObject({ exitCode: 1, stderr: refusal });
+    },
+  );
+
+  test("refuses data with a file missing, and data no restore recorded", async () => {
+    await place();
+    rmSync(join(server, "brain-data/a note.md"));
+    expect(await predeploy()).toMatchObject({ exitCode: 1, stderr: refusal });
+    rmSync(join(server, "brain-state/backups/restored.sha256"));
+    expect(await predeploy()).toMatchObject({ exitCode: 1, stderr: refusal });
+  });
+
+  test("forgets the record once a brain runs", async () => {
+    await place();
+    command(
+      "docker",
+      `case "$*" in
+  ps*) echo runtime ;;
+  *State.Status*) echo running ;;
+  *State.Health*) echo healthy ;;
+  *) exit 1 ;;
+esac`,
+    );
+    // It stops at the capture, which this fake runtime does not answer.
+    expect((await predeploy()).exitCode).toBe(1);
+    expect(
+      existsSync(join(server, "brain-state/backups/restored.sha256")),
+    ).toBe(false);
+  });
 });
 
 test("refuses a restored brain still on recovery hold", async () => {

@@ -2,6 +2,7 @@ import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { requireEnv } from "./helpers";
+import { RESTORED_RECORD } from "./predeploy-backup-remote-steps";
 import { BRAIN_VOLUME_DIRECTORIES } from "./prepare-brain-volume";
 
 const CHECKSUMS = "brain-restored.sha256";
@@ -20,6 +21,7 @@ const placement = [
  * - Refuses a server with containers or data, before it changes anything.
  * - Checks every file it unpacked, and removes them all if one is wrong.
  * - `brain.yaml` is not placed: each deploy copies the repository's.
+ * - Leaves the list of files, so the first deploy knows this data.
  */
 export function renderPlaceRestoredBrainScript(hostRoot = "/opt"): string {
   const transform = placement
@@ -55,8 +57,9 @@ mkdir -p "\${directories[@]/#/$root/}"
 tar --extract --file=- --directory="$root" --no-same-owner --no-overwrite-dir --transform='flags=r;${transform}'
 cd "$root"
 sha256sum --check --quiet --strict '${CHECKSUMS}' || fail "a file did not arrive whole"
-count="$(wc -l <'${CHECKSUMS}')"
-rm '${CHECKSUMS}'
+count="$(grep -vc '^#' '${CHECKSUMS}')"
+install -d -m 700 "$(dirname '${RESTORED_RECORD}')"
+mv '${CHECKSUMS}' '${RESTORED_RECORD}'
 echo "restored brain: placed $count files; nothing was started"
 `;
 }
@@ -74,6 +77,20 @@ async function pinnedVersion(directory: string): Promise<unknown> {
     "@rizom/brain" in dependencies
     ? dependencies["@rizom/brain"]
     : undefined;
+}
+
+/** Which recovery point `brain restore` made this directory from. */
+async function recoveryPoint(directory: string): Promise<string> {
+  const point: unknown = await Bun.file(
+    join(directory, "recovery-point.json"),
+  ).json();
+  const id =
+    point && typeof point === "object" && "snapshotId" in point
+      ? point.snapshotId
+      : undefined;
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id))
+    throw new Error(`${directory}/recovery-point.json names no recovery point`);
+  return id;
 }
 
 async function checksum(path: string): Promise<string> {
@@ -138,9 +155,13 @@ export async function placeRestoredBrain({
     );
   const missing = (
     await Promise.all(
-      ["brain-data", "data/brain.db", "data/auth/auth.db", "package.json"].map(
-        async (path) => ((await has(path)) ? [] : [path]),
-      ),
+      [
+        "brain-data",
+        "data/brain.db",
+        "data/auth/auth.db",
+        "package.json",
+        "recovery-point.json",
+      ].map(async (path) => ((await has(path)) ? [] : [path])),
     )
   ).flat();
   if (missing.length > 0)
@@ -163,7 +184,10 @@ export async function placeRestoredBrain({
 
   const work = await mkdtemp(join(tmpdir(), "brain-restored-"));
   try {
-    await Bun.write(join(work, CHECKSUMS), await checksums(restored));
+    await Bun.write(
+      join(work, CHECKSUMS),
+      `# ${await recoveryPoint(restored)}\n${await checksums(restored)}`,
+    );
     const archive = Bun.spawn(
       [
         "tar",

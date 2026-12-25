@@ -582,11 +582,9 @@ Use this when the server or its data is lost. You need a nightly recovery point,
 
    Without a backup volume, skip `prepare-brain-volume.ts`. The second script copies the databases, accounts and content into the `/opt/brain-*` directories a deploy mounts, and checks every file there. It refuses a brain on recovery hold, another version than the repository pins, and a server that already has containers or brain data. If a file does not arrive whole, it removes everything it placed.
 
-6. **Deploy.** Push the enrollment record. The Deploy that starts by itself **stops at the predeploy backup** with "persistent state exists without an identifiable runtime": there is data, but no brain that ran on it. That is expected. Start it once more without that backup:
+6. **Deploy.** Push the enrollment record; the Deploy starts by itself. Its predeploy backup says "not applicable (restored from <snapshot-id>)": no brain has run on this data yet, so the recovery point still holds all of it. If this deploy fails before the brain starts, run it again.
 
-   ```bash
-   gh workflow run Deploy --ref main -f skip_predeploy_backup=true
-   ```
+   The backup compares every file with the list `place-restored-brain.ts` left on the server. If it stops with "persistent state exists without an identifiable runtime", the data is no longer what you placed: something changed it, or a brain ran on it and is gone. Find out what before you deploy.
 
 7. **Check it.** Sign in with your passkey, open recent notes, and look at `/health/operate`. Passkeys and accounts are kept. Everyone signs in again, reconnects OAuth clients and makes new Drive passwords. Semantic search fills up again as the brain rebuilds its index. With `BRAIN_NIGHTLY_BACKUP` set, the deploy also installed the nightly backup; run one now with `systemctl restart brains-nightly-backup`.
 8. **Clean up.** Delete `~/recovery`: the restored directory is not encrypted.

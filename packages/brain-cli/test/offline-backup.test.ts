@@ -453,6 +453,10 @@ test("a restore holds workers, tools and Git until local approval of this snapsh
   expect(await readdir(join(target, "data"))).not.toContain(
     "restore-hold.json",
   );
+  // Placing the brain on a server still asks where it came from.
+  expect(
+    JSON.parse(await readFile(join(target, "recovery-point.json"), "utf8")),
+  ).toMatchObject({ snapshotId: id });
 });
 
 const recovery = (...args: string[]): ReturnType<typeof runCommand> =>
