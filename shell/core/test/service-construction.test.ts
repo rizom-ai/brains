@@ -166,6 +166,42 @@ describe("Shell service construction", () => {
     }
   });
 
+  it("checks failed generations only on a scheduled serving cycle and stops on shutdown", async () => {
+    const dir = await createTestDirectory();
+    const scheduler = new TestSchedulerBackend();
+    const scheduled = spyOn(
+      BunSchedulerBackend.prototype,
+      "scheduleInterval",
+    ).mockImplementation((interval, callback) =>
+      scheduler.scheduleInterval(interval, callback),
+    );
+    const logger = createSilentLogger();
+    const registry = DaemonRegistry.createFresh(logger);
+    const shell = Shell.createFresh(createTestConfig(dir.dir), {
+      logger,
+      daemonRegistry: registry,
+    });
+    try {
+      const expire = spyOn(
+        shell.getEntityService(),
+        "expireGenerationStubs",
+      ).mockResolvedValue(0);
+      expect(registry.get("shell:generation-retention")?.status).toBe(
+        "stopped",
+      );
+      await registry.start("shell:generation-retention");
+      await scheduler.tickIntervals();
+      expect(expire).toHaveBeenCalledTimes(1);
+      await shell.shutdown();
+      await scheduler.tickIntervals();
+      expect(expire).toHaveBeenCalledTimes(1);
+    } finally {
+      await shell.shutdown();
+      scheduled.mockRestore();
+      await dir.cleanup();
+    }
+  });
+
   it("neither registers nor unregisters serving daemons in a worker", async () => {
     const testDir = await createTestDirectory();
     const logger = createSilentLogger();
@@ -178,6 +214,7 @@ describe("Shell service construction", () => {
     const unregister = spyOn(registry, "unregister");
     try {
       expect(registry.has("shell:guest-retention")).toBe(false);
+      expect(registry.has("shell:generation-retention")).toBe(false);
       expect(registry.has("shell:recurring-checks")).toBe(false);
       await shell.shutdown();
       expect(unregister).not.toHaveBeenCalledWith("shell:guest-retention");

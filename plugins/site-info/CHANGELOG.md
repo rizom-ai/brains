@@ -1,5 +1,15 @@
 # @brains/site-info
 
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1223
+  - @brains/content-formatters@0.2.0-alpha.1223
+  - @brains/site-composition@0.2.0-alpha.1223
+  - @brains/utils@0.2.0-alpha.1223
+
 ## 0.2.0-alpha.1222
 
 ### Patch Changes
