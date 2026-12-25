@@ -2441,6 +2441,12 @@
         },
         "cancelled": {
           "type": "boolean"
+        },
+        "dateLabel": {
+          "description": "How the date reads while it is not fixed, such as Early February 2027. A site shows it in place of the day; the calendar still places the event at its start.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
         }
       },
       "required": ["title", "start"]
