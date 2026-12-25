@@ -286,6 +286,49 @@ describe("evaluateCriteria", () => {
     );
   });
 
+  it.each([true, false])(
+    "requires every matching call to agree with resultRefused: %s",
+    (resultRefused) => {
+      const toolName = "system_create";
+      const args = { entityType: "note" };
+      const accepted = { toolName, args, result: { success: true } };
+      const denied = {
+        toolName,
+        args,
+        result: { success: false, error: "Denied" },
+      };
+      const expected = resultRefused ? denied : accepted;
+      const other = resultRefused ? accepted : denied;
+      for (const calls of [
+        [expected, other],
+        [other, expected],
+        [expected, expected],
+        [expected, { ...other, args: { entityType: "link" } }],
+      ]) {
+        const results = evaluateCriteria(
+          {
+            expectedTools: [
+              {
+                toolName,
+                argsContain: args,
+                shouldBeCalled: true,
+                resultRefused,
+              },
+            ],
+          },
+          { text: "" },
+          calls,
+        );
+        expect(results).toContainEqual(
+          expect.objectContaining({
+            criterion: "toolResultRefused",
+            passed: !calls.includes(other),
+          }),
+        );
+      }
+    },
+  );
+
   it("passes resultRefused when the call actually succeeded", () => {
     const results = evaluateCriteria(
       {
