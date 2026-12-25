@@ -181,8 +181,9 @@ test("a capture that left no new recovery point cannot claim yesterday's upload"
 });
 
 test("reordering old points is not a capture and does not trigger retention", async () => {
-  point(old(1), 48);
-  point(old(2), 24);
+  // More than the three points retained after a successful capture.
+  const existing = [old(1), old(2), old(3), old(4)];
+  for (const [index, id] of existing.entries()) point(id, 24 * (4 - index));
   writeFileSync(join(root, "reorder"), old(1));
   const result = await run();
   expect(result.exitCode).toBe(1);
@@ -192,7 +193,7 @@ test("reordering old points is not a capture and does not trigger retention", as
   expect(retry.output).not.toContain("stored off this server");
   expect(calls(" backup --live ")).toHaveLength(2);
   expect(calls(" backup upload ")).toEqual([]);
-  expect(readdirSync(store).sort()).toEqual([old(1), old(2)]);
+  expect(readdirSync(store).sort()).toEqual(existing);
 });
 
 test("recaptures after interruption, then retries only the verified point's upload", async () => {
