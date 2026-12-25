@@ -80,6 +80,9 @@ export function agentEntity(
         inbox: agentSightingsInbox(approvals, trust),
         config: {
           projectionSourceRole: "supporting",
+          // Deleting a contact ends what an admin decided about it, an archive
+          // too, so it takes an admin as setting its standing does.
+          actionPolicy: { delete: "admin" },
           // Nothing reads these; did and a2aEndpoint duplicate brainDid and url.
           // The card refresh state lives in the agent-discovery.card-refresh
           // runtime state.

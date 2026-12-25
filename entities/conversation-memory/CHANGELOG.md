@@ -1,5 +1,76 @@
 # @brains/conversation-memory
 
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- [#1950](https://github.com/rizom-ai/brains/pull/1950) [`dc0028e`](https://github.com/rizom-ai/brains/commit/dc0028e6c529224c4b11edd4237d8edf59ad7be2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Comments suggested from the room about an entry: a room about a restricted entry now suggests comments too, shown only to people of the room who can read the entry. What was said in such a room is taken out of the brain's store once it has been read for suggestions.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1219
+  - @rizom/brain-ui@0.2.0-alpha.1219
+  - @brains/dashboard@0.2.0-alpha.1219
+  - @brains/action-items@0.2.0-alpha.1219
+  - @brains/content-formatters@0.2.0-alpha.1219
+  - @brains/contracts@0.2.0-alpha.1219
+  - @brains/utils@0.2.0-alpha.1219
+  - @brains/conversation-service@0.2.0-alpha.1219
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- Updated dependencies [[`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c)]:
+  - @brains/utils@0.2.0-alpha.1218
+  - @brains/sdk@0.2.0-alpha.1218
+  - @brains/dashboard@0.2.0-alpha.1218
+  - @brains/action-items@0.2.0-alpha.1218
+  - @rizom/brain-ui@0.2.0-alpha.1218
+  - @brains/content-formatters@0.2.0-alpha.1218
+  - @brains/contracts@0.2.0-alpha.1218
+  - @brains/conversation-service@0.2.0-alpha.1218
+
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- Updated dependencies [[`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2)]:
+  - @brains/contracts@0.2.0-alpha.1217
+  - @brains/conversation-service@0.2.0-alpha.1217
+  - @brains/sdk@0.2.0-alpha.1217
+  - @rizom/brain-ui@0.2.0-alpha.1217
+  - @brains/dashboard@0.2.0-alpha.1217
+  - @brains/action-items@0.2.0-alpha.1217
+  - @brains/content-formatters@0.2.0-alpha.1217
+  - @brains/utils@0.2.0-alpha.1217
+
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- Updated dependencies [[`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3), [`945d600`](https://github.com/rizom-ai/brains/commit/945d600c1782ade0bfa2696cb7534d75bf216f25)]:
+  - @brains/contracts@0.2.0-alpha.1216
+  - @brains/action-items@0.2.0-alpha.1216
+  - @brains/sdk@0.2.0-alpha.1216
+  - @rizom/brain-ui@0.2.0-alpha.1216
+  - @brains/dashboard@0.2.0-alpha.1216
+  - @brains/content-formatters@0.2.0-alpha.1216
+  - @brains/conversation-service@0.2.0-alpha.1216
+  - @brains/utils@0.2.0-alpha.1216
+
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1215
+  - @rizom/brain-ui@0.2.0-alpha.1215
+  - @brains/dashboard@0.2.0-alpha.1215
+  - @brains/action-items@0.2.0-alpha.1215
+  - @brains/content-formatters@0.2.0-alpha.1215
+  - @brains/contracts@0.2.0-alpha.1215
+  - @brains/utils@0.2.0-alpha.1215
+  - @brains/conversation-service@0.2.0-alpha.1215
+
 ## 0.2.0-alpha.1214
 
 ### Patch Changes

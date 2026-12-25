@@ -1,5 +1,55 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- [#1994](https://github.com/rizom-ai/brains/pull/1994) [`99dab86`](https://github.com/rizom-ai/brains/commit/99dab86041fb1373efb55f2f4e994ec9abb227bd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With Buttondown, unsubscribing someone now always unsubscribes them. With an API key made for version 2024-09-30 or later of its API it deleted them, and with that the record that they had left. For a paying subscriber, Buttondown also ends the paid subscription. An address that is pending or undeliverable cannot be unsubscribed; the brain says so and changes nothing.
+
+  The subscriber list no longer fails when someone has another status than free, pending or unsubscribed. Paying subscribers are listed as `premium`, `gifted` or `churning`, in Buttondown's own words.
+
+  Every request now asks for one version of Buttondown's API, so the brain works the same with a key of any version, sending issues included.
+
+  Someone who never followed the confirmation mail and signs up again gets it once more, at most three times a day.
+
+- [#1950](https://github.com/rizom-ai/brains/pull/1950) [`dc0028e`](https://github.com/rizom-ai/brains/commit/dc0028e6c529224c4b11edd4237d8edf59ad7be2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Comments suggested from the room about an entry: a room about a restricted entry now suggests comments too, shown only to people of the room who can read the entry. What was said in such a room is taken out of the brain's store once it has been read for suggestions.
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- [#1987](https://github.com/rizom-ai/brains/pull/1987) [`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain refuses a request whose body is over 1 MB with 413, where it used to hold up to 128 MB of anyone's. A body that names no length is cut off at the limit. Routes that need more say how much: a chat conversation 32 MB, a message from another agent 8 MB, MCP calls and Slack events 4 MB, an open entry synced with a chat 2 MB, A2A requests 2 MB, chat uploads 50 MB, Studio saves 32 MB, uploads 25 MB and room files 24 MB. Studio says so when a file for a chat is too large. The drive and the Matrix homeserver still apply limits of their own.
+
+  What another brain answers is read up to a limit too, during sign-in and when asking it for entries or skills, and Paperstage's record of who asked in the last hour holds at most 2,000 networks.
+
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- [#1997](https://github.com/rizom-ai/brains/pull/1997) [`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sites can enable a second opinion on Ask. An active local account can review the exact message and matching approved specialists, then send once using only public access. Anonymous questions stay local. Reviews and replies are separate from visitor chat, memory and FAQ capture.
+
+- [#1992](https://github.com/rizom-ai/brains/pull/1992) [`68f007b`](https://github.com/rizom-ai/brains/commit/68f007bfd07fc6f972a9475b46652a0450b837a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With Buttondown, someone who unsubscribed can come back through the newsletter form. Buttondown mails them its confirmation, and they are on the list again once they follow it; before, nothing happened and no mail came. This also holds with `doubleOptIn: false`, since anyone can type in someone else's address. The form answers every address alike, and says that a returning reader should check their email.
+
+  Sign-ups and the subscriber list now also work with a Buttondown API key made for a current version of its API, whose answers name the address and status differently.
+
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- [#1989](https://github.com/rizom-ai/brains/pull/1989) [`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - This brain's approval to contact a peer now ends when the contact is deleted or archived, by whichever route. A contact saved again under the same domain has to be approved again. Approvals whose contact is already gone or archived are removed at the next start.
+
+  Only an admin can delete a contact, also in a brain whose `entityActions` let others delete by default. Name `agent` there to decide otherwise.
+
+  `network_ask` picks among every contact the asker may see. A contact saved as Shared can now be asked for a trusted or admin asker, and one saved as Restricted for an admin. Nobody else is told of them.
+
+- [#1996](https://github.com/rizom-ai/brains/pull/1996) [`945d600`](https://github.com/rizom-ai/brains/commit/945d600c1782ade0bfa2696cb7534d75bf216f25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review commitments and follow up on decisions in Studio. Draft plans, reminders and retrospectives, find relevant contributions, share reviewed assignment updates and see workload and risks in Projects.
+
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- [#1963](https://github.com/rizom-ai/brains/pull/1963) [`27848b8`](https://github.com/rizom-ai/brains/commit/27848b82a4765fb304fcfa8f7e87b36efbe660ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord and Slack, only team members can use the Undo on a notice about picked-up action items and decisions: a person linked to the brain at Trusted level or above, or an account the brain's configuration trusts. Before, anyone who could see the notice could remove the record. Others, including people trusted only because they write in a configured space, now read that only team members can undo a record, and nothing changes.
+
 ## 0.2.0-alpha.1214
 
 ### Patch Changes

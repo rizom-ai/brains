@@ -679,7 +679,7 @@ export function createA2AInterface(
       route("/.well-known/agent-card.json", "GET"),
       route("/.well-known/agent-directory.json", "GET"),
       route("/a2a", "GET"),
-      route("/a2a", "POST"),
+      { ...route("/a2a", "POST"), maxBodyBytes: A2A_MAX_REQUEST_BYTES },
       route("/a2a", "OPTIONS"),
     ];
   });

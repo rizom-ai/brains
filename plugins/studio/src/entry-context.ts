@@ -1,4 +1,11 @@
-import type { StudioEntryContext } from "@brains/contracts";
+import {
+  ENTRY_COMMENT_REMARKS,
+  ENTRY_COMMENT_THREADS,
+  entryCommentText,
+  type CommentThread,
+  type StudioEntryComment,
+  type StudioEntryContext,
+} from "@brains/contracts";
 import type { StudioContext } from "./studio-context";
 import {
   entityTypeLabels,
@@ -9,6 +16,17 @@ import { entityDisplayTitle } from "./entity-display-title";
 
 /** Widgets whose value is prose an answer could propose. */
 const PROSE_WIDGETS: ReadonlySet<string> = new Set(["string", "text"]);
+
+/** Threads as a turn is given them: the newest threads, the last remarks of each. */
+function entryComments(threads: CommentThread[]): StudioEntryComment[] {
+  return threads.slice(-ENTRY_COMMENT_THREADS).map(({ passage, remarks }) => ({
+    quote: entryCommentText(passage.quote),
+    remarks: remarks.slice(-ENTRY_COMMENT_REMARKS).map(({ name, text }) => ({
+      name,
+      text: entryCommentText(text),
+    })),
+  }));
+}
 
 /**
  * One entry as Chat beside it reads it: its title, its stored document, and
@@ -23,6 +41,11 @@ export async function studioEntryContext(
     visibilityScope: "public" | "shared" | "restricted";
   },
   displayLabel?: string,
+  /** The open threads of comments on an entry; none where nothing keeps any. */
+  openThreads?: (entry: {
+    entityType: string;
+    entityId: string;
+  }) => Promise<CommentThread[]>,
 ): Promise<StudioEntryContext> {
   if (!context.entityService.getEntityTypes().includes(request.entityType))
     return null;
@@ -44,7 +67,18 @@ export async function studioEntryContext(
         : [];
     },
   );
+  // Whoever reads the entry reads its comments, and they are never public.
+  const comments =
+    request.visibilityScope === "public"
+      ? []
+      : entryComments(
+          (await openThreads?.({
+            entityType: request.entityType,
+            entityId: request.entityId,
+          })) ?? [],
+        );
   return {
+    ...(comments.length > 0 && { comments }),
     title: entityDisplayTitle(context, entity) ?? entity.id,
     typeLabel: entityTypeLabels(request.entityType, {
       ...(displayLabel ? { label: displayLabel } : {}),

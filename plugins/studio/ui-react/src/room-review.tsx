@@ -15,6 +15,8 @@ import { studioPrincipalId } from "./ui-utils";
 import { roomStyles } from "./studio-rooms.styles";
 import { chatClass } from "./studio-chat-layout.styles";
 
+import { TaskProposal } from "./task-proposal";
+import { WorkDraft } from "./work-draft";
 const labels = {
   proposal: "Proposal",
   decision: "Decision",
@@ -35,6 +37,24 @@ export function DiscussionReview({
   const api = useStudioApi();
   const owner = studioPrincipalId();
   const meeting = kind === "meeting";
+  const mode = {
+    planning: ["Plan together", "Project goal", "Draft plan"],
+    expertise: [
+      "Who could help?",
+      "What do you need help with?",
+      "Find contributions",
+    ],
+    retro: [
+      "Retrospective",
+      "Focus for the retrospective",
+      "Draft retrospective",
+    ],
+    decision: ["Propose a decision", "Decision to consider", "Draft proposal"],
+    meeting: ["Meeting mode", "Meeting agenda", "Update minutes"],
+    commitments: ["Commitments", "Focus for commitments", "Find commitments"],
+  } as const;
+  const [heading, focus, runLabel] = mode[kind];
+  const commitments = kind === "commitments";
   const [agenda, edit] = useState("");
   const [personal, setPersonal] = useState(false);
   const [draft, revise] = useState("");
@@ -64,7 +84,12 @@ export function DiscussionReview({
         setView(result);
         if (!meeting)
           revise(
-            result.points.map((p) => `${labels[p.kind]}: ${p.text}`).join("\n"),
+            result.points
+              .map(
+                (p) =>
+                  `${kind === "expertise" ? p.from : labels[p.kind]}: ${p.text}`,
+              )
+              .join("\n"),
           );
       } catch {
         // Stop autonomous updates on errors; only show a private, provider-independent failure.
@@ -125,18 +150,22 @@ export function DiscussionReview({
       aria-label="Private discussion review"
       className={chatClass("", roomStyles.review)}
     >
-      <strong>
-        {meeting ? "Meeting mode" : "Propose a decision"} · Private
-      </strong>
+      <strong>{heading} · Private</strong>
       <small>
-        Uses recent readable room messages. Check evidence before sharing. No
-        posting or record creation.
+        Uses recent readable room messages. Check evidence before sharing.{" "}
+        {commitments
+          ? "Possible promises and questions only. Someone may have followed up elsewhere. Nothing is posted or assigned automatically."
+          : kind === "expertise"
+            ? "Suggestions reflect recent contributions, not qualifications or availability."
+            : kind === "planning" || kind === "retro"
+              ? "Review proposed steps individually before adding shared cards."
+              : "No posting or record creation."}
       </small>
       <Textarea
-        aria-label={meeting ? "Meeting agenda" : "Decision to consider"}
+        aria-label={focus}
         maxLength={800}
         value={agenda}
-        placeholder={meeting ? "Agenda and questions" : "What needs deciding?"}
+        placeholder={focus}
         onChange={(e) => edit(e.target.value)}
       />
       <label>
@@ -152,10 +181,13 @@ export function DiscussionReview({
         <Button
           type="button"
           size="sm"
-          disabled={busy}
+          disabled={
+            busy ||
+            ((kind === "planning" || kind === "expertise") && !agenda.trim())
+          }
           onClick={() => void run(live)}
         >
-          {meeting ? "Update minutes" : "Draft proposal"}
+          {runLabel}
         </Button>
         {meeting &&
           (live ? (
@@ -207,7 +239,7 @@ export function DiscussionReview({
               ? `${view.count} messages${view.partial ? " · incomplete history" : ""} · ${view.points.length} supported points`
               : "")}
       </small>
-      {view && !meeting && (
+      {view && !meeting && !commitments && (
         <Textarea
           aria-label="Editable proposal"
           value={draft}
@@ -215,9 +247,14 @@ export function DiscussionReview({
         />
       )}
       {view?.points.map((point, i) => (
-        <details key={`${point.id}:${i}`}>
+        <details key={JSON.stringify([point.id, i, point.text])}>
           <summary>
-            {labels[point.kind]} · {point.text}
+            {kind === "expertise"
+              ? point.from
+              : commitments && point.kind === "action"
+                ? "Possible commitment"
+                : labels[point.kind]}{" "}
+            · {point.text}
           </summary>
           <p>
             {point.from}: {point.excerpt}
@@ -229,8 +266,63 @@ export function DiscussionReview({
           >
             Open evidence
           </a>
+          {(kind === "planning" || kind === "retro") &&
+            point.kind === "action" && <TaskProposal title={point.text} />}
+          {commitments && (
+            <>
+              <p>
+                Suggested follow-up · Could you share an update on this?{" "}
+                {point.text}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(
+                      `Could you share an update on this? ${point.text}`,
+                    );
+                    tell("Copied a private reminder draft.");
+                  } catch {
+                    // The visible draft can still be selected manually.
+                    tell("Select the reminder to copy it manually.");
+                  }
+                }}
+              >
+                Copy reminder
+              </Button>
+              {point.kind === "action" && <TaskProposal title={point.text} />}
+            </>
+          )}
         </details>
       ))}
+      {view &&
+        view.points.length > 0 &&
+        !live &&
+        kind !== "expertise" &&
+        !commitments && (
+          <WorkDraft
+            type="review"
+            label="Save as review"
+            initial={agenda.trim() || heading}
+            kind={
+              kind === "retro"
+                ? "retrospective"
+                : kind === "meeting"
+                  ? "meeting"
+                  : kind === "planning"
+                    ? "planning"
+                    : "decision"
+            }
+            body={
+              meeting
+                ? view.points
+                    .map((p) => `${labels[p.kind]}: ${p.text}`)
+                    .join("\n")
+                : draft
+            }
+          />
+        )}
       {view && view.points.length > 0 && (
         <Button
           type="button"

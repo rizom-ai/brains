@@ -41,6 +41,7 @@ plugins:
     mode: debug
   # The homepage's guest Ask box, on the local-test preset only.
   web-chat:
+    networkConsultation: true
     guest:
       preset: local-test
       origin: http://localhost:8080

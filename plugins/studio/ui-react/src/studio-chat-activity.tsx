@@ -27,6 +27,7 @@ const activities = new Map([
     "opportunity-agenda_list",
     { name: "Opportunities", running: "Checking opportunities" },
   ],
+  ["comments_list", { name: "Comments", running: "Reading comments" }],
   ["system_get", { name: "Entry lookup", running: "Reading an entry" }],
 ]);
 

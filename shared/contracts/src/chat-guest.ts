@@ -51,6 +51,7 @@ export const guestChatSessionResponseSchema: Strict<{
   retention: typeof guestRetentionSchema;
   messageCharacters: z.ZodNumber;
   canSend: z.ZodBoolean;
+  consultation: z.ZodOptional<z.ZodLiteral<true>>;
   presentation: z.ZodOptional<typeof askContentSchema>;
   name: z.ZodOptional<z.ZodString>;
 }> = z.strictObject({
@@ -61,6 +62,7 @@ export const guestChatSessionResponseSchema: Strict<{
   retention: guestRetentionSchema,
   messageCharacters: z.number().int().positive(),
   canSend: z.boolean(),
+  consultation: z.literal(true).optional(),
   presentation: askContentSchema.optional(),
   /** The brain's own name, which a box answers in where its page names no one. */
   name: z.string().trim().min(1).max(120).optional(),

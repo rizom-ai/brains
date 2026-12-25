@@ -327,6 +327,8 @@ export const createInput: z.ZodObject<{
   project: z.ZodOptional<z.ZodString>;
   sourceNoteId: z.ZodOptional<z.ZodString>;
   sourceNoteHash: z.ZodOptional<z.ZodString>;
+  sourceDecisionId: z.ZodOptional<z.ZodString>;
+  sourceDecisionHash: z.ZodOptional<z.ZodString>;
   expectedVisibility: z.ZodOptional<typeof contentVisibilitySchema>;
   title: z.ZodString;
   text: z.ZodOptional<z.ZodString>;
@@ -336,6 +338,8 @@ export const createInput: z.ZodObject<{
   project: projectValue.optional(),
   sourceNoteId: z.string().max(LINKABLE_ID_LENGTH).optional(),
   sourceNoteHash: z.string().max(256).optional(),
+  sourceDecisionId: z.string().max(LINKABLE_ID_LENGTH).optional(),
+  sourceDecisionHash: z.string().max(256).optional(),
   expectedVisibility: contentVisibilitySchema.optional(),
   title: z.string().trim().min(1).max(500),
   text: z.string().max(4_000).optional(),
@@ -527,7 +531,35 @@ export const takeAction: WorkspaceActionDefinition<
   output: moveResultSchema,
 });
 
+const planInput: z.ZodObject<{
+  id: z.ZodString;
+  project: z.ZodString;
+  revision: z.ZodString;
+  commitment: z.ZodBoolean;
+  dependsOn: z.ZodArray<z.ZodString>;
+  milestone: z.ZodString;
+}> = z.object({
+  id: z.string().min(1),
+  project: projectValue.min(1),
+  revision: z.string().min(1),
+  commitment: z.boolean(),
+  dependsOn: z.array(z.string().min(1).max(500)).max(50),
+  milestone: z.string().max(500),
+});
+export const planAction: WorkspaceActionDefinition<
+  "plan",
+  typeof planInput,
+  typeof moveResultSchema
+> = defineWorkspaceAction({
+  name: "plan",
+  label: "Plan my card",
+  permission: "trusted",
+  agent: false,
+  input: planInput,
+  output: moveResultSchema,
+});
 export type BoardAction =
+  | typeof planAction
   | typeof takeAction
   | typeof projectAction
   | StepAction
