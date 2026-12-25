@@ -1,5 +1,17 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1210
+
+### Patch Changes
+
+- [#1981](https://github.com/rizom-ai/brains/pull/1981) [`4a20216`](https://github.com/rizom-ai/brains/commit/4a20216cdeba7b4821d30ee7b2ba37cdb8bb7e44) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Site page shows the site preview on a brain running on your own machine, instead of "Preview login unavailable". A browser that does not keep that login inside Studio says to choose **Open preview**.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1210
+  - @brains/contracts@0.2.0-alpha.1210
+  - @brains/db@0.2.0-alpha.1210
+  - @brains/utils@0.2.0-alpha.1210
+  - @brains/plugins@0.2.0-alpha.1210
+
 ## 0.2.0-alpha.1209
 
 ### Patch Changes
