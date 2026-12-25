@@ -358,6 +358,21 @@ describe("operational reviews", () => {
       });
     });
 
+    it(`checks intent only for a proposed repeat of ${playbookId} in chat`, async () => {
+      const harness = await installPlaybook(pluginId);
+      const check = harness
+        .getCapabilities()
+        .tools.find((t) => t.name === "playbook_manage")?.agentRequest;
+      if (!check) throw new Error("Missing repeat request check");
+      const start = { action: "start", playbookId };
+      expect(check(start)).toBeUndefined();
+      const repeat = { ...start, repeatAfter: "playbook_run_prior" };
+      expect(check(repeat)).toContain(playbookId.replace("-", " "));
+      expect(check({ ...repeat, repeatAfter: "other" })).toEqual(check(repeat));
+      expect(check({ ...repeat, action: "status" })).toBeUndefined();
+      expect(check({ ...repeat, playbookId: "onboarding" })).toBeUndefined();
+    });
+
     it(`seeds only ${playbookId} when only ${pluginId} is installed`, async () => {
       const harness = await installPlaybook(pluginId);
       const manage = harness

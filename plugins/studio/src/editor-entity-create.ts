@@ -319,6 +319,29 @@ export async function handleCreateEntity(
   if (entityType === "project") {
     const parsed = projectFields.safeParse(payload.frontmatter);
     if (!parsed.success) return invalidCreatePayload(parsed.error, payload);
+    // A member asks to carry; only an admin names a carrier outright.
+    const carrier = parsed.data.carrier?.[0];
+    if (carrier && access.permissionLevel !== "admin")
+      return jsonResponse(
+        { error: "Only an admin decides who carries a project." },
+        403,
+      );
+    if (
+      parsed.data.carrierRequest?.length ||
+      (carrier &&
+        !(await context.assignableMembers()).some(
+          (member) => `user:${member.id}` === carrier,
+        ))
+    )
+      return jsonResponse(
+        {
+          error: "Choose an assignable member.",
+          issues: [
+            { path: ["carrier"], message: "Choose an assignable member." },
+          ],
+        },
+        400,
+      );
     const key = await configuredProjectGrouping(context);
     const descriptor =
       key === parsed.data.grouping

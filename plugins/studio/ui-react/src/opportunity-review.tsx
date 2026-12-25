@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
 import type { StudioNavigation, StudioMember } from "./api";
 import { useStudioApi } from "./studio-api-context";
-import { studioPrincipalId } from "./ui-utils";
+import { studioPrincipalId, studioPrincipalIsAdmin } from "./ui-utils";
 import { editorClassName as css } from "./studio-editor.styles";
 import { home as s } from "./project-home.styles";
 import { startOpportunityProject } from "./opportunity-start";
@@ -178,24 +178,27 @@ export function OpportunityReview({
               rows={3}
             />
           </label>
-          <label>
-            Carried by
-            <NativeSelect
-              name="carrier"
-              defaultValue={
-                roster.some((member) => member.id === principal)
-                  ? principal
-                  : ""
-              }
-            >
-              <option value="">Without a carrier</option>
-              {roster.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
+          {/* Only an admin names a carrier; a team member asks afterwards. */}
+          {studioPrincipalIsAdmin() && (
+            <label>
+              Carried by
+              <NativeSelect
+                name="carrier"
+                defaultValue={
+                  roster.some((member) => member.id === principal)
+                    ? principal
+                    : ""
+                }
+              >
+                <option value="">Without a carrier</option>
+                {roster.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+          )}
           <label>
             Project grouping value
             {allowed ? (

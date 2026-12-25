@@ -19,7 +19,11 @@ import { getStudioRouterBasePath } from "./studio-router";
 import { useStudioApi } from "./studio-api-context";
 import { collectionMemberStyles as styles } from "./studio-collection-members.styles";
 import { editorClassName as css } from "./studio-editor.styles";
-import { entityTitle, studioPrincipalId } from "./ui-utils";
+import {
+  entityTitle,
+  studioPrincipalId,
+  studioPrincipalIsAdmin,
+} from "./ui-utils";
 import Project, { type ProjectInput } from "./studio-project";
 import { ApiError, type EntitySummary } from "./api";
 
@@ -339,7 +343,7 @@ export function Create({
         Use the exact value on related cards and documents. Renaming the project
         won’t change membership.
       </span>
-      {roster.data?.length && !roster.isError ? (
+      {studioPrincipalIsAdmin() && roster.data?.length && !roster.isError ? (
         <label>
           Carried by
           <NativeSelect name="carrier" defaultValue="">

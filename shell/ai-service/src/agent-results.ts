@@ -475,8 +475,13 @@ export function extractToolResults(
   };
 }
 
-const activeRunSchema = z.object({
-  activeRun: z.object({ id: z.string().min(1), status: z.literal("active") }),
+const runResultSchema = z.object({
+  activeRun: z
+    .object({ id: z.string().min(1), status: z.enum(["active", "completed"]) })
+    .optional(),
+  completedReview: z
+    .object({ id: z.string().min(1), status: z.literal("completed") })
+    .optional(),
 });
 
 /**
@@ -488,22 +493,30 @@ export function buildTurnToolCalls(
   toolResults: ToolResultData[],
 ): NonNullable<AssistantTurn["toolCalls"]> {
   return toolResults.slice(0, 50).map((result) => {
-    const runId =
+    const runs =
       result.toolName === "playbook_manage" && !result.error
-        ? activeRunSchema.safeParse(result.data).data?.activeRun.id
+        ? runResultSchema.safeParse(result.data).data
         : undefined;
     const action = result.args?.["action"];
+    // A follow-up on a completed review must not fall through to the
+    // only other active run in the conversation.
+    const checkedRunId =
+      action === "status" &&
+      (result.args?.["playbookId"] || result.args?.["runId"])
+        ? runs?.activeRun?.id
+        : action === "start"
+          ? runs?.completedReview?.id
+          : undefined;
     return {
       toolName: result.toolName,
       ok: result.error === undefined,
       ...definedFields({
         code: result.error?.code,
-        startedRunId: action === "start" ? runId : undefined,
-        checkedRunId:
-          action === "status" &&
-          (result.args?.["playbookId"] || result.args?.["runId"])
-            ? runId
+        startedRunId:
+          action === "start" && runs?.activeRun?.status === "active"
+            ? runs.activeRun.id
             : undefined,
+        checkedRunId,
       }),
     };
   });

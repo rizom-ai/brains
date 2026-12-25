@@ -374,7 +374,16 @@ export function createPlaybooksPackage(
                 return result.data;
               },
             },
-            { bareName: true },
+            {
+              bareName: true,
+              agentRequest: ({ action, playbookId, repeatAfter }) => {
+                if (action !== "start" || !repeatAfter) return undefined;
+                const review = reviews.find(({ id }) => id === playbookId);
+                if (!review) return undefined;
+                const target = review.id.replace("-", " ");
+                return `Is the person asking to perform another ${target} now? Accept a request to repeat it in any language, including “run it again from scratch” without naming it. If reviews are named, consider only the clause about the ${target}; a quote asking to repeat a different review is invalid. Return met=false for finishing or resuming the existing one, asking whether to repeat it, hypothetical changes, progress checks or further advice.`;
+              },
+            },
           ),
         ];
       },

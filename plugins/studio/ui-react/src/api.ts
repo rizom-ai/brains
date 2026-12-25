@@ -761,6 +761,15 @@ export class StudioApi {
     );
   }
 
+  /** Ask, withdraw, release, assign, approve or decline who carries a project. */
+  async changeProjectCarrier(change: {
+    id: string;
+    action: string;
+    member?: string;
+  }): Promise<void> {
+    await this.sendJson<unknown>(this.path("project-carrier"), change);
+  }
+
   async fetchMembers(): Promise<StudioMember[]> {
     const { members } = await this.requestJson<{ members: StudioMember[] }>(
       this.path("members"),

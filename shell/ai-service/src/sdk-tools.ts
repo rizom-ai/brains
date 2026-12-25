@@ -346,6 +346,7 @@ function compactSearchHit(
  * the original records. */
 function modelReadOutput(
   name: string,
+  input: unknown,
   output: unknown,
   guest: boolean,
   links?: EntityLinks,
@@ -353,6 +354,20 @@ function modelReadOutput(
   if (!isPlainRecord(output) || output["success"] !== true) return output;
   const data = output["data"];
   if (!isPlainRecord(data)) return output;
+  // The Board includes the full column lists on every open. Repeating
+  // other cards' dates next to the requested one invites misattribution.
+  if (
+    name === "action-board_list" &&
+    isPlainRecord(input) &&
+    typeof input["card"] === "string" &&
+    !input["project"] &&
+    !input["status"] &&
+    isPlainRecord(data["open"]) &&
+    data["open"]["id"] === input["card"]
+  ) {
+    const { cards: _columns, ...detail } = data;
+    return { ...output, data: detail };
+  }
   const withCitation = (hit: unknown): unknown => {
     if (!isPlainRecord(hit)) return hit;
     if (guest) {
@@ -480,6 +495,16 @@ export function convertToSDKTools(
             requested(check, userText, judge, signal).catch(() => false);
           requests.set(check, decision);
           if (!(await decision)) {
+            // A rejected repeat must leave room for an answer about the
+            // existing review, not end the turn like a scripted start.
+            if (t.name === "playbook_manage" && args["repeatAfter"]) {
+              return {
+                success: false,
+                code: "invalid_input",
+                error:
+                  "No new review started. Do not retry. Check status and answer the follow-up from live records.",
+              };
+            }
             return {
               success: false,
               error:
@@ -592,10 +617,10 @@ export function convertToSDKTools(
       inputSchema,
       ...(strict && { strict: true }),
       execute: wrappedExecute,
-      toModelOutput: ({ output }) =>
+      toModelOutput: ({ input, output }) =>
         toModelToolOutput(
-          guest || options.localReads
-            ? modelReadOutput(t.name, output, guest, entityLinks)
+          guest || options.localReads || t.name === "action-board_list"
+            ? modelReadOutput(t.name, input, output, guest, entityLinks)
             : output,
         ),
     });
