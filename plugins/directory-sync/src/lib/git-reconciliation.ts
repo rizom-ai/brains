@@ -321,8 +321,8 @@ export class GitReconciliationService {
       return withSidecars(renames.flatMap(({ from, to }) => [from, to]));
     }
     const settled = await directorySync.settleRenames(renames);
-    // The file under its new name stays: an edit made with the rename is
-    // imported onto the renamed entity.
+    // The file under its new name stays, to be compared with the renamed
+    // entity like any other changed file.
     return withSidecars(settled.map(({ from }) => from));
   }
 }

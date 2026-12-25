@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -315,7 +316,7 @@ describe("the comments on an entry whose file is renamed", () => {
       expect(await everyThread()).toHaveLength(1);
     }, 60_000);
 
-    it("go with it when the same commit edits it", async () => {
+    it("are removed when the same commit edits it, which is no certain rename", async () => {
       await git(["mv", "lantern-night.md", "lantern-evening.md"], clone);
       writeFileSync(
         join(clone, "lantern-evening.md"),
@@ -333,7 +334,85 @@ describe("the comments on an entry whose file is renamed", () => {
           })
         )?.content,
       ).toContain("Doors open at seven.");
-      expect(await remarks("lantern-evening")).toEqual(["Is eleven right?"]);
+      expect(await remarks("lantern-evening")).toEqual([]);
+      expect(await everyThread()).toEqual([]);
+    }, 60_000);
+
+    /** Another event, written from the same template as the first. */
+    const HARVEST = NOTE.replace("Lantern night", "Harvest fair").replace(
+      PASSAGE,
+      "The stalls close at four, after the last tasting.",
+    );
+    const text = async (id: string): Promise<string | undefined> =>
+      (await service.getEntity({ entityType: "note", id }))?.content;
+    async function replaceWithHarvest(): Promise<void> {
+      await git(["rm", "lantern-night.md"], clone);
+      writeFileSync(join(clone, "harvest-fair.md"), HARVEST);
+      await push("Remove one event, add another");
+      // Git's own threshold takes the one for the other.
+      expect(
+        await git(
+          ["diff", "--name-status", "--find-renames", "HEAD~1", "HEAD"],
+          clone,
+        ),
+      ).toMatch(/^R\d+/);
+      await pull();
+    }
+    async function editInTheBrain(): Promise<void> {
+      const held = await service.getEntity({
+        entityType: "note",
+        id: "lantern-night",
+        source: true,
+      });
+      if (!held) throw new Error("No note to edit");
+      await service.updateEntity({
+        entity: {
+          ...held,
+          content: held.content.replace("Volunteers meet", "Everyone meets"),
+        },
+        options: { contentForm: "document" },
+      });
+    }
+
+    it("never move to an unrelated note that resembles the deleted one", async () => {
+      await replaceWithHarvest();
+
+      expect(await notes()).toEqual(["harvest-fair"]);
+      expect(await text("harvest-fair")).toContain("The stalls close at four");
+      expect(await remarks("harvest-fair")).toEqual([]);
+      expect(await everyThread()).toEqual([]);
+    }, 60_000);
+
+    it("stay with a deleted note the brain changed, beside the one that resembles it", async () => {
+      await editInTheBrain();
+      await replaceWithHarvest();
+
+      expect(await notes()).toEqual(["harvest-fair", "lantern-night"]);
+      expect(await text("harvest-fair")).toContain("The stalls close at four");
+      expect(await text("lantern-night")).toContain("Everyone meets");
+      expect(await remarks("lantern-night")).toEqual(["Is eleven right?"]);
+      expect(await remarks("harvest-fair")).toEqual([]);
+      expect(readFileSync(join(syncPath, "harvest-fair.md"), "utf8")).toContain(
+        "The stalls close at four",
+      );
+      expect(
+        readFileSync(join(syncPath, "lantern-night.md"), "utf8"),
+      ).toContain("Everyone meets");
+    }, 60_000);
+
+    it("stay with a note the brain changed when its file is renamed", async () => {
+      await editInTheBrain();
+      await git(["mv", "lantern-night.md", "lantern-evening.md"], clone);
+      await push("Rename the note");
+      await pull();
+
+      expect(await notes()).toEqual(["lantern-evening", "lantern-night"]);
+      expect(await text("lantern-evening")).toContain("Volunteers meet");
+      expect(await text("lantern-night")).toContain("Everyone meets");
+      expect(await remarks("lantern-night")).toEqual(["Is eleven right?"]);
+      expect(
+        readFileSync(join(syncPath, "lantern-night.md"), "utf8"),
+      ).toContain("Everyone meets");
     }, 60_000);
 
     it("are removed with an entry whose file is deleted", async () => {

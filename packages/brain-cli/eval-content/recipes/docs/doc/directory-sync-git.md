@@ -237,15 +237,15 @@ A renamed file is the same entity under another id. Comments and everything else
 
 ```text
 a file is gone and a new one of the same type is there
-  -> pulled from Git, and Git calls it a rename (at least half of it unchanged)
-       -> the entity is renamed; an edit made with the rename is imported onto it
-  -> seen in the directory, and the new file holds exactly what the old one last held
+  -> the new file holds exactly what the old one last held
        -> the entity is renamed
-  -> anything else, an empty file, or a new id that is already taken
-       -> the old entity is deleted and the new file imported
+  -> the file was edited too, is empty, or its new id is already taken
+       -> the old entity is deleted, with its comments, and the new file is imported
+  -> the brain changed the entity since its file last held it
+       -> the entity stays and its file is written back; the new file is imported as another entity
 ```
 
-The watcher waits three seconds after a file is removed, so that a file that turns up under a new name is recognized as a rename. Links to the old name are not rewritten. With `deleteOnFileRemoval` off, the old entity stays and the renamed file is imported as a new one.
+The rule is the same for a Git pull and for the synced directory. To rename and edit a file without losing its comments, sync the rename first and the edit after it. The watcher waits three seconds after a file is removed, so that a file that turns up under a new name is recognized as a rename. Links to the old name are not rewritten. With `deleteOnFileRemoval` off, the old entity stays and the renamed file is imported as a new one.
 
 ## Manual sync
 

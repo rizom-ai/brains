@@ -85,8 +85,10 @@ async function settleRename(
   const entity = await readEntity(deps, entityType, id);
   // The brain's own rename, exported and read back.
   if (!entity) return false;
-
+  // Only what the file last held is known to have moved. A change the brain
+  // has not exported belongs to the old id, whose file is written back.
   const hash = await base.get(entityType, id);
+  if (hash !== entity.contentHash) return false;
   const fileBytes = await base.fileBytes(entityType, id);
   try {
     const result = await entityService.renameEntity({
@@ -94,12 +96,9 @@ async function settleRename(
       id,
       newId,
       options: {
-        // The file holds this version already, unless the brain changed it
-        // since: then the change is still to be written to the new file.
-        persistenceOrigin:
-          hash === undefined || hash === entity.contentHash
-            ? "directory-sync"
-            : "ordinary",
+        // The file holds this version already: there is nothing to export.
+        persistenceOrigin: "directory-sync",
+        expectedContentHash: hash,
       },
     });
     if (!result.renamed) return false;
@@ -114,7 +113,7 @@ async function settleRename(
     });
     return false;
   }
-  if (hash !== undefined) await base.set(entityType, newId, hash, fileBytes);
+  await base.set(entityType, newId, hash, fileBytes);
   await base.delete(entityType, id);
   logger.info("Renamed an entity with its file", {
     entityType,

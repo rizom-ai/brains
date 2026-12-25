@@ -161,7 +161,7 @@ describe("settling renamed files", () => {
     expect(await service.hasPendingEntityExports()).toBe(false);
   });
 
-  it("keeps what the brain changed while the file was renamed", async () => {
+  it("renames nothing the brain changed since its file last held it", async () => {
     await synced("a", "First version\n");
     const current = await stored("post", "a");
     if (!current) throw new Error("Nothing to edit");
@@ -172,9 +172,11 @@ describe("settling renamed files", () => {
 
     await sync.sync();
 
-    expect(await isTheSame("post", "b")).toBe(true);
-    expect((await stored("post", "b"))?.content).toBe("Edited in Studio\n");
-    expect(readFileSync(file("post/b.md"), "utf8")).toBe("Edited in Studio\n");
+    expect(await isTheSame("post", "a")).toBe(true);
+    expect((await stored("post", "a"))?.content).toBe("Edited in Studio\n");
+    expect(readFileSync(file("post/a.md"), "utf8")).toBe("Edited in Studio\n");
+    expect((await stored("post", "b"))?.content).toBe("First version\n");
+    expect(readFileSync(file("post/b.md"), "utf8")).toBe("First version\n");
     expect(conflicts).toEqual([]);
   });
 

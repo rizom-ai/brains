@@ -597,7 +597,7 @@ describe("GitReconciliationService", () => {
       source: "periodic-sync",
     });
 
-    // The renamed file is still imported, for an edit made with the rename.
+    // The renamed file is still compared with the entity it now is.
     expect(queueSyncBatch).toHaveBeenCalledWith(
       context,
       "periodic-sync",

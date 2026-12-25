@@ -278,11 +278,11 @@ async function withUnacknowledgedConflicts(
 }
 
 /**
- * The files git recognizes under another name between two commits: the ones
- * that moved unchanged, and the ones edited too that still hold half of what
- * they held (git's own threshold). Asked for apart from the changed paths,
- * which list a rename as a removed file and a new one, as imports and remote
- * deletions need them.
+ * The files that hold the same under another name between two commits. One
+ * that was edited too is left out: git would pair it by resemblance, which
+ * also pairs a deleted file with an unrelated new one from the same
+ * template. Asked for apart from the changed paths, which list a rename as a
+ * removed file and a new one, as imports and remote deletions need them.
  */
 export async function getRenamedPaths(
   git: SimpleGit,
@@ -293,7 +293,7 @@ export async function getRenamedPaths(
     "diff",
     "--name-status",
     "-z",
-    "--find-renames",
+    "--find-renames=100%",
     "--no-rename-empty",
     "--diff-filter=R",
     from,
