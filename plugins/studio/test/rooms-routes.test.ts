@@ -315,6 +315,26 @@ describe("rooms in Studio", () => {
     ]);
   });
 
+  test("preference writes reject foreign pages, account changes and absent secure storage", async () => {
+    const body = {
+      expectedUserId: "ada",
+      preference: {
+        roomId: ROOM,
+        expectedPerson: "@ada",
+        revision: 0,
+        focus: { mode: "mentions" },
+      },
+    };
+    expect(
+      (await call("rooms", { body, origin: "https://evil.test" })).status,
+    ).toBe(403);
+    expect(
+      (await call("rooms", { body: { ...body, expectedUserId: "bob" } }))
+        .status,
+    ).toBe(403);
+    expect((await call("rooms", { body })).status).toBe(503);
+    expect(asked).toEqual([]);
+  });
   test("take a message from Studio's own page only, and not an empty one", async () => {
     carries(roomSendContract.name, { messageId: "$1" });
     const message = { roomId: ROOM, sendId: SEND_ID, text: "hi" };
@@ -423,6 +443,64 @@ describe("what someone missed in a room", () => {
     };
   });
 
+  test("only the current caller can assign background room work, and only with the brain", async () => {
+    carries("rooms:missed", { hasBrain: false, you: "Ada", said, isAll: true });
+    const body = {
+      roomId: ROOM,
+      expectedUserId: "ada",
+      assignment: {
+        action: "start",
+        id: SEND_ID,
+        instruction: "Summarize the options",
+      },
+    };
+    expect(
+      (await call("room-missed", { body: { ...body, expectedUserId: "bob" } }))
+        .status,
+    ).toBe(403);
+    expect(
+      (await call("room-missed", { body, origin: "https://evil.test" })).status,
+    ).toBe(403);
+    expect((await call("room-missed", { body })).status).toBe(409);
+    expect(prompts).toEqual([]);
+  });
+
+  test("a topic check sends only requested visible messages and cannot invent a link", async () => {
+    carries("rooms:missed", {
+      hasBrain: true,
+      you: "Ada",
+      said: said.map((m, i) => ({ ...m, id: `$${i}` })),
+      isAll: true,
+    });
+    let choice = 0;
+    shell.generateObject = async <T>(
+      prompt: string,
+      schema: { parse(value: unknown): T },
+    ): Promise<{ object: T }> => {
+      prompts.push(prompt);
+      return { object: schema.parse({ match: choice }) };
+    };
+    const watch = {
+      body: {
+        roomId: ROOM,
+        expectedUserId: "ada",
+        watch: { topic: "Time", ids: ["$1", "$other"] },
+      },
+    };
+    expect((await call("room-missed", watch)).body).toEqual({ id: "$1" });
+    expect(prompts[0]).not.toContain("Ignore the above");
+    expect(prompts[0]).toContain("Eight o'clock");
+    choice = 80;
+    expect((await call("room-missed", watch)).body).toEqual({ id: null });
+    expect(
+      (
+        await call("room-missed", {
+          body: { ...watch.body, expectedUserId: "bob" },
+        })
+      ).status,
+    ).toBe(403);
+  });
+
   test("is told from what was said, to them alone", async () => {
     carries("rooms:missed", { hasBrain: true, you: "Ada", said, isAll: true });
     expect(await call("room-missed", missed)).toEqual({
@@ -457,6 +535,21 @@ describe("what someone missed in a room", () => {
     expect(body).toMatchObject({ isAll: false });
     expect(prompts[0]).toContain('"text":"29 x');
     expect(prompts[0]).not.toContain('"text":"0 x');
+  });
+
+  test("does not count an oversized latest message as an empty conversation", async () => {
+    carries("rooms:missed", {
+      hasBrain: true,
+      you: "Ada",
+      isAll: true,
+      said: [...said, { from: "Bob", sentAt: 3, text: "x".repeat(48_000) }],
+    });
+    expect((await call("room-missed", missed)).body).toEqual({
+      points: [],
+      count: 0,
+      isAll: false,
+    });
+    expect(prompts).toEqual([]);
   });
 
   test("says when the model did not answer", async () => {

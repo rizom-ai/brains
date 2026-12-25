@@ -1,15 +1,17 @@
 import type {
+  RoomMarkEvent,
   RoomMessageView,
   RoomPageView,
   RoomSendInput,
 } from "@brains/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StudioApi } from "./api";
+import { searchHistory } from "./room-history";
 
 /** What a person says: the text, who it is meant for and what it answers. */
 export type RoomDraft = Pick<
   RoomSendInput,
-  "text" | "mentions" | "replyTo" | "audience"
+  "text" | "mentions" | "replyTo" | "audience" | "thread"
 > & {
   /** Sent on its own; the text is its name. */
   file?: File;
@@ -27,16 +29,32 @@ export interface OpenRoom {
   /** Oldest first; nothing before the room was first read. */
   messages: RoomMessageView[] | undefined;
   outgoing: OutgoingMessage[];
+  marks: RoomMarkEvent[];
+  acceptedMark: (mark: RoomMarkEvent) => void;
   hasOlder: boolean;
   readingOlder: boolean;
   /** Whether the room could not be reached the last time. */
   away: boolean;
   readOlder: () => void;
+  scan: () => void;
+  stopScan: () => void;
+  scanning: boolean;
+  incomplete: boolean;
   send: (draft: RoomDraft) => void;
   /** Send again what failed; it still arrives once. */
   retry: (sendId: string) => void;
 }
 
+/** Newest first. Keep an off event so paging back cannot resurrect it. */
+export function currentMarks(events: RoomMarkEvent[]): RoomMarkEvent[] {
+  const seen = new Set<string>();
+  return events.filter((m) => {
+    const key = JSON.stringify([m.target, m.symbol, m.from]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 const RETRY_MS = 3_000;
 
 type RoomApi = Pick<
@@ -52,36 +70,57 @@ export function useRoom(
 ): OpenRoom {
   const [messages, setMessages] = useState<RoomMessageView[]>();
   const [before, setBefore] = useState<string>();
+  const [marks, setMarks] = useState<RoomMarkEvent[]>([]);
   const [outgoing, setOutgoing] = useState<OutgoingMessage[]>([]);
   const [readingOlder, setReadingOlder] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [incomplete, setIncomplete] = useState(false);
+  const history = useRef<AbortController | undefined>(undefined);
+  const stopScan = useCallback((): void => {
+    history.current?.abort();
+    history.current = undefined;
+    setReadingOlder(false);
+    setScanning(false);
+  }, []);
   const [away, setAway] = useState(false);
   /** Settles once everything handed over so far was sent, or failed. */
   const delivered = useRef(Promise.resolve());
   /** The newest page read so far. */
   const known = useRef<ReadonlySet<string>>(new Set());
 
-  const take = useCallback((page: RoomPageView): void => {
-    // Without a message in common, some in between are missing: start again
-    // from this page, which says where the room goes on before it.
-    // So does news of the room itself: messages may have been removed anywhere.
-    const isNext =
-      page.messages.some(({ id }) => known.current.has(id)) &&
-      !page.messages.some(
-        ({ id, body }) => body.kind === "note" && !known.current.has(id),
+  const take = useCallback(
+    (page: RoomPageView): void => {
+      // Without a message in common, some in between are missing: start again
+      // from this page, which says where the room goes on before it.
+      // So does news of the room itself: messages may have been removed anywhere.
+      const isNext =
+        page.messages.some(({ id }) => known.current.has(id)) &&
+        !page.messages.some(
+          ({ id, body }) => body.kind === "note" && !known.current.has(id),
+        );
+      if (!isNext) {
+        stopScan();
+        setBefore(page.before);
+      }
+      setMarks((previous) =>
+        currentMarks([...(page.marks ?? []), ...(isNext ? previous : [])]),
       );
-    if (!isNext) setBefore(page.before);
-    setMessages((shown) =>
-      merged(
-        isNext && shown ? shownBefore(shown, page.messages) : [],
-        page.messages,
-      ),
-    );
-    known.current = new Set(page.messages.map(({ id }) => id));
-    const arrived = new Set(page.messages.map(({ id }) => id));
-    setOutgoing((waiting) =>
-      waiting.filter(({ messageId }) => !messageId || !arrived.has(messageId)),
-    );
-  }, []);
+      setMessages((shown) =>
+        merged(
+          isNext && shown ? shownBefore(shown, page.messages) : [],
+          page.messages,
+        ),
+      );
+      known.current = new Set(page.messages.map(({ id }) => id));
+      const arrived = new Set(page.messages.map(({ id }) => id));
+      setOutgoing((waiting) =>
+        waiting.filter(
+          ({ messageId }) => !messageId || !arrived.has(messageId),
+        ),
+      );
+    },
+    [stopScan],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,6 +145,7 @@ export function useRoom(
     void keepFollowing();
     return (): void => {
       controller.abort();
+      history.current?.abort();
       clearTimeout(retry);
     };
   }, [api, roomId, retryMs, take]);
@@ -140,24 +180,53 @@ export function useRoom(
     [api, roomId, take],
   );
 
+  const load = (scan: boolean): void => {
+    if (!before || history.current) return;
+    const controller = new AbortController();
+    history.current = controller;
+    const { signal } = controller;
+    setReadingOlder(true);
+    setScanning(scan);
+    setIncomplete(false);
+    const read = (cursor: string): Promise<RoomPageView> =>
+      api.readRoom(roomId, { before: cursor }, signal);
+    const append = (page: RoomPageView): void => {
+      if (signal.aborted) return;
+      setMessages((shown) => merged(page.messages, shown ?? []));
+      setMarks((previous) =>
+        currentMarks([...previous, ...(page.marks ?? [])]),
+      );
+      setBefore(page.before);
+    };
+    const loading = scan
+      ? searchHistory(before, read, append, signal)
+      : read(before).then((page) => {
+          if (page.before === before)
+            throw new Error("Room history did not advance");
+          append(page);
+        });
+    void loading
+      .catch(() => {
+        if (!signal.aborted) setIncomplete(true);
+      })
+      .finally(() => {
+        if (history.current === controller) stopScan();
+      });
+  };
   return {
     messages,
+    marks,
+    acceptedMark: (mark) =>
+      setMarks((previous) => currentMarks([mark, ...previous])),
     outgoing,
     hasOlder: before !== undefined,
     readingOlder,
     away,
-    readOlder: (): void => {
-      if (before === undefined || readingOlder) return;
-      setReadingOlder(true);
-      api
-        .readRoom(roomId, { before })
-        .then((page) => {
-          setMessages((shown) => merged(page.messages, shown ?? []));
-          setBefore(page.before);
-        })
-        .catch(() => setAway(true))
-        .finally(() => setReadingOlder(false));
-    },
+    readOlder: () => load(false),
+    scan: () => load(true),
+    stopScan,
+    scanning,
+    incomplete,
     send: (draft): void => {
       const sendId = crypto.randomUUID();
       setOutgoing((waiting) => [
@@ -170,10 +239,11 @@ export function useRoom(
     retry: (sendId): void => {
       const message = outgoing.find((one) => one.sendId === sendId);
       if (!message) return;
-      const { text, mentions, replyTo, file, audience } = message;
+      const { text, mentions, replyTo, file, audience, thread } = message;
       void deliver(sendId, {
         text,
         ...(audience && { audience }),
+        ...(thread && { thread }),
         mentions,
         replyTo,
         ...(file && { file }),

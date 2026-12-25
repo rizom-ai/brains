@@ -363,7 +363,14 @@ describe("tools offered to the agent", () => {
     expect(networkOnly.prompt[0]?.content).toContain(
       "You cannot contact a named recipient",
     );
+    expect(networkOnly.prompt.at(-1)).toMatchObject({
+      role: "system",
+      content: expect.stringContaining("Individual messaging is unavailable"),
+    });
+    expect(networkOnly.prompt.at(-1)?.content).not.toContain("Hi");
+    expect(networkOnly.prompt.at(-2)?.role).toBe("user");
     const both = await modelCall([ask, direct], "openai:gpt-4o");
+    expect(both.prompt.at(-1)?.role).toBe("user");
     expect(both.prompt[0]?.content).toContain("Draft, translate or quote");
     expect(both.prompt[0]?.content).not.toContain(
       "You cannot contact a named recipient",

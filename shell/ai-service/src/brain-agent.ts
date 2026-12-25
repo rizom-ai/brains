@@ -322,7 +322,15 @@ export function createBrainAgentFactory(
         if (!last) {
           // Follow the text with a static check, not a restatement of the
           // user's words in a system message.
-          const reminder = firstStepReminder(messages.at(-1), context);
+          const reminder =
+            runtimeContext["networkOnly"] === true &&
+            messages.at(-1)?.role === "user"
+              ? {
+                  role: "system" as const,
+                  content:
+                    "Individual messaging is unavailable. If asked to ask or contact a specific person, saved contact, Brain, domain or URL, reply that you lack access to message that individual. Call NO tool, not even search. Only an explicit request to ask the network as a whole is a broadcast. Draft or translate locally without tools. For other tasks follow the instructions above.",
+                }
+              : firstStepReminder(messages.at(-1), context);
           return reminder ? { messages: [...messages, reminder] } : lookup;
         }
         // A follow-up call hands control back to the tool-choosing model.
@@ -447,7 +455,7 @@ export function createBrainAgentFactory(
         const network = allowedToolNames.includes("network_ask");
         const instructions =
           direct || network
-            ? `${baseInstructions}\n\n## Outgoing messages\nDraft, translate or quote in your reply, with no tool calls. A request to compose a question for someone is not a request to ask them. If told not to send, do not even request approval. ${direct ? "Use only the requested recipient." : "You cannot contact a named recipient. A domain is a single recipient, NOT the network. Example: “Ask acme.example about prices” → reply “I can’t message an individual Brain with your current access.” No tools, not even network_ask. Only propose a broadcast if the user requests the network as a whole."} Never ask the network instead.`
+            ? `${baseInstructions}\n\n## Outgoing messages\nDraft, translate or quote in your reply, with no tool calls. A request to compose a question for someone is not a request to ask them. If told not to send, do not even request approval. ${direct ? "Use only the requested recipient." : "You cannot contact a named recipient. Decline directly without a lookup. Only propose a broadcast if the user requests the network as a whole."} Never ask the network instead.`
             : baseInstructions;
         const memory = personalSearch && callOptions.agentContextInstructions;
         const publicPeerSearch =
@@ -462,6 +470,7 @@ export function createBrainAgentFactory(
           runtimeContext: {
             ...settings.runtimeContext,
             incomingPeer: callOptions.interfaceType === "a2a",
+            networkOnly: toolOptions.strictTools && network && !direct,
             guestSearch,
             guestSourceRequested,
             guestPageId,

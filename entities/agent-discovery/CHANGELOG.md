@@ -1,5 +1,79 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.1201
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1201
+  - @rizom/brain-ui@0.2.0-alpha.1201
+  - @brains/dashboard@0.2.0-alpha.1201
+  - @brains/atproto-contracts@0.2.0-alpha.1201
+  - @brains/content-formatters@0.2.0-alpha.1201
+  - @brains/contracts@0.2.0-alpha.1201
+  - @brains/http-signatures@0.2.0-alpha.1201
+  - @brains/utils@0.2.0-alpha.1201
+
+## 0.2.0-alpha.1200
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1200
+  - @rizom/brain-ui@0.2.0-alpha.1200
+  - @brains/dashboard@0.2.0-alpha.1200
+  - @brains/atproto-contracts@0.2.0-alpha.1200
+  - @brains/content-formatters@0.2.0-alpha.1200
+  - @brains/contracts@0.2.0-alpha.1200
+  - @brains/http-signatures@0.2.0-alpha.1200
+  - @brains/utils@0.2.0-alpha.1200
+
+## 0.2.0-alpha.1199
+
+### Patch Changes
+
+- Updated dependencies [[`adb4260`](https://github.com/rizom-ai/brains/commit/adb4260db07b4565f5fdeb73b6cf034a3b6ef35d)]:
+  - @brains/contracts@0.2.0-alpha.1199
+  - @brains/sdk@0.2.0-alpha.1199
+  - @rizom/brain-ui@0.2.0-alpha.1199
+  - @brains/dashboard@0.2.0-alpha.1199
+  - @brains/atproto-contracts@0.2.0-alpha.1199
+  - @brains/content-formatters@0.2.0-alpha.1199
+  - @brains/http-signatures@0.2.0-alpha.1199
+  - @brains/utils@0.2.0-alpha.1199
+
+## 0.2.0-alpha.1198
+
+### Patch Changes
+
+- [#1932](https://github.com/rizom-ai/brains/pull/1932) [`644bc26`](https://github.com/rizom-ai/brains/commit/644bc2657bae5e83bbff2e3dddc788400bc68585) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Distinguish a question for the whole network from a request to message one contact. When individual messaging is unavailable, tell the requester instead of looking up the contact or suggesting a broadcast. The requester still reviews every outgoing message and its recipients.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1198
+  - @brains/dashboard@0.2.0-alpha.1198
+  - @rizom/brain-ui@0.2.0-alpha.1198
+  - @brains/atproto-contracts@0.2.0-alpha.1198
+  - @brains/content-formatters@0.2.0-alpha.1198
+  - @brains/contracts@0.2.0-alpha.1198
+  - @brains/http-signatures@0.2.0-alpha.1198
+  - @brains/utils@0.2.0-alpha.1198
+
+## 0.2.0-alpha.1197
+
+### Patch Changes
+
+- [#1928](https://github.com/rizom-ai/brains/pull/1928) [`b85dd62`](https://github.com/rizom-ai/brains/commit/b85dd620b03c5b724ff3f9ad51acc4b90d6d0647) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review the exact outgoing message and recipients before an assistant asks another brain. Only the original requester can send it, once. Guest questions stay local. Seminars that generate later messages require a direct operator call. Direct MCP and CLI tools keep their existing permissions.
+
+- [#1929](https://github.com/rizom-ai/brains/pull/1929) [`4a12b58`](https://github.com/rizom-ai/brains/commit/4a12b58bc3c3cd3e76eea0f54cbe6ad682a095a7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If a hosted model stalls while updating the skills a brain advertises, cancel that request after 90 seconds and let the worker retry. Local models keep the full worker deadline.
+- Updated dependencies [[`b85dd62`](https://github.com/rizom-ai/brains/commit/b85dd620b03c5b724ff3f9ad51acc4b90d6d0647)]:
+  - @brains/contracts@0.2.0-alpha.1197
+  - @brains/sdk@0.2.0-alpha.1197
+  - @rizom/brain-ui@0.2.0-alpha.1197
+  - @brains/dashboard@0.2.0-alpha.1197
+  - @brains/atproto-contracts@0.2.0-alpha.1197
+  - @brains/content-formatters@0.2.0-alpha.1197
+  - @brains/http-signatures@0.2.0-alpha.1197
+  - @brains/utils@0.2.0-alpha.1197
+
 ## 0.2.0-alpha.1196
 
 ### Patch Changes

@@ -1,5 +1,86 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1201
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1201
+  - @brains/document@0.2.0-alpha.1201
+  - @brains/utils@0.2.0-alpha.1201
+  - @brains/conversation-service@0.2.0-alpha.1201
+  - @brains/entity-service@0.2.0-alpha.1201
+  - @brains/identity-service@0.2.0-alpha.1201
+  - @brains/mcp-service@0.2.0-alpha.1201
+  - @brains/messaging-service@0.2.0-alpha.1201
+  - @brains/templates@0.2.0-alpha.1201
+
+## 0.2.0-alpha.1200
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1200
+  - @brains/document@0.2.0-alpha.1200
+  - @brains/utils@0.2.0-alpha.1200
+  - @brains/conversation-service@0.2.0-alpha.1200
+  - @brains/entity-service@0.2.0-alpha.1200
+  - @brains/identity-service@0.2.0-alpha.1200
+  - @brains/mcp-service@0.2.0-alpha.1200
+  - @brains/messaging-service@0.2.0-alpha.1200
+  - @brains/templates@0.2.0-alpha.1200
+
+## 0.2.0-alpha.1199
+
+### Patch Changes
+
+- Updated dependencies [[`adb4260`](https://github.com/rizom-ai/brains/commit/adb4260db07b4565f5fdeb73b6cf034a3b6ef35d)]:
+  - @brains/contracts@0.2.0-alpha.1199
+  - @brains/document@0.2.0-alpha.1199
+  - @brains/conversation-service@0.2.0-alpha.1199
+  - @brains/entity-service@0.2.0-alpha.1199
+  - @brains/identity-service@0.2.0-alpha.1199
+  - @brains/mcp-service@0.2.0-alpha.1199
+  - @brains/messaging-service@0.2.0-alpha.1199
+  - @brains/templates@0.2.0-alpha.1199
+  - @brains/utils@0.2.0-alpha.1199
+
+## 0.2.0-alpha.1198
+
+### Patch Changes
+
+- [#1932](https://github.com/rizom-ai/brains/pull/1932) [`644bc26`](https://github.com/rizom-ai/brains/commit/644bc2657bae5e83bbff2e3dddc788400bc68585) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Distinguish a question for the whole network from a request to message one contact. When individual messaging is unavailable, tell the requester instead of looking up the contact or suggesting a broadcast. The requester still reviews every outgoing message and its recipients.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1198
+  - @brains/document@0.2.0-alpha.1198
+  - @brains/utils@0.2.0-alpha.1198
+  - @brains/conversation-service@0.2.0-alpha.1198
+  - @brains/entity-service@0.2.0-alpha.1198
+  - @brains/identity-service@0.2.0-alpha.1198
+  - @brains/mcp-service@0.2.0-alpha.1198
+  - @brains/messaging-service@0.2.0-alpha.1198
+  - @brains/templates@0.2.0-alpha.1198
+
+## 0.2.0-alpha.1197
+
+### Patch Changes
+
+- [#1933](https://github.com/rizom-ai/brains/pull/1933) [`bee5d8a`](https://github.com/rizom-ai/brains/commit/bee5d8aaca92cc4114a44b962c2ff6c7b3c98e96) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guide the assistant to keep local lookups in the brain, distinguish dates and times belonging to different events, and preserve the end of pasted text when saving it.
+
+- [#1928](https://github.com/rizom-ai/brains/pull/1928) [`b85dd62`](https://github.com/rizom-ai/brains/commit/b85dd620b03c5b724ff3f9ad51acc4b90d6d0647) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Review the exact outgoing message and recipients before an assistant asks another brain. Only the original requester can send it, once. Guest questions stay local. Seminars that generate later messages require a direct operator call. Direct MCP and CLI tools keep their existing permissions.
+
+- [#1930](https://github.com/rizom-ai/brains/pull/1930) [`e760d02`](https://github.com/rizom-ai/brains/commit/e760d021dd7e35590c69fccea7e757f5612e6e91) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reduce repeated tool input on hosted chat turns. Inline single-use schema references and let the assistant load administrative reports and publishing actions when needed. Direct tool inputs, permissions and validation are unchanged.
+- Updated dependencies [[`b85dd62`](https://github.com/rizom-ai/brains/commit/b85dd620b03c5b724ff3f9ad51acc4b90d6d0647)]:
+  - @brains/contracts@0.2.0-alpha.1197
+  - @brains/mcp-service@0.2.0-alpha.1197
+  - @brains/document@0.2.0-alpha.1197
+  - @brains/conversation-service@0.2.0-alpha.1197
+  - @brains/entity-service@0.2.0-alpha.1197
+  - @brains/identity-service@0.2.0-alpha.1197
+  - @brains/messaging-service@0.2.0-alpha.1197
+  - @brains/templates@0.2.0-alpha.1197
+  - @brains/utils@0.2.0-alpha.1197
+
 ## 0.2.0-alpha.1196
 
 ### Patch Changes

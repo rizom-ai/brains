@@ -283,6 +283,31 @@ describe("network_ask", () => {
     });
   });
 
+  it("distinguishes a network broadcast from a directed message without changing direct inputs", async () => {
+    const tool = networkAsk(await setup());
+    expect(Object.keys(tool.inputSchema)).toEqual(["question"]);
+    const model = tool.agentVariant?.("public");
+    if (!model) throw new Error("Expected a broadcast-specific model input");
+    const question = "What does my network think about garden design?";
+    expect(Object.keys(model.inputSchema)).toEqual(["question"]);
+    expect(model.description).toContain(
+      "Broadcast to multiple recipients ONLY",
+    );
+    expect(model.description).toContain("refuse without calling any tool");
+    expect(tool.agentVariant?.("trusted")).toBeUndefined();
+    const proposal = await model.handler(
+      { question },
+      {
+        ...directContext,
+        peerMessageReview: true,
+      },
+    );
+    expect(proposal).toMatchObject({
+      needsConfirmation: true,
+      preview: expect.stringContaining(question),
+    });
+  });
+
   it("is offered while the brain has an approved peer to ask", async () => {
     const tool = networkAsk(await setup());
     expect(await tool.isAvailable?.()).toBe(true);
