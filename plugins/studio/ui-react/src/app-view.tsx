@@ -291,11 +291,9 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
             <div
               {...stylex.props(askStyles.row, !askPanel && askStyles.closed)}
             >
-              <div
-                {...stylex.props(askStyles.grow, !askPanel && askStyles.closed)}
-              >
+              <main {...stylex.props(askStyles.grow)}>
                 <StudioEditorPane {...props} model={model} />
-              </div>
+              </main>
               {askPanel}
             </div>
           ))}

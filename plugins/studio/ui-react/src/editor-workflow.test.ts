@@ -206,6 +206,99 @@ describe("editorWorkflowReducer", () => {
     expect(next.save).toEqual({ kind: "saved", noop: true });
   });
 
+  it("keeps typing and field removals after a save while accepting the new baseline", () => {
+    const sending = editorWorkflowReducer(editingState(), {
+      type: "saveStarted",
+    });
+    const later = editorWorkflowReducer(sending, {
+      type: "bodyChanged",
+      body: "Still typing",
+    });
+    const edited = editorWorkflowReducer(later, {
+      type: "fieldChanged",
+      descriptor: { name: "title", label: "Title", widget: "string" },
+      raw: "",
+    });
+    const stored = {
+      ...entity("hash-2"),
+      frontmatter: { title: "Field notes", defaulted: true },
+    };
+    const next = editorWorkflowReducer(edited, {
+      type: "documentOpened",
+      document: createEditorDocument(stored),
+      save: { kind: "saved" },
+    });
+    expect(next.body).toBe("Still typing");
+    expect(next.draft).toEqual({ defaulted: true });
+    expect(next.mode).toEqual({ kind: "edit", entity: stored });
+    expect(next.save.kind).toBe("idle");
+    expect(hasUnsavedEditorChanges(next)).toBe(true);
+  });
+
+  it("treats undo during save as an edit against the new baseline", () => {
+    const submitted = { ...editingState(), body: "First change" };
+    const pending = editorWorkflowReducer(submitted, { type: "saveStarted" });
+    const undone = editorWorkflowReducer(pending, {
+      type: "bodyChanged",
+      body: entity().body,
+    });
+    expect(hasUnsavedEditorChanges(undone)).toBe(true);
+    const stored = createEditorDocument({
+      ...entity("hash-2"),
+      body: submitted.body,
+    });
+    const next = editorWorkflowReducer(undone, {
+      type: "documentOpened",
+      document: stored,
+      save: { kind: "saved" },
+    });
+    expect(next.body).toBe(entity().body);
+    expect(hasUnsavedEditorChanges(next)).toBe(true);
+    expect(next.save.kind).toBe("idle");
+  });
+
+  it("protects the next edit if another writer wins before the save refresh", () => {
+    const pending = editorWorkflowReducer(editingState(), {
+      type: "saveStarted",
+    });
+    const local = editorWorkflowReducer(pending, {
+      type: "bodyChanged",
+      body: "Typed locally",
+    });
+    const next = editorWorkflowReducer(local, {
+      type: "documentOpened",
+      document: createEditorDocument({
+        ...entity("hash-3"),
+        body: "Changed elsewhere",
+      }),
+      save: { kind: "saved" },
+    });
+    expect(next.body).toBe("Typed locally");
+    expect(next.save.kind).toBe("conflict");
+    expect(hasUnsavedEditorChanges(next)).toBe(true);
+  });
+
+  it("keeps edits while creating against the newly assigned identity", () => {
+    const creating = editorWorkflowReducer(initialEditorWorkflowState, {
+      type: "creationStarted",
+      draft: { title: "Field notes" },
+      body: "Original body",
+    });
+    const pending = editorWorkflowReducer(creating, { type: "saveStarted" });
+    const changed = editorWorkflowReducer(pending, {
+      type: "bodyChanged",
+      body: "Typed during creation",
+    });
+    const next = editorWorkflowReducer(changed, {
+      type: "documentOpened",
+      document: createEditorDocument(entity()),
+      save: { kind: "saved" },
+    });
+    expect(next.mode.kind).toBe("edit");
+    expect(next.body).toBe("Typed during creation");
+    expect(next.save.kind).toBe("idle");
+  });
+
   it("merges delayed field results without replacing other draft edits", () => {
     const titleChanged = editorWorkflowReducer(editingState(), {
       type: "fieldChanged",
@@ -366,6 +459,35 @@ describe("an entry's language versions", () => {
       }),
     });
   }
+
+  it("keeps a language added while another is saving without replaying its old text", () => {
+    const pending = editorWorkflowReducer(translated(), {
+      type: "saveStarted",
+    });
+    const local = editorWorkflowReducer(pending, {
+      type: "versionChanged",
+      language: "fr",
+      texts: { title: "Notes de terrain" },
+    });
+    const stored = createEditorDocument({
+      ...entity(),
+      versions: [
+        {
+          language: "zh-TW",
+          texts: { title: "田野筆記" },
+          contentHash: "zh-2",
+        },
+      ],
+    });
+    const next = editorWorkflowReducer(local, {
+      type: "documentOpened",
+      document: stored,
+      save: { kind: "saved" },
+    });
+    expect(next.versions?.["zh-TW"]).toEqual({ title: "田野筆記" });
+    expect(changedVersions(next)).toEqual(["fr"]);
+    expect(next.save.kind).toBe("idle");
+  });
 
   it("open with the entry, unchanged", () => {
     const state = translated();
