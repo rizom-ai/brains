@@ -1,4 +1,5 @@
 export {
+  COLLEAGUE_USERNAME,
   openBrain,
   PASSWORD,
   READ_ONLY_PASSWORD,

@@ -1,6 +1,10 @@
 import type {
   AskAnswer,
   BrainsAnswer,
+  CommentAction,
+  CommentAnswer,
+  CommentThread,
+  CommentsAnswer,
   FilledTemplate,
   FirstSyncPlan,
   HttpFetch,
@@ -73,7 +77,54 @@ export interface VaultEvents {
   shapes(answer: ShapesAnswer, id: number): void;
   /** A new entry's text from its type's template, and the id the brain makes of its title, by the editor's id. */
   template(answer: TemplateAnswer, id: number): void;
+  /** The threads of comments on a file's entry, by the editor's id. */
+  comments(answer: PlacedCommentsAnswer, id: number): void;
+  /** What came of opening a thread or doing something with one, by the editor's id. */
+  commented(answer: CommentedAnswer, id: number): void;
+  /** Comments changed in the brain, or may have: a list that is shown is read again. */
+  commentsChanged(): void;
 }
+
+/**
+ * A stretch of an editor's buffer, as Neovim counts it: lines from 1,
+ * columns in bytes of the line's UTF-8 from 0. It runs from `line` and `col`
+ * up to, not including, `endLine` and `endCol`.
+ */
+export interface BufferRange {
+  line: number;
+  col: number;
+  endLine: number;
+  endCol: number;
+}
+
+/** A thread, with where its passage is in the buffer now, when it is there. */
+export type PlacedThread = CommentThread & { at?: BufferRange };
+
+/**
+ * The threads of a note: the open ones in the order of their passages, those
+ * whose passage is gone after them, then the resolved ones, newest first.
+ */
+export type PlacedCommentsAnswer =
+  | { status: "ok"; threads: PlacedThread[] }
+  | Exclude<CommentsAnswer, { status: "ok" }>;
+
+/** The selection holds no words, or more than a passage may: nothing was asked. */
+export interface NoPassage {
+  status: "no-passage";
+  reason: string;
+}
+
+/** What came of opening a thread or doing something with one. */
+export type CommentedAnswer = CommentAnswer | NoPassage;
+
+/**
+ * What an editor does with the comments on a file's entry: as the brain
+ * takes it, but a passage is a selection of the buffer the editor holds.
+ */
+export type CommentAsk =
+  | { act: "open"; buffer: string; selection: BufferRange; text: string }
+  | { act: "attach"; threadId: string; buffer: string; selection: BufferRange }
+  | Exclude<CommentAction, { act: "open" | "attach" }>;
 
 /** Why the brain's types could not be read. */
 export interface ShapesFailure {
@@ -149,6 +200,14 @@ export interface VaultCommands {
     input: { entityType: string; title: string; date?: string },
     id: number,
   ): void;
+  /**
+   * Tell the threads of comments on a file's entry, each with where its
+   * passage is in `buffer`, the file's text as the editor holds it; answered
+   * by `id`, without waiting on a sync.
+   */
+  comments(input: { path: string; buffer: string }, id: number): void;
+  /** Open a thread on a selection of a file, or do something with one; answered by `id`. */
+  comment(input: { path: string; action: CommentAsk }, id: number): void;
 }
 
 export interface VaultDeps {

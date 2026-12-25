@@ -1,4 +1,5 @@
 import {
+  COMMENT_ENTITY_TYPE,
   MAX_ENTRY_SEARCH_QUERY,
   SHARED_COPY_ENTITY_TYPE,
 } from "@brains/contracts";
@@ -58,17 +59,25 @@ export interface FoundEntry {
   excerpt: string;
 }
 
-/** The brain's own record of edits that lost: never related reading. */
-const CONFLICT_TYPE = "conflict";
+/**
+ * The brain's own records, of edits that lost and of what was said about a
+ * passage: never found by a search, never related reading.
+ */
+const OWN_RECORDS: ReadonlySet<string> = new Set([
+  "conflict",
+  COMMENT_ENTITY_TYPE,
+]);
 
 /**
  * Types whose folders are not on the drive: connected brains' records, which
- * nobody edits here, and copies of other brains' entries, which are laid out
- * by their addresses instead, under `@brain/type/id`.
+ * nobody edits here, copies of other brains' entries, which are laid out by
+ * their addresses instead, under `@brain/type/id`, and threads of comments,
+ * which are read and written through `.brain/comments`.
  */
 const OFF_DRIVE: ReadonlySet<string> = new Set([
   "agent",
   SHARED_COPY_ENTITY_TYPE,
+  COMMENT_ENTITY_TYPE,
 ]);
 
 /** What a folder of another brain's entries starts with, as an address does. */
@@ -404,7 +413,7 @@ export class DavTree {
         // the types that opted out of broad search, such as language versions.
         excludeTypes: this.reader
           .getEntityTypes()
-          .filter((type) => storesBytes(type) || type === CONFLICT_TYPE),
+          .filter((type) => storesBytes(type) || OWN_RECORDS.has(type)),
         visibilityScope: this.scope,
       },
     });
@@ -445,7 +454,7 @@ export class DavTree {
         origin: { entityType: entity.entityType, entityId: entity.id },
         types: this.reader
           .getEntityTypes()
-          .filter((type) => !storesBytes(type) && type !== CONFLICT_TYPE),
+          .filter((type) => !storesBytes(type) && !OWN_RECORDS.has(type)),
         limit,
         visibilityScope: this.scope,
       });

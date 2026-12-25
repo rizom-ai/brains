@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
   WEBDAV_INTERACTION_ID,
+  commentActContract,
+  commentListContract,
   entrySearchAcrossBrainsContract,
   recordConflictContract,
 } from "@brains/contracts";
@@ -489,5 +491,131 @@ describe("the WebDAV plugin and other brains", () => {
         userPermissionLevel: "trusted",
       },
     ]);
+  });
+});
+
+describe("the WebDAV plugin and comments", () => {
+  const thread = {
+    id: "note-tea-1",
+    entityType: "note",
+    entityId: "tea",
+    passage: { quote: "Steep it.", before: "", after: "" },
+    created: "2026-11-20T09:00:00.000Z",
+    remarks: [
+      {
+        by: "usr_1",
+        name: "Mira",
+        at: "2026-11-20T09:00:00.000Z",
+        text: "How long?",
+      },
+    ],
+  };
+  const mira = {
+    userId: "usr_1",
+    displayName: "Mira",
+    permissionLevel: "trusted",
+  };
+
+  async function withTea(): Promise<{
+    shell: MockShell;
+    call: (method: "GET" | "POST", body?: unknown) => Promise<Response>;
+  }> {
+    const shell = createMockShell();
+    for (const type of ["note", "conflict"]) {
+      shell
+        .getEntityRegistry()
+        .registerEntityType(type, baseEntitySchema, new PlainAdapter(type));
+    }
+    await shell.getEntityService().createEntity({
+      entity: {
+        id: "tea",
+        entityType: "note",
+        content: "Steep it.",
+        metadata: {},
+      },
+    });
+    shell.getAuthRegistry().bindBackend(
+      createMockAuthBackend({
+        resolveAppPassword: async () => ({
+          principal: {
+            userId: "usr_1",
+            personId: "prsn_1",
+            displayName: "Mira",
+            role: "trusted",
+            status: "active",
+            permissionLevel: "trusted",
+            isAnchor: false,
+          },
+          access: "write",
+          appPasswordId: "pw_1",
+        }),
+      }),
+    );
+    const installedPlugins = plugins();
+    await registerAll(shell, installedPlugins);
+    const routes = installedPlugins.flatMap(
+      (plugin) => plugin.getWebRoutes?.() ?? [],
+    );
+    return {
+      shell,
+      call: async (method, body): Promise<Response> => {
+        const route = routes.find((candidate) => candidate.method === method);
+        if (!route) throw new Error(`No ${method} route`);
+        return route.handler(
+          new Request("http://localhost/dav/.brain/comments?path=tea.md", {
+            method,
+            headers: {
+              authorization: "Basic ZGF2LWlkOnNlY3JldA==",
+              "x-brain-sync": "1",
+            },
+            ...(body !== undefined && { body: JSON.stringify(body) }),
+          }),
+        );
+      },
+    };
+  }
+
+  it("reads and writes threads through whatever keeps them, as the app password's person", async () => {
+    const { shell, call } = await withTea();
+    const asked: unknown[] = [];
+    shell
+      .getMessageBus()
+      .subscribe(commentListContract.name, async (message) => {
+        asked.push(message.payload);
+        return { success: true, data: { threads: [thread] } };
+      });
+    shell
+      .getMessageBus()
+      .subscribe(commentActContract.name, async (message) => {
+        asked.push(message.payload);
+        return { success: true, data: { thread } };
+      });
+
+    const listed = await call("GET");
+    const answered = await call("POST", {
+      action: { act: "answer", threadId: thread.id, text: "Three minutes." },
+    });
+
+    expect(await listed.json()).toEqual({ threads: [thread] });
+    expect(await answered.json()).toEqual({ thread });
+    expect(asked).toEqual([
+      { entityType: "note", entityId: "tea", person: mira },
+      {
+        action: { act: "answer", threadId: thread.id, text: "Three minutes." },
+        person: mira,
+      },
+    ]);
+  });
+
+  it("is unavailable in a brain where nothing keeps comments", async () => {
+    const { call } = await withTea();
+
+    const listed = await call("GET");
+    const resolved = await call("POST", {
+      action: { act: "resolve", threadId: thread.id },
+    });
+
+    expect(listed.status).toBe(503);
+    expect(resolved.status).toBe(503);
   });
 });

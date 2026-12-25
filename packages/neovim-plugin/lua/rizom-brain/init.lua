@@ -451,7 +451,7 @@ local handlers = {
     -- A request refused by a brain vault from before it could take it:
     -- answered with that, not told as a refusal.
     local ok, refused = pcall(vim.json.decode, event.line)
-    local requests = { related = true, question = true, approval = true, publish = true, shapes = true, template = true, search = true, brains = true, resolve = true }
+    local requests = { related = true, question = true, approval = true, publish = true, shapes = true, template = true, search = true, brains = true, resolve = true, comments = true, comment = true }
     if ok and type(refused) == "table" and requests[refused.type] and vault.waiting[refused.id] then
       local answer = vault.waiting[refused.id]
       vault.waiting[refused.id] = nil
@@ -479,6 +479,15 @@ handlers.template = answered
 handlers.found = answered
 handlers.brains = answered
 handlers.resolved = answered
+handlers.comments = answered
+handlers.commented = answered
+-- Comments changed in the brain: a list that shows them reads them again.
+handlers["comments-changed"] = function(vault)
+  local comments = package.loaded["rizom-brain.comments"]
+  if comments then
+    comments.changed(vault.folder)
+  end
+end
 
 --- Send a request answered by its id; `on_answer` gets the answer, or
 --- { status = "stopped" } when the run ends first.
@@ -1330,6 +1339,70 @@ function M.template(input, callback, folder)
     else
       callback(nil, shapes_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
     end
+  end)
+end
+
+-- Why comments could not be read or written: as for shapes, but for a note
+-- the brain does not hold, and a brain too old to keep them.
+local comments_why = vim.tbl_extend("force", shapes_why, {
+  ["not-in-brain"] = "Your brain does not hold this note yet: comment on it once it has gone up.",
+  ["old-brain"] = "Your brain is from before it kept comments.",
+})
+
+--- A request about the comments on the note a buffer holds: `on_ok` gets
+--- the answer when it worked, `callback` nil and why when it did not.
+local function comments_request(buffer, command, callback, on_ok)
+  local vault, path = vault_of(vim.api.nvim_buf_get_name(buffer))
+  if not vault or not path:match("%.md$") then
+    callback(nil, "Open a note in one of the folders first.")
+    return
+  end
+  if not vault.job then
+    callback(nil, "Brain is not running here: :Brain start first.")
+    return
+  end
+  request(vault, vim.tbl_extend("force", command, { path = path }), function(event)
+    if event.status == "ok" then
+      on_ok(event)
+    elseif event.status == "refused" then
+      callback(nil, event.reason)
+    elseif event.status == "no-passage" then
+      callback(nil, event.reason .. ".")
+    else
+      callback(nil, comments_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
+    end
+  end)
+end
+
+--- What a buffer holds, saved or not, as brain vault finds passages in it.
+local function buffer_text(buffer)
+  return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n") .. "\n"
+end
+
+--- The threads of comments on the note a buffer holds: callback({ { id,
+--- passage = { quote }, created, resolved = { name, at }, remarks = { {
+--- name, at, text } }, at = { line, col, endLine, endCol } } }), or
+--- callback(nil, why). The open threads come in the order of their passages,
+--- those whose passage is gone after them, then the resolved ones. `at` is
+--- where the passage is in the buffer now, when it is there: lines from 1,
+--- bytes of the line from 0, its end not included.
+function M.comments(buffer, callback)
+  comments_request(buffer, { type = "comments", buffer = buffer_text(buffer) }, callback, function(event)
+    callback(event.threads or {})
+  end)
+end
+
+--- Do something with the comments on the note a buffer holds: { act =
+--- "open", selection, text }, { act = "answer", threadId, text }, { act =
+--- "resolve" | "reopen" | "remove", threadId } or { act = "attach",
+--- threadId, selection }, a selection counted as `at` is. callback(true), or
+--- callback(nil, why).
+function M.comment(buffer, action, callback)
+  if action.selection then
+    action = vim.tbl_extend("force", action, { buffer = buffer_text(buffer) })
+  end
+  comments_request(buffer, { type = "comment", action = action }, callback, function()
+    callback(true)
   end)
 end
 

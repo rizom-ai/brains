@@ -130,6 +130,16 @@ It needs a brain that indexes by meaning. One that does not says so in the panel
 
 To see what the brains yours is connected with hold near the note too, turn on **Related across connected brains** in the plugin settings. It is off by default. When on, the panel lists their entries under **Other brains**, each marked with its brain, and a click opens one as a link to it opens. Your brain asks them only after you have stayed on a note for two seconds, and once until you save the note. Only the note's title and opening are sent, never the whole note. A brain that is busy or does not answer is named, and not asked again for now.
 
+## Comment on a passage
+
+Select words in a note and run **Comment on selection**, or choose it from the editor's right-click menu. The **Comments** panel opens on the right with the words quoted; write the comment and press Enter. Everyone who can read the entry sees the thread, in Studio and in their own vault.
+
+**Show the comments on this note** opens the panel without a selection. It lists the note's threads in the order of their passages, and each passage is highlighted in the note. Click a highlight to see its thread, or the quoted words in a thread to select them in the note. Reply in the box under a thread; **Resolve** moves it under **Resolved**, where **Reopen** brings it back. **Remove** takes a thread away for everyone, after a second click; only the person who opened it or an admin can.
+
+A comment stays with its words while the note is edited, here or anywhere else. When the words are gone, the thread says so: select the words it is about now and choose **Attach to the selected words**.
+
+A note has to be in your brain before it can be commented on; what you typed since the last sync does not need to go up first. Comments are not files, so they never appear in the vault.
+
 ## Publish
 
 Open a post, a deck or a project and run **Publish this entry**. Confirm once. What you changed in the file goes up first, and then your brain publishes it. If the entry is not ready, your brain says why and nothing is published.

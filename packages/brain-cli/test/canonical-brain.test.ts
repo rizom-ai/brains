@@ -71,6 +71,7 @@ const expectedCatalogIds = [
   "linkedin-import",
   "linkedin-publishing",
   "oauth-broker",
+  "comment",
   "webdav",
   "matrix-server",
   "mcp",

@@ -880,6 +880,7 @@
         "@brains/build-tools": "workspace:*",
         "@brains/chat": "workspace:*",
         "@brains/cloudflare-cache": "workspace:*",
+        "@brains/comments": "workspace:*",
         "@brains/conflict": "workspace:*",
         "@brains/contact": "workspace:*",
         "@brains/content-formatters": "workspace:*",
@@ -1073,6 +1074,8 @@
       },
       "devDependencies": {
         "@brains/typescript-config": "workspace:*",
+        "@codemirror/state": "^6.7.1",
+        "@codemirror/view": "^6.43.6",
         "@types/node": "^24.13.3",
         "bun-types": "^1.5.0",
         "obsidian": "^1.14.4",
@@ -1142,6 +1145,7 @@
         "@brains/utils": "workspace:*",
       },
       "devDependencies": {
+        "@brains/comments": "workspace:*",
         "@brains/conflict": "workspace:*",
         "@brains/contracts": "workspace:*",
         "@brains/document": "workspace:*",
@@ -1261,6 +1265,24 @@
         "@brains/utils": "workspace:*",
       },
       "devDependencies": {
+        "@brains/plugins": "workspace:*",
+        "@brains/test-utils": "workspace:*",
+        "@brains/typescript-config": "workspace:*",
+        "@types/bun": "^1.5.0",
+        "bun-types": "^1.5.0",
+        "typescript": "^7.1.2",
+      },
+    },
+    "plugins/comments": {
+      "name": "@brains/comments",
+      "version": "0.2.0-alpha.1194",
+      "dependencies": {
+        "@brains/contracts": "workspace:*",
+        "@brains/sdk": "workspace:*",
+        "@brains/utils": "workspace:*",
+      },
+      "devDependencies": {
+        "@brains/entity-service": "workspace:*",
         "@brains/plugins": "workspace:*",
         "@brains/test-utils": "workspace:*",
         "@brains/typescript-config": "workspace:*",
@@ -3313,6 +3335,8 @@
     "@brains/chat-repl": ["@brains/chat-repl@workspace:interfaces/chat-repl"],
 
     "@brains/cloudflare-cache": ["@brains/cloudflare-cache@workspace:plugins/cloudflare-cache"],
+
+    "@brains/comments": ["@brains/comments@workspace:plugins/comments"],
 
     "@brains/conflict": ["@brains/conflict@workspace:entities/conflict"],
 

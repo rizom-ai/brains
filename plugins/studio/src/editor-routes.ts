@@ -29,6 +29,7 @@ import {
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { jsonResponse } from "./editor-response";
 import { studioRouteGuards } from "./editor-route-guard";
+import { commentsRoutes } from "./comments-routes";
 import { roomsRoutes } from "./rooms-routes";
 import { sharingRoutes } from "./sharing-routes";
 import { readStudioAssetManifest, serveStudioAsset } from "./studio-assets";
@@ -305,6 +306,7 @@ export function createEditorRoutes(
       assignments: options.assignments,
       roomPreferences: options.roomPreferences,
     }),
+    ...commentsRoutes({ api, getContext }),
     ...sharingRoutes({
       api,
       getContext,
