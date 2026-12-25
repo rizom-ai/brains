@@ -826,6 +826,7 @@ describe("create routes that allocate and delegate", () => {
             authority: callerAuthority,
             input: { source: "file.md" },
             entityId: "draft",
+            placeholder: { status: "generating", bodyHash: expect.any(String) },
           },
         },
       ]);
@@ -881,6 +882,7 @@ describe("create routes that allocate and delegate", () => {
             authority: callerAuthority,
             input: { source: "again" },
             entityId: "kept",
+            placeholder: { bodyHash: expect.any(String) },
           },
         },
       ]);
@@ -1042,6 +1044,7 @@ describe("create routes that delegate to the type's own generation", () => {
             authority: callerAuthority,
             input: { prompt: "tides" },
             entityId: "placeholder",
+            placeholder: { status: "generating", bodyHash: expect.any(String) },
           },
         },
       ]);
