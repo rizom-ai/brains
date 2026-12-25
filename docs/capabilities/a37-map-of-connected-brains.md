@@ -10,5 +10,5 @@ bundles: [core]
 docs: [docs/agent-discovery]
 maturity: Shipped
 note: still being refined
-checkedAt: 0.2.0-alpha.1212 # Direct and broadcast guidance changes neither approved map members nor distances. Interrupted skill updates leave map inputs unchanged. Review checks recipient selection again without changing map inputs. Clarifying a connection does not change map inputs or distances. Peer selection leaves map distances and trace targets intact. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
+checkedAt: 0.2.0-alpha.1215 # Direct and broadcast guidance changes neither approved map members nor distances. Interrupted skill updates leave map inputs unchanged. Review checks recipient selection again without changing map inputs. Clarifying a connection does not change map inputs or distances. Peer selection leaves map distances and trace targets intact. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

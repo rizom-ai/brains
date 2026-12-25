@@ -5,7 +5,7 @@ import {
 } from "./agent-discovery-plugins";
 import { describe, expect, it } from "bun:test";
 import { createPluginHarness, expectSuccess } from "@brains/plugins/test";
-import type { Plugin } from "@brains/plugins";
+import type { Plugin, ToolResponse } from "@brains/plugins";
 import { waitUntil } from "@brains/test-utils";
 import { a2aAskContract } from "@brains/contracts";
 import {
@@ -310,7 +310,7 @@ describe("network_ask", () => {
 
   it("is offered while the brain has an approved peer to ask", async () => {
     const tool = networkAsk(await setup());
-    expect(await tool.isAvailable?.()).toBe(true);
+    expect(await tool.isAvailable?.("public")).toBe(true);
   });
 
   it("is not offered while no peer is approved", async () => {
@@ -318,7 +318,7 @@ describe("network_ask", () => {
     await installAll(harness, agentDiscoveryPlugins());
     await installAll(harness, agentToolsPlugins());
     const tool = networkAsk(harness);
-    expect(await tool.isAvailable?.()).toBe(false);
+    expect(await tool.isAvailable?.("public")).toBe(false);
 
     await harness.getEntityService().createEntity({
       entity: createTestAgent({
@@ -329,7 +329,7 @@ describe("network_ask", () => {
         skills: gardener.skills,
       }),
     });
-    expect(await tool.isAvailable?.()).toBe(false);
+    expect(await tool.isAvailable?.("public")).toBe(false);
 
     await harness.getEntityService().createEntity({
       entity: createTestAgent({
@@ -340,13 +340,13 @@ describe("network_ask", () => {
         skills: gardener.skills,
       }),
     });
-    expect(await tool.isAvailable?.()).toBe(true);
+    expect(await tool.isAvailable?.("public")).toBe(true);
   });
 
   it("is not offered on a brain without an agent directory", async () => {
     const harness = createPluginHarness<Plugin>({ domain: "self.brain" });
     await installAll(harness, agentToolsPlugins());
-    expect(await networkAsk(harness).isAvailable?.()).toBe(false);
+    expect(await networkAsk(harness).isAvailable?.("public")).toBe(false);
   });
 
   it("does not invite a network broadcast when a local lookup fails", async () => {
@@ -449,6 +449,109 @@ describe("network_ask", () => {
       success: false,
     });
     expect(calls).toBe(0);
+  });
+
+  describe("a contact kept from the public", () => {
+    const question = "Who can test our soil chemistry?";
+    /** A brain whose one soil chemist is saved at `visibility`. */
+    async function withChemist(
+      visibility: "shared" | "restricted",
+    ): Promise<{ harness: Harness; asked: unknown[] }> {
+      const harness = await setup();
+      await harness.getEntityService().createEntity({
+        entity: {
+          ...createTestAgent({
+            id: "sue.example",
+            name: "Sue",
+            url: "https://sue.example/a2a",
+            status: "approved",
+            skills: [
+              {
+                name: "Analyze Soil Chemistry",
+                description: "Test soil nutrients.",
+                tags: ["soil", "chemistry"],
+              },
+            ],
+          }),
+          visibility,
+        },
+      });
+      const asked: unknown[] = [];
+      harness.subscribe(a2aAskContract.name, async ({ payload }) => {
+        asked.push(payload);
+        return {
+          success: true,
+          data: { state: "completed", response: "Send a sample.", sources: [] },
+        };
+      });
+      return { harness, asked };
+    }
+    const askAs = (
+      harness: Harness,
+      userPermissionLevel: "public" | "trusted" | "admin",
+      extra: { peerMessageReview?: true } = {},
+    ): Promise<ToolResponse> =>
+      networkAsk(harness).handler(
+        { question },
+        { ...directContext, userPermissionLevel, ...extra },
+      );
+
+    it.each([
+      ["shared", "trusted"],
+      ["shared", "admin"],
+      ["restricted", "admin"],
+    ] as const)(
+      "is asked when saved as %s, for a caller who is %s",
+      async (visibility, level) => {
+        const { harness, asked } = await withChemist(visibility);
+
+        expectSuccess(await askAs(harness, level));
+
+        // The level goes along: the A2A client finds the contact with it.
+        expect(asked).toEqual([
+          { agent: "sue.example", question, userPermissionLevel: level },
+        ]);
+      },
+    );
+
+    it.each([
+      ["shared", "public"],
+      ["restricted", "public"],
+      ["restricted", "trusted"],
+    ] as const)(
+      "is neither asked nor named when saved as %s, for a caller who is %s",
+      async (visibility, level) => {
+        const { harness, asked } = await withChemist(visibility);
+
+        const told = [
+          await askAs(harness, level),
+          await askAs(harness, level, { peerMessageReview: true }),
+        ];
+
+        expect(asked).toEqual([]);
+        expect(JSON.stringify(told).toLowerCase()).not.toContain("sue");
+      },
+    );
+
+    it("offers the tool only to who may see a peer to ask", async () => {
+      const harness = createPluginHarness<Plugin>({ domain: "self.brain" });
+      await installAll(harness, agentDiscoveryPlugins());
+      await installAll(harness, agentToolsPlugins());
+      await harness.getEntityService().createEntity({
+        entity: {
+          ...createTestAgent({
+            id: "sue.example",
+            name: "Sue",
+            url: "https://sue.example/a2a",
+            status: "approved",
+          }),
+          visibility: "shared",
+        },
+      });
+      const tool = networkAsk(harness);
+      expect(await tool.isAvailable?.("public")).toBe(false);
+      expect(await tool.isAvailable?.("trusted")).toBe(true);
+    });
   });
 
   it("asks the matching approved peers in parallel and attributes what they say", async () => {
