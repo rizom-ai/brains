@@ -1,5 +1,6 @@
 ---
 id: A59
+# Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: personal notifications do not change system push subscriptions.
 theme: Ownership and control
 title: Install Studio as an app

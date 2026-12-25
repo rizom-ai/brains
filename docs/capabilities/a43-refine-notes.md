@@ -1,5 +1,6 @@
 ---
 id: A43
+# Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: discussion drafts do not write notes.
 theme: Capture and retain what people know
 title: Refine notes

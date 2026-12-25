@@ -1,5 +1,6 @@
 ---
 id: A24
+# Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: room schedules cannot publish.
 theme: Publishing and external presence
 title: Publishing pipeline

@@ -1,5 +1,6 @@
 ---
 id: A27
+# Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: scheduled checks require an active account and readable room.
 # At alpha.1190 shared chat directs private account requests to a private place without changing access.
 theme: Multiple people on one brain

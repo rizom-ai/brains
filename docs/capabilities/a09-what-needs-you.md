@@ -1,5 +1,6 @@
 ---
 id: A9
+# Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: For you adds a private view without altering Admin Inbox access or counts.
 theme: Capture and retain what people know
 title: See what needs you at a glance

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import { BRAIN_RECIPE_NAMES } from "../src/lib/brain-recipes";
 import {
   mkdirSync,
   mkdtempSync,
@@ -375,6 +376,24 @@ describe("brain init", () => {
       expect(readFileSync(chosen, "utf8")).toBe("Our own work");
     }
   });
+
+  // Every Markdown file at the root of the seed becomes a public note.
+  it.each([...BRAIN_RECIPE_NAMES])(
+    "explains the %s seed content outside of it, not as a note",
+    (recipe) => {
+      const dir = join(testDir, recipe);
+      scaffold(dir, { recipe });
+
+      expect(
+        readdirSync(join(dir, "seed-content"), { withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .map((entry) => entry.name),
+      ).toEqual([]);
+      expect(readFileSync(join(dir, "README.md"), "utf8")).toContain(
+        "- `seed-content/`",
+      );
+    },
+  );
 
   it("ships only fictional sample documents in recipe templates", () => {
     const recipesDir = join(import.meta.dir, "..", "templates", "recipes");

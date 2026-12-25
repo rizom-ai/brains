@@ -1,5 +1,6 @@
 ---
 id: A12
+# Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: explicit watches and schedules use private room analysis.
 theme: Find answers and ask questions
 title: Ask it in the browser

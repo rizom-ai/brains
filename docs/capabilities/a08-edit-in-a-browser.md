@@ -1,5 +1,6 @@
 ---
 id: A8
+# Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: decision drafts stay separate from entity saves.
 theme: Capture and retain what people know
 title: Edit content in a browser
