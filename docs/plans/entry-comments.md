@@ -45,7 +45,8 @@ Someone who can read an entry selects a passage and comments on it. Everyone els
 - **The brain proposes, a person accepts.** What people say in a conversation about a passage of an entry is proposed as a thread on it. A proposal is a `comment` like any other with a mark that it is proposed (`proposedFrom`, `proposedPlace`, `proposedFor`), so it follows its entry's edits, renames and removal as threads do. It is in no list of threads until someone accepts it; dismissed, it is deleted.
 - **Nothing is reworded.** A proposal's remarks are the messages as they were written, each under the name of who wrote it. The model only chooses which messages and which words of the entry; the passage must be in the entry, and a message by someone who is no person of the brain ends the thread there.
 - **A proposal stays among the people it was said to.** From a group's room it lists that group's user ids, from a room about an entry the people who were in it for all of what was said, and only they see, accept or dismiss it. Accepting publishes it to everyone who can read the entry.
-- **A room about an entry is read for comments and nothing else.** Such a room fed no pickup, since what was decided there would reach people who were not in it. Its messages are now stored when the brain proposes comments, the room is closed, and everyone in it is a person of the brain. They are marked with the entry and the people present (`aboutEntry`, `commentsFor`). No action item, decision or insight is taken from them, no notice is posted, and the brain is not given them as the conversation so far, so it cannot tell them to someone who came into the room later. The chat interface asks over `comments:rooms` whether the brain proposes; without an answer nothing is stored.
+- **A room about an entry is read for comments and nothing else.** Such a room fed no pickup, since what was decided there would reach people who were not in it. Its messages are now stored when the brain proposes comments, the room is closed, and everyone in it is a person of the brain. They are marked with the entry and the people present (`aboutEntry`, `commentsFor`). No action item, decision or insight is taken from them, no notice is posted, and the brain is not given them as the conversation so far, so it cannot tell them to someone who came into the room later. The chat interface asks over `comments:rooms` whether the brain proposes; without an answer nothing is stored. Once a message is no longer read along with what follows (the ten before the newest batch), what it said and who said it are taken out of the store.
+- **A room's own entry is read whatever its visibility.** A link in a channel is no permission to show the model a restricted entry, so a linked entry is read only when it is shared. The room about an entry is about it already: its entry is read as it is, and a proposal is shown only to people of the room who can read the entry themselves.
 - **Detection lives with the channel pickup** (`entities/conversation-memory`), behind `captureComments`, off unless a brain turns it on. It hands proposals to the comments service over `comments:propose`, answered in every process, since the pickup also runs in the worker. A brain without comments proposes nothing.
 
 ## Flows
@@ -81,7 +82,7 @@ Someone who can read an entry selects a passage and comments on it. Everyone els
 2. Is the batch about an entry? A room about an entry names it. Elsewhere the last link to an entry in Studio does, in the new messages or the ten before them.
    - Neither → nothing is asked of the model.
    - A room about an entry with someone in it who is no person of the brain, or one anyone can join → not read at all.
-   - The entry is restricted, or gone → nothing is asked of the model: a conversation is no permission to show it.
+   - The entry is gone, or it was only linked and is restricted → nothing is asked of the model: a link is no permission to show it.
 3. The model is shown the entry and the messages, and returns candidates: the words of the entry, the message that raises it, the messages that answer it.
    - The words are not in the entry → dropped.
    - Raised by a request to the brain, by an earlier message, or by someone who is no person of the brain → dropped.
@@ -107,8 +108,6 @@ Someone who can read an entry selects a passage and comments on it. Everyone els
 
 ## Open questions
 
-- **A restricted entry's room.** The entry is shown to the model only when it is shared. A room about a restricted entry is stored and read, and proposes nothing. Better not to store it.
-- **Stored messages of a room nobody reads again.** What a room about an entry said stays in the conversation store after it was read for comments. It could be dropped once read.
 - **One entry per batch.** Outside a room about an entry, a batch of messages is read against the entry linked last. A channel that talks about two entries at once has the other one's remarks judged against the wrong text, and dropped there, since their words are not in it.
 - **Proposals in Obsidian and Neovim.** The drive passes them on and takes accept and dismiss; neither editor shows them yet.
 - **Proposals nobody looks at.** They wait beside the entry and are announced nowhere: no notice in the channel, no Inbox item. A proposal on an entry nobody opens stays.
@@ -128,6 +127,6 @@ Someone who can read an entry selects a passage and comments on it. Everyone els
 - Studio: the selection offers Comment; the passage is marked; mark and thread lead to each other; a detached thread says so.
 - On a test app: two people, one entry, a thread opened by one seen by the other, followed through an edit, resolved.
 - Unit, proposals: kept apart from threads until accepted; accepted in the words that were said; dismissed; proposed once per key; nothing on words the entry lacks; shown only to its audience; followed through an edit.
-- Unit, extractor and pickup: remarks kept word for word under each speaker; candidates dropped when raised by a guest, a request to the brain or an earlier message; the entry found by its link; a group's talk kept with the group; a room about an entry read for comments alone, proposed to those who were there, and passed over by a brain that proposes none.
+- Unit, extractor and pickup: remarks kept word for word under each speaker; candidates dropped when raised by a guest, a request to the brain or an earlier message; the entry found by its link; a group's talk kept with the group; a room about an entry read for comments alone, proposed to those who were there, its entry read as the room's own, its messages forgotten once read, and passed over by a brain that proposes none.
 - Unit, chat interface: a room about an entry stored only when the brain proposes comments and everyone in it is a person of the brain; left out of what the brain is given as the conversation so far.
 - Real model (`entities/conversation-memory/evals`, `channel-comment-*`): a question with its answer, two passages in one batch, and chatter that proposes nothing.
