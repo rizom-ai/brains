@@ -28,12 +28,17 @@ lock_path="\${BRAIN_BACKUP_LOCK:-/run/brains-nightly-backup.lock}"
 brain="$volume/brain"
 store="$volume/points"
 
-exec 9>"$lock_path"
-flock -n 9 || { echo "nightly backup: another one is running"; exit 0; }
-
 fail() {
   echo "nightly backup: $1" >&2
   exit 1
+}
+
+exec 9>"$lock_path"
+# Give contention its own exit code. A broken lock must trigger a retry.
+flock -n -E 42 9 || {
+  [ "$?" -eq 42 ] || fail "could not acquire the backup lock"
+  echo "nightly backup: another one is running"
+  exit 0
 }
 [ -d "$brain" ] || fail "$brain is missing"
 mkdir -p "$store" "$state"
@@ -44,10 +49,11 @@ find "$volume" "$store" -mindepth 1 -maxdepth 1 -name '.brain-stage-*' -mmin +14
 
 # Newest first.
 points() {
-  ls -1t "$store" | grep -E '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' || true
+  # No matches is a valid empty store. A failed listing is not.
+  ls -1t "$store" | { grep -E '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' || [ "$?" -eq 1 ]; }
 }
 drop_after() {
-  points | tail -n "+$(($1 + 1))" | while read -r id; do rm -rf "\${store:?}/$id"; done
+  tail -n "+$(($1 + 1))" <<<"$ids" | while read -r id; do rm -rf "\${store:?}/$id"; done
 }
 
 container="$(docker ps --filter label=${BRAIN_WATCHDOG_LABEL_FILTER} --filter label=role=web --format '{{.ID}}' | awk 'NR == 1')"
@@ -59,16 +65,31 @@ cli() {
   docker run --rm --name "$name" --no-healthcheck --env-file "$config/keys.env" --volume "$volume:$volume" --entrypoint bun "$@"
 }
 
-id="$(points | awk 'NR == 1')"
-if [ -z "$id" ] || [ -n "$(find "$store/$id" -maxdepth 0 -mmin +720)" ]; then
+ids="$(points)" || fail "cannot list recovery points"
+id="$(head -n 1 <<<"$ids")"
+expired=""
+if [ -n "$id" ]; then
+  expired="$(find "$store/$id" -maxdepth 0 -mmin +720)" || fail "cannot check the recovery point's age"
+fi
+if [ -z "$id" ] || [ -n "$expired" ] || [ -e "$state/capturing" ]; then
+  # Until a new ID is verified, a fresh timestamp could be left over from
+  # an interrupted capture. Retry capture, not upload, in that case.
+  : >"$state/capturing"
+  before="$ids"
   cli brains-nightly-capture --network none --workdir "$brain" --env "INIT_CWD=$brain" "$image" \\
     /app/node_modules/@rizom/brain/dist/brain.js backup --live --runtime /app --domain "$(cat "$config/domain")" --store "$store" \\
     || fail "the capture failed"
+  ids="$(points)" || fail "cannot list recovery points"
+  id="$(head -n 1 <<<"$ids")"
+  [ -n "$id" ] || fail "the capture left no new recovery point"
+  # A changed directory timestamp alone does not identify a new capture.
+  while read -r previous; do
+    [ "$previous" != "$id" ] || fail "the capture left no new recovery point"
+  done <<<"$before"
+  rm -f "$state/capturing"
   drop_after 3
 fi
 
-id="$(points | awk 'NR == 1')"
-[ -n "$id" ] || fail "the capture left no recovery point"
 if [ "$(cat "$state/uploaded" 2>/dev/null || true)" != "$id" ]; then
   cli brains-nightly-upload --env-file "$config/bucket.env" --workdir /tmp --env INIT_CWD=/tmp "$image" \\
     /app/node_modules/@rizom/brain/dist/brain.js backup upload "$id" --store "$store" \\
@@ -141,7 +162,11 @@ export function buildNightlyBackupInstallScript(
   env: NodeJS.ProcessEnv,
 ): string {
   const keys = envFile(keySettings, env);
-  const bucket = envFile(bucketSettings, env);
+  const region = "BRAIN_BACKUP_S3_REGION";
+  const bucket = envFile(
+    env[region]?.trim() ? [...bucketSettings, region] : bucketSettings,
+    env,
+  );
   const domain = env["BRAIN_DOMAIN"]?.trim();
   if (!domain || !/^[A-Za-z0-9.-]+$/.test(domain))
     throw new Error("Nightly backup needs BRAIN_DOMAIN");
