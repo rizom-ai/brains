@@ -1028,6 +1028,26 @@ export class StudioApi {
     return response.id && watch.ids.includes(response.id) ? response.id : null;
   }
 
+  async shareAssignment(
+    roomId: string,
+    expectedUserId: string,
+    assignmentUpdate: {
+      id: string;
+      state: string;
+      sendId: string;
+      text: string;
+      confirmed: true;
+      thread?: string;
+    },
+  ): Promise<string> {
+    return roomSendContract.response.parse(
+      await this.sendJson<unknown>(this.path("room-missed"), {
+        roomId,
+        expectedUserId,
+        assignmentUpdate,
+      }),
+    ).messageId;
+  }
   async roomAssignment(
     roomId: string,
     expectedUserId: string,

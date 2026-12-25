@@ -3,6 +3,7 @@ import {
   guestInterfaceType,
   guestConversationOwnershipSchema,
 } from "@brains/contracts/chat";
+import { consultationInterfaceType } from "@brains/contracts";
 import { applySqlitePragmas } from "@brains/db";
 import { createConversationDatabase } from "./database";
 import type { ConversationDB } from "./database";
@@ -178,6 +179,16 @@ export class ConversationService implements IConversationService {
   async startConversation(request: StartConversationRequest): Promise<string> {
     const { sessionId, interfaceType, channelId, personId, metadata } = request;
     const guest = interfaceType === guestInterfaceType;
+    const consultation = interfaceType === consultationInterfaceType;
+    if (
+      consultation &&
+      (!personId ||
+        !metadata.reviewerId ||
+        metadata.guest ||
+        !z.iso.datetime().safeParse(metadata.consultationUntil).success ||
+        channelId !== sessionId)
+    )
+      throw new Error("Account and retention required for consultation");
     if (guest && personId)
       throw new Error("Guest conversation cannot have an authenticated owner");
     const requestedOwnership = guestConversationOwnershipSchema.safeParse(
@@ -192,6 +203,8 @@ export class ConversationService implements IConversationService {
     const existing = await this.findConversation(sessionId);
 
     if (existing) {
+      if (consultation || existing.interfaceType === consultationInterfaceType)
+        throw new Error("Consultation cannot be resumed");
       if (guest || existing.interfaceType === guestInterfaceType) {
         if (existing.interfaceType !== interfaceType)
           throw new Error("Conversation scope mismatch");
@@ -251,8 +264,8 @@ export class ConversationService implements IConversationService {
         : {}),
     });
 
-    // Guest transcripts never enter general lifecycle hooks or memory tracking.
-    if (guest) return sessionId;
+    // Ask transcripts never enter general lifecycle hooks or memory tracking.
+    if (guest || consultation) return sessionId;
 
     // Initialize summary tracking
     const tracking: NewSummaryTracking = {
@@ -346,6 +359,10 @@ export class ConversationService implements IConversationService {
       .set({ lastActive: now, updated: now })
       .where(eq(conversations.id, conversationId));
 
+    // The review is a private receipt, not a public answer for FAQ capture
+    // or a member chat for summaries, memory pickup or playbooks.
+    if (conversation.interfaceType === consultationInterfaceType) return;
+
     // Update summary tracking
     await this.db
       .update(summaryTracking)
@@ -438,6 +455,10 @@ export class ConversationService implements IConversationService {
         and(
           eq(conversations.id, conversationId),
           or(
+            ne(conversations.interfaceType, consultationInterfaceType),
+            sql`CASE WHEN json_valid(${conversations.metadata}) THEN json_extract(${conversations.metadata}, '$.consultationUntil') > ${conversationSqlNow} ELSE 0 END`,
+          ),
+          or(
             ne(conversations.interfaceType, guestInterfaceType),
             liveGuestConversation(),
           ),
@@ -494,6 +515,7 @@ export class ConversationService implements IConversationService {
       reader,
     } = options;
     const filters = [
+      ne(conversations.interfaceType, consultationInterfaceType),
       ne(conversations.interfaceType, guestInterfaceType),
       updatedAfter ? gt(conversations.updated, updatedAfter) : undefined,
       interfaceType
@@ -544,6 +566,7 @@ export class ConversationService implements IConversationService {
       .leftJoin(messages, eq(messages.conversationId, conversations.id))
       .where(
         and(
+          ne(conversations.interfaceType, consultationInterfaceType),
           ne(conversations.interfaceType, guestInterfaceType),
           sessionId
             ? sql`lower(${messages.content}) LIKE ${queryLower} AND ${conversations.sessionId} = ${sessionId}`
@@ -579,7 +602,8 @@ export class ConversationService implements IConversationService {
     request: UpdateConversationMetadataRequest,
   ): Promise<boolean> {
     const existing = await this.getConversation(request.conversationId);
-    if (!existing) return false;
+    if (!existing || existing.interfaceType === consultationInterfaceType)
+      return false;
     if (
       existing.interfaceType === guestInterfaceType &&
       "guest" in request.metadata
@@ -650,9 +674,15 @@ export class ConversationService implements IConversationService {
       .select({ id: conversations.id })
       .from(conversations)
       .where(
-        and(
-          eq(conversations.interfaceType, guestInterfaceType),
-          expiredGuestConversation(),
+        or(
+          and(
+            eq(conversations.interfaceType, guestInterfaceType),
+            expiredGuestConversation(),
+          ),
+          and(
+            eq(conversations.interfaceType, consultationInterfaceType),
+            sql`CASE WHEN json_valid(${conversations.metadata}) THEN json_extract(${conversations.metadata}, '$.consultationUntil') <= ${conversationSqlNow} ELSE 0 END`,
+          ),
         ),
       )
       .orderBy(asc(conversations.lastActive))

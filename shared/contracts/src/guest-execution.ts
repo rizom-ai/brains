@@ -92,10 +92,12 @@ export type GuestTurnSettlement = z.output<typeof guestTurnSettlementSchema>;
  * visitor reads, in the site's words.
  */
 export const guestScreeningSchema: Strict<{
+  assessConsultation: z.ZodOptional<z.ZodLiteral<true>>;
   topics: z.ZodArray<z.ZodString>;
   introduction: z.ZodOptional<z.ZodString>;
   refusal: z.ZodOptional<z.ZodString>;
 }> = z.strictObject({
+  assessConsultation: z.literal(true).optional(),
   topics: z.array(z.string().trim().min(1).max(500)).max(20),
   introduction: z.string().trim().min(1).max(4000).optional(),
   refusal: z.string().trim().min(1).max(500).optional(),
@@ -130,7 +132,10 @@ export type GuestRefusalCategory = z.output<typeof guestRefusalCategorySchema>;
  */
 export const guestScreeningOutcomeSchema: z.ZodDiscriminatedUnion<
   [
-    Strict<{ outcome: z.ZodLiteral<"answered"> }>,
+    Strict<{
+      outcome: z.ZodLiteral<"answered">;
+      suggestConsultation: z.ZodOptional<z.ZodLiteral<true>>;
+    }>,
     Strict<{
       outcome: z.ZodLiteral<"refused">;
       category: typeof guestRefusalCategorySchema;
@@ -139,7 +144,10 @@ export const guestScreeningOutcomeSchema: z.ZodDiscriminatedUnion<
   ],
   "outcome"
 > = z.discriminatedUnion("outcome", [
-  z.strictObject({ outcome: z.literal("answered") }),
+  z.strictObject({
+    outcome: z.literal("answered"),
+    suggestConsultation: z.literal(true).optional(),
+  }),
   z.strictObject({
     outcome: z.literal("refused"),
     category: guestRefusalCategorySchema,

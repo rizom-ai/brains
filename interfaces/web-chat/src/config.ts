@@ -5,6 +5,7 @@ type WebChatConfigSchema = z.ZodObject<{
   routePath: z.ZodDefault<z.ZodString>;
   apiPath: z.ZodDefault<z.ZodString>;
   guest: z.ZodOptional<typeof guestPresetSchema>;
+  networkConsultation: z.ZodOptional<z.ZodBoolean>;
 }>;
 
 export const webChatConfigSchema: WebChatConfigSchema = z.object({
@@ -15,6 +16,8 @@ export const webChatConfigSchema: WebChatConfigSchema = z.object({
    * set, even to false, the configuration decides.
    */
   guest: guestPresetSchema.optional(),
+  /** Off unless the operator enables account-reviewed public questions. */
+  networkConsultation: z.boolean().optional(),
 });
 
 export type WebChatConfig = z.output<typeof webChatConfigSchema>;

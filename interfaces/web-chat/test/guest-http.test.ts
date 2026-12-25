@@ -14,6 +14,11 @@ import {
   type GuestTurnSettlement,
 } from "@brains/contracts/chat";
 import {
+  type AuthPrincipal,
+  consultationInterfaceType,
+  consultationPeersContract,
+  a2aAskContract,
+  networkAskMessage,
   topicTitlesContract,
   noteCaptureContract,
   type NoteCaptureRequest,
@@ -30,6 +35,7 @@ import {
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import {
+  createMockAuthBackend,
   createPluginHarness,
   type PluginTestHarness,
   recordStudioWorkspaces,
@@ -104,6 +110,8 @@ interface Fixture {
 async function setup(
   options: {
     enabled?: boolean;
+    account?: () => AuthPrincipal | undefined;
+    decisions?: boolean[];
     readiness?: boolean;
     authenticated?: boolean;
     origin?: string;
@@ -225,7 +233,24 @@ async function setup(
       ...args
     ): Promise<Awaited<ReturnType<IAgentService["chat"]>>> => {
       state.calls.push(args);
-      const [text, id] = args;
+      const [text, id, ctx] = args;
+      if (options.account && ctx?.interfaceType === consultationInterfaceType)
+        return {
+          text: "Review",
+          usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+          pendingConfirmations: [
+            {
+              id: randomUUID(),
+              toolName: "network_ask",
+              summary: "To: jo.example, sam.example",
+              preview: networkAskMessage(text),
+              args: {
+                question: text,
+                recipients: ["jo.example", "sam.example"],
+              },
+            },
+          ],
+        };
       const append = (role: "user" | "assistant", content: string): void => {
         if (!state.conversations.has(id)) return;
         const rows = state.messages.get(id) ?? [];
@@ -260,8 +285,52 @@ async function setup(
         ...(state.askedBefore ? { askedBefore: state.askedBefore } : {}),
       };
     },
-    confirmPendingAction: async (): Promise<never> => {
-      throw new Error("Guest must not confirm");
+    confirmPendingAction: async (channel, confirmed, _approval, ctx) => {
+      if (
+        !options.decisions ||
+        ctx.interfaceType !== consultationInterfaceType ||
+        channel !== ctx.channelId ||
+        ctx.userPermissionLevel !== "public" ||
+        ctx.isAnchor
+      )
+        throw new Error("Guest must not confirm");
+      options.decisions.push(confirmed);
+      return {
+        text: "PRIVATE TOOL RESULT",
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        toolResults: [
+          {
+            toolName: "network_ask",
+            data: {
+              answers: [
+                {
+                  agent: "jo.example",
+                  answer: "Use compost.",
+                  sources: [
+                    {
+                      id: "post:one",
+                      source: "post",
+                      entityType: "post",
+                      entityId: "one",
+                      title: "Composting",
+                      url: "https://jo.example/compost",
+                    },
+                    {
+                      id: "agent:jo.example",
+                      entityId: "jo.example",
+                      entityType: "agent",
+                      source: "agent",
+                      title: "RPC",
+                      url: "https://jo.example/a2a",
+                    },
+                  ],
+                },
+                { agent: "unlisted.example", answer: "Not asked", sources: [] },
+              ],
+            },
+          },
+        ],
+      };
     },
     invalidateAgent: (): void => {},
   });
@@ -304,8 +373,28 @@ async function setup(
   }
   const defaults = resolveGuestPreset("local-test", "gpt-5.6-luna");
   if (!defaults.enabled) throw new Error("Expected shared guest defaults");
+  if (options.account) {
+    const shell = harness.getMockShell();
+    shell.getAuthRegistry().bindBackend(
+      createMockAuthBackend({
+        resolveSession: async () => options.account?.(),
+      }),
+    );
+    shell.getMessageBus().subscribe(consultationPeersContract.name, () => ({
+      success: true,
+      data: {
+        brains: [
+          { domain: "jo.example", name: "Jo" },
+          { domain: "sam.example", name: "Sam" },
+        ],
+      },
+    }));
+    shell.getMessageBus().subscribe(a2aAskContract.name, () => {
+      throw new Error("The HTTP handler must never contact a peer directly");
+    });
+  }
   const plugin = createWebChatPlugin(
-    {},
+    options.account ? { networkConsultation: true } : {},
     {
       ...(options.managed
         ? {}
@@ -707,6 +796,176 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
       expect(state.calls).toHaveLength(0);
     }
   });
+
+  it("never offers network review by default or on an unscreened or ordinary turn", async () => {
+    const off = (await setup()).browser();
+    expect((await off.client.openGuestSession()).consultation).toBeUndefined();
+    expect(
+      (await off.fetch("/api/chat/consultation", { method: "POST" })).status,
+    ).toBe(404);
+    for (const outcome of ["answered", "unscreened"] as const) {
+      const state = await setup({ account: () => undefined });
+      state.screening = { outcome };
+      const visitor = state.browser();
+      await visitor.client.openGuestSession();
+      const response = await post(visitor, message());
+      const id = conversationId(response);
+      await events(response);
+      const offer = await visitor.fetch("/api/chat/consultation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "offer",
+          id,
+          question: "What is public?",
+        }),
+      });
+      expect(await offer.json()).toEqual({ state: "unavailable" });
+      expect(state.calls).toHaveLength(1);
+    }
+  });
+
+  it.each(["public", "trusted", "admin"] as const)(
+    "keeps %s consultations separate, reviewed once and bound to account and guest owner",
+    async (role) => {
+      let principal: AuthPrincipal | undefined;
+      const account: AuthPrincipal = {
+        userId: "u",
+        personId: "p",
+        permissionLevel: role,
+        role,
+        status: "active",
+        isAnchor: role === "admin",
+        displayName: "Mira",
+      };
+      const decisions: boolean[] = [];
+      const state = await setup({ account: () => principal, decisions });
+      const browser = state.browser();
+      const other = state.browser();
+      expect((await browser.client.openGuestSession()).consultation).toBe(true);
+      await other.client.openGuestSession();
+      const question = "How should I plan my garden?";
+      state.screening = { outcome: "answered", suggestConsultation: true };
+      const original = await post(browser, message(question));
+      const id = conversationId(original);
+      await events(original);
+      const call = (input: unknown, client = browser): Promise<Response> =>
+        client.fetch("/api/chat/consultation", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+        });
+      const review = { action: "review", id, question };
+      expect((await call(review, other)).status).toBe(404);
+      expect(
+        (await call({ ...review, recipients: ["extra.example"] })).status,
+      ).toBe(400);
+      expect(await (await call(review)).json()).toMatchObject({
+        state: "offer",
+        signedIn: false,
+      });
+      principal = { ...account, status: "suspended" };
+      expect(await (await call(review)).json()).toMatchObject({
+        state: "offer",
+        signedIn: false,
+      });
+      principal = account;
+      expect(
+        await (await call({ ...review, question: "different" })).json(),
+      ).toEqual({ state: "unavailable" });
+      expect(state.calls).toHaveLength(1);
+      const prepare = async (): Promise<{
+        action: string;
+        id: string;
+        confirmed: boolean;
+        approvalId: string;
+      }> => {
+        const result = await (await call(review)).json();
+        expect(result).toMatchObject({
+          state: "review",
+          account: "Mira",
+          message: networkAskMessage(question),
+        });
+        return {
+          action: "decide",
+          id,
+          confirmed: true,
+          ...z.object({ approvalId: z.string() }).parse(result),
+        };
+      };
+      const first = await prepare();
+      expect(state.calls[1]?.[2]).toMatchObject({
+        userPermissionLevel: "public",
+        isAnchor: false,
+        actor: { identity: { kind: "user", userId: "u" } },
+      });
+      expect(state.calls[1]?.[1]).not.toBe(id);
+      const changedSession = await browser.fetch("/api/chat/consultation", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: `${browser.cookie()}; new-session=test`,
+        },
+        body: JSON.stringify(first),
+      });
+      expect(await changedSession.json()).toEqual({ state: "unavailable" });
+      const crossOrigin = await browser.fetch("/api/chat/consultation", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://other.example",
+        },
+        body: JSON.stringify(first),
+      });
+      expect(crossOrigin.status).toBe(403);
+      expect((await call({ ...first, question: "edited" })).status).toBe(400);
+      expect(
+        await (await call({ ...first, approvalId: randomUUID() })).json(),
+      ).toEqual({ state: "unavailable" });
+      principal = { ...account, userId: "other", role: "admin" };
+      expect(await (await call(first)).json()).toEqual({
+        state: "unavailable",
+      });
+      principal = undefined;
+      expect(await (await call(first)).json()).toEqual({
+        state: "unavailable",
+      });
+      expect(decisions).toEqual([]);
+      principal = account;
+      expect(await (await call({ ...first, confirmed: false })).json()).toEqual(
+        { state: "cancelled" },
+      );
+      expect(await (await call(first)).json()).toEqual({
+        state: "unavailable",
+      });
+      const expired = await prepare();
+      state.now += 121000;
+      expect(await (await call(expired)).json()).toEqual({
+        state: "unavailable",
+      });
+      const approved = await prepare();
+      const both = await Promise.all([call(approved), call(approved)]);
+      expect(await Promise.all(both.map((r) => r.json()))).toContainEqual({
+        state: "answered",
+        replies: [
+          {
+            name: "Jo",
+            domain: "jo.example",
+            answer: "Use compost.",
+            sources: [
+              { title: "Composting", url: "https://jo.example/compost" },
+            ],
+          },
+        ],
+        unanswered: [{ name: "Sam", domain: "sam.example" }],
+      });
+      expect(decisions).toEqual([false, true]);
+      expect(await (await call(approved)).json()).toEqual({
+        state: "unavailable",
+      });
+      expect(state.messages.get(id)).toHaveLength(2);
+    },
+  );
 
   it("reads exact submission receipts without replay, admission or a quota reset", async () => {
     const state = await setup();
