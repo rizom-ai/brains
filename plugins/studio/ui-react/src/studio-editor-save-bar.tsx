@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import { StudioAskToggle } from "./studio-ask-toggle";
+import { StudioCommentsToggle } from "./studio-comments-toggle";
 import { Button } from "@brains/app-ui-react";
 import type { ReactElement, ReactNode } from "react";
 import type { StudioAppViewProps } from "./app-view-props";
@@ -171,6 +172,11 @@ export function StudioEditorSaveBar(
       {props.ask && props.model.canAsk && (
         <StudioAskToggle ask={props.ask} placement="bar" />
       )}
+      {props.comments &&
+        props.editor.mode.kind === "edit" &&
+        props.model.entitySchema.hasBody && (
+          <StudioCommentsToggle comments={props.comments} placement="bar" />
+        )}
     </footer>
   );
 }

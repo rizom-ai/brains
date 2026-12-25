@@ -39,6 +39,8 @@ import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime"
 import { jsonResponse } from "./editor-response";
 import { tellMissed, relatedMessage } from "./room-missed";
 import { RoomAssignments, roomAnalyst } from "./room-assignments";
+import type { RoomPreferences } from "./room-preferences";
+import { preferenceSchema } from "./room-preference-contract";
 import { assignmentRequest } from "./room-assignment-contract";
 import { roomNotes } from "./room-notes";
 import type { ApiRoute } from "./editor-route-guard";
@@ -53,8 +55,10 @@ export function roomsRoutes({
   getContext,
   routePath,
   assignments = new RoomAssignments(),
+  roomPreferences,
 }: {
   assignments?: RoomAssignments | undefined;
+  roomPreferences?: RoomPreferences | undefined;
   api: ApiRoute;
   getContext: () => StudioContext;
   routePath: string;
@@ -64,6 +68,13 @@ export function roomsRoutes({
     api("GET", "rooms", { level: "trusted" }, async (_request, access) => {
       const { userId } = access.principal;
       const result = await ask().request(roomsListContract, { userId });
+      if (roomPreferences && result.status === "answered") {
+        const scope = JSON.stringify([access.principal.personId, userId]);
+        const preferences = await roomPreferences
+          .list(scope, result.data.rooms)
+          .catch(() => null);
+        return jsonResponse({ ...result.data, owner: userId, preferences });
+      }
       return result.status === "unavailable"
         ? jsonResponse({ rooms: [], people: [], teams: [], invitations: [] })
         : answer(result);
@@ -203,7 +214,7 @@ export function roomsRoutes({
             userId,
           });
           if (source.status !== "answered") return answer(source);
-          const view = assignments.run(
+          const view = await assignments.request(
             JSON.stringify([personId, userId, roomId]),
             assignment,
             source.data,
@@ -302,10 +313,32 @@ export function roomsRoutes({
       "rooms",
       { level: "trusted", sameOrigin: "json" },
       async (request, access) => {
-        const parsed = roomOpenInputSchema.safeParse(
-          await request.json().catch(() => null),
-        );
-        const { userId } = access.principal;
+        const body: unknown = await request.json().catch(() => null);
+        const { userId, personId } = access.principal;
+        if (body && typeof body === "object" && "preference" in body) {
+          const input = z
+            .strictObject({
+              expectedUserId: z.string().min(1),
+              preference: preferenceSchema,
+            })
+            .safeParse(body);
+          if (!input.success) return invalid();
+          if (input.data.expectedUserId !== userId)
+            return jsonResponse({ error: "Account changed" }, 403);
+          if (!roomPreferences)
+            return jsonResponse({ error: "Room sync unavailable" }, 503);
+          const list = await ask().request(roomsListContract, { userId });
+          if (list.status !== "answered") return answer(list);
+          const saved = await roomPreferences.save(
+            JSON.stringify([personId, userId]),
+            list.data.rooms,
+            input.data.preference,
+          );
+          return saved
+            ? jsonResponse(saved)
+            : jsonResponse({ error: "Refresh room preferences" }, 409);
+        }
+        const parsed = roomOpenInputSchema.safeParse(body);
         return parsed.success
           ? answer(
               await ask().request(roomOpenContract, {

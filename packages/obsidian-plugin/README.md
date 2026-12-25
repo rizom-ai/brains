@@ -26,6 +26,10 @@ Files that stay in the vault only are listed, with the reason, from the status b
 - An image a note embeds from `image/` becomes the brain's image reference (`entity://image/<id>`), and back.
 - The brain describes its types (`.brain/vault-shapes.json` on the drive), and the plugin writes `_obsidian/` from it: a template and a fileClass per type, kept as the brain writes them, and a base per type plus `Settings.base` and `Pipeline.base`, yours once you change them: one you never changed follows the brain, so it gains new types. Files of a type the brain no longer has are removed, except a base you changed. If these files cannot be written, notes still sync and the reason is listed. Obsidian's Templates is pointed at `_obsidian/templates` unless you chose a folder. Dropdowns from the fileClasses need the Metadata Menu plugin, with its class files path set to `_obsidian/fileClasses`.
 
+## Comments
+
+The threads of comments on the open note are read from the drive (`.brain/comments`) when the note opens, when the brain says comments changed, and after every action. `src/obsidian/comments.ts` puts them in a side panel and marks their passages in the editor, with a CodeMirror extension that uses Obsidian's own CodeMirror. A passage is found by its words in the editor's text (`@brains/utils/passage-anchor`), so nothing is uploaded first.
+
 ## Install
 
 Until it is in Obsidian's community directory: download the `rizom-brain` artifact of the latest "Obsidian plugin" workflow run, or build it (`bun run build` in this package), then copy `dist/main.js`, `dist/manifest.json` and `dist/styles.css` into `<vault>/.obsidian/plugins/rizom-brain/` and turn it on under Settings → Community plugins.

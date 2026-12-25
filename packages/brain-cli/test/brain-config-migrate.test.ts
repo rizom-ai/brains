@@ -330,6 +330,8 @@ describe("brain config migration preview", () => {
         ],
         added: [
           "ask-content",
+          // Comments on entries come with Studio.
+          "comment",
           "conflict",
           "conversation-memory",
           "faq",
@@ -374,6 +376,7 @@ describe("brain config migration preview", () => {
         added: [
           "action-board",
           "ask-content",
+          "comment",
           "conflict",
           "faq",
           ...(preset === "core" ? [] : ["form"]),

@@ -1,5 +1,11 @@
 import type { Room, RoomMessageView } from "@brains/contracts";
-import { z } from "@brains/utils/zod";
+import {
+  focusSchema as schema,
+  type RoomFocus,
+  type RoomPreference,
+} from "../../src/room-preference-contract";
+import type { StudioApi } from "./api";
+export type { RoomFocus } from "../../src/room-preference-contract";
 import { useSyncExternalStore } from "react";
 import { studioPrincipalId } from "./ui-utils";
 
@@ -18,8 +24,46 @@ function keyOf(room: Room): string | undefined {
     ? `studio.room.focus:${JSON.stringify([studioPrincipalId(), person, room.id])}`
     : undefined;
 }
+const synced = new Map<string, RoomPreference | null>();
+export async function readRooms(
+  api: Pick<StudioApi, "listRooms">,
+): ReturnType<StudioApi["listRooms"]> {
+  const owner = studioPrincipalId();
+  const result = await api.listRooms();
+  if (studioPrincipalId() !== owner || (result.owner && result.owner !== owner))
+    throw new Error("Room account changed");
+  if (owner && result.owner === owner) {
+    for (const room of result.rooms) {
+      const key = keyOf(room);
+      const expectedPerson = room.people.find((p) => p.is === "you")?.id;
+      if (!key || !expectedPerson || room.access !== "ready") continue;
+      if (!result.preferences) {
+        if (!synced.has(key)) synced.set(key, null);
+        continue;
+      }
+      const row = result.preferences.find(
+        (entry) =>
+          entry.roomId === room.id && entry.expectedPerson === expectedPerson,
+      );
+      if ((synced.get(key)?.revision ?? 0) <= (row?.revision ?? 0))
+        synced.set(
+          key,
+          row ?? {
+            roomId: room.id,
+            expectedPerson,
+            revision: 0,
+            focus: { mode: "all" },
+          },
+        );
+    }
+    window.dispatchEvent(new Event(change));
+  }
+  return result;
+}
 function stored(room: Room): string | null {
   const key = keyOf(room);
+  const row = key ? synced.get(key) : undefined;
+  if (row?.revision) return JSON.stringify(row.focus);
   try {
     return key ? window.localStorage.getItem(key) : null;
   } catch {
@@ -29,29 +73,40 @@ function stored(room: Room): string | null {
 export function useRoomFocus(room: Room): RoomFocus {
   return readFocus(useSyncExternalStore(subscribe, () => stored(room)));
 }
-export function saveRoomFocus(room: Room, next: RoomFocus): boolean {
+export async function saveRoomFocus(
+  api: Pick<StudioApi, "savePreference">,
+  room: Room,
+  next: RoomFocus,
+): Promise<"local" | "synced" | false> {
   const key = keyOf(room);
   if (!key) return false;
+  const current = synced.get(key);
+  const owner = studioPrincipalId();
+  if (current === null) return false;
+  if (current && owner) {
+    const result = await api
+      .savePreference(owner, { ...current, focus: schema.parse(next) })
+      .catch(() => null);
+    if (
+      !result ||
+      keyOf(room) !== key ||
+      result.revision < (synced.get(key)?.revision ?? 0)
+    )
+      return false;
+    synced.set(key, result);
+    window.dispatchEvent(new Event(change));
+    return "synced";
+  }
   try {
     window.localStorage.setItem(key, JSON.stringify(schema.parse(next)));
     window.dispatchEvent(new Event(change));
-    return true;
+    return "local";
   } catch {
     return false; /* Keep the old setting and let the caller report it. */
   }
 }
 import { bodyText } from "./room-words";
 
-const schema = z.object({
-  mode: z.enum(["all", "mentions", "muted"]),
-  keyword: z.string().max(80).optional(),
-  follow: z.array(z.string().max(500)).max(50).optional(),
-});
-export interface RoomFocus {
-  mode: "all" | "mentions" | "muted";
-  keyword?: string | undefined;
-  follow?: string[] | undefined;
-}
 export function readFocus(raw: string | null): RoomFocus {
   if (raw) {
     try {

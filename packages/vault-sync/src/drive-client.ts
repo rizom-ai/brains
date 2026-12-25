@@ -262,6 +262,112 @@ export type PublishOutcome =
   /** Nothing that could be read as an answer. */
   | { status: "unavailable" };
 
+/**
+ * A passage of an entry, kept by its words so it is found again after the
+ * entry changed: the words, and what stood directly before and after them.
+ */
+export interface CommentPassage {
+  quote: string;
+  before: string;
+  after: string;
+}
+
+const commentPassageSchema: z.ZodType<CommentPassage, CommentPassage> =
+  z.object({
+    quote: z.string().min(1),
+    before: z.string(),
+    after: z.string(),
+  });
+
+/** Who did something and when, by the name they had then. */
+export interface CommentMark {
+  /** Their user id. */
+  by: string;
+  name: string;
+  at: string;
+}
+
+const commentMarkShape = {
+  by: z.string().min(1),
+  name: z.string(),
+  at: z.string(),
+};
+
+/** One thing said in a thread. */
+export interface CommentRemark extends CommentMark {
+  text: string;
+}
+
+/** A thread: a passage of an entry and what was said about it. */
+export interface CommentThread {
+  id: string;
+  /** The entry it is about. */
+  entityType: string;
+  entityId: string;
+  passage: CommentPassage;
+  /** When it was opened. Its first remark says by whom. */
+  created: string;
+  /** Who resolved it, while it is resolved. */
+  resolved?: CommentMark | undefined;
+  /** Oldest first; never empty. */
+  remarks: CommentRemark[];
+}
+
+const commentThreadSchema: z.ZodType<CommentThread, CommentThread> = z.object({
+  id: z.string().min(1),
+  entityType: z.string().min(1),
+  entityId: z.string().min(1),
+  passage: commentPassageSchema,
+  created: z.string(),
+  resolved: z.object(commentMarkShape).optional(),
+  remarks: z.array(z.object({ ...commentMarkShape, text: z.string() })).min(1),
+});
+
+const commentsAnswerSchema: z.ZodType<{ threads: CommentThread[] }> = z.object({
+  threads: z.array(commentThreadSchema),
+});
+
+const commentActAnswerSchema: z.ZodType<{
+  thread?: CommentThread | undefined;
+}> = z.object({ thread: commentThreadSchema.optional() });
+
+/**
+ * What a person does with the comments on the entry a file is:
+ * - `open`: a new thread on a passage of it, with its first remark;
+ * - `answer`: one more remark in a thread;
+ * - `resolve` and `reopen`;
+ * - `attach`: the thread is about another passage from now on;
+ * - `remove`: the thread is gone; for whoever opened it, or an admin.
+ */
+export type CommentAction =
+  | { act: "open"; passage: CommentPassage; text: string }
+  | { act: "answer"; threadId: string; text: string }
+  | { act: "resolve"; threadId: string }
+  | { act: "reopen"; threadId: string }
+  | { act: "attach"; threadId: string; passage: CommentPassage }
+  | { act: "remove"; threadId: string };
+
+/** What the brain answered to "the comments on this file". */
+export type CommentsOutcome =
+  | { status: "ok"; threads: CommentThread[] }
+  /** The brain's own sentence on why not. */
+  | { status: "refused"; reason: string }
+  /** A brain from before it kept comments. */
+  | { status: "unsupported" }
+  /** Nothing that could be read as an answer. */
+  | { status: "unavailable" };
+
+/** What the brain answered to one thing done with comments. */
+export type CommentOutcome =
+  /** The thread as it is now; none once it is removed. */
+  | { status: "ok"; thread?: CommentThread }
+  /** The brain's own sentence on why not. */
+  | { status: "refused"; reason: string }
+  /** A brain from before it kept comments. */
+  | { status: "unsupported" }
+  /** Nothing that could be read as an answer. */
+  | { status: "unavailable" };
+
 type AskSourceSchema = z.ZodObject<{
   title: z.ZodString;
   path: z.ZodOptional<z.ZodString>;
@@ -491,6 +597,26 @@ export function parseMultistatus(xml: string, rootPath: string): DriveEntry[] {
     const etag = elementText(response, "getetag");
     return [{ path, folder, ...(etag !== undefined && { etag }) }];
   });
+}
+
+/**
+ * What an answer other than "done" says: a brain from before the call
+ * (it answers any unknown path), the brain's own sentence on why not, or
+ * nothing that could be read.
+ */
+function refusalOf(
+  response: HttpResponse,
+):
+  | { status: "refused"; reason: string }
+  | { status: "unsupported" }
+  | { status: "unavailable" } {
+  if (response.status === 404 || response.status === 405) {
+    return { status: "unsupported" };
+  }
+  const reason = textOf(response.body).trim();
+  return response.status < 500 && reason !== ""
+    ? { status: "refused", reason }
+    : { status: "unavailable" };
 }
 
 /**
@@ -731,6 +857,48 @@ export class DriveClient {
     return response.status < 500 && reason !== ""
       ? { status: "refused", reason }
       : { status: "unavailable" };
+  }
+
+  /** The threads of comments on the entry a file is. */
+  async comments(path: string): Promise<CommentsOutcome> {
+    const response = await this.send("GET", ".brain/comments", {}, undefined, {
+      path,
+    });
+    if (response.status === 200) {
+      const parsed = commentsAnswerSchema.safeParse(
+        jsonOf(textOf(response.body)),
+      );
+      return parsed.success
+        ? { status: "ok", threads: parsed.data.threads }
+        : { status: "unavailable" };
+    }
+    return refusalOf(response);
+  }
+
+  /**
+   * Open a thread on a passage of the entry a file is, or do something with
+   * a thread. Only `open` needs the file: every other action names its
+   * thread.
+   */
+  async commentAct(
+    path: string | undefined,
+    action: CommentAction,
+  ): Promise<CommentOutcome> {
+    const response = await this.send(
+      "POST",
+      ".brain/comments",
+      { "Content-Type": "application/json" },
+      bytesOf(JSON.stringify({ ...(path !== undefined && { path }), action })),
+    );
+    if (response.status === 200) {
+      const parsed = commentActAnswerSchema.safeParse(
+        jsonOf(textOf(response.body)),
+      );
+      if (!parsed.success) return { status: "unavailable" };
+      const { thread } = parsed.data;
+      return { status: "ok", ...(thread !== undefined && { thread }) };
+    }
+    return refusalOf(response);
   }
 
   /**

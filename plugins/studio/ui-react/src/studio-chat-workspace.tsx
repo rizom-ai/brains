@@ -83,6 +83,7 @@ import { ChatTasks, TaskCenter } from "./studio-chat-tasks";
 import { Takeaways } from "./studio-chat-takeaways";
 import { SessionRail } from "./studio-chat-rail";
 import { NewConversation } from "./new-conversation";
+import { readRooms } from "./room-focus";
 import { RoomList, RoomAlert } from "./room-list";
 import { RoomWatchProvider } from "./room-watch";
 import { roomStyles } from "./studio-rooms.styles";
@@ -249,8 +250,9 @@ export function StudioChatWorkspace(
   const [projectsOpen, showProjects] = useState(false);
   const api = useStudioApi();
   const roomsQuery = useQuery({
-    queryKey: ["studio", "rooms"],
-    queryFn: () => api.listRooms(),
+    queryKey: ["studio", "rooms", principal],
+    queryFn: () => readRooms(api),
+    gcTime: 0,
     // Until a room is ready it is asked for sooner; people come and go.
     refetchInterval: ({ state }) =>
       state.data?.rooms.some(({ access }) => access === "starting")

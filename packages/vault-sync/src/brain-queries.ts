@@ -4,11 +4,14 @@ import {
   DriveOfflineError,
   DriveUnavailableError,
   type AskOutcome,
+  type CommentAction,
   type DriveClient,
 } from "./drive-client";
 import type {
   AskAnswer,
   BrainsAnswer,
+  CommentAnswer,
+  CommentsAnswer,
   DriveFailure,
   RelatedAnswer,
   ResolveAnswer,
@@ -160,6 +163,41 @@ export class BrainQueries {
     confirmed: boolean;
   }): Promise<AskAnswer> {
     return this.asking(() => this.drive.answerAsk(input));
+  }
+
+  /**
+   * The threads of comments on the entry a file is, as the person may read
+   * them. Only a file the brain holds is asked about. This reads and waits
+   * on nothing else: it is not queued behind a sync.
+   */
+  async comments(path: string): Promise<CommentsAnswer> {
+    const state = await this.store.load();
+    if (!state.paths[path]) return { status: "not-in-brain" };
+    return this.reaching(async (): Promise<CommentsAnswer> => {
+      const outcome = await this.drive.comments(path);
+      return outcome.status === "unsupported"
+        ? { status: "old-brain" }
+        : outcome;
+    });
+  }
+
+  /**
+   * Open a thread on a passage of the entry a file is, or answer, resolve,
+   * reopen, attach again or remove one of its threads. Only for a file the
+   * brain holds. What the person changed in the file is not sent first: a
+   * passage is kept by its words, never by its place, so a thread opened on
+   * words the brain does not hold yet is kept and attaches once the file is
+   * saved there. Not queued behind a sync.
+   */
+  async comment(path: string, action: CommentAction): Promise<CommentAnswer> {
+    const state = await this.store.load();
+    if (!state.paths[path]) return { status: "not-in-brain" };
+    return this.reaching(async (): Promise<CommentAnswer> => {
+      const outcome = await this.drive.commentAct(path, action);
+      return outcome.status === "unsupported"
+        ? { status: "old-brain" }
+        : outcome;
+    });
   }
 
   /** A call to the drive, with its failures as statuses. */

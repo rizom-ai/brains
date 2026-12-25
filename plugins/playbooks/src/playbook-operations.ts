@@ -227,9 +227,9 @@ export class PlaybookOperations {
       if (review) {
         if (run?.status === "completed") {
           data.guidance =
-            "If asked only whether the review is complete, say yes and name the review. Stop there. If also asked about the underlying work, check its live records separately. Give technical details only on explicit request.";
+            "If asked only whether the review is complete, say yes and name the review. Stop there. If asked to finish it or advise on outstanding work, answer from live records without starting another review. Give technical details only on explicit request.";
         } else if (run?.status === "active") {
-          data.guidance = `For a recap, use only the conversation to say where you left off and what remains undecided, respecting anything set aside. No step titles. Stop there; don't look up more records. If asked whether it's finished, suggested progress reply: “${review.progressExample}” If this fits, use it on its own in the person's language. Otherwise name only the concrete next action still needed and why. Do not recite the completion criteria or continue the review unless asked. If asked to finish or resume, refresh ${review.listTool} now and use currentState to deliver the review, not a status update.`;
+          data.guidance = `For a recap, use only the conversation to say where you left off and what remains undecided, respecting anything set aside. No step titles. Stop there; don't look up more records. If asked whether it's finished, suggested progress reply: “${review.progressExample}” If this fits, use it on its own in the person's language. Otherwise name only the concrete next action still needed and why. Do not recite the completion criteria or continue the review unless asked. If asked to finish or resume, refresh ${review.listTool} now and use currentState to deliver the recommendation. This status precedes your answer: don't report it as the result. Outstanding work doesn't keep a review open.`;
         } else if (!run && conversationId && !input.runId && !input.lifecycle) {
           data.guidance =
             "There is no record of this review in this conversation. If asked about progress, say just that. The definition and its starting point do not mean a review is underway.";
@@ -285,7 +285,7 @@ export class PlaybookOperations {
           data: {
             completedReview: summarizeRun(completed),
             guidance:
-              "No new review was started. If the latest message asks for a fresh review, call start now with repeatAfter set to completedReview.id, then read the live records and answer in chat. Otherwise answer the follow-up directly using the relevant record tools.",
+              "No new review was started. For “again”, “another” or a fresh review, call start now with repeatAfter set to completedReview.id, then read the live records and answer in chat. To finish the existing review or answer a follow-up, use the record tools directly without repeatAfter.",
           },
         };
       }

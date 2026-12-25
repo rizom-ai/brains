@@ -1,5 +1,6 @@
 import type { DraftRecovery } from "./use-draft-recovery";
 import type { AskSelection } from "./ask-panel-model";
+import type { StudioCommentsState } from "./use-entry-comments";
 import type { RoomNote } from "./room-note";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
 import type {
@@ -125,6 +126,8 @@ export interface StudioAppViewProps {
   onRefineConfirmed?: ((outcome: RefineOutcome) => void) | undefined;
   /** Ask beside the open entry, where the brain has Chat. */
   ask?: StudioAskState | undefined;
+  /** Comments beside the open entry, where the brain keeps them. */
+  comments?: StudioCommentsState | undefined;
 }
 
 /** Whether Ask is open beside the editor, and what it is about. */

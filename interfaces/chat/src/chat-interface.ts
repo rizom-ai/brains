@@ -1,4 +1,5 @@
 import {
+  commentRoomsContract,
   matrixBotCredentialsContract,
   matrixEncryptContract,
   permissionToVisibilityScope,
@@ -742,6 +743,10 @@ export function createChatInterface(
         identityAccess,
         isForgotten: (messageId): Promise<boolean> =>
           forgottenMessages.has(messageId),
+        readsEntryRooms: async (): Promise<boolean> => {
+          const answer = await runtime.request(commentRoomsContract, {});
+          return answer.status === "answered" && answer.data.read;
+        },
         doorSpeaker: async (
           roomId,
           account,

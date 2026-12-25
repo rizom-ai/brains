@@ -3,6 +3,9 @@ import type {
   AgentAskConfirmRequest,
   AgentAskRequest,
   AgentResponse,
+  CommentActRequest,
+  CommentListRequest,
+  CommentThread,
   PublishRequest,
   RecordConflictRequest,
   ResolveConflictRequest,
@@ -73,6 +76,8 @@ export interface FakeBrain {
     | "conflictPending"
     | "resolveConflict"
     | "publish"
+    | "comments"
+    | "commentAct"
     | "ask"
     | "confirmAsk"
     | "shapes"
@@ -98,6 +103,15 @@ export interface FakeBrain {
   publishRefusal: string | undefined;
   /** Whether a publishing pipeline runs on this brain. */
   publishingAvailable: boolean;
+  /** What the drive asked the keeper of comments: lists, and actions. */
+  commentsListed: CommentListRequest[];
+  commentActs: CommentActRequest[];
+  /** The threads the keeper of comments answers with; the first for an action. */
+  threads: CommentThread[];
+  /** Why the keeper of comments refuses, when it does. */
+  commentRefusal: string | undefined;
+  /** Whether anything keeps comments on this brain. */
+  commentsAvailable: boolean;
   /** What the drive asked the conflict service to settle. */
   settled: ResolveConflictRequest[];
   /** Why the conflict service refuses to settle, when it does. */
@@ -202,6 +216,11 @@ export function fakeBrain(
     publishAsked: [],
     publishRefusal: undefined,
     publishingAvailable: true,
+    commentsListed: [],
+    commentActs: [],
+    threads: [],
+    commentRefusal: undefined,
+    commentsAvailable: true,
     conflicts: [],
     settled: [],
     settleRefusal: undefined,
@@ -246,6 +265,25 @@ export function fakeBrain(
         return brain.publishRefusal === undefined
           ? { published: true, url: `https://example.com/${request.id}` }
           : { message: brain.publishRefusal };
+      },
+      comments: async (request) => {
+        if (!brain.commentsAvailable) return undefined;
+        if (brain.commentRefusal !== undefined) {
+          return { message: brain.commentRefusal };
+        }
+        brain.commentsListed.push(request);
+        return { threads: brain.threads, proposals: [] };
+      },
+      commentAct: async (request) => {
+        if (!brain.commentsAvailable) return undefined;
+        if (brain.commentRefusal !== undefined) {
+          return { message: brain.commentRefusal };
+        }
+        brain.commentActs.push(request);
+        // A removed thread is gone: nothing of it is answered.
+        return request.action.act === "remove"
+          ? {}
+          : { thread: brain.threads[0] };
       },
       resolveConflict: async (request) => {
         if (!brain.conflictsAvailable) return undefined;

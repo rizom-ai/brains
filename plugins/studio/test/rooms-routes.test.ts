@@ -315,6 +315,26 @@ describe("rooms in Studio", () => {
     ]);
   });
 
+  test("preference writes reject foreign pages, account changes and absent secure storage", async () => {
+    const body = {
+      expectedUserId: "ada",
+      preference: {
+        roomId: ROOM,
+        expectedPerson: "@ada",
+        revision: 0,
+        focus: { mode: "mentions" },
+      },
+    };
+    expect(
+      (await call("rooms", { body, origin: "https://evil.test" })).status,
+    ).toBe(403);
+    expect(
+      (await call("rooms", { body: { ...body, expectedUserId: "bob" } }))
+        .status,
+    ).toBe(403);
+    expect((await call("rooms", { body })).status).toBe(503);
+    expect(asked).toEqual([]);
+  });
   test("take a message from Studio's own page only, and not an empty one", async () => {
     carries(roomSendContract.name, { messageId: "$1" });
     const message = { roomId: ROOM, sendId: SEND_ID, text: "hi" };
@@ -515,6 +535,21 @@ describe("what someone missed in a room", () => {
     expect(body).toMatchObject({ isAll: false });
     expect(prompts[0]).toContain('"text":"29 x');
     expect(prompts[0]).not.toContain('"text":"0 x');
+  });
+
+  test("does not count an oversized latest message as an empty conversation", async () => {
+    carries("rooms:missed", {
+      hasBrain: true,
+      you: "Ada",
+      isAll: true,
+      said: [...said, { from: "Bob", sentAt: 3, text: "x".repeat(48_000) }],
+    });
+    expect((await call("room-missed", missed)).body).toEqual({
+      points: [],
+      count: 0,
+      isAll: false,
+    });
+    expect(prompts).toEqual([]);
   });
 
   test("says when the model did not answer", async () => {

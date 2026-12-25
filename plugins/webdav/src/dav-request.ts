@@ -1,4 +1,8 @@
 import type {
+  CommentActRequest,
+  CommentActResponse,
+  CommentListRequest,
+  CommentListResponse,
   ConnectedBrains,
   EntryLinkResolution,
   EntrySearchAcrossBrainsResponse,
@@ -64,6 +68,18 @@ export interface DavRoutesOptions {
   publish?: (
     request: PublishRequest,
   ) => Promise<PublishRequestResponse | { message: string } | undefined>;
+  /**
+   * The threads of comments on an entry, as a person may read them,
+   * answering why not when the keeper of comments refuses; nothing keeps
+   * comments when not given, or when it answers undefined.
+   */
+  comments?: (
+    request: CommentListRequest,
+  ) => Promise<CommentListResponse | { message: string } | undefined>;
+  /** What a person does with comments: open a thread, answer, resolve. */
+  commentAct?: (
+    request: CommentActRequest,
+  ) => Promise<CommentActResponse | { message: string } | undefined>;
   /** One turn with the brain's agent, for a sync client's person. */
   ask?: AskDeps["ask"];
   /** Their yes or no to a change the agent waits to make. */

@@ -76,8 +76,9 @@ export function RoomAssignment({
         <strong>Private assignment</strong>
         <p>
           Analyze recent messages with the brain. No posting or other actions.
-          You can leave and return here. Results expire after an hour or a
-          server restart.
+          You can leave and return for up to an hour. With server encryption,
+          instructions and results survive restarts. Interrupted work never
+          restarts automatically.
         </p>
         {failed ? (
           <p role="alert">
@@ -115,10 +116,24 @@ export function RoomAssignment({
         ) : (
           <>
             <p>{view.instruction}</p>
+            {view.state === "failed" && id && view.instruction && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={saving}
+                onClick={() => {
+                  edit(view.instruction ?? "");
+                  void run({ action: "clear", id });
+                }}
+              >
+                Return instructions to draft
+              </Button>
+            )}
             {view.count !== undefined && (
               <small>
-                {view.partial ? "Limited to the last " : "Based on "}
-                {view.count} {view.count === 1 ? "message" : "messages"}
+                Based on {view.count}{" "}
+                {view.count === 1 ? "message" : "messages"}
+                {view.partial && ". Some messages were left out."}
               </small>
             )}
             <p role="status">

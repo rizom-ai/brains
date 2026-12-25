@@ -89,6 +89,8 @@ import type { BodyMode } from "./body-editor";
 import { getStudioRouterBasePath } from "./studio-router";
 import { type FieldAssistState } from "./entity-fields";
 import type { AskSelection } from "./ask-panel-model";
+import type { CommentPassage } from "@brains/contracts";
+import { useStudioComments } from "./use-entry-comments";
 import { StudioPalette } from "./studio-palette";
 import type { PaletteCommand } from "./palette-model";
 import {
@@ -400,6 +402,39 @@ export function App(): ReactElement {
   useEffect(() => {
     if (askRoomId) setAskOpen(true);
   }, [openEntryKey, askRoomId]);
+  // Comments beside the open entry. One panel beside it at a time: opening
+  // either puts the other away.
+  const commentedType =
+    editor.mode.kind === "edit" ? editor.mode.entity.entityType : null;
+  const commentedId =
+    editor.mode.kind === "edit" ? editor.mode.entity.id : null;
+  const commentedEntry = useMemo(
+    () =>
+      commentedType !== null && commentedId !== null
+        ? { entityType: commentedType, entityId: commentedId }
+        : null,
+    [commentedType, commentedId],
+  );
+  const entryComments = useStudioComments(api, commentedEntry);
+  const closeComments = entryComments?.setOpen;
+  useEffect(() => {
+    if (askOpen) closeComments?.(false);
+  }, [askOpen, closeComments]);
+  const comments = useMemo(
+    () =>
+      entryComments && {
+        ...entryComments,
+        setOpen: (open: boolean): void => {
+          if (open) setAskOpen(false);
+          entryComments.setOpen(open);
+        },
+        begin: (passage: CommentPassage): void => {
+          setAskOpen(false);
+          entryComments.begin(passage);
+        },
+      },
+    [entryComments],
+  );
   const canMakeNotes = types?.some(
     (type) => type.entityType === "note" && type.capabilities.canCreate,
   );
@@ -1017,6 +1052,7 @@ export function App(): ReactElement {
         syncStatus={syncStatus}
         baselineCommit={baselineCommit}
         agentTargets={agentTargets}
+        comments={comments}
         ask={
           askChatPath
             ? {

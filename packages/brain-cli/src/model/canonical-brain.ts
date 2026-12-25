@@ -92,6 +92,7 @@ import matrixServerPackage, {
 import playbooksPackage from "@brains/playbooks";
 import portfolioPackage from "@brains/portfolio";
 import profilePackage from "@brains/profile";
+import commentsPackage from "@brains/comments";
 import conflictPackage from "@brains/conflict";
 import promptPackage from "@brains/prompt";
 import refinedNotePackage from "@brains/refined-note";
@@ -742,6 +743,11 @@ export const canonicalBrain: BrainDefinition = defineBrain({
       }),
       { pluginId: "oauth-broker" },
     ),
+    // The type installs as `comment`; the service that keeps threads
+    // beside it.
+    packageCapability("comment", "@brains/comments", commentsPackage, {
+      pluginId: "comments",
+    }),
     packageCapability("webdav", "@brains/webdav", webdavPackage, {
       pluginId: "webdav",
     }),

@@ -6,6 +6,7 @@ import {
   type TAbstractFile,
 } from "obsidian";
 import {
+  COMMENT_TYPE,
   ChangeFollower,
   type Watching,
   ChangeWatcher,
@@ -20,6 +21,8 @@ import {
   mergePartial,
   type AskAnswer,
   type BrainsAnswer,
+  type CommentAnswer,
+  type CommentsAnswer,
   type FileNote,
   type RelatedAnswer,
   type SearchAnswer,
@@ -30,6 +33,8 @@ import { acceptConnect, originOf, type PendingConnect } from "./connect";
 import { getErrorMessage } from "@brains/utils/error";
 import { ASK_VIEW, AskView } from "./ask-view";
 import { capturedNote, linkOf } from "./capture";
+import { commentOnNotes } from "./comments";
+import type { NoteComments } from "./comments-model";
 import { explorerMarks } from "./explorer-marks";
 import { FileListMarks } from "./file-list-marks";
 import { OtherBrainsAsking } from "./related-model";
@@ -139,7 +144,14 @@ export default class RizomBrainPlugin extends Plugin {
       const engine = this.getEngine();
       if (engine) await this.run(() => engine.syncTypes(types));
     },
-    fullSync: (): void => void this.syncNow(),
+    // The comments on the open note are read again when any changed.
+    onChanged: (types): void => {
+      if (types.includes(COMMENT_TYPE)) void this.comments?.read();
+    },
+    fullSync: (): void => {
+      void this.syncNow();
+      void this.comments?.read();
+    },
   });
   /**
    * Related across brains: asked only with the option on, after 2 s on a
@@ -154,6 +166,8 @@ export default class RizomBrainPlugin extends Plugin {
         window.setTimeout(resolve, ms);
       }),
   });
+  /** The comments on the open note, beside it and marked in it. */
+  private comments: NoteComments | undefined;
   private lastFullSync = 0;
   private settingTab: RizomBrainSettingTab | undefined;
   /** Writes of the plugin's data file, one after another. */
@@ -239,6 +253,12 @@ export default class RizomBrainPlugin extends Plugin {
         }
       }),
     );
+    this.comments = commentOnNotes(this, {
+      read: async (path): Promise<CommentsAnswer | undefined> =>
+        this.getEngine()?.comments(path),
+      act: async (path, action): Promise<CommentAnswer | undefined> =>
+        this.getEngine()?.comment(path, action),
+    });
     // Links to other brains' entries: offered after [[@, and opened as
     // their pages.
     const entryLinks = new EntryLinkSuggest(this.app, {
@@ -630,6 +650,8 @@ export default class RizomBrainPlugin extends Plugin {
     }
     void this.countConflicts();
     this.markFilesSoon();
+    // A note that just went up can be commented on from now.
+    if (report.status === "synced") void this.comments?.synced();
     const engine = this.getEngine();
     if (report.firstSync && engine && !this.asking.firstSync) {
       this.asking.firstSync = true;

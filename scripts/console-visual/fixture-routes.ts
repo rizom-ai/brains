@@ -726,6 +726,18 @@ export function createFixtureRoutes(
       ? json(seriesMembers)
       : undefined;
 
+  // The fixture brain keeps no comments: entries open as they did.
+  const comments: FixtureRoute = (_request, url) =>
+    url.pathname === "/studio/api/comments"
+      ? json({
+          available: false,
+          threads: [],
+          proposals: [],
+          me: "",
+          admin: false,
+        })
+      : undefined;
+
   const home: FixtureRoute = async (_request, url) =>
     url.pathname === "/studio/api/home"
       ? json(await context.workViews.home())
@@ -860,6 +872,7 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
     upload,
     listEntities,
     collectionMembers,
+    comments,
     home,
     syncStatus,
     consoleJump,

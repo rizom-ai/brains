@@ -138,6 +138,7 @@ export const deployScriptNames = [
   "create-predeploy-backup.ts",
   "hetzner-api.ts",
   "install-health-watchdog.ts",
+  "install-nightly-backup.ts",
   "origin-firewall.ts",
   "predeploy-backup-capture.ts",
   "predeploy-backup-remote-steps.ts",
@@ -183,6 +184,7 @@ const deployScriptFingerprints: Record<DeployScriptName, string> = {
   "cloudflare-api.ts": "export async function cloudflareRequest",
   "hetzner-api.ts": "export async function hetznerRequest",
   "install-health-watchdog.ts": "/usr/local/sbin/brains-health-watchdog",
+  "install-nightly-backup.ts": "/usr/local/sbin/brains-nightly-backup",
   "origin-firewall.ts": "export async function ensureOriginFirewall",
   "predeploy-backup-capture.ts": "export async function capturePredeployBackup",
   "predeploy-backup-remote-steps.ts":

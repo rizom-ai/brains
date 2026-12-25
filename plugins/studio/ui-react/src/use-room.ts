@@ -6,6 +6,7 @@ import type {
 } from "@brains/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StudioApi } from "./api";
+import { searchHistory } from "./room-history";
 
 /** What a person says: the text, who it is meant for and what it answers. */
 export type RoomDraft = Pick<
@@ -35,6 +36,10 @@ export interface OpenRoom {
   /** Whether the room could not be reached the last time. */
   away: boolean;
   readOlder: () => void;
+  scan: () => void;
+  stopScan: () => void;
+  scanning: boolean;
+  incomplete: boolean;
   send: (draft: RoomDraft) => void;
   /** Send again what failed; it still arrives once. */
   retry: (sendId: string) => void;
@@ -68,37 +73,54 @@ export function useRoom(
   const [marks, setMarks] = useState<RoomMarkEvent[]>([]);
   const [outgoing, setOutgoing] = useState<OutgoingMessage[]>([]);
   const [readingOlder, setReadingOlder] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [incomplete, setIncomplete] = useState(false);
+  const history = useRef<AbortController | undefined>(undefined);
+  const stopScan = useCallback((): void => {
+    history.current?.abort();
+    history.current = undefined;
+    setReadingOlder(false);
+    setScanning(false);
+  }, []);
   const [away, setAway] = useState(false);
   /** Settles once everything handed over so far was sent, or failed. */
   const delivered = useRef(Promise.resolve());
   /** The newest page read so far. */
   const known = useRef<ReadonlySet<string>>(new Set());
 
-  const take = useCallback((page: RoomPageView): void => {
-    // Without a message in common, some in between are missing: start again
-    // from this page, which says where the room goes on before it.
-    // So does news of the room itself: messages may have been removed anywhere.
-    const isNext =
-      page.messages.some(({ id }) => known.current.has(id)) &&
-      !page.messages.some(
-        ({ id, body }) => body.kind === "note" && !known.current.has(id),
+  const take = useCallback(
+    (page: RoomPageView): void => {
+      // Without a message in common, some in between are missing: start again
+      // from this page, which says where the room goes on before it.
+      // So does news of the room itself: messages may have been removed anywhere.
+      const isNext =
+        page.messages.some(({ id }) => known.current.has(id)) &&
+        !page.messages.some(
+          ({ id, body }) => body.kind === "note" && !known.current.has(id),
+        );
+      if (!isNext) {
+        stopScan();
+        setBefore(page.before);
+      }
+      setMarks((previous) =>
+        currentMarks([...(page.marks ?? []), ...(isNext ? previous : [])]),
       );
-    if (!isNext) setBefore(page.before);
-    setMarks((previous) =>
-      currentMarks([...(page.marks ?? []), ...(isNext ? previous : [])]),
-    );
-    setMessages((shown) =>
-      merged(
-        isNext && shown ? shownBefore(shown, page.messages) : [],
-        page.messages,
-      ),
-    );
-    known.current = new Set(page.messages.map(({ id }) => id));
-    const arrived = new Set(page.messages.map(({ id }) => id));
-    setOutgoing((waiting) =>
-      waiting.filter(({ messageId }) => !messageId || !arrived.has(messageId)),
-    );
-  }, []);
+      setMessages((shown) =>
+        merged(
+          isNext && shown ? shownBefore(shown, page.messages) : [],
+          page.messages,
+        ),
+      );
+      known.current = new Set(page.messages.map(({ id }) => id));
+      const arrived = new Set(page.messages.map(({ id }) => id));
+      setOutgoing((waiting) =>
+        waiting.filter(
+          ({ messageId }) => !messageId || !arrived.has(messageId),
+        ),
+      );
+    },
+    [stopScan],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -123,6 +145,7 @@ export function useRoom(
     void keepFollowing();
     return (): void => {
       controller.abort();
+      history.current?.abort();
       clearTimeout(retry);
     };
   }, [api, roomId, retryMs, take]);
@@ -157,6 +180,39 @@ export function useRoom(
     [api, roomId, take],
   );
 
+  const load = (scan: boolean): void => {
+    if (!before || history.current) return;
+    const controller = new AbortController();
+    history.current = controller;
+    const { signal } = controller;
+    setReadingOlder(true);
+    setScanning(scan);
+    setIncomplete(false);
+    const read = (cursor: string): Promise<RoomPageView> =>
+      api.readRoom(roomId, { before: cursor }, signal);
+    const append = (page: RoomPageView): void => {
+      if (signal.aborted) return;
+      setMessages((shown) => merged(page.messages, shown ?? []));
+      setMarks((previous) =>
+        currentMarks([...previous, ...(page.marks ?? [])]),
+      );
+      setBefore(page.before);
+    };
+    const loading = scan
+      ? searchHistory(before, read, append, signal)
+      : read(before).then((page) => {
+          if (page.before === before)
+            throw new Error("Room history did not advance");
+          append(page);
+        });
+    void loading
+      .catch(() => {
+        if (!signal.aborted) setIncomplete(true);
+      })
+      .finally(() => {
+        if (history.current === controller) stopScan();
+      });
+  };
   return {
     messages,
     marks,
@@ -166,21 +222,11 @@ export function useRoom(
     hasOlder: before !== undefined,
     readingOlder,
     away,
-    readOlder: (): void => {
-      if (before === undefined || readingOlder) return;
-      setReadingOlder(true);
-      api
-        .readRoom(roomId, { before })
-        .then((page) => {
-          setMessages((shown) => merged(page.messages, shown ?? []));
-          setMarks((previous) =>
-            currentMarks([...previous, ...(page.marks ?? [])]),
-          );
-          setBefore(page.before);
-        })
-        .catch(() => setAway(true))
-        .finally(() => setReadingOlder(false));
-    },
+    readOlder: () => load(false),
+    scan: () => load(true),
+    stopScan,
+    scanning,
+    incomplete,
     send: (draft): void => {
       const sendId = crypto.randomUUID();
       setOutgoing((waiting) => [

@@ -12,6 +12,7 @@ import { useStudioApi } from "./studio-api-context";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 import { RoomMissed, type RoomNews } from "./room-missed";
+import type { OpenRoom } from "./use-room";
 import { RoomAssignment } from "./room-assignment";
 
 export type RoomLens =
@@ -25,6 +26,7 @@ export function RoomFilters({
   lens,
   change,
   older,
+  history,
   count,
   news,
 }: {
@@ -33,8 +35,13 @@ export function RoomFilters({
   lens: RoomLens;
   change: (next: RoomLens) => void;
   older: boolean;
+  history: Pick<
+    OpenRoom,
+    "readingOlder" | "scanning" | "scan" | "stopScan" | "incomplete"
+  >;
   count: number;
 }): ReactElement {
+  const api = useStudioApi();
   const focus = useRoomFocus(room);
   const [error, fail] = useState(false);
   const [assign, setAssign] = useState(false);
@@ -110,9 +117,29 @@ export function RoomFilters({
               <strong>Thread · visible to this room</strong>
             )}
             <small role="status">
-              {" · "}
-              {count} shown{older ? " · load earlier messages to see more" : ""}
+              {lens.kind !== "search" && " · "}
+              {count} shown
+              {history.incomplete
+                ? " · incomplete results"
+                : older
+                  ? " · older messages available"
+                  : lens.kind === "search"
+                    ? " · end of available history"
+                    : ""}
             </small>
+            {older && lens.kind === "search" && lens.query.trim() && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={history.readingOlder && !history.scanning}
+                onClick={history.scanning ? history.stopScan : history.scan}
+              >
+                {history.scanning
+                  ? "Stop searching"
+                  : "Search earlier history (20 pages)"}
+              </Button>
+            )}
           </div>
           {lens.kind === "thread" && room.access === "ready" && (
             <Button
@@ -120,15 +147,19 @@ export function RoomFilters({
               variant="ghost"
               size="sm"
               aria-pressed={Boolean(following)}
-              onClick={() => {
+              onClick={async () => {
                 const ids = focus.follow ?? [];
+                if (!following && ids.length >= 50) {
+                  fail(true);
+                  return;
+                }
                 fail(
-                  !saveRoomFocus(room, {
+                  !(await saveRoomFocus(api, room, {
                     ...focus,
                     follow: following
                       ? ids.filter((id) => id !== lens.root)
                       : [...ids, lens.root],
-                  }),
+                  })),
                 );
               }}
             >
@@ -138,7 +169,8 @@ export function RoomFilters({
           {following && focus.mode === "muted" && <small>Room muted</small>}
           {error && (
             <small role="alert">
-              Could not save. Follow up to 50 threads per room on this browser.
+              Could not confirm. Refresh to check. Follow up to 50 threads per
+              room.
             </small>
           )}
         </>
