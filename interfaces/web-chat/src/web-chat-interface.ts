@@ -90,6 +90,7 @@ import {
 } from "./guest-policy";
 import { resolveGuestPreset } from "./guest-preset";
 import { GuestAccessControl } from "./guest-access-control";
+import { Consultations } from "./consultation";
 
 export interface WebChatDeps extends BrowserAccessDeps {
   guestHttp?: GuestHttpOptions;
@@ -199,6 +200,9 @@ class WebChatHost {
       managedPolicy ?? this.guestPolicy,
       {
         ...this.guestHttpOptions,
+        ...(this.config.networkConsultation && {
+          consultations: new Consultations(context, this.guestHttpOptions.now),
+        }),
         spend,
         presentation: (): ReturnType<typeof loadAskContent> =>
           loadAskContent(context.entityReads),

@@ -1,5 +1,13 @@
 # @brains/runtime-state
 
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/db@0.2.0-alpha.1216
+  - @brains/utils@0.2.0-alpha.1216
+
 ## 0.2.0-alpha.1215
 
 ### Patch Changes

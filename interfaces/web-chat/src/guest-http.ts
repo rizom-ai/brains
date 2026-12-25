@@ -71,11 +71,17 @@ import {
 import type { WebChatConversation } from "./conversation-access";
 import { writeTextPart } from "./stream-writer";
 import type { GuestSpend } from "./guest-spend";
+import type { Consultations } from "./consultation";
+import {
+  consultationRequest,
+  consultationResponse,
+} from "./consultation-contract";
 
 import type { AskContent } from "@brains/contracts";
 import { sha256Hex } from "@brains/utils/hash";
 
 export interface GuestHttpOptions {
+  consultations?: Consultations;
   /** Bounded public authored copy, not execution configuration. */
   presentation?: () => Promise<AskContent | undefined>;
   /** The brain's own name, which the box answers in where its page names no one. */
@@ -160,6 +166,7 @@ export class GuestHttpHandlers {
   private readonly presentation: GuestHttpOptions["presentation"];
   private readonly name: GuestHttpOptions["name"];
   private readonly subjects: GuestHttpOptions["subjects"];
+  private readonly consultations: Consultations | undefined;
   constructor(
     services: Services,
     policy: GuestPolicy,
@@ -169,6 +176,7 @@ export class GuestHttpHandlers {
     this.presentation = options.presentation;
     this.name = options.name;
     this.subjects = options.subjects;
+    this.consultations = options.consultations;
     this.policy = guestPolicySchema.parse(policy);
     this.now = options.now ?? Date.now;
     this.ready = options.ready ?? ((): boolean => false);
@@ -244,6 +252,18 @@ export class GuestHttpHandlers {
       this.route(paths.sessions, "DELETE", (request, policy) =>
         this.delete(request, policy),
       ),
+      ...(this.consultations
+        ? [
+            {
+              ...this.route(
+                `${createChatApiPaths(apiPath).stream}/consultation`,
+                "POST",
+                (request, policy) => this.consult(request, policy),
+              ),
+              preview: false,
+            },
+          ]
+        : []),
     ];
   }
 
@@ -317,6 +337,37 @@ export class GuestHttpHandlers {
     };
   }
 
+  private async consult(
+    request: Request,
+    policy: EnabledGuestPolicy,
+  ): Promise<Response> {
+    if (
+      !this.ready() ||
+      !this.consultations ||
+      guestRequestOrigin(request, policy) !== policy.origin
+    )
+      throw new GuestHttpError(403, "Consultation unavailable");
+    const parsed = consultationRequest.safeParse(
+      await this.body(request, policy),
+    );
+    if (!parsed.success)
+      throw new GuestHttpError(400, "Invalid consultation request");
+    await this.owned(request, parsed.data.id, policy);
+    if (
+      policy.budgeted &&
+      (await this.admission?.accessStatus())?.enabled !== true &&
+      !(parsed.data.action === "decide" && !parsed.data.confirmed)
+    )
+      throw new GuestHttpError(403, "Consultation unavailable");
+    const result = await this.consultations.handle(
+      request,
+      parsed.data,
+      policy.retention.idleSeconds,
+    );
+    await this.owned(request, parsed.data.id, policy);
+    return Response.json(consultationResponse.parse(result));
+  }
+
   private async session(
     request: Request,
     policy: EnabledGuestPolicy,
@@ -348,6 +399,11 @@ export class GuestHttpHandlers {
         retention: policy.retention,
         messageCharacters: policy.limits.messageCharacters,
         canSend,
+        ...(canSend &&
+          this.consultations?.available() &&
+          guestRequestOrigin(request, policy) === policy.origin && {
+            consultation: true,
+          }),
         presentation: await this.presentation?.(),
         ...this.brainName(),
       }),
@@ -486,6 +542,7 @@ export class GuestHttpHandlers {
         },
       });
     await this.owned(request, id, policy);
+    this.consultations?.forget(id);
     return this.streamAnswer(request, policy, {
       id,
       text,
@@ -582,6 +639,10 @@ export class GuestHttpHandlers {
                   isAnchor: false,
                   guestExecution: lease.execution,
                   guestScreening: {
+                    ...(this.consultations?.available() &&
+                      guestRequestOrigin(request, policy) === policy.origin && {
+                        assessConsultation: true,
+                      }),
                     topics,
                     ...(content?.introduction
                       ? { introduction: content.introduction }
@@ -632,6 +693,14 @@ export class GuestHttpHandlers {
           });
           const response = await Promise.race([work, stopped.promise]);
           signal.throwIfAborted();
+          if (
+            response.error === undefined &&
+            response.guestScreening?.outcome === "answered" &&
+            response.guestScreening.suggestConsultation &&
+            !response.askedBefore &&
+            guestRequestOrigin(request, policy) === policy.origin
+          )
+            this.consultations?.answered(id, text);
           // Only bounded source projections cross this boundary; never actions,
           // approvals, attachments or raw provenance from the runtime.
           for (const card of getGuestDisplayCards(response.cards)) {
@@ -717,6 +786,7 @@ export class GuestHttpHandlers {
   ): Promise<Response> {
     const id = this.conversationId(request);
     await this.owned(request, id, policy);
+    this.consultations?.forget(id);
     const deleted = await this.services.conversations.delete(id);
     // Deletion does not cancel or release an active execution reservation.
     return Response.json(deleteChatSessionResponseSchema.parse({ deleted }));
