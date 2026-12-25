@@ -117,6 +117,8 @@ async function deletedFiles(
 ): Promise<Map<string, number>> {
   const log = await git(baseDir, [
     "log",
+    // Names as they are: git quotes and escapes one with an accent otherwise.
+    "-z",
     "--diff-filter=D",
     "--no-renames",
     "--name-only",
@@ -127,23 +129,27 @@ async function deletedFiles(
   ]);
   const deleted = new Map<string, number>();
   // Newest first: the first time a path is seen is its last deletion.
-  for (const entry of log.split("\0").slice(1)) {
-    const [time, ...paths] = lines(entry);
+  // Each commit opens with an empty field, then its time and its paths, the
+  // first of them after a line break.
+  for (const entry of `\0${log}`.split("\0\0").slice(1)) {
+    const [time, first = "", ...rest] = entry.split("\0");
     const at = Number(time) * 1000;
-    for (const path of paths) if (!deleted.has(path)) deleted.set(path, at);
+    for (const path of [first.replace(/^\n/, ""), ...rest])
+      if (path && !deleted.has(path)) deleted.set(path, at);
   }
   const present = new Set(
-    lines(
+    (
       await git(baseDir, [
         "ls-tree",
         "-r",
+        "-z",
         "--name-only",
         "--full-tree",
         "HEAD",
         "--",
         ...directories,
-      ]),
-    ),
+      ])
+    ).split("\0"),
   );
   for (const path of present) deleted.delete(path);
   return deleted;

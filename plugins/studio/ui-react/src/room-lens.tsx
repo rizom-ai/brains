@@ -13,6 +13,7 @@ import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 import { RoomMissed, type RoomNews } from "./room-missed";
 import type { OpenRoom } from "./use-room";
+import { DiscussionReview } from "./room-review";
 import { RoomAssignment } from "./room-assignment";
 
 export type RoomLens =
@@ -37,7 +38,12 @@ export function RoomFilters({
   older: boolean;
   history: Pick<
     OpenRoom,
-    "readingOlder" | "scanning" | "scan" | "stopScan" | "incomplete"
+    | "readingOlder"
+    | "scanning"
+    | "scan"
+    | "stopScan"
+    | "incomplete"
+    | "messages"
   >;
   count: number;
 }): ReactElement {
@@ -45,10 +51,20 @@ export function RoomFilters({
   const focus = useRoomFocus(room);
   const [error, fail] = useState(false);
   const [assign, setAssign] = useState(false);
+  const [review, setReview] = useState<"meeting" | "decision">();
   const brain =
     room.kind !== "brain" &&
     room.access === "ready" &&
     room.people.some((p) => p.is === "brain");
+  if (review && brain)
+    return (
+      <DiscussionReview
+        room={room}
+        latest={history.messages?.at(-1)?.id}
+        kind={review}
+        close={() => setReview(undefined)}
+      />
+    );
   if (assign && brain)
     return <RoomAssignment roomId={room.id} close={() => setAssign(false)} />;
   const following = lens.kind === "thread" && focus.follow?.includes(lens.root);
@@ -85,6 +101,22 @@ export function RoomFilters({
                 onClick={() => setAssign(true)}
               >
                 Assignments
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setReview("decision")}
+              >
+                Propose decision
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setReview("meeting")}
+              >
+                Meeting mode
               </Button>
             </>
           )}

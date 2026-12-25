@@ -1,5 +1,6 @@
 import {
   canWriteVisibility,
+  makesPublic,
   permissionToVisibilityScope,
   resolveEntityOrError,
 } from "@brains/entity-service";
@@ -29,6 +30,7 @@ import {
   requiredUpdateActionsOf,
   resolveReplacementContent,
   sourceFieldKeys,
+  readersAfter,
   validateUpdateOperation,
   withStoredSourceFields,
   type UpdateOperation,
@@ -45,6 +47,7 @@ import {
   createConfirmationGate,
   createSystemTool,
   getEntityDisplayLabel,
+  groupsRefusal,
   humanizeEntityType,
   notFoundHere,
 } from "./tool-helpers";
@@ -352,7 +355,10 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         entityRegistry,
         input.entityType,
         input.operation.fields,
-        { on: "update", allow: ["visibility", "coverImageId", "ogImageId"] },
+        {
+          on: "update",
+          allow: ["visibility", "groups", "coverImageId", "ogImageId"],
+        },
       );
       if (uneditable) return failure(uneditable);
       const reach = await keptReach(services, context, input.entityType);
@@ -394,27 +400,50 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         form,
       );
       if (invalid) return invalid;
+      let next: ReturnType<typeof readersAfter>;
+      try {
+        next = readersAfter(entity, operation);
+      } catch (error) {
+        return failure(getErrorMessage(error, "Invalid update"));
+      }
+      const groupsError = groupsRefusal(
+        actingPermissionLevel(context),
+        entity.groups,
+        next,
+      );
+      if (groupsError) return failure(groupsError);
       // Membership lets someone work on the record, not decide who reads it.
-      if (
-        keptFor.length > 0 &&
-        applyUpdateOperation(entity, operation, entityRegistry, form)
-          .visibility !== entity.visibility
-      )
+      if (keptFor.length > 0 && next.visibility !== entity.visibility)
         return failure(
           `This record is kept for ${keptFor.join(", ")}. Its visibility cannot be changed here; an Admin decides who else reads it.`,
         );
 
-      // Every action the write needs: publishing is not permission to edit.
-      const policyError = requiredUpdateActionsOf(
+      // Every action the write needs: publishing is not permission to edit,
+      // and making the record public is publishing it.
+      const toPublic = makesPublic(
+        entity.entityType,
         entity,
-        operation,
+        next,
         entityRegistry,
-        form,
-      )
-        .map((action) =>
-          entityActionRefusal(services, input.entityType, action, context),
-        )
-        .find((refusal) => refusal !== undefined);
+      );
+      const refusals = await Promise.all(
+        requiredUpdateActionsOf(
+          entity,
+          operation,
+          entityRegistry,
+          form,
+          toPublic,
+        ).map((action) =>
+          entityActionRefusal(
+            services,
+            input.entityType,
+            action,
+            context,
+            toPublic,
+          ),
+        ),
+      );
+      const policyError = refusals.find((refusal) => refusal !== undefined);
       if (policyError) return policyError;
 
       // A replacement leaves the fields the brain owns as stored.

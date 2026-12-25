@@ -243,6 +243,23 @@ describe("brain package create", () => {
     expect(readFileSync(source, "utf8")).toBe("// my work");
   });
 
+  // Booting a brain can outlast Bun's 5-second default on a busy machine.
+  it.each(["service", "entity", "interface"])(
+    "gives the %s starter's test time to boot a brain",
+    async (family) => {
+      await runCommand(
+        parseArgs(["package", "create", family, `my-${family}`]),
+        cwd,
+      );
+      const test = readFileSync(
+        join(cwd, `my-${family}`, "test/index.test.ts"),
+        "utf8",
+      );
+      expect(test).toContain("await startTestBrain(");
+      expect(test).toEndWith("\n}, 60_000);\n");
+    },
+  );
+
   it("requires an npm scope for sites before creating any files, but not for services", async () => {
     const create = (kind: string, name: string): Promise<CommandResult> =>
       runCommand(parseArgs(["package", "create", kind, name]), cwd);

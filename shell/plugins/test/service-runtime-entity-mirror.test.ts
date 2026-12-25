@@ -30,6 +30,7 @@ describe("a first-party service's entity mirror", () => {
       "getEntityWriteSnapshot",
       "createEntity",
       "upsertEntity",
+      "renameEntity",
       "deleteEntity",
       "runBulkMutation",
       "serializeEntity",
@@ -92,7 +93,8 @@ describe("a first-party service's entity mirror", () => {
     await mirror.getEntityWriteSnapshot(read);
     await mirror.createEntity({ entity: note });
     await mirror.upsertEntity({ entity: note });
-    await mirror.deleteEntity({ entityType: "note", id: "n1" });
+    await mirror.renameEntity({ entityType: "note", id: "n1", newId: "n2" });
+    await mirror.deleteEntity({ entityType: "note", id: "n2" });
     await mirror.runBulkMutation(
       { source: "probe", operationId: "sweep" },
       async () => "done",

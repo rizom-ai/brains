@@ -8,6 +8,11 @@ function formatIssue(issue: z.core.$ZodIssue): string {
   return `${path}: ${issue.message}`;
 }
 
+/** A schema's refusal for a person at a terminal: a line per issue. */
+export function formatZodIssueLines(error: z.ZodError): string {
+  return error.issues.map((issue) => `  - ${formatIssue(issue)}`).join("\n");
+}
+
 /**
  * A schema's refusal as its caller can act on it: each issue's path and
  * message, in order. The issues describe the caller's own input against the

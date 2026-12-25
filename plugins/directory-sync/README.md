@@ -108,6 +108,8 @@ Queued imports capture visibility-scoped entity revisions before enqueueing, acr
 
 Queued import and cleanup jobs preserve their durable projection-batch identity through the active-service facade; nested work still must match that identity. A live persist policy (such as a closed grouping vocabulary) can refuse otherwise valid Markdown. That import is reported as failed without moving the file into quarantine, so an explicit retry can succeed after the policy changes. Structural validation failures retain the existing quarantine behavior.
 
+An import takes `visibility` and `groups` from the file, and keeps the stored value of either one the file leaves out. `groups` names the people groups a record is kept for, in a Markdown file's frontmatter or a document's `.meta.json`; an image file has neither field. A file that names groups on a public record is invalid, as one with an unknown visibility is: a Markdown file is quarantined, a document's import fails. See [keeping files for a group](../../docs/visibility.md#groups).
+
 ## Optional Studio workspace
 
 When `@brains/studio` is installed, directory-sync registers an **Operations → Sync**

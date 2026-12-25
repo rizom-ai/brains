@@ -59,10 +59,11 @@ export function createPrefilledDraft(
   else if (prefill.visibility && readers) {
     // Someone who cannot keep a note that private gets the closest they can.
     const { options } = canonicalContentVisibilitySchema;
-    draft["visibility"] = options
+    const closest = options
       .slice(0, options.indexOf(prefill.visibility) + 1)
       .filter((visibility) => readers.includes(visibility))
       .at(-1);
+    if (closest !== undefined) draft["visibility"] = closest;
   }
   const { label, href } = prefill.source;
   const sourceSection = `## Source\n\n[${label}](${href})`;

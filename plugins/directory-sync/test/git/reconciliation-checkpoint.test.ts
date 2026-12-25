@@ -567,6 +567,85 @@ describe("GitReconciliationService", () => {
     expect(await service.getCheckpoint()).toEqual(TARGET);
   });
 
+  const RENAMED: Partial<
+    Extract<GitReconciliationDelta, { mode: "incremental" }>
+  > = {
+    files: ["old.md", "new.md", "taken.md", "other.md"],
+    deletedFiles: ["old.md", "taken.md"],
+    renames: [
+      { from: "old.md", to: "new.md" },
+      { from: "taken.md", to: "other.md" },
+    ],
+  };
+
+  it("queues only what the renames it settled leave to do", async () => {
+    const context = createContext();
+    const service = new GitReconciliationService(context.runtimeState);
+    await service.saveCheckpoint(BASELINE, []);
+    const queueSyncBatch = mock(async () => QUEUED);
+    const directorySync = createMockDirectorySync({
+      queueSyncBatch,
+      settleRenames: mock(async () => [{ from: "old.md", to: "new.md" }]),
+    });
+
+    await service.pullAndQueue({
+      gitSync: createMockGitSync({
+        getReconciliationDelta: mock(async () => incremental(RENAMED)),
+      }),
+      directorySync,
+      context,
+      source: "periodic-sync",
+    });
+
+    // The renamed file is still compared with the entity it now is.
+    expect(queueSyncBatch).toHaveBeenCalledWith(
+      context,
+      "periodic-sync",
+      { batchId: expect.any(String) },
+      ["new.md", "taken.md", "other.md"],
+      ["taken.md"],
+    );
+    expect(directorySync.recordPendingPullDeletes).toHaveBeenCalledWith(
+      ["taken.md"],
+      expect.any(String),
+    );
+  });
+
+  it("leaves renames to the next sync while plugins still register", async () => {
+    const context = createContext();
+    const service = new GitReconciliationService(context.runtimeState);
+    await service.saveCheckpoint(BASELINE, []);
+    const settleRenames = mock(async () => []);
+    const settleMovedFiles = mock(async () => {});
+    const queueSyncBatch = mock(async () => QUEUED);
+    const getReconciliationDelta = mock(
+      async (
+        checkpoint?: GitReconciliationCheckpoint,
+      ): Promise<GitReconciliationDelta> =>
+        checkpoint
+          ? incremental(RENAMED)
+          : { mode: "full", checkpoint: TARGET, reason: "missing-checkpoint" },
+    );
+    const options = {
+      gitSync: createMockGitSync({ getReconciliationDelta }),
+      directorySync: createMockDirectorySync({
+        queueSyncBatch,
+        settleRenames,
+        settleMovedFiles,
+      }),
+      context,
+      source: "startup-replay",
+    };
+
+    await service.replayAndQueue({ ...options, entityTypesIncomplete: true });
+    expect(settleRenames).not.toHaveBeenCalled();
+    expect(queueSyncBatch).not.toHaveBeenCalled();
+
+    const next = await service.pullAndQueue(options);
+    expect(next.mode).toBe("full");
+    expect(settleMovedFiles).toHaveBeenCalledTimes(1);
+  });
+
   it("replays from the persisted checkpoint after service reconstruction", async () => {
     const runtimeState = createMockShell().getRuntimeState();
     const context = {

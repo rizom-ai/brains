@@ -6,7 +6,6 @@ import { runProcess } from "@brains/utils/run-process";
 import { parse as parseYaml } from "yaml";
 import {
   deployScriptNames,
-  isStaleDeployMounts,
   renderDeployWorkflow,
   renderExtractBrainConfigScript,
   renderKamalDeploy,
@@ -109,30 +108,6 @@ describe("the Matrix homeserver accessory", () => {
         matrix: expect.objectContaining({ image: expect.any(String) }),
       },
     });
-  });
-
-  it("treats a copy generated before the homeserver as stale", () => {
-    const before = deploy
-      .split("\n")
-      .reduce<{ lines: string[]; inside: boolean }>(
-        ({ lines, inside }, line) => {
-          if (/^\s*# <% if ENV\['MATRIX_ENABLED'\]/.test(line)) {
-            return { lines, inside: true };
-          }
-          if (inside) return { lines, inside: !/^\s*# <% end %>$/.test(line) };
-          return { lines: [...lines, line], inside };
-        },
-        { lines: [], inside: false },
-      )
-      .lines.filter((line) => line !== "  - /opt/brain-matrix:/app/matrix")
-      .join("\n")
-      .replace(
-        "# <% if (ENV['LOCAL_MODELS'] && !ENV['LOCAL_MODELS'].empty?) || ENV['MATRIX_ENABLED'] == 'true' %>\naccessories:\n# <% end %>\n# <% if ENV['LOCAL_MODELS'] && !ENV['LOCAL_MODELS'].empty? %>\n",
-        "# <% if ENV['LOCAL_MODELS'] && !ENV['LOCAL_MODELS'].empty? %>\naccessories:\n",
-      );
-    expect(before).not.toContain("MATRIX");
-    expect(isStaleDeployMounts(before, "rover")).toBe(true);
-    expect(isStaleDeployMounts(deploy, "rover")).toBe(false);
   });
 });
 

@@ -293,6 +293,7 @@ describe("Studio sharing with real auth and entity databases", () => {
     });
     await member("add-member", board.id, guestId);
     const groupPanel = panel.extend({
+      contentHash: z.string(),
       additional: z.boolean(),
       groups: z.array(z.unknown()),
       groupReaders: z.array(z.unknown()),
@@ -359,9 +360,13 @@ describe("Studio sharing with real auth and entity databases", () => {
     expect(await received(guest)).toMatchObject(record);
     expect(await opened(guest)).toBe(404);
 
+    // The record names the group now: the panel continues from that version.
+    const revoke = { action: "revoke", grantId: shared.changedGrantId };
+    expect((await send(revoke)).status).toBe(409);
     const ended = await send({
-      action: "revoke",
-      grantId: shared.changedGrantId,
+      ...revoke,
+      contentHash: shared.contentHash,
+      confirmation: shared.confirmation,
     });
     expect(groupPanel.parse(await ended.json())).toMatchObject({
       additional: false,

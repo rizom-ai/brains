@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
 import type { CreateInput } from "@brains/plugins";
+import { computeContentHash } from "@brains/utils/hash";
 import { blogPlugin } from "./blog-plugin";
 
 const executionContext = {
@@ -14,6 +15,12 @@ const authority = {
   actor: executionContext.actor,
   permissionCeiling: "admin",
   principalId: "test-user",
+};
+
+/** What a job notes of the stub it is to fill: generating, and still empty. */
+const placeholder = {
+  status: "generating",
+  bodyHash: computeContentHash(""),
 };
 
 const essay =
@@ -80,6 +87,7 @@ describe("the post create route", () => {
           authority,
           input: { title: "On slowness", content: body },
           entityId: "on-slowness",
+          placeholder,
         },
       },
     ]);
@@ -170,6 +178,7 @@ describe("the post create route", () => {
         canonicalUrl: "https://example.substack.com/p/on-slowness",
       },
       entityId: "on-slowness",
+      placeholder,
     });
   });
 

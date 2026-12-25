@@ -1,25 +1,17 @@
-import { createHash } from "node:crypto";
 import { chmod, lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import packageJson from "../package.json";
 import {
-  deployScriptNames,
   installKamal,
-  isStaleDeployDockerfile,
-  isStaleDeployMounts,
-  isStaleDeployScript,
+  isGeneratedCopy,
   predeployBackupSkipCondition,
   predeployBackupSkipInput,
   renderDockerfile,
-  stripDeployVolumes,
   renderKamalDeploy,
   REQUIRED_DEPLOY_MOUNTS,
-  withoutDeployModelRuntime,
   renderPreDeployHook,
-  isPriorDeployHook,
-  type DeployScriptName,
 } from "@brains/deploy-support";
 import { isErrnoException, isNotFoundError } from "@brains/utils/predicates";
 import { writeUsersTable } from "./render-users-table";
@@ -109,241 +101,10 @@ const templateRootDir = fileURLToPath(
 );
 
 type StarterFilePath = (typeof starterFilePaths)[number];
-type StalenessCheck = (current: string, template: string) => boolean;
 
-/**
- * Marks a committed ops-owned generated script as a prior vintage when it
- * still contains its fingerprint, mirroring the shared
- * deployScriptFingerprints in @brains/deploy-support.
- */
-function hasOpsScriptFingerprint(fingerprint: string): StalenessCheck {
-  return (current) => current.includes(fingerprint);
-}
-
-function sharedDeployScriptName(
-  relativePath: StarterFilePath,
-): DeployScriptName | undefined {
-  return deployScriptNames.find(
-    (script) => relativePath === `deploy/scripts/${script}`,
-  );
-}
-
-function normalizePilotDeploySecretList(content: string): string {
-  return content.replace(
-    /\n {2}secret:\n(?: {4}- .*\n)+\nvolumes:\n/,
-    "\n  secret:\n    - __DYNAMIC_SECRETS__\n\nvolumes:\n",
-  );
-}
-
-function isStalePilotDeployYml(current: string): boolean {
-  return isStaleDeployMounts(current, "rover", normalizePilotDeploySecretList);
-}
-
-function isStalePilotDeploySecrets(current: string): boolean {
-  if (
-    current.includes("DISCORD_APPLICATION_ID") &&
-    current.includes("ATPROTO_APP_PASSWORD") &&
-    current.includes("RESEND_API_KEY") &&
-    // The vintage that carried it; the LinkedIn app is entered in Studio now.
-    !current.includes("LINKEDIN_PUBLISHING_CLIENT_SECRET") &&
-    current.includes("BRAIN_ENCRYPTION_KEY")
-  ) {
-    return false;
-  }
-
-  const normalizedCurrent = stripDeployVolumes(
-    normalizePilotDeploySecretList(current),
-  );
-  const normalizedTemplate = stripDeployVolumes(
-    normalizePilotDeploySecretList(
-      withoutDeployModelRuntime(renderKamalDeploy({ serviceName: "rover" })),
-    ),
-  );
-
-  return normalizedCurrent === normalizedTemplate;
-}
-
-/**
- * A committed copy missing any subset of these optional blocks is a prior
- * vintage: stripping every block from both sides makes stale copies equal
- * to the template without enumerating removal combinations.
- */
-const envSchemaOptionalBlocks = [
-  /\n# Stored with the per-user Discord credentials and injected at deploy time\.\n# @sensitive\nDISCORD_PUBLIC_KEY=\n\n# @sensitive\nDISCORD_APPLICATION_ID=\n/,
-  /\n# AT Protocol publishing\/discovery \(optional, per-user\)\n# Comes from the decrypted users\/<handle>\.secrets\.yaml\.age file when configured\.\n# @sensitive\nATPROTO_APP_PASSWORD=\n/,
-  /\n# Resend newsletter delivery \(optional, per-user\)\n# Comes from the decrypted users\/<handle>\.secrets\.yaml\.age file when configured\.\n# @sensitive\nRESEND_API_KEY=\n/,
-  // The vintage that carried the LinkedIn app's secret, now entered in Studio.
-  /\n# LinkedIn publishing app \(optional, per-user\)\n# Comes from the decrypted users\/<handle>\.secrets\.yaml\.age file when configured\.\n# @sensitive\nLINKEDIN_PUBLISHING_CLIENT_SECRET=\n/,
-  /\n# The brain's own encryption key, for account settings and the Matrix keys it holds\n# brains-ops secrets:ensure-keys keeps it in users\/<handle>\.secrets\.yaml\.age\.\n# @sensitive\nBRAIN_ENCRYPTION_KEY=\n/,
-  /\n# The brain's own encryption key, for account settings and the Matrix keys it holds\n# brains-ops secrets:ensure-keys keeps it in users\/<handle>\.secrets\.yaml\.age\.\n# @sensitive\nACCOUNT_SETTINGS_ENCRYPTION_KEY=\n/,
-];
-
-/**
- * The provider key blocks of the current template and of the single-AI-key
- * vintage, normalized to one placeholder so either compares equal.
- */
-const envSchemaProviderKeyBlocks = [
-  /# OpenAI, the provider of the canonical chat and embedding models\n[^]*?\nGOOGLE_GENERATIVE_AI_API_KEY=\n/,
-  /# AI provider\n[^]*?\nAI_API_KEY=\n/,
-];
-
-function isStalePilotEnvSchema(current: string, template: string): boolean {
-  // A stripped block leaves its separating blank line behind; collapsing
-  // blank-line runs makes a copy that never had the block compare equal.
-  const strip = (content: string): string =>
-    envSchemaOptionalBlocks
-      .reduce(
-        (stripped, block) => stripped.replace(block, "\n"),
-        envSchemaProviderKeyBlocks.reduce(
-          (normalized, block) =>
-            normalized.replace(block, "__PROVIDER_KEYS__\n"),
-          content,
-        ),
-      )
-      .replace(/\n{3,}/g, "\n\n");
-  return strip(current) === strip(template);
-}
-
-/** Lines of the single-AI-key vintage, and the lines that replaced them. */
-const decryptUserSecretsPriorLines: ReadonlyArray<[string, string]> = [
-  [
-    'writeSecretGitHubEnv("AI_API_KEY", secrets["aiApiKey"]);',
-    'writeSecretGitHubEnv("OPENAI_API_KEY", secrets["openaiApiKey"]);',
-  ],
-  [
-    '"shared_ai_api_key_secret_name",\n  requireFlatValue(pilot, "aiApiKey", "pilot.yaml"),',
-    '"shared_openai_api_key_secret_name",\n  requireFlatValue(pilot, "openaiApiKey", "pilot.yaml"),',
-  ],
-];
-
-const decryptUserSecretsOptionalSnippets = [
-  // The vintage that carried the LinkedIn app's secret, now entered in Studio.
-  '// Secret of the LinkedIn app the user\'s brain publishes with (optional; from\n// the user\'s encrypted secrets file).\nwriteSecretGitHubEnv(\n  "LINKEDIN_PUBLISHING_CLIENT_SECRET",\n  secrets["linkedinPublishingClientSecret"],\n);\n',
-  'writeSecretGitHubEnv("DISCORD_PUBLIC_KEY", secrets["discordPublicKey"]);\nwriteSecretGitHubEnv("DISCORD_APPLICATION_ID", secrets["discordApplicationId"]);\n',
-  'writeSecretGitHubEnv("ATPROTO_APP_PASSWORD", secrets["atprotoAppPassword"]);\n',
-  '// Per-user Resend key for the newsletter (optional; from the user\'s encrypted\n// secrets file). It grants its whole Resend account, so it is never shared.\nwriteSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);\n',
-  '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv("BRAIN_ENCRYPTION_KEY", secrets["brainEncryptionKey"]);\n',
-  // The vintage that also read it under its earlier name.
-  '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv(\n  "BRAIN_ENCRYPTION_KEY",\n  // Its earlier name, until secrets:ensure-keys rewrites the file.\n  secrets["brainEncryptionKey"] ?? secrets["accountSettingsEncryptionKey"],\n);\n',
-  // The vintage that passed it under its earlier name.
-  '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv(\n  "ACCOUNT_SETTINGS_ENCRYPTION_KEY",\n  secrets["accountSettingsEncryptionKey"],\n);\n',
-];
-
-/**
- * Exact stock copies generated before TLS pair validation, from the
- * single-AI-key vintage to the BRAIN_ENCRYPTION_KEY one. A customized secret
- * mapping is not replaced merely because it still has the old PEM shape check.
- */
-const decryptUserSecretsPreTlsValidationSha256 = new Set([
-  "8b476946dec8f0e6e1af1c93a5e564b3d06c9b12f62fb09882e8ecbb0f52fdff",
-  "8b92f8ae72ae7de71344cec810e2c95f46f281e685823d0410b5e91b8126503c",
-  "48d388596cbbffcbf3c550d15058aac154d8657b69a7835ca5f395e9f9e81e42",
-  "90a43f4312675cdd31450cfd9b49e14c2dd0e62d821af1ffd991a9177153893d",
-  "b818859060fabdeea85c300f691fb066cf54fb877870b0dcdc3e2609641ac184",
-]);
-
-function isStaleDecryptUserSecretsScript(
-  current: string,
-  template: string,
-): boolean {
-  if (
-    decryptUserSecretsPreTlsValidationSha256.has(
-      createHash("sha256").update(current).digest("hex"),
-    )
-  )
-    return true;
-  const strip = (content: string): string =>
-    decryptUserSecretsOptionalSnippets.reduce(
-      (stripped, snippet) => stripped.replace(snippet, ""),
-      decryptUserSecretsPriorLines.reduce(
-        (current, [prior, replacement]) => current.replace(prior, replacement),
-        content,
-      ),
-    );
-  return strip(current) === strip(template);
-}
-
-function isStaleResolveDeployHandlesScript(current: string): boolean {
-  return (
-    (current.includes('if (eventName !== "push") {') &&
-      current.includes('const currentSha = requireEnv("GITHUB_SHA");')) ||
-    (current.includes("path.match(/^users\\/([^/]+)\\/") &&
-      !current.includes("existsSync(`users/${handle}.yaml`)"))
-  );
-}
-
-/** Per-file detectors for committed copies of prior generated vintages. */
-const stalenessChecks: Partial<Record<StarterFilePath, StalenessCheck>> = {
-  ".env.schema": isStalePilotEnvSchema,
-  "deploy/Dockerfile": (current) => isStaleDeployDockerfile(current),
-  "deploy/kamal/deploy.yml": (current) =>
-    isStalePilotDeployYml(current) || isStalePilotDeploySecrets(current),
-  "deploy/scripts/decrypt-user-secrets.ts": isStaleDecryptUserSecretsScript,
-  "deploy/scripts/resolve-deploy-handles.ts": (current) =>
-    isStaleResolveDeployHandlesScript(current),
-  "deploy/scripts/helpers.ts": hasOpsScriptFingerprint('"@rizom/ops/deploy"'),
-  "deploy/scripts/resolve-user-config.ts":
-    hasOpsScriptFingerprint("sitePackagesFor"),
-  "deploy/scripts/resolve-missing-images.ts": hasOpsScriptFingerprint(
-    "runResolveMissingImages",
-  ),
-  "deploy/scripts/sync-content-repo.ts":
-    hasOpsScriptFingerprint("GIT_SYNC_TOKEN"),
-  "deploy/scripts/prepare-brain-volume.ts": hasOpsScriptFingerprint(
-    "export async function prepareBrainVolume",
-  ),
-  "deploy/scripts/move-brain-volume.ts": hasOpsScriptFingerprint(
-    "export async function moveBrainVolume",
-  ),
-  "deploy/scripts/install-nightly-backup.ts": hasOpsScriptFingerprint(
-    "/usr/local/sbin/brains-nightly-backup",
-  ),
-  "deploy/scripts/reload-homeserver.ts": hasOpsScriptFingerprint(
-    "export async function reloadHomeserver",
-  ),
-  "deploy/scripts/restore-homeserver.ts": hasOpsScriptFingerprint(
-    "export async function restoreHomeserver",
-  ),
-  // Tooling workflows must track the template. directory-sync-stress.yml and
-  // health-watchdog-smoke.yml are deliberately absent: operators tune them
-  // in-repo, and a reconcile must not revert that.
-  ".github/workflows/build.yml": hasOpsScriptFingerprint(
-    "resolve-missing-images.ts",
-  ),
-  ".github/workflows/deploy.yml": hasOpsScriptFingerprint(
-    "install-health-watchdog.ts",
-  ),
-  // Upgrade the original ungated workflow, but never erase an operator's
-  // job-level interlock (including a disabled retirement workflow).
-  ".github/workflows/offboard.yml": (current) =>
-    current.includes("user:offboard") &&
-    current.includes("\n  offboard:\n    runs-on:") &&
-    !/^ {4}if:/m.test(current),
-  // Only upgrade the exact original manual template. An operator's disabled
-  // or otherwise restricted provisioning job must never be re-enabled by init.
-  ".github/workflows/provision.yml": (current) =>
-    createHash("sha256").update(current).digest("hex") ===
-    "e1b7c25ab5a2804b02cbf58b2ed46dafad6e3a40eeb868e4852f801d4dddd482",
-  ".kamal/hooks/pre-deploy": isPriorDeployHook,
-  ".github/workflows/reconcile.yml": hasOpsScriptFingerprint(
-    "brains-ops reconcile",
-  ),
-  ".github/workflows/upgrade.yml":
-    hasOpsScriptFingerprint("brains-ops upgrade"),
-};
-
-/** A stale committed copy of an earlier vintage gets rewritten on rerun. */
-function isStaleVintage(
-  relativePath: StarterFilePath,
-  current: string,
-  template: string,
-): boolean {
-  const sharedScript = sharedDeployScriptName(relativePath);
-  if (sharedScript && isStaleDeployScript(sharedScript, current, template)) {
-    return true;
-  }
-  return stalenessChecks[relativePath]?.(current, template) ?? false;
-}
+/** The files a rerun upgrades, when they are a copy an earlier version generated. */
+export const upgradedStarterFilePaths: readonly string[] =
+  starterFilePaths.filter((path) => !operatorOwnedStarterFilePaths.has(path));
 
 // The stock workflow has no mandatory snapshot receipt gate. A workflow
 // consuming that output owns its backup contract, even if it also contains
@@ -472,7 +233,7 @@ async function writeStarterFileIfMissing(
     return "current";
   }
 
-  if (!isStaleVintage(relativePath, current, content)) {
+  if (!isGeneratedCopy(relativePath, current)) {
     // Operators tune rollout timings, accessories and secrets. Upgrade only
     // the generated header, never replace a customized SSH section.
     if (

@@ -15,6 +15,7 @@ import {
 import { join } from "node:path";
 import {
   authIdentityLinkedChannel,
+  peopleGroupCreatedChannel,
   authPrincipalResolveContract,
 } from "@brains/contracts";
 import { notificationsSendContract } from "@brains/contracts";
@@ -316,6 +317,15 @@ const authServiceDefinition = defineServicePlugin({
           .broadcast(authIdentityLinkedChannel, linked)
           .catch((error: unknown) => {
             runtime.logger.warn("Could not announce a linked identity", {
+              error,
+            });
+          });
+      },
+      onPeopleGroupCreated: (created): void => {
+        void runtime.messaging
+          .broadcast(peopleGroupCreatedChannel, created)
+          .catch((error: unknown) => {
+            runtime.logger.warn("Could not announce a new people group", {
               error,
             });
           });
