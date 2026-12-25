@@ -49,9 +49,15 @@ export function RoomMissed(props: {
     setState("asking");
     api
       .missedInRoom({ roomId: room.id, after: news.after }, controller.signal)
-      .then(setState, () => {
-        if (!controller.signal.aborted) setState("failed");
-      });
+      .then(
+        (answer) => {
+          if (!controller.signal.aborted)
+            setState(!answer.isAll && answer.count === 0 ? "failed" : answer);
+        },
+        () => {
+          if (!controller.signal.aborted) setState("failed");
+        },
+      );
   };
   const close = (
     <Button
@@ -113,14 +119,16 @@ export function RoomMissed(props: {
           </ul>
         ) : (
           <p className={chatClass("", roomStyles.missedPoints)}>
-            Nothing that needs you.
+            {state.isAll
+              ? "Nothing that needs you."
+              : "Nothing stood out in the messages I could read."}
           </p>
         )}
         <small>
-          Only you see this. Made from the {state.isAll ? "" : "last "}
+          Only you see this. Made from {state.isAll ? "the " : ""}
           {state.count} {news.count ? "new" : "recent"}{" "}
-          {state.count === 1 ? "message" : "messages"}
-          {state.isAll ? "." : "; there were more."}
+          {state.count === 1 ? "message" : "messages"}.
+          {!state.isAll && " Some messages were left out."}
         </small>
       </div>
       {close}

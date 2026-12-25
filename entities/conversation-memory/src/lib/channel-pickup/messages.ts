@@ -55,6 +55,24 @@ export function groupOf({ metadata }: Message): string | undefined {
   return typeof groupId === "string" ? groupId : undefined;
 }
 
+/** The entry the room a message was said in is about. */
+export function entryOf({
+  metadata,
+}: Message): { entityType: string; id: string } | undefined {
+  const about =
+    conversationMessageMetadataSchema.safeParse(metadata).data?.aboutEntry;
+  return about && { entityType: about.entityType, id: about.entityId };
+}
+
+/**
+ * Who a message may be proposed to as a comment, when it was stored for that
+ * alone: nothing else is picked up from it.
+ */
+export function commentsOnlyFor({ metadata }: Message): string[] | undefined {
+  const parsed = conversationMessageMetadataSchema.safeParse(metadata).data;
+  return parsed?.keptRoom ? undefined : parsed?.commentsFor;
+}
+
 export function speakerKey(message: Message): string {
   const actor = actorOf(message);
   if (!actor) return `role:${message.role}`;

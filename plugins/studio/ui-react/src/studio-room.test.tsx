@@ -50,6 +50,7 @@ let sent: {
 }[];
 let seen: string[];
 let missed: unknown[];
+let catchUp: { points: string[]; count: number; isAll: boolean };
 let sentFiles: string[];
 let signals: unknown[];
 let changes: string[];
@@ -120,6 +121,7 @@ const api = new StudioApi({
                 state: "ready",
                 result: "Draft plan",
                 count: 1,
+                partial: true,
                 id: request.assignment.id,
                 instruction: request.assignment.instruction,
               }
@@ -127,7 +129,7 @@ const api = new StudioApi({
         );
       return refuse
         ? Response.json({ error: "no" }, { status: 502 })
-        : Response.json({ points: ["Decided: noon."], count: 6, isAll: true });
+        : Response.json(catchUp);
     }
     if (init?.method === "POST") {
       const message = JSON.parse(String(init.body));
@@ -251,6 +253,7 @@ beforeEach(() => {
   sent = [];
   seen = [];
   missed = [];
+  catchUp = { points: ["Decided: noon."], count: 6, isAll: true };
   sentFiles = [];
   changes = [];
   const container = document.createElement("div");
@@ -344,6 +347,9 @@ describe("a room in Studio", () => {
       assignment: { action: "start", instruction: "Draft a plan" },
     });
     expect(shown()).toContain("Draft plan");
+    expect(shown()).toContain(
+      "Based on 1 message. Some messages were left out.",
+    );
     expect(sent).toEqual([]);
   });
 
@@ -367,6 +373,29 @@ describe("a room in Studio", () => {
 
   describe("with news since they were here", () => {
     const NEWS: Room = { ...ROOM, unread: 6, readTo: "$0", firstNew: "$1" };
+
+    it("limits an empty summary to the messages that could be read", async () => {
+      catchUp = { points: [], count: 2, isAll: false };
+      await show(NEWS);
+      await click("What did I miss?");
+      expect(shown()).toContain(
+        "Nothing stood out in the messages I could read.",
+      );
+      expect(shown()).toContain("Some messages were left out.");
+      expect(shown()).not.toContain("Nothing that needs you");
+    });
+
+    it("offers a retry when none of the new messages could be read", async () => {
+      catchUp = { points: [], count: 0, isAll: false };
+      await show(NEWS);
+      await click("What did I miss?");
+      expect(shown()).not.toContain("Nothing that needs you");
+      catchUp = { points: ["Meet at noon."], count: 4, isAll: false };
+      await click("Try again");
+      expect(shown()).toContain("Meet at noon.");
+      expect(shown()).toContain("Some messages were left out.");
+      expect(shown()).not.toContain("last 4");
+    });
 
     it("shows where it begins, and tells what they missed when asked", async () => {
       await show(NEWS);

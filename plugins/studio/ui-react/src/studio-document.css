@@ -30,3 +30,13 @@ body[data-console-host="studio"]:not(
   height: auto;
   min-height: 100%;
 }
+/* A commented passage of the page as it reads: painted over the page, which
+   is not changed. The thread in view stands out. */
+::highlight(studio-comment) {
+  background-color: color-mix(in srgb, var(--console-warn) 24%, transparent);
+  text-decoration: underline 2px
+    color-mix(in srgb, var(--console-warn) 65%, transparent);
+}
+::highlight(studio-comment-active) {
+  background-color: color-mix(in srgb, var(--console-warn) 46%, transparent);
+}

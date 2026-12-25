@@ -1,5 +1,25 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1201
+
+### Minor Changes
+
+- [#1938](https://github.com/rizom-ai/brains/pull/1938) [`c22de27`](https://github.com/rizom-ai/brains/commit/c22de276bf715c7812b256a1fafcf51e912369f3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/install-nightly-backup.ts` installs a nightly job on a server with a live backup volume: it captures the running brain, stores the encrypted recovery point in your S3 bucket and retries a failed upload. You run it by hand; no existing server changes.
+
+### Patch Changes
+
+- [#1941](https://github.com/rizom-ai/brains/pull/1941) [`919a84e`](https://github.com/rizom-ai/brains/commit/919a84ebf4e88f09c9c3b705d2c23f3842130ea0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The nightly backup installer now passes the optional S3 region to uploads. The timer reports a failure if it cannot acquire the lock for reasons other than contention, check the latest point's age, or find a new point after capture. Run the updated installer to apply these changes to a server.
+
+- [#1939](https://github.com/rizom-ai/brains/pull/1939) [`65deb5c`](https://github.com/rizom-ai/brains/commit/65deb5c2554c8a43dc266dea598cb4c04fdcdea0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Search earlier room history in cancellable batches. On brains with server encryption, sync room notification settings across devices and recover private assignment results after a restart without replaying work.
+
+- [#1940](https://github.com/rizom-ai/brains/pull/1940) [`5f36ffb`](https://github.com/rizom-ai/brains/commit/5f36ffb2d5777da2453206ac56d23f6dad0c134e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio refreshes recent mentions when messages become readable or linked accounts change. Room summaries and assignments say when they cover only part of the conversation. If no new messages could be read, you can retry the summary.
+
+## 0.2.0-alpha.1200
+
+### Patch Changes
+
+- [#1936](https://github.com/rizom-ai/brains/pull/1936) [`ee60a15`](https://github.com/rizom-ai/brains/commit/ee60a15a570e903e4d0ec80f2c9ed60eb8f08dcd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A review can finish with a reasoned recommendation even when the work is still pending. For example, deciding to pursue a grant doesn't commit you to drafting an application before you've checked eligibility.
+
 ## 0.2.0-alpha.1199
 
 ### Patch Changes

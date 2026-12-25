@@ -585,6 +585,7 @@ const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
   "cloudflare-api.ts",
   "hetzner-api.ts",
   "install-health-watchdog.ts",
+  "install-nightly-backup.ts",
   "origin-firewall.ts",
   "provision-server.ts",
   "verify-host.ts",

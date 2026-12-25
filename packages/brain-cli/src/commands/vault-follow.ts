@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises";
 import {
+  COMMENT_TYPE,
   ChangeFollower,
   ChangeWatcher,
   fullSyncDue,
@@ -274,8 +275,16 @@ export async function follow(
       watcher.start();
       return watcher;
     },
+    // Comments are no files: an editor that shows them reads them again.
+    onChanged: (types): void => {
+      if (types.includes(COMMENT_TYPE)) deps.io.events?.commentsChanged();
+    },
     syncTypes: (types): Promise<void> => run(() => engine.syncTypes(types)),
-    fullSync: full,
+    // Changes may have been missed, of comments too.
+    fullSync: (): void => {
+      full();
+      deps.io.events?.commentsChanged();
+    },
   });
   follower.follow(key);
 

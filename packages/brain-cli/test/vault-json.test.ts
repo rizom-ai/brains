@@ -191,6 +191,8 @@ describe("brain vault --json, as an editor runs it", () => {
       publish: () => undefined,
       shapes: () => undefined,
       template: () => undefined,
+      comments: () => undefined,
+      comment: () => undefined,
     });
 
     other.send({ type: "dance" });
@@ -974,6 +976,281 @@ describe("brain vault --json and linking to other brains' entries", () => {
       text: "Steep it.",
     });
     expect(asked[0]?.searchParams.get("readable")).toBe("1");
+    other.close();
+    await running;
+  });
+});
+
+describe("brain vault --json and comments on a note", () => {
+  const TEA = "# Tea\n\ncafé — 茶 steeps for three minutes.\n";
+  /** "three minutes" in the note, as Neovim counts: bytes of the line. */
+  const selection = { line: 3, col: 25, endLine: 3, endCol: 38 };
+
+  /** The answer to the request with this id, once it has come. */
+  async function answerTo(
+    other: ReturnType<typeof editor>,
+    type: string,
+    id: number,
+  ): Promise<Record<string, unknown> | undefined> {
+    const answered = (): Record<string, unknown> | undefined =>
+      ofType(other.events, type).find((event) => event["id"] === id);
+    await until(() => answered() !== undefined);
+    return answered();
+  }
+
+  it("opens a thread on a selection, lists it where it is in the buffer, answers and resolves it", async () => {
+    await brain.write("note", "tea", TEA);
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({
+      type: "comment",
+      id: 1,
+      path: "tea.md",
+      action: { act: "open", buffer: TEA, selection, text: "Long enough?" },
+    });
+    const opened = await answerTo(other, "commented", 1);
+    const threadId = z
+      .object({ thread: z.object({ id: z.string() }) })
+      .parse(opened).thread.id;
+    // Typed since, and not saved: found where it is in the buffer now.
+    other.send({
+      type: "comments",
+      id: 2,
+      path: "tea.md",
+      buffer: `Above.\n${TEA}`,
+    });
+    const listed = await answerTo(other, "comments", 2);
+    other.send({
+      type: "comment",
+      id: 3,
+      path: "tea.md",
+      action: { act: "answer", threadId, text: "For green tea, yes." },
+    });
+    await answerTo(other, "commented", 3);
+    other.send({
+      type: "comment",
+      id: 4,
+      path: "tea.md",
+      action: { act: "resolve", threadId },
+    });
+    const resolved = await answerTo(other, "commented", 4);
+
+    expect(opened).toMatchObject({
+      type: "commented",
+      id: 1,
+      status: "ok",
+      thread: {
+        passage: { quote: "three minutes" },
+        remarks: [{ name: "Writer", text: "Long enough?" }],
+      },
+    });
+    expect(listed).toMatchObject({
+      type: "comments",
+      id: 2,
+      status: "ok",
+      threads: [
+        {
+          id: threadId,
+          passage: { quote: "three minutes" },
+          at: { line: 4, col: 25, endLine: 4, endCol: 38 },
+        },
+      ],
+    });
+    expect(resolved).toMatchObject({
+      status: "ok",
+      thread: {
+        resolved: { name: "Writer" },
+        remarks: [{ text: "Long enough?" }, { text: "For green tea, yes." }],
+      },
+    });
+    other.close();
+    await running;
+  });
+
+  it("attaches a thread to another selection, reopens it and removes it", async () => {
+    await brain.write("note", "tea", TEA);
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() => states(other.events).includes("in-step"));
+    other.send({
+      type: "comment",
+      id: 1,
+      path: "tea.md",
+      action: { act: "open", buffer: TEA, selection, text: "Long enough?" },
+    });
+    const opened = await answerTo(other, "commented", 1);
+    const threadId = z
+      .object({ thread: z.object({ id: z.string() }) })
+      .parse(opened).thread.id;
+
+    other.send({
+      type: "comment",
+      id: 2,
+      path: "tea.md",
+      action: {
+        act: "attach",
+        threadId,
+        buffer: TEA,
+        selection: { line: 3, col: 6, endLine: 3, endCol: 13 },
+      },
+    });
+    const attached = await answerTo(other, "commented", 2);
+    other.send({
+      type: "comment",
+      id: 3,
+      path: "tea.md",
+      action: { act: "resolve", threadId },
+    });
+    const resolved = await answerTo(other, "commented", 3);
+    other.send({
+      type: "comment",
+      id: 4,
+      path: "tea.md",
+      action: { act: "reopen", threadId },
+    });
+    const reopened = await answerTo(other, "commented", 4);
+    other.send({
+      type: "comment",
+      id: 5,
+      path: "tea.md",
+      action: { act: "remove", threadId },
+    });
+    const removed = await answerTo(other, "commented", 5);
+    other.send({ type: "comments", id: 6, path: "tea.md", buffer: TEA });
+
+    expect(attached).toMatchObject({
+      status: "ok",
+      thread: { id: threadId, passage: { quote: "— 茶" } },
+    });
+    expect(resolved).toMatchObject({
+      status: "ok",
+      thread: { id: threadId, resolved: { name: "Writer" } },
+    });
+    expect(reopened).toMatchObject({ status: "ok", thread: { id: threadId } });
+    expect(reopened?.["thread"]).not.toHaveProperty("resolved");
+    expect(removed).toEqual({ type: "commented", id: 5, status: "ok" });
+    expect(await answerTo(other, "comments", 6)).toEqual({
+      type: "comments",
+      id: 6,
+      status: "ok",
+      threads: [],
+    });
+    other.close();
+    await running;
+  });
+
+  it("says why not: no words selected, a file the brain does not hold, the brain's own reason", async () => {
+    await brain.write("note", "tea", TEA);
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({
+      type: "comment",
+      id: 1,
+      path: "tea.md",
+      action: {
+        act: "open",
+        buffer: TEA,
+        selection: { line: 2, col: 0, endLine: 2, endCol: 0 },
+        text: "Long enough?",
+      },
+    });
+    other.send({
+      type: "comments",
+      id: 2,
+      path: "only-here.md",
+      buffer: "# Only here\n",
+    });
+    other.send({
+      type: "comment",
+      id: 3,
+      path: "tea.md",
+      action: { act: "resolve", threadId: "no-such-thread" },
+    });
+
+    expect(await answerTo(other, "commented", 1)).toEqual({
+      type: "commented",
+      id: 1,
+      status: "no-passage",
+      reason: "The passage holds no words",
+    });
+    expect(await answerTo(other, "comments", 2)).toEqual({
+      type: "comments",
+      id: 2,
+      status: "not-in-brain",
+    });
+    expect(await answerTo(other, "commented", 3)).toMatchObject({
+      status: "refused",
+      reason: expect.stringMatching(/\S/),
+    });
+    other.close();
+    await running;
+  });
+
+  it("says when the brain is from before it kept comments, signed out, or away", async () => {
+    await brain.write("note", "tea", TEA);
+    const answers: { status?: number }[] = [
+      { status: 404 },
+      { status: 401 },
+      {},
+    ];
+    const other = editor();
+    const { running } = jsonRun(other, async (request) => {
+      if (!request.url.includes("/.brain/comments")) {
+        return brain.fetch(request);
+      }
+      const { status } = answers.shift() ?? {};
+      if (status === undefined) throw new Error("connect ECONNREFUSED");
+      return { status, headers: {}, body: new TextEncoder().encode("No.") };
+    });
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "comments", id: 1, path: "tea.md", buffer: TEA });
+    const old = await answerTo(other, "comments", 1);
+    other.send({
+      type: "comment",
+      id: 2,
+      path: "tea.md",
+      action: { act: "resolve", threadId: "t" },
+    });
+    const signedOut = await answerTo(other, "commented", 2);
+    other.send({ type: "comments", id: 3, path: "tea.md", buffer: TEA });
+    const away = await answerTo(other, "comments", 3);
+
+    expect(old).toEqual({ type: "comments", id: 1, status: "old-brain" });
+    expect(signedOut).toEqual({
+      type: "commented",
+      id: 2,
+      status: "signed-out",
+    });
+    expect(away).toEqual({ type: "comments", id: 3, status: "offline" });
+    other.close();
+    await running;
+  });
+
+  it("tells the editor when the comments changed in the brain", async () => {
+    await brain.write("note", "tea", TEA);
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() => states(other.events).includes("in-step"));
+    // Watching the brain by now: what it is told of comes after this.
+    await Bun.sleep(300);
+    const before = ofType(other.events, "comments-changed").length;
+
+    other.send({
+      type: "comment",
+      id: 1,
+      path: "tea.md",
+      action: { act: "open", buffer: TEA, selection, text: "Long enough?" },
+    });
+    await until(() => ofType(other.events, "comments-changed").length > before);
+
+    expect(ofType(other.events, "comments-changed").at(-1)).toEqual({
+      type: "comments-changed",
+    });
     other.close();
     await running;
   });

@@ -1,11 +1,12 @@
 {
   "name": "@brains/vault-sync",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1199",
+  "version": "0.2.0-alpha.1201",
   "dependencies": {
     "@brains/utils": "workspace:*"
   },
   "devDependencies": {
+    "@brains/comments": "workspace:*",
     "@brains/conflict": "workspace:*",
     "@brains/contracts": "workspace:*",
     "@brains/document": "workspace:*",

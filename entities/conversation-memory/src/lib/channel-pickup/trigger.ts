@@ -82,15 +82,18 @@ export interface ChannelTriggerDeps {
 
 /**
  * Whether a stored message was said in a space, as the chat interface
- * recorded it: a configured one, or a room the brain keeps.
+ * recorded it: a configured one, a room the brain keeps, or a room about an
+ * entry.
  */
 function inSpace(metadata: unknown, spaces: readonly string[]): boolean {
   const parsed = conversationMessageMetadataSchema.safeParse(metadata ?? {});
   if (!parsed.success) return false;
-  const { spaceId, keptRoom } = parsed.data;
+  const { spaceId, keptRoom, commentsFor } = parsed.data;
   if (spaceId === undefined) return false;
   return (
     keptRoom === true ||
+    // A room about an entry, read for comments on it.
+    commentsFor !== undefined ||
     spaces.some((selector) => matchSpaceSelector(selector, spaceId))
   );
 }

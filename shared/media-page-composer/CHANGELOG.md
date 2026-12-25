@@ -1,5 +1,29 @@
 # @brains/media-page-composer
 
+## 0.2.0-alpha.1201
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1201
+  - @rizom/brain-ui@0.2.0-alpha.1201
+  - @brains/contracts@0.2.0-alpha.1201
+  - @brains/media-renderer@0.2.0-alpha.1201
+  - @brains/site-engine@0.2.0-alpha.1201
+  - @brains/utils@0.2.0-alpha.1201
+
+## 0.2.0-alpha.1200
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1200
+  - @rizom/brain-ui@0.2.0-alpha.1200
+  - @brains/contracts@0.2.0-alpha.1200
+  - @brains/media-renderer@0.2.0-alpha.1200
+  - @brains/site-engine@0.2.0-alpha.1200
+  - @brains/utils@0.2.0-alpha.1200
+
 ## 0.2.0-alpha.1199
 
 ### Patch Changes

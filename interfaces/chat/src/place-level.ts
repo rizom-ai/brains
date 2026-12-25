@@ -41,6 +41,11 @@ export type Place = {
       audience: ChatAudience;
       /** A room the brain keeps: what is said there becomes memory. */
       kept?: true;
+      /**
+       * In a room about an entry that only people of the brain read: each of
+       * them, by their user id.
+       */
+      readers?: string[];
       projectPickupId?: string;
     }
 );
@@ -176,7 +181,10 @@ export class PlaceLevels {
       const isTeam =
         mayBeTeam &&
         strangers.every((userId) => kept?.doorAccounts.includes(userId));
+      const readers =
+        room.about && isTeam ? await this.readersOf(room.others) : undefined;
       return {
+        ...(readers && { readers }),
         ...shared(
           policy,
           isTeam,
@@ -197,6 +205,28 @@ export class PlaceLevels {
       });
       return shared(policy, false);
     }
+  }
+
+  /** Their user ids, only when every one of them has one. */
+  private async readersOf(userIds: string[]): Promise<string[] | undefined> {
+    const people = await Promise.all(
+      userIds.map(
+        async (userId) =>
+          (
+            await resolveChatIdentity(
+              this.deps.permissions,
+              "matrix",
+              userId,
+              { isBot: isKnownBot({ userId, isBot: false }) },
+              this.deps.identityAccess(),
+            )
+          ).principal?.userId,
+      ),
+    );
+    const known = people.flatMap((id) => (id ? [id] : []));
+    return known.length > 0 && known.length === people.length
+      ? known
+      : undefined;
   }
 
   /** Without an answer the room keeps to what the team may see. */

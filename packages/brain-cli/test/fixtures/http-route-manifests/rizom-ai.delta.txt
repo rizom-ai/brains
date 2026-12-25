@@ -88,6 +88,8 @@
 + studio|handler|GET|/chat|exact|true
 + studio|handler|GET|/studio/api/agents|exact|true
 + studio|handler|GET|/studio/api/collection-members|exact|true
++ studio|handler|GET|/studio/api/comment-news|exact|true
++ studio|handler|GET|/studio/api/comments|exact|true
 + studio|handler|GET|/studio/api/document-details|exact|true
 + studio|handler|GET|/studio/api/document-library|exact|true
 + studio|handler|GET|/studio/api/document|exact|true
@@ -133,6 +135,7 @@
 + studio|handler|GET|/studio|exact|true
 + studio|handler|POST|/studio/api/ask-agent|exact|true
 + studio|handler|POST|/studio/api/assist|exact|true
++ studio|handler|POST|/studio/api/comments|exact|true
 + studio|handler|POST|/studio/api/conflicts|exact|true
 + studio|handler|POST|/studio/api/destination|exact|true
 + studio|handler|POST|/studio/api/entities|exact|true
