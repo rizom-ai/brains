@@ -118,16 +118,20 @@ interface ChatTurnControllerDeps {
 }
 
 /**
- * What a turn answers of the messages that waited together: the last one the
- * brain may answer, with the ones before it as context, and whether any that
- * it may answer mentions it. A message it ignores, such as another bot's,
- * does not hide the ones that waited before it.
+ * What a turn answers of the messages that waited together, with the others as
+ * context, and whether any that the brain may answer mentions it. The turn
+ * runs as the author of the message it answers. Where the brain needs a
+ * mention, that is whoever mentioned it last, not someone who spoke after
+ * them: their last message from that mention on. Elsewhere every message is
+ * meant for the brain, and the last is answered. A message it ignores, such as
+ * another bot's, does not hide the ones that waited before it.
  */
 function batchToAnswer(
   thread: ChatThread,
   latest: Message,
   context: MessageContext | undefined,
   policy: Parameters<typeof shouldRouteChatMessage>[2],
+  needsMention: boolean,
 ):
   | {
       message: Message;
@@ -139,15 +143,22 @@ function batchToAnswer(
   const routed = waited.filter((message) =>
     shouldRouteChatMessage(thread, message, policy),
   );
-  const message = routed.at(-1);
+  const mention = routed.filter((candidate) => candidate.isMention).at(-1);
+  const asker = needsMention ? mention?.author.userId : undefined;
+  const message = routed
+    .filter(({ author }) => asker === undefined || author.userId === asker)
+    .at(-1);
   if (!message) return undefined;
   return {
     message,
     context: context && {
       ...context,
-      skipped: waited.slice(0, waited.lastIndexOf(message)),
+      skipped: [
+        ...waited.slice(0, waited.lastIndexOf(message)),
+        ...routed.slice(routed.lastIndexOf(message) + 1),
+      ],
     },
-    isMention: routed.some((candidate) => candidate.isMention),
+    isMention: mention !== undefined,
   };
 }
 
@@ -169,18 +180,19 @@ export class ChatTurnController {
       if (
         this.getPlatform(thread) === "matrix" &&
         policy?.requireMention &&
-        batchToAnswer(thread, message, context, policy)
+        batchToAnswer(thread, message, context, policy, false)
       )
         await this.deps.subscriptionRouter.rememberDirect(thread);
-      await this.handleRoutedMessage(thread, message, context);
+      await this.handleRoutedMessage(thread, message, context, false);
     });
 
     app.onNewMention(async (thread, message, context) => {
       const platformConfig = this.getPlatformConfig(thread);
       const platform = this.getPlatform(thread);
+      const needsMention = platformConfig?.requireMention ?? true;
       const batch =
         platformConfig &&
-        batchToAnswer(thread, message, context, platformConfig);
+        batchToAnswer(thread, message, context, platformConfig, needsMention);
       if (
         platform === "discord" &&
         this.deps.config.adapters.discord &&
@@ -195,23 +207,28 @@ export class ChatTurnController {
       } else if (platform === "slack" && batch && !thread.isDM) {
         await this.deps.subscriptionRouter.subscribeThread(thread);
       }
-      await this.handleRoutedMessage(thread, message, context);
+      await this.handleRoutedMessage(thread, message, context, needsMention);
     });
 
     app.onSubscribedMessage(async (thread, message, context) => {
       // A saved subscription can outlive channel access. The router itself may
       // post a mention notice, so check policy before looking up participants.
       const policy = this.getPlatformConfig(thread);
-      const batch = policy && batchToAnswer(thread, message, context, policy);
+      const batch =
+        policy && batchToAnswer(thread, message, context, policy, true);
       if (!batch) return;
+      const { subscriptionRouter } = this.deps;
       if (
-        !(await this.deps.subscriptionRouter.shouldRouteSubscribedMessage(
+        !(await subscriptionRouter.shouldRouteSubscribedMessage(
           thread,
           batch.isMention,
         ))
       )
         return;
-      await this.handleRoutedMessage(thread, message, context);
+      const needsMention =
+        batch.isMention &&
+        !(await subscriptionRouter.wouldRouteSubscribedMessage(thread, false));
+      await this.handleRoutedMessage(thread, message, context, needsMention);
     });
 
     app.onNewMessage(URL_PATTERN, async (thread, message) => {
@@ -221,7 +238,7 @@ export class ChatTurnController {
     app.onNewMessage(ANY_MESSAGE_PATTERN, async (thread, message, context) => {
       const platformConfig = this.getPlatformConfig(thread);
       if (platformConfig && !platformConfig.requireMention) {
-        await this.handleRoutedMessage(thread, message, context);
+        await this.handleRoutedMessage(thread, message, context, false);
       }
       await this.capturePassiveSpaceMessage(thread, message).catch(
         (error: unknown) =>
@@ -454,7 +471,8 @@ export class ChatTurnController {
   private async handleRoutedMessage(
     thread: ChatThread,
     message: Message,
-    context?: MessageContext,
+    context: MessageContext | undefined,
+    needsMention: boolean,
   ): Promise<void> {
     const platform = this.getPlatform(thread);
     if (!isEnabledChatPlatform(this.deps.config, platform)) return;
@@ -472,8 +490,10 @@ export class ChatTurnController {
       latest,
       context && { ...context, skipped: waited.slice(0, -1) },
       platformConfig,
+      needsMention,
     );
-    if (!batch) return;
+    // The mention may have been removed while it waited.
+    if (!batch || (needsMention && !batch.isMention)) return;
 
     await this.routeToAgent(platform, thread, batch.message, batch.context);
   }
