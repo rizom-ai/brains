@@ -10,6 +10,8 @@ import { othersIn, whoReads } from "./room-words";
 import { StudioAskPanel, type StudioAskPanelProps } from "./studio-ask-panel";
 import { askStyles as s } from "./studio-ask-panel.styles";
 import { useStudioApi } from "./studio-api-context";
+import { studioPrincipalId } from "./ui-utils";
+import { readRooms } from "./room-focus";
 import { RoomTalk } from "./studio-room";
 
 type View =
@@ -34,8 +36,9 @@ export function StudioAskBeside(
   const { entityType, entityId, typeLabel } = panel;
   const api = useStudioApi();
   const roomsQuery = useQuery({
-    queryKey: ["studio", "rooms"],
-    queryFn: () => api.listRooms(),
+    queryKey: ["studio", "rooms", studioPrincipalId()],
+    queryFn: () => readRooms(api),
+    gcTime: 0,
     refetchInterval: ROOMS_REFRESH_MS,
   });
   const [view, setView] = useState<View>(

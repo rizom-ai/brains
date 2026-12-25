@@ -39,6 +39,8 @@ import {
 } from "./create-prefill-contract";
 import { createEditorRoutes } from "./editor-routes";
 import { RoomAssignments } from "./room-assignments";
+import { RoomPreferences } from "./room-preferences";
+import { RoomVault } from "./room-vault";
 import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
 import { connectionSetup, connectionSetupLink } from "./connection-setup";
@@ -157,6 +159,7 @@ function entityBacklink(entityType: string, entityId: string): string {
 /** What Studio holds once set up, which its editor routes are built from. */
 interface StudioState {
   readonly assignments: RoomAssignments;
+  readonly roomPreferences: RoomPreferences | undefined;
   readonly context: StudioContext;
   readonly push: StudioPush | undefined;
   readonly sharedChat: SharedChatHandler | undefined;
@@ -190,7 +193,30 @@ const studioService = defineServicePlugin(
         }),
       );
       const { routePath } = slot.config;
-      const assignments = new RoomAssignments();
+      const roomSealer = runtime.sealer("studio-room-continuity");
+      const vault = roomSealer
+        ? new RoomVault(
+            slot.runtimeState({
+              namespace: "room-continuity",
+              schema: z.string(),
+            }),
+            roomSealer,
+          )
+        : undefined;
+      const assignments = new RoomAssignments(vault);
+      const roomPreferences = vault ? new RoomPreferences(vault) : undefined;
+      if (vault && !runtime.executionOnly) {
+        const sweep = (): void => {
+          void vault
+            .sweep()
+            .catch(() =>
+              runtime.logger.warn("Room assignment expiry unavailable"),
+            );
+        };
+        const cleanup = setInterval(sweep, 300000).unref();
+        slot.lifecycle.onCleanup(() => clearInterval(cleanup));
+        sweep();
+      }
       slot.lifecycle.onCleanup(() => assignments.stop());
       const chatSealer = runtime.sealer("studio-shared-chat");
       const sharedChat = chatSealer
@@ -432,6 +458,7 @@ const studioService = defineServicePlugin(
         push,
         sharedChat,
         assignments,
+        roomPreferences,
         workspaceRegistry,
         overviewRegistry,
         entityDisplay,
@@ -471,6 +498,7 @@ export function createStudioPackage(): ServicePackageDefinition<
         getContext: () => state.context,
         sharedChat: state.sharedChat,
         assignments: state.assignments,
+        roomPreferences: state.roomPreferences,
         push: async (request, principal) =>
           state.push?.handle(request, principal) ??
           jsonResponse({ available: false }),

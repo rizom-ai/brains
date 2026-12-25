@@ -1,0 +1,70 @@
+import type {
+  IRuntimeStateStore,
+  Sealer,
+} from "@brains/sdk/internal/service-runtime";
+import { sha256Hex } from "@brains/utils/hash";
+import type { z } from "@brains/utils/zod";
+
+type Store = Pick<
+  IRuntimeStateStore<string>,
+  "get" | "compareAndSet" | "setIfNotExists"
+> & {
+  list?: (options: {
+    keyPrefix: string;
+    afterKey: string | undefined;
+    limit: number;
+  }) => Promise<readonly { key: string; value: string; updatedAt: Date }[]>;
+};
+export class RoomVault {
+  private readonly store: Store;
+  private readonly sealer: Pick<Sealer, "seal" | "open">;
+  constructor(store: Store, sealer: Pick<Sealer, "seal" | "open">) {
+    this.store = store;
+    this.sealer = sealer;
+  }
+  key(kind: "assignment" | "preferences", scope: string): string {
+    return `${kind}:${sha256Hex(scope)}`;
+  }
+  async read<T>(
+    key: string,
+    schema: z.ZodType<T>,
+  ): Promise<{ token: string | null; data: T | null }> {
+    const token = await this.store.get(key);
+    return {
+      token,
+      data: token
+        ? schema.parse(JSON.parse(this.sealer.open(token, key)))
+        : null,
+    };
+  }
+  async replace(
+    key: string,
+    token: string | null,
+    data: unknown,
+  ): Promise<string | null> {
+    const sealed =
+      data === null ? "" : this.sealer.seal(JSON.stringify(data), key);
+    const ok =
+      token === null
+        ? await this.store.setIfNotExists(key, sealed)
+        : await this.store.compareAndSet(key, token, sealed);
+    return ok ? sealed : null;
+  }
+  async sweep(): Promise<void> {
+    if (!this.store.list) return;
+    let afterKey: string | undefined;
+    for (;;) {
+      const rows = await this.store.list({
+        keyPrefix: "assignment:",
+        afterKey,
+        limit: 100,
+      });
+      for (const row of rows) {
+        if (row.value && row.updatedAt.getTime() <= Date.now() - 3600000)
+          await this.replace(row.key, row.value, null);
+      }
+      if (rows.length < 100) return;
+      afterKey = rows.at(-1)?.key;
+    }
+  }
+}
