@@ -6,6 +6,7 @@ import {
   DialogTitle,
   Input,
   NativeSelect,
+  Textarea,
   useAppFetch,
 } from "@brains/app-ui-react";
 import { createChatClient } from "@brains/contracts/chat";
@@ -40,6 +41,8 @@ export default function Personal({
   const fetch = useAppFetch();
   const navigate = useStudioLinkNavigation();
   const [tab, select] = useState("Briefing");
+  const [preferences, compose] = useState<string>();
+  const [approved, approve] = useState(false);
   const [id, choose] = useState("");
   const [topic, edit] = useState("");
   const [pending, wait] = useState(false);
@@ -120,8 +123,13 @@ export default function Personal({
       await api.roomPlan(owner, action);
       await plan.refetch();
       if (action.kind === "watch") edit("");
+      if (action.kind === "profile") {
+        compose(undefined);
+        approve(false);
+      }
       tell("Saved.");
     } catch {
+      // A lost response may hide a successful write; ask for a refresh rather than resubmitting.
       tell(
         "Could not confirm this change. Refresh to check before trying again.",
       );
@@ -166,6 +174,7 @@ export default function Personal({
               "Notifications",
               "Watches",
               "Assignments",
+              "Preferences",
             ].map((label) => (
               <Button
                 key={label}
@@ -235,6 +244,64 @@ export default function Personal({
                 Reviewing sets your briefing date only. It doesn’t mark rooms
                 read.
               </small>
+            </>
+          )}
+          {tab === "Preferences" && data && (
+            <>
+              <strong>Personal assistance</strong>
+              <p>
+                Describe your responsibilities, interests and preferred format.
+                Stored privately with server encryption. Nothing is inferred.
+                Used only when you select “Use my approved preferences” in a
+                decision or meeting review.
+              </p>
+              <Textarea
+                aria-label="My preferences"
+                placeholder="I handle logistics. Lead with dates and delivery risks."
+                value={preferences ?? data.profile}
+                maxLength={600}
+                onChange={(e) => {
+                  compose(e.target.value);
+                  approve(false);
+                }}
+              />
+              <label>
+                <input
+                  type="checkbox"
+                  checked={approved}
+                  onChange={(e) => approve(e.target.checked)}
+                />{" "}
+                I approve saving this text for personal assistance.
+              </label>
+              <Button
+                type="button"
+                disabled={!approved || pending || !preferences?.trim()}
+                onClick={() =>
+                  void save({
+                    kind: "profile",
+                    revision: data.revision,
+                    text: preferences ?? "",
+                  })
+                }
+              >
+                Save approved preferences
+              </Button>
+              {data.profile && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={pending}
+                  onClick={() =>
+                    void save({
+                      kind: "profile",
+                      revision: data.revision,
+                      text: "",
+                    })
+                  }
+                >
+                  Forget preferences
+                </Button>
+              )}
             </>
           )}
           {tab === "Assignments" && data && (
