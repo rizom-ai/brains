@@ -50,6 +50,9 @@ import {
 } from "./ui-utils";
 
 import { coordination } from "./project-coordination";
+import { ProjectPlan } from "./project-plan";
+import { TeamPulse, LivingBrief } from "./team-pulse";
+import { WorkDraft } from "./work-draft";
 import { TaskProposal } from "./task-proposal";
 const boardId = "action-board:board";
 const inboxId = "unified-inbox:inbox";
@@ -178,6 +181,7 @@ export default function ProjectHome({
       params.get("value"),
     ],
     enabled: !!principal && !!grouping && !creating,
+    refetchInterval: 300000,
     gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
@@ -367,6 +371,7 @@ export default function ProjectHome({
         </p>
       ) : (
         <>
+          <TeamPulse projects={page.data} roster={rosterRows} />
           {[
             { title: "Projects", items: carried },
             { title: "Without a carrier", items: free },
@@ -768,6 +773,54 @@ function Project({
             <h2 className={css("", s.eyebrow)}>Next step</h2>
             <div className={css("", s.step)}>{next || "No next step yet"}</div>
           </div>
+          <details className={css("", s.section)}>
+            <summary>Project records & brief</summary>
+            <div className={css("", s.stack)}>
+              {rows
+                .filter((row) =>
+                  ["review", "assignment", "milestone"].includes(
+                    row.entityType,
+                  ),
+                )
+                .map((row) => (
+                  <div key={`${row.entityType}:${row.id}`}>
+                    <Link navigate={navigate} to={entry(row)}>
+                      {entityTitle(row)}
+                    </Link>{" "}
+                    · {row.entityType} · {text(row, "status")}{" "}
+                    {people(row, "owner").map(person)}
+                  </div>
+                ))}
+              <WorkDraft
+                type="milestone"
+                label="New milestone"
+                brief={brief}
+                initial=""
+                body=""
+              />
+              <WorkDraft
+                type="assignment"
+                label="New assignment"
+                brief={brief}
+                initial=""
+                body=""
+              />
+              <WorkDraft
+                type="review"
+                label="New progress review"
+                brief={brief}
+                initial=""
+                body=""
+              />
+              {canCarry && <LivingBrief brief={brief} rows={rows} />}
+            </div>
+          </details>
+          <ProjectPlan
+            rows={rows}
+            project={project}
+            boardInstalled={board}
+            open={(row) => navigate(entry(row))}
+          />
           <details className={css("", s.section)}>
             <summary>
               Project health · {report.risks.length} cards to check

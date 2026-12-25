@@ -77,11 +77,15 @@ type Name =
   | "pane";
 
 export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
-  // In landscape Studio's own bar already names the page.
+  // The landscape bar names the page visually, but isn't a heading.
   pageHead: {
-    display: {
-      default: "block",
-      "@media (min-width: 641px) and (max-height: 520px)": "none",
+    display: "block",
+    "@media (min-width: 641px) and (max-height: 520px)": {
+      position: "absolute",
+      width: 1,
+      height: 1,
+      overflow: "hidden",
+      clipPath: "inset(50%)",
     },
   },
   detailHeader: {

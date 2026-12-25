@@ -1057,6 +1057,7 @@ describe("brain vault --json and comments on a note", () => {
           at: { line: 4, col: 25, endLine: 4, endCol: 38 },
         },
       ],
+      proposals: [],
     });
     expect(resolved).toMatchObject({
       status: "ok",
@@ -1136,6 +1137,95 @@ describe("brain vault --json and comments on a note", () => {
       id: 6,
       status: "ok",
       threads: [],
+      proposals: [],
+    });
+    other.close();
+    await running;
+  });
+
+  it("lists what the brain suggests where it is in the buffer, adds one to the comments and dismisses another", async () => {
+    await brain.write("note", "tea", TEA);
+    const said = {
+      entityType: "note",
+      entityId: "tea",
+      remarks: [
+        {
+          by: "usr_colleague",
+          name: "Colleague",
+          at: "2026-12-24T13:40:00.000Z",
+          text: "Three minutes makes it bitter.",
+        },
+      ],
+      conversationId: "room-tea",
+    };
+    await brain.propose({
+      ...said,
+      quote: "three minutes",
+      place: "Tea club",
+      key: "room-tea:12",
+    });
+    await brain.propose({
+      ...said,
+      quote: "Tea",
+      remarks: said.remarks.map((remark) => ({
+        ...remark,
+        at: "2026-12-24T13:50:00.000Z",
+      })),
+      key: "room-tea:13",
+    });
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "comments", id: 1, path: "tea.md", buffer: TEA });
+    const listed = await answerTo(other, "comments", 1);
+    const [first, second] = z
+      .object({ proposals: z.array(z.object({ id: z.string() })) })
+      .parse(listed).proposals;
+    other.send({
+      type: "comment",
+      id: 2,
+      path: "tea.md",
+      action: { act: "accept", threadId: first?.id },
+    });
+    const accepted = await answerTo(other, "commented", 2);
+    other.send({
+      type: "comment",
+      id: 3,
+      path: "tea.md",
+      action: { act: "dismiss", threadId: second?.id },
+    });
+    const dismissed = await answerTo(other, "commented", 3);
+    other.send({ type: "comments", id: 4, path: "tea.md", buffer: TEA });
+
+    expect(listed).toMatchObject({
+      status: "ok",
+      threads: [],
+      // As the brain gave them, not in the order of their passages.
+      proposals: [
+        {
+          passage: { quote: "three minutes" },
+          proposed: { place: "Tea club" },
+          remarks: [{ name: "Colleague" }],
+          at: { line: 3, col: 25, endLine: 3, endCol: 38 },
+        },
+        {
+          passage: { quote: "Tea" },
+          proposed: {},
+          at: { line: 1, col: 2, endLine: 1, endCol: 5 },
+        },
+      ],
+    });
+    expect(accepted).toMatchObject({
+      status: "ok",
+      thread: { id: first?.id, passage: { quote: "three minutes" } },
+    });
+    expect(accepted?.["thread"]).not.toHaveProperty("proposed");
+    expect(dismissed).toEqual({ type: "commented", id: 3, status: "ok" });
+    expect(await answerTo(other, "comments", 4)).toMatchObject({
+      status: "ok",
+      threads: [{ id: first?.id }],
+      proposals: [],
     });
     other.close();
     await running;

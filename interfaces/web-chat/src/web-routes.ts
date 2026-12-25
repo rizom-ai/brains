@@ -4,6 +4,7 @@ import {
   requireSameOriginRequest,
   type WebRouteDefinition,
 } from "@brains/sdk/internal/interface-runtime";
+import { webChatUploadMaxBodyBytes } from "./upload-handlers";
 
 interface WebChatRouteHandlers {
   handleChatPage(request: Request): Promise<Response>;
@@ -29,6 +30,19 @@ interface WebChatRouteHandlers {
   handleUploadRequest(request: Request): Promise<Response>;
   handleUploadDownloadRequest(request: Request): Promise<Response>;
 }
+
+/** A message of a million characters, each of which JSON may write in six
+ * bytes, as `\u00e9`. */
+const MESSAGE_MAX_BODY_BYTES = 8 * 1024 * 1024;
+
+/** An open entry of 250,000 characters (`chatCanvasLimit`), six bytes each. */
+const CANVAS_MAX_BODY_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Some clients send the conversation again with every message: up to 200
+ * messages, with files of up to 2 MB written into them.
+ */
+const CONVERSATION_MAX_BODY_BYTES = 32 * 1024 * 1024;
 
 interface CreateWebChatRoutesOptions {
   routePath: string;
@@ -94,6 +108,7 @@ export function createWebChatRoutes({
       method: "POST",
       public: true,
       role: "chat-api",
+      maxBodyBytes: CONVERSATION_MAX_BODY_BYTES,
       handler: (request): Promise<Response> =>
         handlers.handleChatRequest(request),
     },
@@ -108,6 +123,7 @@ export function createWebChatRoutes({
       path: paths.continuity,
       method: "POST",
       public: true,
+      maxBodyBytes: CANVAS_MAX_BODY_BYTES,
       handler: (request): Promise<Response> =>
         handlers.handleContinuityRequest(request),
     },
@@ -209,6 +225,7 @@ export function createWebChatRoutes({
       method: "POST",
       public: true,
       body: "other",
+      maxBodyBytes: webChatUploadMaxBodyBytes,
       handler: (request): Promise<Response> =>
         handlers.handleUploadRequest(request),
     },
@@ -223,6 +240,7 @@ export function createWebChatRoutes({
       path: "/api/agent/chat",
       method: "POST",
       public: true,
+      maxBodyBytes: MESSAGE_MAX_BODY_BYTES,
       handler: (request): Promise<Response> =>
         handlers.handleRemoteAgentChatRequest(request),
     },

@@ -1385,17 +1385,21 @@ end
 --- callback(nil, why). The open threads come in the order of their passages,
 --- those whose passage is gone after them, then the resolved ones. `at` is
 --- where the passage is in the buffer now, when it is there: lines from 1,
---- bytes of the line from 0, its end not included.
+--- bytes of the line from 0, its end not included. What the brain suggests
+--- as threads comes as a third argument, each as a thread is, with
+--- `proposed = { place }`: where it was said, when that has a name.
 function M.comments(buffer, callback)
   comments_request(buffer, { type = "comments", buffer = buffer_text(buffer) }, callback, function(event)
-    callback(event.threads or {})
+    -- A brain command from before suggestions tells of none.
+    callback(event.threads or {}, nil, event.proposals or {})
   end)
 end
 
 --- Do something with the comments on the note a buffer holds: { act =
 --- "open", selection, text }, { act = "answer", threadId, text }, { act =
---- "resolve" | "reopen" | "remove", threadId } or { act = "attach",
---- threadId, selection }, a selection counted as `at` is. callback(true), or
+--- "resolve" | "reopen" | "remove", threadId }, { act = "attach", threadId,
+--- selection }, a selection counted as `at` is, or, for what the brain
+--- suggests, { act = "accept" | "dismiss", threadId }. callback(true), or
 --- callback(nil, why).
 function M.comment(buffer, action, callback)
   if action.selection then
