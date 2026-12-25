@@ -15,9 +15,11 @@ import {
 } from "@brains/contracts";
 import type { Shell, ShellDependencies } from "@brains/core";
 import { keyFingerprint, signRequest } from "@brains/http-signatures";
-import { instantiatePluginPackageDefinition } from "@brains/plugins";
+import {
+  instantiatePluginPackageDefinition,
+  type MessageResponse,
+} from "@brains/plugins";
 import { JobQueueWorker } from "@brains/job-queue";
-import type { MessageResponse } from "@brains/messaging-service";
 import { trackPeerContent } from "@brains/operation-context";
 import {
   createMockProgressReporter,
