@@ -1,7 +1,7 @@
 {
   "name": "@brains/pamphlet",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1212",
+  "version": "0.2.0-alpha.1213",
   "description": "Pamphlet entity type — an argument for the public, printed as a folded booklet fitted to its pages",
   "dependencies": {
     "@brains/media-page-composer": "workspace:*",
