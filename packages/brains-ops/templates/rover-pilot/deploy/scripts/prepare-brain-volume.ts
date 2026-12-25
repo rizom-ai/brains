@@ -13,6 +13,29 @@ export const BRAIN_VOLUME_DIRECTORIES = [
 ] as const;
 
 /**
+ * Shell: mount the volume with the given fstab line, and each directory at its
+ * `/opt` path, now and at every boot, with Docker waiting for all of them.
+ */
+export const configureMountsShell: string = `configure_mounts() {
+  local name unit
+  {
+    echo "$1"
+    for name in "\${directories[@]}"; do
+      echo "$brain/$name /opt/$name none bind,nofail,x-systemd.requires-mounts-for=$volume 0 0"
+    done
+  } >> /etc/fstab
+  # The socket too: listening alone, it would keep every docker command waiting.
+  for unit in docker.service docker.socket; do
+    mkdir -p "/etc/systemd/system/$unit.d"
+    {
+      echo "[Unit]"
+      echo "RequiresMountsFor=$volume \${directories[*]/#//opt/}"
+    } > "/etc/systemd/system/$unit.d/brain-volume.conf"
+  done
+  systemctl daemon-reload
+}`;
+
+/**
  * Put a new server's durable directories in one btrfs subvolume on an empty
  * disk, each at the path a deploy already uses, so `brain backup --live` can
  * snapshot them at one moment.
@@ -37,6 +60,8 @@ fail() {
 }
 [ "$(id -u)" -eq 0 ] || fail "needs root"
 [ -b "$device" ] || fail "$device is not a disk"
+
+${configureMountsShell}
 
 prepared() {
   local source uuid
@@ -77,21 +102,7 @@ mkfs.btrfs --quiet "$device"
 uuid="$(blkid -p -s UUID -o value "$device")"
 
 mkdir -p "$volume" "\${directories[@]/#//opt/}"
-{
-  echo "UUID=$uuid $volume btrfs noatime,nofail,x-systemd.device-timeout=30s 0 0"
-  for name in "\${directories[@]}"; do
-    echo "$brain/$name /opt/$name none bind,nofail,x-systemd.requires-mounts-for=$volume 0 0"
-  done
-} >> /etc/fstab
-# The socket too: listening alone, it would keep every docker command waiting.
-for unit in docker.service docker.socket; do
-  mkdir -p "/etc/systemd/system/$unit.d"
-  {
-    echo "[Unit]"
-    echo "RequiresMountsFor=$volume \${directories[*]/#//opt/}"
-  } > "/etc/systemd/system/$unit.d/brain-volume.conf"
-done
-systemctl daemon-reload
+configure_mounts "UUID=$uuid $volume btrfs noatime,nofail,x-systemd.device-timeout=30s 0 0"
 
 mount "$volume"
 btrfs subvolume create "$brain" >/dev/null

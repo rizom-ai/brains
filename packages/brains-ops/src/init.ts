@@ -51,6 +51,7 @@ const starterFilePaths = [
   "deploy/scripts/predeploy-backup-remote-steps.ts",
   "deploy/scripts/predeploy-backup-report.ts",
   "deploy/scripts/prepare-brain-volume.ts",
+  "deploy/scripts/move-brain-volume.ts",
   "deploy/scripts/cloudflare-api.ts",
   "deploy/scripts/hetzner-api.ts",
   "deploy/scripts/install-health-watchdog.ts",
@@ -290,6 +291,9 @@ const stalenessChecks: Partial<Record<StarterFilePath, StalenessCheck>> = {
     hasOpsScriptFingerprint("GIT_SYNC_TOKEN"),
   "deploy/scripts/prepare-brain-volume.ts": hasOpsScriptFingerprint(
     "export async function prepareBrainVolume",
+  ),
+  "deploy/scripts/move-brain-volume.ts": hasOpsScriptFingerprint(
+    "export async function moveBrainVolume",
   ),
   "deploy/scripts/install-nightly-backup.ts": hasOpsScriptFingerprint(
     "/usr/local/sbin/brains-nightly-backup",
