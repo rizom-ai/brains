@@ -315,6 +315,8 @@ export {
   generateFrontmatter,
   extractVisibilityFromMarkdown,
   applyVisibilityToMarkdown,
+  applyGroupsToMarkdown,
+  extractGroupsFromMarkdown,
   hasVisibilityFrontmatter,
   type FrontmatterConfig,
 } from "./frontmatter";

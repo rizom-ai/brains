@@ -11,6 +11,7 @@ import type {
   EntityGroupingMembers,
   EntityRegistry,
 } from "./types";
+import type { RecordWithGroups } from "./entity-service-types";
 import type {
   QueryGroupingCatalogRequest,
   QueryGroupingMembersRequest,
@@ -871,6 +872,21 @@ export class EntityQueries {
       ? stale.length +
           (await this.reconcileDeclaredMetadata(entityType, tail.id))
       : stale.length;
+  }
+
+  public async listRecordsWithGroups(): Promise<RecordWithGroups[]> {
+    const rows = await this.db
+      .select({
+        entityType: entities.entityType,
+        id: entities.id,
+        groups: entities.groups,
+      })
+      .from(entities)
+      .where(isNotNull(entities.groups))
+      .orderBy(asc(entities.entityType), asc(entities.id));
+    return rows.flatMap(({ groups, ...address }) =>
+      groups?.length ? [{ ...address, groups }] : [],
+    );
   }
 
   public async listStoredIds(entityType: string): Promise<string[]> {

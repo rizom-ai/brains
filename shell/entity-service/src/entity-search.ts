@@ -359,6 +359,7 @@ export class EntitySearch {
         content: entities.content,
         contentHash: entities.contentHash,
         visibility: entities.visibility,
+        groups: entities.groups,
         created: entities.created,
         updated: entities.updated,
         metadata: entities.metadata,
@@ -457,6 +458,7 @@ export class EntitySearch {
         content: entities.content,
         contentHash: entities.contentHash,
         visibility: entities.visibility,
+        groups: entities.groups,
         created: entities.created,
         updated: entities.updated,
         metadata: entities.metadata,
@@ -759,6 +761,7 @@ export class EntitySearch {
       content: string;
       contentHash: string;
       visibility: ContentVisibility;
+      groups: string[] | null;
       created: number;
       updated: number;
       metadata: unknown;
@@ -780,6 +783,7 @@ export class EntitySearch {
           content: row.content,
           contentHash: row.contentHash,
           visibility: row.visibility,
+          groups: row.groups,
           created: row.created,
           updated: row.updated,
           metadata,

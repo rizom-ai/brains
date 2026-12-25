@@ -260,7 +260,7 @@ export function createMockEntityService(
       // `EntityInput<T>` leaves id, timestamps and contentHash to the service,
       // so the fake fills them the way the real one does rather than assuming
       // the caller passed a complete entity.
-      const input = request.entity;
+      const { groups, ...input } = request.entity;
       const now = new Date().toISOString();
       const id = input.id ?? `entity-${Date.now()}`;
       const entity: BaseEntity = {
@@ -273,6 +273,7 @@ export function createMockEntityService(
         metadata: input.metadata,
         entityType: input.entityType,
         contentHash: "",
+        ...(groups && { groups }),
       };
       store.types.add(entity.entityType);
       const { content, metadata } = store.serialize(
@@ -611,6 +612,7 @@ export function createMockEntityService(
     getEntityRaw: getEntityFake,
     sharingTarget: async () => null,
     readGrantedEntity: async () => null,
+    listRecordsWithGroups: async () => [],
     textSimilarity: async () => undefined,
     getEntityWriteSnapshot: async (
       request,

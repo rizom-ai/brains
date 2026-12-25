@@ -4,7 +4,9 @@ import {
   type RecordConflictResponse,
 } from "@brains/contracts";
 import {
+  canWriteGroups,
   canWriteVisibility,
+  extractGroupsFromMarkdown,
   requiredUpdateActions,
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
@@ -247,6 +249,7 @@ export class ConflictStore {
 
     const text = decodeLosingText(conflict.entity.content);
     const parsed = reads.deserializeEntity(text, target.entityType);
+    const groups = extractGroupsFromMarkdown(text);
     const { visibility: _policy, ...metadata } =
       parsed.metadata ?? target.metadata;
     const entity: BaseEntity = {
@@ -258,6 +261,8 @@ export class ConflictStore {
       metadata,
       // A text that names no visibility carries no opinion about it.
       visibility: parsed.visibility ?? target.visibility,
+      // Nor one that names no groups about those.
+      ...(groups && { groups }),
     };
 
     // Every action the write needs: publishing is not permission to edit.
@@ -276,6 +281,8 @@ export class ConflictStore {
         `Cannot set visibility to "${entity.visibility}" at ${actor.permissionLevel} permission`,
       );
     }
+    if (!canWriteGroups(actor.permissionLevel, target.groups, groups))
+      throw new Error("Only an Admin changes the groups an entry is kept for");
 
     const result = await writes.updateEntity({
       entity,

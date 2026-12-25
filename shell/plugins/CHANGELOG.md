@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- [#1972](https://github.com/rizom-ai/brains/pull/1972) [`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The actions a brain grants a people group under `permissions.groupActions` now apply to its members in Studio, through the brain's own tools and on the drive, and a member can move a group's entry to Shared in Studio. Making an entry public now takes the right to publish its type: a Trusted person without it saves new entries as shared, and is told to ask an Admin.
+- Updated dependencies [[`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64)]:
+  - @brains/entity-service@0.2.0-alpha.1204
+  - @brains/templates@0.2.0-alpha.1204
+  - @brains/ai-service@0.2.0-alpha.1204
+  - @brains/content-service@0.2.0-alpha.1204
+  - @brains/identity-service@0.2.0-alpha.1204
+  - @brains/mcp-service@0.2.0-alpha.1204
+  - @brains/messaging-service@0.2.0-alpha.1204
+  - @brains/job-queue@0.2.0-alpha.1204
+  - @brains/conversation-service@0.2.0-alpha.1204
+  - @brains/recurring-checks@0.2.0-alpha.1204
+  - @brains/atproto-contracts@0.2.0-alpha.1204
+  - @brains/content-formatters@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/site-composition@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+  - @brains/runtime-state@0.2.0-alpha.1204
+
 ## 0.2.0-alpha.1203
 
 ### Patch Changes
