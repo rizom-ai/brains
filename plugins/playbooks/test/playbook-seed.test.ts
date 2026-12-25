@@ -125,6 +125,7 @@ describe("operational reviews", () => {
             content: "A priority.",
             timestamp,
             metadata: {
+              userPermissionLevel: "admin",
               assistantTurn: {
                 startedAt: timestamp,
                 retrieved: [],
@@ -217,6 +218,7 @@ describe("operational reviews", () => {
             content,
             timestamp,
             metadata: {
+              userPermissionLevel: "admin",
               assistantTurn: {
                 startedAt: timestamp,
                 retrieved: [],
@@ -477,6 +479,7 @@ describe("operational reviews", () => {
             content: "Advice only: consider postponing until February.",
             timestamp,
             metadata: {
+              userPermissionLevel: "admin",
               assistantTurn: {
                 startedAt: timestamp,
                 retrieved: [

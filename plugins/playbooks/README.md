@@ -47,13 +47,17 @@ When playbooks are enabled, each of these capabilities adds an admin guide. Ask 
 
 The reviews use live records. Give a constraint or correct the first suggestion to shape the plan. Finishing a review means the plan was delivered in chat, not that items were cleared, opportunities pursued or cards moved. Ask for those actions separately; normal permissions and approvals apply.
 
-You can interrupt a review. Ask “Who owns that card?” or “Where were we?” without asking for a recommendation. To pick up where you left off, try “I have five minutes. What should I do first?” The completion check considers the request that prompted the answer, so advice about a separate task doesn't count toward the review.
+You can interrupt a review. Ask “Who owns that card?” or “Where were we?” without asking for a recommendation. To pick up where you left off, try “I have five minutes. What should I do first?” The completion check considers the request that prompted the answer and what the assistant said just before it. A short answer to its question, such as “Two hours”, can finish the review; advice about a separate task doesn't count toward it.
 
 If several reviews are open, name the one to continue: “Finish the Board review first.” A successful start identifies the review for that turn. Otherwise a named lookup can identify it, but checking progress alone never completes it. If the target is ambiguous, neither review gets the answer.
 
-A follow-up question doesn't reopen a completed review. Ask “Run the Board review again” for a fresh look at live records. Chat checks the current request before repeating a review; asking to finish the existing one isn't a request to start over. In the same conversation, `playbook_manage` returns a `completedReview` summary on a plain `start`; to deliberately repeat it, pass `completedReview.id` as `repeatAfter` with `action: start` and the same `playbookId`.
+A paused review can wait beside another guide in the same chat. A saved record counts for the guide whose current step asks for it. If two guides wait for the same kind of record, it counts for neither: close one of them first.
 
-On a fresh review in the same conversation, ask “What's changed since last time?” The comparison uses the last completed run of that review, not its recommendations. It covers up to 12 Board cards (including Inbox Action items) or opportunities opened in the answer that finished the review. It checks status, dates and changes to card owners or notes. The assistant still reads the live records for the details. A missing item isn't proof of completion.
+Start a review in a private chat. In a shared chat or a channel below admin level it refuses and says so, because its answer uses records that not everyone there may see.
+
+A follow-up question doesn't reopen a completed review. Ask “Run the Board review again” for a fresh look at live records. Chat checks the current request before repeating a review; asking to finish the existing one isn't a request to start over. A plain “Yes” to the assistant's offer to run it again is. In the same conversation, `playbook_manage` returns a `completedReview` summary on a plain `start`; to deliberately repeat it, pass `completedReview.id` as `repeatAfter` with `action: start` and the same `playbookId`.
+
+On a fresh review in the same conversation, ask “What's changed since last time?” The comparison uses the last completed run of that review, not its recommendations. A repeat you closed before it finished doesn't replace it. It covers up to 12 Board cards (including Inbox Action items) or opportunities opened in the answer that finished the review. It checks status, dates and changes to card owners or notes. The assistant still reads the live records for the details. A missing item isn't proof of completion.
 
 Only an exact read matching the saved revision can establish a baseline. The run keeps status and dates, with fingerprints rather than names or note text for change detection. `sinceLastReview` on a fresh start includes only records still available to the caller. Earlier runs without this evidence can't establish a comparison. Other conversations, unrelated guides and ordinary status requests don't receive it.
 
@@ -63,15 +67,17 @@ For example, after a review:
 - “Pass on this grant. Poor strategic fit.” Give the reason you want kept with the decision.
 - “Assign that card to me and make it due Thursday.” Check the proposed owner and date together before approving. If the card has changed, review the latest version first.
 
-Before chat appends a Board note, the configured model separately checks the current message for an explicit request. This check receives neither chat history nor attachments. If it can't verify a request, it leaves the note unsaved. It doesn't replace permissions or batch approval.
+Before chat appends a Board note, the configured model separately checks the current message for an explicit request. Of the chat, this check receives only what the assistant said just before, so “Yes” to its offer counts. It receives no attachments. If it can't verify a request, it leaves the note unsaved. It doesn't replace permissions or batch approval.
 
 These are ordinary Markdown playbooks, not scheduled jobs. After startup content is imported, only missing guides are seeded. To customize one, edit its stored `playbook/<id>.md` file. A stored guide is never overwritten or removed when capabilities change.
+
+A run follows the guide as it was when the run began. If you edit the guide while a run is open, that run can no longer finish. Its status says the guide changed; start the guide again to replace the run.
 
 ## Following a run
 
 In an admin conversation, Studio shows the current step above the composer. Expand it to see the steps, skip an optional step, or exit without undoing saved work. Discord, Slack and Matrix show a short line when the step changes instead. Say “skip” on an optional step, “exit the playbook” to end the guide, or ask for its status.
 
-Progress belongs to the conversation, not the person across platforms. Linear guides count tasks, not the closing message. Branching guides show the path taken and the current task rather than guessing a total.
+Progress belongs to the conversation, not the person across platforms. Only people in a guide's `audience` can follow it there: when others can read a chat, an admin guide neither shows up in its answers nor moves on, until the chat is private again. Linear guides count tasks, not the closing message. Branching guides show the path taken and the current task rather than guessing a total.
 
 ## How a step ends
 
@@ -103,7 +109,7 @@ In admin chat, matching create and update proposals offer one decision:
 - **Save for “Meeting handoff”** saves the record and checks it for this step. The button names the active guide. If the check fails, the record stays saved and the guide stays open.
 - **Cancel** makes no change.
 
-The guide choice belongs to that approval and that visit to the step. It cannot finish a later step or a restarted guide. In messaging chat, “yes for guide” selects the guide choice. When several approvals are pending, include the ID shown on the card: “yes for guide <approval-id>”. A client without this choice can save but cannot satisfy a verified write. A simple one-bullet write condition still works without a guide choice or a model call.
+The guide choice belongs to that approval and that visit to the step. It cannot finish a later step or a restarted guide. In messaging chat, “yes for guide” selects the guide choice. When several approvals are pending, include the ID shown on the card: “yes for guide <approval-id>”. If two open guides could take the same record, no guide choice is offered. A client without this choice can save but cannot satisfy a verified write. A simple one-bullet write condition still works without a guide choice or a model call.
 
 Only the submitted record's content and visibility go to the configured judge. A missing snapshot or one over 8,000 characters leaves the step open. Describe observable facts: the person chooses which meeting, and the check evaluates what the note contains.
 
