@@ -92,7 +92,7 @@ export function bindServiceSlot<TContext extends object>(
       const { keptTargets, kept, memberGroupNames } = entitySharingOf(context);
       return Object.freeze({ keptTargets, kept, memberGroupNames });
     },
-    peopleGroup: (groupId) => peopleGroupOf(context, owner.pluginId, groupId),
+    peopleGroup: (groupId) => peopleGroupOf(context, groupId),
     ...busBindingOf(context),
     ...recordsBindingOf(context, hooks),
     ...storesBindingOf(context),

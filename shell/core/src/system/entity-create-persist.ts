@@ -6,7 +6,10 @@ import {
   mergeMarkdownFrontmatter,
   parseMarkdown,
 } from "@brains/utils/markdown-frontmatter";
-import type { CreateInput } from "@brains/entity-service";
+import {
+  extractGroupsFromMarkdown,
+  type CreateInput,
+} from "@brains/entity-service";
 import type { ToolResponse } from "@brains/mcp-service";
 import type { SystemServices } from "./types";
 import {
@@ -107,6 +110,11 @@ export async function executeDirectCreate(
     };
   }
   try {
+    // Whether the caller may name them was settled when the create was asked.
+    const groups =
+      createInput.contentForm === "document" && createInput.content
+        ? extractGroupsFromMarkdown(createInput.content)
+        : undefined;
     const createOptions = {
       deduplicateId: true,
       ...(eventContext ? { eventContext } : {}),
@@ -125,6 +133,7 @@ export async function executeDirectCreate(
               ...(createInput.visibility !== undefined
                 ? { visibility: createInput.visibility }
                 : {}),
+              ...(groups && { groups }),
             },
             options: createOptions,
           })
@@ -137,6 +146,7 @@ export async function executeDirectCreate(
               ...(createInput.visibility !== undefined
                 ? { visibility: createInput.visibility }
                 : {}),
+              ...(groups && { groups }),
               created: new Date().toISOString(),
               updated: new Date().toISOString(),
             },

@@ -219,6 +219,7 @@ describe("a group's records on its members' drives", () => {
     const target = record && (await service.sharingTarget(record, true));
     if (!target) throw new Error(`No target for ${id}`);
     await auth.entityReadGrants.keepForGroup(adminId, boardId, target);
+    await service.updateEntity({ entity: { ...record, groups: ["Board"] } });
   }
   async function keep(id: string, entityType = "note"): Promise<void> {
     await add(entityType, id, "restricted");
@@ -394,7 +395,15 @@ describe("a group's records on its members' drives", () => {
     const before = await read();
     await give("minutes");
     await give("plan", "post");
-    expect(await read()).toEqual(before);
+    // Its file names the group, and nothing else is different.
+    const named = await read();
+    expect(named.pop()).toBe(
+      String(before.pop()).replace(
+        "visibility: restricted\n",
+        "visibility: restricted\ngroups:\n  - Board\n",
+      ),
+    );
+    expect(named).toEqual(before);
 
     expect(
       await status(admin, "PUT", "/dav/minutes.md", {
@@ -508,6 +517,70 @@ describe("a group's records on its members' drives", () => {
     expect(after?.visibility).toBe("restricted");
     expect(await status(bob, "GET", "/dav/minutes.md")).toBe(200);
     expect(await status(carol, "GET", "/dav/minutes.md")).toBe(404);
+  });
+
+  it("name their groups in a file only an Admin changes", async () => {
+    await keep("minutes");
+    const before = await stored("minutes");
+    const named = (groups: string): string =>
+      doc("Named", `${RESTRICTED}groups: ${groups}\n`);
+    for (const groups of ["[]", "[Finance]", "[Board, Finance]"])
+      expect(
+        await status(alice, "PUT", "/dav/minutes.md", { body: named(groups) }),
+      ).toBe(403);
+    expect(await stored("minutes")).toEqual(before);
+    // Nor on a record their role lets them write, or a new one.
+    const handbook = await stored("handbook");
+    for (const path of ["/dav/handbook.md", "/dav/agenda.md"])
+      expect(
+        await status(alice, "PUT", path, {
+          body: doc("Named", "visibility: shared\ngroups: [Board]\n"),
+        }),
+      ).toBe(403);
+    expect(await stored("handbook")).toEqual(handbook);
+    expect(await stored("agenda")).toBeNull();
+
+    // The same names, or none at all, leave the record with its group.
+    for (const body of [named("[Board]"), doc("Silent", RESTRICTED)]) {
+      expect(await status(alice, "PUT", "/dav/minutes.md", { body })).toBe(204);
+      expect((await stored("minutes"))?.groups).toEqual(["Board"]);
+    }
+    expect(await status(bob, "GET", "/dav/minutes.md")).toBe(200);
+
+    expect(
+      await status(admin, "PUT", "/dav/minutes.md", {
+        body: named("[Finance]"),
+      }),
+    ).toBe(204);
+    expect((await stored("minutes"))?.groups).toEqual(["Finance"]);
+    // One line taken out is a change to the file like any other.
+    expect(
+      await status(admin, "PUT", "/dav/minutes.md", { body: named("[]") }),
+    ).toBe(204);
+    expect((await stored("minutes"))?.groups).toBeUndefined();
+    expect(
+      await status(admin, "PUT", "/dav/agenda.md", { body: named("[Board]") }),
+    ).toBe(201);
+    expect((await stored("agenda"))?.groups).toEqual(["Board"]);
+    // Read as public it would open to everyone what is meant for a few.
+    for (const path of ["/dav/welcome.md", "/dav/new.md"])
+      expect(
+        await status(admin, "PUT", path, {
+          body: doc("Named", "visibility: public\ngroups: [Board]\n"),
+        }),
+      ).toBe(422);
+    expect(await stored("new")).toBeNull();
+    // An entry its group had is taken public, and the group's no longer.
+    expect(
+      await status(admin, "PUT", "/dav/agenda.md", {
+        body: doc("Named", "visibility: public\ngroups: [Board]\n"),
+      }),
+    ).toBe(204);
+    expect((await stored("agenda"))?.groups).toBeUndefined();
+    // A list of names is what the field holds.
+    expect(
+      await status(admin, "PUT", "/dav/agenda.md", { body: named("Board") }),
+    ).toBe(422);
   });
 
   it("are read but not saved with a read-only app password", async () => {

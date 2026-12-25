@@ -39,6 +39,7 @@
     "@brains/auth-service": "workspace:*",
     "@brains/build-tools": "workspace:*",
     "@brains/comments": "workspace:*",
+    "@brains/directory-sync": "workspace:*",
     "@brains/entity-service": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/templates": "workspace:*",

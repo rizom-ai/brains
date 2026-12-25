@@ -1,4 +1,5 @@
 import { parseConversationMessageMetadata } from "@brains/conversation-service";
+import { canWriteGroups, sameGroups } from "@brains/contracts";
 import type {
   BaseEntity,
   CreateExecutionContext,
@@ -35,6 +36,25 @@ export function notFoundHere(error: string, context: ToolContext): string {
   return PermissionService.hasPermission(shown, actingPermissionLevel(context))
     ? error
     : `${error}. Only what everyone in this conversation may see was looked at. Say so, and offer to do it privately instead.`;
+}
+
+/**
+ * Why this caller may not leave a record kept for the groups `next` names,
+ * or nothing. Naming one opens the record to its members, so only an Admin
+ * changes them; and a public record is kept for no group.
+ */
+export function groupsRefusal(
+  acting: Parameters<typeof canWriteGroups>[0],
+  stored: readonly string[] | undefined,
+  next: Pick<BaseEntity, "visibility" | "groups">,
+): string | undefined {
+  if (!canWriteGroups(acting, stored, next.groups))
+    return "Only an Admin changes the groups a record is kept for.";
+  return next.visibility === "public" &&
+    next.groups?.length &&
+    !sameGroups(stored, next.groups)
+    ? "A public record is not kept for groups. Set visibility to restricted, or remove the groups."
+    : undefined;
 }
 
 /** A guard's refusal, as the tool response it returns. */
