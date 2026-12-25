@@ -13,6 +13,14 @@ import {
 } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
 import { getErrorMessage } from "@brains/utils/error";
+import {
+  consentMissing,
+  noteWrittenFrom,
+  peerContentConsent,
+  withConsentAsked,
+  writeAgreed,
+  type PeerContentConsent,
+} from "./peer-content-consent";
 import { updateInputSchema, exactlyOneUpdateOperation } from "./schemas";
 import { uneditableFieldsError, updateModelInput } from "./field-changes";
 import { applyContentEdits } from "./content-edits";
@@ -314,13 +322,9 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
     input: UpdateInput,
     entity: BaseEntity,
     { operation, source, editedDocument }: NormalizedOperation,
+    consent: PeerContentConsent,
   ): ToolResponse => {
-    // Approval replays the exact typed operation. Edits stay compact and are
-    // reapplied against the reviewed content hash; a user-message source
-    // replays as its pinned reference, so approval re-reads the same text.
-    return {
-      needsConfirmation: true,
-      toolName: "system_update",
+    const asked = withConsentAsked(consent, input, {
       summary: `Update "${getEntityDisplayLabel(entity)}"?`,
       completionSummary: `Updated ${humanizeEntityType(entity.entityType)}.`,
       preview: buildUpdateDiff(
@@ -330,8 +334,20 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         operation,
         entityRegistry,
       ),
+      args: {},
+    });
+    // Approval replays the exact typed operation. Edits stay compact and are
+    // reapplied against the reviewed content hash; a user-message source
+    // replays as its pinned reference, so approval re-reads the same text.
+    return {
+      needsConfirmation: true,
+      toolName: "system_update",
+      summary: asked.summary,
+      completionSummary: asked.completionSummary,
+      preview: asked.preview,
       args: confirmationGate.buildArgs((confirmationToken) => ({
         ...input,
+        ...asked.args,
         ...(source ? { operation: { source } } : {}),
         id: entity.id,
         confirmed: true,
@@ -346,6 +362,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
     "Update an entity with exactly one typed operation: fields for partial frontmatter/metadata changes, content for a full replacement body you wrote, document for a whole replacement document (frontmatter and body) you wrote, edits for exact text patches, or source for replacement text the user supplied. Content is always a body: it is stored under the kept frontmatter and never read for frontmatter, so send frontmatter only in document or fields. For a fields change to an entity the user names, call this tool directly without reading the entity first. For small content changes, fetch the entity (an upload ref marked saved already holds its text, so edit that note without fetching it) and use the edits operation with exact oldText/newText pairs, several non-overlapping edits in one call, instead of regenerating the whole text. Never replace unchanged content with placeholders or ellipses. For a large rewrite whose text the user supplied, use the source operation with exact user-message boundaries instead of copying it into content. Requires confirmation; call this tool without confirmed to request that confirmation instead of asking for plain-text approval. For direct requests that provide exact IDs to set an existing image as an entity cover, call this tool on the target entity with the fields operation setting coverImageId to the image ID, even when ogImageId already points at that image; do not stop after lookup. Cover images use coverImageId and OG/social previews ogImageId; they are not interchangeable. To generate a new cover, use system_generate cover-image. For explicit publish requests, use the publishing tool if available instead of changing status here; a follow-up like 'publish it' targets the entity just read or updated.",
     updateInputSchema,
     async (input, context) => {
+      noteWrittenFrom(input);
       // Grouping fields come from a definitions entity, read when first
       // needed: read them before checking which fields a caller may set.
       await entityRegistry.ensureGroupingsCurrent(input.entityType);
@@ -450,9 +467,18 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       const brainOwned = await brainOwnedChange(target, operation, scope);
       if (brainOwned) return brainOwned;
 
+      const consent = peerContentConsent(
+        services,
+        { entityType: entity.entityType, visibility: next.visibility },
+        entity,
+      );
+      const missing = consentMissing(consent, input);
+      if (missing) return missing;
       return input.confirmed
-        ? commitUpdate(input, target, operation, context, scope)
-        : proposeUpdate(input, entity, normalized);
+        ? writeAgreed(() =>
+            commitUpdate(input, target, operation, context, scope),
+          )
+        : proposeUpdate(input, entity, normalized, consent);
     },
     {
       visibility: "trusted",

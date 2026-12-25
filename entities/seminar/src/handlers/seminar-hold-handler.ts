@@ -23,6 +23,7 @@ import {
   rejoinderMessage,
 } from "../lib/messages";
 import { seminarRecord } from "../lib/seminar-body";
+import { leaveSeminarUnmarked } from "../lib/unmarked-turns";
 import {
   CHAIR,
   type SeminarClosing,
@@ -376,6 +377,7 @@ export function seminarHoldJob(deps: SeminarHoldDeps): FirstPartyJobHandler {
     type: "hold",
     input: seminarHoldJobSchema,
     summarize: (data) => ({ question: data.question }),
-    process: ({ input }) => holdSeminar(deps, input),
+    process: ({ input }) =>
+      leaveSeminarUnmarked(() => holdSeminar(deps, input)),
   });
 }

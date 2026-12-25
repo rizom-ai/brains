@@ -561,7 +561,9 @@ describe("AT Protocol post publishing", () => {
       createContext({ ...createPost(), fromBrains: ["third.example"] }),
       { entityId: "post-123", dryRun: true },
     );
-    await expect(refused).rejects.toThrow("third.example shared");
+    await expect(refused).rejects.toThrow(
+      "Written from what third.example shared with this brain only. An admin can choose Allow sharing in Details.",
+    );
   });
 
   it("refuses to publish entities their projection does not deem publishable", async () => {

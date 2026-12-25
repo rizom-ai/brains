@@ -11,6 +11,7 @@ import {
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
 import {
+  internalFullScope,
   serviceRuntime,
   withJobHandlers,
   withTools,
@@ -64,6 +65,11 @@ export const seminarConfigSchema: z.ZodObject<{
 export type SeminarConfig = z.output<typeof seminarConfigSchema>;
 
 const AGENT_ENTITY_TYPE = "agent";
+
+/** One another brain's words went into is not public to read, but it is there. */
+const heldSeminars = internalFullScope(
+  "the brain's own seminars, redone and named apart whoever may read them",
+);
 
 /** The approved peers of the directory, as a seminar names them. */
 async function approvedPeers(runtime: ServiceRuntime): Promise<SeminarPeer[]> {
@@ -124,7 +130,11 @@ function redoDeps(
   const stored = (
     id: string,
   ): ReturnType<ServiceRuntime["entityReads"]["getEntity"]> =>
-    runtime.entityReads.getEntity({ entityType: seminar.type, id });
+    runtime.entityReads.getEntity({
+      entityType: seminar.type,
+      id,
+      visibilityScope: heldSeminars,
+    });
   return {
     ...turnDeps(runtime, config),
     load: async (id): Promise<StoredSeminar | null> => {
@@ -155,6 +165,7 @@ function holdDeps(
       (await runtime.entityReads.getEntity({
         entityType: seminar.type,
         id,
+        visibilityScope: heldSeminars,
       })) !== null,
     create: async (entity) =>
       (await runtime.entityWrites.createEntity({ entity })).entityId,

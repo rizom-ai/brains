@@ -2,6 +2,7 @@ import { writeOnCurrent } from "@brains/utils/write-on-current";
 import {
   internalFullScope,
   type ClassRuntimeStateStore,
+  outsidePeerContent,
 } from "@brains/sdk/internal/service-runtime";
 import { actorRefSchema, SdkError } from "@brains/contracts";
 import {
@@ -519,11 +520,14 @@ export class PublicationQueueService {
             : current.content;
         return { ...current, metadata, content };
       },
+      // It changes the status, and holds no word of the turn that asked.
       write: (changed, expectedContentHash) =>
-        this.context.entityService.updateEntity({
-          entity: changed,
-          options: { expectedContentHash, contentForm },
-        }),
+        outsidePeerContent(() =>
+          this.context.entityService.updateEntity({
+            entity: changed,
+            options: { expectedContentHash, contentForm },
+          }),
+        ),
     });
     if (expectedContentHash !== undefined && outcome !== "written")
       throw new SdkError("conflict", { publicMessage: PUBLICATION_CHANGED });

@@ -1,6 +1,7 @@
 import {
   ANSWER_LEVEL_METADATA_KEY,
   FROM_SHARED_COPY_METADATA_KEY,
+  READ_SHARED_COPY_METADATA_KEY,
   GROUP_RECORDS_METADATA_KEY,
   type ConversationMessageActor,
   type ConversationMessageMetadata,
@@ -46,6 +47,8 @@ export interface AgentMessageMetadata extends ConversationMessageMetadata {
   groupRecordsOf?: string[];
   /** The brains whose shared content the answer may hold. */
   fromSharedCopy?: string[];
+  /** Those the answer's own turn read. */
+  readSharedCopy?: string[];
   /** Legacy metadata key from older builds. Do not write new values. */
   entityMemoryNote?: string;
 }
@@ -82,6 +85,7 @@ export async function buildMessageMetadata(params: {
   answerLevel?: UserPermissionLevel | undefined;
   groupRecordsOf?: readonly string[] | undefined;
   fromSharedCopy?: readonly string[] | undefined;
+  readSharedCopy?: readonly string[] | undefined;
   canonicalIdentityResolver?: ActorEnricher;
 }): Promise<AgentMessageMetadata> {
   const {
@@ -97,6 +101,7 @@ export async function buildMessageMetadata(params: {
     answerLevel,
     groupRecordsOf = [],
     fromSharedCopy = [],
+    readSharedCopy = [],
     canonicalIdentityResolver,
   } = params;
   const enrichedActor = actor
@@ -129,6 +134,9 @@ export async function buildMessageMetadata(params: {
       : {}),
     ...(fromSharedCopy.length > 0
       ? { [FROM_SHARED_COPY_METADATA_KEY]: [...fromSharedCopy] }
+      : {}),
+    ...(readSharedCopy.length > 0
+      ? { [READ_SHARED_COPY_METADATA_KEY]: [...readSharedCopy] }
       : {}),
   };
 }

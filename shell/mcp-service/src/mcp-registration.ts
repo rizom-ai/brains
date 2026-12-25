@@ -1,13 +1,16 @@
 import {
   actorRefSchema,
   createExternalActorId,
+  namedBrains,
   PLUGIN_CHANNELS,
   type ActorRef,
 } from "@brains/contracts";
 import type { IMessageBus } from "@brains/messaging-service";
-import { trackPeerContent } from "@brains/operation-context";
 import {
-  toolResponseSchema,
+  peerContentReadHere,
+  trackPeerContent,
+} from "@brains/operation-context";
+import {
   toolSuccessSchema,
   toolErrorSchema,
   toolConfirmationSchema,
@@ -280,16 +283,35 @@ export function getToolAnnotations(tool: Tool): ToolAnnotations | undefined {
   return undefined;
 }
 
+/** What a result says of the other brains whose content the call read. */
+const sharedContentShape = {
+  fromBrains: z.array(z.string()).optional(),
+  sharedContent: z.string().optional(),
+};
+
+const toldResponseSchema = z.union([
+  toolSuccessSchema.extend(sharedContentShape),
+  toolErrorSchema.extend(sharedContentShape),
+  toolConfirmationSchema.extend(sharedContentShape),
+]);
+
+/** The rule for a caller that writes from what this call returned. */
+const sharedContentRule = (brains: readonly string[]): string =>
+  `This uses what ${namedBrains(brains)} shared with this brain only: pass these domains as writtenFrom when you save anything written from it.`;
+
 /** A handler already parsed its data. Advertise the output side of its schema,
  * but validate only the envelope here: transforms must not run a second time. */
-function protocolOutputSchema(tool: Tool): typeof toolResponseSchema {
-  if (!tool.outputSchema) return toolResponseSchema.meta({ type: "object" });
+function protocolOutputSchema(tool: Tool): typeof toldResponseSchema {
+  if (!tool.outputSchema) return toldResponseSchema.meta({ type: "object" });
   const declared = z.union([
-    toolSuccessSchema.extend({ data: tool.outputSchema }),
-    toolErrorSchema,
-    toolConfirmationSchema,
+    toolSuccessSchema.extend({
+      ...sharedContentShape,
+      data: tool.outputSchema,
+    }),
+    toolErrorSchema.extend(sharedContentShape),
+    toolConfirmationSchema.extend(sharedContentShape),
   ]);
-  return toolResponseSchema.meta({
+  return toldResponseSchema.meta({
     ...z.toJSONSchema(declared, { io: "output", unrepresentable: "any" }),
     type: "object",
   });
@@ -383,37 +405,43 @@ export function registerToolOnServer(
 
       try {
         // One call is a turn of its own: what it writes is written from what
-        // it read, as in a chat.
-        const response = await trackPeerContent(() =>
-          messageBus.send({
-            type: PLUGIN_CHANNELS.toolExecute(pluginId),
-            payload: {
-              toolName: tool.name,
-              args: params,
-              progressToken,
-              // The bus is in-process, so the owning plugin reports progress
-              // straight to the calling client.
-              ...(progressToken !== undefined && {
-                sendProgress: (
-                  notification: ProgressNotification,
-                ): Promise<void> =>
-                  ctx.mcpReq.notify({
-                    method: "notifications/progress",
-                    params: { progressToken, ...notification },
-                  }),
-              }),
-              interfaceType,
-              actor,
-              ...(displayName ? { displayName } : {}),
-              conversationId,
-              channelId,
-              channelName,
-              userPermissionLevel: permissionLevel,
-              isAnchor,
-              signal: ctx.mcpReq.signal,
-            },
-            sender: "MCPService",
-          }),
+        // it read, as in a chat. Its caller is told of what it read, since
+        // nobody here can see what they write from it next.
+        const { response, fromBrains } = await trackPeerContent(
+          async () => {
+            const response = await messageBus.send({
+              type: PLUGIN_CHANNELS.toolExecute(pluginId),
+              payload: {
+                toolName: tool.name,
+                args: params,
+                progressToken,
+                // The bus is in-process, so the owning plugin reports progress
+                // straight to the calling client.
+                ...(progressToken !== undefined && {
+                  sendProgress: (
+                    notification: ProgressNotification,
+                  ): Promise<void> =>
+                    ctx.mcpReq.notify({
+                      method: "notifications/progress",
+                      params: { progressToken, ...notification },
+                    }),
+                }),
+                interfaceType,
+                actor,
+                ...(displayName ? { displayName } : {}),
+                conversationId,
+                channelId,
+                channelName,
+                userPermissionLevel: permissionLevel,
+                isAnchor,
+                signal: ctx.mcpReq.signal,
+              },
+              sender: "MCPService",
+            });
+            return { response, fromBrains: peerContentReadHere() };
+          },
+          [],
+          "input",
         );
         const normalizedResponse = normalizeToolExecutionMessageResponse(
           response,
@@ -427,11 +455,19 @@ export function registerToolOnServer(
         const reply: ToolResponse = normalizedResponse.success
           ? normalizedResponse.data
           : normalizedResponse;
+        const told =
+          fromBrains.length > 0
+            ? {
+                ...reply,
+                fromBrains,
+                sharedContent: sharedContentRule(fromBrains),
+              }
+            : reply;
         return {
           ...("success" in reply && !reply.success && { isError: true }),
-          structuredContent: reply,
+          structuredContent: told,
           content: [
-            { type: "text" as const, text: JSON.stringify(reply, null, 2) },
+            { type: "text" as const, text: JSON.stringify(told, null, 2) },
           ],
         };
       } catch (error) {

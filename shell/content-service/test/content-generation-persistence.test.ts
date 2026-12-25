@@ -25,7 +25,7 @@ import {
   createTestEntityAdapter,
   createMockDataSourceRegistry,
 } from "@brains/entity-service/test";
-import { notePeerContent } from "@brains/operation-context";
+import { notePeerContent, trackPeerContent } from "@brains/operation-context";
 import { createMockJobQueueService } from "@brains/job-queue/test";
 import { createMockAIService } from "@brains/ai-service/test";
 import { InMemoryTemplateRegistry, PermissionService } from "@brains/templates";
@@ -218,10 +218,16 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
       notePeerContent(["third.example"]);
       return "# Generated chapter";
     });
-    await handler.process(await plan(), "job", createMockProgressReporter());
+    // As the queue runs every job.
+    const run = async (job: ContentGenerationJobData): Promise<void> => {
+      await trackPeerContent(() =>
+        handler.process(job, "job", createMockProgressReporter()),
+      );
+    };
+    await run(await plan());
     // Generated again, from this brain's own content: still that entry.
     generate.mockResolvedValue("# Generated again");
-    await handler.process(await plan(true), "2", createMockProgressReporter());
+    await run(await plan(true));
     expect(
       await entities.getEntityRaw({
         entityType: "book-section",

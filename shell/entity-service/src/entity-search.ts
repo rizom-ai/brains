@@ -20,7 +20,7 @@ import { entities } from "./schema/entities";
 import type { SharingTarget } from "./entity-sharing";
 import { keptTargetsSchema } from "./kept-targets";
 import { readerConditions, withheldFromPeerBrain } from "./reader-conditions";
-import { noteRowRead } from "./peer-content-reads";
+import { noteEntryRead } from "./peer-content-reads";
 import { SemanticIndexingDisabledError } from "./errors";
 import {
   publishedAcrossTypesCondition,
@@ -778,7 +778,7 @@ export class EntitySearch {
       (await this.fileTexts?.(results)) ?? new Map<string, string>();
 
     for (const row of results) {
-      noteRowRead(row);
+      noteEntryRead(row);
       try {
         const metadata = entityMetadataSchema.parse(row.metadata);
 

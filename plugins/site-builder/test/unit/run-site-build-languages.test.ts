@@ -13,6 +13,7 @@ import { createTestPipelineContext } from "../pipeline-context";
 import { runSiteBuild } from "../../src/lib/run-site-build";
 import type { StaticSiteBuilderFactory } from "../../src/lib/static-site-builder";
 import type { SiteViewTemplate } from "../../src/lib/site-view-template";
+import type { KeptHereContent } from "../../src/lib/site-builder-services";
 import { TestLayout } from "../test-helpers";
 
 const HOME: RouteDefinitionInput = {
@@ -46,6 +47,8 @@ interface Page {
 
 describe("runSiteBuild languages", () => {
   let testDir: string;
+  /** What the build that ran last reported. */
+  let warnings: string[] = [];
 
   beforeEach(async () => {
     testDir = await fs.mkdtemp(join(tmpdir(), "run-site-build-languages-"));
@@ -58,10 +61,14 @@ describe("runSiteBuild languages", () => {
   async function build(
     savedCopy: Record<string, string>,
     layoutCopy?: SiteLayoutCopy,
+    keptHere: KeptHereContent[] = [],
   ): Promise<Page[]> {
     const { pipeline } = createTestPipelineContext([HOME]);
     pipeline.services.getViewTemplate = (name): SiteViewTemplate | undefined =>
       name === coverTemplate.name ? coverTemplate : undefined;
+    pipeline.services.listKeptHereContent = async (): Promise<
+      KeptHereContent[]
+    > => keptHere;
     pipeline.services.hasSavedContent = async (id): Promise<boolean> =>
       id in savedCopy;
     pipeline.services.resolveTemplateContent = async (
@@ -133,6 +140,7 @@ describe("runSiteBuild languages", () => {
       signal: new AbortController().signal,
     });
     expect(result.errors ?? []).toEqual([]);
+    warnings = result.warnings ?? [];
     return pages;
   }
 
@@ -143,6 +151,16 @@ describe("runSiteBuild languages", () => {
       { id: "home", path: "/", language: "en", line: "Hello" },
       { id: "zh-tw:home", path: "/zh-tw", language: "zh-TW", line: "你好" },
     ]);
+  });
+
+  it("says which text it left out for what another brain shared, and how to show it", async () => {
+    await build({}, undefined, [
+      { id: "home:cover", fromBrains: ["third.example"] },
+    ]);
+
+    expect(warnings).toContain(
+      "The site leaves out the text of home:cover. Written from what third.example shared with this brain only. An admin can choose Allow sharing in Details.",
+    );
   });
 
   it("lists both versions of the page in the sitemap", async () => {

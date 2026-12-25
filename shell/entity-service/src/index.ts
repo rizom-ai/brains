@@ -344,6 +344,8 @@ export type {
   PaginateResult,
 } from "./pagination";
 export { findEntityByIdentifier, resolveEntityOrError } from "./find-entity";
+export { ownWordsRefusal } from "./entity-write-planner";
+export { brainsBehind, noteEntryRead } from "./peer-content-reads";
 export type { EntityLookupOptions, ResolvedEntity } from "./find-entity";
 export { editableFieldsOf } from "./editable-fields";
 export {

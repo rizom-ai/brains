@@ -244,11 +244,29 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
   count, not the sharing protocol, not a site page, a feed or a published
   post, and topics and other derived entries are made without it.
   - It is marked when a turn, a confirmed action, a single tool call or a job
-    one of them queued creates, changes or generates it after reading a copy,
-    an entry already marked, a peer's text (`agent_shared_entities` with
-    `show`) or a peer's answer (`agent_call`, `network_ask`), or with a
-    marked answer in the conversation the model was given. Listing contacts,
-    reading a peer's card or listing what a peer shares marks nothing.
+    creates, changes or generates it after reading a copy, an entry already
+    marked, a peer's text (`agent_shared_entities` with `show`) or a peer's
+    answer (`agent_call`, `network_ask`). A job also carries what the turn
+    that queued it had read.
+  - **Only a read that hands over content counts.** Getting an entry, a search
+    result that quotes it and its text given to a model all count. A list
+    row, which is a title and fields, does not, nor does an entry a search
+    looked at and did not return, listing contacts, reading a peer's card or
+    listing what a peer shares.
+  - An answer that read such content counts for the conversation while it is
+    among the messages the model is given, the last 50. An answer that only
+    had one of those before it does not pass it on, so the effect ends 50
+    messages after the last real read.
+  - **A public entry never leaves the site unannounced.** When a write would
+    keep a public entry here, the approval names the brains and says what
+    happens, and the person applies it or cancels. A direct tool call is
+    refused with the same words until it says `keepHere: true`. A tool that
+    has no approval of its own is refused. A site build warns about each
+    section text it leaves out.
+  - What the brain says of itself (`anchor-profile`, `brain-character`,
+    `site-info`) is told to anyone, so a write to it from such a turn is
+    refused. Make the change in Studio, or in a conversation that did not use
+    their content.
   - An admin ends it for one entry with **Allow sharing** in Studio, which
     the audit log records. Nothing else does: a save that leaves the field out
     keeps it. Removing `fromBrains` from the file in the content repo also
@@ -256,9 +274,15 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
     the repo's history records it.
   - An image has no header, so its mark is stored with the entry only and is
     lost if the brain is rebuilt from its files, as an image's visibility is.
-  - Entries written before this existed are not marked. Text a person carries
-    over themselves, or an outside assistant writes in a separate call from
-    the one it read with, is not either.
+  - **The rule for an outside assistant.** Each MCP call is a turn of its own,
+    so the brain cannot see what an assistant writes from an earlier call. A
+    result that used a peer's content names the peers in `fromBrains`: pass
+    those domains as `writtenFrom` to `system_create`, `system_update` or
+    `system_generate` when saving anything written from it. It only adds
+    brains to what the call itself read.
+  - Entries written before this existed are not marked, nor is text a person
+    carries over themselves. A seminar, which is held to be published, is not
+    marked by the answers it collects.
 - **A copy stays current while its owner shares it.** A daily check asks the
   owner again. New text replaces the copy. When the owner answers that it
   shares the entity no longer, the text is erased and a stub stays: the

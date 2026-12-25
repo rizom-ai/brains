@@ -4,6 +4,7 @@ import {
   type BaseEntity,
 } from "@brains/entity-service";
 import type { Tool } from "@brains/mcp-service";
+import { outsidePeerContent } from "@brains/operation-context";
 import {
   convertMarkdownLinks,
   convertWikiLinks,
@@ -191,10 +192,13 @@ async function planConversion(
         // Every entry the caller may see: a list without a scope is public
         // only, and most links sit in team-only notes.
         .map((entityType) =>
-          entityService.listEntities({
-            entityType,
-            options: { filter: { visibilityScope } },
-          }),
+          // Each entry is rewritten from itself alone, never from the others.
+          outsidePeerContent(() =>
+            entityService.listEntities({
+              entityType,
+              options: { filter: { visibilityScope } },
+            }),
+          ),
         ),
     )
   ).flat();
@@ -290,10 +294,12 @@ export function createConvertLinksTool(services: SystemServices): Tool {
             const entry = `${entity.entityType}/${entity.id}`;
             const links = conversion.changes.length;
             try {
-              const result = await services.entityService.updateEntity({
-                entity: { ...entity, content: conversion.content },
-                options: { expectedContentHash: entity.contentHash },
-              });
+              const result = await outsidePeerContent(() =>
+                services.entityService.updateEntity({
+                  entity: { ...entity, content: conversion.content },
+                  options: { expectedContentHash: entity.contentHash },
+                }),
+              );
               return {
                 entry,
                 links,

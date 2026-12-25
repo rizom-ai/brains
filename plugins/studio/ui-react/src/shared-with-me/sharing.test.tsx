@@ -117,7 +117,12 @@ it("says whose content an entry came from, and asks before letting it out", asyn
   expect(sent).toEqual([
     [
       "/tools/studio/api/clear-from-brains",
-      { entityType: "note", id: "id", contentHash: "hash" },
+      {
+        entityType: "note",
+        id: "id",
+        contentHash: "hash",
+        fromBrains: ["atlas.example"],
+      },
     ],
   ]);
   expect(cleared).toBe(1);

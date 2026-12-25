@@ -2,10 +2,14 @@ import { and, eq } from "drizzle-orm";
 import {
   distinctBrains,
   groupsAtVisibility,
+  keptHereNotice,
+  namedBrains,
   sameBrains,
+  SdkError,
   SHARED_COPY_ENTITY_TYPE,
+  WRITE_APART_REMEDY,
 } from "@brains/contracts";
-import { peerContentRead } from "@brains/operation-context";
+import { peerContentAsk, peerContentRead } from "@brains/operation-context";
 import { createId } from "@brains/utils/id";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
@@ -92,15 +96,22 @@ function keptFor(
  * read for it to those the entry and its document name, so no writer has to
  * know the rule, or can clear it by leaving the field out. Only a write that
  * states them, a file's import or an owner's decision, may drop one. A copy
- * is that brain's own entry, not one written from it.
+ * is that brain's own entry, not one written from it, and what the brain says
+ * of itself is never one: a file that says so is not believed.
  */
 function writtenFrom(
+  registry: EntityRegistry,
   entity: BaseEntity,
   options: Pick<UpdateEntityOptions, "statesFromBrains"> | undefined,
   stored: readonly string[] | undefined,
 ): BaseEntity {
   const { fromBrains = [], ...rest } = entity;
   if (entity.entityType === SHARED_COPY_ENTITY_TYPE) return rest;
+  if (
+    options?.statesFromBrains &&
+    registry.getEntityTypeConfig(entity.entityType).ownWordsOnly
+  )
+    return rest;
   const brains = distinctBrains(
     options?.statesFromBrains
       ? fromBrains
@@ -112,6 +123,42 @@ function writtenFrom(
         ],
   );
   return brains.length > 0 ? { ...rest, fromBrains: brains } : rest;
+}
+
+/**
+ * Why a write from other brains' words may not happen, when it may not. What
+ * the brain says of itself is told to anyone, so it takes none. Another
+ * public entry would leave the site: a person who can be asked is told
+ * before that, never after. One that is kept here already changes nothing.
+ */
+export function ownWordsRefusal(
+  registry: Pick<EntityRegistry, "getEntityTypeConfig">,
+  entity: Pick<BaseEntity, "entityType">,
+  brains: readonly string[],
+): string | undefined {
+  return brains.length > 0 &&
+    registry.getEntityTypeConfig(entity.entityType).ownWordsOnly
+    ? `This is what the brain says of itself to anyone, so it cannot be written from what ${namedBrains(brains)} shared with this brain only. Make the change in Studio, or in a conversation that did not use their content.`
+    : undefined;
+}
+
+function assertMayStayHere(
+  registry: EntityRegistry,
+  entity: BaseEntity,
+  stored: { fromBrains: readonly string[] | null } | undefined,
+): void {
+  const { fromBrains = [] } = entity;
+  const refusal = ownWordsRefusal(registry, entity, fromBrains);
+  if (refusal) throw new SdkError("invalid_input", { publicMessage: refusal });
+  if (
+    fromBrains.length > 0 &&
+    entity.visibility === "public" &&
+    !stored?.fromBrains?.length &&
+    peerContentAsk()
+  )
+    throw new SdkError("invalid_input", {
+      publicMessage: `Nothing was saved. ${keptHereNotice(fromBrains)} ${WRITE_APART_REMEDY}`,
+    });
 }
 
 export interface FoldRemoval {
@@ -237,10 +284,12 @@ export class EntityWritePlanner {
       entityWithDefaults,
     );
     const validatedEntity = writtenFrom(
+      this.entityRegistry,
       keptFor(requested, requested.groups),
       options,
       undefined,
     );
+    assertMayStayHere(this.entityRegistry, validatedEntity, undefined);
 
     await validatePersist(this.entityRegistry, validatedEntity, "create");
     options?.signal?.throwIfAborted();
@@ -372,6 +421,7 @@ export class EntityWritePlanner {
     // A write that says nothing about groups keeps the stored ones.
     const policy = await this.storedPolicy(requested);
     const validatedEntity = writtenFrom(
+      this.entityRegistry,
       keptFor(requested, requested.groups ?? policy.groups),
       options,
       policy.fromBrains,
@@ -446,6 +496,8 @@ export class EntityWritePlanner {
       );
       return { stale: true, entityId: validatedEntity.id };
     }
+
+    assertMayStayHere(this.entityRegistry, validatedEntity, existingEntity);
 
     if (
       fold &&

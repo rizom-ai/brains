@@ -25,6 +25,14 @@ export const GROUP_RECORDS_METADATA_KEY = "groupRecordsOf" as const;
  */
 export const FROM_SHARED_COPY_METADATA_KEY = "fromSharedCopy" as const;
 
+/**
+ * On an answer whose own turn read what other brains shared: their domains.
+ * Only these mark the answers after them: one marked for an earlier answer
+ * alone passes nothing on, so the effect ends when the last real read leaves
+ * the history.
+ */
+export const READ_SHARED_COPY_METADATA_KEY = "readSharedCopy" as const;
+
 interface StoredMessage {
   id: string;
   role: string;
@@ -60,6 +68,15 @@ export function sharedContentBrains(
 ): string[] {
   return readFromBrains(
     coerceConversationMetadata(message.metadata)[FROM_SHARED_COPY_METADATA_KEY],
+  );
+}
+
+/** The brains whose shared content an answer's own turn read, by domain. */
+export function brainsReadFor(
+  message: Pick<StoredMessage, "metadata">,
+): string[] {
+  return readFromBrains(
+    coerceConversationMetadata(message.metadata)[READ_SHARED_COPY_METADATA_KEY],
   );
 }
 

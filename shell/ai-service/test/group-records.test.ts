@@ -71,7 +71,8 @@ describe("a turn that reads a group's own records", () => {
           metadata: JSON.stringify(metadata ?? {}),
         });
       },
-      getMessages: async () => [...history],
+      getMessages: async (_id, options) =>
+        history.slice(-(options?.limit ?? history.length)),
       countMessages: async () => history.length,
       getConversation: async () => null,
       listConversations: async () => [],
@@ -246,7 +247,10 @@ describe("a turn that reads a group's own records", () => {
       role: "assistant",
       content: "Their budget is 40.",
       timestamp: "2026-12-01T00:00:00.000Z",
-      metadata: JSON.stringify({ fromSharedCopy: ["third.example"] }),
+      metadata: JSON.stringify({
+        fromSharedCopy: ["third.example"],
+        readSharedCopy: ["third.example"],
+      }),
     });
     next = "propose";
     const { pendingConfirmations } = await ask(speaker("alice"), "Edit it");
@@ -259,6 +263,34 @@ describe("a turn that reads a group's own records", () => {
       undefined,
       ["third.example"],
       ["third.example"],
+    ]);
+  });
+
+  it("no longer passes it on once the answer itself is out of the history", async () => {
+    history.push({
+      id: "copy",
+      conversationId: "room",
+      role: "assistant",
+      content: "Their budget is 40.",
+      timestamp: "2026-12-01T00:00:00.000Z",
+      metadata: JSON.stringify({
+        fromSharedCopy: ["third.example"],
+        readSharedCopy: ["third.example"],
+      }),
+    });
+    // Two messages a turn, and a turn is given the last fifty.
+    await Array.from({ length: 30 }).reduce<Promise<void>>(async (before) => {
+      await before;
+      await ask(speaker("alice"));
+    }, Promise.resolve());
+
+    const marked = history.flatMap(({ metadata }, index) =>
+      JSON.parse(String(metadata))["fromSharedCopy"] ? [index] : [],
+    );
+    // Its own place, then every answer given while it was in the history.
+    expect(marked).toEqual([
+      0,
+      ...Array.from({ length: 25 }, (_, turn) => 2 * turn + 2),
     ]);
   });
 

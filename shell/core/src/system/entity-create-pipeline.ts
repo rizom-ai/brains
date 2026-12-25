@@ -11,6 +11,13 @@ import {
 } from "@brains/mcp-service";
 import type { z } from "@brains/utils/zod";
 import { entityActionRefusal } from "./entity-action-policy";
+import {
+  consentMissing,
+  withConsentAsked,
+  writeAgreed,
+  type PeerContentConsent,
+  type PeerContentInput,
+} from "./peer-content-consent";
 import type { createInputSchema } from "./schemas";
 import type { SystemServices } from "./types";
 import {
@@ -112,22 +119,23 @@ export interface CreateConfirmationRequest {
  */
 export async function confirmOrRun(params: {
   gate: ConfirmationGate;
-  input: {
-    confirmed?: true | undefined;
-    confirmationToken?: string | undefined;
-  };
+  input: PeerContentInput & { confirmationToken?: string | undefined };
+  /** What the person is told of the words it is written from. */
+  consent: PeerContentConsent;
   replacesFailed: FailedCreateTarget | undefined;
   confirmation: () => CreateConfirmationRequest;
   run: () => Promise<ToolResponse>;
 }): Promise<ToolResponse> {
-  const { gate, input, replacesFailed } = params;
+  const { gate, input, replacesFailed, consent } = params;
   if (input.confirmed) {
     const gateError = gate.validateConfirmed(input.confirmationToken, input);
     if (gateError) return gateError;
-    return params.run();
   }
+  const missing = consentMissing(consent, input);
+  if (missing) return missing;
+  if (input.confirmed) return writeAgreed(params.run);
   const { toolName, summary, completionSummary, preview, args } =
-    params.confirmation();
+    withConsentAsked(consent, input, params.confirmation());
   return {
     needsConfirmation: true,
     toolName,

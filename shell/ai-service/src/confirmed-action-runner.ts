@@ -33,7 +33,7 @@ import {
   buildAgentContactCandidates,
   buildEntityMemoryRefs,
 } from "./entity-memory-refs";
-import { notePeerContent } from "@brains/operation-context";
+import { inheritPeerContent } from "@brains/operation-context";
 import { readForTurn } from "./turn-reads";
 import { buildConfirmedActionResult } from "./confirmed-action";
 import { composeConfirmationReply } from "./confirmation-reply";
@@ -198,7 +198,7 @@ export class ConfirmedActionRunner {
       signal?.throwIfAborted();
       // What was approved was written in this conversation, from whatever its
       // answers were made from.
-      notePeerContent(
+      inheritPeerContent(
         await this.messages.sharedContentBehind(
           conversationId,
           userPermissionLevel,

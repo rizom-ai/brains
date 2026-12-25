@@ -96,6 +96,7 @@ function addPlaybookEntity(
   body: PlaybookBody = playbookBody,
   id = "rover-onboarding",
   metadata: Partial<PlaybookFrontmatter> = {},
+  fromBrains?: string[],
 ): void {
   const frontmatter: PlaybookFrontmatter = {
     title: "Rover Onboarding",
@@ -113,6 +114,7 @@ function addPlaybookEntity(
       metadata: frontmatter,
       // The stored document's hash, as the entity store keeps it.
       contentHash: computeContentHash(content),
+      ...(fromBrains && { fromBrains }),
     },
   ]);
 }
@@ -1285,6 +1287,35 @@ describe("PlaybooksPlugin", () => {
       lifecycle: "onboarding",
       starterPrompt: "Start the Rover onboarding playbook.",
     });
+  });
+
+  it("offers no playbook written from what another brain shared", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    await installPlaybooks(harness, {
+      triggers: { "first-admin-web-chat": true },
+    });
+    addPlaybookEntity(
+      harness,
+      playbookBody,
+      "rover-onboarding",
+      {
+        trigger: "first-admin-web-chat",
+        lifecycle: "onboarding",
+        starterText: "Set up Rover",
+        starterPrompt: "Start the Rover onboarding playbook.",
+      },
+      ["third.example"],
+    );
+
+    const response = startersAnswerSchema.parse(
+      await harness.sendMessage("playbooks:lifecycle-starters", {
+        lifecycle: "onboarding",
+        interfaceType: "web-chat",
+        userPermissionLevel: "admin",
+      }),
+    );
+
+    expect(response.starters).toEqual([]);
   });
 
   it("does not return metadata-triggered starters unless the trigger is enabled", async () => {

@@ -10,6 +10,7 @@ import { siteBuildRequestContract } from "@brains/contracts";
 import {
   classEntityServiceOf,
   internalFullScope,
+  outsidePeerContent,
   type ClassRuntimeState,
   type ClassRuntimeStateStore,
   type ServiceRuntime,
@@ -133,10 +134,13 @@ async function writeMetadata(
   stored: StoredReference,
   metadata: ReferenceMetadata,
 ): Promise<void> {
-  await context.entityService.updateEntity({
-    entity: { ...stored.entity, metadata },
-    options: { expectedContentHash: stored.entity.contentHash },
-  });
+  // From its author's record alone, never from the references beside it.
+  await outsidePeerContent(() =>
+    context.entityService.updateEntity({
+      entity: { ...stored.entity, metadata },
+      options: { expectedContentHash: stored.entity.contentHash },
+    }),
+  );
 }
 
 /**

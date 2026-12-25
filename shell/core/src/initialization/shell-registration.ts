@@ -67,6 +67,7 @@ export function registerBrainCharacterSupport(
       projectionSourceRole: "excluded",
       // The brain's public identity: its dashboard and agent card show it.
       fixedVisibility: "public",
+      ownWordsOnly: true,
     },
   );
   logger.debug("Brain character entity support registered");
@@ -81,7 +82,11 @@ export function registerAnchorProfileSupport(
     SHELL_ENTITY_TYPES.ANCHOR_PROFILE,
     profileAdapter.schema,
     profileAdapter,
-    { classification: "system", projectionSourceRole: "canonical" },
+    {
+      classification: "system",
+      projectionSourceRole: "canonical",
+      ownWordsOnly: true,
+    },
   );
   logger.debug("Anchor profile entity support registered");
 }

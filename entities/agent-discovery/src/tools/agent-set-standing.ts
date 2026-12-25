@@ -16,6 +16,7 @@ import {
   type AuthBackend,
   type Tool,
   type ToolResponse,
+  outsidePeerContent,
 } from "@brains/sdk/internal/service-runtime";
 import type { AgentContext, AgentNetwork } from "../lib/agent-context";
 import { parseAgentEntity, rewriteAgentContent } from "../lib/agent-content";
@@ -140,18 +141,21 @@ async function showContact(
   status: "approved" | "archived",
 ): Promise<void> {
   if (entity.metadata.status === status) return;
-  await context.entityService.updateEntity({
-    entity: {
-      ...entity,
-      content: rewriteAgentContent(parseAgentEntity(entity), {
-        status,
-        ...(status === "approved"
-          ? { introducedBy: undefined, hops: undefined }
-          : {}),
-      }),
-      metadata: { ...entity.metadata, status },
-    },
-  });
+  // It says whom the brain may contact, and no word of the turn that asked.
+  await outsidePeerContent(() =>
+    context.entityService.updateEntity({
+      entity: {
+        ...entity,
+        content: rewriteAgentContent(parseAgentEntity(entity), {
+          status,
+          ...(status === "approved"
+            ? { introducedBy: undefined, hops: undefined }
+            : {}),
+        }),
+        metadata: { ...entity.metadata, status },
+      },
+    }),
+  );
 }
 
 /** The copies this brain took from a peer, which archiving it erases. */

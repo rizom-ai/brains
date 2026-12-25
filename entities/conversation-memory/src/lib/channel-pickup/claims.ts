@@ -1,7 +1,10 @@
 import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
 import type { PickupProject } from "../memory-projects";
 import { flatId } from "@brains/action-items";
-import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
+import {
+  outsidePeerContent,
+  type ContentVisibility,
+} from "@brains/sdk/internal/service-runtime";
 import {
   decisionSchema,
   insightSchema,
@@ -125,16 +128,20 @@ async function activeClaims(
     sortFields: [{ field: "created" as const, direction: "desc" as const }],
     limit: RECORDED_LIMIT,
   };
-  const [decisions, insights] = await Promise.all([
-    deps.entityService.listEntities(
-      { entityType: DECISION_ENTITY_TYPE, options },
-      decisionSchema,
-    ),
-    deps.entityService.listEntities(
-      { entityType: INSIGHT_ENTITY_TYPE, options },
-      insightSchema,
-    ),
-  ]);
+  // Shown so that nothing is recorded twice; a new claim is what the messages
+  // say, not what these do.
+  const [decisions, insights] = await outsidePeerContent(() =>
+    Promise.all([
+      deps.entityService.listEntities(
+        { entityType: DECISION_ENTITY_TYPE, options },
+        decisionSchema,
+      ),
+      deps.entityService.listEntities(
+        { entityType: INSIGHT_ENTITY_TYPE, options },
+        insightSchema,
+      ),
+    ]),
+  );
   const earlier = (kind: ClaimKind, id: string): boolean =>
     (sourcePositionOf(id, `${flatId(key, kind)}-`) ?? 0) < from;
   return [

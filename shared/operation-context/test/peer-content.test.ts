@@ -1,8 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import {
+  inheritPeerContent,
   notePeerContent,
   outsidePeerContent,
   peerContentRead,
+  peerContentReadHere,
   trackPeerContent,
 } from "../src";
 
@@ -26,6 +28,19 @@ describe("what was read of other brains", () => {
     expect(first).toEqual(["a.example", "b.example"]);
     expect(second).toEqual([]);
     expect(peerContentRead()).toEqual([]);
+  });
+
+  it("is told apart from what an earlier answer had read", () => {
+    trackPeerContent(() => {
+      inheritPeerContent(["b.example"]);
+      notePeerContent(["c.example"]);
+      expect(peerContentRead()).toEqual([
+        "a.example",
+        "b.example",
+        "c.example",
+      ]);
+      expect(peerContentReadHere()).toEqual(["c.example"]);
+    }, ["a.example"]);
   });
 
   it("carries on what was read before, and leaves out work on its own account", () => {

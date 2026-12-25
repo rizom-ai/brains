@@ -11,5 +11,5 @@ bundles: [automation]
 docs: [docs/feature-overview]
 maturity: Pilot
 note: "Off by default. When enabled, ask to start onboarding. Existing saved guides are not replaced."
-checkedAt: 0.2.0-alpha.1201
+checkedAt: 0.2.0-alpha.1220 # Changed: before a public entry leaves the site because it uses what another brain shared, the approval says so, and a site build names the section texts it leaves out; the claim holds as written.
 ---

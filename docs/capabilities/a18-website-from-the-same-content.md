@@ -13,5 +13,5 @@ bundles: [site]
 docs:
   [docs/customization-guide, docs/theming-guide, docs/external-site-authoring]
 maturity: Production
-checkedAt: 0.2.0-alpha.1182 # The MCP access changes leave publishing from the same content and asset fingerprinting unchanged.
+checkedAt: 0.2.0-alpha.1220 # The MCP access changes leave publishing from the same content and asset fingerprinting unchanged. Changed: before a public entry leaves the site because it uses what another brain shared, the approval says so, and a site build names the section texts it leaves out; the claim holds as written.
 ---

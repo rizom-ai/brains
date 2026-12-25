@@ -9,14 +9,18 @@ import type { AskedBefore, AssistantTurn } from "@brains/contracts";
 import { distinctBrains } from "@brains/contracts";
 import { getGuestDisplayCards } from "@brains/contracts/chat";
 import {
+  brainsReadFor,
   groupRecordsOf,
-  sharedContentBrains,
   type ConversationMessageActor,
   type ConversationMessageSource,
   type IConversationService,
   type Message,
 } from "@brains/conversation-service";
-import { notePeerContent, peerContentRead } from "@brains/operation-context";
+import {
+  inheritPeerContent,
+  peerContentRead,
+  peerContentReadHere,
+} from "@brains/operation-context";
 import type { IBrainCharacterService } from "@brains/identity-service";
 import type {
   AgentConfig,
@@ -73,13 +77,19 @@ export interface MemberMessageMetadataParams {
   groupRecordsOf?: readonly string[] | undefined;
   /** The brains whose shared content the answer may hold. */
   fromSharedCopy?: readonly string[] | undefined;
+  readSharedCopy?: readonly string[] | undefined;
   actorAlreadyEnriched?: boolean;
 }
 
 /** An assistant reply to a member, before its actor and source are added. */
 export type AssistantMessage = Omit<
   MemberMessageMetadataParams,
-  "actor" | "source" | "attachments" | "fromSharedCopy" | "actorAlreadyEnriched"
+  | "actor"
+  | "source"
+  | "attachments"
+  | "fromSharedCopy"
+  | "readSharedCopy"
+  | "actorAlreadyEnriched"
 > & {
   conversationId: string;
   content: string;
@@ -139,7 +149,7 @@ export class TurnMessageRecorder {
         ? await this.deps.memberGroupIds?.(asker.identity)
         : undefined;
     const history = historyForTurn(stored, turn, memberGroupIds);
-    notePeerContent(history.flatMap(sharedContentBrains));
+    inheritPeerContent(history.flatMap(brainsReadFor));
     return history;
   }
 
@@ -159,6 +169,7 @@ export class TurnMessageRecorder {
         actor: this.getAssistantActor(),
         source: this.buildAssistantSource(channelId, channelName),
         ...metadata,
+        readSharedCopy: peerContentReadHere(),
         fromSharedCopy: await this.sharedContentBehind(
           conversationId,
           metadata.userPermissionLevel,
@@ -169,7 +180,8 @@ export class TurnMessageRecorder {
 
   /**
    * The brains whose shared content this turn read, or an earlier answer it
-   * builds on holds. A public turn is given no answer from above its level,
+   * builds on read itself: one that only came after such an answer passes
+   * nothing on. A public turn is given no answer from above its level,
    * and nothing another brain shared is public.
    */
   public async sharedContentBehind(
@@ -183,7 +195,7 @@ export class TurnMessageRecorder {
     );
     return distinctBrains([
       ...peerContentRead(),
-      ...earlier.flatMap(sharedContentBrains),
+      ...earlier.flatMap(brainsReadFor),
     ]);
   }
 

@@ -4,7 +4,7 @@ import {
   normalizeContentVisibility,
   type ContentVisibility,
 } from "@brains/contracts";
-import { noteRowRead } from "./peer-content-reads";
+import { noteEntryRead } from "./peer-content-reads";
 
 const metadataSchema = z.record(z.string(), z.unknown());
 
@@ -25,11 +25,16 @@ export interface EntityData {
   metadata: Record<string, unknown>;
 }
 
+/** A row given to whoever asked for it, in the shape serializers consume. */
+export function readEntityRow(row: Entity): EntityData {
+  noteEntryRead(row);
+  return normalizeEntityRow(row);
+}
+
 /**
  * Convert a Drizzle entity row into the normalized shape consumed by serializers.
  */
 export function normalizeEntityRow(row: Entity): EntityData {
-  noteRowRead(row);
   return {
     id: row.id,
     entityType: row.entityType,

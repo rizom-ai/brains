@@ -1,9 +1,12 @@
 import type { ToolContext } from "@brains/mcp-service";
 import {
+  brainsBehind,
   isVisibleWithinScope,
+  noteEntryRead,
   permissionToVisibilityScope,
   type BaseEntity,
 } from "@brains/entity-service";
+import { outsidePeerContent } from "@brains/operation-context";
 import { receivedText, type ReceivedRecord } from "@brains/plugins";
 import { matchingSections } from "./search-excerpt";
 import type { SystemServices } from "./types";
@@ -19,9 +22,20 @@ type Services = Pick<SystemServices, "entityService" | "groupRecords">;
 /**
  * The records shared with the group whose room this is, beyond what the room
  * may read anyway. As their readers see them in Studio: the title, declared
- * fields and body, named by the grant and not by the record's id.
+ * fields and body, named by the grant and not by the record's id. Whoever
+ * hands over what one says notes that it was read.
  */
-export async function groupRecordsHere(
+export function groupRecordsHere(
+  services: Services,
+  context: ToolContext,
+  entityType?: string,
+): Promise<GroupRecord[]> {
+  return outsidePeerContent(() =>
+    readGroupRecords(services, context, entityType),
+  );
+}
+
+async function readGroupRecords(
   { entityService, groupRecords }: Services,
   context: ToolContext,
   entityType?: string,
@@ -43,6 +57,7 @@ async function asRead(
 ): Promise<GroupRecord> {
   const { grantId, entity, view } = record;
   const { entityType, contentHash, created, updated } = entity;
+  const fromBrains = brainsBehind(entity);
   return {
     id: grantId,
     entityType,
@@ -50,6 +65,7 @@ async function asRead(
     contentHash,
     created,
     updated,
+    ...(fromBrains.length > 0 && { fromBrains }),
     content: await receivedText(entityService, record),
     metadata: { ...(view.title && { title: view.title }) },
   };
@@ -94,6 +110,7 @@ export function groupHit(
   query: string,
   excerptChars: number,
 ): Record<string, unknown> {
+  noteEntryRead(entity);
   const scored = score === undefined ? {} : { score };
   const { content, ...withoutContent } = entity;
   return content.length <= excerptChars

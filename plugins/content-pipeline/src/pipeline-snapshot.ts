@@ -1,3 +1,4 @@
+import { keptHereReason } from "@brains/contracts";
 import { entityTypeLabel } from "@brains/utils/string-utils";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
@@ -205,7 +206,7 @@ export function publicationRefusal(
   if (entity.visibility !== "public")
     return publicationAccessMessage(entity.visibility);
   return entity.fromBrains?.length
-    ? `Written from what ${entity.fromBrains.join(", ")} shared with this brain only. An admin can choose Allow sharing in Details.`
+    ? keptHereReason(entity.fromBrains)
     : undefined;
 }
 

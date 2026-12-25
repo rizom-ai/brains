@@ -4,6 +4,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { readSeminar, seminarRecord } from "../lib/seminar-body";
+import { leaveSeminarUnmarked } from "../lib/unmarked-turns";
 import { CHAIR, type SeminarMetadata } from "../schemas/seminar";
 import {
   CHAIR_FAILED,
@@ -112,6 +113,7 @@ export function seminarRedoJob(deps: SeminarRedoDeps): FirstPartyJobHandler {
     type: "redo",
     input: seminarRedoJobSchema,
     summarize: (data) => ({ seminar: data.seminar, from: data.from }),
-    process: ({ input }) => redoSeminar(deps, input),
+    process: ({ input }) =>
+      leaveSeminarUnmarked(() => redoSeminar(deps, input)),
   });
 }

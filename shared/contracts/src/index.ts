@@ -42,9 +42,14 @@ export {
   sameGroups,
 } from "./entity-groups";
 export {
+  ALLOW_SHARING_REMEDY,
   UNNAMED_BRAIN,
+  WRITE_APART_REMEDY,
   distinctBrains,
   fromBrainsSchema,
+  keptHereNotice,
+  keptHereReason,
+  namedBrains,
   readFromBrains,
   sameBrains,
 } from "./entity-brains";

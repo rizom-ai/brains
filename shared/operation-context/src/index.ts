@@ -5,10 +5,15 @@ import {
 import { AsyncLocalStorage } from "node:async_hooks";
 
 export {
+  inheritPeerContent,
   notePeerContent,
   outsidePeerContent,
+  peerContentAsk,
   peerContentRead,
+  peerContentReadHere,
   trackPeerContent,
+  withPeerContentAgreed,
+  type PeerContentAsk,
 } from "./peer-content";
 
 export interface OperationScope {

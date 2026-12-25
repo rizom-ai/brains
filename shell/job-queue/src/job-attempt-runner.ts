@@ -5,7 +5,6 @@ import type {
   ProgressReporter,
 } from "@brains/utils/progress";
 import {
-  outsidePeerContent,
   trackPeerContent,
   type OperationContext,
 } from "@brains/operation-context";
@@ -191,15 +190,13 @@ export class JobAttemptRunner {
       projectionLineage: [],
       derivationDepth: 0,
     };
-    const fromBrains = job.metadata.fromBrains;
     const run = (): Promise<ProcessOutcome> =>
       this.processJobWithinContext(job);
-    // As the batch scope, set for every job: a job carries on what the turn
-    // that queued it read, and never what another job did.
+    // As the batch scope, set for every job: what it writes names the brains
+    // whose shared content it read itself or the turn that queued it did, and
+    // never what another job read.
     const track = (): Promise<ProcessOutcome> =>
-      fromBrains?.length
-        ? trackPeerContent(run, fromBrains)
-        : outsidePeerContent(run);
+      trackPeerContent(run, job.metadata.fromBrains);
     return this.operationContext.run(provenance, job.id, () => {
       const scope = this.projectionBatchScope;
       return scope ? scope.runFreshBatchScope(track) : track();

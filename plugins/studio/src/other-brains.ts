@@ -1,3 +1,4 @@
+import { sameBrains } from "@brains/contracts";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
 import {
@@ -38,11 +39,15 @@ export interface ClearFromBrainsRequest {
   id: string;
   /** The version the person saw: a newer one may say more of another brain. */
   contentHash: string;
+  /** The brains the person was shown. A file's version stays the same when
+   * another is added. */
+  fromBrains: string[];
 }
 const requestSchema: z.ZodType<ClearFromBrainsRequest> = z.strictObject({
   entityType: z.string().min(1),
   id: z.string().min(1),
   contentHash: z.string().min(1),
+  fromBrains: z.array(z.string()).min(1),
 });
 
 /**
@@ -86,6 +91,7 @@ export async function clearFromBrains(
     if (entity.contentHash !== contentHash) return stale();
     const { fromBrains, ...own } = entity;
     if (!fromBrains?.length) return jsonResponse({ cleared: false });
+    if (!sameBrains(fromBrains, input.data.fromBrains)) return stale();
     const result = await context.entityService.updateEntity({
       entity: own,
       options: {

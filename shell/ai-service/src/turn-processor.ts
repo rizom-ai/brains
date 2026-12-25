@@ -222,7 +222,11 @@ export class TurnProcessor {
       return this.answerAttachmentsOnly(turn);
 
     const run = (): Promise<AgentResponse> =>
-      trackPeerContent(() => this.processAdmittedTurn(turn, signal));
+      trackPeerContent(
+        () => this.processAdmittedTurn(turn, signal),
+        [],
+        "approval",
+      );
     const meter = this.deps.embeddingUsage;
     if (!turn.guest || !meter) return run();
     // One scope includes preflight misses/failures, preparation and answer sources.
@@ -1009,8 +1013,10 @@ export class TurnProcessor {
     input: ExecuteActionInput,
     signal?: AbortSignal,
   ): Promise<AgentResponse> {
-    return trackPeerContent(() =>
-      this.confirmedActions.executeConfirmedAction(input, signal),
+    return trackPeerContent(
+      () => this.confirmedActions.executeConfirmedAction(input, signal),
+      [],
+      "approval",
     );
   }
 }

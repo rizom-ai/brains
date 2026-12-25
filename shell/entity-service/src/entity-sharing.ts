@@ -2,7 +2,7 @@ import type { EntitySharingTarget } from "@brains/contracts";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import type { EntityDB } from "./db";
-import { normalizeEntityRow, type EntityData } from "./entity-data";
+import { readEntityRow, type EntityData } from "./entity-data";
 import {
   publishedStatusCondition,
   type PublishGate,
@@ -99,7 +99,7 @@ export async function readGrantedEntityData(
     );
   // The equality predicate matched the exact ID, even if the driver would
   // truncate the returned text at an embedded NUL.
-  return row ? normalizeEntityRow({ ...row, id: entityId }) : null;
+  return row ? readEntityRow({ ...row, id: entityId }) : null;
 }
 
 /** Evaluate the old visibility and file reference in the write itself, not

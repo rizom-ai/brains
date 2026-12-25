@@ -1,3 +1,4 @@
+import { keptHereReason } from "@brains/contracts";
 import {
   internalFullScope,
   type EntityChangePayload,
@@ -115,7 +116,7 @@ export class ProjectedRecords {
     }
     if (entity.fromBrains?.length) {
       throw new Error(
-        `Cannot publish ${options.entityType} ${identifier}: it was written from what ${entity.fromBrains.join(", ")} shared with this brain only`,
+        `Cannot publish ${options.entityType} ${identifier}: ${keptHereReason(entity.fromBrains)}`,
       );
     }
     if (!isProjectionPublishable(projection, entity)) {

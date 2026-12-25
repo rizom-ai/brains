@@ -35,6 +35,31 @@ export function readFromBrains(stated: unknown): string[] {
   );
 }
 
+/** Brains as a sentence names them: "a.example, b.example and c.example". */
+export function namedBrains(brains: readonly string[]): string {
+  const last = brains.at(-1) ?? UNNAMED_BRAIN;
+  const others = brains.slice(0, -1);
+  return others.length > 0 ? `${others.join(", ")} and ${last}` : last;
+}
+
+/** How an entry kept here for another brain's words goes out after all. */
+export const ALLOW_SHARING_REMEDY =
+  "An admin can choose Allow sharing in Details.";
+
+/** Why an entry written from other brains' words does not go out to everyone. */
+export function keptHereReason(brains: readonly string[]): string {
+  return `Written from what ${namedBrains(brains)} shared with this brain only. ${ALLOW_SHARING_REMEDY}`;
+}
+
+/** What becomes of a public entry once it is written from other brains' words. */
+export function keptHereNotice(brains: readonly string[]): string {
+  return `This was written using what ${namedBrains(brains)} shared with this brain only. The entry will stay in this brain: the site leaves it out and other brains cannot read it until an admin chooses Allow sharing in its Details in Studio.`;
+}
+
+/** How such an entry is written without staying here. */
+export const WRITE_APART_REMEDY =
+  "To keep it public, make the change in Studio, or in a conversation that did not use their content.";
+
 /** Whether two entries were written from the same brains. */
 export function sameBrains(
   left: readonly string[] | undefined,

@@ -83,6 +83,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     consumesSources: FieldNamesSchema;
     requiresGroupingMembership: z.ZodOptional<z.ZodBoolean>;
     fixedVisibility: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
+    ownWordsOnly: z.ZodOptional<z.ZodBoolean>;
     publish: z.ZodOptional<
       z.ZodObject<
         {
@@ -127,6 +128,8 @@ export const entityDefinitionConfigSchema: z.ZodObject<
   consumesSources: fieldNamesSchema,
   requiresGroupingMembership: z.boolean().optional(),
   fixedVisibility: canonicalContentVisibilitySchema.optional(),
+  /** What the brain says of itself, never written from another brain's words. */
+  ownWordsOnly: z.boolean().optional(),
   publish: z
     .strictObject({
       publishStatuses: z.array(z.string().min(1)),

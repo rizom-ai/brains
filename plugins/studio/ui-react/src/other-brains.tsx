@@ -30,6 +30,7 @@ export function OtherBrains({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   async function clear(): Promise<void> {
+    if (!entity.fromBrains) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -37,6 +38,7 @@ export function OtherBrains({
         entityType: entity.entityType,
         id: entity.id,
         contentHash: entity.contentHash,
+        fromBrains: entity.fromBrains,
       });
       onCleared();
     } catch (error) {

@@ -1522,7 +1522,11 @@ describe("Studio sharing with real auth and entity databases", () => {
       const { contentHash, canClearFromBrains } = await open(admin);
       expect(canClearFromBrains).toBe(true);
 
-      const input = { ...address, contentHash };
+      const input = {
+        ...address,
+        contentHash,
+        fromBrains: ["atlas.example"],
+      };
       expect((await api("clear-from-brains", alice, input)).status).toBe(403);
       expect(
         (await api("clear-from-brains", admin, input, "https://other.test"))
@@ -1544,6 +1548,7 @@ describe("Studio sharing with real auth and entity databases", () => {
       const cleared = await api("clear-from-brains", admin, {
         ...address,
         contentHash,
+        fromBrains: ["atlas.example"],
       });
       expect(await cleared.json()).toEqual({ cleared: true });
 
@@ -1561,6 +1566,29 @@ describe("Studio sharing with real auth and entity databases", () => {
             reason: "other-brains-cleared: atlas.example",
           }),
         }),
+      );
+    });
+
+    it("asks again when a brain was added since the Admin opened a file", async () => {
+      await storeFile(pdf);
+      const file = await stored(target);
+      const marked = (fromBrains: string[]): Promise<unknown> =>
+        service.updateEntity({ entity: { ...file, fromBrains } });
+      await marked(["atlas.example"]);
+      const { contentHash } = await stored(target);
+      await marked(["atlas.example", "boreal.example"]);
+      // Its bytes are the same, and so is its version.
+      expect((await stored(target)).contentHash).toBe(contentHash);
+
+      const clear = (fromBrains: string[]): Promise<Response> =>
+        api("clear-from-brains", admin, { ...target, contentHash, fromBrains });
+      expect((await clear(["atlas.example"])).status).toBe(409);
+      expect((await stored(target)).fromBrains).toEqual([
+        "atlas.example",
+        "boreal.example",
+      ]);
+      expect((await clear(["atlas.example", "boreal.example"])).status).toBe(
+        200,
       );
     });
 

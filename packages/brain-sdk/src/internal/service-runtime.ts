@@ -231,6 +231,8 @@ export {
   jobProgressChannel,
   matchSpaceSelector,
   notePeerContent,
+  outsidePeerContent,
+  trackPeerContent,
   permissionToVisibilityScope,
   type Conversation,
   type ConversationMessageActor,

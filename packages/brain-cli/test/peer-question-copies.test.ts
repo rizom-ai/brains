@@ -147,6 +147,13 @@ class MemoryModel extends MockLoadAIService {
         object: note.data,
         usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
       };
+    // A seminar's chair closes it with a paragraph.
+    const closing = schema.safeParse({ text: "They agree.", cites: [] });
+    if (closing.success && userPrompt.includes("permaculture"))
+      return {
+        object: closing.data,
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      };
     const lines = userPrompt.split("\n");
     const agreed = lines.find((line) => line.includes(AGREED));
     const found = {
@@ -195,7 +202,10 @@ beforeAll(async () => {
     createFullPresetApp(
       directory,
       fullPresetYaml
-        .replace("kind: professional", "kind: professional\ndomain: brain.test")
+        .replace(
+          "kind: professional",
+          "kind: professional\nadd: [seminar]\ndomain: brain.test",
+        )
         .replace(
           "plugins:\n",
           `plugins:\n  auth-service:\n    issuer: ${ORIGIN}\n  conversation-memory:\n    ownerAutomation: enabled\n    memoryVisibility: shared\n`,
@@ -431,11 +441,15 @@ it("keeps a copy out of the memory it makes of a chat space", async () => {
   expect(decisions.map(({ content }) => content)).toEqual([`# ${AGREED}`]);
 }, 60_000);
 
-/** One turn of the owner's, in which the model calls these tools. */
+/**
+ * One turn of the owner's, in which the model calls these tools: what they
+ * were asked to approve, which they did unless told not to.
+ */
 async function turn(
   conversationId: string,
   calls?: [string, Record<string, unknown>][],
-): Promise<void> {
+  approved = true,
+): Promise<string> {
   scripted = calls;
   const context = {
     userPermissionLevel: "admin" as const,
@@ -455,14 +469,15 @@ async function turn(
       await previous;
       const done = await agent.confirmPendingAction(
         conversationId,
-        true,
+        approved,
         id,
         context,
       );
-      expect(done.toolResults?.length ?? 0).toBeGreaterThan(0);
+      if (approved) expect(done.toolResults?.length ?? 0).toBeGreaterThan(0);
     },
     Promise.resolve(),
   );
+  return JSON.stringify(response.pendingConfirmations ?? []);
 }
 
 const save = (
@@ -533,6 +548,27 @@ const progressMonitor: Parameters<typeof JobQueueWorker.createFresh>[1] = {
   handleJobStatusChange: async () => undefined,
 };
 
+/** Runs what is queued as the brain's worker does, until this job ended. */
+async function runQueued(id: string): Promise<string | undefined> {
+  const jobs = shell.getJobQueueService();
+  const worker = JobQueueWorker.createFresh(
+    jobs,
+    progressMonitor,
+    createSilentLogger(),
+  );
+  await worker.start();
+  const finished = async (): Promise<string | undefined> => {
+    const job = await jobs.getStatus(id);
+    if (job?.status !== "pending" && job?.status !== "processing")
+      return job?.lastError ?? job?.status;
+    await Bun.sleep(50);
+    return finished();
+  };
+  const ended = await finished();
+  await worker.stop();
+  return ended;
+}
+
 const COPY_READ: [string, Record<string, unknown>] = [
   "system_get",
   { entityType: SHARED_COPY_ENTITY_TYPE, id: COPY_ID },
@@ -594,20 +630,7 @@ it("keeps what is generated from a copy from another brain", async () => {
   const queued = (await jobs.getActiveJobs(["note:generation"])).at(0);
   if (!queued) throw new Error("Nothing queued");
   expect(queued.metadata["fromBrains"]).toEqual(["third.example"]);
-  const worker = JobQueueWorker.createFresh(
-    jobs,
-    progressMonitor,
-    createSilentLogger(),
-  );
-  await worker.start();
-  const finished = async (): Promise<string | undefined> => {
-    const status = (await jobs.getStatus(queued.id))?.status;
-    if (status !== "pending" && status !== "processing") return status;
-    await Bun.sleep(50);
-    return finished();
-  };
-  expect(await finished()).toBe("completed");
-  await worker.stop();
+  expect(await runQueued(queued.id)).toBe("completed");
 
   const written = await stored("generated-note");
   expect(written?.content).toContain("Snapdragon");
@@ -685,3 +708,146 @@ it("shares what is written in a turn that read no other brain's words", async ()
   expect((await stored("own-words"))?.fromBrains).toBeUndefined();
   expect(await toldToPeer("own-words")).toContain("Tansy");
 }, 120_000);
+
+it("marks a turn for the words it was given, not for the titles it was shown", async () => {
+  await turn("a-marked-one", [COPY_READ, save("Marked one", "Marigold")]);
+  await turn("only-listed", [["system_list", { entityType: "note" }]]);
+  expect(toldToModel).toContain("marked-one");
+  await turn("only-listed", [save("Groceries", "Milk")]);
+  expect((await stored("groceries"))?.fromBrains).toBeUndefined();
+
+  // An excerpt is its words.
+  await turn("searched", [
+    [
+      "system_search",
+      { query: "Marigold", scope: { kind: "all" }, minScore: 0 },
+    ],
+  ]);
+  expect(toldToModel).toContain("Marigold");
+  await turn("searched", [save("Lunch", "Soup")]);
+  expect((await stored("lunch"))?.fromBrains).toEqual(["third.example"]);
+}, 120_000);
+
+const readPublicly = (
+  entityType: string,
+  id: string,
+): Promise<BaseEntity | null> =>
+  shell
+    .getEntityService()
+    .getEntity({ entityType, id, visibilityScope: "public" });
+
+const edits = (
+  id: string,
+  content: string,
+): [string, Record<string, unknown>] => [
+  "system_update",
+  { entityType: "note", id, operation: { content } },
+];
+
+it("takes a public entry off the site only once the person was told and agreed", async () => {
+  await shell.getEntityService().createEntityFromMarkdown({
+    input: {
+      entityType: "note",
+      id: "public-page",
+      markdown: "---\ntitle: Public page\nvisibility: public\n---\nOriginal.\n",
+    },
+  });
+  // Nothing of another brain's is read: nothing to say, and it stays public.
+  const plain = await turn("own-edit", [
+    ["system_list", { entityType: "note" }],
+    edits("public-page", "Fixed a typo."),
+  ]);
+  expect(plain).not.toContain("shared with this brain only");
+  expect((await readPublicly("note", "public-page"))?.content).toContain(
+    "typo",
+  );
+
+  await turn("copied-edit", [COPY_READ]);
+  const asked = await turn(
+    "copied-edit",
+    [edits("public-page", "Larkspur.")],
+    false,
+  );
+  expect(asked).toContain("third.example");
+  expect(asked).toContain("the site leaves it out");
+  expect(asked).toContain("Allow sharing");
+  expect((await readPublicly("note", "public-page"))?.content).toContain(
+    "typo",
+  );
+
+  await turn("copied-edit", [edits("public-page", "Larkspur.")]);
+  expect((await stored("public-page"))?.content).toContain("Larkspur");
+  expect(await readPublicly("note", "public-page")).toBeNull();
+  // It stays here already: there is nothing new to say.
+  expect(
+    await turn("copied-edit", [edits("public-page", "Larkspur again.")]),
+  ).not.toContain("the site leaves it out");
+}, 120_000);
+
+it("says of the brain itself nothing another brain shared", async () => {
+  const profile = await readPublicly("anchor-profile", "anchor-profile");
+  await turn("own-profile", [COPY_READ]);
+  await turn("own-profile", [
+    [
+      "system_update",
+      {
+        entityType: "anchor-profile",
+        id: "anchor-profile",
+        operation: { content: "Zinnia" },
+      },
+    ],
+  ]);
+  expect(toldToModel).toContain("third.example");
+  expect(toldToModel).toContain("Make the change in Studio");
+  expect(profile).not.toBeNull();
+  expect(await readPublicly("anchor-profile", "anchor-profile")).toEqual(
+    profile,
+  );
+}, 60_000);
+
+it("holds a seminar as before until its owner decides, and redoes a marked one", async () => {
+  const jobs = shell.getJobQueueService();
+  const entityService = shell.getEntityService();
+  const options = {
+    source: "seminar",
+    maxRetries: 0,
+    metadata: { operationType: "data_processing" as const },
+  };
+  const question = "Who plans permaculture gardens?";
+  const held = await jobs.enqueue({
+    type: "seminar:hold",
+    data: { question, language: "English" },
+    options,
+  });
+  expect(await runQueued(held)).toBe("completed");
+  const seminars = (): Promise<BaseEntity[]> =>
+    entityService.listEntities({
+      entityType: "seminar",
+      options: { filter: { visibilityScope: "restricted" } },
+    });
+  const [seminar] = await seminars();
+  if (!seminar) throw new Error("No seminar was held");
+  expect(JSON.stringify(seminar)).toContain(ANSWERED_WORD);
+  expect(seminar.fromBrains).toBeUndefined();
+
+  // A second participant, so that its chair has something to close.
+  const [head = "", turns = ""] = seminar.content.split("### Turn 1");
+  const second = turns.replaceAll(ASKED_BRAIN.host, "fifth.example");
+  await entityService.updateEntity({
+    entity: {
+      ...seminar,
+      content: `${head}### Turn 1${turns.trimEnd()}\n\n### Turn 2${second}`,
+      fromBrains: [ASKED_BRAIN.host],
+    },
+    options: { statesFromBrains: true },
+  });
+  const redone = await jobs.enqueue({
+    type: "seminar:redo",
+    data: { seminar: seminar.id, from: "closing" },
+    options,
+  });
+  expect(await runQueued(redone)).toBe("completed");
+  const [closed] = await seminars();
+  expect(closed?.content).toContain("They agree.");
+  expect(closed?.fromBrains).toEqual([ASKED_BRAIN.host]);
+}, 240_000);

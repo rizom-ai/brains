@@ -1,5 +1,8 @@
 import { writeOnCurrent } from "@brains/utils/write-on-current";
-import { internalFullScope } from "@brains/sdk/internal/service-runtime";
+import {
+  internalFullScope,
+  outsidePeerContent,
+} from "@brains/sdk/internal/service-runtime";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type { PublishResult } from "@brains/contracts";
 import { updateFrontmatterField } from "@brains/utils/markdown";
@@ -75,11 +78,14 @@ export async function markEntityPublished(
       written.entity = asPublished(current);
       return written.entity;
     },
+    // It records where the post went, and no word of the turn that asked.
     write: (changed, expectedContentHash) =>
-      context.entityService.updateEntity({
-        entity: changed,
-        options: { expectedContentHash, contentForm },
-      }),
+      outsidePeerContent(() =>
+        context.entityService.updateEntity({
+          entity: changed,
+          options: { expectedContentHash, contentForm },
+        }),
+      ),
   });
   return written.entity;
 }
