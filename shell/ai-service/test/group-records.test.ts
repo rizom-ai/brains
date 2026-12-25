@@ -12,7 +12,7 @@ import { createMockMessageBus } from "@brains/messaging-service/test";
 import { createSilentLogger } from "@brains/test-utils";
 import { AgentService } from "../src/agent-service";
 import type { BrainAgentResult, ChatContext } from "../src/agent-types";
-import { convertToSDKTools } from "../src/sdk-tools";
+import { convertToSDKTools, type ToolContextInfo } from "../src/sdk-tools";
 
 // An answer made from records kept for a people group belongs to that group:
 // it goes back to the model only for someone in the group, reading alone.
@@ -226,6 +226,26 @@ describe("a turn that reads a group's own records", () => {
     expect(tagsOf(history.at(-1))).toBeUndefined();
   });
 
+  it("is a guest's too, whose account is Public, while they are in the group", async () => {
+    members["gail"] = ["grp_board"];
+    const guest = (more?: Partial<ChatContext>): ChatContext => ({
+      ...speaker("gail", more),
+      userPermissionLevel: "public",
+    });
+    next = "read";
+    await ask(guest(), "What will the board do?");
+    expect(tagsOf(history.at(-1))).toEqual(["grp_board"]);
+    await ask(guest());
+    expect(given.at(-1)).toContain(SECRET);
+    // Where others may read, and once they have left, it is gone.
+    await ask(guest({}));
+    expect(given.at(-1)).not.toContain(SECRET);
+    members["gail"] = [];
+    await ask(guest());
+    expect(given.at(-1)).not.toContain(SECRET);
+    expect(given.at(-1)).not.toContain("What will the board do?");
+  });
+
   it("gives an Admin what they may read by role, still marked", async () => {
     await readAloneByAlice();
     await ask(speaker("ada", { userPermissionLevel: "admin" }));
@@ -307,7 +327,10 @@ describe("a turn that reads a group's own records", () => {
       const id = await request();
       expect(tagsOf(history.at(-1))).toEqual(["grp_board"]);
       await service.confirmPendingAction("room", true, id, speaker("alice"));
-      expect(ran[0]).toMatchObject({ onlyAskerReads: true });
+      expect(ran[0]).toMatchObject({
+        onlyAskerReads: true,
+        readers: { kind: "asker" },
+      });
       expect(ran[0]?.noteGroupRecords).toBeDefined();
       expect(tagsOf(history.at(-1))).toEqual(["grp_board"]);
     });
@@ -335,11 +358,22 @@ describe("a turn that reads a group's own records", () => {
       expect(ran).toEqual([]);
     });
 
+    it("says who reads along where it is confirmed", async () => {
+      const context = speaker("alice", { audience: team });
+      const id = await request(context);
+      await service.confirmPendingAction("room", true, id, context);
+      expect(ran[0]?.readers).toEqual({
+        kind: "place",
+        permissionLevel: team.permissionLevel,
+      });
+    });
+
     it("reaches no group's record when it was asked where others may read", async () => {
       const id = await request(speaker("alice", {}));
       await service.confirmPendingAction("room", true, id, speaker("alice"));
       expect(ran).toHaveLength(1);
       expect(ran[0]).not.toHaveProperty("onlyAskerReads");
+      expect(ran[0]).not.toHaveProperty("readers");
       expect(ran[0]).not.toHaveProperty("noteGroupRecords");
     });
   });
@@ -348,6 +382,7 @@ describe("a turn that reads a group's own records", () => {
 describe("a tool's context", () => {
   async function seenWith(
     groupReads: Set<string> | undefined,
+    place: Partial<ToolContextInfo> = {},
   ): Promise<ToolContext | undefined> {
     let seen: ToolContext | undefined;
     const sdk = convertToSDKTools(
@@ -371,6 +406,7 @@ describe("a tool's context", () => {
         actor: { kind: "user", userId: "alice" },
         userPermissionLevel: "trusted",
         groupReads,
+        ...place,
       },
       { emit: () => undefined },
     )["look"];
@@ -386,5 +422,19 @@ describe("a tool's context", () => {
     const unknown = await seenWith(undefined);
     expect(unknown).not.toHaveProperty("onlyAskerReads");
     expect(unknown).not.toHaveProperty("noteGroupRecords");
+  });
+
+  it("says who reads the answer, for the jobs it starts", async () => {
+    expect((await seenWith(new Set()))?.readers).toEqual({ kind: "asker" });
+    expect(await seenWith(undefined)).not.toHaveProperty("readers");
+    const shared = await seenWith(undefined, {
+      actorPermissionLevel: "admin",
+      readerGroupId: "grp_board",
+    });
+    expect(shared?.readers).toEqual({
+      kind: "place",
+      permissionLevel: "trusted",
+      groupId: "grp_board",
+    });
   });
 });

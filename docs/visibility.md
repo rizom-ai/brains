@@ -51,7 +51,7 @@ groups:
 # Minutes
 ```
 
-- The members of **Board** read the record, and so do administrators. With `visibility: shared`, everyone with trusted access reads it too.
+- The members of **Board** read the record, and so do administrators. A member with a Public account, such as an advisor, reads it too, and reads nothing else that is not public: under **Library → Shared with me** in Studio, or by asking the brain over MCP or in a direct message. With `visibility: shared`, everyone with trusted access reads it too.
 - The name is the group's name in **Administration → Groups**; capitals don't matter. If there is no such group yet, only the people of its level read the record until an Admin creates it.
 - To place many records at once, add `groups` to their files and sync, or save them on the drive as an Admin. Take a name out to end that group's access. To take out the last one, write `groups: []`: a file without the line keeps the stored groups.
 - A `public` record is not kept for a group. A synced file that says both is not imported; a Markdown file is set aside as `.invalid`.

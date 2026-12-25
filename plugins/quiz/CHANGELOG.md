@@ -1,5 +1,27 @@
 # @brains/quiz
 
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1226
+  - @brains/forms@0.2.0-alpha.1226
+  - @rizom/brain-ui@0.2.0-alpha.1226
+  - @brains/content-formatters@0.2.0-alpha.1226
+  - @brains/utils@0.2.0-alpha.1226
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1225
+  - @rizom/brain-ui@0.2.0-alpha.1225
+  - @brains/content-formatters@0.2.0-alpha.1225
+  - @brains/forms@0.2.0-alpha.1225
+  - @brains/utils@0.2.0-alpha.1225
+
 ## 0.2.0-alpha.1224
 
 ### Patch Changes

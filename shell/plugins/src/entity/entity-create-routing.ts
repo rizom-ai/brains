@@ -133,6 +133,7 @@ function attributionJobOptions(
       ...(attribution.channel === true &&
         executionContext.channelId !== undefined && {
           channelId: executionContext.channelId,
+          readers: executionContext.readers,
         }),
       interfaceType: executionContext.interfaceType,
       requestedByActor: executionContext.actor,
@@ -537,7 +538,10 @@ export class EntityCreateRouter {
             toolContext: {
               interfaceType: executionContext.interfaceType,
               actor: executionContext.actor,
-              ...definedFields({ channelId: executionContext.channelId }),
+              ...definedFields({
+                channelId: executionContext.channelId,
+                readers: executionContext.readers,
+              }),
             },
           });
       const attachment =

@@ -18,7 +18,7 @@ import { z } from "@brains/utils/zod";
 import { sql, and, asc, desc, inArray, type SQL } from "drizzle-orm";
 import { entities } from "./schema/entities";
 import type { SharingTarget } from "./entity-sharing";
-import { keptTargetsSchema } from "./kept-targets";
+import { admitKept, keptTargetsSchema } from "./kept-targets";
 import { readerConditions, withheldFromPeerBrain } from "./reader-conditions";
 import type { FreezeRegistry } from "./entity-type-config";
 import { currentEntities, frozenColumn } from "./current-entities";
@@ -260,7 +260,7 @@ export class EntitySearch {
         ),
         ...this.buildGenerationStatusConditions(includeUngenerated),
         ...(includeHistory ? [] : [currentEntities(this.registry)]),
-        ...this.buildPublishedConditions(publishedOnly),
+        ...this.buildPublishedConditions(publishedOnly, keptTargets),
       ],
       limit,
       offset,
@@ -354,7 +354,10 @@ export class EntitySearch {
       ),
       ...this.buildGenerationStatusConditions(options.includeUngenerated),
       ...(options.includeHistory ? [] : [currentEntities(this.registry)]),
-      ...this.buildPublishedConditions(options.publishedOnly),
+      ...this.buildPublishedConditions(
+        options.publishedOnly,
+        options.keptTargets,
+      ),
     );
 
     // bm25() returns lower-is-better negative relevance. Map it to (0.5, 1)
@@ -400,9 +403,18 @@ export class EntitySearch {
     ];
   }
 
-  private buildPublishedConditions(publishedOnly: boolean): SQL[] {
+  /** A kept record is admitted as a draft too: its group works on it. */
+  private buildPublishedConditions(
+    publishedOnly: boolean,
+    keptTargets: readonly SharingTarget[] | undefined,
+  ): SQL[] {
     return publishedOnly
-      ? [publishedAcrossTypesCondition(this.publishGates())]
+      ? [
+          admitKept(
+            publishedAcrossTypesCondition(this.publishGates()),
+            keptTargets,
+          ),
+        ]
       : [];
   }
 
@@ -602,7 +614,7 @@ export class EntitySearch {
   ): Promise<SemanticEmbedding[]> {
     const conditions = [
       ...readerConditions(visibilityScope, keptTargets, types),
-      ...this.buildPublishedConditions(publishedOnly),
+      ...this.buildPublishedConditions(publishedOnly, keptTargets),
     ];
     // Only the types the brain loads: a row of a type it no longer loads
     // keeps its embedding, and no reader can parse it.
@@ -696,9 +708,10 @@ export class EntitySearch {
             request.types,
           ),
           inArray(entities.entityType, request.types),
-          request.publishedOnly
-            ? publishedAcrossTypesCondition(this.publishGates())
-            : undefined,
+          ...this.buildPublishedConditions(
+            request.publishedOnly === true,
+            request.keptTargets,
+          ),
           sql`NOT (${entities.id} = ${request.origin.entityId} AND ${entities.entityType} = ${request.origin.entityType})`,
           request.maxDistance !== undefined
             ? sql`${distanceExpr} <= ${request.maxDistance}`

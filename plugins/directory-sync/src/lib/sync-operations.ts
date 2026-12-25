@@ -151,12 +151,14 @@ export async function runSync(
     });
   }
   const channelId = caller.conversation?.channelId;
+  const readers = caller.conversation?.readers;
   const via = caller.conversation?.interfaceType ?? interfaceType;
   const toolContext: ToolContext = {
     interfaceType: via,
     actor: caller.ref,
     userPermissionLevel: caller.permission,
     ...(channelId ? { channelId } : {}),
+    ...(readers ? { readers } : {}),
   };
   const result = await requestDirectorySync({
     context: deps.context,
