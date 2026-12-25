@@ -278,6 +278,8 @@ function historyCard(
 export interface BrainFacts {
   readonly runtime: string;
   readonly degraded: boolean;
+  /** Why the nightly backup check fails, when it does. */
+  readonly backupProblem?: string | undefined;
   readonly activeJobs: number;
   readonly failedJobs: number;
   readonly version: string;
@@ -326,6 +328,10 @@ export async function brainFacts(
   return {
     runtime: readiness?.operationalStatus ?? "unavailable",
     degraded: readiness?.operationalStatus === "degraded",
+    backupProblem: readiness?.checks.find(
+      ({ name, status }) =>
+        name === "shell:nightly-backup" && status !== "healthy",
+    )?.message,
     activeJobs: pending + processing,
     failedJobs: failed,
     version: appInfo?.version ?? "unknown",

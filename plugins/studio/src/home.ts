@@ -84,7 +84,16 @@ function contributionItem(
 function statusLine(facts: BrainFacts, history: string): StudioHome["status"] {
   const link = { label: "History", href: history };
   if (facts.degraded)
-    return { tone: "error", text: "Brain degraded.", history: link };
+    return {
+      tone: "error",
+      text: [
+        "Brain degraded.",
+        facts.backupProblem && `${facts.backupProblem}.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
+      history: link,
+    };
   if (facts.runtime !== "operational")
     return { tone: "warn", text: "Brain unavailable.", history: link };
   const parts = [

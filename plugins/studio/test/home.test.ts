@@ -237,5 +237,16 @@ describe("Home", () => {
       composeStudioHome(input({ facts: { ...healthy, degraded: true } }))
         .status,
     ).toMatchObject({ tone: "error", text: "Brain degraded." });
+    expect(
+      composeStudioHome(
+        input({
+          facts: {
+            ...healthy,
+            degraded: true,
+            backupProblem: "Nightly backups have stopped",
+          },
+        }),
+      ).status.text,
+    ).toBe("Brain degraded. Nightly backups have stopped.");
   });
 });
