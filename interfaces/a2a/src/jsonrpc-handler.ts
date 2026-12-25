@@ -13,7 +13,6 @@ import {
 } from "./task-manager";
 import type { A2ATurnSupervisor } from "./turn-supervisor";
 import type { PublicAskAllowance, PublicAskHold } from "./public-asks";
-import { getErrorMessage } from "@brains/utils/error";
 
 const SSE_HEARTBEAT_INTERVAL_MS = 15_000;
 
@@ -40,17 +39,23 @@ function attachSourcesArtifact(
 const PUBLIC_FAILURE_MESSAGE = "This brain could not answer the request.";
 
 /**
- * What a caller is told of a failed turn: the cause for a caller this brain
- * trusts, and never for a public one, since a provider's error text is the
- * brain's own business.
+ * End a task whose turn threw. No caller is told why, one this brain trusts
+ * included: a provider's error text is the brain's own business.
  */
-function failureText(
-  callerPermissionLevel: UserPermissionLevel,
-  cause: string,
-): string {
-  return callerPermissionLevel === "public"
-    ? PUBLIC_FAILURE_MESSAGE
-    : `Error: ${cause}`;
+function failTask(
+  taskId: string,
+  error: unknown,
+  context: Pick<
+    JsonRpcHandlerContext,
+    "taskManager" | "logger" | "callerDomain"
+  >,
+): void {
+  context.logger?.error("Peer turn failed", {
+    taskId,
+    callerDomain: context.callerDomain,
+    error,
+  });
+  context.taskManager.updateState(taskId, "failed", PUBLIC_FAILURE_MESSAGE);
 }
 
 /**
@@ -183,6 +188,8 @@ export interface JsonRpcHandlerContext {
   callerDomain?: string | null;
   /** The daily allowance public callers answer under; absent means unbounded. */
   publicAsks?: PublicAskAllowance;
+  /** Keeps why a turn failed, which the caller is not told. */
+  logger?: Pick<InterfaceRuntime["logger"], "error">;
 }
 
 /**
@@ -366,14 +373,7 @@ function processInBackground(
         await settlePublicCaller(context, hold, agentResponse);
       } catch (error) {
         if (signal.aborted) return;
-        context.taskManager.updateState(
-          taskId,
-          "failed",
-          failureText(
-            context.callerPermissionLevel,
-            getErrorMessage(error, "Unknown error"),
-          ),
-        );
+        failTask(taskId, error, context);
       } finally {
         // A turn that ends without an answer releases what it held.
         if (!settled) await settlePublicCaller(context, hold, undefined);
@@ -592,14 +592,7 @@ export async function handleStreamMessage(
             await settlePublicCaller(context, hold, agentResponse);
           } catch (error) {
             if (signal.aborted) return;
-            context.taskManager.updateState(
-              taskId,
-              "failed",
-              failureText(
-                context.callerPermissionLevel,
-                getErrorMessage(error, "Unknown error"),
-              ),
-            );
+            failTask(taskId, error, context);
             const failed = context.taskManager.getTask(taskId);
             if (failed) {
               send(statusEvent(failed.task, true));

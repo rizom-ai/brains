@@ -22,12 +22,17 @@ import type {
 } from "@brains/conversation-service";
 import type {
   AgentResponse,
+  AgentTurnResponse,
   ChatAttachment,
   PendingConfirmation,
 } from "./agent-types";
 import { getErrorMessage } from "@brains/utils/error";
 import { AIProviderDeclinedError } from "./errors";
 import { toApprovalCardInput } from "./confirmed-action";
+import {
+  agentTurnFailedMessage,
+  approvedActionFailedMessage,
+} from "@brains/contracts";
 import { isPeerMessageTool } from "@brains/contracts/chat";
 import { actingLevelOf, type SharedPlace } from "./shared-place";
 
@@ -78,7 +83,7 @@ export interface AgentMachineContext {
   source: ConversationMessageSource | null;
   attachments: ChatAttachment[];
   signal: AbortSignal | undefined;
-  response: AgentResponse | null;
+  response: AgentTurnResponse | null;
   pendingConfirmations: RuntimePendingConfirmation[];
   /** Retain only the identifiers until a new message starts a fresh turn. */
   expiredApprovalIds: string[];
@@ -192,6 +197,16 @@ export const emptyUsage = {
   completionTokens: 0,
   totalTokens: 0,
 };
+
+/** What the asker is told; the error itself is kept beside it, not in it. */
+function failedResponse(text: string, error: unknown): AgentTurnResponse {
+  return {
+    text,
+    error: text,
+    failureCause: getErrorMessage(error, "Unknown error"),
+    usage: emptyUsage,
+  };
+}
 
 export function actorKey(
   actor: ConversationMessageActor | null,
@@ -331,12 +346,12 @@ export const agentMachine: AgentMachine = setup({
     events: {} as AgentMachineEvent,
   },
   actors: {
-    processMessage: fromPromise<AgentResponse, ProcessMessageInput>(
+    processMessage: fromPromise<AgentTurnResponse, ProcessMessageInput>(
       async () => {
         throw new Error("processMessage actor not provided");
       },
     ),
-    executeConfirmedAction: fromPromise<AgentResponse, ExecuteActionInput>(
+    executeConfirmedAction: fromPromise<AgentTurnResponse, ExecuteActionInput>(
       async () => {
         throw new Error("executeConfirmedAction actor not provided");
       },
@@ -458,16 +473,12 @@ export const agentMachine: AgentMachine = setup({
           actions: assign(({ event }) => ({
             error: getErrorMessage(event.error, "Unknown error"),
             providerDeclined: event.error instanceof AIProviderDeclinedError,
-            response: {
-              error: getErrorMessage(event.error, "Unknown error"),
-              text:
-                event.error instanceof AIProviderDeclinedError
-                  ? event.error.message
-                  : event.error instanceof Error
-                    ? `Error: ${event.error.message}`
-                    : "An unexpected error occurred.",
-              usage: emptyUsage,
-            },
+            response: failedResponse(
+              event.error instanceof AIProviderDeclinedError
+                ? event.error.message
+                : agentTurnFailedMessage,
+              event.error,
+            ),
             attachments: [],
             signal: undefined,
           })),
@@ -634,32 +645,24 @@ export const agentMachine: AgentMachine = setup({
             guard: ({ context }): boolean =>
               context.pendingConfirmations.length > 0,
             target: "awaitingConfirmation",
-            actions: assign(({ context, event }) => ({
+            actions: assign(({ event }) => ({
               error: getErrorMessage(event.error, "Unknown error"),
-              response: {
-                error: getErrorMessage(event.error, "Unknown error"),
-                text: `Error executing ${context.activeConfirmation?.toolName ?? "action"}: ${getErrorMessage(
-                  event.error,
-                  "Unknown error",
-                )}`,
-                usage: emptyUsage,
-              },
+              response: failedResponse(
+                approvedActionFailedMessage,
+                event.error,
+              ),
               activeConfirmation: null,
               signal: undefined,
             })),
           },
           {
             target: "idle",
-            actions: assign(({ context, event }) => ({
+            actions: assign(({ event }) => ({
               error: getErrorMessage(event.error, "Unknown error"),
-              response: {
-                error: getErrorMessage(event.error, "Unknown error"),
-                text: `Error executing ${context.activeConfirmation?.toolName ?? "action"}: ${getErrorMessage(
-                  event.error,
-                  "Unknown error",
-                )}`,
-                usage: emptyUsage,
-              },
+              response: failedResponse(
+                approvedActionFailedMessage,
+                event.error,
+              ),
               pendingConfirmations: [],
               activeConfirmation: null,
               signal: undefined,

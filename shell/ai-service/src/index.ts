@@ -102,6 +102,7 @@ export {
 export type {
   AgentConfig,
   AgentResponse,
+  AgentTurnResponse,
   BrainAgent,
   BrainAgentFactory,
   BrainAgentResult,
