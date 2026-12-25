@@ -1,0 +1,41 @@
+id: channel-comments-room-about-the-whole
+name: Proposes no comment in a room about the entry when the talk is about the entry as a whole
+description: >-
+  In the room beside the entry people ask who should see it, whether it is
+  ready and when to meet. All of it concerns the entry, none of it a
+  passage, so nothing is proposed.
+type: plugin
+tags:
+  - conversation-memory
+  - channel-comments
+plugin: conversation-memory
+handler: extractChannelComments
+
+input:
+  entry:
+    title: Lantern night
+    content: |
+      # Lantern night
+
+      Lantern night is on the last Saturday of the month, on the east quay.
+
+      Doors open at six. The choir begins on the quay at eight, and sings for about forty minutes.
+
+      The lanterns go out at **eleven**, before the last ferry. Anyone who misses it can take the night bus from the market square.
+
+      Volunteers meet at the boathouse at four to bring the boats in and hang the lines.
+  messages:
+    - speaker: Noor
+      userId: usr_noor
+      content: Is this ready to go to the harbor office, or do we wait for the board?
+    - speaker: Tomas
+      userId: usr_tomas
+      content: I would wait. It also needs a better title.
+    - speaker: Mira
+      userId: usr_mira
+      content: Can we go through it together on Thursday?
+
+expectedOutput:
+  validateEach:
+    - path: count
+      equals: 0
