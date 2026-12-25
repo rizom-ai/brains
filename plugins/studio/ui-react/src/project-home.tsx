@@ -50,6 +50,7 @@ import {
 } from "./ui-utils";
 
 import { coordination } from "./project-coordination";
+import { ProjectPlan } from "./project-plan";
 import { TaskProposal } from "./task-proposal";
 const boardId = "action-board:board";
 const inboxId = "unified-inbox:inbox";
@@ -768,6 +769,12 @@ function Project({
             <h2 className={css("", s.eyebrow)}>Next step</h2>
             <div className={css("", s.step)}>{next || "No next step yet"}</div>
           </div>
+          <ProjectPlan
+            rows={rows}
+            project={project}
+            boardInstalled={board}
+            open={(row) => navigate(entry(row))}
+          />
           <details className={css("", s.section)}>
             <summary>
               Project health · {report.risks.length} cards to check

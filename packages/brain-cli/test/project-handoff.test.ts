@@ -270,6 +270,38 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       await (await request(member, `groups/members?${query}`)).json(),
     );
     expect(complete.total).toBe(6);
+    const winner = claims[0].ok ? admin : member;
+    const openedCard = z
+      .object({ entity: z.object({ contentHash: z.string() }) })
+      .parse(
+        await (
+          await request(winner, `entities?type=action-item&id=${id}`)
+        ).json(),
+      );
+    const milestone = complete.entities.find(
+      (r) => r.entityType === "milestone",
+    )?.id;
+    const planned = await request(winner, "workspace", {
+      id: board,
+      action: {
+        actionId: "plan",
+        input: {
+          id,
+          revision: openedCard.entity.contentHash,
+          commitment: true,
+          project: value,
+          dependsOn: [],
+          milestone,
+        },
+      },
+    });
+    expect(planned.status, await planned.clone().text()).toBe(200);
+    const plannedPage = page.parse(
+      await (await request(member, `groups/members?${query}`)).json(),
+    );
+    expect(
+      plannedPage.entities.find((row) => row.id === id)?.frontmatter,
+    ).toMatchObject({ commitment: true, milestone });
     expect(complete.entities.map((row) => row.entityType).sort()).toEqual([
       "action-item",
       "action-item",
