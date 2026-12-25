@@ -202,7 +202,39 @@ const entryCommentsSchema: z.ZodType<EntryComments> = z.object({
   admin: z.boolean(),
 });
 
+import {
+  planView,
+  type PlanView,
+  type PlanAction,
+} from "../../src/room-plan-contract";
+import {
+  reviewView,
+  type ReviewView,
+  type ReviewInput,
+} from "../../src/room-review-contract";
 export class StudioApi {
+  async reviewRoom(
+    expectedUserId: string,
+    roomId: string,
+    review: ReviewInput,
+    signal: AbortSignal,
+  ): Promise<ReviewView> {
+    return reviewView.parse(
+      await this.sendJson<unknown>(
+        this.path("room-missed"),
+        { expectedUserId, roomId, review },
+        { signal },
+      ),
+    );
+  }
+  async roomPlan(expectedUserId: string, plan: PlanAction): Promise<PlanView> {
+    return planView.parse(
+      await this.sendJson<unknown>(this.path("room-missed"), {
+        expectedUserId,
+        plan,
+      }),
+    );
+  }
   private readonly basePath: string;
   /**
    * The transport this client was built on. The lazily loaded account
@@ -759,6 +791,15 @@ export class StudioApi {
     return a2aPeerAnswerSchema.parse(
       await this.sendJson<unknown>(this.path("ask-agent"), input),
     );
+  }
+
+  /** Ask, withdraw, release, assign, approve or decline who carries a project. */
+  async changeProjectCarrier(change: {
+    id: string;
+    action: string;
+    member?: string;
+  }): Promise<void> {
+    await this.sendJson<unknown>(this.path("project-carrier"), change);
   }
 
   async fetchMembers(): Promise<StudioMember[]> {

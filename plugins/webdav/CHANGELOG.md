@@ -1,5 +1,47 @@
 # @brains/webdav
 
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- [#1977](https://github.com/rizom-ai/brains/pull/1977) [`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A record kept for a group stays with it. Its file names the group in `groups`, beside `visibility`, so an edit outside Studio, a rename or a rebuild from the content repository no longer ends the group's access. An Admin places many records at once by writing `groups` in their files. A member cannot change it. Images keep their group through edits in the brain, but not through a rebuild from files, which cannot name one.
+- Updated dependencies [[`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63)]:
+  - @brains/contracts@0.2.0-alpha.1205
+  - @brains/sdk@0.2.0-alpha.1205
+  - @brains/document@0.2.0-alpha.1205
+  - @brains/image@0.2.0-alpha.1205
+  - @brains/entity-placement@0.2.0-alpha.1205
+  - @brains/utils@0.2.0-alpha.1205
+
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- [#1970](https://github.com/rizom-ai/brains/pull/1970) [`7d303cf`](https://github.com/rizom-ai/brains/commit/7d303cf6a7d22bde65209f430da2d00af4cd9a1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A member finds the records kept for their groups where they work: in Studio's Library, folders, search and Home, on the drive, and when they ask the brain in a chat only they read. An answer made from a group's records stays with that group if the chat is shared later.
+
+- [#1972](https://github.com/rizom-ai/brains/pull/1972) [`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The actions a brain grants a people group under `permissions.groupActions` now apply to its members in Studio, through the brain's own tools and on the drive, and a member can move a group's entry to Shared in Studio. Making an entry public now takes the right to publish its type: a Trusted person without it saves new entries as shared, and is told to ask an Admin.
+
+- [#1952](https://github.com/rizom-ai/brains/pull/1952) [`e7c8212`](https://github.com/rizom-ai/brains/commit/e7c821282cbc36a0f639f3d33e0310b40d568641) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Saving an empty file over a note on the mounted drive no longer empties the note. Many programs empty a file before they write it, and one that stopped in between left the note without its text. The text that follows is saved as before.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1204
+  - @brains/document@0.2.0-alpha.1204
+  - @brains/image@0.2.0-alpha.1204
+  - @brains/entity-placement@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+
+## 0.2.0-alpha.1203
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1203
+  - @brains/image@0.2.0-alpha.1203
+  - @brains/entity-placement@0.2.0-alpha.1203
+  - @brains/contracts@0.2.0-alpha.1203
+  - @brains/document@0.2.0-alpha.1203
+  - @brains/utils@0.2.0-alpha.1203
+
 ## 0.2.0-alpha.1202
 
 ### Patch Changes

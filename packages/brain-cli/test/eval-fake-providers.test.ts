@@ -63,6 +63,12 @@ const notFetchedByAnEvalBrain: Readonly<Record<string, string>> = {
   "news.ycombinator.com": "a Hacker News thread's address, never fetched",
   "bsky.app": "a published Bluesky post's address, never fetched",
   "brains.invalid": "a placeholder origin for internal requests",
+  "accounts.google.com":
+    "Google's consent page, where the opt-in calendar sends a browser",
+  "oauth2.googleapis.com":
+    "Google's token endpoint, called only by the opt-in calendar's Google connection, which no eval brain adds",
+  "www.googleapis.com":
+    "the Google Calendar API, called only by the opt-in calendar's Google connection, which no eval brain adds",
   "studio.invalid": "a placeholder origin for internal requests",
   "studio-entity-image.invalid": "a placeholder origin for internal requests",
 };

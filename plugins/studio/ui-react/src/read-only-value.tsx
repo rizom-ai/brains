@@ -18,6 +18,8 @@ const MOMENT =
 function scalarWords(value: unknown, field?: FieldDescriptor): string {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value !== "string") return String(value);
+  const named = field?.optionLabels?.[value];
+  if (named !== undefined) return named;
   if (field?.widget === "select" || field?.options?.includes(value))
     return formatLabel(value);
   if (DAY.test(value)) return formatDay(`${value}T12:00:00`) || value;

@@ -102,6 +102,7 @@ type ChatContextSchema = z.ZodObject<{
   guestScreening: z.ZodOptional<typeof guestScreeningSchema>;
   userPermissionLevel: z.ZodOptional<typeof UserPermissionLevelSchema>;
   audience: z.ZodOptional<typeof ChatAudienceSchema>;
+  onlyAskerReads: z.ZodOptional<z.ZodLiteral<true>>;
   isAnchor: z.ZodOptional<z.ZodBoolean>;
   interfaceType: z.ZodOptional<z.ZodString>;
   interfaceId: z.ZodOptional<z.ZodString>;
@@ -122,10 +123,17 @@ export const ChatContextSchema: ChatContextSchema = z.object({
   /**
    * Who else reads the answer, when it appears in a shared place such as a
    * channel. The turn then shows only what they all may see, while the
-   * caller's own level still decides what they may do. Absent: only the
-   * caller reads it.
+   * caller's own level still decides what they may do. Absent: the turn keeps
+   * to the caller's own level.
    */
   audience: ChatAudienceSchema.optional(),
+  /**
+   * The interface knows that nobody but the caller reads the answer: their
+   * own chat or a direct message. Only then does a turn read what is kept for
+   * the caller's groups. Absent, nothing is known; with an audience it says
+   * nothing.
+   */
+  onlyAskerReads: z.literal(true).optional(),
   isAnchor: z.boolean().optional(),
   interfaceType: z.string().optional(),
   /**

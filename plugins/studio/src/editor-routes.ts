@@ -40,6 +40,7 @@ import { handleFormTrial } from "./form-trial";
 import { collectionMembersPage, collectionMemberCounts } from "./collections";
 import { handleGroupingRead } from "./editor-groupings";
 import {
+  defaultVisibility,
   handleCreateEntity,
   handlePreviewDestination,
 } from "./editor-entity-create";
@@ -68,7 +69,15 @@ import {
   handleAssist,
   handleListAgents,
 } from "./editor-assist";
-import { getTypeCapabilities, toStudioWorkspaceActor } from "./editor-access";
+import {
+  getTypeCapabilities,
+  studioMutationOptions,
+  toStudioWorkspaceActor,
+} from "./editor-access";
+import {
+  changeProjectCarrier,
+  projectCarrierChangeSchema,
+} from "./project-carrier";
 import type {
   StudioRequestAccess,
   StudioRequestAccessResolution,
@@ -192,14 +201,25 @@ export function createEditorRoutes(
         headers: { "Cache-Control": "no-store" },
       });
     }
+    const levels = await Promise.all(
+      ["note", "document"].map(async (type) => ({
+        type,
+        level: await defaultVisibility(context, resolution.access, type),
+      })),
+    );
+    const noPublic = levels.flatMap(({ type, level }) =>
+      level === "public" ? [] : [type],
+    );
     return new Response(
       renderEditorShellHtml({
         assetPath: `${assetPrefix}/${manifest.entrypoints.script}`,
         stylesheetPath: `${assetPrefix}/${manifest.entrypoints.stylesheet}`,
         basePath: shellPath,
         sharedNotes:
-          options.defaultNoteVisibility === "shared" &&
-          canWriteVisibility(resolution.access.permissionLevel, "shared"),
+          noPublic.includes("note") ||
+          (options.defaultNoteVisibility === "shared" &&
+            canWriteVisibility(resolution.access.permissionLevel, "shared")),
+        noPublic,
         sessionHref: `/logout?return_to=${encodeURIComponent(returnTo)}`,
         dashboardHref: `${dashboardHref ?? "/dashboard"}?view=public`,
         // A brain with a public site offers it from the account menu.
@@ -305,6 +325,7 @@ export function createEditorRoutes(
       routePath,
       assignments: options.assignments,
       roomPreferences: options.roomPreferences,
+      roomPlan: options.roomPlan,
     }),
     ...commentsRoutes({ api, getContext }),
     ...sharingRoutes({
@@ -352,7 +373,7 @@ export function createEditorRoutes(
           context,
           routePath,
           query,
-          visibilityScope: access.visibilityScope,
+          access,
           entityDisplay,
         }).catch(() => []);
         const actions = await workspaceRegistry.listPaletteActions(
@@ -381,7 +402,7 @@ export function createEditorRoutes(
             routePath,
             query,
             related: true,
-            visibilityScope: access.visibilityScope,
+            access,
             entityDisplay: getEntityDisplay(),
           });
           return jsonResponse(
@@ -417,6 +438,31 @@ export function createEditorRoutes(
       { level: "active", sameOrigin: "json" },
       async (request, access): Promise<Response> => {
         return handleWorkspaceAction(workspaceRegistry, request, access);
+      },
+    ),
+    api(
+      "POST",
+      "project-carrier",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
+        const change = projectCarrierChangeSchema.safeParse(
+          await request.json().catch(() => undefined),
+        );
+        if (!change.success)
+          return jsonResponse({ error: "Invalid carrier change" }, 400);
+        const outcome = await changeProjectCarrier(
+          getContext(),
+          {
+            member: `user:${access.principal.userId}`,
+            admin: access.permissionLevel === "admin",
+            visibilityScope: access.visibilityScope,
+            options: studioMutationOptions(access),
+          },
+          change.data,
+        );
+        return outcome.ok
+          ? jsonResponse({ ok: true })
+          : jsonResponse({ error: outcome.error }, outcome.status);
       },
     ),
     api("GET", "members", { level: "trusted" }, async (): Promise<Response> => {

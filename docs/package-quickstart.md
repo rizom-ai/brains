@@ -349,10 +349,10 @@ test("keeps a memo, and archives it as durable work", async () => {
   } finally {
     await brain.stop();
   }
-});
+}, 60_000);
 ```
 
-Run `bun run check` and then `bun test` from the package's directory. The test checks agent permissions, verifies the report against the direct read, approves a single archive and waits for its worker. `item.output.jobId` is inferred from the action; `jobs.wait` is typed by the job. To test rejection instead, call `proposal.reject()` and check that no job ran. A test brain reaches no AI provider, and `stop()` deletes what it stored.
+Run `bun run check` and then `bun test` from the package's directory. The test checks agent permissions, verifies the report against the direct read, approves a single archive and waits for its worker. `item.output.jobId` is inferred from the action; `jobs.wait` is typed by the job. The `60_000` gives the test a minute, since booting a brain on a busy machine can outlast Bun's 5-second default. To test rejection instead, call `proposal.reject()` and check that no job ran. A test brain reaches no AI provider, and `stop()` deletes what it stored.
 
 ## 4. A brain that runs it
 

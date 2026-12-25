@@ -40,6 +40,7 @@ import {
 import { createEditorRoutes } from "./editor-routes";
 import { RoomAssignments } from "./room-assignments";
 import { RoomPreferences } from "./room-preferences";
+import { RoomPlan } from "./room-plan";
 import { RoomVault } from "./room-vault";
 import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
@@ -51,6 +52,7 @@ import type { GroupingDefinitionSource } from "./grouping-definition-source";
 import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contract";
 import { groupingDefinitionsEntity } from "./entity/grouping-definitions-entity";
 import { projectEntity } from "./entity/project";
+import { ProjectCarrierInboxSource } from "./project-carrier";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { postOriginSchema } from "./post-draft";
 import { studioContextOf, type StudioContext } from "./studio-context";
@@ -160,6 +162,7 @@ function entityBacklink(entityType: string, entityId: string): string {
 interface StudioState {
   readonly assignments: RoomAssignments;
   readonly roomPreferences: RoomPreferences | undefined;
+  readonly roomPlan: RoomPlan | undefined;
   readonly context: StudioContext;
   readonly push: StudioPush | undefined;
   readonly sharedChat: SharedChatHandler | undefined;
@@ -205,6 +208,9 @@ const studioService = defineServicePlugin(
         : undefined;
       const assignments = new RoomAssignments(vault);
       const roomPreferences = vault ? new RoomPreferences(vault) : undefined;
+      const roomPlan = vault ? new RoomPlan(vault) : undefined;
+      if (roomPlan && !runtime.executionOnly)
+        slot.lifecycle.onCleanup(roomPlan.start(runtime, context, assignments));
       if (vault && !runtime.executionOnly) {
         const sweep = (): void => {
           void vault
@@ -406,6 +412,7 @@ const studioService = defineServicePlugin(
         },
       );
 
+      runtime.inboxSource(new ProjectCarrierInboxSource(() => context));
       const canCreateNote = createNoteCapability(context);
       runtime.inboxFollowUpKind({
         kind: "capture-as-note",
@@ -459,6 +466,7 @@ const studioService = defineServicePlugin(
         sharedChat,
         assignments,
         roomPreferences,
+        roomPlan,
         workspaceRegistry,
         overviewRegistry,
         entityDisplay,
@@ -499,6 +507,7 @@ export function createStudioPackage(): ServicePackageDefinition<
         sharedChat: state.sharedChat,
         assignments: state.assignments,
         roomPreferences: state.roomPreferences,
+        roomPlan: state.roomPlan,
         push: async (request, principal) =>
           state.push?.handle(request, principal) ??
           jsonResponse({ available: false }),

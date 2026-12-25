@@ -231,6 +231,40 @@ describe("the conflict store", () => {
     expect(await brain.store.list()).toEqual([]);
   });
 
+  it("lets only an Admin apply a text that names other people groups", async () => {
+    await seed(brain, "post", "first", doc("First"), "shared");
+    await record({
+      text: "---\ntitle: Kept\nvisibility: shared\ngroups: [Board]\n---\n\nBody\n",
+    });
+    const [item] = await brain.store.list();
+    if (!item) throw new Error("No conflict listed");
+    const groups = async (): Promise<string[] | undefined> =>
+      (
+        await brain.service.getEntity({
+          entityType: "post",
+          id: "first",
+          visibilityScope: "restricted",
+        })
+      )?.groups;
+
+    expect(
+      await rejection(
+        brain.store.apply(item.itemId, { permissionLevel: "trusted" }),
+      ),
+    ).toContain("Only an Admin");
+    expect(await groups()).toBeUndefined();
+    expect(await brain.store.list()).toHaveLength(1);
+    await brain.store.apply(item.itemId, admin);
+    expect(await groups()).toEqual(["Board"]);
+
+    // A text that names none leaves the entry with its groups.
+    await record({ text: doc("Silent") });
+    const [silent] = await brain.store.list();
+    if (!silent) throw new Error("No conflict listed");
+    await brain.store.apply(silent.itemId, { permissionLevel: "trusted" });
+    expect(await groups()).toEqual(["Board"]);
+  });
+
   it("keeps the conflict when the target changed while it was being applied, and shows the new current version", async () => {
     const target = await seed(brain, "post", "first", doc("First"));
     await record();

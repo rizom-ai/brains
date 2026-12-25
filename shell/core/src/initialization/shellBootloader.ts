@@ -9,6 +9,7 @@ import {
   initialSyncCompletedChannel,
   initialSyncOutcomeSchema,
   materializePrompts,
+  nameGrantedGroups,
   SYSTEM_CHANNELS,
   startupContentSettledChannel,
   entitiesRestatedChannel,
@@ -262,6 +263,9 @@ export class ShellBootloader {
     let startupContentClosed = false;
     let imported = false;
     if (options?.mode !== "startup-check") {
+      // Before anything writes a record: a group's records shared before they
+      // named it would lose their grants with the first write.
+      await this.nameGrantedGroupsOnce();
       await this.startHttpHost();
 
       // Stored rows are brought up to their types before pluginsRegistered:
@@ -407,6 +411,19 @@ export class ShellBootloader {
       this.services.logger.info(changedMessage, { changed: repair.changed });
     if (repair.skipped > 0)
       this.services.logger.warn(skippedMessage, { skipped: repair.skipped });
+  }
+
+  /** Records shared with a group before they named it are written once. */
+  private async nameGrantedGroupsOnce(): Promise<void> {
+    const { authRegistry, entityService, logger, runtimeStateService } =
+      this.services;
+    const done = runtimeStateService.scoped({
+      namespace: "shell.record-groups",
+      schema: z.literal(true),
+    });
+    if (!authRegistry.get() || (await done.has("named"))) return;
+    await nameGrantedGroups({ entityService, auth: authRegistry, logger });
+    await done.set("named", true);
   }
 
   private async startHttpHost(): Promise<void> {

@@ -79,6 +79,7 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 | `method`                                        | `method` (`@brains/method`)                      | add-only      | Reusable instructions with a version and ordered steps.                            |
 | `book`, `book-section`                          | `book` (`@brains/book`)                          | add-only      | Imported books and their sections, read-only.                                      |
 | `seminar`                                       | `seminar` (`@brains/seminar`)                    | add-only      | One question put to approved peers, with their answers.                            |
+| `event`                                         | `calendar` (`@brains/calendar`)                  | add-only      | A calendar event; a site lists public ones.                                        |
 | `contact-request`                               | `contact` (`@brains/contact`)                    | add-only      | Contact form submissions, restricted.                                              |
 | `quiz-result`                                   | `quiz` (`@brains/quiz`)                          | add-only      | A quiz taken, and the report written from it, restricted.                          |
 | `mail-item`                                     | `email-workflows` (`@brains/email-workflows`)    | add-only      | Restricted routing summaries of inbound email.                                     |
@@ -386,7 +387,7 @@ Each SWOT item has a `title` and optional `detail`. The file states `derivedAt` 
 
 `decision`, `insight`, `action-item`, and `summary` belong to `@brains/conversation-memory`. Their files state a time range as `startedAt` and `endedAt`, and list each person in full in a People section that closes the body.
 
-The brain picks up memory in the chat spaces listed under `spaces` in `brain.yaml`. As messages arrive there, it records action items and decisions, and insights when the plugin's `captureInsights` option is on (it is off by default). With `captureComments` on (also off by default), what people say there about a passage of an entry they linked to is proposed as a [comment](#comment) on it, for a person to accept or dismiss. The same is proposed from a room about an entry, which is read for that and nothing else. It announces each batch in the channel, each line with an Undo; a notice it could not post becomes an Inbox item. What it records takes the plugin's `memoryVisibility`: `restricted` unless set, `shared` with the `team` bundle.
+The brain picks up memory in the chat spaces listed under `spaces` in `brain.yaml`. As messages arrive there, it records action items and decisions, and insights when the plugin's `captureInsights` option is on (it is off by default). With `captureComments` on (also off by default), what people say there about a passage of an entry they linked to is proposed as a [comment](#comment) on it, for a person to accept or dismiss. The same is proposed from a room about an entry, which is read for that and nothing else. It announces each batch in the channel, on Discord and Slack each line with an Undo, in Matrix rooms as plain text (a project's room shows its Undo in Studio); a notice it could not post becomes an Inbox item. What it records takes the plugin's `memoryVisibility`: `restricted` unless set, `shared` with the `team` bundle.
 
 People see it in Studio, under Home: action items on the **Board** (with the `action-board` add-on), blocked ones also in the **Inbox**; decisions and insights on the **Memory** page, open to trusted members, with who decided or stated each, where it came from, whether it still holds, and what it replaced or was replaced by.
 
@@ -677,7 +678,7 @@ When creating a deck from text without `---` separators, `slides: headings` or `
 
 ### `project`
 
-Create work briefs in **Chat → Projects**. Each file in `project/` has `title`, `goal`, `grouping`, `value` and `phase` (`planned`, `active`, `completed`, `archived`). The body contains working instructions. Its stable `work-` ID comes from the exact grouping key and value, not the display title. Briefs can be shared or restricted, never public. Cards and documents carry membership; private conversation links are not stored in this file. Before upgrading a legacy portfolio, move its files to `case-study/` and migrate typed references.
+Create work briefs in **Chat → Projects**. Each file in `project/` has `title`, `goal`, `grouping`, `value` and `phase` (`planned`, `active`, `completed`, `archived`). The body contains working instructions. Its stable `work-` ID comes from the exact grouping key and value, not the display title. Briefs can be shared or restricted, never public. Cards and documents carry membership; private conversation links are not stored in this file. Before upgrading a legacy portfolio, [move its files to `case-study/`](/guides/self-hosting#portfolio-to-case-study) and migrate typed references.
 
 ### `case-study`
 
@@ -982,6 +983,24 @@ Key frontmatter:
 - `language`: the language the peers were asked to answer in
 
 The body holds the turns in the order they were taken, then the chair's closing. Each turn names its `round` (`opening`, `challenge`, or `rejoinder`), its speaker, whom it addresses, and either its text with the sources it returned or why the peer did not answer.
+
+### `event`
+
+An event is something planned on the brain's calendar, from the `calendar` add-on. `calendar_act` plans and moves events from a day and clock times; `calendar_list` reads them as the times they happen. An event is restricted unless its creator says shared or public; a site lists the public ones. See [Calendar](/docs/calendar).
+
+Key frontmatter:
+
+- `title`
+- `start`: when it starts, as a date and time with its offset, such as `2027-03-15T10:00:00+01:00`
+- `end`: when it ends; for an all-day event, its last day
+- `allDay`: `true` for an event that lasts whole days; its `start` and `end` are then at midnight UTC
+- `timezone`: the IANA zone its clock times are in, which a repeating event follows when the clocks change
+- `location` and `url`
+- `recurrence`: an RFC 5545 rule, such as `FREQ=WEEKLY;BYDAY=MO`, and `excludedDates`, the days it skips
+- `cancelled`: `true` for an event that is off but stays on the calendar
+- `dateLabel`: how the date reads while it is not fixed, such as `Early February 2027`; a site shows it in place of the day
+
+The body holds the event's notes.
 
 ### `reference`
 

@@ -96,6 +96,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       userId: string,
     ) => void,
     chat = false,
+    onShell?: (shell: ReturnType<typeof createMockShell>) => void,
   ): Promise<
     (
       method: string,
@@ -105,6 +106,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     ) => Promise<Response>
   > {
     const shell = createMockShell({ entityService: service });
+    onShell?.(shell);
     if (chat)
       spyOn(shell, "getPluginPackageName").mockImplementation((id) =>
         id === "web-chat" ? "@brains/web-chat" : undefined,
@@ -344,14 +346,14 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         }),
       })
       .parse(await (await request("GET", path)).json());
-    const carry = (carrier: string): Promise<Response> =>
-      request("PUT", "entities", {
-        entityType: "project",
-        id,
-        baseContentHash: entity.contentHash,
-        body: entity.body,
-        frontmatter: { ...entity.frontmatter, carrier: [carrier] },
-      });
+    const carry = (member: string): Promise<Response> =>
+      request(
+        "POST",
+        "project-carrier",
+        { id, action: "assign", member },
+        "admin",
+      );
+    expect(entity.frontmatter["carrier"]).toBeUndefined();
     expect((await carry("user:missing")).status).toBe(400);
     expect((await carry(`user:${user}`)).status).toBe(200);
     expect(await (await request("GET", path)).json()).toMatchObject({
@@ -360,6 +362,171 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         body: expect.stringContaining("Keep the terms."),
       },
     });
+  });
+  test("a team member asks to carry a project and an admin decides from the Inbox", async () => {
+    const directory = await createTestDirectory();
+    cleanups.push(directory.cleanup);
+    const service = await open(directory.dir, false);
+    const users = new Map<string, string>();
+    let shell: ReturnType<typeof createMockShell> | undefined;
+    const request = await editor(
+      service,
+      false,
+      (_auth, role, id) => {
+        users.set(role, `user:${id}`);
+      },
+      true,
+      (mock) => {
+        shell = mock;
+      },
+    );
+    const member = users.get("trusted");
+    const admin = users.get("admin");
+    const brief = {
+      goal: "Submit",
+      grouping: "projects",
+      phase: "active",
+      visibility: "shared",
+    };
+    const create = (
+      value: string,
+      role: "admin" | "trusted",
+      carrier?: string,
+    ): Promise<Response> =>
+      request(
+        "POST",
+        "entities",
+        {
+          entityType: "project",
+          frontmatter: {
+            ...brief,
+            value,
+            title: value,
+            ...(carrier ? { carrier: [carrier] } : {}),
+          },
+          body: "Keep the terms.",
+        },
+        role,
+      );
+    const created = await create("letters", "admin");
+    expect(created.status).toBe(201);
+    const { entityId: id } = z
+      .object({ entityId: z.string() })
+      .parse(await created.json());
+    const path = `entities?type=project&id=${id}`;
+    const read = async (): Promise<
+      z.infer<typeof editorEntitySchema>["entity"]
+    > =>
+      editorEntitySchema.parse(await (await request("GET", path)).json())
+        .entity;
+    const act = async (
+      action: string,
+      role: "admin" | "trusted" = "trusted",
+      to?: string,
+    ): Promise<number> =>
+      (
+        await request(
+          "POST",
+          "project-carrier",
+          { id, action, ...(to ? { member: to } : {}) },
+          role,
+        )
+      ).status;
+    const held = async (): Promise<unknown[]> => {
+      const { frontmatter } = await read();
+      return [frontmatter["carrier"], frontmatter["carrierRequest"]];
+    };
+    shell?.getInboxRegistry().finalize();
+    const inbox = shell
+      ?.getInboxRegistry()
+      .listSources()
+      .find((source) => source.sourceId === "project-carriers");
+    if (!inbox) throw new Error("Missing project carrier inbox source");
+    const decide = async (action: string): Promise<void> => {
+      const item = (await inbox.list())[0];
+      if (!item) throw new Error("Missing carry request");
+      await inbox.act(item.id, action, { permissionLevel: "admin" });
+    };
+
+    // A save of the brief is not a way to claim or to ask.
+    const opened = await read();
+    await request("PUT", "entities", {
+      entityType: "project",
+      id,
+      baseContentHash: opened.contentHash,
+      body: opened.body,
+      frontmatter: {
+        ...opened.frontmatter,
+        carrier: [member],
+        carrierRequest: [member],
+      },
+    });
+    expect(await held()).toEqual([undefined, undefined]);
+
+    // Only an admin assigns or decides.
+    expect(await act("assign")).toBe(403);
+    expect(await act("approve")).toBe(403);
+    expect(await act("decline")).toBe(403);
+    expect(await inbox.list()).toEqual([]);
+
+    expect(await act("ask")).toBe(200);
+    expect(await held()).toEqual([undefined, [member]]);
+    expect(await act("ask")).toBe(409);
+    // The Projects list shows who asked, to everyone who reads the brief.
+    expect(
+      await (
+        await request(
+          "GET",
+          "hierarchy?type=project&scope=collection&limit=100",
+        )
+      ).json(),
+    ).toMatchObject({
+      entities: [{ id, frontmatter: { carrierRequest: [member] } }],
+    });
+    expect(await inbox.list()).toMatchObject([
+      {
+        title: "trusted editor asks to carry letters",
+        entityRef: { entityType: "project", entityId: id },
+        actions: [
+          { id: "approve", label: "Approve" },
+          { id: "decline", label: "Decline" },
+        ],
+      },
+    ]);
+
+    await decide("decline");
+    expect(await held()).toEqual([undefined, undefined]);
+    expect(await inbox.list()).toEqual([]);
+
+    expect(await act("ask")).toBe(200);
+    expect(await act("withdraw", "admin")).toBe(409);
+    expect(await act("withdraw")).toBe(200);
+    expect(await held()).toEqual([undefined, undefined]);
+
+    expect(await act("ask")).toBe(200);
+    await decide("approve");
+    expect(await held()).toEqual([[member], undefined]);
+    expect(await inbox.list()).toEqual([]);
+    expect((await read()).body).toContain("Keep the terms.");
+
+    // The carrier lets go; nobody else's project is theirs to release.
+    expect(await act("release")).toBe(200);
+    expect(await held()).toEqual([undefined, undefined]);
+    expect(await act("ask")).toBe(200);
+    expect(await act("assign", "admin")).toBe(200);
+    expect(await held()).toEqual([[admin], undefined]);
+    expect(await act("release")).toBe(403);
+    expect(await act("ask")).toBe(409);
+    expect(await act("assign", "admin", "user:missing")).toBe(400);
+    expect(await act("assign", "admin", member)).toBe(200);
+    expect(await held()).toEqual([[member], undefined]);
+    expect(await act("release", "admin")).toBe(200);
+    expect(await held()).toEqual([undefined, undefined]);
+
+    // A new brief names a carrier only when an admin writes it.
+    expect((await create("posters", "trusted", member)).status).toBe(403);
+    expect((await create("posters", "admin", "user:missing")).status).toBe(400);
+    expect((await create("posters", "admin", member)).status).toBe(201);
   });
   test("Chat offers Projects immediately without writing admin settings or creating a brief", async () => {
     const directory = await createTestDirectory();
@@ -532,7 +699,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         )
       ).status,
     ).toBe(403);
-    expect((await update({ visibility: "public" })).status).toBe(400);
+    expect((await update({ visibility: "public" })).status).toBe(403);
     expect((await update({ phase: "completed" })).status).toBe(200);
     expect((await update({ phase: "archived" })).status).toBe(200);
     expect(await (await request("GET", members)).json()).toMatchObject({
@@ -903,12 +1070,12 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       };
       expect(
         (
-          await request("POST", "entities", {
-            entityType,
-            idPath: ["old"],
-            frontmatter,
-            body: "Body",
-          })
+          await request(
+            "POST",
+            "entities",
+            { entityType, idPath: ["old"], frontmatter, body: "Body" },
+            "admin",
+          )
         ).status,
       ).toBe(201);
       const original = await service.getEntity({
@@ -1619,8 +1786,9 @@ describe("Clients through the real Note and BlogPost adapters", () => {
           label: "Visibility",
           widget: "select",
           required: true,
-          default: "public",
-          options: expect.any(Array),
+          // Publishing a note is not this Trusted person's.
+          default: "shared",
+          options: ["shared"],
         },
       ],
     });
@@ -1712,8 +1880,13 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       ).status,
     ).toBe(201);
     expect(
-      (await service.queryGroupingMembers({ ...query, value: "New client" }))
-        .total,
+      (
+        await service.queryGroupingMembers({
+          ...query,
+          value: "New client",
+          visibilityScope: "shared",
+        })
+      ).total,
     ).toBe(1);
   });
   test.each(["note", "post"])(

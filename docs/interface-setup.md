@@ -271,7 +271,14 @@ The `chat` interface hosts Discord, Slack, and Matrix through the Chat SDK. Each
 
 Shared features include mentions, DMs, channel allowlists, subscribed-thread follow-ups, URL capture, confirmations, suggested actions, progress updates, permission-gated uploads, and native generated-artifact delivery.
 
-While the brain works on an answer, up to five newer messages in that thread wait their turn, marked with ⏳. They are answered together when the turn ends. When a message is left out, because a sixth arrived, it waited over 30 minutes or the brain restarted, the brain replies to it: “I didn't get to this one. Send it again if it still matters.”
+While the brain works on an answer, up to five newer messages in that thread wait their turn, marked with ⏳. They are answered together when the turn ends. The brain reads the text of all of them, but only the files on the one it answers, the last: send a file again if it was on an earlier one. When a message is left out, because a sixth arrived, it waited over 30 minutes or the brain restarted, the brain replies to it: “I didn't get to this one. Send it again if it still matters.”
+
+**Results of background jobs.** The brain remembers only in memory which thread a job, such as a generated PDF, belongs to. It does not report a job's end in the channel when the job finishes:
+
+- after the brain restarted, unless someone has started a new turn in that thread since. The file is not sent there in any case;
+- after an hour in which nobody asked the brain anything in that thread and the job reported no progress. The file is not sent later either.
+
+What the job made is still stored in the brain.
 
 ### Shared connections in Studio
 
@@ -373,7 +380,7 @@ MATRIX_USER_ID=@_brain:brain.example.com
 MATRIX_PASSWORD=...
 ```
 
-With the brain's own homeserver (below), leave `MATRIX_PASSWORD` out: the brain provides it. The bot logs in with its password once and keeps its session and sync position in runtime state, so a restart resumes rather than logging in again. Matrix shows no cards: approvals arrive as text and are answered by typing yes or no. Files work as on Discord: people granted `trusted` or `admin` can send text files, images and PDFs, and generated images and PDFs arrive as Matrix files. In an encrypted chat, files are encrypted both ways. The bot joins a direct invite while `allowDMs` is on. It joins any other room when a person of this brain with `trusted` or `admin` access invites it, or the bot of a peer brain whose domain this brain trusts at `trusted`. Alone with one person it answers every message; once more people are in the room or invited, only a mention or a reply to it.
+With the brain's own homeserver (below), leave `MATRIX_PASSWORD` out: the brain provides it. Without encryption keys of its own, as on someone else's homeserver, the bot logs in with its password once and keeps its session and sync position in runtime state, so a restart resumes that session. When the brain holds the bot's keys, on its own homeserver with `BRAIN_ENCRYPTION_KEY` set, each start signs the bot in again as a fresh chat device, confirms that device with the bot's keys and removes the devices of earlier starts. Matrix shows no cards: approvals arrive as text and are answered by typing yes or no. Files work as on Discord: people granted `trusted` or `admin` can send text files, images and PDFs, and generated images and PDFs arrive as Matrix files. In an encrypted chat, files are encrypted both ways. The bot joins a direct invite while `allowDMs` is on. It joins any other room when a person of this brain with `trusted` or `admin` access invites it, or the bot of a peer brain whose domain this brain trusts at `trusted`. Alone with one person it answers every message; once more people are in the room or invited, only a mention or a reply to it.
 
 The `matrix` channel delivers on its own: invitations and notifications to a `matrix:` recipient open or reuse the bot's direct room with that person. A secret, such as a setup link, goes only to a room where nobody but the bot and that person is joined or invited; if the recorded room no longer qualifies, the bot opens and records a fresh one. A brain has one notification default, which `brain init` sets to the setup email. An admin can change it in **Studio → Brain → Notifications**, choosing Matrix there to send notifications to a Matrix user instead, or name a Matrix user in the configuration:
 
@@ -402,7 +409,16 @@ People sign in to the homeserver with their brain account, through the brain's [
 
 Someone who already has a Matrix id elsewhere is invited by that address. The invitation arrives as a DM over federation, and completing setup records the id as theirs, so no second account is created.
 
-For each peer brain trusted at `trusted`, the plugin keeps a room aliased by the peer's domain, open over federation only to this server and the peer's, and invites the peer's bot. Revoking the trust removes the peer's bot and closes the room to its server, keeping the history. Rooms the brain creates are unencrypted.
+For each peer brain trusted at `trusted`, the plugin keeps a room aliased by the peer's domain, open over federation only to this server and the peer's, and invites the peer's bot. Revoking the trust removes the peer's bot and closes the room to its server, keeping the history. The brain makes this room without encryption.
+
+The other rooms are made encrypted: the Everyone room, a group's room, the rooms and direct messages people open in Studio, and each person's chat with the brain. In an encrypted room the homeserver stores no readable messages, but the brain can still read them, as described next.
+
+**Know who can read and reach what.** Tell the people who use the homeserver both of these:
+
+- **The brain can decrypt what each person can read.** With `BRAIN_ENCRYPTION_KEY` set, the brain holds each person's Matrix recovery key and runs a device on their account. It does so in rooms the brain itself is not in, too. Anyone who has `BRAIN_ENCRYPTION_KEY` and the brain's data can do the same, so limit who can reach them and store the key apart from backups of the data. The exception is a person whose keys another Matrix app set up first: the brain holds none of theirs. Without `BRAIN_ENCRYPTION_KEY` the brain holds no keys, the bot chats without encryption and people set up their own keys.
+- **Federation is on and open to the whole Matrix network.** The brain has no setting to turn it off or to limit it to certain servers. Rooms people make themselves can include accounts from any server. Only the rooms kept for trusted peer brains are limited, to this server and the peer's.
+
+The [Matrix server README](../plugins/matrix-server/README.md#risks) has the remaining risks and how the keys are held.
 
 The `matrix` test app runs the bundle locally. From `packages/brain-cli`, with the `MATRIX_*` values from `test-apps/matrix/brain.yaml` exported, start the homeserver with `bun ../../plugins/matrix-server/scripts/local-homeserver.ts`, then the app with `sh scripts/start-test-app.sh matrix`.
 
@@ -437,7 +453,9 @@ This covers everything it posts: answers, recalled memory, cards, links, files, 
 
 **Discord and Slack** don't tell the brain reliably who can read a channel, so an admin does. Under **Studio → Brain → Connections**, open the connection and enter the **Team channel IDs**: the channels only your team can read. An operator-managed adapter has `teamChannels` for the same list. While the list is empty, channels in the brain's `spaces` count as the team's. Once it has an entry, only the channels in it do. Leave a channel out when guests can read it.
 
-**A Discord or Slack channel can lead into a room.** With the brain's own homeserver, an admin connects one of the team's channels to a room in Studio: open the room in Chat, select who is in it and choose **Connect a channel**. New messages then go both ways, and everyone who reads the channel reads the room. The brain posts what people write in Studio under their own names. On Discord, the bot needs **Manage Webhooks** and **Read Message History** in that channel for this, besides Message Content Intent. On Slack, the app needs the bot scope `chat:write.customize`, besides those for [reading channels and files](#slack-adapter); an answer goes into the thread it belongs to, and a channel shared with another organization cannot be connected. An admin can remove what one person wrote there from the room and the brain's memory, or disconnect the channel and keep or delete what came from it.
+**A Discord or Slack channel can lead into a room.** With the brain's own homeserver, an admin connects one of the team's channels to a room in Studio: open the room in Chat, select who is in it and choose **Connect a channel**. New messages then go both ways, and everyone who reads the channel reads the room. The brain posts what people write in Studio under their own names. On Discord, the bot needs **Manage Webhooks** and **Read Message History** in that channel for this, besides Message Content Intent. On Slack, the app needs the bot scope `chat:write.customize`, besides those for [reading channels and files](#slack-adapter); an answer goes into the thread it belongs to, and a channel shared with another organization cannot be connected. An admin can remove what one person wrote there, or disconnect the channel and keep or delete what came from it.
+
+Removing someone's messages takes them out of the room and blanks them, with the person's name, in the conversation the brain stored. It does not touch what was already made from them: notes, decisions, insights and action items stay, with the names they mention, and so do the original messages on Discord or Slack. To remove those records too, an Admin opens each one in Studio and chooses **Delete entry** in its menu. For a decision or insight, open it on the **Memory** page and choose **Edit** first. Notes and action items are in the **Library**.
 
 **Matrix** says who is in a room, and the brain looks again for every answer. People who are only invited count too. Someone from another server, or another team's brain, is unknown until linked to a person here. A room people can join by themselves, or whose history anyone can read, is public. Inviting someone the brain does not know lowers the room from the next answer on, and earlier answers written for the team are not used there again. Asked about them, the brain says that others can read along now.
 

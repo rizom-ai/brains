@@ -252,7 +252,7 @@ export async function handleSaveVersion(
     );
     return response;
   };
-  const actionDenied = requireEntityAction(
+  const actionDenied = await requireEntityAction(
     context,
     entityType,
     "update",

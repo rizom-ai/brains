@@ -501,6 +501,50 @@ describe("what someone missed in a room", () => {
     ).toBe(403);
   });
 
+  test("checks the caller, origin, room brain and saved preferences before a review", async () => {
+    const body = {
+      roomId: ROOM,
+      expectedUserId: "ada",
+      review: { kind: "decision", agenda: "Friday", personal: false },
+    };
+    expect(
+      (
+        await call("room-missed", {
+          body: { ...body, expectedUserId: "other" },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await call("room-missed", { body, origin: "https://evil.test" })).status,
+    ).toBe(403);
+    expect(
+      (
+        await call("room-missed", {
+          body: { plan: { kind: "read" }, expectedUserId: "bob" },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await call("room-missed", {
+          body: {
+            plan: { kind: "profile", revision: 0, text: "X" },
+            expectedUserId: "ada",
+          },
+        })
+      ).status,
+    ).toBe(503);
+    expect(asked).toEqual([]);
+    carries("rooms:missed", { hasBrain: true, you: "Ada", said, isAll: true });
+    expect(
+      (
+        await call("room-missed", {
+          body: { ...body, review: { ...body.review, personal: true } },
+        })
+      ).status,
+    ).toBe(409);
+    expect(prompts).toEqual([]);
+  });
   test("is told from what was said, to them alone", async () => {
     carries("rooms:missed", { hasBrain: true, you: "Ada", said, isAll: true });
     expect(await call("room-missed", missed)).toEqual({

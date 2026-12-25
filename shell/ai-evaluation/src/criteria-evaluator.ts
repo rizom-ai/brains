@@ -8,6 +8,8 @@ import type {
   TotalMetrics,
 } from "./schemas";
 
+import type { ToolOrder } from "./turn-meter";
+
 const recordSchema = z.record(z.string(), z.unknown());
 
 export type CriteriaEvaluationResult = FailureDetail & { passed: boolean };
@@ -20,6 +22,7 @@ export interface ResponseSource {
 
 interface ResponseForCriteria {
   text: string;
+  toolOrder?: ToolOrder[];
   sources?: ResponseSource[];
 }
 
@@ -43,7 +46,12 @@ export function evaluateCriteria(
   now: Date = new Date(),
 ): CriteriaEvaluationResult[] {
   return [
-    ...evaluateExpectedTools(criteria, toolCalls, now),
+    ...evaluateExpectedTools(
+      criteria,
+      toolCalls,
+      now,
+      response.toolOrder ?? [],
+    ),
     ...evaluateExpectedAnyTool(criteria, toolCalls),
     ...evaluateToolCountRange(criteria, toolCalls),
     ...evaluateExpectedSources(criteria, response.sources ?? []),
@@ -157,6 +165,7 @@ function evaluateExpectedTools(
   criteria: SuccessCriteria,
   toolCalls: ToolCallRecord[],
   now: Date,
+  toolOrder: ToolOrder[],
 ): CriteriaEvaluationResult[] {
   const results: CriteriaEvaluationResult[] = [];
 
@@ -184,6 +193,24 @@ function evaluateExpectedTools(
     );
 
     if (!expected.shouldBeCalled || !wasCalled) continue;
+
+    const prior = expected.afterSingleResultOf;
+    if (prior !== undefined) {
+      const observed = toolOrder.filter(
+        ({ toolName }) => toolName === expected.toolName,
+      );
+      const passed =
+        observed.length === matchingCalls.length &&
+        toolCalls.filter(({ toolName }) => toolName === prior).length === 1 &&
+        observed.every(({ priorResults }) => priorResults.includes(prior));
+      results.push({
+        criterion: "afterSingleResultOf",
+        expected: prior,
+        actual: observed.map(({ priorResults }) => priorResults),
+        passed,
+        message: `${expected.toolName} must follow exactly one completed ${prior} in a later model step`,
+      });
+    }
 
     if (expected.argsContain) {
       results.push(

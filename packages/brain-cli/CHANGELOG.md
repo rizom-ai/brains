@@ -1,5 +1,49 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- [#1977](https://github.com/rizom-ai/brains/pull/1977) [`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A record kept for a group stays with it. Its file names the group in `groups`, beside `visibility`, so an edit outside Studio, a rename or a rebuild from the content repository no longer ends the group's access. An Admin places many records at once by writing `groups` in their files. A member cannot change it. Images keep their group through edits in the brain, but not through a rebuild from files, which cannot name one.
+
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- [#1965](https://github.com/rizom-ai/brains/pull/1965) [`2f43de1`](https://github.com/rizom-ai/brains/commit/2f43de192b400c49fd931229867a7cf431de230a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Calendar page's month is readable on a phone: a day shows a dot for each event, and tapping a day lists its events under the calendar.
+
+- [#1953](https://github.com/rizom-ai/brains/pull/1953) [`c6389a9`](https://github.com/rizom-ai/brains/commit/c6389a9d28df8c33aca957d7ee064d873cd8dec0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A comment suggested from a conversation that only some people were part of is no longer readable by the rest of the team through the assistant's record tools or Studio's lists. It opens to everyone who can read the entry once one of those people adds it to the comments. Suggestions already stored are restricted the next time the brain starts.
+
+- [#1947](https://github.com/rizom-ai/brains/pull/1947) [`79ac61b`](https://github.com/rizom-ai/brains/commit/79ac61b4fc40345bd1bf7d6d5be574a5f6092f8e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio, a member can write a note for a group they are in. Only that group's members read and edit it. A note made from a group's room is written for that group.
+
+- [#1970](https://github.com/rizom-ai/brains/pull/1970) [`7d303cf`](https://github.com/rizom-ai/brains/commit/7d303cf6a7d22bde65209f430da2d00af4cd9a1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A member finds the records kept for their groups where they work: in Studio's Library, folders, search and Home, on the drive, and when they ask the brain in a chat only they read. An answer made from a group's records stays with that group if the chat is shared later.
+
+- [#1972](https://github.com/rizom-ai/brains/pull/1972) [`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The actions a brain grants a people group under `permissions.groupActions` now apply to its members in Studio, through the brain's own tools and on the drive, and a member can move a group's entry to Shared in Studio. Making an entry public now takes the right to publish its type: a Trusted person without it saves new entries as shared, and is told to ask an Admin.
+
+- [#1949](https://github.com/rizom-ai/brains/pull/1949) [`91686fa`](https://github.com/rizom-ai/brains/commit/91686fa7cc0e943c3f3e789b54a8123adb15b51b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open For you from Studio Chat or Unified Inbox to brief yourself, review personal alerts, watch discussion topics and schedule private assignments. Draft decisions and live meeting minutes with source links and optional approved preferences.
+
+- [#1952](https://github.com/rizom-ai/brains/pull/1952) [`e7c8212`](https://github.com/rizom-ai/brains/commit/e7c821282cbc36a0f639f3d33e0310b40d568641) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Saving an empty file over a note on the mounted drive no longer empties the note. Many programs empty a file before they write it, and one that stopped in between left the note without its text. The text that follows is saved as before.
+
+## 0.2.0-alpha.1203
+
+### Minor Changes
+
+- [#1948](https://github.com/rizom-ai/brains/pull/1948) [`5c5055d`](https://github.com/rizom-ai/brains/commit/5c5055d957ff4c2326eba3ddf4fa6ea28cd20188) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/move-brain-volume.ts` moves a running brain into a live backup volume on the server's own disk, so `brain backup --live` works without an extra disk. It puts everything back if the brain does not become ready. You run it by hand; no existing server changes.
+
+### Patch Changes
+
+- [#1946](https://github.com/rizom-ai/brains/pull/1946) [`a551fe1`](https://github.com/rizom-ai/brains/commit/a551fe176254fffee0c5edccddbed9f3304b06fc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Approving a sign-in twice, too late or after the brain started again no longer ends on "Invalid authorization approval token". The brain asks for the approval once more, or goes straight on where it was already given.
+
+- [#1942](https://github.com/rizom-ai/brains/pull/1942) [`c57e7d0`](https://github.com/rizom-ai/brains/commit/c57e7d047fda0ba924b0cba389a2073551b97c15) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An event can be public. A site lists the brain's public events through the `@brains/calendar:events` data source, and anyone can subscribe to them at `/calendar/public.ics`. An event can carry `dateLabel`, how its date reads while it is not fixed. `calendar_act` `add` takes `visibility` in place of `shared`.
+
+- [#1931](https://github.com/rizom-ai/brains/pull/1931) [`b3754f4`](https://github.com/rizom-ai/brains/commit/b3754f40bb93ef43a9eb93f815253ded8aa85ea4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can keep a calendar with the `calendar` add-on. Events are records, shown on a Calendar page in Studio as a month with each event on its day. Other calendars subscribe to the brain's events by an address, the brain follows calendars kept elsewhere, and the Anchor can connect Google Calendar so each shows the other's events.
+
+- [#1944](https://github.com/rizom-ai/brains/pull/1944) [`c11c11b`](https://github.com/rizom-ai/brains/commit/c11c11ba4cda2c7cb2d1422b202c52af2ce4a094) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Carrying a project now goes through an admin. In Studio a team member chooses **Ask to carry** on a project nobody carries and can withdraw the request; an admin approves or declines it from the Inbox, takes a project directly with **Carry this**, or assigns, changes and removes a carrier on the project's page. **Stop carrying** hands a project back, which was not possible before. Who carries a project is no longer set by saving the brief, by a team member creating one, or by the assistant.
+
+- [#1945](https://github.com/rizom-ai/brains/pull/1945) [`d1443a2`](https://github.com/rizom-ai/brains/commit/d1443a2d28f6423ce2816b303f116219a1e4fc5d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat checks that you asked for a fresh review before repeating a completed one. Looking up a completed review keeps the answer separate from other open reviews. Chat shows the assistant a single Board card without other cards' deadlines alongside it, and each blocker in the Inbox includes its own saved deadline when available.
+
+- [#1943](https://github.com/rizom-ai/brains/pull/1943) [`ae877dc`](https://github.com/rizom-ai/brains/commit/ae877dc1edc8b3982a54b7c5383d11f9c536124b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio keeps edits made while a save is in progress. Restoring a browser draft based on an older version pauses autosave and asks before replacing newer work.
+
 ## 0.2.0-alpha.1202
 
 ### Patch Changes

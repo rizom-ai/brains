@@ -97,6 +97,8 @@ brain init . --deploy --regen
 
 **Existing server:** keep it in place. Do not run Provision. Before upgrading, check that you have a recovery path. Upgrade the exact `@rizom/brain` dependency and lockfile alongside the generated files. In a clean branch run `brain init . --deploy --regen`, then review the whole diff and reapply any operator customizations. In particular, retain existing fingerprint checks, environment entries, domains and mounts. Review every custom maintenance job. A plain `--deploy` preserves customized files and is not a complete migration.
 
+**Portfolio projects from before 0.2.0-alpha.1171:** move them from `project/` to `case-study/` before the deploy, as the [upgrade steps](../../../docs/guides/self-hosting.md#portfolio-to-case-study) describe. With a content repository, make the move there and push it right before you deploy: the running version does not know `case-study/`, so these entries are missing from it between its next pull and the start of the new version.
+
 **New server only:** review costs and provider settings. Once the scaffold is on `main`, dispatch **Provision new server** on `main` with `create:<repository-name>` replacing the placeholder. It refuses an existing label or enrollment record. It does not deploy, enroll or change DNS. If provisioning fails, check for newly created resources before retrying; never assume creation failed or delete an unknown machine.
 
 1. Set the GitHub Actions repository variable `HCLOUD_PROJECT` to the operator's stable project identifier. Check that `HCLOUD_TOKEN` is scoped to that project. The variable is a configuration check, not independent proof of the token's scope.
@@ -457,7 +459,16 @@ The default retention is the five most recent verified snapshots per target, by 
 
 `brain backup --live --runtime /app` needs the brain's directories in one btrfs subvolume. Set that up **before the first deploy**, on a new server with an empty extra disk: run `bun deploy/scripts/prepare-brain-volume.ts` with `SERVER_IP` and `BRAIN_SSH_CONFIG` from the deploy job, and `BRAIN_VOLUME_DEVICE` set to the disk's `/dev/disk/by-id/` path. It logs in as `root`.
 
-It formats the disk, mounts it at `/opt/brain-volume` and keeps the directories at the `/opt/brain-*` paths a deploy uses. It refuses a disk that holds anything and a server that already has containers or brain data; moving an existing brain is not supported. If the disk is missing at boot, the server stays reachable and Docker stays stopped. Attach the disk and reboot to start again.
+It formats the disk, mounts it at `/opt/brain-volume` and keeps the directories at the `/opt/brain-*` paths a deploy uses. It refuses a disk that holds anything and a server that already has containers or brain data; for a running brain, use the move below. If the disk is missing at boot, the server stays reachable and Docker stays stopped. Attach the disk and reboot to start again.
+
+For a brain that already runs, `bun deploy/scripts/move-brain-volume.ts` makes the volume as a file on the server's own disk and moves the brain into it. It needs `SERVER_IP` and `BRAIN_SSH_CONFIG`, logs in as `root` and reserves 10 GB; set `BRAIN_VOLUME_SIZE_GB` for another size. The size must be more than twice the brain's data, with 4 GB left free beside it.
+
+- **Downtime:** it copies while the brain runs, then stops it for a second copy of what changed and starts it on the volume.
+- **If the brain does not become ready:** it puts everything back and starts the brain from its old directories. If the server goes down halfway, run it again: that run puts everything back, and the next one moves the brain.
+- **Deploys:** it holds Kamal's deploy lock, so a deploy started meanwhile stops with an error.
+- **Afterwards:** the old directories stay in `/opt/brain-before-volume`. Delete them once you trust the move and have a backup elsewhere.
+
+The volume shares the server's disk: losing that disk loses the brain and the backups kept on it, so [copy them off the server](#nightly-backup).
 
 ### <a name="nightly-backup"></a>Nightly backups off the server
 

@@ -9,6 +9,7 @@ import type { StudioRequestAccess } from "./editor-contracts";
 import { requireEntityAction } from "./editor-access";
 import { zodFieldToStudioWidget } from "./config";
 import { splitEntityContent } from "./editor-content";
+import { ownView } from "./group-notes";
 import { jsonResponse } from "./editor-response";
 import type { StudioContext } from "./studio-context";
 
@@ -70,13 +71,18 @@ async function resolveStudioAssistEntity(
   const entity = await context.entityService.getEntity({
     entityType,
     id,
-    visibilityScope: access.visibilityScope,
+    ...(await ownView(context, access)),
     source: true,
   });
   if (!entity) {
     return jsonResponse({ error: `Entity not found: ${id}` }, 404);
   }
-  const denied = requireEntityAction(context, entityType, "update", access);
+  const denied = await requireEntityAction(
+    context,
+    entityType,
+    "update",
+    access,
+  );
   if (denied) return denied;
   const content = splitEntityContent(entityType, entity.content, context);
   return { entity, ...content };

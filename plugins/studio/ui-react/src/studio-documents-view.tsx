@@ -29,6 +29,8 @@ const PAGE = { offset: 0, limit: 96 };
  */
 export function StudioDocumentsView(props: {
   role: AuthAccountRole;
+  /** They may not make a document public. */
+  noPublic?: boolean | undefined;
   /** The open document; the host keeps it in the address. */
   documentId: string | null;
   onPick: (id: string | null) => void;
@@ -42,7 +44,9 @@ export function StudioDocumentsView(props: {
     queryFn: () => api.fetchDocumentLibrary(PAGE),
   });
   const queryClient = useQueryClient();
-  const [visibility, setVisibility] = useState("public");
+  const [visibility, setVisibility] = useState(
+    props.noPublic ? "shared" : "public",
+  );
   // A new document opens at once, so it can be titled while it is in mind.
   const upload = useMutation({
     mutationFn: (file: File) => uploadDocument(api, file, visibility),
@@ -86,11 +90,13 @@ export function StudioDocumentsView(props: {
             disabled={upload.isPending}
             onChange={(event) => setVisibility(event.currentTarget.value)}
           >
-            {noteAudiences(props.role).map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
+            {noteAudiences(props.role, props.noPublic).map(
+              ({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ),
+            )}
           </NativeSelect>
         </label>
         <label {...stylex.props(media.upload)}>

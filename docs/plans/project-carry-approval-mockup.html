@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Asking to carry a project: mockup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Mono:wght@500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Frame, type and colors follow Studio with the Rizom brand. The team,
+         its people and its projects are made up. */
+      :root {
+        --display: "Bricolage Grotesque", system-ui, sans-serif;
+        --ui: "Source Sans 3", system-ui, sans-serif;
+        --mono: "IBM Plex Mono", ui-monospace, monospace;
+        --side: #ecebe2;
+        --page: #fdfcf7;
+        --soft: #ecebe2;
+        --ink: #20231f;
+        --muted: #5d6156;
+        --rule: #dedfd4;
+        --rule-strong: #c4c6b7;
+        --accent: #b52f16;
+        --on-accent: #fffaf3;
+        --acid: #daed73;
+        --on-acid: #20231f;
+        --olive: #526013;
+      }
+      :root[data-theme="dark"] {
+        --side: #171a15;
+        --page: #282c26;
+        --soft: #343930;
+        --ink: #f5f3eb;
+        --muted: #b4b9a9;
+        --rule: #3b4036;
+        --rule-strong: #5a6153;
+        --accent: #ff896d;
+        --on-accent: #20231f;
+        --olive: #daed73;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        background: #141711;
+        color: #f5f3eb;
+        font: 400 15px/1.5 var(--ui);
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        background: none;
+        border: 0;
+        padding: 0;
+        text-align: left;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      /* The bench the mockup lies on. */
+      .bench {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 22px;
+        padding: 12px 20px;
+        border-bottom: 1px solid #343930;
+      }
+      .bench h1 {
+        margin: 0;
+        font: 600 16px/1.2 var(--display);
+      }
+      .bench-label {
+        font: 600 11px/1 var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #b4b9a9;
+      }
+      .seg {
+        display: inline-flex;
+        border: 1px solid #5a6153;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .seg button {
+        padding: 6px 12px;
+        font-weight: 600;
+      }
+      .seg button[aria-pressed="true"] {
+        background: #daed73;
+        color: #20231f;
+      }
+      .bench .plain {
+        padding: 6px 12px;
+        border: 1px solid #5a6153;
+        border-radius: 8px;
+        font-weight: 600;
+      }
+      .push {
+        margin-left: auto;
+        display: flex;
+        gap: 10px;
+      }
+
+      /* Studio. */
+      .studio {
+        display: grid;
+        grid-template-columns: 210px minmax(0, 1fr);
+        margin: 20px;
+        min-height: 0;
+        border-radius: 14px;
+        overflow: hidden;
+        background: var(--page);
+        color: var(--ink);
+      }
+      .side {
+        background: var(--side);
+        padding: 18px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .brand {
+        font: 700 18px/1 var(--display);
+        padding: 4px 10px 16px;
+      }
+      .nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 10px;
+        border-radius: 8px;
+        font-weight: 600;
+        width: 100%;
+      }
+      .nav[aria-current="page"] {
+        background: var(--page);
+      }
+      .nav[disabled] {
+        color: var(--muted);
+        cursor: default;
+      }
+      .badge {
+        min-width: 20px;
+        padding: 1px 6px;
+        border-radius: 10px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font: 600 11px/1.5 var(--mono);
+        text-align: center;
+      }
+      .who {
+        margin-top: auto;
+        padding: 10px;
+        border-top: 1px solid var(--rule);
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .who strong {
+        display: block;
+        color: var(--ink);
+        font-size: 15px;
+      }
+      main {
+        padding: 30px 38px;
+        overflow: auto;
+      }
+      .eyebrow {
+        font: 600 11px/1 var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 0 0 10px;
+      }
+      main h2 {
+        margin: 0 0 6px;
+        font: 600 30px/1.15 var(--display);
+      }
+      .intro {
+        margin: 0 0 26px;
+        color: var(--muted);
+        max-width: 60ch;
+      }
+      section + section {
+        margin-top: 30px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr);
+        gap: 20px;
+        align-items: center;
+        padding: 16px 0;
+        border-top: 1px solid var(--rule);
+      }
+      .row h3 {
+        margin: 0;
+        font: 600 17px/1.3 var(--display);
+      }
+      .small {
+        margin: 2px 0 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .own {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+      }
+      .person {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+      }
+      .avatar {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: var(--acid);
+        color: var(--on-acid);
+        font: 600 12px/1 var(--mono);
+      }
+      .waiting {
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: var(--soft);
+        color: var(--olive);
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .btn {
+        padding: 7px 14px;
+        border-radius: 8px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 600;
+      }
+      .btn.quiet {
+        background: none;
+        color: var(--ink);
+        border: 1px solid var(--rule-strong);
+      }
+      .btn.link {
+        background: none;
+        color: var(--accent);
+        padding: 7px 2px;
+        text-decoration: underline;
+      }
+      .status {
+        min-height: 22px;
+        margin: 18px 0 0;
+        font-weight: 600;
+        color: var(--olive);
+      }
+      .empty {
+        padding: 16px 0;
+        border-top: 1px solid var(--rule);
+        color: var(--muted);
+      }
+      @media (max-width: 760px) {
+        .studio {
+          grid-template-columns: 1fr;
+          margin: 10px;
+        }
+        .side {
+          flex-direction: row;
+          flex-wrap: wrap;
+        }
+        .brand,
+        .who {
+          display: none;
+        }
+        .nav {
+          width: auto;
+          gap: 8px;
+        }
+        main {
+          padding: 22px 18px;
+        }
+        .row {
+          grid-template-columns: 1fr;
+          gap: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="bench">
+      <h1>Asking to carry a project</h1>
+      <span class="bench-label">Signed in as</span>
+      <div class="seg" id="viewer"></div>
+      <div class="push">
+        <button class="plain" id="reset">Start over</button>
+        <button class="plain" id="theme">Dark</button>
+      </div>
+    </header>
+
+    <div class="studio">
+      <nav class="side" aria-label="Studio">
+        <div class="brand">Studio</div>
+        <button class="nav" data-go="projects">Projects</button>
+        <button class="nav" data-go="inbox" id="inbox-nav">
+          Inbox <span class="badge" id="badge"></span>
+        </button>
+        <button class="nav" disabled>Board</button>
+        <button class="nav" disabled>Chat</button>
+        <div class="who">
+          <strong id="who-name"></strong><span id="who-role"></span>
+        </div>
+      </nav>
+      <main id="main"></main>
+    </div>
+
+    <script>
+      const people = {
+        amara: { name: "Amara Okafor", role: "Team member" },
+        mateo: { name: "Mateo Silva", role: "Team member" },
+        lin: { name: "Lin Wei", role: "Admin" },
+      };
+      const start = () => [
+        {
+          id: "report",
+          title: "Annual report",
+          goal: "Publish the yearly account of what the studio made.",
+          carrier: "lin",
+        },
+        {
+          id: "days",
+          title: "Open studio days",
+          goal: "Two public afternoons each season.",
+          carrier: "amara",
+        },
+        {
+          id: "letter",
+          title: "Newsletter relaunch",
+          goal: "A monthly letter people look forward to.",
+          asked: "mateo",
+        },
+        {
+          id: "series",
+          title: "Workshop series",
+          goal: "Six evenings on working with a shared archive.",
+        },
+      ];
+      let projects = start();
+      let viewer = "amara";
+      let view = "projects";
+      let message = "";
+
+      const admin = () => people[viewer].role === "Admin";
+      const requests = () => projects.filter((p) => p.asked && !p.carrier);
+      const first = (id) => people[id].name.split(" ")[0];
+      const name = (id) => (id === viewer ? "You" : people[id].name);
+      const person = (id) =>
+        `<span class="person"><span class="avatar" aria-hidden="true">${people[id].name[0]}</span>${name(id)}</span>`;
+      const button = (act, id, label, kind = "") =>
+        `<button class="btn ${kind}" data-act="${act}" data-id="${id}">${label}</button>`;
+
+      function ownership(p) {
+        if (p.carrier)
+          return (
+            person(p.carrier) +
+            (p.carrier === viewer
+              ? button("release", p.id, "Stop carrying", "quiet")
+              : "")
+          );
+        if (p.asked === viewer)
+          return (
+            `<span class="waiting">You asked to carry this · waiting for an admin</span>` +
+            button("withdraw", p.id, "Withdraw", "quiet")
+          );
+        if (p.asked)
+          return (
+            `<span class="waiting">${first(p.asked)} asked to carry this</span>` +
+            (admin() ? button("inbox", p.id, "Open inbox", "link") : "")
+          );
+        return admin()
+          ? button("carry", p.id, "Carry this")
+          : button("ask", p.id, "Ask to carry");
+      }
+      const row = (p, right) => `
+        <article class="row">
+          <div><h3>${p.title}</h3><p class="small">${p.goal}</p></div>
+          <div class="own">${right}</div>
+        </article>`;
+      const list = (title, items) =>
+        items.length
+          ? `<section><p class="eyebrow">${title}</p>${items.map((p) => row(p, ownership(p))).join("")}</section>`
+          : "";
+
+      function render() {
+        document.getElementById("viewer").innerHTML = Object.entries(people)
+          .map(
+            ([id, p]) =>
+              `<button data-viewer="${id}" aria-pressed="${id === viewer}">${first(id)} · ${p.role}</button>`,
+          )
+          .join("");
+        document.getElementById("who-name").textContent = people[viewer].name;
+        document.getElementById("who-role").textContent = people[viewer].role;
+        document.getElementById("inbox-nav").hidden = !admin();
+        const badge = document.getElementById("badge");
+        badge.textContent = requests().length;
+        badge.hidden = !requests().length;
+        if (view === "inbox" && !admin()) view = "projects";
+        document
+          .querySelectorAll("[data-go]")
+          .forEach((nav) =>
+            nav.dataset.go === view
+              ? nav.setAttribute("aria-current", "page")
+              : nav.removeAttribute("aria-current"),
+          );
+        const status = `<p class="status" role="status">${message}</p>`;
+        document.getElementById("main").innerHTML =
+          view === "inbox"
+            ? `<p class="eyebrow">Home</p><h2>Inbox</h2>
+               <p class="intro">Requests that wait for an admin.</p>
+               <section>${
+                 requests()
+                   .map((p) =>
+                     row(
+                       {
+                         title: `${people[p.asked].name} asks to carry ${p.title}`,
+                         goal: p.goal,
+                       },
+                       button("approve", p.id, "Approve") +
+                         button("decline", p.id, "Decline", "quiet"),
+                     ),
+                   )
+                   .join("") || `<p class="empty">Nothing waits for you.</p>`
+               }</section>${status}`
+            : `<p class="eyebrow">Home</p><h2>Projects</h2>
+               <p class="intro">A running list of what we carry together. ${
+                 admin()
+                   ? "Carry a project yourself, or approve a team member who asks."
+                   : "Ask to carry a project nobody holds yet; an admin approves."
+               }</p>
+               ${list(
+                 "Projects",
+                 projects.filter((p) => p.carrier),
+               )}
+               ${list(
+                 "Without a carrier",
+                 projects.filter((p) => !p.carrier),
+               )}${status}`;
+      }
+
+      const acts = {
+        ask(p) {
+          p.asked = viewer;
+          return "You asked to carry this project. An admin will decide.";
+        },
+        withdraw(p) {
+          delete p.asked;
+          return "You withdrew your request.";
+        },
+        carry(p) {
+          p.carrier = viewer;
+          return "You carry this project.";
+        },
+        release(p) {
+          delete p.carrier;
+          return "You no longer carry this project.";
+        },
+        approve(p) {
+          p.carrier = p.asked;
+          delete p.asked;
+          return `${first(p.carrier)} now carries ${p.title}.`;
+        },
+        decline(p) {
+          const asked = p.asked;
+          delete p.asked;
+          return `Declined. ${p.title} stays without a carrier; ${first(asked)} can ask again.`;
+        },
+        inbox() {
+          view = "inbox";
+          return "";
+        },
+      };
+
+      document.addEventListener("click", (event) => {
+        const target = event.target.closest("button");
+        if (!target) return;
+        if (target.dataset.viewer) {
+          viewer = target.dataset.viewer;
+          message = "";
+        } else if (target.dataset.go) {
+          view = target.dataset.go;
+          message = "";
+        } else if (target.dataset.act) {
+          message = acts[target.dataset.act](
+            projects.find((p) => p.id === target.dataset.id),
+          );
+        } else if (target.id === "reset") {
+          projects = start();
+          view = "projects";
+          message = "";
+        } else if (target.id === "theme") {
+          const dark = document.documentElement.dataset.theme === "dark";
+          document.documentElement.dataset.theme = dark ? "light" : "dark";
+          target.textContent = dark ? "Dark" : "Light";
+        } else return;
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>

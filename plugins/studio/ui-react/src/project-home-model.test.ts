@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
 import {
+  carrierView,
   overturned,
   projectNextStep,
   projectProgress,
@@ -158,4 +159,60 @@ it("refuses to display partial progress if a member page disappears", async () =
       new AbortController().signal,
     ),
   ).rejects.toThrow(/changed/);
+});
+
+it("offers each person only the carrier steps that are theirs", () => {
+  const member = { member: "user:a", admin: false, canAct: true };
+  const admin = { member: "user:z", admin: true, canAct: true };
+  const brief = (fields: Record<string, unknown>): EntitySummary =>
+    row("p", "project", fields);
+  const free = brief({});
+  expect(carrierView(free, member)).toEqual({ state: "free", steps: ["ask"] });
+  expect(carrierView(free, admin)).toEqual({
+    state: "free",
+    steps: ["assign"],
+  });
+  expect(carrierView(free, { ...member, canAct: false })).toEqual({
+    state: "free",
+    steps: [],
+  });
+  expect(carrierView(free, { admin: false, canAct: true })).toEqual({
+    state: "free",
+    steps: [],
+  });
+
+  const asked = brief({ carrierRequest: ["user:a"] });
+  expect(carrierView(asked, member)).toEqual({
+    state: "asked",
+    by: "user:a",
+    steps: ["withdraw"],
+  });
+  expect(carrierView(asked, { ...member, member: "user:b" })).toEqual({
+    state: "asked",
+    by: "user:a",
+    steps: [],
+  });
+  expect(carrierView(asked, admin)).toEqual({
+    state: "asked",
+    by: "user:a",
+    steps: ["approve", "decline"],
+  });
+
+  // A request on a project someone carries is no longer one.
+  const carried = brief({ carrier: ["user:a"], carrierRequest: ["user:b"] });
+  expect(carrierView(carried, member)).toEqual({
+    state: "carried",
+    by: "user:a",
+    steps: ["release"],
+  });
+  expect(carrierView(carried, { ...member, member: "user:b" })).toEqual({
+    state: "carried",
+    by: "user:a",
+    steps: [],
+  });
+  expect(carrierView(carried, admin)).toEqual({
+    state: "carried",
+    by: "user:a",
+    steps: ["release", "assign"],
+  });
 });
