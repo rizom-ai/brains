@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1203
+
+### Minor Changes
+
+- [#1948](https://github.com/rizom-ai/brains/pull/1948) [`5c5055d`](https://github.com/rizom-ai/brains/commit/5c5055d957ff4c2326eba3ddf4fa6ea28cd20188) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/move-brain-volume.ts` moves a running brain into a live backup volume on the server's own disk, so `brain backup --live` works without an extra disk. It puts everything back if the brain does not become ready. You run it by hand; no existing server changes.
+
 ## 0.2.0-alpha.1202
 
 No changes in this release.

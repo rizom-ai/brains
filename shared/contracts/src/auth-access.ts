@@ -144,6 +144,15 @@ export interface EntityReadGrantAccess {
     groupId: string,
     target: EntitySharingTarget,
   ): Promise<void>;
+  /**
+   * A record a person made for a group they are in, kept for that group and
+   * nobody else. Refused unless they are an active member now, or an Admin.
+   */
+  keepForGroup(
+    actorUserId: string,
+    groupId: string,
+    target: EntitySharingTarget,
+  ): Promise<void>;
   readers(
     actorUserId: string,
     target: EntitySharingTarget,

@@ -11,7 +11,7 @@ import type { StudioContext } from "./studio-context";
 export function stripStudioPolicyMetadata(
   metadata: Record<string, unknown>,
 ): Record<string, unknown> {
-  const { visibility: _visibility, ...rest } = metadata;
+  const { visibility: _visibility, forGroup: _forGroup, ...rest } = metadata;
   return rest;
 }
 
