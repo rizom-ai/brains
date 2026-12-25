@@ -7,9 +7,22 @@ import type {
   Plugin,
   WebRouteDefinition,
 } from "@brains/plugins";
-import { waitUntil } from "@brains/test-utils";
+import {
+  chatCanvasLimit,
+  chatCanvasRequestSchema,
+} from "@brains/contracts/chat";
+import {
+  DEFAULT_MAX_BODY_BYTES,
+  ServerManager,
+  type ServerManagerOptions,
+} from "@brains/http-host";
+import { createSilentLogger, waitUntil } from "@brains/test-utils";
 import { canonicalBrain } from "../src/model/canonical-brain";
-import { REQUEST_BODY_LIMITS } from "./helpers/request-body-limits";
+import {
+  ENVELOPE_BYTES,
+  JSON_BYTES_PER_CHARACTER,
+  REQUEST_BODY_LIMITS,
+} from "./helpers/request-body-limits";
 import { refuseNetwork } from "./helpers/refuse-network";
 import { resolveComposition } from "./helpers/route-composition";
 
@@ -17,6 +30,8 @@ type RoutePlugin = Plugin & {
   getWebRoutes?: () => WebRouteDefinition[];
   getApiRoutes?: () => ApiRouteDefinition[];
 };
+
+type Dispatch = (request: Request) => Response | Promise<Response>;
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 const WITHOUT_BODY = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -115,6 +130,92 @@ describe("request body limits", () => {
     expect(Object.fromEntries(bodyRoutes(plugins))).toEqual(
       Object.fromEntries(recorded),
     );
+  });
+
+  test("every limit holds the characters its route allows, however JSON writes them", () => {
+    const tooTight = Object.entries(REQUEST_BODY_LIMITS).filter(
+      ([, { characters, maxBodyBytes = DEFAULT_MAX_BODY_BYTES }]) =>
+        characters !== undefined &&
+        characters * JSON_BYTES_PER_CHARACTER + ENVELOPE_BYTES > maxBodyBytes,
+    );
+    expect(tooTight.map(([route]) => route)).toEqual([]);
+  });
+
+  test.each([
+    ["as UTF-8", (json: string): string => json],
+    [
+      "in ASCII only, as some clients write JSON",
+      (json: string): string =>
+        json.replace(
+          /[\u007f-\uffff]/g,
+          (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`,
+        ),
+    ],
+  ])("an open entry at its limit syncs, sent %s", async (_name, write) => {
+    const route = plugins
+      .flatMap((plugin) => plugin.getWebRoutes?.() ?? [])
+      .find(
+        ({ path, method }) =>
+          path === "/api/chat/continuity" && method === "POST",
+      );
+    if (!route) throw new Error("No continuity route");
+    let dispatch: Dispatch | undefined;
+    const manager = new ServerManager({
+      logger: createSilentLogger("request-body-limits"),
+      productionDistDir: dir,
+      sharedImagesDir: dir,
+      productionPort: 0,
+      serve: (
+        options,
+      ): ReturnType<NonNullable<ServerManagerOptions["serve"]>> => {
+        dispatch = (request): Response | Promise<Response> =>
+          options.fetch(request, { requestIP: () => null });
+        return { port: 0, stop: (): void => {} };
+      },
+      getRoutes: (): ReturnType<
+        NonNullable<ServerManagerOptions["getRoutes"]>
+      > => [
+        {
+          kind: "handler",
+          ownerPluginId: "web-chat",
+          fullPath: route.path,
+          method: "POST",
+          match: "exact",
+          sharedHostAdmission: "admit",
+          ...(route.maxBodyBytes && { maxBodyBytes: route.maxBodyBytes }),
+          // Reads what the route reads, without a signed-in person.
+          handler: async (request): Promise<Response> => {
+            const sent = chatCanvasRequestSchema.parse(await request.json());
+            return Response.json(sent.canvas?.value?.body.length);
+          },
+        },
+      ],
+    });
+    await manager.start();
+    if (!dispatch) throw new Error("The host served nothing");
+    const body = write(
+      JSON.stringify({
+        expectedUserId: "alice",
+        session: "thread",
+        canvas: {
+          revision: "",
+          value: {
+            entityType: "note",
+            id: "meeting",
+            baseContentHash: "first",
+            body: '😀😀\n"'.repeat(chatCanvasLimit / 6).padEnd(chatCanvasLimit),
+            folded: false,
+            cursor: 0,
+          },
+        },
+      }),
+    );
+    const response = await dispatch(
+      new Request(`http://localhost${route.path}`, { method: "POST", body }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toBe(chatCanvasLimit);
+    await manager.stop();
   });
 
   // A package outside this composition would have routes nobody reviewed.

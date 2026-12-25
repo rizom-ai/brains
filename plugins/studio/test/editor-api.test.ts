@@ -4096,11 +4096,11 @@ describe("studio upload limits", () => {
         ),
     ).toEqual([
       ["POST", "/studio/api/room-files", 24 * MB + 64 * 1024],
-      ["POST", "/studio/api/form-trial", 16 * MB],
-      ["POST", "/studio/api/form-file", 16 * MB],
-      ["PUT", "/studio/api/entities", 16 * MB],
-      ["PUT", "/studio/api/translations", 16 * MB],
-      ["POST", "/studio/api/entities", 16 * MB],
+      ["POST", "/studio/api/form-trial", 32 * MB],
+      ["POST", "/studio/api/form-file", 32 * MB],
+      ["PUT", "/studio/api/entities", 32 * MB],
+      ["PUT", "/studio/api/translations", 32 * MB],
+      ["POST", "/studio/api/entities", 32 * MB],
       ["POST", "/studio/api/upload", 25 * MB + 64 * 1024],
     ]);
   });

@@ -1023,8 +1023,9 @@ describe("WebChatPlugin", () => {
       ),
     ).toEqual([
       ["/api/chat", 32 * 1024 * 1024],
+      ["/api/chat/continuity", 2 * 1024 * 1024],
       ["/api/chat/uploads", 50 * 1024 * 1024 + 16_384],
-      ["/api/agent/chat", 4 * 1024 * 1024],
+      ["/api/agent/chat", 8 * 1024 * 1024],
     ]);
     expect(registered[3]).toMatchObject({
       path: "/api/chat/continuity",

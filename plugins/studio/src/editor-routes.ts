@@ -92,10 +92,10 @@ export type {
 } from "./editor-contracts";
 
 /**
- * A save carries the whole entry, which is at most 5 MB as a file, and JSON
- * escapes what is in it.
+ * A save carries the whole entry: at most 5 MB as a file, of which JSON may
+ * write every byte in six, as `\u00e9`, and its other fields.
  */
-const ENTRY_MAX_BODY_BYTES = 16 * 1024 * 1024;
+const ENTRY_MAX_BODY_BYTES = 32 * 1024 * 1024;
 
 const workspaceActionPayloadSchema = z.object({
   id: z.string().trim().min(1),

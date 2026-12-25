@@ -31,8 +31,12 @@ interface WebChatRouteHandlers {
   handleUploadDownloadRequest(request: Request): Promise<Response>;
 }
 
-/** A message's text may be a million characters, some of several bytes. */
-const MESSAGE_MAX_BODY_BYTES = 4 * 1024 * 1024;
+/** A message of a million characters, each of which JSON may write in six
+ * bytes, as `\u00e9`. */
+const MESSAGE_MAX_BODY_BYTES = 8 * 1024 * 1024;
+
+/** An open entry of 250,000 characters (`chatCanvasLimit`), six bytes each. */
+const CANVAS_MAX_BODY_BYTES = 2 * 1024 * 1024;
 
 /**
  * Some clients send the conversation again with every message: up to 200
@@ -119,6 +123,7 @@ export function createWebChatRoutes({
       path: paths.continuity,
       method: "POST",
       public: true,
+      maxBodyBytes: CANVAS_MAX_BODY_BYTES,
       handler: (request): Promise<Response> =>
         handlers.handleContinuityRequest(request),
     },
