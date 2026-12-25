@@ -41,6 +41,24 @@ describe("running a tool at a shared place's level", () => {
     expect(result).toEqual({ success: true, data: { title: "Team note" } });
   });
 
+  it("never says above the place that only the asker reads along", async () => {
+    const seen: ToolContext[] = [];
+    await runAtPlaceLevel(
+      "admin",
+      {
+        ...adminInTeamChannel,
+        onlyAskerReads: true,
+        noteGroupRecords: () => {},
+      },
+      async (context): Promise<ToolResponse> => {
+        seen.push(context);
+        return { success: true, data: {} };
+      },
+    );
+    expect(seen[0]).not.toHaveProperty("onlyAskerReads");
+    expect(seen[0]).not.toHaveProperty("noteGroupRecords");
+  });
+
   it("runs an action above the place as the asker, and says only that it ran", async () => {
     const seen: ToolContext[] = [];
     const result = await runAtPlaceLevel(

@@ -44,6 +44,11 @@ export interface PendingConfirmationRequester {
   userPermissionLevel: UserPermissionLevel;
   /** The level the request was shown at. */
   shownAt: UserPermissionLevel;
+  /**
+   * The groups whose own records the asking turn read, so the request may
+   * show them. Present, if empty, when only the asker reads the answer.
+   */
+  groupRecordsOf?: readonly string[];
 }
 
 export type RuntimePendingConfirmation = PendingConfirmation & {
@@ -67,6 +72,7 @@ export interface AgentMachineContext {
   channelName: string;
   userPermissionLevel: UserPermissionLevel;
   sharedPlace: SharedPlace | undefined;
+  groupReads?: Set<string> | undefined;
   isAnchor: boolean;
   actor: ConversationMessageActor | null;
   source: ConversationMessageSource | null;
@@ -99,6 +105,7 @@ export type AgentMachineEvent =
       channelName: string;
       userPermissionLevel: UserPermissionLevel;
       sharedPlace: SharedPlace | undefined;
+      groupReads?: Set<string> | undefined;
       isAnchor: boolean;
       actor: ConversationMessageActor | null;
       source: ConversationMessageSource | null;
@@ -115,6 +122,7 @@ export type AgentMachineEvent =
       channelName: string;
       userPermissionLevel: UserPermissionLevel;
       sharedPlace: SharedPlace | undefined;
+      groupReads?: Set<string> | undefined;
       isAnchor: boolean;
       actor: ConversationMessageActor | null;
       source: ConversationMessageSource | null;
@@ -129,6 +137,7 @@ export type AgentMachineEvent =
       channelName: string;
       userPermissionLevel: UserPermissionLevel;
       sharedPlace: SharedPlace | undefined;
+      groupReads?: Set<string> | undefined;
       isAnchor: boolean;
       actor: ConversationMessageActor | null;
       source: ConversationMessageSource | null;
@@ -149,6 +158,7 @@ export interface ProcessMessageInput {
   channelName: string;
   userPermissionLevel: UserPermissionLevel;
   sharedPlace: SharedPlace | undefined;
+  groupReads?: Set<string> | undefined;
   isAnchor: boolean;
   actor: ConversationMessageActor | null;
   source: ConversationMessageSource | null;
@@ -160,6 +170,8 @@ export interface ProcessMessageInput {
  * Input for the executeConfirmedAction actor
  */
 export interface ExecuteActionInput {
+  /** The groups whose own records the request may show. */
+  groupRecordsOf?: readonly string[];
   originalMessage?: string;
   conversationId: string;
   pendingConfirmation: PendingConfirmation;
@@ -169,6 +181,7 @@ export interface ExecuteActionInput {
   channelName: string;
   userPermissionLevel: UserPermissionLevel;
   sharedPlace: SharedPlace | undefined;
+  groupReads?: Set<string> | undefined;
   isAnchor: boolean;
   actor: ConversationMessageActor | null;
   signal: AbortSignal | undefined;
@@ -210,6 +223,7 @@ function withRequester(
         }),
       userPermissionLevel: actingLevelOf(context),
       shownAt: context.userPermissionLevel,
+      ...(context.groupReads && { groupRecordsOf: [...context.groupReads] }),
     },
   }));
 }
@@ -342,6 +356,7 @@ export const agentMachine: AgentMachine = setup({
     channelName: "",
     userPermissionLevel: "public",
     sharedPlace: undefined,
+    groupReads: undefined,
     isAnchor: false,
     actor: null,
     source: null,
@@ -368,6 +383,7 @@ export const agentMachine: AgentMachine = setup({
             channelName: event.channelName,
             userPermissionLevel: event.userPermissionLevel,
             sharedPlace: event.sharedPlace,
+            groupReads: event.groupReads,
             isAnchor: event.isAnchor,
             actor: event.actor,
             source: event.source,
@@ -398,6 +414,7 @@ export const agentMachine: AgentMachine = setup({
           channelName: context.channelName,
           userPermissionLevel: context.userPermissionLevel,
           sharedPlace: context.sharedPlace,
+          groupReads: context.groupReads,
           isAnchor: context.isAnchor,
           actor: context.actor,
           source: context.source,
@@ -483,6 +500,7 @@ export const agentMachine: AgentMachine = setup({
             channelName: event.channelName,
             userPermissionLevel: event.userPermissionLevel,
             sharedPlace: event.sharedPlace,
+            groupReads: event.groupReads,
             isAnchor: event.isAnchor,
             actor: event.actor,
             source: event.source,
@@ -509,6 +527,7 @@ export const agentMachine: AgentMachine = setup({
               channelName: event.channelName,
               userPermissionLevel: event.userPermissionLevel,
               sharedPlace: event.sharedPlace,
+              groupReads: event.groupReads,
               isAnchor: event.isAnchor,
               actor: event.actor,
               source: event.source,
@@ -532,6 +551,7 @@ export const agentMachine: AgentMachine = setup({
               channelName: event.channelName,
               userPermissionLevel: event.userPermissionLevel,
               sharedPlace: event.sharedPlace,
+              groupReads: event.groupReads,
               isAnchor: event.isAnchor,
               actor: event.actor,
               source: event.source,
@@ -569,6 +589,11 @@ export const agentMachine: AgentMachine = setup({
             channelName: context.channelName,
             userPermissionLevel: context.userPermissionLevel,
             sharedPlace: context.sharedPlace,
+            // Only what was asked where nobody else reads along goes on so.
+            ...(requester.groupRecordsOf && {
+              groupReads: context.groupReads,
+              groupRecordsOf: requester.groupRecordsOf,
+            }),
             isAnchor: context.isAnchor,
             actor: context.actor,
             signal: context.signal,

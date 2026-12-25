@@ -18,6 +18,8 @@ import { type Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import { sql, and, asc, desc, inArray, type SQL } from "drizzle-orm";
 import { entities } from "./schema/entities";
+import type { SharingTarget } from "./entity-sharing";
+import { admitKept, keptTargetsSchema } from "./kept-targets";
 import { SemanticIndexingDisabledError } from "./errors";
 import {
   publishedAcrossTypesCondition,
@@ -75,6 +77,7 @@ const searchOptionsSchema = z.object({
   excludeTypes: z.array(z.string()).optional().default([]),
   weight: z.record(z.string(), z.number()).optional(),
   visibilityScope: z.enum(["public", "shared", "restricted"]).optional(),
+  keptTargets: keptTargetsSchema.optional(),
   includeUngenerated: z.boolean().optional().default(false),
   publishedOnly: z.boolean().optional().default(false),
   minScore: z.number().min(0).optional(),
@@ -163,6 +166,7 @@ export class EntitySearch {
       excludeTypes,
       weight,
       visibilityScope,
+      keptTargets,
       includeUngenerated,
       publishedOnly,
       minScore,
@@ -190,6 +194,7 @@ export class EntitySearch {
         excludeTypes,
         weight,
         visibilityScope,
+        keptTargets,
         includeUngenerated,
         publishedOnly,
         minScore,
@@ -239,7 +244,11 @@ export class EntitySearch {
       weightMultiplier,
       [
         ...typeConditions,
-        ...this.buildVisibilityConditions(visibilityScope),
+        ...this.buildVisibilityConditions(
+          visibilityScope,
+          keptTargets,
+          types.length > 0 ? types : undefined,
+        ),
         ...this.buildGenerationStatusConditions(includeUngenerated),
         ...this.buildPublishedConditions(publishedOnly),
       ],
@@ -304,6 +313,7 @@ export class EntitySearch {
       readonly excludeTypes: string[];
       readonly weight: Record<string, number> | undefined;
       readonly visibilityScope: ContentVisibility | undefined;
+      readonly keptTargets: readonly SharingTarget[] | undefined;
       readonly includeUngenerated: boolean;
       readonly publishedOnly: boolean;
       readonly minScore: number | undefined;
@@ -325,7 +335,11 @@ export class EntitySearch {
       );
     }
     conditions.push(
-      ...this.buildVisibilityConditions(options.visibilityScope),
+      ...this.buildVisibilityConditions(
+        options.visibilityScope,
+        options.keptTargets,
+        options.types.length > 0 ? options.types : undefined,
+      ),
       ...this.buildGenerationStatusConditions(options.includeUngenerated),
       ...this.buildPublishedConditions(options.publishedOnly),
     );
@@ -365,13 +379,21 @@ export class EntitySearch {
 
   private buildVisibilityConditions(
     visibilityScope?: ContentVisibility,
+    keptTargets?: readonly SharingTarget[],
+    entityTypes?: readonly string[],
   ): SQL[] {
     // Fail closed: undefined scope filters to public-only.
     const scope: ContentVisibility = visibilityScope ?? "public";
     if (scope === "restricted") {
       return [];
     }
-    return [inArray(entities.visibility, getVisibleContentVisibilities(scope))];
+    return [
+      admitKept(
+        inArray(entities.visibility, getVisibleContentVisibilities(scope)),
+        keptTargets,
+        entityTypes,
+      ),
+    ];
   }
 
   private buildGenerationStatusConditions(includeUngenerated: boolean): SQL[] {
@@ -526,6 +548,7 @@ export class EntitySearch {
         request.visibilityScope,
         request.entities?.map(({ entityId }) => entityId),
         request.publishedOnly === true,
+        request.keptTargets,
       )
     ).filter((embedding) => !listed || listed.has(referenceKey(embedding)));
     const originReference = request.origin;
@@ -544,6 +567,7 @@ export class EntitySearch {
                 request.visibilityScope,
                 [originReference.entityId],
                 request.publishedOnly === true,
+                request.keptTargets,
               )
             )[0]
           : undefined))
@@ -573,9 +597,10 @@ export class EntitySearch {
     visibilityScope?: ContentVisibility,
     entityIds?: readonly string[],
     publishedOnly = false,
+    keptTargets?: readonly SharingTarget[],
   ): Promise<SemanticEmbedding[]> {
     const conditions = [
-      ...this.buildVisibilityConditions(visibilityScope),
+      ...this.buildVisibilityConditions(visibilityScope, keptTargets, types),
       ...this.buildPublishedConditions(publishedOnly),
     ];
     // Only the types the brain loads: a row of a type it no longer loads
@@ -643,6 +668,8 @@ export class EntitySearch {
       [request.origin.entityType],
       request.visibilityScope,
       [request.origin.entityId],
+      false,
+      request.keptTargets,
     );
     if (!origin || request.types.length === 0) return [];
 
@@ -662,7 +689,11 @@ export class EntitySearch {
       )
       .where(
         and(
-          ...this.buildVisibilityConditions(request.visibilityScope),
+          ...this.buildVisibilityConditions(
+            request.visibilityScope,
+            request.keptTargets,
+            request.types,
+          ),
           inArray(entities.entityType, request.types),
           request.publishedOnly
             ? publishedAcrossTypesCondition(this.publishGates())

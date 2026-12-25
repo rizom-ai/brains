@@ -306,6 +306,16 @@ export function audienceFor(
     : { permissionLevel: "public", directMessages: false };
 }
 
+/** What a turn there is told of who reads the answer to `userId`. */
+export function readersFor(
+  place: Place,
+  userId: string,
+): Pick<ChatContext, "audience" | "onlyAskerReads"> {
+  const audience = audienceFor(place, userId);
+  if (audience) return { audience };
+  return place.kind === "private" ? { onlyAskerReads: true } : {};
+}
+
 /** The lower of the asker's level and the place's: what is shown there. */
 export function contentLevel(place: Place, asker: Asker): UserPermissionLevel {
   const audience = audienceFor(place, asker.userId);

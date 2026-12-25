@@ -4,6 +4,7 @@ import {
   type UserPermissionLevel,
 } from "@brains/templates";
 import { z } from "@brains/utils/zod";
+import type { ToolContext } from "@brains/mcp-service";
 import type { ChatContext } from "./chat-context";
 
 /**
@@ -32,11 +33,19 @@ export interface TurnLevels {
   /** What the turn may read and show. */
   userPermissionLevel: UserPermissionLevel;
   sharedPlace: SharedPlace | undefined;
+  /**
+   * The groups whose own records the turn has read, filled in as it reads
+   * them. Present only where nobody but the asker reads the answer, and only
+   * then may the turn read any.
+   */
+  groupReads?: Set<string> | undefined;
 }
 
 /** The lower of the asker's level and the place's; in private, the asker's. */
 export function turnLevels(
-  context: Pick<ChatContext, "userPermissionLevel" | "audience"> | undefined,
+  context:
+    | Pick<ChatContext, "userPermissionLevel" | "audience" | "onlyAskerReads">
+    | undefined,
 ): TurnLevels {
   const actorPermissionLevel = context?.userPermissionLevel ?? "public";
   const audience = context?.audience;
@@ -44,6 +53,7 @@ export function turnLevels(
     return {
       userPermissionLevel: actorPermissionLevel,
       sharedPlace: undefined,
+      ...(context?.onlyAskerReads && { groupReads: new Set<string>() }),
     };
   return {
     userPermissionLevel: PermissionService.hasPermission(
@@ -59,6 +69,32 @@ export function turnLevels(
       ...(audience.sharedChat && { sharedChat: true }),
     },
   };
+}
+
+/**
+ * Every group whose own records what a turn says may hold: those it read, and
+ * those of what it was given. The turn's own set learns them too, so a request
+ * it leaves waiting carries them.
+ */
+export function groupRecordsRead(
+  groupReads: Set<string> | undefined,
+  given: readonly string[],
+): string[] {
+  given.forEach((id) => groupReads?.add(id));
+  return [...new Set([...(groupReads ?? []), ...given])];
+}
+
+/** What a tool is told where only the asker reads the answer. */
+export function groupReadContext(
+  groupReads: Set<string> | undefined,
+): Pick<ToolContext, "onlyAskerReads" | "noteGroupRecords"> {
+  return groupReads
+    ? {
+        onlyAskerReads: true,
+        noteGroupRecords: (groupIds): void =>
+          groupIds.forEach((id) => groupReads.add(id)),
+      }
+    : {};
 }
 
 /** The level a turn's caller acts at: their own, wherever they ask. */

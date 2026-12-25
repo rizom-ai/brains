@@ -60,6 +60,7 @@ import {
 } from "./discord-routing";
 import {
   audienceFor,
+  readersFor,
   contentLevel,
   type Asker,
   type Place,
@@ -379,11 +380,10 @@ export class ChatTurnController {
   ): Promise<void> {
     const { thread, identity, asker, place } = turn;
     const host = this.deps.host.context;
-    const audience = audienceFor(place, asker.userId);
     const response = await withPublicChatBudget(host, identity, () =>
       host.agent.chat(message, conversationId, {
         ...context,
-        ...(audience ? { audience } : {}),
+        ...readersFor(place, asker.userId),
       }),
     );
     if (!response) return postBudgetRefusal(thread);

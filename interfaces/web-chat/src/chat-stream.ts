@@ -268,13 +268,15 @@ function buildWebChatContext(
 ): ChatContext {
   return {
     userPermissionLevel: input.permissionLevel,
-    ...(input.isShared && {
-      audience: {
-        permissionLevel: "trusted",
-        directMessages: false,
-        sharedChat: true,
-      },
-    }),
+    ...(input.isShared
+      ? {
+          audience: {
+            permissionLevel: "trusted",
+            directMessages: false,
+            sharedChat: true,
+          },
+        }
+      : { onlyAskerReads: true }),
     isAnchor: input.principal?.isAnchor ?? false,
     interfaceType: input.interfaceType,
     channelId: input.conversationId,

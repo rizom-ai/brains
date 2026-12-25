@@ -15,6 +15,7 @@ import type {
 } from "./editor-contracts";
 import { entityDisplayTitle } from "./entity-display-title";
 import { admittedGroupDescriptor, groupMemberRow } from "./editor-groupings";
+import { ownView } from "./group-notes";
 import type { StudioContext } from "./studio-context";
 
 /*
@@ -167,7 +168,7 @@ export async function collectionMemberCounts(
     const usage = await context.entityService.queryGroupingUsage({
       grouping: descriptor.key,
       entityTypes: descriptor.types,
-      visibilityScope: access.visibilityScope,
+      ...(await ownView(context, access)),
       values,
     });
     const counts = new Map(usage.values.map((entry) => [entry.value, entry]));
@@ -226,7 +227,7 @@ export async function collectionMembersPage(
   const entity = await context.entityService.getEntityRaw({
     entityType,
     id,
-    visibilityScope: access.visibilityScope,
+    ...(await ownView(context, access)),
     source: true,
   });
   if (!entity) return null;
@@ -242,7 +243,7 @@ export async function collectionMembersPage(
     const page = await context.entityService.queryGroupingMembers({
       grouping: descriptor.key,
       entityTypes: descriptor.types,
-      visibilityScope: access.visibilityScope,
+      ...(await ownView(context, access)),
       value: groupValue(context, entity),
       q: "",
       sort: "updated-desc",
@@ -258,11 +259,12 @@ export async function collectionMembersPage(
   }
   const refs = (await answeredMembers(scope, entityType, [id])).get(id) ?? [];
   const checked = refs.slice(0, MEMBER_PAGE_LIMIT);
+  const view = await ownView(context, access);
   const read = await Promise.all(
     checked.map((ref) =>
       context.entityService.getEntityRaw({
         ...ref,
-        visibilityScope: access.visibilityScope,
+        ...view,
         source: true,
       }),
     ),

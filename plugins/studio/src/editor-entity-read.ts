@@ -35,6 +35,7 @@ import {
   GROUP_FIELD,
   groupOf,
   keepingGroups,
+  ownView,
   readWorkEntity,
 } from "./group-notes";
 
@@ -113,7 +114,7 @@ export async function handleGetImagePreview(
     ? await context.entityService.getEntityRaw({
         entityType: "image",
         id: query.data.id,
-        visibilityScope: access.visibilityScope,
+        ...(await ownView(context, access)),
       })
     : null;
   const response =
@@ -174,14 +175,17 @@ export async function handleGetEntities(
     const bodyFields = isRawEntityType(entityType, context.entities)
       ? undefined
       : await entryBodyFields(context, entity);
-    // A type with translatable texts opens with its language versions.
-    const versions = await entryVersions(context, entity, access);
+    // A type with translatable texts opens with its language versions. A
+    // version is never kept for a group, so a group's entry has none to offer.
+    const versions = work.viaGroup
+      ? undefined
+      : await entryVersions(context, entity, access);
     const sourceNoteId = await postSourceId(context, access, entity);
     // A site text in another language opens beside the default language's.
     const reference = await sectionReference(
       context,
       entity,
-      access.visibilityScope,
+      await ownView(context, access),
     );
     return jsonResponse({
       entity: {
@@ -217,7 +221,7 @@ export async function handleGetEntities(
   }
 
   const filter = {
-    visibilityScope: access.visibilityScope,
+    ...(await ownView(context, access)),
     ...(query.data.visibility !== "all"
       ? { visibility: query.data.visibility }
       : {}),
@@ -285,8 +289,9 @@ export async function handleGetEntityHierarchy(
     return jsonResponse({ error: "Invalid folder query" }, 400);
   const { prefix, scope, q, visibility, status, sort, limit, offset } =
     query.data;
+  const view = await ownView(context, access);
   const base: HierarchyQueryBase = {
-    visibilityScope: access.visibilityScope,
+    ...view,
     source: true,
     filter: {
       ...(q && { contentContains: q }),
@@ -356,7 +361,7 @@ export async function handleGetEntityHierarchy(
         entityType: contained,
         prefix: page.prefix,
         folders: page.folders,
-        visibilityScope: access.visibilityScope,
+        view,
         signal: request.signal,
       });
       // The container names its own folder; its contents name the rest.
@@ -383,18 +388,13 @@ export async function handleGetEntityHierarchy(
       entityType,
       prefix: page.prefix,
       folders: page.folders,
-      visibilityScope: access.visibilityScope,
+      view,
       signal: request.signal,
     });
     // A page of site texts in another language says which it still lacks.
     const pageTexts = searching
       ? undefined
-      : await pageTextsOf(
-          context,
-          entityType,
-          page.prefix,
-          base.visibilityScope,
-        );
+      : await pageTextsOf(context, entityType, page.prefix, view);
     return jsonResponse({
       prefix: page.prefix,
       folders: titled.folders,
