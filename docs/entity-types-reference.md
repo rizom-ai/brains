@@ -48,6 +48,7 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 | `document`                                      | `document` (`@brains/document-plugin`)           | `media`       | Uploaded or rendered PDFs.                                                         |
 | `playbook`                                      | `playbooks` (`@brains/playbooks`)                | `automation`  | Guided workflows the agent runs with the operator.                                 |
 | `grouping-definitions`                          | `studio` (`@brains/studio`)                      | `web`         | Singleton set of admin-authored groupings.                                         |
+| `review`, `assignment`, `milestone`             | `studio` (`@brains/studio`)                      | `web`         | Reviewed work, delegated work records and dated outcomes.                          |
 | `project`                                       | `studio` (`@brains/studio`)                      | `web`         | Work brief for an exact grouping value, separate from published case studies.      |
 | `ask-content`                                   | `ask-content` (`@brains/ask-content`)            | `chat`        | Singleton copy for public Ask surfaces.                                            |
 | `decision`, `insight`, `action-item`, `summary` | `conversation-memory`                            | `chat`        | Decisions, insights, and action items picked up from chat spaces; older summaries. |
@@ -412,6 +413,8 @@ A later finding supersedes an insight as a later decision supersedes a decision.
 
 ### `action-item`
 
+Project planning uses three optional fields: `commitment` (a boolean on the existing card), `dependsOn` (up to 50 distinct action-item IDs), and `milestone` (a milestone ID). A commitment follows the card's existing status and due date; it is not a second entity or a permission grant.
+
 Action item entities store follow-up work captured from a conversation, tracked from an Inbox item, or added on the action board. `system_create` cannot create one. The body heading is the item's text.
 
 Key metadata:
@@ -667,6 +670,16 @@ Key frontmatter:
 - `ogImageId`
 
 When creating a deck from text without `---` separators, `slides: headings` or `slides: paragraphs` says where the slides break. The deck stores its slides, not this field.
+
+### `review`, `assignment` and `milestone`
+
+Studio provides three non-public Markdown records. Each has a `title`, a `status`, a free-text body and the same optional grouping fields as other contributors. Project membership does not grant access. These records are not published, embedded or used as projection sources.
+
+- `review`: `kind` is `meeting`, `retrospective`, `pulse`, `planning`, `decision` or `progress`. Status is `draft`, `reviewed` or `archived`. Optional `periodEnd` is a date. A decision review does not replace a standing Memory decision.
+- `assignment`: `proposed`, `working`, `in-review`, `completed` or `cancelled`, with optional `dueDate`. This is the human-maintained record, not a job or an instruction to the runtime.
+- `milestone`: `planned`, `active`, `reached` or `cancelled`, with a required `target` date. The linked cards hold the relationship.
+
+Assignments and milestones can name one coordinator in `owner` as a list of member references. Dates use quoted `YYYY-MM-DD` strings.
 
 ### `project`
 

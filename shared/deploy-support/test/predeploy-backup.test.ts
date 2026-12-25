@@ -51,6 +51,20 @@ async function git(cwd: string, args: string[]): Promise<string> {
   return result.stdout.trim();
 }
 
+// Wait for the writer's first insert, not a fixed number of filesystem polls.
+async function startWriter(
+  script: string,
+  source: string,
+): Promise<Bun.Subprocess<"ignore", "pipe", "pipe">> {
+  const writer = Bun.spawn([process.execPath, script, source], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const { value } = await writer.stdout.getReader().read();
+  expect(new TextDecoder().decode(value)).toBe("R");
+  return writer;
+}
+
 describe("predeploy backup output", () => {
   it("accepts only a complete verified result", () => {
     expect(
@@ -820,7 +834,6 @@ echo "pre-deploy snapshot: not applicable (new server)"
       const contentDir = join(root, "content");
       const remoteDir = join(root, "remote.git");
       const lockerPath = join(root, "locker.ts");
-      const readyPath = join(root, "locker-ready");
       await Bun.$`mkdir -p ${backupDir} ${contentDir}`.quiet();
 
       const database = new Database(sourceDatabase, { create: true });
@@ -842,26 +855,17 @@ echo "pre-deploy snapshot: not applicable (new server)"
       await writeFile(
         lockerPath,
         `import { Database } from "bun:sqlite";
-const [sourcePath, readyPath] = process.argv.slice(2);
-const db = new Database(sourcePath);
+const db = new Database(process.argv[2]);
 db.run("PRAGMA locking_mode=EXCLUSIVE");
 db.run("BEGIN EXCLUSIVE");
 db.run("INSERT INTO entries(value) VALUES ('held')");
-await Bun.write(readyPath, "ready");
+process.stdout.write("R");
 await Bun.sleep(400);
 db.run("COMMIT");
 db.close(false);
 `,
       );
-      const locker = Bun.spawn(
-        [process.execPath, lockerPath, sourceDatabase, readyPath],
-        { stdout: "ignore", stderr: "pipe" },
-      );
-      for (let attempt = 0; attempt < 200; attempt += 1) {
-        if (await Bun.file(readyPath).exists()) break;
-        await Bun.sleep(5);
-      }
-      expect(await Bun.file(readyPath).exists()).toBe(true);
+      const locker = await startWriter(lockerPath, sourceDatabase);
 
       await capturePredeployBackup({
         backupDir,
@@ -893,6 +897,9 @@ db.close(false);
       const snapshot = new Database(join(backupDir, "source.db"), {
         readonly: true,
       });
+      expect(
+        snapshot.query("SELECT value FROM entries ORDER BY id").all(),
+      ).toEqual([{ value: "before" }, { value: "held" }]);
       expect(snapshot.query("PRAGMA quick_check").get()).toEqual({
         quick_check: "ok",
       });
@@ -911,7 +918,6 @@ db.close(false);
       const remoteDir = join(root, "remote.git");
       const restoredDir = join(root, "restored");
       const writerPath = join(root, "writer.ts");
-      const readyPath = join(root, "writer-ready");
 
       await Bun.write(join(root, "placeholder"), "");
       await Bun.$`mkdir -p ${backupDir} ${contentDir}`.quiet();
@@ -962,25 +968,16 @@ db.close(false);
       await writeFile(
         writerPath,
         `import { Database } from "bun:sqlite";
-const [sourcePath, readyPath] = process.argv.slice(2);
-const db = new Database(sourcePath);
-await Bun.write(readyPath, "ready");
+const db = new Database(process.argv[2]);
 for (let index = 0; index < 80; index += 1) {
   db.run("INSERT INTO entries(value) VALUES (?)", [\`concurrent-\${index}\`]);
+  if (index === 0) process.stdout.write("R");
   await Bun.sleep(5);
 }
 db.close(false);
 `,
       );
-      const writer = Bun.spawn(
-        [process.execPath, writerPath, sourceDatabase, readyPath],
-        { stdout: "ignore", stderr: "pipe" },
-      );
-      for (let attempt = 0; attempt < 100; attempt += 1) {
-        if (await Bun.file(readyPath).exists()) break;
-        await Bun.sleep(5);
-      }
-      expect(await Bun.file(readyPath).exists()).toBe(true);
+      const writer = await startWriter(writerPath, sourceDatabase);
 
       const config: PredeployCaptureConfig = {
         backupDir,
@@ -1021,7 +1018,7 @@ db.close(false);
         .parse(snapshot.query("SELECT COUNT(*) AS count FROM entries").get());
       const capturedCount = Number(countRow?.count);
       snapshot.close(false);
-      expect(capturedCount).toBeGreaterThanOrEqual(20);
+      expect(capturedCount).toBeGreaterThanOrEqual(21);
       expect(capturedCount).toBeLessThanOrEqual(100);
 
       const writerExit = await writer.exited;
