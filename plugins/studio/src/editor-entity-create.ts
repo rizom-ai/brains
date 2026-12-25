@@ -379,11 +379,10 @@ export async function handleCreateEntity(
         403,
       );
     if (
-      parsed.data.carrierRequest?.length ||
-      (carrier &&
-        !(await context.assignableMembers()).some(
-          (member) => `user:${member.id}` === carrier,
-        ))
+      carrier &&
+      !(await context.assignableMembers()).some(
+        (member) => `user:${member.id}` === carrier,
+      )
     )
       return jsonResponse(
         {
@@ -566,6 +565,11 @@ export async function handleCreateEntity(
         ...(payload.idPath && { conditionalWrite: { expectedRevision: null } }),
         // The editor saves the whole document: its fields above its body.
         contentForm: "document",
+        // Settled above: an admin named an assignable carrier, or nobody did.
+        ...(entityType === "project" &&
+          access.permissionLevel === "admin" && {
+            guardedFields: ["carrier"],
+          }),
       },
     });
   } catch (error) {

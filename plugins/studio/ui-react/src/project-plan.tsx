@@ -6,6 +6,7 @@ import { useStudioApi } from "./studio-api-context";
 import { invalidateAfterWorkspaceAction } from "./queries";
 import { studioPrincipalId, entityTitle } from "./ui-utils";
 import type { EntitySummary as Row } from "./api";
+import { peopleOf } from "./project-home-model";
 import { ids, workCycle } from "./work-cycle";
 import { home as s } from "./project-home.styles";
 import { editorClassName as css } from "./studio-editor.styles";
@@ -180,7 +181,7 @@ export function ProjectPlan({
         your commitments need attention. Open a card you own to plan it.
       </p>
       {cycle.open.map((card) => {
-        const owners = ids(card.frontmatter["assignedTo"]);
+        const owners = peopleOf(card, "assignedTo");
         const waiting = cycle.waiting.get(card.id);
         return (
           <div className={css("", s.task)} key={card.id}>

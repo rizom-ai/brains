@@ -275,6 +275,15 @@ export const REQUEST_BODY_LIMITS: Record<string, BodyLimit> = {
     "a message of 20,000 characters and 100 mentions",
   ),
   "POST /studio/api/room-missed": ids,
+  "POST /studio/api/room-review": ids,
+  "POST /studio/api/room-plan": ids,
+  "POST /studio/api/room-topic": ids,
+  "POST /studio/api/room-assignment": ids,
+  // (12,000 + 2,000 of ids) x 6 = 82 KB
+  "POST /studio/api/room-assignment-update": characters(
+    14_000,
+    "an update of 12,000 characters, and its ids",
+  ),
   // 200 x 300 x 6 = 352 KB
   "POST /studio/api/room-people": characters(
     200 * 300,

@@ -123,6 +123,56 @@ function apiRouteRequests(): RouteRequest[] {
         }),
     },
     {
+      routePath: "/studio/api/room-review",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-review", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-plan",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-plan", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-topic",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-topic", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-assignment",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-assignment", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-assignment-update",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-assignment-update", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/room-readers",
       request: (cookie) => request("/studio/api/room-readers", { cookie }),
     },

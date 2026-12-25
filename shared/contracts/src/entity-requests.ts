@@ -35,6 +35,8 @@ export interface EntityMutationEventContext {
   runId?: string;
   playbookStep?: string;
   toolCallId?: string;
+  /** What everyone who reads the conversation's answer may see. */
+  userPermissionLevel?: "admin" | "trusted" | "public";
   actor?: ActorRef;
   interfaceType?: string;
 }
@@ -63,6 +65,12 @@ export interface EntityJobOptions {
    * and an owner's own decision; any other write only adds to what is stored.
    */
   statesFromBrains?: boolean;
+  /**
+   * The fields its type guards (`guardedFields`) that this write may set,
+   * its writer having settled who asks: the named ones, or `all` for an
+   * import of the record's own file. Any other is left as stored.
+   */
+  guardedFields?: readonly string[] | "all" | undefined;
 }
 
 /** Options for updating an existing entity. */

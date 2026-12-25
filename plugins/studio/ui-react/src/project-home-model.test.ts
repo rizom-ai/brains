@@ -56,6 +56,18 @@ it("takes the next step from the nearest in-play opportunity, not a watched, sub
   ).toBe("Review the brief");
 });
 
+it("offers no card to take that names someone without an account", () => {
+  const progress = projectProgress([
+    row("named", "action-item", {
+      status: "open",
+      assignedTo: [{ name: "Jan" }],
+    }),
+    row("free", "action-item", { status: "open", assignedTo: [] }),
+  ]);
+  expect(progress.take.map(({ id }) => id)).toEqual(["free"]);
+  expect(progress.todo.map(({ id }) => id)).toEqual(["named"]);
+});
+
 it("counts admitted cards beyond a page once and uses the exact saved value, never the title", async () => {
   const cards = Array.from({ length: 205 }, (_, index) =>
     row(String(index), "action-item", { status: "open" }),

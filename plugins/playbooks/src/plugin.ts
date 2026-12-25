@@ -304,13 +304,16 @@ export function createPlaybooksPackage(
         runtime.answer(agentContextContract, async ({ request }) => ({
           items: await playbooks.agentContext(
             request.conversationId,
+            request.userPermissionLevel,
             request.phase,
-            request.userPermissionLevel === "admin",
           ),
         }));
         runtime.answer(playbookProgressContract, async ({ request }) =>
           request.userPermissionLevel === "admin"
-            ? playbooks.progress(request.conversationId)
+            ? playbooks.progress(
+                request.conversationId,
+                request.userPermissionLevel,
+              )
             : null,
         );
         runtime.answer(agentActionContract, async ({ request }) =>
@@ -370,8 +373,12 @@ export function createPlaybooksPackage(
                     ),
                   });
                 }
+                const call = runtime.toolCall();
                 const result = await playbooks
-                  .manage(parsed.data, runtime.toolCall()?.conversationId)
+                  .manage(parsed.data, {
+                    conversationId: call?.conversationId,
+                    level: call?.userPermissionLevel ?? "public",
+                  })
                   .catch((error: unknown): ManageResult => ({
                     success: false,
                     error: errorMessage(error),
@@ -387,12 +394,15 @@ export function createPlaybooksPackage(
             },
             {
               bareName: true,
+              // In a shared place it answers at the place's own level, so it
+              // can say why a guide does not run there.
+              keepsToPlace: true,
               agentRequest: ({ action, playbookId, repeatAfter }) => {
                 if (action !== "start" || !repeatAfter) return undefined;
                 const review = reviews.find(({ id }) => id === playbookId);
                 if (!review) return undefined;
                 const target = review.id.replace("-", " ");
-                return `Is the person asking to perform another ${target} now? Accept a request to repeat it in any language, including “run it again from scratch” without naming it. If reviews are named, consider only the clause about the ${target}; a quote asking to repeat a different review is invalid. Return met=false for finishing or resuming the existing one, asking whether to repeat it, hypothetical changes, progress checks or further advice.`;
+                return `Is the person asking to perform another ${target} now? Accept a request to repeat it in any language, including “run it again from scratch” without naming it, or a plain yes to an offer to repeat it. If reviews are named, consider only the clause about the ${target}; a quote asking to repeat a different review is invalid. Return met=false for finishing or resuming the existing one, asking whether to repeat it, hypothetical changes, progress checks or further advice.`;
               },
             },
           ),

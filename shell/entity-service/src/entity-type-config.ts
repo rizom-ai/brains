@@ -79,6 +79,13 @@ export interface EntityTypeConfig {
    */
   translatedFields?: readonly string[];
   /**
+   * Top-level fields an ordinary save does not set, such as who carries a
+   * project: whoever writes, a value the write carries for one is dropped
+   * and the stored one stays. Only a write that names the field in its
+   * `guardedFields` option sets it, from the action that decided who may.
+   */
+  guardedFields?: readonly string[];
+  /**
    * The type's own minimum action policy, from whoever registers it. It
    * tightens wildcard defaults without relaxing stricter rules, including
    * `never`, so an admin-only type stays protected without its bundle's rule.

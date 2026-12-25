@@ -1,5 +1,15 @@
 # @brains/a2a
 
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- Updated dependencies [[`25152f8`](https://github.com/rizom-ai/brains/commit/25152f8c86a394f926e4238e68bba87e20302d9e), [`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33)]:
+  - @brains/http-signatures@0.2.0-alpha.1224
+  - @brains/contracts@0.2.0-alpha.1224
+  - @brains/sdk@0.2.0-alpha.1224
+  - @brains/utils@0.2.0-alpha.1224
+
 ## 0.2.0-alpha.1223
 
 ### Patch Changes

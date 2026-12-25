@@ -35,6 +35,7 @@ import {
   accountFixture,
   askMessages,
   cardMessages,
+  cardType,
   entities,
   entity,
   seriesEntities,
@@ -465,7 +466,9 @@ export function createFixtureRoutes(
             ),
             ...systemTypes,
           ]
-        : types
+        : state.showProjects
+          ? [...types, cardType]
+          : types
     ).map((item) => ({
       ...item,
       hierarchy: studioTypeHierarchy(item.entityType),

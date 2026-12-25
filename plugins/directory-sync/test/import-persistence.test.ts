@@ -121,6 +121,7 @@ describe("persistImportEntity authority", () => {
           conditionalWrite: { expectedRevision: null },
           contentForm: "document",
           statesFromBrains: true,
+          guardedFields: "all",
         },
       }),
     );
@@ -136,6 +137,7 @@ describe("persistImportEntity authority", () => {
           conditionalWrite: { expectedRevision: "observed-revision" },
           contentForm: "document",
           statesFromBrains: true,
+          guardedFields: "all",
         },
       }),
     );

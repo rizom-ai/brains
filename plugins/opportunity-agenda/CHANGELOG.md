@@ -1,5 +1,15 @@
 # @brains/opportunity-agenda
 
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- Updated dependencies [[`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33)]:
+  - @brains/contracts@0.2.0-alpha.1224
+  - @brains/sdk@0.2.0-alpha.1224
+  - @brains/opportunity-pipeline@0.2.0-alpha.1224
+  - @brains/utils@0.2.0-alpha.1224
+
 ## 0.2.0-alpha.1223
 
 ### Patch Changes
