@@ -207,7 +207,7 @@ export async function scanAgentDirectories(
         write: (entity, expectedContentHash) =>
           context.entityService.updateEntity({
             entity,
-            options: { expectedContentHash },
+            options: { expectedContentHash, carriesNoReadContent: true },
           }),
       });
       if (outcome === "written") updated += 1;
@@ -243,6 +243,7 @@ export async function scanAgentDirectories(
         created: now,
         updated: now,
       },
+      options: { carriesNoReadContent: true },
     });
     created += 1;
     createdDomains.push(domain);

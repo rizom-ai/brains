@@ -6,6 +6,7 @@ import {
   coerceConversationMetadata,
   getStoredMessageCards,
   heldMessageIds,
+  sharedContentMetadata,
   isTeamReadableAnswer,
 } from "@brains/sdk/internal/interface-runtime";
 import {
@@ -367,6 +368,7 @@ export async function handleBranchSessionRequest(
               : "trusted",
           }),
           ...(groups.length > 0 && { [GROUP_RECORDS_METADATA_KEY]: groups }),
+          ...sharedContentMetadata(message),
         },
       });
     }

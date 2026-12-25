@@ -136,6 +136,48 @@ describe("the conflict store", () => {
     }
   });
 
+  it("keeps the brains the losing text or the edit names, and gives them back when applied", async () => {
+    await seed(brain, "post", "first", doc("First"));
+    const brainsOf = async (
+      entityType: string,
+      id: string,
+    ): Promise<string[]> => {
+      const found = await brain.service.getEntity({
+        entityType,
+        id,
+        visibilityScope: "restricted",
+      });
+      if (!found) throw new Error(`No ${entityType} ${id}`);
+      return found.fromBrains ?? [];
+    };
+    const { conflictId } = await record({
+      text: losing.replace("---\n", "---\nfromBrains:\n  - file.example\n"),
+      fromBrains: ["ask.example"],
+    });
+    expect(await brainsOf("conflict", conflictId)).toEqual([
+      "ask.example",
+      "file.example",
+    ]);
+
+    // A header that cannot be read, and names some, may name any.
+    brain.clock.now = new Date(brain.clock.now.getTime() + 1000);
+    const broken = await record({
+      text: "---\ntitle: [unclosed\nfromBrains: x.example\n---\nText\n",
+    });
+    expect(await brainsOf("conflict", broken.conflictId)).toEqual([
+      "another brain",
+    ]);
+
+    // Oldest first.
+    const [item] = await brain.store.list();
+    if (!item) throw new Error("No conflict listed");
+    await brain.store.apply(item.itemId, admin);
+    expect(await brainsOf("post", "first")).toEqual([
+      "ask.example",
+      "file.example",
+    ]);
+  });
+
   it("is restricted when its target or the losing text is", async () => {
     await seed(brain, "post", "first", doc("First"), "restricted");
     const hidden = await record({ targetVisibility: "restricted" });

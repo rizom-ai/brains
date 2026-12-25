@@ -147,6 +147,7 @@ socialLinks:
           entityType: "anchor-profile",
           content: expect.stringContaining("Unknown"),
         }),
+        options: { carriesNoReadContent: true },
       });
     });
 
@@ -321,16 +322,19 @@ socialLinks:
         entity: expect.objectContaining({
           content: expect.stringContaining("Rizom"),
         }),
+        options: { carriesNoReadContent: true },
       });
       expect(createCall).toEqual({
         entity: expect.objectContaining({
           content: expect.stringContaining("Open-source collective"),
         }),
+        options: { carriesNoReadContent: true },
       });
       expect(createCall).not.toEqual({
         entity: expect.objectContaining({
           content: expect.stringContaining("Unknown"),
         }),
+        options: { carriesNoReadContent: true },
       });
     });
 

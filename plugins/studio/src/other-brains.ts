@@ -1,5 +1,12 @@
-import { sameBrains } from "@brains/contracts";
+import {
+  brainNameSchema,
+  keptHereNotice,
+  namedBrains,
+  sameBrains,
+  UNNAMED_BRAIN,
+} from "@brains/contracts";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import { internalFullScope } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import {
   recordStudioMutationAudit,
@@ -32,6 +39,75 @@ export function otherBrainsDisclosure(
     fromBrains,
     ...(access.permissionLevel === "admin" && { canClearFromBrains: true }),
   };
+}
+
+/** What a save says of the brains whose answers were put into the draft. */
+export const writtenFromPayload: {
+  writtenFrom: z.ZodOptional<z.ZodArray<typeof brainNameSchema>>;
+  keepHere: z.ZodOptional<z.ZodLiteral<true>>;
+} = {
+  writtenFrom: z.array(brainNameSchema).max(50).optional(),
+  /** The person was told that this public entry leaves the site for it. */
+  keepHere: z.literal(true).optional(),
+};
+
+/** The brains a save names; one that is no contact counts, and has no name. */
+export async function statedBrains(
+  { entityService }: Pick<StudioContext, "entityService">,
+  stated: readonly string[],
+): Promise<string[]> {
+  return Promise.all(
+    stated.map(async (brain) => {
+      const id = brain.toLowerCase();
+      const contact =
+        entityService.getEntityTypes().includes("agent") &&
+        (await entityService.getEntity({
+          entityType: "agent",
+          id,
+          visibilityScope: internalFullScope(
+            "whether a brain an answer came from is a contact; nothing of it is returned",
+          ),
+        }));
+      return contact ? id : UNNAMED_BRAIN;
+    }),
+  );
+}
+
+/**
+ * What a save of another brain's answer needs first when the entry is
+ * public: it leaves the site, which only an Admin undoes. So it is an
+ * Admin's to do, once told.
+ */
+export function keptHereReview(
+  access: StudioRequestAccess,
+  existing: Pick<BaseEntity, "visibility" | "fromBrains">,
+  next: BaseEntity["visibility"],
+  brains: readonly string[],
+  agreed: boolean,
+): Response | undefined {
+  if (
+    brains.length === 0 ||
+    existing.visibility !== "public" ||
+    next !== "public" ||
+    existing.fromBrains?.length
+  )
+    return undefined;
+  if (access.permissionLevel !== "admin")
+    return jsonResponse(
+      {
+        error: `This holds what ${namedBrains(brains)} shared with this brain only, so saving it takes a public entry off the site. Only an Admin can do that. Leave their answer out, or save it in a new entry.`,
+      },
+      403,
+    );
+  if (agreed) return undefined;
+  return jsonResponse(
+    {
+      error: `${keptHereNotice(brains)} Save anyway?`,
+      code: "kept-here",
+      acknowledgement: "kept-here",
+    },
+    412,
+  );
 }
 
 export interface ClearFromBrainsRequest {

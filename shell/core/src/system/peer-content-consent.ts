@@ -1,10 +1,16 @@
 import {
   keptHereNotice,
+  namedBrains,
+  UNNAMED_BRAIN,
   WRITE_APART_REMEDY,
   type ContentVisibility,
 } from "@brains/contracts";
-import { ownWordsRefusal, type BaseEntity } from "@brains/entity-service";
-import type { ToolResponse } from "@brains/mcp-service";
+import {
+  internalFullScope,
+  ownWordsRefusal,
+  type BaseEntity,
+} from "@brains/entity-service";
+import type { actingPermissionLevel, ToolResponse } from "@brains/mcp-service";
 import {
   inheritPeerContent,
   peerContentAsk,
@@ -34,15 +40,68 @@ export interface PeerContentConsent {
   notice?: string;
 }
 
+/** The type a brain keeps the brains it knows under, each by its domain. */
+const CONTACT_TYPE = "agent";
+
 const failure = (error: string): ToolResponse => ({ success: false, error });
 
 /**
  * Count the brains the caller names as read for what it writes. An assistant
  * outside this brain read them in calls of its own, which nobody here can
- * see. It only ever adds to what this call read.
+ * see. It only ever adds to what this call read, and names only brains this
+ * brain has as contacts: any other name is refused.
  */
-export function noteWrittenFrom({ writtenFrom }: PeerContentInput): void {
-  if (writtenFrom) inheritPeerContent(writtenFrom);
+export async function noteWrittenFrom(
+  { entityService }: Pick<SystemServices, "entityService">,
+  { writtenFrom }: PeerContentInput,
+): Promise<ToolResponse | undefined> {
+  if (!writtenFrom) return undefined;
+  const known = await Promise.all(
+    writtenFrom.map(
+      async (brain) =>
+        brain === UNNAMED_BRAIN ||
+        (entityService.hasEntityType(CONTACT_TYPE) &&
+          (await entityService.getEntity({
+            entityType: CONTACT_TYPE,
+            id: brain.toLowerCase(),
+            visibilityScope: internalFullScope(
+              "whether a brain named as a source is a contact; nothing of it is returned",
+            ),
+          })) !== null),
+    ),
+  );
+  const unknown = writtenFrom.filter((_brain, index) => !known[index]);
+  if (unknown.length > 0)
+    return failure(
+      `Nothing was saved. This brain has no contact ${namedBrains(unknown)}. In writtenFrom, name only brains it has as contacts, or "${UNNAMED_BRAIN}" for one it has not.`,
+    );
+  inheritPeerContent(writtenFrom.map((brain) => brain.toLowerCase()));
+  return undefined;
+}
+
+/**
+ * Why a caller may not say this of a public entry. Naming a brain takes the
+ * entry off the site, and only an Admin puts it back, so on the word of the
+ * caller alone it is an Admin's to do. What this call itself read counts
+ * whoever calls.
+ */
+export function statedOnPublicRefusal(
+  entity: Pick<BaseEntity, "visibility" | "fromBrains">,
+  { writtenFrom }: PeerContentInput,
+  acting: ReturnType<typeof actingPermissionLevel>,
+  read: readonly string[],
+): ToolResponse | undefined {
+  const stated = (writtenFrom ?? []).some(
+    (brain) => !read.includes(brain.toLowerCase()),
+  );
+  return stated &&
+    acting !== "admin" &&
+    entity.visibility === "public" &&
+    !entity.fromBrains?.length
+    ? failure(
+        "Nothing was saved. Only an Admin may say that a public entry was written from what another brain shared, since that takes it off the site. Save the text as a new entry instead.",
+      )
+    : undefined;
 }
 
 /** What to say of an entry about to be written, `stored` as it is now. */

@@ -18,6 +18,7 @@ const ADA = { id: "@ada:brain", name: "Ada", is: "you" as const };
 const BOB = { id: "@bob:brain", name: "Bob Reed" };
 const CY = { id: "@cy:brain", name: "Cy" };
 const BRAIN = { id: "@_brain:brain", name: "Rover", is: "brain" as const };
+const SELECTED = [{ name: "selection", label: "Selection" }];
 const ABOUT = { entityType: "note", entityId: "lantern" };
 const TALK: Room = {
   id: "!talk",
@@ -37,6 +38,8 @@ let sharing: unknown;
 let brainReads: boolean;
 let inChat: string[];
 let dropped: number;
+let answers: unknown[];
+let applied: { text: string; fromBrains: readonly string[] }[];
 
 const fetch: AppFetch = async (input, init) => {
   const { pathname } = new URL(String(input), "http://brain.test");
@@ -45,7 +48,14 @@ const fetch: AppFetch = async (input, init) => {
   if (pathname === "/api/chat/context-sessions")
     return Response.json({ conversationId: "own" });
   if (pathname.startsWith("/api/chat/messages"))
-    return Response.json({ messages: [] });
+    return Response.json({ messages: answers });
+  if (pathname.endsWith("/ask-agent"))
+    return Response.json({
+      agentId: "boreal.example",
+      state: "completed",
+      response: "The lanterns stay lit.",
+      sources: [],
+    });
   if (pathname.startsWith("/api/chat/sessions")) return Response.json(sharing);
   if (pathname.endsWith("/room-readers"))
     return Response.json({ people: [BOB], brainReads });
@@ -80,6 +90,8 @@ beforeEach(() => {
   brainReads = true;
   inChat = [];
   dropped = 0;
+  answers = [];
+  applied = [];
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -111,9 +123,12 @@ async function show(
               unsaved={false}
               selection={more.selection ?? null}
               onClearSelection={() => void (dropped += 1)}
-              fields={[]}
-              agents={[]}
-              onApply={() => null}
+              fields={[{ name: "body", label: "Body" }, ...SELECTED]}
+              agents={[{ id: "boreal.example", label: "Boreal" }]}
+              onApply={({ text }, _selection, fromBrains) => {
+                applied.push({ text, fromBrains });
+                return null;
+              }}
               onClose={() => undefined}
               onOpenInChat={(id) => void inChat.push(id)}
               roomId={more.roomId}
@@ -140,6 +155,54 @@ const press = async (name: string): Promise<void> => {
 };
 const began = (): boolean =>
   posted.some(({ path }) => path.endsWith("/context-sessions"));
+
+describe("an answer put into the draft", () => {
+  it("says which brains' content this brain's own answer may hold", async () => {
+    answers = [
+      {
+        id: "a1",
+        role: "assistant",
+        content: "Here:\n\n```proposal body\nTheir rota.\n```",
+        fromBrains: ["atlas.example"],
+      },
+    ];
+    await show();
+    await press("Apply to body");
+    expect(applied).toEqual([
+      { text: "Their rota.", fromBrains: ["atlas.example"] },
+    ]);
+  });
+
+  it("says which brain a connected brain's answer is from", async () => {
+    await show({ selection: { from: 0, to: 12, text: "The lanterns" } });
+    const who = document.querySelector<HTMLSelectElement>("#studio-ask-who");
+    const ask = document.querySelector<HTMLTextAreaElement>(
+      "textarea.studio-chat-message",
+    );
+    if (!who || !ask) throw new Error("No one to ask");
+    const type = (
+      field: HTMLSelectElement | HTMLTextAreaElement,
+      value: string,
+    ): void => {
+      const proto = Object.getPrototypeOf(field);
+      Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    await act(async () => type(who, "boreal.example"));
+    await act(async () => type(ask, "Rewrite this"));
+    await act(async () =>
+      ask.form?.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      ),
+    );
+    await settle();
+    await press("Replace selection");
+    expect(applied).toEqual([
+      { text: "The lanterns stay lit.", fromBrains: ["boreal.example"] },
+    ]);
+  });
+});
 
 describe("the conversations beside an entry", () => {
   it("begin with one's own, with no tabs", async () => {

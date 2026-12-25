@@ -533,8 +533,12 @@ export class ThreadStore {
             metadata: { ...fields, targetId: newId },
             created: entity.created,
             visibility: entity.visibility,
+            ...(entity.fromBrains && { fromBrains: entity.fromBrains }),
           },
-          options: { conditionalWrite: { expectedRevision: null } },
+          options: {
+            conditionalWrite: { expectedRevision: null },
+            carriesNoReadContent: true,
+          },
         });
         await this.deps.writes.deleteEntity({
           entityType: COMMENT_ENTITY_TYPE,
@@ -658,7 +662,11 @@ export class ThreadStore {
         metadata: fields,
         visibility: visibility ?? held.entity.visibility,
       },
-      options: { expectedContentHash: held.entity.contentHash },
+      options: {
+        expectedContentHash: held.entity.contentHash,
+        // The remarks are as they were: it moves, settles or shows the thread.
+        ...(content === held.entity.content && { carriesNoReadContent: true }),
+      },
     });
     if (result.skipReason === "content-conflict") {
       if (attempt >= MAX_TRIES) {

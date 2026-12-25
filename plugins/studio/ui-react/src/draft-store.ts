@@ -16,6 +16,7 @@ const storedDraftSchema: z.ZodObject<{
   baseContentHash: z.ZodOptional<z.ZodString>;
   baseVersionHashes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   needsReview: z.ZodOptional<z.ZodBoolean>;
+  writtenFrom: z.ZodOptional<z.ZodArray<z.ZodString>>;
   savedAt: z.ZodNumber;
 }> = z.object({
   draft: z.record(z.string(), z.unknown()),
@@ -24,6 +25,8 @@ const storedDraftSchema: z.ZodObject<{
   baseContentHash: z.string().optional(),
   baseVersionHashes: z.record(z.string(), z.string()).optional(),
   needsReview: z.boolean().optional(),
+  /** The brains whose answers were put into it. */
+  writtenFrom: z.array(z.string()).optional(),
   savedAt: z.number(),
 });
 

@@ -11,12 +11,14 @@ import {
   type ToolContext,
   type ToolResponse,
 } from "@brains/mcp-service";
+import { peerContentRead } from "@brains/operation-context";
 import { z } from "@brains/utils/zod";
 import { getErrorMessage } from "@brains/utils/error";
 import {
   consentMissing,
   noteWrittenFrom,
   peerContentConsent,
+  statedOnPublicRefusal,
   withConsentAsked,
   writeAgreed,
   type PeerContentConsent,
@@ -64,6 +66,25 @@ type UpdateInput = z.output<typeof updateInputSchema>;
 interface ToolFailure {
   success: false;
   error: string;
+}
+
+/** Fields that say who reads an entry, where it stands or what it links to. */
+const FLAG_FIELDS: ReadonlySet<string> = new Set([
+  "visibility",
+  "groups",
+  "status",
+  "coverImageId",
+  "ogImageId",
+]);
+
+/** Whether an operation sets flags and links alone, so no text can be in it. */
+function setsFlagsOnly(operation: UpdateOperation): boolean {
+  return (
+    operation.kind === "fields" &&
+    Object.entries(operation.fields).every(
+      ([field, value]) => FLAG_FIELDS.has(field) || typeof value === "boolean",
+    )
+  );
 }
 
 function failure(error: string): ToolFailure {
@@ -224,6 +245,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         options: {
           expectedContentHash: entity.contentHash,
           contentForm: operation.kind === "content" ? operation.form : form,
+          ...(setsFlagsOnly(operation) && { carriesNoReadContent: true }),
           ...(eventContext ? { eventContext } : {}),
         },
       });
@@ -362,7 +384,9 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
     "Update an entity with exactly one typed operation: fields for partial frontmatter/metadata changes, content for a full replacement body you wrote, document for a whole replacement document (frontmatter and body) you wrote, edits for exact text patches, or source for replacement text the user supplied. Content is always a body: it is stored under the kept frontmatter and never read for frontmatter, so send frontmatter only in document or fields. For a fields change to an entity the user names, call this tool directly without reading the entity first. For small content changes, fetch the entity (an upload ref marked saved already holds its text, so edit that note without fetching it) and use the edits operation with exact oldText/newText pairs, several non-overlapping edits in one call, instead of regenerating the whole text. Never replace unchanged content with placeholders or ellipses. For a large rewrite whose text the user supplied, use the source operation with exact user-message boundaries instead of copying it into content. Requires confirmation; call this tool without confirmed to request that confirmation instead of asking for plain-text approval. For direct requests that provide exact IDs to set an existing image as an entity cover, call this tool on the target entity with the fields operation setting coverImageId to the image ID, even when ogImageId already points at that image; do not stop after lookup. Cover images use coverImageId and OG/social previews ogImageId; they are not interchangeable. To generate a new cover, use system_generate cover-image. For explicit publish requests, use the publishing tool if available instead of changing status here; a follow-up like 'publish it' targets the entity just read or updated.",
     updateInputSchema,
     async (input, context) => {
-      noteWrittenFrom(input);
+      const read = peerContentRead();
+      const unknown = await noteWrittenFrom(services, input);
+      if (unknown) return unknown;
       // Grouping fields come from a definitions entity, read when first
       // needed: read them before checking which fields a caller may set.
       await entityRegistry.ensureGroupingsCurrent(input.entityType);
@@ -467,11 +491,23 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       const brainOwned = await brainOwnedChange(target, operation, scope);
       if (brainOwned) return brainOwned;
 
-      const consent = peerContentConsent(
-        services,
-        { entityType: entity.entityType, visibility: next.visibility },
-        entity,
-      );
+      const flagsOnly = setsFlagsOnly(operation);
+      const stated = flagsOnly
+        ? undefined
+        : statedOnPublicRefusal(
+            entity,
+            input,
+            actingPermissionLevel(context),
+            read,
+          );
+      if (stated) return stated;
+      const consent = flagsOnly
+        ? {}
+        : peerContentConsent(
+            services,
+            { entityType: entity.entityType, visibility: next.visibility },
+            entity,
+          );
       const missing = consentMissing(consent, input);
       if (missing) return missing;
       return input.confirmed

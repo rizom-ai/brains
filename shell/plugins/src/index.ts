@@ -681,7 +681,7 @@ export {
   peerContentRead,
   trackPeerContent,
 } from "@brains/operation-context";
-export { readAsPeerBrain } from "@brains/entity-service";
+export { brainsBehind, readAsPeerBrain } from "@brains/entity-service";
 // How first-party types store their files (docs/external-plugin-authoring.md, The stored format).
 export {
   contentOfYamlFile,
@@ -869,6 +869,7 @@ export {
   heldMessageIds,
   isFromSharedCopy,
   sharedContentBrains,
+  sharedContentMetadata,
   isTeamReadableAnswer,
   conversationMessageActorSchema,
   conversationMessageMetadataSchema,

@@ -193,6 +193,7 @@ export async function changeProjectCarrier(
       ...actor.options,
       expectedContentHash: existing.contentHash,
       contentForm: "document",
+      carriesNoReadContent: true,
       // Decided above: no other write of a brief sets who carries it.
       guardedFields: PROJECT_CARRIER_FIELDS,
     },

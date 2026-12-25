@@ -230,6 +230,7 @@ export {
   isFromSharedCopy,
   jobProgressChannel,
   matchSpaceSelector,
+  brainsBehind,
   notePeerContent,
   outsidePeerContent,
   trackPeerContent,

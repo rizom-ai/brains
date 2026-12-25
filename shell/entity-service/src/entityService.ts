@@ -328,7 +328,10 @@ export class EntityService implements IEntityService {
             visibilityScope: internalFullScope(reason),
           }),
         update: async (entity): Promise<void> => {
-          await this.updateEntity({ entity });
+          await this.updateEntity({
+            entity,
+            options: { carriesNoReadContent: true },
+          });
         },
       });
       this.contentResolver = new ContentResolver(this.logger);

@@ -1,4 +1,5 @@
 import { canonicalContentVisibilitySchema } from "@brains/entity-service";
+import { brainNameSchema } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { isRecord } from "@brains/utils/is-record";
 
@@ -572,7 +573,7 @@ export const generateOperationInputSchema: GenerateOperationInputSchema =
 /** What a write says of the other brains' words it is made from. */
 const peerContentInputShape: {
   keepHere: z.ZodOptional<z.ZodLiteral<true>>;
-  writtenFrom: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  writtenFrom: z.ZodOptional<z.ZodArray<typeof brainNameSchema>>;
 } = {
   keepHere: z
     .literal(true)
@@ -581,7 +582,7 @@ const peerContentInputShape: {
       "Only once the person chose that this public entry stays in this brain, off the site",
     ),
   writtenFrom: z
-    .array(z.string().trim().min(1).max(253))
+    .array(brainNameSchema)
     .max(50)
     .optional()
     .describe(

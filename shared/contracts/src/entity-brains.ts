@@ -3,6 +3,21 @@ import { z } from "@brains/utils/zod";
 /** A brain that shared something, where its name was not kept. */
 export const UNNAMED_BRAIN = "another brain";
 
+/** What names a brain: its domain, or that its name was not kept. */
+export const brainNameSchema: z.ZodString = z
+  .string()
+  .trim()
+  .max(253)
+  .regex(/^(?:another brain|[a-z\d][a-z\d-]*(?:\.[a-z\d-]+)*(?::\d+)?)$/i);
+
+/** A stated name when it is one; anything else is a brain nobody can name. */
+function brainNamed(stated: string): string {
+  const name = stated.trim();
+  return name === "" || brainNameSchema.safeParse(name).success
+    ? name
+    : UNNAMED_BRAIN;
+}
+
 /** Each brain once, in a stable order. */
 export function distinctBrains(brains: Iterable<string>): string[] {
   return [...new Set([...brains].map((brain) => brain.trim()))]
@@ -18,7 +33,9 @@ export function distinctBrains(brains: Iterable<string>): string[] {
 export const fromBrainsSchema: z.ZodPipe<
   z.ZodArray<z.ZodString>,
   z.ZodTransform<string[], string[]>
-> = z.array(z.string()).transform(distinctBrains);
+> = z
+  .array(z.string())
+  .transform((names) => distinctBrains(names.map(brainNamed)));
 
 /**
  * The same as a file states it, which a person may have edited: one name, a
@@ -30,7 +47,11 @@ export function readFromBrains(stated: unknown): string[] {
   const names = Array.isArray(stated) ? stated : [stated];
   return distinctBrains(
     names.map((name) =>
-      typeof name === "string" ? name : name === null ? "" : UNNAMED_BRAIN,
+      typeof name === "string"
+        ? brainNamed(name)
+        : name === null
+          ? ""
+          : UNNAMED_BRAIN,
     ),
   );
 }

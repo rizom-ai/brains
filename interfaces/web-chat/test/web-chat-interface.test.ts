@@ -4554,6 +4554,8 @@ describe("WebChatPlugin", () => {
               "Answer",
               JSON.stringify({
                 userPermissionLevel: "trusted",
+                fromSharedCopy: ["atlas.example"],
+                readSharedCopy: ["atlas.example"],
                 assistantTurn: {
                   startedAt: "2026-05-24T00:00:00.000Z",
                   retrieved: [{ entityType: "note", entityId: "private-id" }],
@@ -4600,6 +4602,8 @@ describe("WebChatPlugin", () => {
     const text = await read.text();
     expect(text).toContain(JSON.stringify(toolCalls));
     expect(text).not.toContain("private-id");
+    // Who puts the answer in an entry says whose content it holds.
+    expect(text).toContain('"fromBrains":["atlas.example"]');
     const list = await requireRoute(
       plugin,
       "/api/chat/sessions",
@@ -4619,6 +4623,12 @@ describe("WebChatPlugin", () => {
     expect((await branch("source", "m2")).status).toBe(200);
     expect(writes).toHaveLength(2);
     expect(JSON.stringify(writes)).not.toContain("approval");
+    expect(writes[1]).toMatchObject({
+      metadata: {
+        fromSharedCopy: ["atlas.example"],
+        readSharedCopy: ["atlas.example"],
+      },
+    });
   });
 
   it("lists web chat sessions for a Trusted user", async () => {

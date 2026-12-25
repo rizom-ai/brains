@@ -46,6 +46,7 @@ export {
   ALLOW_SHARING_REMEDY,
   UNNAMED_BRAIN,
   WRITE_APART_REMEDY,
+  brainNameSchema,
   distinctBrains,
   fromBrainsSchema,
   keptHereNotice,

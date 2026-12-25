@@ -97,10 +97,13 @@ describe("a read made for another brain", () => {
 
   beforeEach(async () => {
     ctx = await setupEntityService(
-      TYPES.map((name) => ({
+      [...TYPES, "remark"].map((name) => ({
         name,
         schema: baseEntitySchema,
         adapter: createTestEntityAdapter(name),
+        ...(name === "remark" && {
+          config: { quotesEntry: { typeField: "onType", idField: "onId" } },
+        }),
       })),
     );
     for (const entityType of TYPES)
@@ -248,6 +251,83 @@ describe("a read made for another brain", () => {
       });
       expect((await note("made"))?.fromBrains).toBeUndefined();
       expect((await note("made"))?.content).not.toContain("fromBrains");
+    });
+
+    it("leaves out a write that says it carries nothing that was read", async () => {
+      const before = await note("tea");
+      if (!before) throw new Error("Missing note");
+      await trackPeerContent(
+        () =>
+          ctx.entityService.updateEntity({
+            entity: {
+              ...before,
+              metadata: { ...before.metadata, status: "done" },
+            },
+            options: { carriesNoReadContent: true },
+          }),
+        [COPIED_FROM],
+      );
+      const flagged = await note("tea");
+      if (!flagged) throw new Error("Missing note");
+      expect(flagged.metadata).toMatchObject({ status: "done" });
+      expect(flagged.fromBrains).toBeUndefined();
+
+      // Saying so clears no brain an entry names already.
+      await trackPeerContent(() => write("made"), [COPIED_FROM]);
+      const made = await note("made");
+      if (!made) throw new Error("Nothing written");
+      const { fromBrains: _dropped, ...without } = made;
+      await ctx.entityService.updateEntity({
+        entity: without,
+        options: { carriesNoReadContent: true },
+      });
+      expect((await note("made"))?.fromBrains).toEqual([COPIED_FROM]);
+    });
+
+    it("gives its brains to what quotes it, and takes back only its own", async () => {
+      const remark = async (
+        id: string,
+        onId: string,
+        fromBrains?: string[],
+      ): Promise<void> => {
+        await ctx.entityService.createEntity({
+          entity: createTestEntity("remark", {
+            id,
+            visibility: "shared",
+            metadata: { onType: "note", onId },
+            ...(fromBrains && { fromBrains }),
+          }),
+        });
+      };
+      const brainsOf = async (id: string): Promise<string[]> => {
+        const found = await ctx.entityService.getEntity({
+          entityType: "remark",
+          id,
+          visibilityScope: "restricted",
+        });
+        if (!found) throw new Error(`No remark ${id}`);
+        return found.fromBrains ?? [];
+      };
+      const state = async (fromBrains: string[]): Promise<void> => {
+        const tea = await note("tea");
+        if (!tea) throw new Error("Missing note");
+        await ctx.entityService.updateEntity({
+          entity: { ...tea, fromBrains },
+          options: { statesFromBrains: true },
+        });
+      };
+
+      await remark("before", "tea", ["own.example"]);
+      await remark("elsewhere", "more-tea");
+      await state([COPIED_FROM]);
+      await remark("after", "tea");
+      expect(await brainsOf("before")).toEqual(["own.example", COPIED_FROM]);
+      expect(await brainsOf("after")).toEqual([COPIED_FROM]);
+      expect(await brainsOf("elsewhere")).toEqual([]);
+
+      await state([]);
+      expect(await brainsOf("before")).toEqual(["own.example"]);
+      expect(await brainsOf("after")).toEqual([]);
     });
 
     it("never marks a copy, which is that brain's own entry", async () => {

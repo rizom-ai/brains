@@ -23,7 +23,6 @@ import {
   type Tool,
   type ToolContext,
   type ToolResponse,
-  outsidePeerContent,
 } from "@brains/sdk/internal/service-runtime";
 import { canWriteVisibility } from "@brains/sdk/internal/entity-runtime";
 import type { AgentContext, AgentNetwork } from "../lib/agent-context";
@@ -161,12 +160,13 @@ async function upsertConnectedAgent(params: {
       },
       updated: now,
     };
-    await outsidePeerContent(() =>
-      context.entityService.updateEntity({
-        entity: updated,
-        options: { expectedContentHash: existing.contentHash },
-      }),
-    );
+    await context.entityService.updateEntity({
+      entity: updated,
+      options: {
+        expectedContentHash: existing.contentHash,
+        carriesNoReadContent: true,
+      },
+    });
     return { entity: updated, created: false };
   }
 
@@ -180,10 +180,11 @@ async function upsertConnectedAgent(params: {
     created: now,
     updated: now,
   };
-  // The entry is what the card says to anyone, whatever the turn read.
-  await outsidePeerContent(() =>
-    context.entityService.createEntity({ entity }),
-  );
+  // The entry is what the card says to anyone.
+  await context.entityService.createEntity({
+    entity,
+    options: { carriesNoReadContent: true },
+  });
   return { entity, created: true };
 }
 

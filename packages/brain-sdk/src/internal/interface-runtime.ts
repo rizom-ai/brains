@@ -74,6 +74,8 @@ export {
   coerceConversationMetadata,
   groupRecordsOf,
   heldMessageIds,
+  sharedContentBrains,
+  sharedContentMetadata,
   isTeamReadableAnswer,
   extractCaptureableUrls,
   getStoredMessageAttachments,

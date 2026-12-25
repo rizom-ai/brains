@@ -12,6 +12,7 @@ import {
 } from "@brains/sdk/services";
 import {
   internalFullScope,
+  outsidePeerContent,
   serviceRuntime,
   withJobHandlers,
   withTools,
@@ -161,12 +162,16 @@ function holdDeps(
   return {
     ...turnDeps(runtime, config),
     peers: () => approvedPeers(runtime),
-    exists: async (id) =>
-      (await runtime.entityReads.getEntity({
-        entityType: seminar.type,
-        id,
-        visibilityScope: heldSeminars,
-      })) !== null,
+    // Only whether the id is taken: nothing of that seminar is read.
+    exists: (id) =>
+      outsidePeerContent(
+        async () =>
+          (await runtime.entityReads.getEntity({
+            entityType: seminar.type,
+            id,
+            visibilityScope: heldSeminars,
+          })) !== null,
+      ),
     create: async (entity) =>
       (await runtime.entityWrites.createEntity({ entity })).entityId,
     today: () => new Date().toISOString().slice(0, 10),

@@ -1,5 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { EntityDB } from "./db";
+import { brainsBehind } from "./peer-content-reads";
 import { entities } from "./schema/entities";
 import type { DeleteEntityRequest, EntityRegistry } from "./types";
 
@@ -33,6 +34,61 @@ export async function versionsOf(
         sql`instr(substr(${entities.id}, ${prefix.length + 1}), ':') = 0`,
       ),
     );
+}
+
+/** The entities that quote an entry's text, by the types that say they do. */
+export async function quotingOf(
+  entityRegistry: EntityRegistry,
+  entityType: string,
+  entityId: string,
+  db: Pick<EntityDB, "select">,
+): Promise<Array<{ entityType: string; id: string }>> {
+  const found = await Promise.all(
+    entityRegistry.getAllEntityTypes().map(async (type) => {
+      const fields = entityRegistry.getEntityTypeConfig(type).quotesEntry;
+      if (!fields) return [];
+      const field = (name: string): SQL =>
+        sql`json_extract(${entities.metadata}, ${`$.${name}`})`;
+      return db
+        .select({ entityType: entities.entityType, id: entities.id })
+        .from(entities)
+        .where(
+          and(
+            eq(entities.entityType, type),
+            eq(field(fields.typeField), entityType),
+            eq(field(fields.idField), entityId),
+          ),
+        );
+    }),
+  );
+  return found.flat();
+}
+
+/** The brains behind the entry an entity quotes; none for a type that quotes none. */
+export async function brainsQuoted(
+  entityRegistry: EntityRegistry,
+  entity: { entityType: string; metadata: Record<string, unknown> },
+  db: Pick<EntityDB, "select">,
+): Promise<string[]> {
+  const fields = entityRegistry.getEntityTypeConfig(
+    entity.entityType,
+  ).quotesEntry;
+  if (!fields) return [];
+  const rows = await db
+    .select({
+      entityType: entities.entityType,
+      metadata: entities.metadata,
+      fromBrains: entities.fromBrains,
+    })
+    .from(entities)
+    .where(
+      and(
+        eq(entities.entityType, String(entity.metadata[fields.typeField])),
+        eq(entities.id, String(entity.metadata[fields.idField])),
+      ),
+    )
+    .limit(1);
+  return rows.flatMap(brainsBehind);
 }
 
 /** Direct dependents only: each contained entry may have its own versions. */

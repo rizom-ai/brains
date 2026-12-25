@@ -294,12 +294,13 @@ export function createConvertLinksTool(services: SystemServices): Tool {
             const entry = `${entity.entityType}/${entity.id}`;
             const links = conversion.changes.length;
             try {
-              const result = await outsidePeerContent(() =>
-                services.entityService.updateEntity({
-                  entity: { ...entity, content: conversion.content },
-                  options: { expectedContentHash: entity.contentHash },
-                }),
-              );
+              const result = await services.entityService.updateEntity({
+                entity: { ...entity, content: conversion.content },
+                options: {
+                  expectedContentHash: entity.contentHash,
+                  carriesNoReadContent: true,
+                },
+              });
               return {
                 entry,
                 links,

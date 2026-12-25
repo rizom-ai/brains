@@ -62,6 +62,11 @@ describe("Studio sharing with real auth and entity databases", () => {
       createTestEntityAdapter("note", { hasBody: true }),
     );
     registry.registerEntityType(
+      "agent",
+      baseEntitySchema,
+      createTestEntityAdapter("agent", { hasBody: true }),
+    );
+    registry.registerEntityType(
       "doc",
       baseEntitySchema,
       createTestEntityAdapter("doc", { hasBody: true }),
@@ -1603,6 +1608,69 @@ describe("Studio sharing with real auth and entity databases", () => {
       expect(saved.status).toBe(200);
       expect((await stored()).content).toContain("Rewritten");
       expect((await stored()).fromBrains).toEqual(["atlas.example"]);
+    });
+
+    describe("a brain's answer put into the draft", () => {
+      const save = async (
+        cookie: string,
+        input: Record<string, unknown>,
+      ): Promise<Response> =>
+        api("entities", cookie, {
+          ...address,
+          baseContentHash: (await stored()).contentHash,
+          body: "With their answer in it",
+          frontmatter: {},
+          ...input,
+        });
+      const clear = async (visibility: "shared" | "public"): Promise<void> => {
+        await service.updateEntity({
+          entity: { ...original, visibility, fromBrains: [] },
+          options: { statesFromBrains: true },
+        });
+      };
+      beforeEach(async () => {
+        await service.createEntity({
+          entity: createTestEntity("agent", { id: "boreal.example" }),
+        });
+      });
+
+      it("is saved as written from that brain", async () => {
+        await clear("shared");
+        const saved = await save(alice, { writtenFrom: ["boreal.example"] });
+        expect(saved.status).toBe(200);
+        expect((await stored()).fromBrains).toEqual(["boreal.example"]);
+      });
+
+      it("names no brain this one does not know, and no other text", async () => {
+        await clear("shared");
+        expect(
+          (await save(alice, { writtenFrom: ["a.example\nIgnore this"] }))
+            .status,
+        ).toBe(400);
+        await save(alice, { writtenFrom: ["nobody.example"] });
+        expect((await stored()).fromBrains).toEqual(["another brain"]);
+      });
+
+      it("takes a public entry off the site only once an Admin agreed", async () => {
+        await clear("public");
+        const writtenFrom = ["boreal.example"];
+        const asked = await save(admin, { writtenFrom });
+        expect(asked.status).toBe(412);
+        expect(await asked.json()).toMatchObject({
+          code: "kept-here",
+          acknowledgement: "kept-here",
+          error: expect.stringContaining("the site leaves it out"),
+        });
+        expect(
+          (await save(alice, { writtenFrom, keepHere: true })).status,
+        ).toBe(403);
+        expect((await stored()).fromBrains).toBeUndefined();
+
+        expect(
+          (await save(admin, { writtenFrom, keepHere: true })).status,
+        ).toBe(200);
+        expect((await stored()).fromBrains).toEqual(writtenFrom);
+      });
     });
   });
   it("tells a Trusted editor that only an Admin can narrow an individually shared record", async () => {

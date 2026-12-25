@@ -81,7 +81,7 @@ export async function rewriteOwnClaim(
         }),
       },
     },
-    options: { expectedContentHash: written },
+    options: { expectedContentHash: written, carriesNoReadContent: true },
   });
   if (result.skipReason === "content-conflict") return undefined;
   const rewritten = await storedClaim(entityService, claim.kind, claim.id);

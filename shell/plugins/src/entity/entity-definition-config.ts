@@ -96,6 +96,12 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     requiresGroupingMembership: z.ZodOptional<z.ZodBoolean>;
     fixedVisibility: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
     ownWordsOnly: z.ZodOptional<z.ZodBoolean>;
+    quotesEntry: z.ZodOptional<
+      z.ZodObject<
+        { typeField: z.ZodString; idField: z.ZodString },
+        z.core.$strict
+      >
+    >;
     publish: z.ZodOptional<
       z.ZodObject<
         {
@@ -151,6 +157,13 @@ export const entityDefinitionConfigSchema: z.ZodObject<
   fixedVisibility: canonicalContentVisibilitySchema.optional(),
   /** What the brain says of itself, never written from another brain's words. */
   ownWordsOnly: z.boolean().optional(),
+  /** The metadata fields naming the entry whose text this type quotes. */
+  quotesEntry: z
+    .strictObject({
+      typeField: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/),
+      idField: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/),
+    })
+    .optional(),
   publish: z
     .strictObject({
       publishStatuses: z.array(z.string().min(1)),

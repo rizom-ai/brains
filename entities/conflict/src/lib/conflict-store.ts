@@ -1,11 +1,13 @@
 import {
   CONFLICT_ENTITY_TYPE,
+  UNNAMED_BRAIN,
   type RecordConflictRequest,
   type RecordConflictResponse,
 } from "@brains/contracts";
 import {
   canWriteGroups,
   canWriteVisibility,
+  extractFromBrainsFromMarkdown,
   extractGroupsFromMarkdown,
   requiredUpdateActions,
   type BaseEntity,
@@ -24,6 +26,15 @@ import { conflictId, conflictStamp } from "./conflict-id";
 import { conflictVisibility } from "./conflict-visibility";
 import { decodeLosingText, encodeLosingText } from "./losing-text";
 import { conflictFieldsSchema, type ConflictFields } from "../schemas";
+
+/** The brains a file names in its header; one that cannot be read may name any. */
+function brainsNamedBy(text: string): string[] {
+  try {
+    return extractFromBrainsFromMarkdown(text);
+  } catch {
+    return text.includes("fromBrains") ? [UNNAMED_BRAIN] : [];
+  }
+}
 
 export interface ConflictStoreDeps {
   reads: Pick<
@@ -125,6 +136,11 @@ export class ConflictStore {
           entityType: CONFLICT_ENTITY_TYPE,
           content: encodeLosingText(request.text),
           metadata: fields,
+          // The edit's own header; the entry's brains come with its address.
+          fromBrains: [
+            ...brainsNamedBy(request.text),
+            ...(request.fromBrains ?? []),
+          ],
           created: at.toISOString(),
           visibility: conflictVisibility(
             request.targetVisibility,
@@ -186,8 +202,12 @@ export class ConflictStore {
           metadata: { ...fields, targetId: newId },
           created: conflict.created,
           visibility: conflict.visibility,
+          ...(conflict.fromBrains && { fromBrains: conflict.fromBrains }),
         },
-        options: { conditionalWrite: { expectedRevision: null } },
+        options: {
+          conditionalWrite: { expectedRevision: null },
+          carriesNoReadContent: true,
+        },
       });
       await this.deps.writes.deleteEntity({
         entityType: CONFLICT_ENTITY_TYPE,
@@ -263,6 +283,10 @@ export class ConflictStore {
       visibility: parsed.visibility ?? target.visibility,
       // Nor one that names no groups about those.
       ...(groups && { groups }),
+      fromBrains: [
+        ...(target.fromBrains ?? []),
+        ...(conflict.entity.fromBrains ?? []),
+      ],
     };
 
     // Every action the write needs: publishing is not permission to edit.

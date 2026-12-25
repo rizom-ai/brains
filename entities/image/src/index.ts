@@ -62,6 +62,7 @@ function altTextDeps(runtime: ServiceRuntime): AltTextDeps {
       runtime.entityWrites.updateEntity({
         entity,
         options: {
+          carriesNoReadContent: true,
           eventContext: {
             actor: { kind: "service", serviceId: "image-alt-text" },
             interfaceType: "job",

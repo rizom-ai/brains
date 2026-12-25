@@ -28,6 +28,10 @@ export type SaveEntityInput =
       body?: string;
       baseContentHash: string;
       audience?: string;
+      /** The brains whose answers were put into the draft. */
+      writtenFrom?: string[];
+      /** The person agreed that this public entry leaves the site for it. */
+      keepHere?: true;
       /** The language versions that changed, written after the entry. */
       versions?: VersionInput[];
       /** The entry itself is unchanged: only its versions are written. */
@@ -154,6 +158,8 @@ export function saveEntity(
         frontmatter: input.frontmatter,
         baseContentHash: input.baseContentHash,
         ...(input.audience && { audience: input.audience }),
+        ...(input.writtenFrom && { writtenFrom: input.writtenFrom }),
+        ...(input.keepHere && { keepHere: input.keepHere }),
         ...body,
       });
   return entry.then((result) => saveVersions(api, input, result));

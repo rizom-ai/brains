@@ -41,6 +41,7 @@ type RecordConflictRequestSchema = z.ZodObject<{
   base: z.ZodOptional<z.ZodString>;
   current: z.ZodString;
   text: z.ZodString;
+  fromBrains: z.ZodOptional<z.ZodArray<z.ZodString>>;
   targetVisibility: ConflictVisibilitySchema;
   declaredVisibility: z.ZodOptional<ConflictVisibilitySchema>;
 }>;
@@ -63,6 +64,8 @@ export const recordConflictRequestSchema: RecordConflictRequestSchema =
     current: z.string().min(1),
     /** The losing file exactly as it arrived. */
     text: z.string(),
+    /** The brains whose shared content the edit holds, beside those its header names. */
+    fromBrains: z.array(z.string()).optional(),
     /** The target's visibility now. */
     targetVisibility: visibilitySchema,
     /** The visibility the losing text names for itself, if it names one. */

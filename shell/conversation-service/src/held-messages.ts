@@ -71,6 +71,18 @@ export function sharedContentBrains(
   );
 }
 
+/** What an answer says of other brains' content, which a copy of it says too. */
+export function sharedContentMetadata(
+  message: Pick<StoredMessage, "metadata">,
+): Record<string, unknown> {
+  const metadata = coerceConversationMetadata(message.metadata);
+  return Object.fromEntries(
+    [FROM_SHARED_COPY_METADATA_KEY, READ_SHARED_COPY_METADATA_KEY]
+      .filter((key) => metadata[key] !== undefined)
+      .map((key) => [key, metadata[key]]),
+  );
+}
+
 /** The brains whose shared content an answer's own turn read, by domain. */
 export function brainsReadFor(
   message: Pick<StoredMessage, "metadata">,

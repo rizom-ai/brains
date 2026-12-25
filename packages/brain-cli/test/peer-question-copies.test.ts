@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createA2AInterface } from "@brains/a2a";
@@ -9,6 +9,7 @@ import type { App } from "@brains/app";
 import { AuthService, authServiceOf } from "@brains/auth-service";
 import {
   type BaseEntity,
+  commentActContract,
   ENTITY_SHARING_EXTENSION_URI,
   SHARED_COPY_ENTITY_TYPE,
 } from "@brains/contracts";
@@ -16,6 +17,8 @@ import type { Shell, ShellDependencies } from "@brains/core";
 import { keyFingerprint, signRequest } from "@brains/http-signatures";
 import { instantiatePluginPackageDefinition } from "@brains/plugins";
 import { JobQueueWorker } from "@brains/job-queue";
+import type { MessageResponse } from "@brains/messaging-service";
+import { trackPeerContent } from "@brains/operation-context";
 import {
   createMockProgressReporter,
   createSilentLogger,
@@ -43,6 +46,8 @@ const OWN_WORD = "kelpworthy";
 const COMMON = "harborside";
 const AGREED = `Go with that for ${COMMON}`;
 const GENERATE = "Write up";
+const PIXEL =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 type Reply = Awaited<ReturnType<MockLanguageModelV3["doGenerate"]>>;
 
@@ -128,6 +133,14 @@ const model = new MockLanguageModelV3({
  * full, from the lines around it, the brain's own answer among them.
  */
 class MemoryModel extends MockLoadAIService {
+  override canGenerateImages(): boolean {
+    return true;
+  }
+
+  override async generateImage(): Promise<{ base64: string; dataUrl: string }> {
+    return { base64: PIXEL, dataUrl: `data:image/png;base64,${PIXEL}` };
+  }
+
   override async generateObject<T>(
     systemPrompt: string,
     userPrompt: string,
@@ -141,10 +154,21 @@ class MemoryModel extends MockLoadAIService {
       totalTokens: number;
     };
   }> {
-    const note = schema.safeParse({ title: "Generated", body: userPrompt });
-    if (note.success && userPrompt.includes(GENERATE))
+    const note = [
+      { title: "Generated", body: userPrompt },
+      { title: "Generated", summary: "Refined.", body: userPrompt },
+    ]
+      .map((written) => schema.safeParse(written))
+      .find(({ success }) => success);
+    if (note?.success && userPrompt.includes(GENERATE))
       return {
         object: note.data,
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      };
+    const placed = schema.safeParse({ grouping: "projects", value: "Alpha" });
+    if (placed.success)
+      return {
+        object: placed.data,
         usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
       };
     // A seminar's chair closes it with a paragraph.
@@ -206,6 +230,7 @@ beforeAll(async () => {
           "kind: professional",
           "kind: professional\nadd: [seminar]\ndomain: brain.test",
         )
+        .replace("autoSync: false", "autoSync: true")
         .replace(
           "plugins:\n",
           `plugins:\n  auth-service:\n    issuer: ${ORIGIN}\n  conversation-memory:\n    ownerAutomation: enabled\n    memoryVisibility: shared\n`,
@@ -851,3 +876,290 @@ it("holds a seminar as before until its owner decides, and redoes a marked one",
   expect(closed?.content).toContain("They agree.");
   expect(closed?.fromBrains).toEqual([ASKED_BRAIN.host]);
 }, 240_000);
+
+const inFull = (entityType: string, id: string): Promise<BaseEntity | null> =>
+  shell
+    .getEntityService()
+    .getEntity({ entityType, id, visibilityScope: "restricted" });
+
+const every = (entityType: string): Promise<BaseEntity[]> =>
+  shell.getEntityService().listEntities({
+    entityType,
+    options: { filter: { visibilityScope: "restricted" } },
+  });
+
+const file = (
+  entityType: string,
+  id: string,
+  markdown: string,
+): Promise<unknown> =>
+  shell
+    .getEntityService()
+    .createEntityFromMarkdown({ input: { entityType, id, markdown } });
+
+/** Runs each queued job of these types, as the worker does. */
+async function runEach(type: RegExp): Promise<void> {
+  const jobs = await shell.getJobQueueService().getActiveJobs();
+  await jobs
+    .filter((job) => type.test(job.type))
+    .reduce<Promise<void>>(async (previous, { id }) => {
+      await previous;
+      expect(await runQueued(id)).toBe("completed");
+    }, Promise.resolve());
+}
+
+const send = (type: string, payload: unknown): Promise<MessageResponse> =>
+  shell.getMessageBus().send({ type, sender: "studio", payload });
+
+it("leaves the note that was refined where it was, whoever's words the turn had read", async () => {
+  await file(
+    "note",
+    "refined-from",
+    "---\ntitle: Refined from\nvisibility: public\n---\nOwn words only.\n",
+  );
+  await turn("refines", [COPY_READ]);
+  await turn("refines", [
+    [
+      "system_generate",
+      {
+        operation: {
+          kind: "prompt-from-source",
+          entityType: "refined-note",
+          source: { entityType: "note", entityId: "refined-from" },
+          prompt: `${GENERATE} it`,
+        },
+      },
+    ],
+  ]);
+  await runEach(/^refined-note:generation$/);
+
+  const original = await inFull("note", "refined-from");
+  expect(original?.metadata["superseded"]).toBe(true);
+  expect(original?.fromBrains ?? []).toEqual([]);
+  expect(await readPublicly("note", "refined-from")).not.toBeNull();
+  // What was written with those words at hand is marked.
+  expect((await every("refined-note")).map((one) => one.fromBrains)).toEqual([
+    ["third.example"],
+  ]);
+}, 120_000);
+
+it("leaves a public note where it was when it is refined with a marked one", async () => {
+  await turn("a-marked-source", [COPY_READ, save("Marked source", "Marigold")]);
+  await file(
+    "note",
+    "own-source",
+    "---\ntitle: Own source\nvisibility: public\n---\nOwn words only.\n",
+  );
+  const ask = async (approval?: unknown): Promise<unknown> => {
+    const response = await send("generate:from-sources", {
+      entityType: "refined-note",
+      source: {
+        entityType: "note",
+        entityIds: ["own-source", "marked-source"],
+      },
+      prompt: GENERATE,
+      actor: { kind: "user", userId: owner },
+      interfaceType: "studio",
+      userPermissionLevel: "admin",
+      ...(approval ? { approval } : {}),
+    });
+    return z
+      .looseObject({
+        data: z.looseObject({ approval: z.unknown().optional() }),
+      })
+      .parse(response).data.approval;
+  };
+  await ask(await ask());
+  await runEach(/^refined-note:generation$/);
+
+  const own = await inFull("note", "own-source");
+  expect(own?.metadata["superseded"]).toBe(true);
+  expect(own?.fromBrains ?? []).toEqual([]);
+  expect(await readPublicly("note", "own-source")).not.toBeNull();
+  expect((await stored("marked-source"))?.fromBrains).toEqual([
+    "third.example",
+  ]);
+}, 120_000);
+
+it("marks a cover made in such a turn, and not the post it is made for", async () => {
+  await file(
+    "post",
+    "covered",
+    "---\ntitle: Covered\nstatus: published\npublishedAt: '2026-01-01T00:00:00.000Z'\nexcerpt: x\nauthor: me\n---\nOwn words.\n",
+  );
+  await turn("covers", [COPY_READ]);
+  await turn("covers", [
+    [
+      "system_generate",
+      {
+        operation: {
+          kind: "cover-image",
+          target: { entityType: "post", entityId: "covered" },
+          prompt: "A garden",
+        },
+      },
+    ],
+  ]);
+  await runEach(/image/);
+
+  const post = await readPublicly("post", "covered");
+  if (!post) throw new Error("The post left the site");
+  const cover = await inFull("image", String(post.metadata["coverImageId"]));
+  expect(cover?.fromBrains).toEqual(["third.example"]);
+}, 120_000);
+
+it("imports each file on its own account", async () => {
+  const root = join(directory, "content");
+  await mkdir(join(root, "post"), { recursive: true });
+  const jobs = shell.getJobQueueService();
+  const imported = async (...paths: string[]): Promise<void> => {
+    const id = await jobs.enqueue({
+      type: "directory-sync:directory-import",
+      data: { paths },
+      options: {
+        source: "directory-sync",
+        maxRetries: 0,
+        metadata: { operationType: "file_operations" as const },
+      },
+    });
+    expect(await runQueued(id)).toBe("completed");
+  };
+  const marked = (text: string): Promise<void> =>
+    writeFile(
+      join(root, "filed-marked.md"),
+      `---\ntitle: Filed\nvisibility: shared\nfromBrains:\n  - third.example\n---\n${text}\n`,
+    );
+  await marked("One.");
+  await imported("filed-marked.md");
+  await marked("Two.");
+  await writeFile(
+    join(root, "post/beside-it.md"),
+    "---\ntitle: Beside it\nstatus: published\npublishedAt: '2026-01-01T00:00:00.000Z'\nexcerpt: x\nauthor: me\ncoverImageUrl: https://images.example/a.png\n---\nOwn.\n",
+  );
+  await imported("filed-marked.md", "post/beside-it.md");
+
+  expect((await stored("filed-marked"))?.fromBrains).toEqual(["third.example"]);
+  const queued = (await jobs.getActiveJobs()).filter(({ type }) =>
+    type.includes("cover-image-convert"),
+  );
+  expect(queued.map(({ metadata }) => metadata["fromBrains"])).toEqual([
+    undefined,
+  ]);
+}, 120_000);
+
+it("marks a seminar for what its question was asked with", async () => {
+  const jobs = shell.getJobQueueService();
+  const id = await trackPeerContent(
+    () =>
+      jobs.enqueue({
+        type: "seminar:hold",
+        data: {
+          question: `What of the ${COPIED_WORD} budget?`,
+          language: "English",
+        },
+        options: {
+          source: "seminar",
+          maxRetries: 0,
+          metadata: { operationType: "data_processing" as const },
+        },
+      }),
+    ["third.example"],
+  );
+  expect(await runQueued(id)).toBe("completed");
+
+  const held = (await every("seminar")).find((one) =>
+    JSON.stringify(one).includes(COPIED_WORD),
+  );
+  expect(held?.fromBrains).toEqual(["third.example"]);
+}, 120_000);
+
+it("marks a turn for the prose a list gave it of such an entry", async () => {
+  const post = (id: string, excerpt: string): Promise<unknown> =>
+    file(
+      "post",
+      id,
+      `---\ntitle: ${id}\nstatus: published\npublishedAt: '2026-01-01T00:00:00.000Z'\nauthor: me\nexcerpt: ${excerpt}\nvisibility: shared\n---\nBody.\n`,
+    );
+  const listPosts: [string, Record<string, unknown>] = [
+    "system_list",
+    { entityType: "post" },
+  ];
+  await post("own-excerpt", "What this brain says of itself.");
+  await turn("lists-own", [listPosts]);
+  await turn("lists-own", [save("From own posts", "Tansy")]);
+  expect((await stored("from-own-posts"))?.fromBrains).toBeUndefined();
+
+  await trackPeerContent(
+    () => post("told-excerpt", "Third keeps a budget of forty."),
+    ["third.example"],
+  );
+  await turn("lists-prose", [listPosts]);
+  expect(toldToModel).toContain("Third keeps a budget of forty.");
+  await turn("lists-prose", [save("From the list", "Marigold")]);
+  expect((await stored("from-the-list"))?.fromBrains).toEqual([
+    "third.example",
+  ]);
+}, 120_000);
+
+it("keeps a comment that quotes such an entry from another brain, as its entry is", async () => {
+  await turn("commented", [save("Commented", "Foxglove")]);
+  const opened = await send(commentActContract.name, {
+    action: {
+      act: "open",
+      entityType: "note",
+      entityId: "commented",
+      passage: { quote: "Foxglove", before: "", after: "" },
+      text: "Nice",
+    },
+    person: { userId: owner, displayName: "Owner", permissionLevel: "admin" },
+  });
+  const { id } = z
+    .looseObject({
+      data: z.looseObject({ thread: z.looseObject({ id: z.string() }) }),
+    })
+    .parse(opened).data.thread;
+  const toldOfComment = async (): Promise<string> => {
+    scripted = [["system_get", { entityType: "comment", id }]];
+    await askAsPeer("What was said about it?");
+    scripted = undefined;
+    return toldToModel;
+  };
+  expect((await inFull("comment", id))?.fromBrains ?? []).toEqual([]);
+  expect(await toldOfComment()).toContain("Foxglove");
+
+  // The entry gains another brain's words, and its comment goes with it.
+  await turn("commented-later", [
+    COPY_READ,
+    edits("commented", `Foxglove and Larkspur, ${COMMON}.`),
+  ]);
+  expect((await inFull("comment", id))?.fromBrains).toEqual(["third.example"]);
+  expect(await toldOfComment()).not.toContain("Foxglove");
+
+  const entry = await stored("commented");
+  if (!entry) throw new Error("No entry");
+  await shell.getEntityService().updateEntity({
+    entity: { ...entry, fromBrains: [] },
+    options: { statesFromBrains: true },
+  });
+  expect((await inFull("comment", id))?.fromBrains ?? []).toEqual([]);
+}, 120_000);
+
+it("keeps an edit that lost to such an entry from another brain", async () => {
+  await turn("contested", [COPY_READ, save("Contested", "Marigold")]);
+  await send("conflict:record", {
+    entityType: "note",
+    entityId: "contested",
+    origin: "drive",
+    text: "---\ntitle: Contested\nvisibility: shared\n---\nSnapdragon\n",
+    current: "abc",
+    targetVisibility: "shared",
+  });
+  const [lost] = await every("conflict");
+  if (!lost) throw new Error("No conflict was kept");
+  expect(lost.content).toContain("Snapdragon");
+  expect(lost.fromBrains).toEqual(["third.example"]);
+  scripted = [["system_get", { entityType: "conflict", id: lost.id }]];
+  await askAsPeer("What was lost?");
+  scripted = undefined;
+  expect(toldToModel).not.toContain("Snapdragon");
+}, 60_000);

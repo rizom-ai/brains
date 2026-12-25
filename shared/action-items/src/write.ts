@@ -98,6 +98,7 @@ async function writeActionItem(
     entity: ActionItemEntity,
     at: string,
   ) => ActionItemEntity | { refused: ActionItemStatus },
+  options: { carriesNoReadContent?: true } = {},
 ): Promise<WriteOutcome> {
   const attempt = async (attemptsLeft: number): Promise<WriteOutcome> => {
     const entity = await deps.entityService.getEntity(
@@ -116,7 +117,7 @@ async function writeActionItem(
     }
     const result = await deps.entityService.updateEntity({
       entity: changed,
-      options: { expectedContentHash: entity.contentHash },
+      options: { ...options, expectedContentHash: entity.contentHash },
     });
     if (result.skipReason !== "content-conflict") {
       return { status: "written", entity: changed };
@@ -133,10 +134,14 @@ export async function moveActionItem(
   deps: ActionItemMoveDeps,
   request: ActionItemMoveRequest,
 ): Promise<ActionItemMoveResult> {
-  const outcome = await writeActionItem(deps, request.id, (entity) =>
-    entity.metadata.status === request.from
-      ? applyMove(entity, { from: request.from, to: request.to })
-      : { refused: entity.metadata.status },
+  const outcome = await writeActionItem(
+    deps,
+    request.id,
+    (entity) =>
+      entity.metadata.status === request.from
+        ? applyMove(entity, { from: request.from, to: request.to })
+        : { refused: entity.metadata.status },
+    { carriesNoReadContent: true },
   );
   return outcome.status === "written"
     ? { status: "moved", entity: outcome.entity }

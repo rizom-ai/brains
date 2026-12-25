@@ -15,6 +15,7 @@ import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
 import { computeContentHash } from "@brains/utils/hash";
 import type { EntityDB } from "./db";
+import { brainsQuoted } from "./entity-dependents";
 import type { EntityMutationReceiptEntry } from "./entity-mutation-receipt";
 import type { EntityQueries } from "./entity-queries";
 import type { EntitySerializer } from "./entity-serializer";
@@ -99,12 +100,20 @@ function keptFor(
  * states them, a file's import or an owner's decision, may drop one. A copy
  * is that brain's own entry, not one written from it, and what the brain says
  * of itself is never one: a file that says so is not believed.
+ *
+ * The rule for the brains read: a write names them when what was read can be
+ * in the text or the fields it stores. One that only sets a link, a flag, a
+ * status or bookkeeping says that it carries none (`carriesNoReadContent`).
+ * `quoted` are those behind the entry an entity quotes, whoever writes it.
  */
 function writtenFrom(
   registry: EntityRegistry,
   entity: BaseEntity,
-  options: Pick<UpdateEntityOptions, "statesFromBrains"> | undefined,
+  options:
+    | Pick<UpdateEntityOptions, "statesFromBrains" | "carriesNoReadContent">
+    | undefined,
   stored: readonly string[] | undefined,
+  quoted: readonly string[],
 ): BaseEntity {
   const { fromBrains = [], ...rest } = entity;
   if (entity.entityType === SHARED_COPY_ENTITY_TYPE) return rest;
@@ -113,16 +122,18 @@ function writtenFrom(
     registry.getEntityTypeConfig(entity.entityType).ownWordsOnly
   )
     return rest;
-  const brains = distinctBrains(
-    options?.statesFromBrains
-      ? fromBrains
+  const read = options?.carriesNoReadContent ? [] : peerContentRead();
+  const brains = distinctBrains([
+    ...quoted,
+    ...fromBrains,
+    ...(options?.statesFromBrains
+      ? []
       : [
-          ...fromBrains,
           ...(stored ?? []),
           ...extractFromBrainsFromMarkdown(entity.content),
-          ...peerContentRead(),
-        ],
-  );
+          ...read,
+        ]),
+  ]);
   return brains.length > 0 ? { ...rest, fromBrains: brains } : rest;
 }
 
@@ -294,6 +305,7 @@ export class EntityWritePlanner {
       keptFor(requested, requested.groups),
       options,
       undefined,
+      await brainsQuoted(this.entityRegistry, requested, this.db),
     );
     assertMayStayHere(this.entityRegistry, validatedEntity, undefined);
 
@@ -454,6 +466,7 @@ export class EntityWritePlanner {
       keptFor(requested, requested.groups ?? policy.groups),
       options,
       policy.fromBrains,
+      await brainsQuoted(this.entityRegistry, requested, this.db),
     );
 
     const stored = this.entitySerializer.keepsStoredFrontmatter(

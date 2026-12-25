@@ -5,6 +5,9 @@ import type { ImportLimits } from "./directory-options";
 import {
   type ServiceEntityMirrorClient,
   internalFullScope,
+  notePeerContent,
+  outsidePeerContent,
+  trackPeerContent,
 } from "@brains/sdk/internal/service-runtime";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type { DirectoryImportPlan } from "../types/jobs";
@@ -64,7 +67,11 @@ export async function importEntities(
       filesToProcess.filter((path) => !getImportPathDecision(deps, path).skip),
     ));
   for (const filePath of filesToProcess) {
-    await importFile(deps, filePath, result, admitted);
+    // Each on its own account: what one file was written from, and the jobs it
+    // queues, say nothing of the next.
+    await outsidePeerContent(() =>
+      trackPeerContent(() => importFile(deps, filePath, result, admitted)),
+    );
   }
 
   logImportSummary(deps.logger, filesToProcess.length, result);
@@ -240,6 +247,8 @@ async function processEntityImport(
     result,
     snapshot,
   );
+  // What the file says it was written from goes for the jobs it queues too.
+  notePeerContent(parsedEntity.fromBrains ?? []);
   if (result.imported > imported)
     queueImportImageConversions(
       deps.imageJobQueue,

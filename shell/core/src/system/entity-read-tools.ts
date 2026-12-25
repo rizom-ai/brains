@@ -4,6 +4,7 @@ import type { SearchResult } from "@brains/entity-service";
 import { createTool } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
 import {
+  carriesProse,
   noteEntryRead,
   permissionToVisibilityScope,
   resolveEntityOrError,
@@ -504,7 +505,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         const { defaultSort } = services.entityRegistry.getEntityTypeConfig(
           input.entityType,
         );
-        // Titles and fields are told, no entry's text: nothing was read.
+        // Titles and plain fields are no entry's words; prose in a field is.
         const entities = await outsidePeerContent(() =>
           entityService.listEntities({
             entityType: input.entityType,
@@ -516,6 +517,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
             },
           }),
         );
+        entities.filter(carriesProse).forEach(noteEntryRead);
         // Their status is not among what a reader sees, so none is claimed.
         const ofGroup =
           input.status && input.status !== "any"

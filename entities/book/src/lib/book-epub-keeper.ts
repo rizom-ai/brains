@@ -78,6 +78,7 @@ export function keepBookEpubs(runtime: KeeperRuntime): void {
     if (document?.visibility !== "public") return;
     await runtime.entityWrites.updateEntity({
       entity: { ...document, visibility: "restricted" },
+      options: { carriesNoReadContent: true },
     });
   };
 

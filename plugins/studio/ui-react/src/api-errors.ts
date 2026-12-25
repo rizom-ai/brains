@@ -36,18 +36,26 @@ export class ApiError extends Error {
  * none.
  */
 export function audienceAcknowledgement(error: unknown): string | undefined {
-  return error instanceof ApiError && error.code === "sharing-audience"
+  return error instanceof ApiError &&
+    (error.code === "sharing-audience" || error.code === KEPT_HERE)
     ? error.acknowledgement
     : undefined;
 }
+
+/** What a save is asked, and then says, when it takes a public entry off the site. */
+const KEPT_HERE = "kept-here";
 
 /** The audience a save sends: the reviewed acknowledgement, else the one loaded. */
 export function audienceField(
   acknowledgement: string | undefined,
   loaded: string | undefined,
-): { audience?: string } {
-  const audience = acknowledgement ?? loaded;
-  return audience ? { audience } : {};
+): { audience?: string; keepHere?: true } {
+  const keepHere = acknowledgement === KEPT_HERE;
+  const audience = keepHere ? loaded : (acknowledgement ?? loaded);
+  return {
+    ...(audience && { audience }),
+    ...(keepHere && { keepHere: true }),
+  };
 }
 
 export function apiErrorPayload(payload: unknown): {

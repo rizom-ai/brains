@@ -33,6 +33,7 @@ describe("draft recovery storage", () => {
       draft: { title: "Field notes, revised" },
       body: "New body",
       baseContentHash: "hash-1",
+      writtenFrom: ["a.example"],
       savedAt: at,
       secretFields: [],
     });
@@ -40,6 +41,7 @@ describe("draft recovery storage", () => {
       draft: { title: "Field notes, revised" },
       body: "New body",
       baseContentHash: "hash-1",
+      writtenFrom: ["a.example"],
       savedAt: at,
     });
     expect(draftKey("usr_sam", "post:field-notes")).not.toBe(key);

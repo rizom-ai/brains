@@ -6,7 +6,13 @@ import {
   type OperatorCaller,
   type ReadDefinition,
 } from "@brains/sdk/services";
-import type { ToolContext } from "@brains/sdk/internal/service-runtime";
+import {
+  brainsBehind,
+  notePeerContent,
+  type ToolContext,
+} from "@brains/sdk/internal/service-runtime";
+import { readFromBrains, UNNAMED_BRAIN } from "@brains/contracts";
+import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import type { IDirectorySync, IGitSync } from "../types";
 import type { DirectorySyncOperationStatusService } from "./directory-sync-operation-status";
@@ -250,6 +256,21 @@ export async function readStatus(
   };
 }
 
+/** The brains an earlier version says it was written from, as its file kept them. */
+function brainsOfVersion(entityType: string, content: string): string[] {
+  try {
+    const { frontmatter } = parseMarkdown(content);
+    return brainsBehind({
+      entityType,
+      metadata: frontmatter,
+      fromBrains: readFromBrains(frontmatter["fromBrains"]),
+    });
+  } catch {
+    // A header that cannot be read may name any.
+    return content.includes("fromBrains") ? [UNNAMED_BRAIN] : [];
+  }
+}
+
 /** An entry's commits, or its content at one of them. */
 export async function readHistory(
   deps: SyncOperationsDeps,
@@ -265,6 +286,7 @@ export async function readHistory(
   const { entityType, id } = input;
   if (input.sha) {
     const content = await deps.gitSync.show(input.sha, filePath);
+    notePeerContent(brainsOfVersion(entityType, content));
     return { entityType, id, sha: input.sha, content };
   }
   const commits = await deps.gitSync.log(filePath, input.limit ?? 10);

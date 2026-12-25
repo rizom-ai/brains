@@ -12,6 +12,7 @@ export {
   heldMessageIds,
   isFromSharedCopy,
   sharedContentBrains,
+  sharedContentMetadata,
   isTeamReadableAnswer,
 } from "./held-messages";
 

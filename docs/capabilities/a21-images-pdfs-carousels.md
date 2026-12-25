@@ -11,5 +11,5 @@ packages:
 bundles: [media]
 docs: [docs/entity-types-reference]
 maturity: Production
-checkedAt: 0.2.0-alpha.1218 # Successful renders can retire unused earlier versions. Untouched, unused generation placeholders expire 30 days after failure.
+checkedAt: 0.2.0-alpha.1226 # Successful renders can retire unused earlier versions. Untouched, unused generation placeholders expire 30 days after failure. Writes that only set a link, a flag or a status name no other brain; comments, lost edits and answers applied in Studio carry the brains they quote.
 ---

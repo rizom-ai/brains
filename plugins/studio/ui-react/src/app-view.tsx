@@ -372,7 +372,12 @@ function askPanelFor(
   const apply = (
     proposal: Proposal,
     selection: AskSelection | null,
+    fromBrains: readonly string[],
   ): string | null => {
+    const applied = (): null => {
+      dispatchEditor({ type: "answerApplied", brains: fromBrains });
+      return null;
+    };
     if (proposal.field === "selection") {
       const replaced = selection
         ? replaceSelection(body, selection, proposal.text)
@@ -380,11 +385,11 @@ function askPanelFor(
       if (replaced === null)
         return "The selected passage has changed. Select it again and ask once more.";
       dispatchEditor({ type: "bodyChanged", body: replaced });
-      return null;
+      return applied();
     }
     if (proposal.field === "body") {
       dispatchEditor({ type: "bodyChanged", body: proposal.text });
-      return null;
+      return applied();
     }
     const descriptor = descriptors.find(
       (field) => field.name === proposal.field,
@@ -392,7 +397,7 @@ function askPanelFor(
     if (!descriptor)
       return `This entry has no ${proposal.label.toLowerCase()}.`;
     dispatchEditor({ type: "fieldChanged", descriptor, raw: proposal.text });
-    return null;
+    return applied();
   };
   return (
     <Suspense fallback={null}>

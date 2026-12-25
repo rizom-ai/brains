@@ -23,7 +23,7 @@ import {
   rejoinderMessage,
 } from "../lib/messages";
 import { seminarRecord } from "../lib/seminar-body";
-import { leaveSeminarUnmarked } from "../lib/unmarked-turns";
+import { askedForSeminar } from "../lib/unmarked-turns";
 import {
   CHAIR,
   type SeminarClosing,
@@ -113,7 +113,7 @@ async function peerTurn(
     ...(to && to.length > 0 ? { to } : {}),
   };
   try {
-    const answer = await deps.askTurn(peer.id, message);
+    const answer = await askedForSeminar(() => deps.askTurn(peer.id, message));
     const sources = answer.sources.map(turnSource);
     return {
       ...turn,
@@ -377,7 +377,6 @@ export function seminarHoldJob(deps: SeminarHoldDeps): FirstPartyJobHandler {
     type: "hold",
     input: seminarHoldJobSchema,
     summarize: (data) => ({ question: data.question }),
-    process: ({ input }) =>
-      leaveSeminarUnmarked(() => holdSeminar(deps, input)),
+    process: ({ input }) => holdSeminar(deps, input),
   });
 }

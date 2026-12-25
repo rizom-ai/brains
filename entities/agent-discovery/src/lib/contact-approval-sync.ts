@@ -75,7 +75,10 @@ async function showTrueStanding(
       }),
       metadata: { ...agent.metadata, status: "discovered" },
     },
-    options: { expectedContentHash: agent.contentHash },
+    options: {
+      expectedContentHash: agent.contentHash,
+      carriesNoReadContent: true,
+    },
   });
 }
 

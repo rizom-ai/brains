@@ -70,7 +70,7 @@ import {
   type FoldRemoval,
 } from "./entity-write-planner";
 import { EntityWriteRecorder } from "./entity-write-recorder";
-import { TRANSLATION_TYPE, versionsOf } from "./entity-dependents";
+import { quotingOf, TRANSLATION_TYPE, versionsOf } from "./entity-dependents";
 import { EntityDeletion } from "./entity-deletion";
 import { EntityRenamer } from "./entity-renamer";
 
@@ -686,6 +686,7 @@ export class EntityMutations {
       `Updated entity ${entity.entityType}:${entity.id} immediately`,
     );
     await this.versionsFollow(entity, plan.previousFromBrains);
+    await this.quotingFollow(entity, plan.previousFromBrains);
 
     await this.events.changed(entityUpdatedChannel, {
       entityType: entity.entityType,
@@ -759,6 +760,49 @@ export class EntityMutations {
           options: { statesFromBrains: true },
         });
     }, Promise.resolve());
+  }
+
+  /**
+   * Bring what quotes an entry to a change in the brains it was written from,
+   * as its language versions are. Who may read it is its own type's to say.
+   */
+  private async quotingFollow(
+    entity: BaseEntity,
+    previously: readonly string[],
+  ): Promise<void> {
+    if (sameBrains(entity.fromBrains, previously)) return;
+    const quoting = await quotingOf(
+      this.entityRegistry,
+      entity.entityType,
+      entity.id,
+      this.db,
+    );
+    await quoting.reduce<Promise<void>>(
+      async (previous, { entityType, id }) => {
+        await previous;
+        const data = await this.entityQueries.getEntityData(
+          entityType,
+          id,
+          internalFullScope(
+            "what quotes an entry follows whose words it holds",
+          ),
+        );
+        const held = data
+          ? await this.entitySerializer.convertToEntity(data)
+          : null;
+        if (held)
+          await this.updateEntity({
+            entity: {
+              ...held,
+              fromBrains: (held.fromBrains ?? []).filter(
+                (brain) => !previously.includes(brain),
+              ),
+            },
+            options: { statesFromBrains: true },
+          });
+      },
+      Promise.resolve(),
+    );
   }
 
   /** Delete an entry with its contents and language versions; see EntityDeletion. */

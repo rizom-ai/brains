@@ -108,7 +108,10 @@ export function editRuntime(
       }
       await runtime.entityWrites.updateEntity({
         entity: { ...claim, ...reviewAgain(claim) },
-        options: { expectedContentHash: claim.contentHash },
+        options: {
+          expectedContentHash: claim.contentHash,
+          carriesNoReadContent: true,
+        },
       });
     },
     claimantsOf: async (id): Promise<string[]> =>
@@ -202,7 +205,10 @@ export async function applyClaim(
   const { expiresAt: _kept, ...metadata } = paperstage.metadata;
   const result = await runtime.entityWrites.updateEntity({
     entity: { ...paperstage, metadata },
-    options: { expectedContentHash: paperstage.contentHash },
+    options: {
+      expectedContentHash: paperstage.contentHash,
+      carriesNoReadContent: true,
+    },
   });
   return !result.skipped;
 }
@@ -295,12 +301,18 @@ export function galleryActions(
             publishedAt: new Date().toISOString(),
           },
         },
-        options: { expectedContentHash: paperstage.contentHash },
+        options: {
+          expectedContentHash: paperstage.contentHash,
+          carriesNoReadContent: true,
+        },
       });
       if (shown.skipped) return false;
       await runtime.entityWrites.updateEntity({
         entity: { ...claim, ...paperstageClaimTarget.inbox.withHandled(claim) },
-        options: { expectedContentHash: claim.contentHash },
+        options: {
+          expectedContentHash: claim.contentHash,
+          carriesNoReadContent: true,
+        },
       });
       return true;
     },

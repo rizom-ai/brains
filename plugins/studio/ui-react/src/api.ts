@@ -683,6 +683,8 @@ export class StudioApi {
     frontmatter: Record<string, unknown>;
     body?: string;
     baseContentHash?: string;
+    writtenFrom?: string[];
+    keepHere?: true;
   }): Promise<{ entityId: string; jobId: string; skipped: boolean }> {
     return this.sendJson<{
       entityId: string;

@@ -239,7 +239,10 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
   ends 50 messages after the last read. Channel memory (decisions, insights
   and action items) is made without the marked answers, so a copy's text does
   not reach a peer that way.
-- **An entry written from what a peer shared stays here.** The entry names
+- **An entry written from what a peer shared stays here.** This protection
+  follows what the brain reads and writes. It is not a guarantee about text:
+  words that leave the brain's own reads and writes, as the limits below say,
+  leave it too. The entry names
   the peers in its `fromBrains` header, whatever its visibility. While it
   names any, this brain's own people read it as usual and nothing gives it
   to another brain or to the public: not an answer, a search, a list or a
@@ -249,12 +252,25 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
     creates, changes or generates it after reading a copy, an entry already
     marked, a peer's text (`agent_shared_entities` with `show`) or a peer's
     answer (`agent_call`, `network_ask`). A job also carries what the turn
-    that queued it had read.
+    that queued it had read. A file import counts for each file on its own.
+  - **The rule for a write.** A write is marked when content from what was read
+    can be in the text or the fields it stores. One that only sets a link, a
+    flag, a status or other bookkeeping is not: a cover set on a post, a note
+    kept as history after it was refined, a card moved, an entry published. In
+    code such a write says so with `carriesNoReadContent`, and any write that
+    does not say it is marked.
+  - A comment and a conflict hold an entry's own words, so each is marked
+    while its entry is. A language version follows its entry as well.
+  - Putting an answer into an entry from Studio's Ask panel marks the entry
+    when it is saved: with the connected brain that answered, or with the
+    brains this brain's own answer was made from.
   - **Only a read that hands over content counts.** Getting an entry, a search
-    result that quotes it and its text given to a model all count. A list
-    row, which is a title and fields, does not, nor does an entry a search
-    looked at and did not return, listing contacts, reading a peer's card or
-    listing what a peer shares.
+    result that quotes it, an earlier version from its git history and its
+    text given to a model all count. A list row counts when its fields hold
+    words written in the entry, such as an excerpt, a summary or a
+    description. A row with a title, a status, dates and addresses alone does
+    not, nor does an entry a search looked at and did not return, listing
+    contacts, reading a peer's card or listing what a peer shares.
   - An answer that read such content counts for the conversation while it is
     among the messages the model is given, the last 50. An answer that only
     had one of those before it does not pass it on, so the effect ends 50
@@ -281,10 +297,22 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
     result that used a peer's content names the peers in `fromBrains`: pass
     those domains as `writtenFrom` to `system_create`, `system_update` or
     `system_generate` when saving anything written from it. It only adds
-    brains to what the call itself read.
-  - Entries written before this existed are not marked, nor is text a person
-    carries over themselves. A seminar, which is held to be published, is not
-    marked by the answers it collects.
+    brains to what the call itself read. Each must be a contact of this brain;
+    for one that is not, pass `another brain`. Only an Admin may say it of an
+    entry that is public, because it takes the entry off the site.
+  - A seminar is held to be published, so the answers peers give to its
+    question do not mark it. What its question was asked with does.
+  - **What it does not cover.**
+    - Text a person types, pastes or quotes in a channel or a room.
+    - The brain's own words two steps on. An answer that repeats an earlier
+      answer after the last read has left the 50 messages is not marked, and
+      neither is what is saved from it.
+    - A title. It is shown wherever its entry is listed or linked, and
+      reading one does not count.
+    - What the brain sends in a question. Asking a peer, or holding a seminar,
+      sends the question to them, whatever was read before it was written.
+    - An outside assistant that leaves `writtenFrom` out.
+    - Entries written before this existed.
 - **A copy stays current while its owner shares it.** A daily check asks the
   owner again. New text replaces the copy. When the owner answers that it
   shares the entity no longer, the text is erased and a stub stays: the

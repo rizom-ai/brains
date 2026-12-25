@@ -137,7 +137,11 @@ export async function mergeIntoFaq(
   const visibility = faq.visibility;
   const result = await deps.entityService.updateEntity({
     entity: prepareFaqMerge(faq, "document", merge),
-    options: { expectedContentHash: faq.contentHash },
+    options: {
+      expectedContentHash: faq.contentHash,
+      // With no other answer to keep, it only counts.
+      ...(!merge.alternatives?.length && { carriesNoReadContent: true }),
+    },
   });
   if (result.skipReason !== "content-conflict") return true;
   if (attemptsLeft <= 1) {
