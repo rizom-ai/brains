@@ -104,7 +104,10 @@ export interface CalendarState {
   page(
     caller: OperatorCaller | null,
     entities: EntityReader,
-    month: string | undefined,
+    asked: {
+      month?: string | undefined;
+      view?: CalendarData["tab"] | undefined;
+    },
     outcome?: CalendarData["outcome"],
   ): Promise<CalendarData>;
   readonly routes: readonly WebRouteDefinition[];
@@ -263,9 +266,10 @@ export function createCalendarPackage(
             asked,
             outcome,
           ): Promise<CalendarData> => {
+            const tab = asked.view ?? "month";
             const admin = caller?.permission === "admin";
             const today = dayIn(now(), timezone);
-            const month = asked ?? today.slice(0, 7);
+            const month = asked.month ?? today.slice(0, 7);
             const grid = gridOf(month);
             const listing = await read(caller, entities, {
               from: grid.from,
@@ -276,6 +280,8 @@ export function createCalendarPackage(
               timezone,
               today,
               month,
+              // Setup is for those who run the calendar.
+              tab: tab === "setup" && !admin ? "month" : tab,
               admin,
               events: listing.events,
               more: listing.more,
@@ -307,8 +313,8 @@ export function createCalendarPackage(
         return [
           calendarWorkspace.bind(context, {
             load: ({ caller, entities, query }) => {
-              const { month, google } = query.get(calendarQuerySchema);
-              return state.page(caller, entities, month, google);
+              const { month, view, google } = query.get(calendarQuerySchema);
+              return state.page(caller, entities, { month, view }, google);
             },
             actions: [
               add.bind(context, ({ entities, input, config }) =>

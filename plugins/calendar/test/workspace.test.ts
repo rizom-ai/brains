@@ -10,8 +10,8 @@ interface Block {
   today?: string | undefined;
   blocks?: Block[] | undefined;
   items?: Record<string, unknown>[] | undefined;
-  primary?: Block[] | undefined;
-  aside?: Block[] | undefined;
+  defaultTab?: string | undefined;
+  tabs?: { id: string; label: string; blocks: Block[] }[] | undefined;
 }
 
 const blockSchema: z.ZodType<Block> = z.lazy(() =>
@@ -23,8 +23,16 @@ const blockSchema: z.ZodType<Block> = z.lazy(() =>
     today: z.string().optional(),
     blocks: z.array(blockSchema).optional(),
     items: z.array(z.record(z.string(), z.unknown())).optional(),
-    primary: z.array(blockSchema).optional(),
-    aside: z.array(blockSchema).optional(),
+    defaultTab: z.string().optional(),
+    tabs: z
+      .array(
+        z.object({
+          id: z.string(),
+          label: z.string(),
+          blocks: z.array(blockSchema),
+        }),
+      )
+      .optional(),
   }),
 );
 
@@ -48,20 +56,26 @@ describe("the Calendar page", () => {
 
   async function columns(...page: Parameters<CalendarBrain["page"]>): Promise<{
     view: Record<string, unknown>;
+    tabs: Block | undefined;
     blocks: Block[];
     grid: Block | undefined;
     days: Block[];
     aside: Block[];
   }> {
     const { view } = await brain.page(...page);
-    const blocks = z.array(blockSchema).parse(view["blocks"]);
-    const block = blocks.find(({ type }) => type === "columns");
+    const tabs = z
+      .array(blockSchema)
+      .parse(view["blocks"])
+      .find(({ type }) => type === "tabs");
+    const tab = (id: string): Block[] =>
+      tabs?.tabs?.find((candidate) => candidate.id === id)?.blocks ?? [];
     return {
       view,
-      blocks,
-      grid: blocks.find(({ type }) => type === "month"),
-      days: block?.primary ?? [],
-      aside: block?.aside ?? [],
+      tabs,
+      blocks: tab("month"),
+      grid: tab("month").find(({ type }) => type === "month"),
+      days: tab("list"),
+      aside: tab("setup"),
     };
   }
 
@@ -147,7 +161,6 @@ describe("the Calendar page", () => {
         day: "2027-03-11",
         title: "Kickoff",
         time: "10:00",
-        target: "brain:kickoff-2027-03-11:2027-03-11T09:00:00.000Z",
       },
     ]);
     // A cancelled event stays, marked; an event of several days is on each.
@@ -171,6 +184,28 @@ describe("the Calendar page", () => {
       [],
     ]);
     expect(on("2027-03-29").map((item) => item["time"])).toEqual(["09:30"]);
+  });
+
+  it("opens on the month, with the list and the setup behind their tabs", async () => {
+    const owner = await columns();
+    expect(owner.tabs).toMatchObject({ defaultTab: "month" });
+    expect(owner.tabs?.tabs?.map(({ label }) => label)).toEqual([
+      "Month",
+      "List",
+      "Setup",
+    ]);
+    expect(owner.blocks.map(({ type }) => type)).toEqual(["links", "month"]);
+    expect((await columns(undefined, { view: "list" })).tabs?.defaultTab).toBe(
+      "list",
+    );
+
+    // Setup is for those who run the calendar.
+    const member = await columns(MEMBER_IN_STUDIO, { view: "setup" });
+    expect(member.tabs?.defaultTab).toBe("month");
+    expect(member.tabs?.tabs?.map(({ label }) => label)).toEqual([
+      "Month",
+      "List",
+    ]);
   });
 
   it("shows the month asked for, with the way to the months beside it", async () => {

@@ -2,6 +2,7 @@ import {
   defineStudioWorkspace,
   workspaceActionOf,
   type ActionDefinition,
+  type OperatorRegionBlock,
   type WorkspaceActionDefinition,
 } from "@brains/sdk/services";
 import { z } from "@brains/utils/zod";
@@ -59,13 +60,20 @@ const outcomeSchema: OutcomeSchema = z.enum([
   "failed",
 ]);
 
+type TabSchema = z.ZodEnum<{ month: "month"; list: "list"; setup: "setup" }>;
+/** The page's parts: the month, the same days as a list, and its setup. */
+const tabSchema: TabSchema = z.enum(["month", "list", "setup"]);
+
 type CalendarQuerySchema = z.ZodObject<{
   month: z.ZodOptional<z.ZodString>;
+  view: z.ZodOptional<TabSchema>;
   google: z.ZodOptional<OutcomeSchema>;
 }>;
 export const calendarQuerySchema: CalendarQuerySchema = z.object({
   /** The month shown; this month when left out. */
   month: monthSchema.optional(),
+  /** The part of the page shown; the month when left out. */
+  view: tabSchema.optional(),
   /** How connecting Google Calendar went, on the way back from Google. */
   google: outcomeSchema.optional(),
 });
@@ -86,6 +94,7 @@ type CalendarDataSchema = z.ZodObject<{
   timezone: z.ZodString;
   today: z.ZodString;
   month: z.ZodString;
+  tab: TabSchema;
   admin: z.ZodBoolean;
   events: z.ZodArray<typeof agendaItemSchema>;
   more: z.ZodBoolean;
@@ -99,6 +108,7 @@ export const calendarDataSchema: CalendarDataSchema = z.object({
   timezone: z.string(),
   today: z.string(),
   month: monthSchema,
+  tab: tabSchema,
   /** Whether the reader runs the calendar: its calendars and addresses show. */
   admin: z.boolean(),
   events: z.array(agendaItemSchema),
@@ -220,7 +230,6 @@ interface GridItem {
   title: string;
   time?: string;
   tone?: "warn";
-  target: string;
 }
 
 /** An event on each day it covers: its time on the day it starts. */
@@ -241,7 +250,6 @@ function onItsDays(event: AgendaItem, timezone: string): GridItem[] {
       title: event.title,
       ...(index === 0 && time ? { time } : {}),
       ...(event.cancelled ? { tone: "warn" as const } : {}),
-      target: event.id,
     };
   });
 }
@@ -270,7 +278,7 @@ const moment = new Intl.DateTimeFormat("en-GB", {
 
 /**
  * The Calendar page: a month as a calendar, from the brain's own events and
- * the calendars it follows, and under it the same days as a list; beside it, for those who run the
+ * the calendars it follows; behind it the same days as a list and, for those who run the
  * calendar, the calendars it follows and the addresses that show its events
  * elsewhere.
  */
@@ -301,6 +309,173 @@ export const calendarWorkspace: ReturnType<
     const title = monthLabel(data.month, true);
     const grid = gridOf(data.month);
     const thisMonth = data.today.slice(0, 7);
+    // What those who run the calendar set up: shown to them alone.
+    const setup: readonly OperatorRegionBlock<
+      (typeof calendarWorkspaceActions)[number]
+    >[] = !data.admin
+      ? []
+      : [
+          {
+            type: "card" as const,
+            id: "calendars",
+            label: "Calendars",
+            blocks: [
+              {
+                type: "list" as const,
+                id: "calendar-list",
+                empty: "No calendars.",
+                items: data.calendars.map((calendar) => ({
+                  id: calendar.id,
+                  title: calendar.name,
+                  ...(calendar.error
+                    ? {
+                        description: `Could not be read: ${calendar.error}. Showing what it held before.`,
+                        tone: "warn" as const,
+                      }
+                    : {}),
+                  metadata: [
+                    KIND_LABELS[calendar.kind],
+                    calendar.events === 1
+                      ? "1 event"
+                      : `${calendar.events} events`,
+                  ],
+                  ...(calendar.kind === "subscribed"
+                    ? {
+                        actions: [
+                          {
+                            action: unsubscribe,
+                            label: "Stop following",
+                            input: { id: calendar.id },
+                          },
+                        ],
+                      }
+                    : {}),
+                })),
+              },
+              {
+                type: "actions" as const,
+                id: "calendar-actions",
+                items: [
+                  {
+                    action: subscribe,
+                    label: "Follow a calendar",
+                    form: {
+                      presentation: "disclosure",
+                      submitLabel: "Follow",
+                      fields: {
+                        url: {
+                          label: "Calendar address",
+                          control: "text",
+                          hint: "Its iCal address, starting with https:// or webcal://. In Google Calendar: Settings, the calendar, Secret address in iCal format.",
+                        },
+                        name: {
+                          label: "Name",
+                          control: "text",
+                          hint: "Left empty, the calendar's own name.",
+                        },
+                      },
+                    },
+                  },
+                  ...(data.calendars.some(
+                    (calendar) => calendar.kind !== "brain",
+                  )
+                    ? [{ action: refresh, input: {} }]
+                    : []),
+                ],
+              },
+            ],
+          },
+          ...(google
+            ? [
+                {
+                  type: "card" as const,
+                  id: "google",
+                  label: "Google Calendar",
+                  blocks: [
+                    ...(google.error
+                      ? [
+                          {
+                            type: "notice" as const,
+                            tone: "warn" as const,
+                            text: `Google could not be reached: ${google.error}. Showing what it held before.`,
+                          },
+                        ]
+                      : []),
+                    { type: "text" as const, text: google.next },
+                    ...(google.status === "not-set-up"
+                      ? [
+                          {
+                            type: "links" as const,
+                            items: [
+                              {
+                                label: "Add the Google app",
+                                target: {
+                                  launch: {
+                                    target: "connection" as const,
+                                    id: "google-calendar",
+                                  },
+                                },
+                              },
+                            ],
+                          },
+                        ]
+                      : []),
+                    ...(google.status === "disconnected" && google.startUrl
+                      ? [
+                          {
+                            type: "links" as const,
+                            items: [
+                              {
+                                label: "Connect Google Calendar",
+                                target: {
+                                  external: google.startUrl,
+                                },
+                              },
+                            ],
+                          },
+                        ]
+                      : []),
+                    ...(google.status === "connected"
+                      ? [
+                          ...(google.checkedAt
+                            ? [
+                                {
+                                  type: "text" as const,
+                                  text: `Brought in step ${moment.format(new Date(google.checkedAt))}.`,
+                                },
+                              ]
+                            : []),
+                          {
+                            type: "action" as const,
+                            action: disconnectGoogle,
+                            input: {},
+                          },
+                        ]
+                      : []),
+                  ],
+                },
+              ]
+            : []),
+          {
+            type: "card" as const,
+            id: "addresses",
+            label: "Show these events elsewhere",
+            blocks: [
+              {
+                type: "text" as const,
+                text: "Subscribe Google Calendar, Apple Calendar or Outlook to one of these addresses to see the brain's events there. Copy the link; whoever has it can read those events.",
+              },
+              {
+                type: "links" as const,
+                items: data.links.map((link) => ({
+                  label: link.label,
+                  target: { external: link.url },
+                })),
+              },
+              { type: "action", action: resetLinks, input: {} },
+            ],
+          },
+        ];
     return {
       kicker: "Calendar",
       title,
@@ -363,240 +538,113 @@ export const calendarWorkspace: ReturnType<
           ? [{ type: "notice" as const, ...OUTCOME_NOTICES[data.outcome] }]
           : []),
         {
-          type: "links",
-          id: "months",
-          items: [
-            monthLink(monthFrom(data.month, -1), data.month),
-            ...(data.month === thisMonth
-              ? []
-              : [{ label: "This month", target: { query: { month: null } } }]),
-            monthLink(monthFrom(data.month, 1), data.month),
-          ],
-        },
-        {
-          type: "month",
-          id: "month",
-          label: title,
-          month: data.month,
-          today: data.today,
-          items: data.events
-            .flatMap((event) => onItsDays(event, data.timezone))
-            .filter(({ day }) => day >= grid.from && day < grid.until)
-            .slice(0, 500),
-        },
-        {
-          type: "columns",
+          type: "tabs",
           id: "calendar",
-          primary:
-            days.length === 0
-              ? [
-                  {
-                    type: "notice",
-                    tone: "neutral",
-                    text: `Nothing is planned in ${title}.`,
-                  },
-                ]
-              : days.map(([day, events]) => ({
-                  type: "card",
-                  id: `day-${day}`,
-                  label: dayLabel(day, data.today),
-                  blocks: [
-                    {
-                      type: "list",
-                      id: `events-${day}`,
-                      empty: "Nothing planned.",
-                      items: events.map((event) => ({
-                        id: event.id,
-                        title: event.title,
-                        ...(event.notes
-                          ? { description: event.notes.split("\n")[0] ?? "" }
-                          : {}),
-                        metadata: [
-                          event.time ?? "All day",
-                          lastDay(event),
-                          event.location,
-                          event.kind === "brain" ? undefined : event.calendar,
-                          event.repeats ? "Repeats" : undefined,
-                        ].flatMap((value) => (value ? [value] : [])),
-                        ...(event.cancelled
-                          ? {
-                              badges: [
-                                { label: "Cancelled", tone: "warn" as const },
-                              ],
-                            }
-                          : {}),
-                        ...(event.event
-                          ? { link: { entity: eventEntity, id: event.event } }
-                          : event.url?.startsWith("https://")
-                            ? { link: { external: event.url } }
-                            : {}),
-                      })),
-                    },
-                  ],
-                })),
-          aside: data.admin
-            ? [
+          label: "Calendar",
+          defaultTab: data.tab,
+          queryKey: "view",
+          tabs: [
+            {
+              id: "month",
+              label: "Month",
+              blocks: [
                 {
-                  type: "card",
-                  id: "calendars",
-                  label: "Calendars",
-                  blocks: [
-                    {
-                      type: "list",
-                      id: "calendar-list",
-                      empty: "No calendars.",
-                      items: data.calendars.map((calendar) => ({
-                        id: calendar.id,
-                        title: calendar.name,
-                        ...(calendar.error
-                          ? {
-                              description: `Could not be read: ${calendar.error}. Showing what it held before.`,
-                              tone: "warn" as const,
-                            }
-                          : {}),
-                        metadata: [
-                          KIND_LABELS[calendar.kind],
-                          calendar.events === 1
-                            ? "1 event"
-                            : `${calendar.events} events`,
-                        ],
-                        ...(calendar.kind === "subscribed"
-                          ? {
-                              actions: [
-                                {
-                                  action: unsubscribe,
-                                  label: "Stop following",
-                                  input: { id: calendar.id },
-                                },
-                              ],
-                            }
-                          : {}),
-                      })),
-                    },
-                    {
-                      type: "actions",
-                      id: "calendar-actions",
-                      items: [
-                        {
-                          action: subscribe,
-                          label: "Follow a calendar",
-                          form: {
-                            presentation: "disclosure",
-                            submitLabel: "Follow",
-                            fields: {
-                              url: {
-                                label: "Calendar address",
-                                control: "text",
-                                hint: "Its iCal address, starting with https:// or webcal://. In Google Calendar: Settings, the calendar, Secret address in iCal format.",
-                              },
-                              name: {
-                                label: "Name",
-                                control: "text",
-                                hint: "Left empty, the calendar's own name.",
-                              },
-                            },
+                  type: "links",
+                  id: "months",
+                  items: [
+                    monthLink(monthFrom(data.month, -1), data.month),
+                    ...(data.month === thisMonth
+                      ? []
+                      : [
+                          {
+                            label: "This month",
+                            target: { query: { month: null } },
                           },
-                        },
-                        ...(data.calendars.some(
-                          (calendar) => calendar.kind !== "brain",
-                        )
-                          ? [{ action: refresh, input: {} }]
-                          : []),
-                      ],
-                    },
+                        ]),
+                    monthLink(monthFrom(data.month, 1), data.month),
                   ],
                 },
-                ...(google
+                {
+                  type: "month",
+                  id: "month",
+                  label: title,
+                  month: data.month,
+                  today: data.today,
+                  items: data.events
+                    .flatMap((event) => onItsDays(event, data.timezone))
+                    .filter(({ day }) => day >= grid.from && day < grid.until)
+                    .slice(0, 500),
+                },
+              ],
+            },
+            {
+              id: "list",
+              label: "List",
+              count: data.events.length,
+              blocks:
+                days.length === 0
                   ? [
                       {
-                        type: "card" as const,
-                        id: "google",
-                        label: "Google Calendar",
-                        blocks: [
-                          ...(google.error
-                            ? [
-                                {
-                                  type: "notice" as const,
-                                  tone: "warn" as const,
-                                  text: `Google could not be reached: ${google.error}. Showing what it held before.`,
-                                },
-                              ]
-                            : []),
-                          { type: "text" as const, text: google.next },
-                          ...(google.status === "not-set-up"
-                            ? [
-                                {
-                                  type: "links" as const,
-                                  items: [
-                                    {
-                                      label: "Add the Google app",
-                                      target: {
-                                        launch: {
-                                          target: "connection" as const,
-                                          id: "google-calendar",
-                                        },
-                                      },
-                                    },
-                                  ],
-                                },
-                              ]
-                            : []),
-                          ...(google.status === "disconnected" &&
-                          google.startUrl
-                            ? [
-                                {
-                                  type: "links" as const,
-                                  items: [
-                                    {
-                                      label: "Connect Google Calendar",
-                                      target: { external: google.startUrl },
-                                    },
-                                  ],
-                                },
-                              ]
-                            : []),
-                          ...(google.status === "connected"
-                            ? [
-                                ...(google.checkedAt
-                                  ? [
-                                      {
-                                        type: "text" as const,
-                                        text: `Brought in step ${moment.format(new Date(google.checkedAt))}.`,
-                                      },
-                                    ]
-                                  : []),
-                                {
-                                  type: "action" as const,
-                                  action: disconnectGoogle,
-                                  input: {},
-                                },
-                              ]
-                            : []),
-                        ],
+                        type: "notice",
+                        tone: "neutral",
+                        text: `Nothing is planned in ${title}.`,
                       },
                     ]
-                  : []),
-                {
-                  type: "card",
-                  id: "addresses",
-                  label: "Show these events elsewhere",
-                  blocks: [
-                    {
-                      type: "text",
-                      text: "Subscribe Google Calendar, Apple Calendar or Outlook to one of these addresses to see the brain's events there. Copy the link; whoever has it can read those events.",
-                    },
-                    {
-                      type: "links",
-                      items: data.links.map((link) => ({
-                        label: link.label,
-                        target: { external: link.url },
-                      })),
-                    },
-                    { type: "action", action: resetLinks, input: {} },
-                  ],
-                },
-              ]
-            : [],
+                  : days.map(([day, events]) => ({
+                      type: "card",
+                      id: `day-${day}`,
+                      label: dayLabel(day, data.today),
+                      blocks: [
+                        {
+                          type: "list",
+                          id: `events-${day}`,
+                          empty: "Nothing planned.",
+                          items: events.map((event) => ({
+                            id: event.id,
+                            title: event.title,
+                            ...(event.notes
+                              ? {
+                                  description: event.notes.split("\n")[0] ?? "",
+                                }
+                              : {}),
+                            metadata: [
+                              event.time ?? "All day",
+                              lastDay(event),
+                              event.location,
+                              event.kind === "brain"
+                                ? undefined
+                                : event.calendar,
+                              event.repeats ? "Repeats" : undefined,
+                            ].flatMap((value) => (value ? [value] : [])),
+                            ...(event.cancelled
+                              ? {
+                                  badges: [
+                                    {
+                                      label: "Cancelled",
+                                      tone: "warn" as const,
+                                    },
+                                  ],
+                                }
+                              : {}),
+                            ...(event.event
+                              ? {
+                                  link: {
+                                    entity: eventEntity,
+                                    id: event.event,
+                                  },
+                                }
+                              : event.url?.startsWith("https://")
+                                ? { link: { external: event.url } }
+                                : {}),
+                          })),
+                        },
+                      ],
+                    })),
+            },
+            ...(data.admin
+              ? [{ id: "setup", label: "Setup", blocks: setup }]
+              : []),
+          ],
         },
       ],
     };

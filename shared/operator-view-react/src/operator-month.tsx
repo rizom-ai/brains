@@ -92,27 +92,43 @@ export function MonthBlock(props: { block: MonthBlockData }): ReactElement {
                 <ul {...stylex.props(s.events)}>
                   {events.slice(0, SHOWN).map((item) => {
                     const label = `${name}, ${item.time ? `${item.time} ` : ""}${item.title}`;
+                    const words = (
+                      <>
+                        <span aria-hidden="true" {...stylex.props(s.mark)} />
+                        {item.time && (
+                          <span {...stylex.props(s.time)}>{item.time}</span>
+                        )}
+                        <span {...stylex.props(s.title)}>{item.title}</span>
+                      </>
+                    );
                     return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          data-tone={item.tone ?? "neutral"}
-                          aria-label={label}
-                          title={label}
-                          aria-pressed={active === item.id}
-                          onClick={(event) => choose(item, event)}
-                          {...stylex.props(
-                            s.event,
-                            toneText(item.tone),
-                            active === item.id && s.activeEvent,
-                          )}
-                        >
-                          <span aria-hidden="true" {...stylex.props(s.mark)} />
-                          {item.time && (
-                            <span {...stylex.props(s.time)}>{item.time}</span>
-                          )}
-                          <span {...stylex.props(s.title)}>{item.title}</span>
-                        </button>
+                      <li key={item.id} data-month-event="">
+                        {item.target ? (
+                          <button
+                            type="button"
+                            data-tone={item.tone ?? "neutral"}
+                            aria-label={label}
+                            title={label}
+                            aria-pressed={active === item.id}
+                            onClick={(event) => choose(item, event)}
+                            {...stylex.props(
+                              s.event,
+                              s.chosen,
+                              toneText(item.tone),
+                              active === item.id && s.activeEvent,
+                            )}
+                          >
+                            {words}
+                          </button>
+                        ) : (
+                          <div
+                            data-tone={item.tone ?? "neutral"}
+                            title={label}
+                            {...stylex.props(s.event, toneText(item.tone))}
+                          >
+                            {words}
+                          </div>
+                        )}
                       </li>
                     );
                   })}

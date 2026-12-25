@@ -130,7 +130,7 @@ describe("the Google Calendar connection", () => {
     const returned = await connect();
     expect(returned.status).toBe(303);
     expect(returned.headers.get("Location")).toBe(
-      "/studio/workspaces/calendar%3Acalendar?google=connected",
+      "/studio/workspaces/calendar%3Acalendar?view=setup&google=connected",
     );
     expect(google.tokenRequests[0]?.get("code")).toBe("code-1");
     expect(google.tokenRequests[0]?.get("client_secret")).toBe("secret-1");

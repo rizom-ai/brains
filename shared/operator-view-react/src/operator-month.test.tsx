@@ -121,9 +121,16 @@ describe("month block", () => {
     const html = render();
     expect(cell(html, "2027-03-08")).toContain("Standup");
     expect(cell(html, "2027-03-08")).toContain("09:30");
-    expect(cell(html, "2027-03-09")).not.toContain("<button");
+    expect(cell(html, "2027-03-09")).not.toContain("data-month-event");
     expect(cell(html, "2027-04-02")).toContain("Next month&#x27;s first");
     expect(html).not.toContain("Outside the grid");
+  });
+
+  it("makes a button only of an event that points at a row", () => {
+    const day = cell(render(), "2027-03-11");
+    expect(day).toMatch(/<button[^>]*aria-label="11 March, 10:00 Kickoff"/);
+    expect(day).not.toMatch(/<button[^>]*aria-label="11 March, Retreat"/);
+    expect(day).toMatch(/<div[^>]*title="11 March, Retreat"/);
   });
 
   it("marks today", () => {
@@ -134,7 +141,7 @@ describe("month block", () => {
 
   it("shows three events of a full day and counts the rest", () => {
     const day = cell(render(), "2027-03-11");
-    expect(day.match(/<button/g)).toHaveLength(3);
+    expect(day.match(/data-month-event/g)).toHaveLength(3);
     expect(day).toContain("Kickoff");
     expect(day).toContain("Retreat");
     expect(day).toContain("Review");

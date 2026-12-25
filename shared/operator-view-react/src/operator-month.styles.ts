@@ -10,6 +10,7 @@ export const monthStyles: Record<
   | "todayNumber"
   | "events"
   | "event"
+  | "chosen"
   | "activeEvent"
   | "mark"
   | "time"
@@ -91,17 +92,21 @@ export const monthStyles: Record<
     borderWidth: 0,
     borderRadius: 4,
     // A wash of the text color, so it shows on days inside and outside the month.
-    backgroundColor: {
-      default: "color-mix(in srgb, var(--console-text) 7%, transparent)",
-      ":hover": "var(--console-accent-soft)",
-    },
+    backgroundColor: "color-mix(in srgb, var(--console-text) 7%, transparent)",
     color: "var(--console-text-muted)",
     fontFamily: "var(--console-ui)",
     fontSize: 12,
     textAlign: "left",
-    cursor: "pointer",
-    outlineOffset: 1,
     "@media (max-width: 640px)": { gap: 3, padding: "2px 3px", fontSize: 11 },
+  },
+  // An event that points at a row can be chosen.
+  chosen: {
+    backgroundColor: {
+      default: "color-mix(in srgb, var(--console-text) 7%, transparent)",
+      ":hover": "var(--console-accent-soft)",
+    },
+    cursor: "pointer",
+    outlineOffset: 2,
   },
   activeEvent: { backgroundColor: "var(--console-accent-soft)" },
   // The tone, as a mark before the words: the words keep their own color.

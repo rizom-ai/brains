@@ -379,7 +379,7 @@ export function googleConnection(deps: GoogleConnectionDeps): GoogleConnection {
     const url = deps.workspaceUrl();
     return privateResponse(
       303,
-      `${url}${url.includes("?") ? "&" : "?"}google=${outcome}`,
+      `${url}${url.includes("?") ? "&" : "?"}view=setup&google=${outcome}`,
     );
   };
 
