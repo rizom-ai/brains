@@ -38,6 +38,7 @@
     "./env-aliases": "./src/env-aliases.ts",
     "./env-schema": "./src/env-schema.ts",
     "./analytics-csp": "./src/analytics-csp.ts",
+    "./describe-error": "./src/describe-error.ts",
     "./error": "./src/error.ts",
     "./fetch-like": "./src/fetch-like.ts",
     "./freeze": "./src/freeze.ts",

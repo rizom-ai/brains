@@ -7,6 +7,7 @@ import {
   DEFAULT_SHUTDOWN_DRAIN_MS,
   stopServerWithinDrain,
 } from "@brains/utils/drain-server";
+import { withDescribedErrors } from "@brains/utils/describe-error";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import {
@@ -408,7 +409,7 @@ export class ServerManager {
         const response = error.getResponse();
         return c.newResponse(response.body, response);
       }
-      console.error(error);
+      console.error(withDescribedErrors(error));
       return c.text("Internal Server Error", 500);
     });
 
