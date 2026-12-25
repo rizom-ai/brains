@@ -51,6 +51,7 @@ import type { GroupingDefinitionSource } from "./grouping-definition-source";
 import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contract";
 import { groupingDefinitionsEntity } from "./entity/grouping-definitions-entity";
 import { projectEntity } from "./entity/project";
+import { ProjectCarrierInboxSource } from "./project-carrier";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { postOriginSchema } from "./post-draft";
 import { studioContextOf, type StudioContext } from "./studio-context";
@@ -406,6 +407,7 @@ const studioService = defineServicePlugin(
         },
       );
 
+      runtime.inboxSource(new ProjectCarrierInboxSource(() => context));
       const canCreateNote = createNoteCapability(context);
       runtime.inboxFollowUpKind({
         kind: "capture-as-note",

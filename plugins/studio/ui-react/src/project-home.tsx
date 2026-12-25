@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { Button } from "@brains/app-ui-react";
+import { Button, NativeSelect } from "@brains/app-ui-react";
 import { OperatorActionButton } from "@brains/operator-view-react";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
 import { runDeclarativeWorkspaceAction } from "./mutations";
@@ -30,6 +30,8 @@ import { Create } from "./chat-projects";
 import { OpportunityReview } from "./opportunity-review";
 import { isPlainLinkClick } from "./link-click";
 import {
+  carrierView,
+  type CarrierStep,
   readBriefs,
   readProjectMembers,
   overturned,
@@ -41,9 +43,14 @@ import { home as s } from "./project-home.styles";
 import { useStudioApi } from "./studio-api-context";
 import { editorClassName as css } from "./studio-editor.styles";
 import { getStudioRouterBasePath } from "./studio-router";
-import { entityTitle, studioPrincipalId } from "./ui-utils";
+import {
+  entityTitle,
+  studioPrincipalId,
+  studioPrincipalIsAdmin,
+} from "./ui-utils";
 
 const boardId = "action-board:board";
+const inboxId = "unified-inbox:inbox";
 const labels = { take: "to take", todo: "to do", doing: "doing", done: "done" };
 const colors = {
   take: "var(--console-accent)",
@@ -220,6 +227,8 @@ export default function ProjectHome({
     roster: rosterRows,
     navigate,
     canCarry: !!permissions?.canUpdate,
+    admin: studioPrincipalIsAdmin(),
+    inbox: navigation.workspaces.some((w) => w.id === inboxId),
     board: navigation.workspaces.some((w) => w.id === boardId),
   };
   const overview = (): ReactElement => (
@@ -452,6 +461,8 @@ interface ProjectProps {
   roster: StudioMember[];
   board: boolean;
   canCarry: boolean;
+  admin: boolean;
+  inbox: boolean;
   navigate: Navigate;
 }
 function Project({
@@ -464,25 +475,31 @@ function Project({
   roster,
   board,
   canCarry,
+  admin,
+  inbox,
   navigate,
 }: ProjectProps): ReactElement {
   const api = useStudioApi();
   const cache = useQueryClient();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
-  const carrier = people(brief, "carrier")[0];
   const me = roster.find((m) => m.id === principal);
+  const mine = me ? `user:${me.id}` : undefined;
+  const view = carrierView(brief, { member: mine, admin, canAct: canCarry });
+  const carrier = view.state === "carried" ? view.by : undefined;
   const project = text(brief, "value");
   const counts = projectProgress(rows);
   const money = rows.filter((row) => row.entityType === "opportunity");
   const next = projectNextStep(brief, rows);
   const boardUrl = studioWorkspacePath(getStudioRouterBasePath(), boardId);
-  const person = (id: string): ReactElement => {
+  const nameOf = (id: string): string => {
     const member = roster.find((m) => `user:${m.id}` === id);
-    const name =
-      member?.id === principal && member
-        ? "You"
-        : (member?.name ?? (id.startsWith("user:") ? "Team member" : id));
+    return member?.id === principal && member
+      ? "You"
+      : (member?.name ?? (id.startsWith("user:") ? "Team member" : id));
+  };
+  const person = (id: string): ReactElement => {
+    const name = nameOf(id);
     return (
       <span key={id} className={css("", s.person)}>
         <span aria-hidden="true" className={css("", s.avatar)}>
@@ -492,41 +509,20 @@ function Project({
       </span>
     );
   };
-  const claim = async (card?: Row): Promise<void> => {
+  /** One change at a time; the list is read again whatever came of it. */
+  const run = async (
+    work: () => Promise<string>,
+    refused: (error: ApiError) => string | undefined,
+  ): Promise<void> => {
     if (pending || !me || studioPrincipalId() !== principal) return;
     setPending(true);
     setMessage("");
     try {
-      if (card) {
-        await api.runWorkspaceAction(boardId, {
-          actionId: "take",
-          input: { id: card.id, project },
-        });
-        await invalidateAfterWorkspaceAction(cache, boardId);
-      } else {
-        const current = await api.fetchEntity("project", brief.id);
-        if (
-          people(current, "carrier").length ||
-          text(current, "phase") === "archived" ||
-          studioPrincipalId() !== principal
-        )
-          throw new ApiError(409, "Project changed");
-        await api.updateEntity({
-          entityType: "project",
-          id: brief.id,
-          frontmatter: { ...current.frontmatter, carrier: [`user:${me.id}`] },
-          baseContentHash: current.contentHash,
-          body: current.body,
-        });
-      }
-      setMessage(card ? "You took this task." : "You carry this project.");
+      setMessage(await work());
     } catch (error) {
       setMessage(
-        error instanceof ApiError && error.status === 409
-          ? card
-            ? "This card was taken or changed. Nothing was reassigned."
-            : "This project changed. Check who carries it."
-          : "Couldn’t confirm the change. Check the latest version before retrying.",
+        (error instanceof ApiError ? refused(error) : undefined) ??
+          "Couldn’t confirm the change. Check the latest version before retrying.",
       );
     } finally {
       await cache.invalidateQueries({
@@ -535,15 +531,128 @@ function Project({
       setPending(false);
     }
   };
-  const ownership = carrier ? (
-    person(carrier)
-  ) : canCarry && me ? (
-    <Button disabled={pending} onClick={() => void claim()}>
-      Carry this
-    </Button>
-  ) : (
-    <span>Unassigned</span>
-  );
+  const claim = (card: Row): Promise<void> =>
+    run(
+      async () => {
+        await api.runWorkspaceAction(boardId, {
+          actionId: "take",
+          input: { id: card.id, project },
+        });
+        await invalidateAfterWorkspaceAction(cache, boardId);
+        return "You took this task.";
+      },
+      (error) =>
+        error.status === 409
+          ? "This card was taken or changed. Nothing was reassigned."
+          : undefined,
+    );
+  const said: Record<CarrierStep, string> = {
+    ask: "You asked to carry this project. An admin will decide.",
+    withdraw: "You withdrew your request.",
+    release:
+      carrier === mine
+        ? "You no longer carry this project."
+        : "This project has no carrier now.",
+    assign: "The carrier changed.",
+    approve: "Approved.",
+    decline: "Declined. The project stays without a carrier.",
+  };
+  const change = (step: CarrierStep, member?: string): Promise<void> =>
+    run(
+      async () => {
+        await api.changeProjectCarrier({
+          id: brief.id,
+          action: step,
+          ...(member ? { member } : {}),
+        });
+        return step === "assign" && !member
+          ? "You carry this project."
+          : said[step];
+      },
+      // The server says why: someone else asked, decided or took it first.
+      (error) =>
+        error.status === 403 || error.status === 409
+          ? error.message
+          : undefined,
+    );
+  const step = (
+    name: CarrierStep,
+    label: string,
+    quiet = false,
+  ): ReactElement | null =>
+    view.steps.includes(name) ? (
+      <Button
+        key={name}
+        disabled={pending}
+        {...(quiet ? { variant: "outline" as const } : {})}
+        onClick={() => void change(name)}
+      >
+        {label}
+      </Button>
+    ) : null;
+  // An admin names anyone on the roster, from the project's own page.
+  const others = roster.filter((m) => `user:${m.id}` !== carrier);
+  const assign =
+    detail && view.steps.includes("assign") && others.length ? (
+      <NativeSelect
+        aria-label={carrier ? "Change the carrier" : "Assign a carrier"}
+        xstyle={s.assign}
+        disabled={pending}
+        value=""
+        onChange={(event) => {
+          const member = event.currentTarget.value;
+          if (member) void change("assign", member);
+        }}
+      >
+        <option value="">{carrier ? "Change carrier…" : "Assign to…"}</option>
+        {others.map((m) => (
+          <option key={m.id} value={`user:${m.id}`}>
+            {m.name}
+          </option>
+        ))}
+      </NativeSelect>
+    ) : null;
+  const ownership =
+    view.state === "carried" ? (
+      <>
+        {person(view.by)}
+        {/* Taking a project from someone else is done on its own page. */}
+        {view.by === mine
+          ? step("release", "Stop carrying", true)
+          : detail && step("release", "Remove carrier", true)}
+        {assign}
+      </>
+    ) : view.state === "asked" ? (
+      <>
+        <span className={css("", s.small)}>
+          {view.by === mine
+            ? "You asked to carry this · waiting for an admin"
+            : `${nameOf(view.by)} asked to carry this`}
+        </span>
+        {step("withdraw", "Withdraw", true)}
+        {inbox && view.steps.includes("approve") ? (
+          <Link
+            navigate={navigate}
+            to={studioWorkspacePath(getStudioRouterBasePath(), inboxId)}
+          >
+            Open inbox
+          </Link>
+        ) : (
+          <>
+            {step("approve", "Approve")}
+            {step("decline", "Decline", true)}
+          </>
+        )}
+      </>
+    ) : view.steps.length ? (
+      <>
+        {step("assign", "Carry this")}
+        {step("ask", "Ask to carry")}
+        {assign}
+      </>
+    ) : (
+      <span>Unassigned</span>
+    );
   const title = entityTitle(brief);
   const status = (
     <div role="status" className={css("", s.small)}>
@@ -561,8 +670,8 @@ function Project({
           </h3>
           <p className={css("", s.small)}>{text(brief, "goal")}</p>
         </div>
-        <div>
-          {ownership}
+        <div className={css("", s.stack)}>
+          <div className={css("", s.line)}>{ownership}</div>
           {status}
         </div>
         <span>{next || "No next step yet"}</span>

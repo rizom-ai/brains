@@ -11,6 +11,7 @@ export const projectFields: z.ZodObject<{
   title: z.ZodString;
   goal: z.ZodString;
   carrier: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  carrierRequest: z.ZodOptional<z.ZodArray<z.ZodString>>;
   nextStep: z.ZodOptional<z.ZodString>;
   grouping: z.ZodString;
   value: z.ZodString;
@@ -23,11 +24,18 @@ export const projectFields: z.ZodObject<{
 }> = z.object({
   title: z.string().trim().min(1).max(160),
   goal: z.string().trim().min(1).max(2000),
+  // Who carries the project, and who asked to. Neither is a save's to set:
+  // a member asks and an admin decides, through Studio's carrier actions.
   carrier: z
     .array(z.string().regex(/^user:.+$/))
     .max(1)
     .optional()
-    .meta({ studioWidget: "members" }),
+    .meta({ studioWidget: "hidden" }),
+  carrierRequest: z
+    .array(z.string().regex(/^user:.+$/))
+    .max(1)
+    .optional()
+    .meta({ studioWidget: "hidden" }),
   nextStep: z.string().trim().max(500).optional(),
   grouping: entityGroupingSchema.shape.key,
   // Never trim or slugify a grouping value: the Board compares exact strings.

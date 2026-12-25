@@ -1583,7 +1583,16 @@
             "type": "string",
             "pattern": "^user:.+$"
           },
-          "studioWidget": "members"
+          "studioWidget": "hidden"
+        },
+        "carrierRequest": {
+          "type": "array",
+          "maxItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^user:.+$"
+          },
+          "studioWidget": "hidden"
         },
         "nextStep": {
           "type": "string",

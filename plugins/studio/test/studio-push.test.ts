@@ -79,7 +79,8 @@ interface PushHarness {
   setResult(result: PushResult | Error): void;
   failSource(times: number): void;
 }
-function setup(): PushHarness {
+/** `open` leaves the Inbox open for a plugin that registers its sources. */
+function setup(open = false): PushHarness {
   const shell = createMockShell({
     domain: "brain.test",
     encryptionKey: "test encryption key for private browser registrations",
@@ -145,7 +146,7 @@ function setup(): PushHarness {
       }));
     },
   });
-  inbox.finalize();
+  if (!open) inbox.finalize();
   const sent: string[] = [];
   let outcome: PushResult | Error = "accepted";
   let sourceFailures = 0;
@@ -208,7 +209,7 @@ function setup(): PushHarness {
 }
 
 it("guards the route and issues a stable public key without subscribing", async () => {
-  const { shell, admin } = setup();
+  const { shell, admin } = setup(true);
   spyOn(shell, "getPluginPackageName").mockImplementation((id) =>
     id === "web-chat" ? "@brains/web-chat" : undefined,
   );
