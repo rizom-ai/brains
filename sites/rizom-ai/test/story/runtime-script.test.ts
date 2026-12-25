@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { Window } from "happy-dom";
+import type { Window } from "happy-dom";
 import { installGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { storyRuntimeScript } from "../../src/story/runtime";
+import { pageWindow } from "../page-window";
 
 // The shipped script runs on its own in the page, so it is tested by running
 // it: any name it borrows from the module it was written in fails here.
@@ -72,7 +73,7 @@ function reading(): {
 }
 
 beforeEach(() => {
-  window = new Window({ url: "https://rizom.test/brain" });
+  window = pageWindow("/brain");
   tops = [];
 });
 

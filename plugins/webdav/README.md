@@ -51,7 +51,8 @@ A save goes through what a Studio edit goes through:
 - the write only goes through over the version it was based on: the one `If-Match` names, or else the one this app password last read or saved. A save naming an older version answers 412. A save naming none, over a newer version than this app password last had, is kept as a conflict in the Inbox, where it can be applied or dismissed, and answers 204; the newer version stays;
 - a markdown file larger than `maxFileBytes` (default 5 MiB) answers 413;
 - a save that changes nothing succeeds and writes nothing;
-- an empty file (no text, or a header with no fields) saved over an entry that has text, or a file of no bytes over an image, a PDF or an EPUB, answers 204 and changes nothing. Many clients empty a file before they write it, in a save of its own; the save with the content then goes through, and a client that stops in between has not emptied the entry. A sync client sends whole files only, so its empty text file is stored and its empty image, PDF or EPUB is refused.
+- an empty file (no text, or a header with no fields) saved over an entry that has text, or a file of no bytes over an image, a PDF or an EPUB, answers 204 and changes nothing. Many clients empty a file before they write it, in a save of its own; the save with the content then goes through, and a client that stops in between has not emptied the entry. A sync client sends whole files only, so its empty text file is stored and its empty image, PDF or EPUB is refused;
+- a new file sent empty that nothing can be stored of yet (an image, a PDF, an EPUB, or a document whose type needs fields) answers 201 and stores nothing. The client that sent it sees an empty file for ten minutes, nobody else does, and its save with the content creates the entity. An empty note is a note, and is stored.
 
 ### Saves shown back as sent
 

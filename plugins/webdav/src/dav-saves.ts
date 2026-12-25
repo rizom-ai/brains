@@ -72,6 +72,8 @@ export type WriteOutcome =
       etag?: string | undefined;
       /** The conflict that keeps a save that lost to a newer version. */
       conflictId?: string | undefined;
+      /** An empty file taken for a new name: there is no entity yet. */
+      awaitsContent?: true;
     }
   | { status: 403 | 404 | 409 | 412 | 413 | 422; message: string };
 
@@ -251,6 +253,40 @@ async function takeEmptySave(
     await deps.mount.held(existing.contentHash);
   }
   return { status: 204 };
+}
+
+/** The mount's base for a new file it sent empty: no version at all. */
+const NO_VERSION = "";
+
+/**
+ * An empty file sent for a new name that no entity can be made of: bytes
+ * that are no image, or a document its type cannot read. A client that
+ * creates a file before it writes it goes on to send the rest, and that save
+ * creates the entity. Until then nothing is stored, and no ETag is named.
+ */
+async function takeEmptyCreate(
+  deps: WriteDeps,
+  request: SaveRequest,
+  placement: Pick<BaseEntity, "entityType" | "id">,
+): Promise<WriteOutcome> {
+  const refused = await refusal(
+    deps,
+    request.grant,
+    "create",
+    {
+      ...placement,
+      visibility: await defaultVisibility(
+        deps,
+        request.grant,
+        placement.entityType,
+      ),
+    },
+    ["create"],
+  );
+  if (refused) return refused;
+  // A file somebody else makes under this name meanwhile is a newer one.
+  await deps.mount.held(NO_VERSION);
+  return { status: 201, awaitsContent: true };
 }
 
 async function updateEntityFile(
@@ -434,7 +470,11 @@ async function createEntityFile(
   if (!placement) return forbidden("No entry can be stored at this path");
 
   const document = readDocument(writes, request.bytes, placement.entityType);
-  if ("status" in document) return document;
+  if ("status" in document) {
+    return request.sentWhole !== true && isUnwritten(request.bytes)
+      ? takeEmptyCreate(deps, request, placement)
+      : document;
+  }
 
   const { visibility: _policy, ...metadata } = document.parsed.metadata ?? {};
   const visibility =
@@ -627,8 +667,10 @@ async function saveBytesFile(
   if (bytes.byteLength > writes.maxAssetBytes) return tooLarge();
   if (located && request.onlyIfAbsent) return taken();
   if (located && !matches(request.ifMatch, located.file.etag)) return stale();
-  if (located && request.sentWhole !== true && bytes.byteLength === 0) {
-    return takeEmptySave(deps, request, located);
+  if (request.sentWhole !== true && bytes.byteLength === 0) {
+    return located
+      ? takeEmptySave(deps, request, located)
+      : takeEmptyCreate(deps, request, placement);
   }
 
   const described = await files.describe({
