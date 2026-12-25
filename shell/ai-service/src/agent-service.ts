@@ -175,6 +175,7 @@ export class AgentService implements IAgentService {
       getAgent: (interfaceType): BrainAgent => this.getAgent(interfaceType),
       assistantAgentId: config.assistantAgentId,
       canonicalIdentityResolver: config.canonicalIdentityResolver,
+      memberGroupIds: config.memberGroupIds,
       agentContextProvider: config.agentContextProvider,
       uploadAttachmentResolver: config.uploadAttachmentResolver,
       guestAnswerSources: config.guestAnswerSources,
@@ -218,8 +219,13 @@ export class AgentService implements IAgentService {
     });
     this.confirmations = new ConfirmationCoordinator(
       this.conversationActors,
-      (conversationId, response, context) =>
-        this.turns.persistCancelledAction(conversationId, response, context),
+      (conversationId, response, context, groupRecordsOf) =>
+        this.turns.persistCancelledAction(
+          conversationId,
+          response,
+          context,
+          groupRecordsOf,
+        ),
       config.pendingApprovalTtlMs,
     );
   }
@@ -331,7 +337,8 @@ export class AgentService implements IAgentService {
       };
     }
 
-    const { userPermissionLevel, sharedPlace } = turnLevels(context);
+    const { userPermissionLevel, sharedPlace, groupReads } =
+      turnLevels(context);
     const interfaceType = context?.interfaceType ?? "agent";
     const channelId = context?.channelId;
     const channelName = context?.channelName ?? channelId ?? conversationId;
@@ -385,7 +392,7 @@ export class AgentService implements IAgentService {
       async (operationSignal) => {
         operationSignal.throwIfAborted();
         const actor = this.conversationActors.acquire(conversationId);
-        await this.confirmations.expire(actor, context?.audience);
+        await this.confirmations.expire(actor, context ?? {});
         operationSignal.throwIfAborted();
         const expired = this.confirmations.expiredReply(actor);
         if (expired && parseConfirmationResponse(message)) return expired;
@@ -400,6 +407,7 @@ export class AgentService implements IAgentService {
             channelName,
             userPermissionLevel,
             sharedPlace,
+            groupReads,
             isAnchor: context?.isAnchor ?? false,
             actor: context?.actor ?? null,
             source: context?.source ?? null,
@@ -479,6 +487,7 @@ export class AgentService implements IAgentService {
           channelName,
           userPermissionLevel,
           sharedPlace,
+          groupReads,
           isAnchor: context?.isAnchor ?? false,
           actor: context?.actor ?? null,
           source: context?.source ?? null,

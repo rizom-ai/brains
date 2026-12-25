@@ -29,6 +29,7 @@ import type {
   StudioRequestAccess,
 } from "./editor-contracts";
 import { studioGroupDescriptors } from "./editor-groupings";
+import { ownView } from "./group-notes";
 import { refineTargetOf } from "./editor-refine";
 import { hasBodyText } from "./editor-content";
 import { jsonResponse } from "./editor-response";
@@ -53,11 +54,24 @@ export async function handleListTypes(
   const mediaCounts: StudioMediaCounts = {};
   if (access.permissionLevel !== "public") {
     await context.entities.ensureGroupingsCurrent();
+    const view = await ownView(context, access);
     const counts = new Map(
-      (await context.entityService.getEntityCounts(access.visibilityScope)).map(
+      (await context.entityService.getEntityCounts(view.visibilityScope)).map(
         (entry) => [entry.entityType, entry.count],
       ),
     );
+    // Counted by role above: a type with records kept for their groups is
+    // counted again with those.
+    for (const entityType of new Set(
+      view.keptTargets?.map((target) => target.entityType),
+    ))
+      counts.set(
+        entityType,
+        await context.entityService.countEntities({
+          entityType,
+          options: { filter: view },
+        }),
+      );
     const registered = context.entityService.getEntityTypes();
     const collections = await collectionTypes(context);
     const containers = new Set(
@@ -75,7 +89,7 @@ export async function handleListTypes(
       const schema = context.entities.getEffectiveFrontmatterSchema(entityType);
       if (!schema && !media) continue;
       const count = counts.get(entityType) ?? 0;
-      const capabilities = deriveTypeCapabilities(
+      const capabilities = await deriveTypeCapabilities(
         context,
         entityType,
         count,
@@ -113,7 +127,7 @@ export async function handleListTypes(
         ...(entityType === SITE_TEXT_TYPE && { fieldsPerEntry: true }),
         ...(containedIn !== undefined && { containedIn }),
         ...definedFields({
-          refinesInto: refineTargetOf(
+          refinesInto: await refineTargetOf(
             context,
             entityType,
             access,

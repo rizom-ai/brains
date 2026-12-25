@@ -283,6 +283,8 @@ export { scopedDerivedId } from "./scoped-derived-id";
 export {
   changesBesideStatus,
   getPublishBoundaryState,
+  makesPublic,
+  makingPublicRefusal,
   requiredUpdateActions,
   updateActionsAt,
   type EntityWriteAction,

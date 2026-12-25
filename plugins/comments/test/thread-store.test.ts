@@ -37,9 +37,13 @@ describe("thread ids and visibility", () => {
   });
 
   it("is as closed as its entry, and never public", () => {
-    expect(threadVisibility("public")).toBe("shared");
-    expect(threadVisibility("shared")).toBe("shared");
-    expect(threadVisibility("restricted")).toBe("restricted");
+    expect(threadVisibility("public", {})).toBe("shared");
+    expect(threadVisibility("shared", {})).toBe("shared");
+    expect(threadVisibility("restricted", {})).toBe("restricted");
+    // For some people only, whatever its entry is.
+    const proposedFor = [tomas.userId];
+    expect(threadVisibility("public", { proposedFor })).toBe("restricted");
+    expect(threadVisibility("shared", { proposedFor })).toBe("restricted");
   });
 });
 

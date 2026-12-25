@@ -226,6 +226,7 @@ export {
 } from "@brains/plugins";
 export {
   conversationMessageMetadataSchema,
+  groupHeldMessageIds,
   jobProgressChannel,
   matchSpaceSelector,
   permissionToVisibilityScope,

@@ -1,25 +1,38 @@
 import type { EntityAction } from "@brains/templates";
+import { makingPublicRefusal } from "@brains/entity-service";
 import { actingPermissionLevel, type Tool } from "@brains/mcp-service";
 import type { SystemServices } from "./types";
 
+type ToolContext = Parameters<Tool["handler"]>[1];
+
 /**
- * The refusal of an entity action the caller's permission does not allow,
- * or undefined when it is allowed.
+ * The refusal of an entity action neither the caller's permission nor a
+ * group they are in allows, or undefined when it is allowed. A signed-in
+ * person's groups count wherever they ask: what they may do is not a
+ * question of who reads the answer. Nobody else has any.
  */
-export function entityActionRefusal(
+export async function entityActionRefusal(
   services: SystemServices,
   entityType: string,
   action: EntityAction,
-  context: Parameters<Tool["handler"]>[1],
-): { success: false; error: string } | undefined {
+  context: ToolContext,
+  /** Whether the action is asked for to make an entry public. */
+  toPublic = false,
+): Promise<{ success: false; error: string } | undefined> {
+  const { actor } = context;
+  const groups =
+    actor.kind === "user" ? await services.memberGroupNames(actor) : [];
   try {
     services.permissionService.assertEntityActionAllowed(
       entityType,
       action,
       actingPermissionLevel(context),
+      groups,
     );
     return undefined;
   } catch (error) {
+    if (action === "publish" && toPublic)
+      return { success: false, error: makingPublicRefusal(entityType, error) };
     if (error instanceof Error) {
       // What the system tools never write, a workspace's own action may.
       const elsewhere = systemToolsNeverWrite(services.permissionService)(

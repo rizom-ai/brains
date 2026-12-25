@@ -1,3 +1,4 @@
+import type { ContentVisibility } from "@brains/contracts";
 import type { ConfirmationGate, ToolResponse } from "@brains/mcp-service";
 import { isPlainRecord } from "@brains/utils/predicates";
 import { slugify } from "@brains/utils/string-utils";
@@ -15,6 +16,8 @@ export interface PreparedUploadItem {
   filename: string;
   entityType: string;
   title: string;
+  /** Who may read it once saved, stated or by default. */
+  visibility: ContentVisibility;
   /** The frontmatter the user stated for this file, shared and its own. */
   fields?: Record<string, unknown> | undefined;
   /** The failed entity this save replaces, when it retries one. */
@@ -56,10 +59,15 @@ function findCollision(items: PreparedUploadItem[]): string | undefined {
   return undefined;
 }
 
-function buildConfirmation(
-  items: PreparedUploadItem[],
-  visibility: CreateToolInput["visibility"],
-): { summary: string; completionSummary: string; preview: string } {
+function levelsOf(items: PreparedUploadItem[]): ContentVisibility[] {
+  return [...new Set(items.map(({ visibility }) => visibility))];
+}
+
+function buildConfirmation(items: PreparedUploadItem[]): {
+  summary: string;
+  completionSummary: string;
+  preview: string;
+} {
   return {
     summary: `Save ${items.length} uploaded files?`,
     completionSummary: `Saved ${items.length} uploaded files: ${items.map(label).join(", ")}.`,
@@ -73,7 +81,7 @@ function buildConfirmation(
             : []),
         ].join("\n"),
       ),
-      `Visibility: ${visibility ?? "public"}`,
+      `Visibility: ${levelsOf(items).join(", ")}`,
     ].join("\n"),
   };
 }
@@ -160,10 +168,15 @@ export async function createFromUploads(params: {
     return saveAll(items);
   }
 
-  const confirmation = buildConfirmation(items, input.visibility);
+  const confirmation = buildConfirmation(items);
+  // The level the confirmation shows, when a default other than public.
+  const levels = levelsOf(items);
+  const visibility =
+    input.visibility ??
+    (levels.length === 1 && levels[0] !== "public" ? levels[0] : undefined);
   const args = gate.buildArgs((confirmationToken) => ({
     entityType: input.entityType,
-    ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
+    ...(visibility !== undefined ? { visibility } : {}),
     source: {
       kind: "uploads" as const,
       items: input.source.items.map((request, index) => ({

@@ -1,6 +1,7 @@
 import type { StagedAsset } from "@brains/assets";
 import { z } from "@brains/utils/zod";
 import type { ActorRef } from "./actor-ref";
+import type { EntitySharingTarget } from "./auth-access";
 import type { BaseEntity } from "./base-entity";
 import type { ContentVisibility } from "./content-visibility";
 
@@ -108,6 +109,11 @@ export interface GetEntityRequest extends EntityReadOptions {
    * with elevated access must opt up explicitly.
    */
   visibilityScope?: ContentVisibility | undefined;
+  /**
+   * Restricted records kept for the reader's groups, admitted beside the
+   * scope while their sharing key is current. Never follows references.
+   */
+  keptTargets?: readonly EntitySharingTarget[] | undefined;
   /** Only an entity its type counts as published, as for published-only listings. */
   publishedOnly?: boolean | undefined;
   source?: SourceReadOption;

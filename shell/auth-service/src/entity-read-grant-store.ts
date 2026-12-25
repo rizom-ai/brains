@@ -185,6 +185,67 @@ export class EntityReadGrantStore {
     });
   }
 
+  /**
+   * A record one of the group's own members made for it, or an Admin did.
+   * The actor is checked in the write itself: being let in by a route is
+   * not being a member now.
+   */
+  async keepForGroup(
+    actorUserId: string,
+    groupId: string,
+    input: Target,
+  ): Promise<void> {
+    const target = entitySharingTargetSchema.parse(input);
+    await this.db.transaction(async (tx) => {
+      const [actor] = await tx
+        .select({ role: authUsers.role, personId: authUsers.personId })
+        .from(authUsers)
+        .where(
+          and(eq(authUsers.id, actorUserId), eq(authUsers.status, "active")),
+        );
+      const [member] = actor
+        ? await tx
+            .select({ id: authPeopleGroupMembers.id })
+            .from(authPeopleGroupMembers)
+            .where(
+              and(
+                eq(authPeopleGroupMembers.groupId, groupId),
+                eq(authPeopleGroupMembers.personId, actor.personId),
+              ),
+            )
+        : [];
+      const [group] = await tx
+        .select({ id: authPeopleGroups.id })
+        .from(authPeopleGroups)
+        .where(eq(authPeopleGroups.id, groupId));
+      if (!group || !actor || (actor.role !== "admin" && !member))
+        throw new Error(
+          "Only an active member of the group, or an Admin, keeps a record for it",
+        );
+      const [grant] = await tx
+        .insert(entityGroupReadGrants)
+        .values({
+          id: createPrefixedId("ergg"),
+          groupId,
+          entityType: target.entityType,
+          entityId: target.entityId,
+          sharingKey: target.sharingKey,
+          grantedBy: actorUserId,
+          createdAt: Date.now(),
+        })
+        .onConflictDoNothing()
+        .returning({ id: entityGroupReadGrants.id });
+      if (!grant) return;
+      await new AuthAuditStore(tx).append({
+        actorUserId,
+        action: "auth.entity_read.granted",
+        targetType: "entity_read_grant",
+        targetId: grant.id,
+        metadata: { groupId },
+      });
+    });
+  }
+
   async audience(
     input: Target,
     visibility: "shared" | "restricted",

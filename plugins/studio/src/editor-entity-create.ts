@@ -2,6 +2,7 @@ import {
   encodeEntityIdPath,
   canWriteVisibility,
   generateMarkdownWithFrontmatter,
+  makesPublic,
   entityIdPathSchema,
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
@@ -17,6 +18,7 @@ import { admittedGroupDescriptor } from "./editor-groupings";
 import {
   studioMutationOptions,
   recordStudioMutationAudit,
+  makingPublicDenied,
   requireEntityAction,
 } from "./editor-access";
 import {
@@ -37,6 +39,7 @@ import {
   validateAssignments,
 } from "./editor-validation";
 import type { StudioContext } from "./studio-context";
+import { GROUP_FIELD, keepingGroups, requestedGroup } from "./group-notes";
 import {
   prepareNoteDraft,
   readDraftSource,
@@ -87,6 +90,39 @@ function invalidCreatePayload(error: unknown, input: unknown): Response {
   );
 }
 
+type CreatePayload = z.infer<typeof createEntityPayloadSchema>;
+type KeepingGroup = Awaited<ReturnType<typeof keepingGroups>>[number];
+
+/**
+ * A new entry written for a group: restricted, whatever else was sent, and
+ * kept for that group once it is saved. Only one of the writer's own groups.
+ */
+async function forOwnGroup<Payload extends CreatePayload>(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  payload: Payload,
+): Promise<{ payload: Payload; group?: KeepingGroup } | Response> {
+  const name = requestedGroup(payload.frontmatter);
+  if (!name) return { payload };
+  const group = (await keepingGroups(context, access, payload.entityType)).find(
+    (one) => one.name.toLowerCase() === name.toLowerCase(),
+  );
+  if (!group) {
+    const message = "Choose one of your own groups.";
+    return jsonResponse(
+      { error: message, issues: [{ path: [GROUP_FIELD], message }] },
+      400,
+    );
+  }
+  return {
+    payload: {
+      ...payload,
+      frontmatter: { ...payload.frontmatter, visibility: "restricted" },
+    },
+    group,
+  };
+}
+
 /** Directory-sync is optional; only an explicit placement denial blocks creation. */
 async function resolvePlacement(
   context: StudioContext,
@@ -118,7 +154,7 @@ export async function handlePreviewDestination(
   }
   if (!context.entities.getEffectiveFrontmatterSchema(payload.entityType))
     return jsonResponse({ error: "Unknown entity type" }, 404);
-  const denied = requireEntityAction(
+  const denied = await requireEntityAction(
     context,
     payload.entityType,
     "create",
@@ -126,10 +162,21 @@ export async function handlePreviewDestination(
   );
   if (denied) return denied;
   await context.entities.ensureGroupingsCurrent();
-  const entity = prepareStudioCreation(context, payload);
+  const placed = await forOwnGroup(context, access, payload);
+  if (placed instanceof Response) return placed;
+  const entity = prepareStudioCreation(
+    context,
+    placed.payload,
+    await defaultVisibility(context, access, payload.entityType),
+  );
   if (entity instanceof Response) return entity;
-  if (!canWriteVisibility(access.permissionLevel, entity.visibility))
+  if (
+    !placed.group &&
+    !canWriteVisibility(access.permissionLevel, entity.visibility)
+  )
     return jsonResponse({ error: "Cannot create at this visibility" }, 403);
+  const publicDenied = await publishDenied(context, access, entity);
+  if (publicDenied) return publicDenied;
   const entityId = encodeEntityIdPath(payload.idPath);
   const placement = await resolvePlacement(
     context,
@@ -153,9 +200,42 @@ export async function handlePreviewDestination(
   });
 }
 
+/**
+ * Who reads a new entry that names no level: everyone, from someone who may
+ * publish its type, and otherwise everyone invited in.
+ */
+export async function defaultVisibility(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  entityType: string,
+): Promise<BaseEntity["visibility"]> {
+  return makesPublic(entityType, undefined, {}, context.entityService) &&
+    canWriteVisibility(access.permissionLevel, "shared") &&
+    (await makingPublicDenied(context, entityType, access))
+    ? "shared"
+    : "public";
+}
+
+/** The refusal of a new entry that would be public without the right to. */
+async function publishDenied(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  entity: Pick<BaseEntity, "entityType" | "visibility">,
+): Promise<Response | undefined> {
+  return makesPublic(
+    entity.entityType,
+    undefined,
+    entity,
+    context.entityService,
+  )
+    ? (await makingPublicDenied(context, entity.entityType, access))?.response
+    : undefined;
+}
+
 function prepareStudioCreation(
   context: StudioContext,
   payload: z.infer<typeof createEntityPayloadSchema>,
+  fallback: BaseEntity["visibility"],
 ):
   | (Partial<BaseEntity> &
       Pick<BaseEntity, "entityType" | "content" | "metadata" | "visibility">)
@@ -182,7 +262,7 @@ function prepareStudioCreation(
   const visibility = resolveStudioVisibility(
     payload.frontmatter,
     context.entityService.getEntityTypeConfig(entityType).fixedVisibility ??
-      "public",
+      fallback,
   );
   if (!visibility.success) return visibility.response;
   const bodyFields = raw ? undefined : context.shapes.bodyFields(entityType);
@@ -257,7 +337,7 @@ export async function handleCreateEntity(
     return jsonResponse({ error: `Unknown entity type: ${entityType}` }, 404);
   }
 
-  const actionDenied = requireEntityAction(
+  const actionDenied = await requireEntityAction(
     context,
     entityType,
     "create",
@@ -339,9 +419,21 @@ export async function handleCreateEntity(
     source = draft.source;
     payload = { ...payload, body: draft.body, frontmatter: draft.frontmatter };
   }
-  const entity = prepareStudioCreation(context, payload);
+  const placed = await forOwnGroup(context, access, payload);
+  if (placed instanceof Response) return placed;
+  payload = placed.payload;
+  const { group } = placed;
+  const entity = prepareStudioCreation(
+    context,
+    payload,
+    await defaultVisibility(context, access, entityType),
+  );
   if (entity instanceof Response) return entity;
-  if (!canWriteVisibility(access.permissionLevel, entity.visibility)) {
+  // A member writes for their own group what their role alone may not.
+  if (
+    !group &&
+    !canWriteVisibility(access.permissionLevel, entity.visibility)
+  ) {
     await recordStudioMutationAudit(
       recordAuditEvent,
       access,
@@ -367,12 +459,9 @@ export async function handleCreateEntity(
   if (assignmentError) return assignmentError;
 
   // Recheck at the persistence boundary after adapter-derived policy fields.
-  const persistenceDenied = requireEntityAction(
-    context,
-    entityType,
-    "create",
-    access,
-  );
+  const persistenceDenied =
+    (await requireEntityAction(context, entityType, "create", access)) ??
+    (await publishDenied(context, access, entity));
   if (persistenceDenied) {
     await recordStudioMutationAudit(
       recordAuditEvent,
@@ -458,6 +547,35 @@ export async function handleCreateEntity(
         409,
       );
     throw error;
+  }
+  if (group) {
+    const address = { entityType, id: result.entityId };
+    try {
+      await context
+        .entitySharing()
+        .keep(access.principal, address, group.groupId);
+    } catch {
+      // Unkept it would be an Admin's alone, and lost to its writer.
+      await context.entityService.deleteEntity({
+        ...address,
+        options: studioMutationOptions(access),
+      });
+      await recordStudioMutationAudit(
+        recordAuditEvent,
+        access,
+        "create",
+        "denied",
+        entityType,
+        undefined,
+        "visibility-policy",
+      );
+      return jsonResponse(
+        {
+          error: `Could not keep this for ${group.name}. Nothing was saved. Try again.`,
+        },
+        409,
+      );
+    }
   }
   await recordStudioMutationAudit(
     recordAuditEvent,

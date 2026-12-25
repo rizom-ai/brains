@@ -246,10 +246,13 @@ export function StudioEditorPane(
   const editable = canEdit || presentation === "split";
   // A draft saves as it is typed; a published entry changes on the site
   // only through Publish changes.
-  // A change to who can read a note-derived draft waits for an explicit Save.
+  // A change to who can read a note-derived draft waits for an explicit Save,
+  // as does one its editor could not take back, such as moving a group's
+  // entry to everyone invited in.
   const changingAudience =
     mode.kind === "edit" &&
-    mode.entity.sourceNoteId !== undefined &&
+    (mode.entity.sourceNoteId !== undefined ||
+      mode.entity.accessFields !== undefined) &&
     editor.draft["visibility"] !== mode.entity.frontmatter["visibility"];
   const { needsReview } = editor;
   const [reviewing, setReviewing] = useState<typeof editor | null>(null);

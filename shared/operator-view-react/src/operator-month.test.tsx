@@ -170,6 +170,73 @@ describe("month block", () => {
   });
 });
 
+/** The markup of the chosen day's events, under the grid. */
+function agenda(html: string): string {
+  const at = html.indexOf("data-month-agenda");
+  if (at < 0) throw new Error("No list for the chosen day");
+  return html.slice(at);
+}
+
+describe("month block on a narrow screen", () => {
+  it("lets each day be chosen, and says how much it holds", () => {
+    const html = render();
+    expect(cell(html, "2027-03-11")).toMatch(
+      /<button[^>]*data-month-pick=""[^>]*aria-label="11 March, 4 events"/,
+    );
+    expect(cell(html, "2027-03-08")).toContain('aria-label="8 March, 1 event"');
+    expect(cell(html, "2027-03-09")).toContain(
+      'aria-label="9 March, nothing planned"',
+    );
+  });
+
+  it("marks a day's events as dots, three at most", () => {
+    const html = render();
+    const dots = (day: string): number =>
+      cell(html, day).split("data-month-dot=").length - 1;
+    expect(dots("2027-03-08")).toBe(1);
+    expect(dots("2027-03-11")).toBe(3);
+    expect(dots("2027-03-09")).toBe(0);
+  });
+
+  it("opens on today, with its events under the grid", () => {
+    const html = render();
+    expect(cell(html, "2027-03-10")).toMatch(
+      /data-month-pick=""[^>]*aria-pressed="true"/,
+    );
+    expect(agenda(html)).toContain("Wednesday 10 March");
+    expect(agenda(html)).toContain("Nothing planned.");
+  });
+
+  it("opens on the first day with something planned when today is in another month", () => {
+    const html = renderToStaticMarkup(
+      <OperatorViewRenderer
+        data={{
+          view: {
+            blocks: [
+              {
+                type: "month",
+                id: "grid",
+                label: "March 2027",
+                month: "2027-03",
+                today: "2026-12-25",
+                items: [
+                  { id: "talk", day: "2027-03-16", title: "Talk" },
+                  { id: "early", day: "2027-03-08", title: "Early" },
+                ],
+              },
+            ],
+          },
+        }}
+        onAction={async () => ({})}
+        onOpenEntity={() => {}}
+        renderHead={false}
+      />,
+    );
+    expect(agenda(html)).toContain("Monday 8 March");
+    expect(agenda(html)).toContain("Early");
+  });
+});
+
 describe("month block in the browser", () => {
   let restoreGlobals: RestoreGlobals | undefined;
   let windowInstance: Window | undefined;
@@ -250,6 +317,64 @@ describe("month block in the browser", () => {
     if (!event) throw new Error("Expected a button for the planning event");
 
     await act(async () => event.click());
+
+    expect(opened).toEqual(["event:planning-1"]);
+  });
+
+  it("lists every event of the day that is chosen, and opens one from there", async () => {
+    windowInstance = new Window({ url: "https://brain.test/studio" });
+    restoreGlobals = installDomGlobals(windowInstance, {
+      Event: windowInstance.Event,
+      MutationObserver: windowInstance.MutationObserver,
+      getComputedStyle: windowInstance.getComputedStyle.bind(windowInstance),
+      matchMedia: windowInstance.matchMedia.bind(windowInstance),
+    });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const created = createRoot(container);
+    root = created;
+    const opened: string[] = [];
+    await act(async () =>
+      created.render(
+        <OperatorViewRenderer
+          data={data}
+          onAction={async () => ({})}
+          onOpenEntity={(entityType, id) => opened.push(`${entityType}:${id}`)}
+          renderHead={false}
+        />,
+      ),
+    );
+    const pick = (day: string): HTMLButtonElement => {
+      const button = container.querySelector<HTMLButtonElement>(
+        `[data-month-day="${day}"] button[data-month-pick]`,
+      );
+      if (!button) throw new Error(`No way to choose ${day}`);
+      return button;
+    };
+    const listed = (): string[] =>
+      Array.from(
+        container.querySelectorAll("[data-month-agenda] [data-month-event]"),
+        (item) => item.getAttribute("data-month-event") ?? "",
+      );
+
+    await act(async () => pick("2027-03-11").click());
+
+    expect(pick("2027-03-11").getAttribute("aria-pressed")).toBe("true");
+    expect(pick("2027-03-10").getAttribute("aria-pressed")).toBe("false");
+    expect(container.querySelector("[data-month-agenda] h3")?.textContent).toBe(
+      "Thursday 11 March",
+    );
+    // All four, the one the cell leaves out too.
+    expect(listed()).toEqual(["kickoff", "retreat", "review", "dinner"]);
+
+    await act(async () => pick("2027-03-17").click());
+    const planning = Array.from(
+      container.querySelectorAll<HTMLButtonElement>(
+        "[data-month-agenda] button",
+      ),
+    ).find((button) => button.textContent === "17 March, 13:00 Planning");
+    if (!planning) throw new Error("Expected the planning event in the list");
+    await act(async () => planning.click());
 
     expect(opened).toEqual(["event:planning-1"]);
   });

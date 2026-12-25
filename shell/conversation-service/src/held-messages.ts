@@ -7,10 +7,29 @@ import { coerceConversationMetadata } from "./metadata";
  */
 export const ANSWER_LEVEL_METADATA_KEY = "answerLevel" as const;
 
+/**
+ * On an answer made from records kept for people groups: the groups. It is
+ * theirs, whatever level it was given at. A set beside `groupId`, which says
+ * whose room a message was said in.
+ */
+export const GROUP_RECORDS_METADATA_KEY = "groupRecordsOf" as const;
+
 interface StoredMessage {
   id: string;
   role: string;
   metadata?: unknown;
+}
+
+/** The groups whose own records an answer was made from. */
+export function groupRecordsOf(
+  message: Pick<StoredMessage, "metadata">,
+): string[] {
+  const groups = coerceConversationMetadata(message.metadata)[
+    GROUP_RECORDS_METADATA_KEY
+  ];
+  if (groups === undefined) return [];
+  // Anything but a list names a group nobody is in.
+  return Array.isArray(groups) ? groups.map(String) : [String(groups)];
 }
 
 /** Whether what an answer was made from is known to be the team's to read. */
@@ -20,7 +39,10 @@ export function isTeamReadableAnswer(
   const metadata = coerceConversationMetadata(message.metadata);
   const level =
     metadata[ANSWER_LEVEL_METADATA_KEY] ?? metadata["userPermissionLevel"];
-  return level === "public" || level === "trusted";
+  return (
+    (level === "public" || level === "trusted") &&
+    groupRecordsOf(message).length === 0
+  );
 }
 
 /**
@@ -31,13 +53,35 @@ export function isTeamReadableAnswer(
 export function heldMessageIds(
   messages: readonly StoredMessage[],
 ): ReadonlySet<string> {
+  return withQuestions(messages, isTeamReadableAnswer);
+}
+
+/**
+ * Each answer made from the records of a group outside these, and the
+ * question it answers: for someone in these groups now, reading alone. For
+ * any other reader there are none.
+ */
+export function groupHeldMessageIds(
+  messages: readonly StoredMessage[],
+  memberGroupIds: readonly string[],
+): ReadonlySet<string> {
+  return withQuestions(messages, (message) =>
+    groupRecordsOf(message).every((id) => memberGroupIds.includes(id)),
+  );
+}
+
+/** The answers that may not be read, each with the question before it. */
+function withQuestions(
+  messages: readonly StoredMessage[],
+  isReadable: (answer: StoredMessage) => boolean,
+): ReadonlySet<string> {
   const { held } = messages.reduceRight(
     (state, message) => {
       if (message.role === "user") {
         if (state.answerHeld) state.held.add(message.id);
         return { ...state, answerHeld: false };
       }
-      if (isTeamReadableAnswer(message)) return state;
+      if (isReadable(message)) return state;
       state.held.add(message.id);
       return { ...state, answerHeld: true };
     },

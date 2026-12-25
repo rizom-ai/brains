@@ -42,6 +42,10 @@ describe("a note captured on Home", () => {
       "public",
       "shared",
     ]);
+    // Someone who may not publish a note is not offered Public.
+    expect(noteAudiences("trusted", true).map((a) => a.value)).toEqual([
+      "shared",
+    ]);
     expect(noteAudiences("admin").map((a) => a.value)).toEqual([
       "public",
       "shared",

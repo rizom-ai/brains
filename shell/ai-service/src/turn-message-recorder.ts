@@ -7,10 +7,12 @@
 
 import type { AskedBefore, AssistantTurn } from "@brains/contracts";
 import { getGuestDisplayCards } from "@brains/contracts/chat";
-import type {
-  ConversationMessageActor,
-  ConversationMessageSource,
-  IConversationService,
+import {
+  groupRecordsOf,
+  type ConversationMessageActor,
+  type ConversationMessageSource,
+  type IConversationService,
+  type Message,
 } from "@brains/conversation-service";
 import type { IBrainCharacterService } from "@brains/identity-service";
 import type {
@@ -24,7 +26,8 @@ import type {
   EntityMemoryRef,
 } from "./entity-memory-refs";
 import type { UserPermissionLevel } from "@brains/templates";
-import type { SharedPlace } from "./shared-place";
+import type { SharedPlace, TurnLevels } from "./shared-place";
+import { historyForTurn } from "./conversation-messages";
 import { buildAssistantActor } from "./assistant-actor";
 import { buildMessageMetadata, withMessageMetadata } from "./message-metadata";
 
@@ -45,6 +48,7 @@ export interface TurnMessageRecorderDeps {
   identityService: IBrainCharacterService;
   assistantAgentId: string | undefined;
   canonicalIdentityResolver: AgentConfig["canonicalIdentityResolver"];
+  memberGroupIds: AgentConfig["memberGroupIds"];
 }
 
 export interface MemberMessageMetadataParams {
@@ -59,6 +63,8 @@ export interface MemberMessageMetadataParams {
   assistantTurn?: AssistantTurn | undefined;
   /** The lowest level that may read everything the answer was made from. */
   answerLevel?: UserPermissionLevel | undefined;
+  /** The groups whose own records the answer was made from. */
+  groupRecordsOf?: readonly string[] | undefined;
   actorAlreadyEnriched?: boolean;
 }
 
@@ -105,6 +111,26 @@ export class TurnMessageRecorder {
 
   constructor(deps: TurnMessageRecorderDeps) {
     this.deps = deps;
+  }
+
+  /** The conversation so far, as the model may read it for this turn. */
+  public async historyFor(
+    conversationId: string,
+    turn: TurnLevels,
+    asker: ConversationMessageActor | null,
+  ): Promise<Message[]> {
+    const stored = await this.deps.conversationService.getMessages(
+      conversationId,
+      { limit: 50 },
+    );
+    // Membership is asked now, and only when an answer depends on it.
+    const memberGroupIds =
+      turn.groupReads &&
+      asker &&
+      stored.some((message) => groupRecordsOf(message).length > 0)
+        ? await this.deps.memberGroupIds?.(asker.identity)
+        : undefined;
+    return historyForTurn(stored, turn, memberGroupIds);
   }
 
   /** A reply in the brain's own voice, attributed to its assistant actor. */
