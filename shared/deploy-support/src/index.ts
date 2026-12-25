@@ -139,6 +139,7 @@ export const deployScriptNames = [
   "hetzner-api.ts",
   "install-health-watchdog.ts",
   "install-nightly-backup.ts",
+  "move-brain-volume.ts",
   "origin-firewall.ts",
   "predeploy-backup-capture.ts",
   "predeploy-backup-remote-steps.ts",
@@ -185,6 +186,7 @@ const deployScriptFingerprints: Record<DeployScriptName, string> = {
   "hetzner-api.ts": "export async function hetznerRequest",
   "install-health-watchdog.ts": "/usr/local/sbin/brains-health-watchdog",
   "install-nightly-backup.ts": "/usr/local/sbin/brains-nightly-backup",
+  "move-brain-volume.ts": "export async function moveBrainVolume",
   "origin-firewall.ts": "export async function ensureOriginFirewall",
   "predeploy-backup-capture.ts": "export async function capturePredeployBackup",
   "predeploy-backup-remote-steps.ts":
