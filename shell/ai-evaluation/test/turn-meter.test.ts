@@ -27,7 +27,10 @@ describe("measureTurn", () => {
   it("records completed results only for later steps of the same generation", async () => {
     const operation = tool({
       inputSchema: z.strictObject({}),
-      execute: async () => ({ success: false, error: "refused" }),
+      execute: async (_, { toolCallId }) => {
+        if (toolCallId === "scan-2") throw new Error("retry failed");
+        return { success: false, error: "refused" };
+      },
     });
     async function run(steps: string[][]): Promise<void> {
       let index = 0;
@@ -60,7 +63,7 @@ describe("measureTurn", () => {
     }
     const turn = await measureTurn(async () => {
       await run([["scan"], ["report"]]);
-      await run([["scan"], ["scan", "report"]]);
+      await run([["scan"], ["scan", "report"], ["report"]]);
       await run([["scan", "report"]]);
     });
     expect(turn.toolOrder).toEqual([
@@ -69,6 +72,8 @@ describe("measureTurn", () => {
       // An earlier scan doesn't make an overlapping refresh safe to report.
       { toolName: "scan", priorResults: [] },
       { toolName: "scan", priorResults: [] },
+      { toolName: "report", priorResults: [] },
+      // The failed retry cannot leave the original scan as evidence either.
       { toolName: "report", priorResults: [] },
       { toolName: "scan", priorResults: [] },
       { toolName: "report", priorResults: [] },

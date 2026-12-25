@@ -1737,14 +1737,14 @@ describe("TestRunner", () => {
                 {
                   toolName: "report",
                   shouldBeCalled: true,
-                  afterResultOf: "scan",
+                  afterSingleResultOf: "scan",
                 },
               ],
             },
           });
           expect(result.turnResults).toHaveLength(2);
           expect(result.failures.map((f) => f.criterion)).toEqual(
-            sameTurn ? [] : ["afterResultOf"],
+            sameTurn ? [] : ["afterSingleResultOf"],
           );
         },
       );

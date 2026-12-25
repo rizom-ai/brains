@@ -194,21 +194,21 @@ function evaluateExpectedTools(
 
     if (!expected.shouldBeCalled || !wasCalled) continue;
 
-    const prior = expected.afterResultOf;
+    const prior = expected.afterSingleResultOf;
     if (prior !== undefined) {
       const observed = toolOrder.filter(
         ({ toolName }) => toolName === expected.toolName,
       );
       const passed =
         observed.length === matchingCalls.length &&
-        toolCalls.some(({ toolName }) => toolName === prior) &&
+        toolCalls.filter(({ toolName }) => toolName === prior).length === 1 &&
         observed.every(({ priorResults }) => priorResults.includes(prior));
       results.push({
-        criterion: "afterResultOf",
+        criterion: "afterSingleResultOf",
         expected: prior,
         actual: observed.map(({ priorResults }) => priorResults),
         passed,
-        message: `${expected.toolName} must follow a completed ${prior} in a later model step`,
+        message: `${expected.toolName} must follow exactly one completed ${prior} in a later model step`,
       });
     }
 

@@ -42,8 +42,8 @@ function ensureRegistered(): void {
         turn.resultsByGeneration.get(callId) ?? new Set<string>();
       // Parallel calls in this step cannot have seen one another's results.
       // A repeated prerequisite in this step supersedes its old result.
-      const current = new Set(toolCalls.map(({ toolName }) => toolName));
-      const priorResults = [...completed].filter((name) => !current.has(name));
+      for (const { toolName } of toolCalls) completed.delete(toolName);
+      const priorResults = [...completed];
       for (const { toolName } of toolCalls)
         turn.toolOrder.push({ toolName, priorResults });
       for (const { toolName } of toolResults) completed.add(toolName);

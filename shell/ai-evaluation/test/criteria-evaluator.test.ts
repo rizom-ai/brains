@@ -8,6 +8,7 @@ describe("evaluateCriteria", () => {
     const parallel = { toolName: "report", priorResults: [] };
     for (const [tools, toolOrder, passed] of [
       [calls, [after], true],
+      [[...calls, { toolName: "scan" }], [after], false],
       [calls, [parallel], false],
       [calls, [], false],
       [[...calls, { toolName: "report" }], [parallel, after], false],
@@ -16,7 +17,11 @@ describe("evaluateCriteria", () => {
       const results = evaluateCriteria(
         {
           expectedTools: [
-            { toolName: "report", shouldBeCalled: true, afterResultOf: "scan" },
+            {
+              toolName: "report",
+              shouldBeCalled: true,
+              afterSingleResultOf: "scan",
+            },
           ],
         },
         { text: "", toolOrder: [...toolOrder] },
