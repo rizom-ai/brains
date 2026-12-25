@@ -9,7 +9,7 @@ import type { AskedBefore, AssistantTurn } from "@brains/contracts";
 import { getGuestDisplayCards } from "@brains/contracts/chat";
 import {
   groupRecordsOf,
-  isFromSharedCopy,
+  hasReadCopy,
   type ConversationMessageActor,
   type ConversationMessageSource,
   type IConversationService,
@@ -72,6 +72,7 @@ export interface MemberMessageMetadataParams {
   groupRecordsOf?: readonly string[] | undefined;
   /** The answer may hold what another brain shared with this one. */
   fromSharedCopy?: boolean | undefined;
+  readSharedCopy?: boolean | undefined;
   actorAlreadyEnriched?: boolean;
 }
 
@@ -156,6 +157,7 @@ export class TurnMessageRecorder {
         actor: this.getAssistantActor(),
         source: this.buildAssistantSource(channelId, channelName),
         ...metadata,
+        readSharedCopy: hasReadSharedCopy(),
         fromSharedCopy: await this.mayHoldSharedCopy(
           conversationId,
           metadata.userPermissionLevel,
@@ -165,7 +167,8 @@ export class TurnMessageRecorder {
   }
 
   /**
-   * Whether this turn read a copy, or an earlier answer it builds on did. A
+   * Whether this turn read a copy, or an earlier answer it builds on did
+   * itself: one that only came after such an answer passes nothing on. A
    * public turn is given no answer from above its level, and no copy is public.
    */
   private async mayHoldSharedCopy(
@@ -178,7 +181,7 @@ export class TurnMessageRecorder {
       conversationId,
       { limit: HISTORY_LIMIT },
     );
-    return earlier.some(isFromSharedCopy);
+    return earlier.some(hasReadCopy);
   }
 
   /** A reply to a visitor: no actor, no source, public sources only. */
