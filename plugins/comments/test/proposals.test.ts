@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { CommentProposal, CommentThread } from "@brains/contracts";
+import { permissionToVisibilityScope } from "@brains/entity-service";
 import { createTestDirectory } from "@brains/test-utils";
 import {
   BODY,
@@ -171,6 +172,95 @@ describe("comments the brain proposes", () => {
       tomas,
     );
     expect(await threads(admin)).toHaveLength(1);
+  });
+
+  /** The `comment` records a plain read gives at a permission level. */
+  const records = (
+    level: "admin" | "trusted",
+  ): ReturnType<Brain["service"]["listEntities"]> =>
+    brain.service.listEntities({
+      entityType: "comment",
+      options: {
+        filter: { visibilityScope: permissionToVisibilityScope(level) },
+      },
+    });
+
+  it("is no record a plain read gives the team while it is for some of them only", async () => {
+    await brain.store.propose({ ...fromTheRoom, audience: [tomas.userId] });
+
+    expect(await records("trusted")).toEqual([]);
+    // As any restricted record: an admin's plain read has it.
+    expect(await records("admin")).toHaveLength(1);
+    // Those it was said among still have it from the comments service.
+    expect(await proposals(tomas)).toHaveLength(1);
+    expect(await proposals(noor)).toEqual([]);
+  });
+
+  it("stays from the team's plain reads when its entry changes, is renamed or is made public", async () => {
+    await brain.store.propose({ ...fromTheRoom, audience: [tomas.userId] });
+    const changed = await rewrite(
+      brain,
+      "lantern-night",
+      doc(BODY.replace("go out at eleven", "go out at half past eleven")),
+      "public",
+    );
+    await brain.store.entryChanged(changed, changed.content);
+    expect(await records("trusted")).toEqual([]);
+    expect(await proposals(tomas)).toHaveLength(1);
+
+    await seed(brain, "lantern-evening", changed.content);
+    await brain.store.entryRenamed("note", "lantern-night", "lantern-evening");
+    expect(await records("trusted")).toEqual([]);
+    expect(
+      await brain.store.proposals("note", "lantern-evening", tomas),
+    ).toHaveLength(1);
+  });
+
+  it("is read as its entry is once one of its people accepts it", async () => {
+    await seed(brain, "harbor-agreement", doc(BODY, "Harbor"), "restricted");
+    const audience = [tomas.userId, admin.userId];
+    await brain.store.propose({ ...fromTheRoom, audience });
+    await brain.store.propose({
+      ...fromTheRoom,
+      entityId: "harbor-agreement",
+      audience,
+    });
+    const [open] = await proposals(tomas);
+    await brain.store.act({ act: "accept", threadId: open?.id ?? "" }, tomas);
+    const [closed] = await brain.store.proposals(
+      "note",
+      "harbor-agreement",
+      admin,
+    );
+    await brain.store.act({ act: "accept", threadId: closed?.id ?? "" }, admin);
+
+    expect((await records("trusted")).map(({ id }) => id)).toEqual([
+      open?.id ?? "",
+    ]);
+    expect(await records("admin")).toHaveLength(2);
+  });
+
+  it("is taken from the team's plain reads when it was stored before that was so", async () => {
+    await brain.store.propose({ ...fromTheRoom, audience: [tomas.userId] });
+    await brain.store.propose({ ...fromTheRoom, key: "for-everyone" });
+    const stored = await records("admin");
+    const limited = stored.find(({ metadata }) => metadata["proposedFor"]);
+    const open = stored.find(({ metadata }) => !metadata["proposedFor"]);
+    if (!limited || !open) throw new Error("Two proposals were not stored");
+    await brain.service.updateEntity({
+      entity: { ...limited, visibility: "shared" },
+    });
+    expect(await records("trusted")).toHaveLength(2);
+    const failed: string[] = [];
+    const repair = (): Promise<number> =>
+      brain.store.narrowProposals((id) => failed.push(id));
+
+    expect(await repair()).toBe(1);
+
+    expect((await records("trusted")).map(({ id }) => id)).toEqual([open.id]);
+    expect(await proposals(tomas)).toHaveLength(2);
+    expect(await repair()).toBe(0);
+    expect(failed).toEqual([]);
   });
 
   it("is no thread to answer, resolve or attach while it is a proposal", async () => {

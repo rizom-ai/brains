@@ -60,6 +60,12 @@
 + auth-service|handler|POST|/webauthn/auth/verify|exact|true
 + auth-service|handler|POST|/webauthn/register/options|exact|true
 + auth-service|handler|POST|/webauthn/register/verify|exact|true
++ calendar|handler|GET|/api/connections/google-calendar|exact|true
++ calendar|handler|GET|/calendar/feed|prefix|true
++ calendar|handler|GET|/calendar/google/oauth/callback|exact|true
++ calendar|handler|GET|/calendar/google/oauth/start|exact|true
++ calendar|handler|GET|/calendar/public.ics|exact|true
++ calendar|handler|POST|/api/connections/google-calendar|exact|true
 + contact|handler|GET|/_forms/contact|claim|true
 + contact|handler|GET|/contact/thanks|exact|true
 + contact|handler|GET|/contact|exact|true
