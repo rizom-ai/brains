@@ -53,6 +53,8 @@ import {
 import packageJson from "../package.json";
 
 const SETUP_URL_TOOL = "auth-service_get_passkey_setup_url";
+/** Not a tool: it ends a mailed link, so only the operator can run it. */
+const NEW_SETUP_LINK_COMMAND = "brain auth new-setup-link";
 
 /** First-passkey setup email recipient. The email's copy is built in. */
 const setupEmailSchema: z.ZodString = z.string().email();
@@ -220,7 +222,8 @@ interface AuthServiceState {
 /**
  * Hand the first-passkey setup link to the brain's owner: by email when mail
  * can deliver it, and in the log otherwise, since nobody can sign in yet to
- * ask for it.
+ * ask for it. The log says when it went by mail: a mail that never arrives
+ * would otherwise leave no trace of how to get in.
  */
 async function announceSetupLink(
   runtime: ServiceRuntime,
@@ -228,18 +231,23 @@ async function announceSetupLink(
   service: AuthService,
 ): Promise<void> {
   const setup = await service.getPasskeySetupRequired();
-  if (!setup) return;
-
-  if (config.setupEmail) {
-    const mail = await requestSetupEmail(
-      runtime,
-      config,
-      service,
-      setup,
-      config.setupEmail,
+  const mail =
+    setup && config.setupEmail
+      ? await requestSetupEmail(
+          runtime,
+          config,
+          service,
+          setup,
+          config.setupEmail,
+        )
+      : "not-configured";
+  if (await service.awaitsMailedSetup()) {
+    runtime.logger.warn(
+      `Nobody can sign in yet: the setup link was sent by mail. If it did not arrive, check MAIL_TO and get a new link on this machine with: ${NEW_SETUP_LINK_COMMAND}`,
     );
-    if (mail === "configured") return;
+    return;
   }
+  if (!setup || mail === "configured") return;
 
   runtime.logger.warn(
     `Passkey setup required: ${setup.setupUrl} (works once, until ${new Date(setup.expiresAt * 1000).toISOString()}; restart the brain for a new link)`,

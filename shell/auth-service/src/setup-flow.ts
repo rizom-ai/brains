@@ -206,16 +206,45 @@ export class SetupFlow {
         }
         setupToken = await this.createSetupToken();
       }
-      if (!setupToken) return undefined;
-      return {
-        setupUrl: absoluteUrl(
-          issuer,
-          `/setup?token=${encodeURIComponent(setupToken.token)}`,
-        ),
-        expiresAt: setupToken.expiresAt,
-        setupTokenId: setupTokenId(setupToken.token),
-      };
+      return setupToken ? this.asRequired(issuer, setupToken) : undefined;
     });
+  }
+
+  /**
+   * A new first-passkey link in place of any before it, a mailed one
+   * included. For the operator of the machine only: asked for from anywhere
+   * else, it would let someone end the link the owner was sent.
+   */
+  replaceSetupLink(issuer: string): Promise<PasskeySetupRequired | undefined> {
+    return this.setupOperations.run(async () =>
+      (await this.isSetUp())
+        ? undefined
+        : this.asRequired(issuer, await this.createSetupToken()),
+    );
+  }
+
+  /** Whether the owner's way in is a link that was mailed to them. */
+  async awaitsMailedSetup(): Promise<boolean> {
+    return (
+      !(await this.isSetUp()) &&
+      (await this.setupStateStore.hasActiveSetupDelivery(
+        Math.floor(Date.now() / 1000),
+      ))
+    );
+  }
+
+  private asRequired(
+    issuer: string,
+    setupToken: SetupTokenState,
+  ): PasskeySetupRequired {
+    return {
+      setupUrl: absoluteUrl(
+        issuer,
+        `/setup?token=${encodeURIComponent(setupToken.token)}`,
+      ),
+      expiresAt: setupToken.expiresAt,
+      setupTokenId: setupTokenId(setupToken.token),
+    };
   }
 
   async createUserPasskeySetup(
@@ -232,14 +261,7 @@ export class SetupFlow {
       userId,
       options,
     );
-    return {
-      setupUrl: absoluteUrl(
-        issuer,
-        `/setup?token=${encodeURIComponent(setupToken.token)}`,
-      ),
-      expiresAt: setupToken.expiresAt,
-      setupTokenId: setupTokenId(setupToken.token),
-    };
+    return this.asRequired(issuer, setupToken);
   }
 
   consumeTargetedSetupTokensForUser(userId: string): Promise<number> {

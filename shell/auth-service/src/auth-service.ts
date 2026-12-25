@@ -878,6 +878,26 @@ export class AuthService implements AuthBackend {
     });
   }
 
+  /**
+   * A new first-passkey link that ends the one before it, even one that was
+   * mailed; undefined once someone can sign in. Only for the operator at the
+   * machine: no route or tool offers it.
+   */
+  async replaceSetupLink(): Promise<PasskeySetupRequired | undefined> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return this.runtime.getPasskeySetupCoordinator().replaceSetupLink();
+    });
+  }
+
+  /** Whether nobody can sign in yet and the setup link went out by mail. */
+  async awaitsMailedSetup(): Promise<boolean> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return this.runtime.getPasskeySetupCoordinator().awaitsMailedSetup();
+    });
+  }
+
   async hasSetupEmailDelivery(
     setupTokenIdValue: string,
     recipient: string,

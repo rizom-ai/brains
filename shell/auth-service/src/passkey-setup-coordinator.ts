@@ -143,6 +143,16 @@ export class PasskeySetupCoordinator {
     });
   }
 
+  replaceSetupLink(
+    issuer: string = this.issuer,
+  ): Promise<PasskeySetupRequired | undefined> {
+    return this.setupFlow.replaceSetupLink(issuer);
+  }
+
+  awaitsMailedSetup(): Promise<boolean> {
+    return this.setupFlow.awaitsMailedSetup();
+  }
+
   hasSetupEmailDelivery(
     setupTokenIdValue: string,
     recipient: string,

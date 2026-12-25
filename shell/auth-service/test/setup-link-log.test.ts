@@ -31,6 +31,7 @@ interface Boot {
   log: string;
   links: string[];
   mailed: number;
+  mail: string;
   service: AuthService;
 }
 
@@ -53,9 +54,11 @@ async function boot(
   });
   const mail = options.mail;
   let mailed = 0;
+  let mailText = "";
   if (mail) {
-    harness.subscribe(notificationsSendContract.name, async () => {
+    harness.subscribe(notificationsSendContract.name, async (message) => {
       mailed += 1;
+      mailText = JSON.stringify(message.payload);
       return { success: true, data: mail };
     });
   }
@@ -72,6 +75,7 @@ async function boot(
     log,
     links: log.match(LINK) ?? [],
     mailed,
+    mail: mailText,
     service: authServiceOf(harness.getMockShell().getAuthRegistry()),
   };
 }
@@ -162,5 +166,71 @@ describe("the first setup link in the log", () => {
 
     expect(command.links).toHaveLength(0);
     expect(await opens(running.service, running.links[0] ?? "")).toBe(true);
+  });
+});
+
+describe("a setup link that was sent by mail", () => {
+  const MAILED = {
+    setupEmail: "ownre@example.com",
+    mail: { status: "sent" },
+  } as const;
+  const COMMAND = "brain auth new-setup-link";
+
+  function linkIn(mail: string): string {
+    const [link] = mail.match(LINK) ?? [];
+    if (!link) throw new Error("expected a link in the mail");
+    return link;
+  }
+
+  it("is named in the log at every boot until it is used, never shown", async () => {
+    const storageDir = await tempStorageDir();
+    const first = await boot(storageDir, MAILED);
+    const second = await boot(storageDir, MAILED);
+
+    expect(second.mailed).toBe(0);
+    for (const { log } of [first, second]) {
+      expect(log).toContain("sent by mail");
+      expect(log).toContain(COMMAND);
+      expect(log).toContain("MAIL_TO");
+      expect(log).not.toContain("setup_");
+      expect(log).not.toContain("ownre@example.com");
+    }
+
+    await seedRuntimePasskeyCredential(storageDir);
+    expect((await boot(storageDir, MAILED)).log).not.toContain(COMMAND);
+  });
+
+  it("is not claimed when delivery was not confirmed", async () => {
+    const { log } = await boot(await tempStorageDir(), {
+      setupEmail: "owner@example.com",
+      mail: { status: "failed", failure: "delivery-failed" },
+    });
+
+    expect(log).not.toContain("sent by mail");
+  });
+
+  it("is replaced by the operator, and stops working", async () => {
+    const storageDir = await tempStorageDir();
+    const running = await boot(storageDir, MAILED);
+    const mailedLink = linkIn(running.mail);
+    expect(await opens(running.service, mailedLink)).toBe(true);
+    const command = await boot(storageDir, { ...MAILED, registerOnly: true });
+    // Asking for the link, as any Admin client can, leaves the mailed one be.
+    expect(await command.service.getPasskeySetupRequired()).toBeUndefined();
+    expect(await opens(running.service, mailedLink)).toBe(true);
+
+    const replaced = await command.service.replaceSetupLink();
+
+    expect(replaced?.setupUrl).toStartWith(`${HOSTED}/setup?token=setup_`);
+    expect(await opens(running.service, replaced?.setupUrl ?? "")).toBe(true);
+    expect(await opens(running.service, mailedLink)).toBe(false);
+  });
+
+  it("cannot be replaced once someone can sign in", async () => {
+    const storageDir = await tempStorageDir();
+    await seedRuntimePasskeyCredential(storageDir);
+    const { service } = await boot(storageDir, { registerOnly: true });
+
+    expect(await service.replaceSetupLink()).toBeUndefined();
   });
 });

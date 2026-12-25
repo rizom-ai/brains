@@ -525,7 +525,7 @@ bundle exec kamal details
 
 ### <a name="first-setup-link"></a>First setup link
 
-A brain that nobody can sign in to yet needs its first passkey. With mail configured it emails the setup link to `MAIL_TO` and does not log it. Without mail it logs the link once it is ready:
+A brain that nobody can sign in to yet needs its first passkey. With mail configured it emails the setup link to `MAIL_TO`, and the log says only that it did. Without mail it logs the link once it is ready:
 
 ```text
 [web] [2026-11-13T18:02:09.412Z] [auth-service] Passkey setup required: https://brain.example.com/setup?token=setup_… (works once, until 2026-11-14T18:02:09.000Z; restart the brain for a new link)
@@ -541,6 +541,21 @@ docker exec "$(docker ps -q --filter label=service=brain --filter label=role=web
 ```
 
 Without Kamal, name the container instead: `docker exec mybrain bun …`. In an instance directory on your own computer the same command is `brain tool auth-service_get_passkey_setup_url`. It prints `setupUrl`, and the link logged before stops working. It answers `unavailable` while an emailed link is still valid, and `complete` once a passkey exists.
+
+**The mail never arrived.** An emailed link stays valid for 24 hours and a restart does not send another, so a mistyped `MAIL_TO` would lock you out for that long. The log says so at each start:
+
+```text
+[web] [2026-11-13T18:02:09.412Z] [auth-service] Nobody can sign in yet: the setup link was sent by mail. If it did not arrive, check MAIL_TO and get a new link on this machine with: brain auth new-setup-link
+```
+
+Run that command on the server. It prints a new link and ends the emailed one:
+
+```bash
+docker exec "$(docker ps -q --filter label=service=brain --filter label=role=web)" \
+  bun ./node_modules/@rizom/brain/dist/brain.js auth new-setup-link
+```
+
+Register with it before you restart or redeploy: with mail configured, the next start emails a new link to `MAIL_TO` and ends this one. Correct `MAIL_TO` as well. The command works only on the machine the brain runs on, never over the network ([reference](/docs/cli-reference#brain-auth-new-setup-link)).
 
 ### Reading the log
 
