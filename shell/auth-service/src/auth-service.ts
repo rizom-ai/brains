@@ -84,6 +84,7 @@ import {
 } from "./preview-login";
 import { unauthorizedHtmlResponse } from "./pages";
 import type { PasskeySetupRequired } from "./setup-flow";
+import type { HandedOutSetupLink } from "./setup-state-store";
 import type {
   AuthorizationServerMetadata,
   JwksResponse,
@@ -890,11 +891,11 @@ export class AuthService implements AuthBackend {
     });
   }
 
-  /** Whether nobody can sign in yet and the setup link went out by mail. */
-  async awaitsMailedSetup(): Promise<boolean> {
+  /** While nobody can sign in: whether the link was mailed or the operator's. */
+  async handedOutSetupLink(): Promise<HandedOutSetupLink | undefined> {
     return this.operations.run(async () => {
       await this.runtime.ensureStarted();
-      return this.runtime.getPasskeySetupCoordinator().awaitsMailedSetup();
+      return this.runtime.getPasskeySetupCoordinator().handedOutSetupLink();
     });
   }
 

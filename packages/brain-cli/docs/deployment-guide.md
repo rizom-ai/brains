@@ -532,7 +532,7 @@ docker exec "$(docker ps -q --filter label=service=brain --filter label=role=web
   bun ./node_modules/@rizom/brain/dist/brain.js tool auth-service_get_passkey_setup_url
 ```
 
-Without Kamal, name the container instead: `docker exec mybrain bun …`. In an instance directory on your own computer the same command is `brain tool auth-service_get_passkey_setup_url`. It prints `setupUrl`, and the link logged before stops working. It answers `unavailable` while an emailed link is still valid, and `complete` once a passkey exists.
+Without Kamal, name the container instead: `docker exec mybrain bun …`. In an instance directory on your own computer the same command is `brain tool auth-service_get_passkey_setup_url`. It prints `setupUrl`, and the link logged before stops working. It answers `unavailable` while an emailed link, or one from `brain auth new-setup-link`, is still valid, and `complete` once a passkey exists.
 
 **The mail never arrived.** An emailed link stays valid for 24 hours and a restart does not send another, so a mistyped `MAIL_TO` would lock you out for that long. The log says so at each start:
 
@@ -547,7 +547,13 @@ docker exec "$(docker ps -q --filter label=service=brain --filter label=role=web
   bun ./node_modules/@rizom/brain/dist/brain.js auth new-setup-link
 ```
 
-Register with it before you restart or redeploy: with mail configured, the next start emails a new link to `MAIL_TO` and ends this one. Correct `MAIL_TO` as well. The command works only on the machine the brain runs on, never over the network ([reference](./cli-reference.md#brain-auth-new-setup-link)).
+The link works for 24 hours, also after a restart or redeploy, so you can correct `MAIL_TO` first. While it is active the brain emails and logs no other link, and each start says so:
+
+```text
+[web] [2026-11-13T18:20:41.127Z] [auth-service] Nobody can sign in yet: a setup link made on this machine is active, so no other is sent or logged. If it is lost, get a new one on this machine with: brain auth new-setup-link
+```
+
+If it expires unused, the next start emails a new link to `MAIL_TO`, or logs one without mail. The command works only on the machine the brain runs on, never over the network ([reference](./cli-reference.md#brain-auth-new-setup-link)).
 
 ### Reading the log
 

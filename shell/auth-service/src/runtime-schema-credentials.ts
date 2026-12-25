@@ -223,6 +223,12 @@ export type SetupTokensTable = AuthTable<
     expiresAt: AuthIntegerColumn<"setup_tokens", "expires_at", true>;
     consumedAt: AuthIntegerColumn<"setup_tokens", "consumed_at", false>;
     deliveryKeyHash: AuthTextColumn<"setup_tokens", "delivery_key_hash", false>;
+    operatorIssued: AuthBooleanColumn<
+      "setup_tokens",
+      "operator_issued",
+      true,
+      true
+    >;
     createdAt: AuthIntegerColumn<"setup_tokens", "created_at", true>;
   }
 >;
@@ -242,6 +248,10 @@ export const setupTokens: SetupTokensTable = sqliteTable(
     expiresAt: integer("expires_at").notNull(),
     consumedAt: integer("consumed_at"),
     deliveryKeyHash: text("delivery_key_hash"),
+    /** Made by the operator at the machine, not by the brain or an admin. */
+    operatorIssued: integer("operator_issued", { mode: "boolean" })
+      .notNull()
+      .default(false),
     createdAt: integer("created_at").notNull(),
   },
   (table) => ({

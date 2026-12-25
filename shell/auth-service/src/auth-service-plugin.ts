@@ -223,7 +223,9 @@ interface AuthServiceState {
  * Hand the first-passkey setup link to the brain's owner: by email when mail
  * can deliver it, and in the log otherwise, since nobody can sign in yet to
  * ask for it. The log says when it went by mail: a mail that never arrives
- * would otherwise leave no trace of how to get in.
+ * would otherwise leave no trace of how to get in. A link the operator made at
+ * the machine stands until it is used or expires: none is sent or logged in
+ * its place.
  */
 async function announceSetupLink(
   runtime: ServiceRuntime,
@@ -241,7 +243,14 @@ async function announceSetupLink(
           config.setupEmail,
         )
       : "not-configured";
-  if (await service.awaitsMailedSetup()) {
+  const handedOut = await service.handedOutSetupLink();
+  if (handedOut === "operator") {
+    runtime.logger.warn(
+      `Nobody can sign in yet: a setup link made on this machine is active, so no other is sent or logged. If it is lost, get a new one on this machine with: ${NEW_SETUP_LINK_COMMAND}`,
+    );
+    return;
+  }
+  if (handedOut === "mailed") {
     runtime.logger.warn(
       `Nobody can sign in yet: the setup link was sent by mail. If it did not arrive, check MAIL_TO and get a new link on this machine with: ${NEW_SETUP_LINK_COMMAND}`,
     );

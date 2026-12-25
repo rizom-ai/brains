@@ -266,7 +266,7 @@ cd mybrain
 brain auth new-setup-link
 ```
 
-Whoever opens the link first becomes the owner. It works once, for as long as any first setup link (24 hours by default) and until the brain restarts: with mail configured, a restart mails a new one to `MAIL_TO`. Once someone can sign in the command refuses.
+Whoever opens the link first becomes the owner. It works once, for as long as any first setup link (24 hours by default). A restart or redeploy does not end it: while it is active the brain sends and logs no other. After it expires unused, the next start sends or logs a new one as usual. Once someone can sign in the command refuses.
 
 ### <a name="brain-auth-reset-passkeys"></a>`brain auth reset-passkeys`
 

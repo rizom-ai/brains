@@ -37,7 +37,7 @@ export async function newSetupLink(cwd: string): Promise<CommandResult> {
       message: [
         setup.setupUrl,
         "",
-        `Whoever opens it first becomes the owner. It works once, until ${new Date(setup.expiresAt * 1000).toISOString()} or the next restart of the brain. The link sent or logged before no longer works.`,
+        `Whoever opens it first becomes the owner. It works once, until ${new Date(setup.expiresAt * 1000).toISOString()}, also after a restart. The link sent or logged before no longer works.`,
       ].join("\n"),
     };
   } catch (error) {
