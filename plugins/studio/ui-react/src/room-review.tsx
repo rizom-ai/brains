@@ -16,6 +16,7 @@ import { roomStyles } from "./studio-rooms.styles";
 import { chatClass } from "./studio-chat-layout.styles";
 
 import { TaskProposal } from "./task-proposal";
+import { WorkDraft } from "./work-draft";
 const labels = {
   proposal: "Proposal",
   decision: "Decision",
@@ -295,6 +296,33 @@ export function DiscussionReview({
           )}
         </details>
       ))}
+      {view &&
+        view.points.length > 0 &&
+        !live &&
+        kind !== "expertise" &&
+        !commitments && (
+          <WorkDraft
+            type="review"
+            label="Save as review"
+            initial={agenda.trim() || heading}
+            kind={
+              kind === "retro"
+                ? "retrospective"
+                : kind === "meeting"
+                  ? "meeting"
+                  : kind === "planning"
+                    ? "planning"
+                    : "decision"
+            }
+            body={
+              meeting
+                ? view.points
+                    .map((p) => `${labels[p.kind]}: ${p.text}`)
+                    .join("\n")
+                : draft
+            }
+          />
+        )}
       {view && view.points.length > 0 && (
         <Button
           type="button"

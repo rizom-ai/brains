@@ -47,6 +47,7 @@ const clients = {
   types: ["note", "post"],
 };
 const query = { grouping: "clients", entityTypes: ["note", "post"] };
+const contributors = [...clients.types, "review", "assignment", "milestone"];
 
 describe("Clients through the real Note and BlogPost adapters", () => {
   const services: EntityService[] = [];
@@ -753,7 +754,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       key: "areas",
       label: "Areas",
       field: "areas",
-      types: ["note", "post"],
+      types: contributors,
     };
     const catalog = { grouping: "areas", entityTypes: ["note", "post"] };
     const originals = new Map<string, string>();
@@ -1043,7 +1044,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     expect(
       await (await request("GET", catalog, undefined, "admin")).json(),
     ).toEqual({
-      grouping: { ...clients, rules: { multiple: true } },
+      grouping: { ...clients, types: contributors, rules: { multiple: true } },
       values: [{ value: "Visible client", count: 1 }],
       total: 1,
     });
@@ -1126,6 +1127,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         groupings: [
           {
             ...clients,
+            types: contributors,
             rules: {
               multiple: vocabulary.groupings.clients.multiple,
               values: vocabulary.groupings.clients.values,
@@ -1279,6 +1281,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         groupings: [
           {
             ...clients,
+            types: contributors,
             rules: {
               multiple: single.groupings.clients.multiple,
               values: single.groupings.clients.values,
