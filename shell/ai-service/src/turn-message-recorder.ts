@@ -156,14 +156,24 @@ export class TurnMessageRecorder {
         actor: this.getAssistantActor(),
         source: this.buildAssistantSource(channelId, channelName),
         ...metadata,
-        fromSharedCopy: await this.mayHoldSharedCopy(conversationId),
+        fromSharedCopy: await this.mayHoldSharedCopy(
+          conversationId,
+          metadata.userPermissionLevel,
+        ),
       })),
     });
   }
 
-  /** Whether this turn read a copy, or an earlier answer it builds on did. */
-  private async mayHoldSharedCopy(conversationId: string): Promise<boolean> {
+  /**
+   * Whether this turn read a copy, or an earlier answer it builds on did. A
+   * public turn is given no answer from above its level, and no copy is public.
+   */
+  private async mayHoldSharedCopy(
+    conversationId: string,
+    level: UserPermissionLevel,
+  ): Promise<boolean> {
     if (hasReadSharedCopy()) return true;
+    if (level === "public") return false;
     const earlier = await this.deps.conversationService.getMessages(
       conversationId,
       { limit: HISTORY_LIMIT },
