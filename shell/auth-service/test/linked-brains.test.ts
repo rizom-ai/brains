@@ -212,6 +212,25 @@ describe("removing a linked brain", () => {
     expect((await refresh()).ok).toBe(false);
   });
 
+  it("ends the access token a connection already holds", async () => {
+    const brains = await twoBrains();
+    await addPasskey(brains.network, B, brains.personOnB, "own");
+    await linkA(brains);
+    const connected = await claudeCode(brains);
+    const { access_token: token } = z
+      .looseObject({ access_token: z.string() })
+      .parse(await (await connected.redeem()).json());
+    const request = (): Request =>
+      new Request(`${B}/mcp`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+    expect(await brains.b.resolveBearerGrant(request())).toBeDefined();
+
+    expect((await removeA(brains)).status).toBe(200);
+
+    expect(await brains.b.resolveBearerGrant(request())).toBeUndefined();
+  });
+
   for (const [what, event] of [
     ["sessions", "UPDATE OF revoked_at ON auth_sessions"],
     ["Claude's connections", "UPDATE OF revoked_at ON oauth_refresh_tokens"],

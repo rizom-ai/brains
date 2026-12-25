@@ -594,6 +594,7 @@ export class AuthRuntime {
       users: this.userStore,
       identities: identityStore,
       sessions: this.sessionStore,
+      refreshTokens: this.refreshTokenStore,
       ensureFirstAdminUser: (): Promise<AuthUser> =>
         this.ensureFirstAdminUser(),
       getJwks: (): Promise<JwksResponse> => this.getJwks(),

@@ -9,6 +9,7 @@ import {
 import { AuthAuditStore } from "../src/audit-store";
 import { AuthIdentityStore } from "../src/identity-store";
 import { AuthPrincipalService } from "../src/principal-service";
+import { RuntimeRefreshTokenStore } from "../src/refresh-token-store";
 import { AuthRuntimeDatabase } from "../src/runtime-db";
 import type { AuthUser } from "../src/runtime-schema";
 import { RuntimeAuthSessionStore } from "../src/session-store";
@@ -54,6 +55,7 @@ async function withHarness(
         users,
         identities: new AuthIdentityStore(database.db),
         sessions: new RuntimeAuthSessionStore(database),
+        refreshTokens: new RuntimeRefreshTokenStore(database),
         appPasswords,
         audit,
         ensureFirstAdminUser: (): Promise<AuthUser> =>

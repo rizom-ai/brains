@@ -1,0 +1,260 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { eq } from "drizzle-orm";
+import { z } from "@brains/utils/zod";
+import { AuthService } from "../src";
+import { signJwt } from "../src/jwt";
+import { AuthKeyStore } from "../src/key-store";
+import { AuthRuntimeDatabase } from "../src/runtime-db";
+import { oauthClients } from "../src/runtime-schema";
+
+const ORIGIN = "https://brain.example.com";
+const REDIRECT = "http://127.0.0.1:6274/oauth/callback";
+const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+const CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+
+const cleanups: (() => Promise<void>)[] = [];
+
+afterEach(async () => {
+  await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
+});
+
+const tokensSchema = z.object({
+  access_token: z.string(),
+  refresh_token: z.string(),
+  id_token: z.string().optional(),
+});
+type Tokens = z.output<typeof tokensSchema>;
+
+interface Connection extends Tokens {
+  clientId: string;
+}
+
+interface Brain {
+  service: AuthService;
+  storageDir: string;
+}
+
+async function makeBrain(): Promise<Brain> {
+  const storageDir = await mkdtemp(join(tmpdir(), "brains-token-revocation-"));
+  const service = new AuthService({ storageDir, issuer: ORIGIN });
+  cleanups.push(async () => {
+    await service.close();
+    await rm(storageDir, { recursive: true, force: true });
+  });
+  return { service, storageDir };
+}
+
+function form(path: string, fields: Record<string, string>): Request {
+  return new Request(`${ORIGIN}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(fields).toString(),
+  });
+}
+
+/** An MCP client the person approved, with the tokens it holds. */
+async function connect(
+  service: AuthService,
+  cookie: string,
+): Promise<Connection> {
+  const { client_id: clientId } = await service.registerClient({
+    redirect_uris: [REDIRECT],
+    client_name: "Claude",
+  });
+  const params = {
+    response_type: "code",
+    client_id: clientId,
+    redirect_uri: REDIRECT,
+    code_challenge: CHALLENGE,
+    code_challenge_method: "S256",
+    scope: "openid mcp",
+  };
+  const page = await service.handleRequest(
+    new Request(`${ORIGIN}/authorize?${new URLSearchParams(params)}`, {
+      headers: { cookie },
+    }),
+  );
+  const approval = /name="approval_token" value="([^"]+)"/.exec(
+    await page.text(),
+  )?.[1];
+  if (!approval) throw new Error("expected the consent page");
+  const approve = form("/authorize", { ...params, approval_token: approval });
+  approve.headers.set("cookie", cookie);
+  const approved = await service.handleRequest(approve);
+  const code = new URL(approved.headers.get("location") ?? "").searchParams.get(
+    "code",
+  );
+  if (!code) throw new Error("expected a code");
+  const tokens = await service.handleRequest(
+    form("/token", {
+      grant_type: "authorization_code",
+      client_id: clientId,
+      redirect_uri: REDIRECT,
+      code,
+      code_verifier: VERIFIER,
+    }),
+  );
+  return { clientId, ...tokensSchema.parse(await tokens.json()) };
+}
+
+async function refresh(
+  service: AuthService,
+  connection: Connection,
+): Promise<Connection> {
+  const response = await service.handleRequest(
+    form("/token", {
+      grant_type: "refresh_token",
+      client_id: connection.clientId,
+      refresh_token: connection.refresh_token,
+    }),
+  );
+  return { ...connection, ...tokensSchema.parse(await response.json()) };
+}
+
+function bearer(path: string, token: string): Request {
+  return new Request(`${ORIGIN}${path}`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+}
+
+/** Where a bearer token is taken: the MCP endpoint and the profile. */
+async function accepted(
+  service: AuthService,
+  token: string,
+): Promise<{ mcp: boolean; userinfo: number }> {
+  return {
+    mcp:
+      (await service.resolveBearerGrant(bearer("/mcp", token))) !== undefined,
+    userinfo: (await service.handleRequest(bearer("/userinfo", token))).status,
+  };
+}
+
+const WORKS = { mcp: true, userinfo: 200 };
+const REFUSED = { mcp: false, userinfo: 401 };
+
+function revokeAllSessions(
+  service: AuthService,
+  cookie: string,
+): Promise<Response> {
+  return service.handleRequest(
+    new Request(`${ORIGIN}/auth/account/mutations`, {
+      method: "POST",
+      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "revokeAllSessions",
+        confirmation: "revokeAllSessions",
+      }),
+    }),
+  );
+}
+
+describe("an access token already issued", () => {
+  it("ends when the person revokes all their sessions", async () => {
+    const { service } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const connection = await connect(service, cookie);
+    expect(await accepted(service, connection.access_token)).toEqual(WORKS);
+
+    expect((await revokeAllSessions(service, cookie)).status).toBe(200);
+
+    expect(await accepted(service, connection.access_token)).toEqual(REFUSED);
+  });
+
+  it("outlives its refresh token's rotation, and ends with the connection", async () => {
+    const { service } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const first = await connect(service, cookie);
+    const second = await refresh(service, first);
+    const third = await refresh(service, second);
+    const all = [first, second, third].map((tokens) => tokens.access_token);
+    for (const token of all) {
+      expect(await accepted(service, token)).toEqual(WORKS);
+    }
+
+    await service.handleRequest(
+      form("/revoke", {
+        client_id: third.clientId,
+        token: third.refresh_token,
+      }),
+    );
+
+    for (const token of all) {
+      expect(await accepted(service, token)).toEqual(REFUSED);
+    }
+  });
+
+  it("ends alone when one connection of several is revoked", async () => {
+    const { service } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const kept = await connect(service, cookie);
+    const ended = await connect(service, cookie);
+
+    await service.handleRequest(
+      form("/revoke", {
+        client_id: ended.clientId,
+        token: ended.refresh_token,
+      }),
+    );
+
+    expect(await accepted(service, ended.access_token)).toEqual(REFUSED);
+    expect(await accepted(service, kept.access_token)).toEqual(WORKS);
+  });
+
+  it("ends when its client is removed", async () => {
+    const { service, storageDir } = await makeBrain();
+    const { cookie } = await service.createAuthSession();
+    const connection = await connect(service, cookie);
+    const database = new AuthRuntimeDatabase({ storageDir });
+    await database.start();
+    await database.db
+      .delete(oauthClients)
+      .where(eq(oauthClients.clientId, connection.clientId));
+    await database.stop();
+
+    expect(await accepted(service, connection.access_token)).toEqual(REFUSED);
+  });
+
+  it("stays ended when a suspended person is made active again", async () => {
+    const { service } = await makeBrain();
+    const person = await service.createUser({
+      displayName: "Collaborator",
+      role: "trusted",
+    });
+    const { cookie } = await service.createAuthSession(person.userId);
+    const connection = await connect(service, cookie);
+
+    await service.updateUserStatus(person.userId, "suspended");
+    expect((await accepted(service, connection.access_token)).mcp).toBe(false);
+    await service.updateUserStatus(person.userId, "active");
+
+    expect(await accepted(service, connection.access_token)).toEqual(REFUSED);
+  });
+
+  it("is refused when it names no connection", async () => {
+    const { service, storageDir } = await makeBrain();
+    const { subject, cookie } = await service.createAuthSession();
+    const { clientId, id_token: idToken = "" } = await connect(service, cookie);
+    const database = new AuthRuntimeDatabase({ storageDir });
+    await database.start();
+    const now = Math.floor(Date.now() / 1000);
+    const unnamed = await signJwt(
+      await new AuthKeyStore(database).getPrivateJwk(),
+      {
+        iss: ORIGIN,
+        sub: subject,
+        aud: clientId,
+        iat: now,
+        exp: now + 900,
+        scope: "openid mcp",
+      },
+    );
+    await database.stop();
+
+    expect(await accepted(service, unnamed)).toEqual(REFUSED);
+    // An ID token says who someone is; it opens nothing.
+    expect(await accepted(service, idToken)).toEqual(REFUSED);
+  });
+});
