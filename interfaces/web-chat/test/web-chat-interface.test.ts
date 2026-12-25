@@ -1016,6 +1016,17 @@ describe("WebChatPlugin", () => {
 
     const registered = plugin.getWebRoutes();
     expect(registered).toHaveLength(25);
+    // Everything else is held to the host's default.
+    expect(
+      registered.flatMap(({ path, maxBodyBytes }) =>
+        maxBodyBytes ? [[path, maxBodyBytes]] : [],
+      ),
+    ).toEqual([
+      ["/api/chat", 32 * 1024 * 1024],
+      ["/api/chat/continuity", 2 * 1024 * 1024],
+      ["/api/chat/uploads", 50 * 1024 * 1024 + 16_384],
+      ["/api/agent/chat", 8 * 1024 * 1024],
+    ]);
     expect(registered[3]).toMatchObject({
       path: "/api/chat/continuity",
       method: "POST",

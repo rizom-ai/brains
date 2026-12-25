@@ -16,6 +16,7 @@ import {
 } from "@brains/site-composition";
 import { createMockLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
+import type { ButtondownFetch } from "../src/provider/lib/buttondown-client";
 import type { ResendFetch } from "../src/provider/resend/resend-client";
 import {
   createButtondownPlugin,
@@ -438,7 +439,125 @@ describe("a public newsletter sign-up on Buttondown", () => {
     const [slot] = await b.slots();
     expect(slot?.render()?.props).toMatchObject({
       successMessage:
-        "Thanks, we have your request. If you're new here, check your email to confirm.",
+        "Thanks, we have your request. If you're new here or coming back, check your email to confirm.",
     });
+  });
+
+  /** Buttondown with one address that unsubscribed, one on its list and one it
+   * stopped mailing. `current` answers as the API does since 2024-08-01. */
+  function buttondown(current: boolean): {
+    types: Map<string, string>;
+    confirmations: string[];
+    fetch: ButtondownFetch;
+    failing: { patch?: string };
+  } {
+    const types = new Map([
+      [GONE, "unsubscribed"],
+      ["reader@example.com", "regular"],
+      ["paying@example.com", "premium"],
+      ["complained@example.com", "complained"],
+    ]);
+    const confirmations: string[] = [];
+    const failing: { patch?: string } = {};
+    const refused = (code: string): Response =>
+      Response.json({ code, detail: "Refused" }, { status: 400 });
+    const subscriber = (email: string): Response =>
+      Response.json({
+        id: `sub-${email}`,
+        ...(current
+          ? { email_address: email, type: types.get(email) }
+          : { email, subscriber_type: types.get(email) }),
+      });
+    return {
+      types,
+      confirmations,
+      failing,
+      fetch: async (url, init): Promise<Response> => {
+        const body = z
+          .object({ email_address: z.string(), type: z.string() })
+          .partial()
+          .parse(JSON.parse(String(init.body ?? "{}")));
+        if (init.method === "POST") {
+          const email = body.email_address ?? "";
+          if (types.has(email)) return refused("email_already_exists");
+          types.set(email, body.type ?? "unactivated");
+          if (body.type !== "regular") confirmations.push(email);
+          return subscriber(email);
+        }
+        const email = decodeURIComponent(url.split("/").at(-1) ?? "");
+        if (init.method === "PATCH") {
+          if (failing.patch) return refused(failing.patch);
+          if (types.get(email) !== "unsubscribed")
+            return refused("subscriber_type_invalid");
+          types.set(email, body.type ?? "");
+          if (body.type === "unactivated") confirmations.push(email);
+        }
+        return subscriber(email);
+      },
+    };
+  }
+
+  for (const [version, current] of [
+    ["the current API", true],
+    ["an API key of an older version", false],
+  ] as const)
+    it(`has Buttondown ask an address that unsubscribed to confirm, with ${version}`, async () => {
+      const list = buttondown(current);
+      const b = await brain({
+        plugin: () => createButtondownPlugin({ apiKey: "key" }, list),
+      });
+      const asked = ["new@example.com", GONE, ...list.types.keys()];
+      const answers = await Promise.all(
+        [...new Set(asked)].map((email) => b.signUp(email)),
+      );
+
+      // Subscribed only once Buttondown's own mail is followed.
+      expect(list.types.get(GONE)).toBe("unactivated");
+      expect([...list.confirmations].sort()).toEqual([GONE, "new@example.com"]);
+      expect(b.mails).toEqual([]);
+      // Nobody else's subscription changes, and nobody can tell them apart.
+      expect(list.types.get("reader@example.com")).toBe("regular");
+      expect(list.types.get("paying@example.com")).toBe("premium");
+      expect(list.types.get("complained@example.com")).toBe("complained");
+      answers.forEach((answer) => expectSuccess(answer));
+      expect(
+        new Set(answers.map((answer) => JSON.stringify(answer))).size,
+      ).toBe(1);
+
+      // Asked again, it sends no second mail.
+      expectSuccess(await b.signUp(GONE));
+      expect(list.confirmations).toHaveLength(2);
+    });
+
+  it("has an address that unsubscribed confirm even where new ones need not", async () => {
+    const list = buttondown(true);
+    const b = await brain({
+      plugin: () =>
+        createButtondownPlugin({ apiKey: "key", doubleOptIn: false }, list),
+    });
+    expectSuccess(await b.signUp("new@example.com"));
+    expectSuccess(await b.signUp(GONE));
+    expect(list.types.get("new@example.com")).toBe("regular");
+    expect(list.types.get(GONE)).toBe("unactivated");
+    expect(list.confirmations).toEqual([GONE]);
+  });
+
+  it("takes a sign-up that another one just before it already handled", async () => {
+    const list = buttondown(true);
+    list.failing.patch = "subscriber_type_invalid";
+    const b = await brain({
+      plugin: () => createButtondownPlugin({ apiKey: "key" }, list),
+    });
+    expectSuccess(await b.signUp(GONE));
+  });
+
+  it("does not claim a confirmation that Buttondown could not send", async () => {
+    const list = buttondown(true);
+    list.failing.patch = "newsletter_not_accepting_subscribers";
+    const b = await brain({
+      plugin: () => createButtondownPlugin({ apiKey: "key" }, list),
+    });
+    expect(await b.ask(GONE)).toBe("failed");
+    expect(list.types.get(GONE)).toBe("unsubscribed");
   });
 });

@@ -20,6 +20,10 @@ const webChatUploadFormField = "file";
    (boundary, headers) when guarding on Content-Length before buffering. */
 const webChatUploadEnvelopeSlackBytes = 16_384;
 
+/** The largest upload request: the largest file and its envelope. */
+export const webChatUploadMaxBodyBytes: number =
+  messageUploadLargestMaxBytes + webChatUploadEnvelopeSlackBytes;
+
 type AuthSessionResolver = (request: Request) => Promise<boolean>;
 
 interface UploadHandlerDeps {
@@ -41,8 +45,7 @@ export async function handleUploadRequest(
   const declaredSize = Number(request.headers.get("content-length"));
   if (
     Number.isFinite(declaredSize) &&
-    declaredSize >
-      messageUploadLargestMaxBytes + webChatUploadEnvelopeSlackBytes
+    declaredSize > webChatUploadMaxBodyBytes
   ) {
     return new Response("File upload too large", { status: 400 });
   }
