@@ -8,7 +8,12 @@ import {
 import { Window } from "happy-dom";
 import { act, createElement, type ReactElement, type RefObject } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import type { StudioTypeCapabilities, TypeSchema } from "./api";
+import type {
+  StudioTypeCapabilities,
+  StudioWorkspaceInfo,
+  TypeSchema,
+} from "./api";
+import type { StudioWorkspaceQuery } from "./queries";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
 import type { WorkspaceQueryState } from "./use-studio-data";
 import {
@@ -213,6 +218,55 @@ describe("useStudioNavigationActions", () => {
 
     await act(async () => harness.actions().changeEntityPage(50));
     expect(harness.history.location.pathname).toBe("/studio/entities/note");
+  });
+
+  const inbox: StudioWorkspaceInfo = {
+    id: "unified-inbox:inbox",
+    pluginId: "unified-inbox",
+    label: "Inbox",
+    rendererName: "DeclarativeOperatorWorkspace",
+    priority: 1,
+    permission: "admin",
+    section: "home",
+    entityTypes: [],
+    urlQuery: true,
+  };
+  const inboxPath = "/studio/workspaces/unified-inbox%3Ainbox";
+  const high = { urgency: "high" };
+  const selected = { ...high, selected: "email:notes" };
+
+  it("gives an Inbox item one Back step above the filtered list, not one per filter or row", async () => {
+    const { history, actions } = await renderActions({ workspaces: [inbox] });
+    history.push(inboxPath);
+    window.history.replaceState(null, "", inboxPath);
+    const change = async (query: StudioWorkspaceQuery): Promise<void> => {
+      await act(async () =>
+        actions().changeWorkspaceQuery(inbox.id, query, query),
+      );
+    };
+    await change(high);
+    expect(history.length).toBe(2);
+    await change(selected);
+    expect(history.length).toBe(3);
+    await change({ ...selected, selected: "email:second" });
+    expect(history.length).toBe(3);
+    history.back();
+    expect(history.location.href).toBe(`${inboxPath}?urgency=high`);
+    history.forward();
+    expect(history.location.search).toContain("selected=email%3Asecond");
+    await change(high);
+    expect(history.location.href).toBe(`${inboxPath}?urgency=high`);
+    history.back();
+    expect(history.location.href).toBe("/studio/entities/note");
+  });
+
+  it("closes a deep-linked Inbox item in place, without leaving Studio", async () => {
+    const { history, actions } = await renderActions({ workspaces: [inbox] });
+    history.push(`${inboxPath}?selected=email%3Anotes&urgency=high`);
+    window.history.replaceState(null, "", inboxPath);
+    await act(async () => actions().changeWorkspaceQuery(inbox.id, high, high));
+    expect(history.location.href).toBe(`${inboxPath}?urgency=high`);
+    expect(history.length).toBe(2);
   });
 
   it("stores a workspace query without a url search for a workspace it does not know", async () => {
