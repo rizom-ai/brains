@@ -89,7 +89,8 @@ import {
 } from "./matrix-delivery";
 import { encryptAsBot } from "./matrix-encryption";
 import { matrixInviteDecision } from "./matrix-invites";
-import { CHAT_PLATFORMS } from "./types";
+import { CHAT_PLATFORMS, type ChatPlatform, type ChatThread } from "./types";
+import { matrixRoomSynced } from "./waiting-message-actions";
 import type { ChatIdentityAccess } from "./chat-identity";
 import {
   PlaceLevels,
@@ -110,6 +111,7 @@ import {
   getThreadIdParts,
   isBotCreatedDiscordThread,
   isAllowedChannel,
+  shouldHandleChatAction,
 } from "./discord-routing";
 import {
   ChatTurnController,
@@ -126,6 +128,9 @@ import {
 
 /** Cap on retained prompt-action tokens; oldest never-clicked ones evict. */
 const MAX_PROMPT_ACTIONS = 1000;
+
+/** How long a finished job waits for a Matrix room the bot has not synced yet. */
+const JOB_ROOM_SYNC_DELAYS_MS = [1_000, 2_000, 4_000];
 
 /** The interface type its progress and tool events are routed to. */
 const CHAT_INTERFACE_ID = "chat";
@@ -226,6 +231,8 @@ export interface ChatInterfaceDeps {
 /** What a running chat interface keeps: the Chat SDK app and what drives it. */
 interface ChatState {
   readonly threadRegistry: ThreadRegistry;
+  /** The thread by its id, also when the registry has forgotten it. */
+  readonly findThread: (threadId: string) => Promise<ChatThread | undefined>;
   readonly toolStatusMessenger: ToolStatusMessenger;
   readonly compactingSlackApprovalToolStatuses: Set<string>;
   readonly uploadCoordinator: ChatUploadCoordinator;
@@ -549,6 +556,62 @@ export function createChatInterface(
           },
         },
       };
+      /** The bot that writes in a channel, and its app while there is one. */
+      const botFor = (
+        platform: ChatPlatform,
+        channelId: string,
+      ): {
+        app: ChatSdkApp | undefined;
+        policy: ChatConfig["adapters"][ChatPlatform];
+        owner?: string | undefined;
+      } => {
+        const own = config.adapters[platform];
+        if (own) return { app: state.chatApp.instance, policy: own };
+        if (platform === "discord") {
+          const policy = discord.forChannel(channelId);
+          return {
+            app: policy && discord.app(policy.applicationId),
+            policy,
+            owner: policy?.applicationId,
+          };
+        }
+        return {
+          app: platform === "slack" ? slack.app : matrixSlot.app,
+          policy: effective.adapters[platform],
+        };
+      };
+      const findThread = async (
+        threadId: string,
+      ): Promise<ChatThread | undefined> => {
+        const remembered = threadRegistry.get(threadId);
+        if (remembered) return remembered;
+        const platform = parseChatPlatform(threadId);
+        if (!platform) return undefined;
+        const { app, policy, owner } = botFor(platform, threadId);
+        const running = !config.adapters[platform] || state.chatAppRunning;
+        if (!app || !running) return undefined;
+        try {
+          const thread = app.thread(threadId);
+          if (!shouldHandleChatAction(thread, policy)) return undefined;
+          if (platform === "matrix")
+            await matrixRoomSynced(
+              thread.adapter,
+              threadId,
+              (ms) => Bun.sleep(ms),
+              JOB_ROOM_SYNC_DELAYS_MS,
+            );
+          threadRegistry.set(thread, owner);
+          return thread;
+        } catch (error) {
+          // The job has ended and its result is stored; only the report of it
+          // is lost. Its caller goes on without a thread.
+          logger.warn("Could not find a chat thread again", {
+            error,
+            channelId: threadId,
+          });
+          return undefined;
+        }
+      };
       /** The rooms the bot was in before this start, and before it did this. */
       const limitMatrixHistory = async (): Promise<void> => {
         const rooms = matrixCredentials.rooms?.();
@@ -566,6 +629,7 @@ export function createChatInterface(
         connections,
         effective,
         threadRegistry,
+        findThread,
         toolStatusMessenger,
         compactingSlackApprovalToolStatuses: new Set<string>(),
         uploadCoordinator,
@@ -604,6 +668,7 @@ export function createChatInterface(
             messages.trackAgentResponseForJob(jobId, messageId, channelId);
           },
           threadRegistry,
+          findThread,
           placeOf,
           jobStartedIn: (jobId, place): void => {
             progressPlaces.startedIn(jobId, place);
@@ -849,23 +914,15 @@ export function createChatInterface(
           interfaceType === "slack" ||
           interfaceType === "matrix"
         ) {
-          const policy =
-            interfaceType === "discord"
-              ? bot
-              : effective.adapters[interfaceType];
+          const writer = botFor(interfaceType, channelId);
+          const { policy } = writer;
           if (
             !policy ||
             !channelId.startsWith(`${interfaceType}:`) ||
             !isAllowedChannel({ id: channelId, channelId, isDM: false }, policy)
           )
             throw new Error("Space notice channel is not enabled");
-          if (!config.adapters[interfaceType])
-            app =
-              interfaceType === "discord"
-                ? bot && discord.app(bot.applicationId)
-                : interfaceType === "slack"
-                  ? slack.app
-                  : matrixSlot.app;
+          app = writer.app;
         }
         const adapter = app?.channel(channelId).adapter;
         if (
@@ -1116,15 +1173,22 @@ export function createChatInterface(
           message,
         }: MessageTransportEdit): Promise<boolean> => {
           const sent = state.threadRegistry.getMessage(channelId, messageId);
-          if (!sent) return false;
-          try {
-            const edited = await sent.edit(
-              toPlatformPostOutput(channelId, message) ??
-                toPlatformText(
-                  channelId,
-                  typeof message === "string" ? message : "",
-                ),
+          // A thread that was forgotten and found again has none of the
+          // messages sent there, but its platform still has them.
+          const thread = sent ? undefined : state.threadRegistry.get(channelId);
+          if (!sent && !thread) return false;
+          const output =
+            toPlatformPostOutput(channelId, message) ??
+            toPlatformText(
+              channelId,
+              typeof message === "string" ? message : "",
             );
+          try {
+            if (!sent) {
+              await thread?.adapter.editMessage(thread.id, messageId, output);
+              return true;
+            }
+            const edited = await sent.edit(output);
             if (channelId) state.threadRegistry.trackMessage(channelId, edited);
             return true;
           } catch {
@@ -1151,9 +1215,15 @@ export function createChatInterface(
             };
           }
 
-          const thread = state.threadRegistry.get(
-            routedEvent.metadata.channelId ?? null,
-          );
+          // Only the end of a job is worth finding a forgotten thread for.
+          const { channelId } = routedEvent.metadata;
+          const ended =
+            routedEvent.status === "completed" ||
+            routedEvent.status === "failed";
+          const thread =
+            channelId && interfaceType && ended
+              ? await state.findThread(channelId)
+              : state.threadRegistry.get(channelId ?? null);
           if (
             !thread ||
             (await state.progressPlaces.mayPost(routedEvent, thread))

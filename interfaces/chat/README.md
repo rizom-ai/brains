@@ -200,7 +200,8 @@ Discord parity coverage includes:
 - agent error responses
 - structured artifact, approval, source, action, and confirmation result summaries formatted with shared message-interface display rules without raw JSON leakage, including SDK artifact/source cards with link buttons for absolute URLs, prompt-action buttons for suggested actions, disabled unavailable buttons for event actions, stale suggested-action notices after restart, suppression of relative/localhost browser links in Discord summaries, and visibility-scoped native Discord file posting for trusted/Admin generated image/PDF artifacts returned by chat or confirmations, with link/metadata suppression for artifacts out of the caller's visibility scope
 - live tool activity status cards edited in place, with failed-tool fallback cards
-- async job progress, completion, and failure cards for tracked tool-result or artifact-card responses and standalone progress messages
+- async job progress, completion, and failure cards for tracked tool-result or artifact-card responses and standalone progress messages; the end of a job is also reported in a thread that was idle for over an hour or was forgotten in a restart
+- suggested-action and approval buttons answer in the thread they are clicked in, however long it was idle; an approval that is no longer pending says so
 - platform response chunking for Discord's 2000-character limit
 - Discord webhook route delegation
 - stored Discord upload download route
@@ -218,7 +219,7 @@ Suggested-action button tokens are intentionally not durable: they reference in-
 
 ## Known gaps
 
-- Which thread a job reports to, and which file it still owes that thread, is kept in memory only. A job that finishes after a restart does not report in the channel unless a new turn has run in that thread since, and its file is not delivered there in any case. The same happens without a restart once a thread's entry expires, an hour after the last turn, link capture or job progress in it: the end of the job is not reported and its file is not delivered later either.
+- Which file a job still owes a thread is kept in memory only. A job that finishes after a restart reports its end in the thread stored with the job, but its file is not delivered there. Who could read the thread when the job started is forgotten too, so the report is then posted for whoever reads the thread now. Nothing is reported for a job that ends before the chat app is connected again, in a direct message of a Discord bot connected in Studio, or in a Matrix room the bot has not synced within seven seconds.
 - Files on messages that waited behind a running turn are not read. The text of the earlier messages is passed on as context, but only the answered message's attachments are fetched, and no notice says that the others were left out.
 - HTTP Discord webhook/interactions endpoint validation is conditional. Test it only when a deployment explicitly configures a Discord Interactions Endpoint URL or a shared gateway forwarder; gateway-mode deployments do not need it.
 - Public/external access to protected generated artifacts is intentionally not implemented; fallback links are only rendered when they do not point at an out-of-scope stored artifact.

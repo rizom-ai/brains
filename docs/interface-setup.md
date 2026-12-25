@@ -273,10 +273,10 @@ Shared features include mentions, DMs, channel allowlists, subscribed-thread fol
 
 While the brain works on an answer, up to five newer messages in that thread wait their turn, marked with ⏳. They are answered together when the turn ends. The brain reads the text of all of them, but only the files on the one it answers, the last: send a file again if it was on an earlier one. When a message is left out, because a sixth arrived, it waited over 30 minutes or the brain restarted, the brain replies to it: “I didn't get to this one. Send it again if it still matters.”
 
-**Results of background jobs.** The brain remembers only in memory which thread a job, such as a generated PDF, belongs to. It does not report a job's end in the channel when the job finishes:
+**Results of background jobs.** When a job, such as a generated PDF, finishes, the brain reports it in the thread where it was asked for and sends the file there, however long the thread was idle. After a restart it reports the end of the job but does not send the file. It reports nothing when the job:
 
-- after the brain restarted, unless someone has started a new turn in that thread since. The file is not sent there in any case;
-- after an hour in which nobody asked the brain anything in that thread and the job reported no progress. The file is not sent later either.
+- finishes before chat is connected again;
+- was asked for in a direct message to a Discord bot connected in Studio, and the brain restarted or the message was idle for an hour.
 
 What the job made is still stored in the brain.
 

@@ -81,6 +81,8 @@ interface ChatResponseCoordinatorDeps {
     channelId: string,
   ) => void;
   threadRegistry: ThreadRegistry;
+  /** The thread by its id, also when the registry has forgotten it. */
+  findThread: (threadId: string) => Promise<ChatThread | undefined>;
   /** Who can read along, read anew for everything posted. */
   placeOf: (thread: PlacedThread) => Promise<Place>;
   jobStartedIn: (jobId: string, place: Place) => void;
@@ -501,7 +503,7 @@ export class ChatResponseCoordinator {
     this.pendingJobArtifacts.delete(event.id);
 
     for (const delivery of pending) {
-      const thread = this.deps.threadRegistry.get(delivery.channelId);
+      const thread = await this.deps.findThread(delivery.channelId);
       if (!thread) continue;
       try {
         const resolved = await this.artifactDelivery.resolve([delivery.card], {

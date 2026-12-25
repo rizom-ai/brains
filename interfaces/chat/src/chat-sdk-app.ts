@@ -62,6 +62,8 @@ export interface ChatSdkApp {
   ): void;
   /** A channel to post into outside a received message, by its chat SDK id. */
   channel(channelId: string): Channel;
+  /** A thread to post into outside a received message, by its chat SDK id. */
+  thread(threadId: string): Thread;
 }
 
 /** The messages waiting for a turn, across starts and stops of the app. */

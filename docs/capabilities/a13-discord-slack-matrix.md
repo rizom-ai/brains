@@ -1,5 +1,6 @@
 ---
 id: A13
+# Forgotten thread review: buttons and finished jobs answer in a thread that was idle or forgotten in a restart; what this capability offers is unchanged.
 theme: Find answers and ask questions
 title: Ask it in Discord, Slack or Matrix
 canDo: Query and capture knowledge inside the chat tool they already use; with Matrix, on the brain's own homeserver at its own domain
