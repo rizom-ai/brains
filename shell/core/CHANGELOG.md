@@ -1,5 +1,23 @@
 # @brains/core
 
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1229
+  - @brains/contracts@0.2.0-alpha.1229
+  - @brains/image@0.2.0-alpha.1229
+  - @brains/operation-context@0.2.0-alpha.1229
+  - @brains/site-composition@0.2.0-alpha.1229
+  - @brains/utils@0.2.0-alpha.1229
+  - @brains/http-host@0.2.0-alpha.1229
+  - @brains/plugins@0.2.0-alpha.1229
+  - @brains/recurring-checks@0.2.0-alpha.1229
+  - @brains/runtime-state@0.2.0-alpha.1229
+  - @brains/scheduler@0.2.0-alpha.1229
+  - @brains/templates@0.2.0-alpha.1229
+
 ## 0.2.0-alpha.1228
 
 ### Patch Changes
