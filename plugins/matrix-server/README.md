@@ -71,8 +71,9 @@ A team that made a room and comes back into it needs a key server: Tuwunel 2.0.0
 **Note** on a message in Studio picks it; **Make a note** opens a new note with
 what was picked: who said it and when, quoted, and a link back to the first
 message. Nothing is saved until the person saves it. A note from the team's
-room starts as _shared_, any other as _restricted_, or as private as that
-person can make one. It is offered to whoever may create notes.
+room starts as _shared_. One from a group's room is written for that group:
+only its members read and edit it. Any other starts as _restricted_, or as
+private as that person can make one. It is offered to whoever may create notes.
 
 The link opens the room at that message, however far back, for someone who
 reads the room. It tells anyone else that the message is not there for them. A

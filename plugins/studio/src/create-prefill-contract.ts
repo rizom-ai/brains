@@ -48,6 +48,7 @@ export const studioCreatePrefillSchema: z.ZodObject<
     body: z.ZodOptional<z.ZodString>;
     source: typeof sourceSchema;
     visibility: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
+    forGroup: z.ZodOptional<z.ZodString>;
   },
   z.core.$strict
 > = z.strictObject({
@@ -58,6 +59,8 @@ export const studioCreatePrefillSchema: z.ZodObject<
   source: sourceSchema,
   /** Who may read it, or fewer; without one, whatever a new note has. */
   visibility: canonicalContentVisibilitySchema.optional(),
+  /** The people group it is written for, by name: only they read it. */
+  forGroup: safeText(80).optional(),
 });
 
 export type StudioCreatePrefill = z.output<typeof studioCreatePrefillSchema>;

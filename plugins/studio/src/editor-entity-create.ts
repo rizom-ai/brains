@@ -37,6 +37,7 @@ import {
   validateAssignments,
 } from "./editor-validation";
 import type { StudioContext } from "./studio-context";
+import { GROUP_FIELD, keepingGroups, requestedGroup } from "./group-notes";
 import {
   prepareNoteDraft,
   readDraftSource,
@@ -87,6 +88,39 @@ function invalidCreatePayload(error: unknown, input: unknown): Response {
   );
 }
 
+type CreatePayload = z.infer<typeof createEntityPayloadSchema>;
+type KeepingGroup = Awaited<ReturnType<typeof keepingGroups>>[number];
+
+/**
+ * A new entry written for a group: restricted, whatever else was sent, and
+ * kept for that group once it is saved. Only one of the writer's own groups.
+ */
+async function forOwnGroup<Payload extends CreatePayload>(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  payload: Payload,
+): Promise<{ payload: Payload; group?: KeepingGroup } | Response> {
+  const name = requestedGroup(payload.frontmatter);
+  if (!name) return { payload };
+  const group = (await keepingGroups(context, access, payload.entityType)).find(
+    (one) => one.name.toLowerCase() === name.toLowerCase(),
+  );
+  if (!group) {
+    const message = "Choose one of your own groups.";
+    return jsonResponse(
+      { error: message, issues: [{ path: [GROUP_FIELD], message }] },
+      400,
+    );
+  }
+  return {
+    payload: {
+      ...payload,
+      frontmatter: { ...payload.frontmatter, visibility: "restricted" },
+    },
+    group,
+  };
+}
+
 /** Directory-sync is optional; only an explicit placement denial blocks creation. */
 async function resolvePlacement(
   context: StudioContext,
@@ -126,9 +160,14 @@ export async function handlePreviewDestination(
   );
   if (denied) return denied;
   await context.entities.ensureGroupingsCurrent();
-  const entity = prepareStudioCreation(context, payload);
+  const placed = await forOwnGroup(context, access, payload);
+  if (placed instanceof Response) return placed;
+  const entity = prepareStudioCreation(context, placed.payload);
   if (entity instanceof Response) return entity;
-  if (!canWriteVisibility(access.permissionLevel, entity.visibility))
+  if (
+    !placed.group &&
+    !canWriteVisibility(access.permissionLevel, entity.visibility)
+  )
     return jsonResponse({ error: "Cannot create at this visibility" }, 403);
   const entityId = encodeEntityIdPath(payload.idPath);
   const placement = await resolvePlacement(
@@ -316,9 +355,17 @@ export async function handleCreateEntity(
     source = draft.source;
     payload = { ...payload, body: draft.body, frontmatter: draft.frontmatter };
   }
+  const placed = await forOwnGroup(context, access, payload);
+  if (placed instanceof Response) return placed;
+  payload = placed.payload;
+  const { group } = placed;
   const entity = prepareStudioCreation(context, payload);
   if (entity instanceof Response) return entity;
-  if (!canWriteVisibility(access.permissionLevel, entity.visibility)) {
+  // A member writes for their own group what their role alone may not.
+  if (
+    !group &&
+    !canWriteVisibility(access.permissionLevel, entity.visibility)
+  ) {
     await recordStudioMutationAudit(
       recordAuditEvent,
       access,
@@ -435,6 +482,35 @@ export async function handleCreateEntity(
         409,
       );
     throw error;
+  }
+  if (group) {
+    const address = { entityType, id: result.entityId };
+    try {
+      await context
+        .entitySharing()
+        .keep(access.principal, address, group.groupId);
+    } catch {
+      // Unkept it would be an Admin's alone, and lost to its writer.
+      await context.entityService.deleteEntity({
+        ...address,
+        options: studioMutationOptions(access),
+      });
+      await recordStudioMutationAudit(
+        recordAuditEvent,
+        access,
+        "create",
+        "denied",
+        entityType,
+        undefined,
+        "visibility-policy",
+      );
+      return jsonResponse(
+        {
+          error: `Could not keep this for ${group.name}. Nothing was saved. Try again.`,
+        },
+        409,
+      );
+    }
   }
   await recordStudioMutationAudit(
     recordAuditEvent,

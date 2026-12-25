@@ -48,7 +48,15 @@ export function createPrefilledDraft(
   const hasTitleField = fields.some((field) => field.name === "title");
   if (hasTitleField) draft["title"] = prefill.title;
   const readers = fields.find((field) => field.name === "visibility")?.options;
-  if (prefill.visibility && readers) {
+  // Written for a group the person is in, it is that group's and nobody
+  // else's: no level is chosen, so none can turn out wider than the room.
+  const group = fields
+    .find((field) => field.name === "forGroup")
+    ?.options?.find(
+      (name) => name.toLowerCase() === prefill.forGroup?.toLowerCase(),
+    );
+  if (group !== undefined) draft["forGroup"] = group;
+  else if (prefill.visibility && readers) {
     // Someone who cannot keep a note that private gets the closest they can.
     const { options } = canonicalContentVisibilitySchema;
     draft["visibility"] = options
