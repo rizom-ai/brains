@@ -290,10 +290,8 @@ export class OAuthEndpoints {
     }
 
     const form = await request.formData();
-    const validation = await this.validateAuthorizationRequest(
-      new URLSearchParams(stringEntries(form)),
-      issuer,
-    );
+    const asked = new URLSearchParams(stringEntries(form));
+    const validation = await this.validateAuthorizationRequest(asked, issuer);
     if (!validation.success) {
       return new Response(validation.error, { status: 400 });
     }
@@ -309,8 +307,15 @@ export class OAuthEndpoints {
         validation.params,
       )
     ) {
-      return new Response("Invalid authorization approval token", {
-        status: 400,
+      // Pressed twice, too late, or the brain started again in between: it is
+      // approved nowhere, so they are asked again rather than left there.
+      asked.delete("approval_token");
+      return new Response(null, {
+        status: 303,
+        headers: {
+          location: `/authorize?${asked}`,
+          "cache-control": "no-store",
+        },
       });
     }
     if (isSignInOnlyRequest(validation.params)) {

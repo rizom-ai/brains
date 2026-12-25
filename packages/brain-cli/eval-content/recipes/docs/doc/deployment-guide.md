@@ -465,7 +465,16 @@ The default retention is the five most recent verified snapshots per target, by 
 
 `brain backup --live --runtime /app` needs the brain's directories in one btrfs subvolume. Set that up **before the first deploy**, on a new server with an empty extra disk: run `bun deploy/scripts/prepare-brain-volume.ts` with `SERVER_IP` and `BRAIN_SSH_CONFIG` from the deploy job, and `BRAIN_VOLUME_DEVICE` set to the disk's `/dev/disk/by-id/` path. It logs in as `root`.
 
-It formats the disk, mounts it at `/opt/brain-volume` and keeps the directories at the `/opt/brain-*` paths a deploy uses. It refuses a disk that holds anything and a server that already has containers or brain data; moving an existing brain is not supported. If the disk is missing at boot, the server stays reachable and Docker stays stopped. Attach the disk and reboot to start again.
+It formats the disk, mounts it at `/opt/brain-volume` and keeps the directories at the `/opt/brain-*` paths a deploy uses. It refuses a disk that holds anything and a server that already has containers or brain data; for a running brain, use the move below. If the disk is missing at boot, the server stays reachable and Docker stays stopped. Attach the disk and reboot to start again.
+
+For a brain that already runs, `bun deploy/scripts/move-brain-volume.ts` makes the volume as a file on the server's own disk and moves the brain into it. It needs `SERVER_IP` and `BRAIN_SSH_CONFIG`, logs in as `root` and reserves 10 GB; set `BRAIN_VOLUME_SIZE_GB` for another size. The size must be more than twice the brain's data, with 4 GB left free beside it.
+
+- **Downtime:** it copies while the brain runs, then stops it for a second copy of what changed and starts it on the volume.
+- **If the brain does not become ready:** it puts everything back and starts the brain from its old directories. If the server goes down halfway, run it again: that run puts everything back, and the next one moves the brain.
+- **Deploys:** it holds Kamal's deploy lock, so a deploy started meanwhile stops with an error.
+- **Afterwards:** the old directories stay in `/opt/brain-before-volume`. Delete them once you trust the move and have a backup elsewhere.
+
+The volume shares the server's disk: losing that disk loses the brain and the backups kept on it, so [copy them off the server](#nightly-backup).
 
 ### <a name="nightly-backup"></a>Nightly backups off the server
 
