@@ -1,5 +1,13 @@
 /** @jsxImportSource react */
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { EventTarget as HappyEventTarget, Window } from "happy-dom";
@@ -64,6 +72,7 @@ function setup(width: number, hostOpen = false): void {
   Object.defineProperty(dom, "visualViewport", { value: viewport });
   restoreGlobals = installDomGlobals(dom, {
     Event: dom.Event,
+    CustomEvent: dom.CustomEvent,
     KeyboardEvent: dom.KeyboardEvent,
     PopStateEvent: dom.PopStateEvent,
     MutationObserver: dom.MutationObserver,
@@ -589,6 +598,107 @@ describe("the Ask box on a phone", () => {
       expect(host.textContent).toContain("Full chat");
     });
   });
+});
+
+describe("optional account review", () => {
+  it.each([320, 390, 1440])(
+    "preserves the answer, waits for review and credits only a real reply at %i",
+    async (width) => {
+      setup(width, width < 768);
+      const peers = [
+        { domain: "jo.example", name: "Jo" },
+        { domain: "sam.example", name: "Sam" },
+      ];
+      const results: unknown[] = [
+        { state: "offer", peers, signedIn: width !== 320 },
+        {
+          state: "review",
+          account: "Mira",
+          peers,
+          message: "Original question\\n\\nFull public wrapper",
+          expiresAt: Date.now() + 120000,
+          approvalId: "one",
+        },
+        {
+          state: "answered",
+          replies: [
+            {
+              ...peers[0],
+              answer: "Use compost.",
+              sources: [{ title: "Guide", url: "https://jo.example/guide" }],
+            },
+          ],
+          unanswered: [peers[1]],
+        },
+      ];
+      const fetcher = spyOn(globalThis, "fetch").mockImplementation(
+        Object.assign(async () => Response.json(results.shift()), {
+          preconnect: fetch.preconnect,
+        }),
+      );
+      const signals: string[] = [];
+      const credits: unknown[] = [];
+      host.addEventListener("ask:sources", (e) => {
+        if (e instanceof CustomEvent) credits.push(e.detail.sources);
+      });
+      host.addEventListener("ask:consultation", (e) => {
+        if (e instanceof CustomEvent && e.detail.domains.length)
+          signals.push(e.detail.sending ? "sending" : "review");
+      });
+      const click = async (text: string): Promise<void> => {
+        const button = Array.from(host.querySelectorAll("button")).find((b) =>
+          b.textContent.includes(text),
+        );
+        if (!button) throw new Error(`No ${text} action`);
+        await act(async () => button.click());
+      };
+      try {
+        await render({
+          messages: answer,
+          consultationId: "owned",
+          state: "complete",
+        });
+        expect(fetcher).toHaveBeenCalledTimes(1);
+        if (width === 320) {
+          const link = host.querySelector('a[href^="/login"]');
+          if (!link) throw new Error("No login");
+          await act(async () => {
+            link.dispatchEvent(
+              new window.MouseEvent("click", { bubbles: true }),
+            );
+          });
+          expect(fetcher).toHaveBeenCalledTimes(1);
+        }
+        await click(width === 320 ? "Continue after" : "Ask these");
+        expect(host.textContent).toContain("Full public wrapper");
+        expect(host.textContent).toContain("This is public.");
+        expect(signals).toEqual(["review"]);
+        expect(credits).toEqual([]);
+        expect(fetcher).toHaveBeenCalledTimes(2);
+        await click("Send once");
+        expect(credits).toEqual([
+          [
+            {
+              id: "post:across-space-and-time",
+              title: "Across Space And Time",
+            },
+            { id: "jo.example", title: "Jo", brain: { name: "Jo" } },
+          ],
+        ]);
+        expect(fetcher).toHaveBeenCalledTimes(3);
+        expect(
+          host.querySelector('[data-ask-source="jo.example"]')?.textContent,
+        ).toContain("Use compost.");
+        expect(
+          host.querySelector('[data-ask-source="sam.example"]'),
+        ).toBeNull();
+        expect(host.textContent).toContain("Sam did not reply");
+        expect(host.textContent).toContain("This is public.");
+      } finally {
+        fetcher.mockRestore();
+      }
+    },
+  );
 });
 
 describe("sources from other brains", () => {

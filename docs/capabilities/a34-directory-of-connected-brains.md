@@ -1,5 +1,6 @@
 ---
 id: A34
+# Ask review at alpha.1215: only relevant public specialists qualify. Recheck contact approvals and the exact list before sending.
 theme: Connecting brains to each other
 title: Directory of connected brains
 canDo: Keep a list of trusted outside brains and what each one is good at, offered when you link to one of their entries from your notes
