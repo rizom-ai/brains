@@ -291,7 +291,12 @@ export function mountView(server: DavServer, dav: DavRequest): MountView {
 }
 
 export function writeDeps(server: DavServer, dav: DavRequest): WriteDeps {
+  let groupNames: Promise<string[]> | undefined;
   return {
+    memberGroupNames: () =>
+      (groupNames ??=
+        server.options.groupRecords?.memberGroupNames(dav.grant.principal) ??
+        Promise.resolve([])),
     tree: dav.tree,
     reader: server.options.reader,
     writes: server.options.writes,

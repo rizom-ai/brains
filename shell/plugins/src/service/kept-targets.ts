@@ -23,16 +23,25 @@ export interface KeptForMember {
 
 type GroupStore = Pick<AuthBackend, "peopleGroups">;
 
-/** A person's own groups; every group for an Admin; none for Public. */
-export async function groupsOfMember(
+/** The groups a person is a member of, an Admin's as anyone's; none for Public. */
+export async function membershipsOf(
   auth: GroupStore | undefined,
   { personId, permissionLevel }: GroupMember,
 ): Promise<PeopleGroup[]> {
   if (!auth || !personId || permissionLevel === "public") return [];
-  const all = await auth.peopleGroups.list();
-  return permissionLevel === "admin"
-    ? all
-    : all.filter(({ memberPersonIds }) => memberPersonIds.includes(personId));
+  return (await auth.peopleGroups.list()).filter(({ memberPersonIds }) =>
+    memberPersonIds.includes(personId),
+  );
+}
+
+/** A person's own groups; every group for an Admin; none for Public. */
+export async function groupsOfMember(
+  auth: GroupStore | undefined,
+  member: GroupMember,
+): Promise<PeopleGroup[]> {
+  return auth && member.personId && member.permissionLevel === "admin"
+    ? auth.peopleGroups.list()
+    : membershipsOf(auth, member);
 }
 
 /**

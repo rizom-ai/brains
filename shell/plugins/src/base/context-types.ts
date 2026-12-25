@@ -288,11 +288,17 @@ export interface IAnalyticsNamespace {
 }
 
 export interface IPermissionsNamespace {
+  /** Whether the brain grants any people group an action. */
+  hasGroupActions(): boolean;
   /** Assert that the caller can perform an entity action. */
   assertEntityActionAllowed(
     entityType: string,
     action: EntityAction,
-    context: { userPermissionLevel?: UserPermissionLevel | undefined },
+    context: {
+      userPermissionLevel?: UserPermissionLevel | undefined;
+      /** Names of the people groups the caller belongs to. */
+      groups?: readonly string[] | undefined;
+    },
   ): void;
 }
 

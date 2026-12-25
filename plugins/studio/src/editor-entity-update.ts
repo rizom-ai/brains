@@ -6,6 +6,7 @@ import {
   canWriteVisibility,
   editableFieldsOf,
   generateMarkdownWithFrontmatter,
+  makesPublic,
   preserveSourceFrontmatter,
   requiredUpdateActions,
   type BaseEntity,
@@ -16,6 +17,7 @@ import { isRawEntityType } from "./config";
 import {
   studioMutationOptions,
   recordStudioMutationAudit,
+  makingPublicDenied,
   requireEntityAction,
 } from "./editor-access";
 import {
@@ -234,11 +236,29 @@ async function saveStudioEntity(
   };
 
   // Every action the save needs: publishing is not permission to edit.
-  const deniedAction = (): Response | null =>
-    requiredUpdateActions(entityType, existing, entity, context.entityService)
-      .map((action) => requireEntityAction(context, entityType, action, access))
-      .find((denied) => denied !== null) ?? null;
-  const actionDenied = deniedAction();
+  // Making it public is publishing it, refused in those words.
+  const toPublic = makesPublic(
+    entityType,
+    existing,
+    entity,
+    context.entityService,
+  );
+  const deniedAction = async (): Promise<Response | undefined> => {
+    const refusals = await Promise.all(
+      requiredUpdateActions(
+        entityType,
+        existing,
+        entity,
+        context.entityService,
+      ).map(async (action) =>
+        action === "publish" && toPublic
+          ? (await makingPublicDenied(context, entityType, access))?.response
+          : requireEntityAction(context, entityType, action, access),
+      ),
+    );
+    return refusals.find((denied) => denied instanceof Response) ?? undefined;
+  };
+  const actionDenied = await deniedAction();
   if (actionDenied) {
     await recordStudioMutationAudit(
       recordAuditEvent,
@@ -252,13 +272,16 @@ async function saveStudioEntity(
     return actionDenied;
   }
 
-  // A group's entry stays the group's: its members edit it, and neither they
-  // nor an editor's save move it to other readers or to another group.
+  // A member may move a group's entry out to a wider level, and nothing
+  // else: not to another group, nor off the group while it stays restricted.
+  // An editor's save moves nothing into a group either.
   const group = groupOf(work);
   const asked = requestedGroup(payload.frontmatter);
+  const movesOut = viaGroup && entity.visibility !== existing.visibility;
   const moved =
-    (asked !== undefined && asked.toLowerCase() !== group?.toLowerCase()) ||
-    (viaGroup && entity.visibility !== existing.visibility);
+    asked !== undefined &&
+    asked.toLowerCase() !== group?.toLowerCase() &&
+    !(asked === "" && movesOut);
   if (moved) {
     await recordStudioMutationAudit(
       recordAuditEvent,
@@ -272,14 +295,14 @@ async function saveStudioEntity(
     return jsonResponse(
       {
         error: group
-          ? `This stays with ${group}. Moving it to other readers is not available here.`
+          ? `This is kept for ${group}. You can share it with everyone invited in; only an Admin gives it to another group or takes it from this one.`
           : "Keeping an entry for a group is chosen when it is written.",
       },
       403,
     );
   }
   if (
-    !viaGroup &&
+    (!viaGroup || movesOut) &&
     !canWriteVisibility(access.permissionLevel, entity.visibility)
   ) {
     await recordStudioMutationAudit(
@@ -336,7 +359,7 @@ async function saveStudioEntity(
   );
   if (disclosure) return disclosure;
 
-  const persistenceDenied = deniedAction();
+  const persistenceDenied = await deniedAction();
   if (persistenceDenied) {
     await recordStudioMutationAudit(
       recordAuditEvent,
@@ -531,7 +554,7 @@ export async function handleDeleteEntity(
     return jsonResponse({ error: `Entity not found: ${id}` }, 404);
   }
 
-  const actionDenied = requireEntityAction(
+  const actionDenied = await requireEntityAction(
     context,
     entityType,
     "delete",

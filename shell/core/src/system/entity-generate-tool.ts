@@ -13,6 +13,7 @@ import type { z } from "@brains/utils/zod";
 import { generateInputSchema, createOutputSchema } from "./schemas";
 import {
   admitCreate,
+  atAllowedVisibility,
   confirmOrRun,
   runCreate,
   type CreateInterceptor,
@@ -170,11 +171,11 @@ function usedUpBy(
  * not use up, or by a caller who may not delete the source. Checked before
  * the source is read, so a caller who may not delete learns nothing else.
  */
-function usedUpSourceRefusal(
+async function usedUpSourceRefusal(
   services: SystemServices,
   operation: GenerateToolInput["operation"],
   toolContext: GenerateToolContext,
-): ToolResponse | undefined {
+): Promise<ToolResponse | undefined> {
   if (operation.kind !== "prompt" && operation.kind !== "prompt-from-source") {
     return undefined;
   }
@@ -305,6 +306,7 @@ async function executePromptGenerate(
     entityType: createInput.entityType,
     id: proposedId,
     title: stubTitle,
+    visibility: createInput.visibility,
   });
   if (!stub) {
     return {
@@ -572,7 +574,11 @@ async function prepareGenerate(
   toolContext: GenerateToolContext,
 ): Promise<Guarded<PreparedGenerate>> {
   const operation = input.operation;
-  const usedUpRefusal = usedUpSourceRefusal(services, operation, toolContext);
+  const usedUpRefusal = await usedUpSourceRefusal(
+    services,
+    operation,
+    toolContext,
+  );
   if (usedUpRefusal) return guardRefusal(usedUpRefusal);
 
   const resolved = await resolveGenerateOperation(
@@ -581,7 +587,7 @@ async function prepareGenerate(
     toolContext,
   );
   if (resolved.kind === "error") return resolved;
-  const { createInput, sourceAttachment, writtenFrom } = resolved.value;
+  const { createInput: named, sourceAttachment, writtenFrom } = resolved.value;
   // Named after its first source when its caller stated no prompt, or when
   // it uses its sources up, where a prompt directs the writing and names
   // nothing: by that source's id, the name it was saved under, since a
@@ -592,9 +598,17 @@ async function prepareGenerate(
       ? undefined
       : writtenFrom?.entries[0]?.entityId;
 
-  const admitted = admitCreate(services, createInput.entityType, toolContext);
+  const admitted = await admitCreate(services, named.entityType, toolContext);
   if (admitted.kind === "error") return admitted;
   const { interceptor } = admitted.value;
+  // A cover or an attachment is part of an entry that has its own level;
+  // everything else is a new entry like any other.
+  const levelled =
+    operation.kind === "cover-image" || operation.kind === "attachment"
+      ? { kind: "ok" as const, value: named }
+      : await atAllowedVisibility(services, named, toolContext);
+  if (levelled.kind === "error") return levelled;
+  const createInput = levelled.value;
 
   if (!createInput.prompt && !createInput.from) {
     return guardError("Provide a generation source.");

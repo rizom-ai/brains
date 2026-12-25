@@ -84,6 +84,8 @@ export {
   entityTypeClassificationSchema,
   findEntityByIdentifier,
   getPublishBoundaryState,
+  makesPublic,
+  makingPublicRefusal,
   requiredUpdateActions,
   isEntityValidationError,
   preserveSourceFrontmatter,

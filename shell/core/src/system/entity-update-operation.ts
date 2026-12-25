@@ -138,17 +138,37 @@ export function withStoredSourceFields(
     : { ...entity, content: mergeMarkdownFrontmatter(kept, entity.content) };
 }
 
+/** Who may read the entity once the operation is applied. */
+export function visibilityAfter(
+  entity: Pick<BaseEntity, "visibility">,
+  operation: UpdateOperation,
+): BaseEntity["visibility"] {
+  if (operation.kind === "fields") {
+    const { visibility } = operation.fields;
+    return visibility === undefined
+      ? entity.visibility
+      : contentVisibilitySchema.parse(visibility);
+  }
+  // Only a document states visibility; a body's opening lines are text.
+  return (
+    (operation.form === "document"
+      ? extractVisibilityFromMarkdown(operation.content)
+      : undefined) ?? entity.visibility
+  );
+}
+
 export function applyFieldUpdates(
   entity: BaseEntity,
   fields: Record<string, unknown>,
   registry: SystemServices["entityRegistry"],
   form: EntityContentForm,
 ): BaseEntity {
-  const { visibility, coverImageId, ogImageId, ...metadataFields } = fields;
-  const nextVisibility =
-    visibility === undefined
-      ? entity.visibility
-      : contentVisibilitySchema.parse(visibility);
+  const {
+    visibility: _visibility,
+    coverImageId,
+    ogImageId,
+    ...metadataFields
+  } = fields;
 
   const withCoverImage = Object.hasOwn(fields, "coverImageId")
     ? setCoverImageId(
@@ -177,7 +197,7 @@ export function applyFieldUpdates(
 
   const nextEntity: BaseEntity & Record<string, unknown> = {
     ...withOgImage,
-    visibility: nextVisibility,
+    visibility: visibilityAfter(entity, { kind: "fields", fields }),
     metadata: nextMetadata,
   };
 
@@ -352,10 +372,11 @@ export function brainOwnedChangeError(
 
 function applyContentUpdate(
   entity: BaseEntity,
-  { content, form }: Extract<UpdateOperation, { kind: "content" }>,
+  operation: Extract<UpdateOperation, { kind: "content" }>,
   registry: SystemServices["entityRegistry"],
   entityForm: EntityContentForm,
 ): BaseEntity {
+  const { content, form } = operation;
   const adapter = registry.getAdapter(entity.entityType);
   // A body is decoded as the file it is stored as, under the stored
   // metadata, so only what the body changes is refreshed.
@@ -387,11 +408,7 @@ function applyContentUpdate(
     contentHash: entity.contentHash,
     content,
     metadata,
-    // Only a document states visibility; a body's opening lines are text.
-    visibility:
-      (form === "document"
-        ? extractVisibilityFromMarkdown(content)
-        : undefined) ?? entity.visibility,
+    visibility: visibilityAfter(entity, operation),
   };
 }
 
@@ -835,6 +852,8 @@ export function requiredUpdateActionsOf(
   operation: UpdateOperation,
   entityRegistry: SystemServices["entityRegistry"],
   form: EntityContentForm,
+  /** Whether it makes the entity public, which is a publish and an update. */
+  toPublic: boolean,
 ): EntityWriteAction[] {
   const boundary = getPublishBoundaryState(
     entity.entityType,
@@ -842,8 +861,10 @@ export function requiredUpdateActionsOf(
     getUpdatedStatus(entity, operation, entityRegistry),
     entityRegistry,
   );
-  return updateActionsAt(boundary, () =>
-    changesBesideStatusOf(entity, operation, form),
+  return updateActionsAt(
+    boundary,
+    () => changesBesideStatusOf(entity, operation, form),
+    toPublic,
   );
 }
 

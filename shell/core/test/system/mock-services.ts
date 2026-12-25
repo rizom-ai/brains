@@ -690,6 +690,7 @@ export function createMockSystemServices(
     groupRecords: async () => [],
     keptRecords: async () => [],
     memberGroupIds: async () => [],
+    memberGroupNames: async () => [],
     studioWorkspaces: new StudioWorkspaceRegistry(),
     permissionService: new PermissionService({}),
     pageUrlOf: () => undefined,

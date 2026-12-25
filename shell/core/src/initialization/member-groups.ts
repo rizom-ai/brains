@@ -2,6 +2,7 @@ import type { ActorRef } from "@brains/contracts";
 import {
   groupsOfMember,
   keptForMember,
+  membershipsOf,
   type GroupMember,
   type KeptForMember,
 } from "@brains/plugins";
@@ -27,6 +28,22 @@ export async function memberGroupIds(
   if (!member) return [];
   const groups = await groupsOfMember(services.authRegistry.get(), member);
   return groups.map(({ id }) => id);
+}
+
+/**
+ * The names of the groups someone is a member of now, for what their groups
+ * let them do: an Admin's own, not every one. Nobody is looked up while the
+ * brain grants no group an action.
+ */
+export async function memberGroupNames(
+  services: Services & Pick<ShellServices, "permissionService">,
+  actor: ActorRef,
+): Promise<string[]> {
+  if (!services.permissionService.hasGroupActions()) return [];
+  const member = await memberOf(services, actor);
+  if (!member) return [];
+  const groups = await membershipsOf(services.authRegistry.get(), member);
+  return groups.map(({ name }) => name);
 }
 
 /** The records kept for the groups a Trusted person is in now. */

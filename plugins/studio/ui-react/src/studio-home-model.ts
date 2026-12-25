@@ -11,13 +11,15 @@ export function noteAudienceLabel(value: unknown): string | undefined {
   return audiences.find((option) => option.value === value)?.label;
 }
 
+/** Who a person may let read a new entry; `noPublic` without the right to publish it. */
 export function noteAudiences(
   role: AuthAccountRole,
+  noPublic = false,
 ): readonly { value: string; label: string }[] {
   return audiences.filter(
     ({ value }) =>
-      value === "public" ||
-      role === "admin" ||
+      (value === "public" && !noPublic) ||
+      (value !== "public" && role === "admin") ||
       (value === "shared" && role !== "public"),
   );
 }

@@ -77,7 +77,12 @@ async function resolveStudioAssistEntity(
   if (!entity) {
     return jsonResponse({ error: `Entity not found: ${id}` }, 404);
   }
-  const denied = requireEntityAction(context, entityType, "update", access);
+  const denied = await requireEntityAction(
+    context,
+    entityType,
+    "update",
+    access,
+  );
   if (denied) return denied;
   const content = splitEntityContent(entityType, entity.content, context);
   return { entity, ...content };
