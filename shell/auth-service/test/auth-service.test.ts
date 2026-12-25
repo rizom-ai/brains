@@ -2100,9 +2100,9 @@ describe("AuthService", () => {
         body: authorizeParams.toString(),
       }),
     );
-    expect(missingTokenResponse.status).toBe(400);
-    expect(await missingTokenResponse.text()).toContain(
-      "Invalid authorization approval token",
+    expect(missingTokenResponse.status).toBe(303);
+    expect(missingTokenResponse.headers.get("location")).toBe(
+      `/authorize?${authorizeParams}`,
     );
 
     const pageResponse = await service.handleRequest(
@@ -2140,7 +2140,10 @@ describe("AuthService", () => {
         body: approvedParams.toString(),
       }),
     );
-    expect(reuseResponse.status).toBe(400);
+    expect(reuseResponse.status).toBe(303);
+    expect(reuseResponse.headers.get("location")).toBe(
+      `/authorize?${authorizeParams}`,
+    );
   });
 
   it("requires an auth session before showing the authorize page", async () => {
