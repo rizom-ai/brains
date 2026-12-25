@@ -34,6 +34,7 @@ import {
   AttachmentRegistry,
   AuthRegistry,
   ChannelRegistry,
+  followRecordGroups,
   InboxFollowUpRegistry,
   InboxRegistry,
   OperationalHealthRegistry,
@@ -351,6 +352,17 @@ export function createShellServices(options: {
     conversationContext,
     ConversationServiceTag,
   );
+  // Only the process that serves the brain writes read grants; what the
+  // worker writes reaches it as a relayed event.
+  if (role.serves)
+    disposables.push(
+      followRecordGroups({
+        messageBus,
+        entityService,
+        auth: authRegistry,
+        logger: logger.child("RecordGroups"),
+      }),
+    );
   registerShellDaemon(
     "shell:guest-retention",
     createScheduledMaintenanceDaemon({
@@ -409,6 +421,7 @@ export function createShellServices(options: {
     mcpService,
     conversationService,
     runtimeUploadRegistry,
+    authRegistry,
     disposables,
     executionOnly: !role.serves,
   });

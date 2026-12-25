@@ -110,6 +110,7 @@ describe("MCP tools", () => {
       {
         userPermissionLevel: "admin",
         isAnchor: true,
+        onlyAskerReads: true,
         interfaceType: "mcp",
         channelId: "session-1",
         channelName: "MCP Session",
@@ -183,6 +184,12 @@ describe("MCP tools", () => {
       "Continue",
       expect.stringMatching(/^mcp:[a-f0-9]{16}:session-conversation$/),
       expect.objectContaining({ userPermissionLevel: "trusted" }),
+    );
+    // Nobody is known behind the caller, so nor is who reads the answer.
+    expect(agentService.chat).toHaveBeenCalledWith(
+      "Continue",
+      expect.any(String),
+      expect.not.objectContaining({ onlyAskerReads: true }),
     );
   });
 

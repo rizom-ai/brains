@@ -151,6 +151,7 @@ export class EntityWriteRecorder {
         contentHash: write.contentHash,
         metadata: write.metadata,
         visibility: write.entity.visibility,
+        groups: write.entity.groups,
       }),
       operation: "upsert",
       markedAt: this.projectionNow(),

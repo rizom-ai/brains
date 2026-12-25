@@ -431,6 +431,40 @@ permissions:
     );
   });
 
+  test("should parse group actions in permissions", () => {
+    const result = parseInstanceOverrides(`brain: "brain"
+permissions:
+  groupActions:
+    Team:
+      note: [create, update]
+    Board:
+      "*": [create, update]
+`);
+    expect(result.permissions?.groupActions).toEqual({
+      Team: { note: ["create", "update"] },
+      Board: { "*": ["create", "update"] },
+    });
+  });
+
+  test.each([
+    ["an unknown action", "[approve]"],
+    ["a value that is not a list", "update"],
+    ["publish without update", "[publish]"],
+  ])("should reject group actions with %s", (_case, actions) => {
+    const yaml = `brain: "brain"
+permissions:
+  groupActions:
+    Team:
+      note: ${actions}
+`;
+    expect(() => parseInstanceOverrides(yaml)).toThrow(
+      InstanceOverridesParseError,
+    );
+    expect(() => parseInstanceOverrides(yaml)).toThrow(
+      "permissions.groupActions.Team.note",
+    );
+  });
+
   test("should parse shared conversation spaces", () => {
     const yaml = `brain: relay
 spaces:

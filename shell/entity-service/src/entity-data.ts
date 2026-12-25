@@ -17,6 +17,7 @@ export interface EntityData {
   content: string;
   contentHash: string;
   visibility: ContentVisibility;
+  groups: string[] | null;
   created: number;
   updated: number;
   metadata: Record<string, unknown>;
@@ -32,6 +33,7 @@ export function normalizeEntityRow(row: Entity): EntityData {
     content: row.content,
     contentHash: row.contentHash,
     visibility: normalizeContentVisibility(row.visibility),
+    groups: row.groups,
     created: row.created,
     updated: row.updated,
     metadata: metadataSchema.parse(row.metadata),

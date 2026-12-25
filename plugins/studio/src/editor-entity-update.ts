@@ -3,11 +3,15 @@ import {
   recordConflictContract,
 } from "@brains/contracts";
 import {
+  canWriteGroups,
   canWriteVisibility,
+  groupsAtVisibility,
   editableFieldsOf,
   generateMarkdownWithFrontmatter,
+  makesPublic,
   preserveSourceFrontmatter,
   requiredUpdateActions,
+  sameGroups,
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
@@ -16,6 +20,7 @@ import { isRawEntityType } from "./config";
 import {
   studioMutationOptions,
   recordStudioMutationAudit,
+  makingPublicDenied,
   requireEntityAction,
 } from "./editor-access";
 import {
@@ -23,7 +28,8 @@ import {
   resolveStudioVisibility,
   splitEntityContent,
   stripStudioPolicyMetadata,
-  withStudioVisibility,
+  statedGroups,
+  withStudioPolicy,
 } from "./editor-content";
 import {
   type StudioRequestAccess,
@@ -39,6 +45,12 @@ import {
 import { entryBodyFields } from "./section-fields";
 import type { StudioContext } from "./studio-context";
 import { readEditorEntity } from "./editor-entity-read";
+import {
+  groupOf,
+  ownView,
+  readWorkEntity,
+  requestedGroup,
+} from "./group-notes";
 
 const updateEntityPayloadSchema = z.object({
   audience: z.string().length(64).optional(),
@@ -112,14 +124,11 @@ async function saveStudioEntity(
     return jsonResponse({ error: `Unknown entity type: ${entityType}` }, 404);
   }
 
-  const existing = await readEditorEntity(context, {
-    entityType,
-    id,
-    visibilityScope: access.visibilityScope,
-  });
-  if (!existing) {
+  const work = await readWorkEntity(context, access, { entityType, id });
+  if (!work) {
     return jsonResponse({ error: `Entity not found: ${id}` }, 404);
   }
+  const { entity: existing, viaGroup } = work;
 
   const bodyError = rejectBodyForBodylessType(
     context,
@@ -202,11 +211,15 @@ async function saveStudioEntity(
       Object.hasOwn(schema.shape, key),
     ),
   );
+  // The fields name them, or a raw document does in its own header.
+  const named = statedGroups(payload.frontmatter, raw ? body : undefined);
+  if (named instanceof Response) return named;
+  const groups = named.groups ?? existing.groups;
   const serialized = raw
     ? body
     : generateMarkdownWithFrontmatter(
         body,
-        withStudioVisibility(claimedFields, visibility.visibility),
+        withStudioPolicy(claimedFields, visibility.visibility, groups),
       );
   // An unparseable definition document cannot supply unclaimed fields. Its
   // full source was shown for explicit repair; the replacement passed strict
@@ -228,14 +241,33 @@ async function saveStudioEntity(
     content,
     metadata: stripStudioPolicyMetadata(parsed.metadata ?? existing.metadata),
     visibility: visibility.visibility,
+    groups: groupsAtVisibility(groups, visibility.visibility),
   };
 
   // Every action the save needs: publishing is not permission to edit.
-  const deniedAction = (): Response | null =>
-    requiredUpdateActions(entityType, existing, entity, context.entityService)
-      .map((action) => requireEntityAction(context, entityType, action, access))
-      .find((denied) => denied !== null) ?? null;
-  const actionDenied = deniedAction();
+  // Making it public is publishing it, refused in those words.
+  const toPublic = makesPublic(
+    entityType,
+    existing,
+    entity,
+    context.entityService,
+  );
+  const deniedAction = async (): Promise<Response | undefined> => {
+    const refusals = await Promise.all(
+      requiredUpdateActions(
+        entityType,
+        existing,
+        entity,
+        context.entityService,
+      ).map(async (action) =>
+        action === "publish" && toPublic
+          ? (await makingPublicDenied(context, entityType, access))?.response
+          : requireEntityAction(context, entityType, action, access),
+      ),
+    );
+    return refusals.find((denied) => denied instanceof Response) ?? undefined;
+  };
+  const actionDenied = await deniedAction();
   if (actionDenied) {
     await recordStudioMutationAudit(
       recordAuditEvent,
@@ -249,7 +281,42 @@ async function saveStudioEntity(
     return actionDenied;
   }
 
-  if (!canWriteVisibility(access.permissionLevel, entity.visibility)) {
+  // A member may move a group's entry out to a wider level, and nothing
+  // else: not to another group, nor off the group while it stays restricted.
+  // An editor's save moves nothing into a group either.
+  const group = groupOf(work);
+  const asked = requestedGroup(payload.frontmatter);
+  const movesOut = viaGroup && entity.visibility !== existing.visibility;
+  const moved =
+    // Naming another group, or dropping one, is an Admin's. A record moved
+    // out goes on naming the group it is kept for.
+    !canWriteGroups(access.permissionLevel, existing.groups, named.groups) ||
+    (asked !== undefined &&
+      asked.toLowerCase() !== group?.toLowerCase() &&
+      !(asked === "" && movesOut));
+  if (moved) {
+    await recordStudioMutationAudit(
+      recordAuditEvent,
+      access,
+      "update",
+      "denied",
+      entityType,
+      id,
+      "visibility-policy",
+    );
+    return jsonResponse(
+      {
+        error: group
+          ? `This is kept for ${group}. You can share it with everyone invited in; only an Admin gives it to another group or takes it from this one.`
+          : "Keeping an entry for a group is chosen when it is written. Later an Admin changes it.",
+      },
+      403,
+    );
+  }
+  if (
+    (!viaGroup || movesOut) &&
+    !canWriteVisibility(access.permissionLevel, entity.visibility)
+  ) {
     await recordStudioMutationAudit(
       recordAuditEvent,
       access,
@@ -283,7 +350,8 @@ async function saveStudioEntity(
     // from: a second click on Save, or a retry of one that went through.
     if (
       content === existing.content &&
-      entity.visibility === existing.visibility
+      entity.visibility === existing.visibility &&
+      sameGroups(entity.groups, existing.groups)
     ) {
       return jsonResponse({ entityId: id, jobId: "", skipped: true });
     }
@@ -304,7 +372,7 @@ async function saveStudioEntity(
   );
   if (disclosure) return disclosure;
 
-  const persistenceDenied = deniedAction();
+  const persistenceDenied = await deniedAction();
   if (persistenceDenied) {
     await recordStudioMutationAudit(
       recordAuditEvent,
@@ -396,7 +464,7 @@ async function staleStudioSave(
     (await readEditorEntity(context, {
       entityType: existing.entityType,
       id: existing.id,
-      visibilityScope: access.visibilityScope,
+      ...(await ownView(context, access)),
     })) ?? existing;
   const kept = await context.messaging.request(recordConflictContract, {
     entityType: current.entityType,
@@ -499,7 +567,7 @@ export async function handleDeleteEntity(
     return jsonResponse({ error: `Entity not found: ${id}` }, 404);
   }
 
-  const actionDenied = requireEntityAction(
+  const actionDenied = await requireEntityAction(
     context,
     entityType,
     "delete",

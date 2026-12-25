@@ -350,6 +350,7 @@ export function StudioDocumentDetails(props: {
                 description !== storedDescription
               }
               onChange={sharing.setAdditional}
+              onWritten={() => void queryClient.invalidateQueries({ queryKey })}
             />
           )}
           <a

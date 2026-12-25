@@ -1,6 +1,6 @@
 # Who can see my information?
 
-New Studio notes start **Shared** on Team brains and **Public** elsewhere by default. Check the audience shown before saving. A personal Brain is not a private folder. You don't need a website for public callers to read a public note.
+New Studio notes start **Shared** on Team brains and **Public** elsewhere by default. Check the audience shown before saving. A personal Brain is not a private folder. You don't need a website for public callers to read a public note. Making something Public takes the right to publish it: without it, Public is not offered and new entries start **Shared**.
 
 ## <a name="choose-an-audience"></a>Public, Shared or Restricted? Choose an audience
 
@@ -35,7 +35,28 @@ visibility: shared
 We need someone to answer on our busiest day.
 ```
 
-Use `restricted` instead for an admin-only note. With the Drive, a new note without visibility starts Public; omitting the field when editing an existing note keeps its stored audience. Check the first sync plan and verify one saved note in Studio before copying the rest. See [Drive and Obsidian](./drive-and-obsidian.md) or [local folders](./guides/self-hosting.md#bring-a-folder).
+Use `restricted` instead for an admin-only note. With the Drive, a new note without visibility starts Public from someone who may publish notes, such as an Admin, and Shared from anyone else; omitting the field when editing an existing note keeps its stored audience. Check the first sync plan and verify one saved note in Studio before copying the rest. See [Drive and Obsidian](./drive-and-obsidian.md) or [local folders](./guides/self-hosting.md#bring-a-folder).
+
+### <a name="groups"></a>Keep files for a group
+
+An Admin can keep a record for the people in one or more [groups](./studio.md) by naming them in its file:
+
+```markdown
+---
+visibility: restricted
+groups:
+  - Board
+---
+
+# Minutes
+```
+
+- The members of **Board** read the record, and so do administrators. With `visibility: shared`, everyone with trusted access reads it too.
+- The name is the group's name in **Administration → Groups**; capitals don't matter. If there is no such group yet, only the people of its level read the record until an Admin creates it.
+- To place many records at once, add `groups` to their files and sync, or save them on the drive as an Admin. Take a name out to end that group's access. To take out the last one, write `groups: []`: a file without the line keeps the stored groups.
+- A `public` record is not kept for a group. A synced file that says both is not imported; a Markdown file is set aside as `.invalid`.
+- Only an Admin can change `groups` through Studio, the drive or the brain's tools. Whoever can write to the content repository can change it there, as they can `visibility`.
+- A PDF or EPUB carries both fields in its `.meta.json` file. An image file cannot carry them, so a brain rebuilt from its files leaves an image without its groups.
 
 ## <a name="copies"></a>Where else can the information go?
 

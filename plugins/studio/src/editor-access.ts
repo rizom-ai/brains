@@ -1,11 +1,13 @@
 import type { StudioWorkspaceActor } from "@brains/sdk/internal/service-runtime";
 import { jsonResponse } from "./editor-response";
+import { makingPublicRefusal } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import type {
   StudioRequestAccess,
   StudioTypeCapabilities,
   EditorRouteOptions,
 } from "./editor-contracts";
+import { memberGroupNames, ownView } from "./group-notes";
 import type { StudioContext } from "./studio-context";
 
 export function toStudioWorkspaceActor(
@@ -79,79 +81,92 @@ export function requireAdminCapability(
     : jsonResponse({ error: "Admin Studio capability required" }, 403);
 }
 
-export function requireEntityAction(
+type EntityAction = "create" | "update" | "delete" | "extract" | "publish";
+
+/** The policy's refusal of an action by this person and their groups, if any. */
+async function actionRefusal(
   context: StudioContext,
   entityType: string,
-  action: "create" | "update" | "delete" | "extract" | "publish",
+  action: EntityAction,
   access: StudioRequestAccess,
-): Response | null {
+): Promise<{ error: unknown } | undefined> {
+  const groups = await memberGroupNames(context, access);
   try {
     context.permissions.assertEntityActionAllowed(entityType, action, {
       userPermissionLevel: access.permissionLevel,
+      groups,
     });
-    return null;
+    return undefined;
   } catch (error) {
-    return jsonResponse(
-      {
-        error: getErrorMessage(error, `Studio ${action} permission denied`),
-      },
-      403,
-    );
+    return { error };
   }
 }
 
-export function canPerformEntityAction(
+export async function requireEntityAction(
   context: StudioContext,
   entityType: string,
-  action: "create" | "update" | "delete" | "extract" | "publish",
+  action: EntityAction,
   access: StudioRequestAccess,
-): boolean {
-  try {
-    context.permissions.assertEntityActionAllowed(entityType, action, {
-      userPermissionLevel: access.permissionLevel,
-    });
-    return true;
-  } catch {
-    return false;
-  }
+): Promise<Response | null> {
+  const refusal = await actionRefusal(context, entityType, action, access);
+  return refusal
+    ? jsonResponse(
+        {
+          error: getErrorMessage(
+            refusal.error,
+            `Studio ${action} permission denied`,
+          ),
+        },
+        403,
+      )
+    : null;
 }
 
-export function deriveTypeCapabilities(
+export async function canPerformEntityAction(
+  context: StudioContext,
+  entityType: string,
+  action: EntityAction,
+  access: StudioRequestAccess,
+): Promise<boolean> {
+  return !(await actionRefusal(context, entityType, action, access));
+}
+
+/**
+ * Why this person may not make an entry of a type public, which is
+ * publishing it, or nothing when they may. `never`: nobody may.
+ */
+export async function makingPublicDenied(
+  context: StudioContext,
+  entityType: string,
+  access: StudioRequestAccess,
+): Promise<{ never: boolean; response: Response } | undefined> {
+  const refusal = await actionRefusal(context, entityType, "publish", access);
+  if (!refusal) return undefined;
+  const { error } = refusal;
+  return {
+    never: !(
+      error instanceof Error && error.name === "EntityActionPermissionError"
+    ),
+    response: jsonResponse(
+      { error: makingPublicRefusal(entityType, error) },
+      403,
+    ),
+  };
+}
+
+export async function deriveTypeCapabilities(
   context: StudioContext,
   entityType: string,
   visibleCount: number,
   access: StudioRequestAccess,
-): StudioTypeCapabilities | undefined {
-  const canCreate = canPerformEntityAction(
-    context,
-    entityType,
-    "create",
-    access,
-  );
-  const canUpdate = canPerformEntityAction(
-    context,
-    entityType,
-    "update",
-    access,
-  );
-  const canDelete = canPerformEntityAction(
-    context,
-    entityType,
-    "delete",
-    access,
-  );
-  const canExtract = canPerformEntityAction(
-    context,
-    entityType,
-    "extract",
-    access,
-  );
-  const canPublish = canPerformEntityAction(
-    context,
-    entityType,
-    "publish",
-    access,
-  );
+): Promise<StudioTypeCapabilities | undefined> {
+  const can = (action: EntityAction): Promise<boolean> =>
+    canPerformEntityAction(context, entityType, action, access);
+  const canCreate = await can("create");
+  const canUpdate = await can("update");
+  const canDelete = await can("delete");
+  const canExtract = await can("extract");
+  const canPublish = await can("publish");
   const canRead =
     visibleCount > 0 ||
     canCreate ||
@@ -182,7 +197,7 @@ export async function getTypeCapabilities(
   }
   const visibleCount = await context.entityService.countEntities({
     entityType,
-    options: { filter: { visibilityScope: access.visibilityScope } },
+    options: { filter: await ownView(context, access) },
   });
   return deriveTypeCapabilities(context, entityType, visibleCount, access);
 }

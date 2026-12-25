@@ -256,6 +256,22 @@ describe("system_create's model input", () => {
     );
   });
 
+  it("distinguishes a doc's subject from a section the user named", () => {
+    const { modelInput } = toolNamed("system_create");
+    const shape = modelInput?.inputSchema();
+    const fields = shape?.["fields"];
+    const source = shape?.["source"];
+    expect(
+      fields instanceof z.ZodType ? fields.description : undefined,
+    ).toContain("Never infer a doc section from its topic, title or headings");
+    expect(
+      source instanceof z.ZodType ? source.description : undefined,
+    ).toContain("include the H1 in the source, not in startAfter");
+    expect(
+      source instanceof z.ZodType ? source.description : undefined,
+    ).toContain("no section named outside the page, send no section field");
+  });
+
   it("shows the model field changes, not a map of any keys", () => {
     const { modelInput } = toolNamed("system_create");
     if (!modelInput) throw new Error("Expected a model input");
@@ -302,6 +318,14 @@ describe("a type the brain's action policy never lets system tools write", () =>
 });
 
 describe("system_update's model input", () => {
+  it("keeps a heading replacement and a body patch in one operation", () => {
+    const { modelInput } = toolNamed("system_update");
+    const operation = modelInput?.inputSchema()["operation"];
+    expect(
+      operation instanceof z.ZodType ? operation.description : undefined,
+    ).toContain("Replace an H1 and body text together in edits, not fields");
+  });
+
   it("takes field changes, a null removing the field", () => {
     const { modelInput } = toolNamed("system_update");
     if (!modelInput) throw new Error("Expected a model input");

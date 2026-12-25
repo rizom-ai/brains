@@ -13,6 +13,7 @@ import {
   changedBrainOwnedFields,
   contentVisibilitySchema,
   editableFieldsOf,
+  extractGroupsFromMarkdown,
   extractVisibilityFromMarkdown,
   changesBesideStatus,
   getPublishBoundaryState,
@@ -20,6 +21,7 @@ import {
   type EntityWriteAction,
 } from "@brains/entity-service";
 import type { BaseEntity, EntityContentForm } from "@brains/entity-service";
+import { entityGroupsSchema } from "@brains/contracts";
 import { setCoverImageId, setOgImageId } from "@brains/image";
 import { z } from "@brains/utils/zod";
 import { getErrorMessage } from "@brains/utils/error";
@@ -101,7 +103,8 @@ function currentFieldValue(
 ): unknown {
   if (sourceFields.has(key))
     return parseMarkdown(entity.content).frontmatter[key];
-  return key === "visibility" ? entity.visibility : entity.metadata[key];
+  if (key === "visibility") return entity.visibility;
+  return key === "groups" ? entity.groups?.join(", ") : entity.metadata[key];
 }
 
 /**
@@ -121,11 +124,11 @@ export function withStoredSourceFields(
   // The document the update replaces, every key in its place
   // (docs/external-plugin-authoring.md, The stored format): the write keeps its order and what it
   // states. The type's own values still come from its metadata, which an
-  // encode states over these; visibility is the record's own.
+  // encode states over these; visibility and groups are the record's own.
   const document = parseMarkdown(stored);
   const kept = Object.fromEntries(
     Object.entries(document.frontmatter).filter(
-      ([key]) => key !== "visibility",
+      ([key]) => key !== "visibility" && key !== "groups",
     ),
   );
   // A body goes under the header as it is, whatever it opens with; a type
@@ -138,17 +141,58 @@ export function withStoredSourceFields(
     : { ...entity, content: mergeMarkdownFrontmatter(kept, entity.content) };
 }
 
+/**
+ * Who may read the record once this operation is applied: what its fields or
+ * its document state, and otherwise what is stored. A body's opening lines
+ * are text and state nothing.
+ */
+export function readersAfter(
+  entity: Pick<BaseEntity, "visibility" | "groups">,
+  operation: UpdateOperation,
+): Pick<BaseEntity, "visibility" | "groups"> {
+  if (operation.kind === "fields") {
+    const { visibility, groups } = operation.fields;
+    return {
+      visibility:
+        visibility === undefined
+          ? entity.visibility
+          : contentVisibilitySchema.parse(visibility),
+      // Null keeps the record for no group, as it removes any field.
+      groups:
+        groups === undefined
+          ? (entity.groups ?? [])
+          : entityGroupsSchema.parse(groups ?? []),
+    };
+  }
+  const document =
+    operation.form === "document" ? operation.content : undefined;
+  return {
+    visibility:
+      (document === undefined
+        ? undefined
+        : extractVisibilityFromMarkdown(document)) ?? entity.visibility,
+    groups:
+      (document === undefined
+        ? undefined
+        : extractGroupsFromMarkdown(document)) ??
+      entity.groups ??
+      [],
+  };
+}
+
 export function applyFieldUpdates(
   entity: BaseEntity,
   fields: Record<string, unknown>,
   registry: SystemServices["entityRegistry"],
   form: EntityContentForm,
 ): BaseEntity {
-  const { visibility, coverImageId, ogImageId, ...metadataFields } = fields;
-  const nextVisibility =
-    visibility === undefined
-      ? entity.visibility
-      : contentVisibilitySchema.parse(visibility);
+  const {
+    visibility: _visibility,
+    groups: _groups,
+    coverImageId,
+    ogImageId,
+    ...metadataFields
+  } = fields;
 
   const withCoverImage = Object.hasOwn(fields, "coverImageId")
     ? setCoverImageId(
@@ -177,7 +221,7 @@ export function applyFieldUpdates(
 
   const nextEntity: BaseEntity & Record<string, unknown> = {
     ...withOgImage,
-    visibility: nextVisibility,
+    ...readersAfter(entity, { kind: "fields", fields }),
     metadata: nextMetadata,
   };
 
@@ -352,10 +396,11 @@ export function brainOwnedChangeError(
 
 function applyContentUpdate(
   entity: BaseEntity,
-  { content, form }: Extract<UpdateOperation, { kind: "content" }>,
+  operation: Extract<UpdateOperation, { kind: "content" }>,
   registry: SystemServices["entityRegistry"],
   entityForm: EntityContentForm,
 ): BaseEntity {
+  const { content, form } = operation;
   const adapter = registry.getAdapter(entity.entityType);
   // A body is decoded as the file it is stored as, under the stored
   // metadata, so only what the body changes is refreshed.
@@ -387,11 +432,7 @@ function applyContentUpdate(
     contentHash: entity.contentHash,
     content,
     metadata,
-    // Only a document states visibility; a body's opening lines are text.
-    visibility:
-      (form === "document"
-        ? extractVisibilityFromMarkdown(content)
-        : undefined) ?? entity.visibility,
+    ...readersAfter(entity, operation),
   };
 }
 
@@ -400,6 +441,7 @@ function applyContentUpdate(
  */
 const NON_METADATA_FIELD_KEYS = new Set([
   "visibility",
+  "groups",
   "coverImageId",
   "ogImageId",
 ]);
@@ -483,7 +525,7 @@ function validateFieldUpdatePersistence(
     (key) =>
       !sourceFields.has(key) &&
       (!NON_METADATA_FIELD_KEYS.has(key) ||
-        (imageFieldsAreMetadata && key !== "visibility")) &&
+        (imageFieldsAreMetadata && key !== "visibility" && key !== "groups")) &&
       key in frontmatterSchema.shape,
   );
   if (requested.length === 0) return undefined;
@@ -835,6 +877,8 @@ export function requiredUpdateActionsOf(
   operation: UpdateOperation,
   entityRegistry: SystemServices["entityRegistry"],
   form: EntityContentForm,
+  /** Whether it makes the entity public, which is a publish and an update. */
+  toPublic: boolean,
 ): EntityWriteAction[] {
   const boundary = getPublishBoundaryState(
     entity.entityType,
@@ -842,8 +886,10 @@ export function requiredUpdateActionsOf(
     getUpdatedStatus(entity, operation, entityRegistry),
     entityRegistry,
   );
-  return updateActionsAt(boundary, () =>
-    changesBesideStatusOf(entity, operation, form),
+  return updateActionsAt(
+    boundary,
+    () => changesBesideStatusOf(entity, operation, form),
+    toPublic,
   );
 }
 

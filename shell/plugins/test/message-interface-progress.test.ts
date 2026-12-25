@@ -110,6 +110,19 @@ function completion(routing: Record<string, string>): Record<string, unknown> {
 }
 
 describe("an author-defined message interface's job progress", () => {
+  it("never says that only the asker reads the answer: it cannot know", async () => {
+    const room = await openRoom();
+    await room.receiver.receiveAuthenticated({
+      sender: admin,
+      channel: { id: "room-1" },
+      text: "What did we decide?",
+    });
+    expect(room.chat).toHaveBeenCalledTimes(1);
+    expect(room.chat.mock.calls.at(-1)?.[2]).not.toHaveProperty(
+      "onlyAskerReads",
+    );
+  });
+
   it("names the installed interface on the turn it starts", async () => {
     const room = await openRoom();
     await room.receiver.receiveAuthenticated({
