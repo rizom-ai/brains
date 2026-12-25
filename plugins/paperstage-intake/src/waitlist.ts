@@ -45,7 +45,11 @@ type EntrySchema = z.ZodObject<{
   email: z.ZodString;
   joinedAt: z.ZodString;
   consent: z.ZodObject<{ at: z.ZodString; notice: z.ZodString }>;
-  list: z.ZodEnum<{ pending: "pending"; added: "added" }>;
+  list: z.ZodEnum<{
+    pending: "pending";
+    confirming: "confirming";
+    added: "added";
+  }>;
 }>;
 
 const entrySchema: EntrySchema = z.object({
@@ -53,18 +57,21 @@ const entrySchema: EntrySchema = z.object({
   email: z.string(),
   joinedAt: z.string(),
   consent: z.object({ at: z.string(), notice: z.string() }),
-  /** Whether the newsletter has the address yet: waiting for one, or added. */
-  list: z.enum(["pending", "added"]),
+  /** Whether the newsletter has the address: it waits for a newsletter, was
+   * asked by mail to confirm, or was handed over. */
+  list: z.enum(["pending", "confirming", "added"]),
 });
 type Entry = z.output<typeof entrySchema>;
 
 /** An entry on the list, as the owner reads it. */
 export type WaitlistEntry = Omit<Entry, "revision">;
 
-/** How many wait, and how many of them the newsletter has. */
+/** How many wait, and of them how many the newsletter has, how many were
+ * asked to confirm by mail, and how many wait for a newsletter. */
 export interface WaitlistCount {
   waiting: number;
   onNewsletter: number;
+  confirming: number;
   pending: number;
 }
 
@@ -83,13 +90,13 @@ export async function countWaitlist(
   state: Pick<IRuntimeStateNamespace, "scoped">,
 ): Promise<WaitlistCount> {
   const entries = await waitlistStore(state).list();
-  const onNewsletter = entries.filter(
-    ({ value }) => value.list === "added",
-  ).length;
+  const count = (list: Entry["list"]): number =>
+    entries.filter(({ value }) => value.list === list).length;
   return {
     waiting: entries.length,
-    onNewsletter,
-    pending: entries.length - onNewsletter,
+    onNewsletter: count("added"),
+    confirming: count("confirming"),
+    pending: count("pending"),
   };
 }
 
@@ -106,9 +113,10 @@ export type WaitlistRuntime = Pick<AccessRuntime, "state" | "changeList">;
 /**
  * The paid plan's waitlist. A visitor leaves an address on the Pricing page;
  * the brain keeps it under its hash, with the address itself for the one
- * mail and the notice they consented to, in its runtime state, and adds it
- * to the newsletter. Without a newsletter the addition waits, and the
- * maintenance makes it once there is one. Addresses are never logged.
+ * mail and the notice they consented to, in its runtime state, and signs it
+ * up for the newsletter, which has an address nobody verified confirm by mail
+ * first. Without a newsletter the sign-up waits, and the maintenance makes it
+ * once there is one. Addresses are never logged.
  */
 export class PaidWaitlist {
   private readonly runtime: WaitlistRuntime;
@@ -194,7 +202,8 @@ export class PaidWaitlist {
       consent: { at, notice: WAITLIST_NOTICE.version },
       list: "pending",
     });
-    await this.syncOne(person);
+    // One asked before may have lost its mail: asking again sends another.
+    await this.syncOne(person, ["pending", "confirming"]);
     return answer(200, { status: "joined" });
   }
 
@@ -211,7 +220,7 @@ export class PaidWaitlist {
     return countWaitlist(this.runtime.state);
   }
 
-  /** Make the newsletter additions that waited; how many were made. */
+  /** Make the newsletter sign-ups that waited; how many were made. */
   async syncList(): Promise<number> {
     const entries = await this.entries.list();
     const results = await Promise.all(
@@ -222,18 +231,21 @@ export class PaidWaitlist {
     return results.filter(Boolean).length;
   }
 
-  /** One entry's waiting addition, made if the newsletter is there. */
-  private async syncOne(person: string): Promise<boolean> {
+  /** One entry's waiting sign-up, made if the newsletter is there. */
+  private async syncOne(
+    person: string,
+    from: readonly Entry["list"][] = ["pending"],
+  ): Promise<boolean> {
     const current = await this.entries.get(person);
-    if (current?.list !== "pending") return false;
+    if (!current || !from.includes(current.list)) return false;
     const result = await this.runtime
       .changeList({ action: "subscribe", email: current.email })
       .catch(() => "failed" as const);
-    if (result !== "done") return false;
+    if (result !== "done" && result !== "confirming") return false;
     return this.entries.compareAndSet(person, current, {
       ...current,
       revision: current.revision + 1,
-      list: "added",
+      list: result === "done" ? "added" : "confirming",
     });
   }
 }

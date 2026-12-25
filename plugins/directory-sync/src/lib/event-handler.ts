@@ -2,6 +2,15 @@ import type { Logger } from "@brains/utils/logger";
 import type { JobRequest, IFileOperations } from "../types";
 
 /**
+ * Rename the entities of files a burst removed under one name and added
+ * under another. Answers the removed paths that were renames.
+ */
+export type SettleWatchedRenames = (
+  removed: string[],
+  added: string[],
+) => Promise<string[]>;
+
+/**
  * Handles file change events from the file watcher
  */
 export class EventHandler {
@@ -10,6 +19,7 @@ export class EventHandler {
   private readonly handleDelete: (path: string) => Promise<void>;
   private readonly deleteOnFileRemoval: boolean;
   private readonly fileOperations: IFileOperations;
+  private readonly settleRenames: SettleWatchedRenames | undefined;
 
   constructor(
     logger: Logger,
@@ -18,10 +28,12 @@ export class EventHandler {
       ((job: JobRequest) => Promise<string | undefined>) | undefined,
     fileOperations: IFileOperations,
     deleteOnFileRemoval = true,
+    settleRenames?: SettleWatchedRenames,
   ) {
     this.logger = logger;
     this.fileOperations = fileOperations;
     this.deleteOnFileRemoval = deleteOnFileRemoval;
+    this.settleRenames = settleRenames;
 
     // Create the import handler based on whether we have job queue
     if (jobQueueCallback) {
@@ -112,7 +124,9 @@ export class EventHandler {
       }
     };
 
+    const renamed = await this.renamedPaths(changes);
     for (const [path, event] of changes) {
+      if (renamed.has(path)) continue;
       if (event === "add" || event === "change") {
         importPaths.push(path);
         continue;
@@ -122,6 +136,29 @@ export class EventHandler {
       await this.handleFileChange(event, path);
     }
     await flushImports();
+  }
+
+  /** The removed files of a burst whose entities took their new names. */
+  private async renamedPaths(
+    changes: ReadonlyMap<string, string>,
+  ): Promise<ReadonlySet<string>> {
+    const pathsOf = (wanted: string): string[] =>
+      [...changes].flatMap(([path, event]) => (event === wanted ? [path] : []));
+    const removed = pathsOf("delete");
+    const added = pathsOf("add");
+    if (!this.settleRenames || removed.length === 0 || added.length === 0)
+      return new Set();
+    try {
+      return new Set(await this.settleRenames(removed, added));
+    } catch (error) {
+      // Without it, each is what it is on its own: a removal and a new file.
+      this.logger.error("Failed to tell the renamed files of a burst", {
+        removed,
+        added,
+        error,
+      });
+      return new Set();
+    }
   }
 
   /**

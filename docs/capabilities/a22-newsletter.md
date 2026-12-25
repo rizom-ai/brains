@@ -10,5 +10,5 @@ bundles: [publishing]
 docs: [docs/publishing-integrations]
 maturity: Shipped
 note: needs a Buttondown or Resend account
-checkedAt: 0.2.0-alpha.1181 # Connection setup review: the brain can answer an Admin with a link to a shared connection's form, and LinkedIn's app form leads straight to LinkedIn's approval; a link can fill in the provider and sender address; sending is unchanged.
+checkedAt: 0.2.0-alpha.1203 # Confirmed sign-up review: with Resend the brain mails a link and nothing changes on the list until it is confirmed, so the sign-up form also needs the brain's outgoing email; drafting, scheduling and sending are unchanged.
 ---

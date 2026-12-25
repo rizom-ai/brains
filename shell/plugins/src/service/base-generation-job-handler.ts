@@ -1,4 +1,5 @@
 import {
+  EntityWriteConflictError,
   internalFullScope,
   type ContentVisibility,
 } from "@brains/entity-service";
@@ -6,6 +7,7 @@ import { BaseJobHandler } from "@brains/job-queue";
 import type { JobDataSchema } from "@brains/job-queue";
 import type {
   BaseEntity,
+  EntityMutationReceipt,
   EntityMutationReceiptKey,
 } from "@brains/entity-service";
 import type { Logger } from "@brains/utils/logger";
@@ -13,6 +15,7 @@ import type { RetryScope } from "@brains/utils/retry-backoff";
 import type { ProgressReporter } from "@brains/utils/progress";
 import { isPlainRecord } from "@brains/utils/predicates";
 import { getErrorMessage } from "@brains/utils/error";
+import { writeOnCurrent } from "@brains/utils/write-on-current";
 import {
   generateMarkdown,
   parseMarkdown,
@@ -21,11 +24,16 @@ import {
 import { FRONTMATTER_BLOCK } from "@brains/utils/markdown-frontmatter";
 import {
   PROGRESS_STEPS,
-  JobResult,
   imageGenerateJobContract,
   type GenerationResult,
 } from "@brains/contracts";
 import type { EntityPluginContext } from "../entity/context";
+import {
+  generationPlaceholderSchema,
+  isStillPlaceholder,
+  placeholderOf,
+  type GenerationPlaceholder,
+} from "./generation-placeholder";
 
 /**
  * Configuration for BaseGenerationJobHandler
@@ -72,8 +80,18 @@ function getPreallocatedEntityId(data: unknown): string | undefined {
     : undefined;
 }
 
-/** The entity a job's create committed, recorded in the create's own transaction. */
-function createReceipt(jobId: string): EntityMutationReceiptKey {
+/** The placeholder a job was given to fill, when its data notes it. */
+function queuedPlaceholder(data: unknown): GenerationPlaceholder | undefined {
+  if (!isPlainRecord(data)) return undefined;
+  const parsed = generationPlaceholderSchema.safeParse(data["placeholder"]);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/**
+ * The entity a job saved, created or filled, recorded in the write's own
+ * transaction. The namespace is stored with each receipt and stays as it is.
+ */
+function savedReceipt(jobId: string): EntityMutationReceiptKey {
   return { namespace: "generation.create", key: jobId };
 }
 
@@ -126,6 +144,12 @@ export interface GeneratedContent {
   resultExtras?: Record<string, unknown>;
   /** Options passed to createEntity */
   createOptions?: { deduplicateId?: boolean };
+  /**
+   * What the post-creation hook needs that the entity does not hold. Plain
+   * JSON, recorded with the save, so a rerun that finishes from the saved
+   * entity is handed it again.
+   */
+  followUps?: Record<string, unknown>;
   /**
    * The visibility to write the entity at. Unset, a new entity is public and
    * a pre-allocated stub keeps its own.
@@ -272,6 +296,18 @@ export abstract class BaseGenerationJobHandler<
   }
 
   /**
+   * Hook called instead of `afterCreate` when a job whose hooks have all run
+   * is run again. Override to try again what `afterCreate` reported as left
+   * undone rather than threw.
+   */
+  protected async retryUnfinished(
+    _entityId: string,
+    _generated: GeneratedContent,
+  ): Promise<void> {
+    // Default: no-op
+  }
+
+  /**
    * Hook called when generation fails (either from failEarly or exceptions).
    * Override for failure notifications (e.g., messaging events).
    */
@@ -308,18 +344,20 @@ export abstract class BaseGenerationJobHandler<
     jobId: string,
     progressReporter: ProgressReporter,
   ): Promise<TResult> {
+    let saved: SavedGeneration | undefined;
     try {
       await this.reportProgress(progressReporter, {
         progress: PROGRESS_STEPS.START,
         message: `Starting ${this.jobTypeName}`,
       });
 
-      // A rerun of a job whose create committed (its attempt died, or a
+      // A rerun of a job whose save committed (its attempt died, or a
       // follow-up failed and the queue retried it) finishes from that entity
-      // instead of generating and creating a second one.
-      const { entityId, generated } =
-        (await this.savedByEarlierAttempt(data, jobId)) ??
+      // instead of generating again.
+      saved =
+        (await this.savedByEarlierAttempt(jobId)) ??
         (await this.generateAndSave(data, jobId, progressReporter));
+      const { entityId, generated } = saved;
 
       // Step 3: Post-creation hooks, once per job. A committed entity
       // deleted before the rerun has nothing left to follow up.
@@ -345,37 +383,67 @@ export abstract class BaseGenerationJobHandler<
         ...generated?.resultExtras,
       });
     } catch (error) {
-      if (error instanceof GenerationFailure) {
-        await this.markPreallocatedStubFailed(data, error.message);
-        await this.onGenerationFailure(data, error.message);
-        return this.toResult({ success: false, error: error.message });
+      if (!(error instanceof GenerationFailure)) {
+        this.logger.error(`${this.jobTypeName} job failed`, {
+          error,
+          jobId,
+          data: this.summarizeDataForLog(data),
+        });
       }
 
-      const errorMessage = getErrorMessage(error);
-      this.logger.error(`${this.jobTypeName} job failed`, {
-        error,
-        jobId,
-        data: this.summarizeDataForLog(data),
-      });
-
-      await this.markPreallocatedStubFailed(data, errorMessage);
+      // Once the text is saved, a failure is the step's after it: the job
+      // reports it, and the entity stays as it was written.
+      const entityId = saved?.entityId ?? (await this.savedEntityId(jobId));
+      const reason = getErrorMessage(error);
+      const errorMessage =
+        entityId === undefined
+          ? reason
+          : `Saved ${this.entityType}/${entityId}, but a step after it failed: ${reason}`;
+      if (entityId === undefined) {
+        await this.markPreallocatedStubFailed(data, errorMessage);
+      }
       await this.onGenerationFailure(data, errorMessage);
-      return this.toResult(JobResult.failure(error));
+      return this.toResult({
+        success: false,
+        ...(entityId !== undefined && { entityId }),
+        error: errorMessage,
+      });
     }
   }
 
   /**
-   * The entity an earlier attempt of this job created, rebuilt as the
-   * generation it saved. A job filling a pre-allocated stub has no create
-   * to find: it updates the stub in place.
+   * The entity this job committed, for a save whose write landed and then
+   * threw. Unknown when the store cannot say.
+   */
+  private async savedEntityId(jobId: string): Promise<string | undefined> {
+    try {
+      const receipt = await this.context.entityService.getEntityMutationReceipt(
+        savedReceipt(jobId),
+      );
+      return receipt && receipt.operation !== "none"
+        ? receipt.entityId
+        : undefined;
+    } catch (error) {
+      // The job is failing already and reports that failure; a saved entity
+      // is still safe, since only one still generating is labeled failed.
+      this.logger.warn("Could not read what a failed generation saved", {
+        error,
+        jobId,
+        entityType: this.entityType,
+      });
+      return undefined;
+    }
+  }
+
+  /**
+   * The entity an earlier attempt of this job saved, rebuilt as the
+   * generation it was saved from.
    */
   private async savedByEarlierAttempt(
-    data: TInput,
     jobId: string,
   ): Promise<SavedGeneration | undefined> {
-    if (getPreallocatedEntityId(data)) return undefined;
     const receipt = await this.context.entityService.getEntityMutationReceipt(
-      createReceipt(jobId),
+      savedReceipt(jobId),
     );
     if (!receipt) return undefined;
     if (receipt.operation === "none") {
@@ -385,12 +453,14 @@ export abstract class BaseGenerationJobHandler<
       entityType: receipt.entityType,
       id: receipt.entityId,
       visibilityScope: internalFullScope(
-        "a rerun generation job finishes from the entity it created",
+        "a rerun generation job finishes from the entity it saved",
       ),
     });
     return {
       entityId: receipt.entityId,
-      generated: entity ? savedGeneration(entity) : undefined,
+      generated: entity
+        ? savedGeneration(entity, receipt.followUps)
+        : undefined,
     };
   }
 
@@ -400,9 +470,14 @@ export abstract class BaseGenerationJobHandler<
     jobId: string,
     progressReporter: ProgressReporter,
   ): Promise<SavedGeneration> {
+    const preallocatedEntityId = getPreallocatedEntityId(data);
+    const placeholder =
+      preallocatedEntityId === undefined
+        ? undefined
+        : await this.placeholderToFill(data, preallocatedEntityId);
+
     // Step 1: Generate content (subclass logic)
     const generated = await this.generate(data, progressReporter);
-    const preallocatedEntityId = getPreallocatedEntityId(data);
     const generatedForSave = preallocatedEntityId
       ? this.applyPreallocatedEntityId(preallocatedEntityId, generated)
       : generated;
@@ -414,12 +489,12 @@ export abstract class BaseGenerationJobHandler<
     });
 
     const entityId = preallocatedEntityId
-      ? (
-          await this.updatePreallocatedStub(
-            preallocatedEntityId,
-            generatedForSave,
-          )
-        ).entityId
+      ? await this.fillOnce(
+          jobId,
+          preallocatedEntityId,
+          placeholder,
+          generatedForSave,
+        )
       : await this.createOnce(jobId, generatedForSave);
     return { entityId, generated: generatedForSave };
   }
@@ -433,8 +508,9 @@ export abstract class BaseGenerationJobHandler<
     generated: GeneratedContent,
   ): Promise<string> {
     const receipt = await this.context.entityService.applyEntityMutationOnce({
-      receipt: createReceipt(jobId),
+      receipt: savedReceipt(jobId),
       operation: "create",
+      followUps: generated.followUps,
       request: {
         entity: {
           id: generated.id,
@@ -447,6 +523,13 @@ export abstract class BaseGenerationJobHandler<
         options: { ...generated.createOptions, contentForm: "document" },
       },
     });
+    return this.recordedEntityId(receipt, jobId);
+  }
+
+  private recordedEntityId(
+    receipt: EntityMutationReceipt,
+    jobId: string,
+  ): string {
     if (receipt.operation === "none") {
       throw new Error(`${this.jobTypeName} job ${jobId} recorded no entity`);
     }
@@ -455,7 +538,7 @@ export abstract class BaseGenerationJobHandler<
 
   /**
    * Run the post-creation hooks unless this job already ran them all, then
-   * mark them done. A kill between a follow-up and the mark reruns them;
+   * mark them done; a later run tries only what they left undone. A kill between a follow-up and the mark reruns them;
    * a follow-up job queued with a key of its own is skipped while pending.
    */
   private async followUpOnce(
@@ -467,6 +550,7 @@ export abstract class BaseGenerationJobHandler<
   ): Promise<void> {
     const done = followUpsReceipt(jobId);
     if (await this.context.entityService.getEntityMutationReceipt(done)) {
+      await this.retryUnfinished(entityId, generated);
       return;
     }
     await this.afterCreate(data, entityId, progressReporter, generated);
@@ -521,11 +605,8 @@ export abstract class BaseGenerationJobHandler<
     };
   }
 
-  private async updatePreallocatedStub(
-    entityId: string,
-    generated: GeneratedContent,
-  ): Promise<{ entityId: string; jobId: string; skipped?: boolean }> {
-    const existing = await this.context.entityService.getEntity({
+  private readStub(entityId: string): Promise<BaseEntity | null> {
+    return this.context.entityService.getEntity({
       entityType: this.entityType,
       id: entityId,
       visibilityScope: internalFullScope(
@@ -534,26 +615,85 @@ export abstract class BaseGenerationJobHandler<
       // As stored: the stub's fields, memberships included, are its header's.
       source: true,
     });
-    if (!existing) {
+  }
+
+  /**
+   * The placeholder this job is to fill: as its data notes it, or, for a job
+   * queued without the note, as the entry stands now. One a person has since
+   * written or finished is refused before anything is generated.
+   */
+  private async placeholderToFill(
+    data: TInput,
+    entityId: string,
+  ): Promise<GenerationPlaceholder | undefined> {
+    const existing = await this.readStub(entityId);
+    if (!existing) return undefined;
+    const placeholder = queuedPlaceholder(data) ?? placeholderOf(existing);
+    if (!isStillPlaceholder(existing, placeholder)) {
+      this.refuseTakenOver(entityId);
+    }
+    return placeholder;
+  }
+
+  private refuseTakenOver(entityId: string): never {
+    this.failEarly(
+      `${this.entityType}/${entityId} was edited while it waited to be written, so its text was kept and nothing was written over it`,
+    );
+  }
+
+  /**
+   * Fill the placeholder with this job's receipt in the same transaction, so
+   * a rerun finds it filled. Written only over the version the merge read:
+   * fields changed meanwhile are merged again, and an entry that is no
+   * longer the placeholder is left alone.
+   */
+  private async fillOnce(
+    jobId: string,
+    entityId: string,
+    placeholder: GenerationPlaceholder | undefined,
+    generated: GeneratedContent,
+  ): Promise<string> {
+    const outcome = await writeOnCurrent<BaseEntity>({
+      read: () => this.readStub(entityId),
+      change: (existing) =>
+        placeholder && !isStillPlaceholder(existing, placeholder)
+          ? undefined
+          : {
+              ...existing,
+              ...this.mergeStubWithGenerated(existing, generated),
+              ...(generated.visibility && { visibility: generated.visibility }),
+            },
+      write: async (entity, expectedContentHash) => {
+        try {
+          const receipt =
+            await this.context.entityService.applyEntityMutationOnce({
+              receipt: savedReceipt(jobId),
+              operation: "update",
+              followUps: generated.followUps,
+              request: {
+                entity,
+                // The stub's fields and the generated ones, over the
+                // generated body.
+                options: { contentForm: "document", expectedContentHash },
+              },
+            });
+          this.recordedEntityId(receipt, jobId);
+          return {};
+        } catch (error) {
+          if (error instanceof EntityWriteConflictError) {
+            return { skipReason: "content-conflict" };
+          }
+          throw error;
+        }
+      },
+    });
+    if (outcome === "gone") {
       throw new Error(
         `Pre-allocated entity stub not found: ${this.entityType}/${entityId}`,
       );
     }
-
-    const merged = this.mergeStubWithGenerated(existing, generated);
-
-    return this.context.entityService.updateEntity({
-      entity: {
-        ...existing,
-        id: entityId,
-        entityType: this.entityType,
-        content: merged.content,
-        metadata: merged.metadata,
-        ...(generated.visibility && { visibility: generated.visibility }),
-      },
-      // The stub's fields and the generated ones, over the generated body.
-      options: { contentForm: "document" },
-    });
+    if (outcome === "dropped") this.refuseTakenOver(entityId);
+    return entityId;
   }
 
   /** Whether a read of this type hands back its stored document. */
@@ -608,53 +748,34 @@ export abstract class BaseGenerationJobHandler<
    * stay generating forever; one already written is left alone.
    */
   async onTerminalError(error: Error, data: TInput): Promise<void> {
-    await this.markPreallocatedStubFailed(data, error.message, {
-      onlyWhileGenerating: true,
-    });
+    await this.markPreallocatedStubFailed(data, error.message);
   }
 
+  /** Label a placeholder failed while it is still generating, and no other entry. */
   private async markPreallocatedStubFailed(
     data: TInput,
     error: string,
-    options: { onlyWhileGenerating?: boolean } = {},
   ): Promise<void> {
     const entityId = getPreallocatedEntityId(data);
     if (!entityId) return;
 
     try {
-      const existing = await this.context.entityService.getEntity({
-        entityType: this.entityType,
-        id: entityId,
-        visibilityScope: internalFullScope("mark generation stub failed"),
-      });
-      if (!existing) return;
-      if (
-        options.onlyWhileGenerating &&
-        existing.metadata["status"] !== "generating"
-      ) {
-        return;
-      }
-
-      await this.context.entityService.updateEntity({
-        entity: {
-          ...existing,
-          // A read that carries its document has the failure written there;
-          // a declared type's read is its body, and its metadata carries it,
-          // so the stored header keeps its order.
-          content:
-            this.readsDocument() && FRONTMATTER_BLOCK.test(existing.content)
-              ? updateFrontmatterField(
-                  updateFrontmatterField(existing.content, "status", "failed"),
-                  "error",
-                  error,
-                )
-              : existing.content,
-          metadata: {
-            ...existing.metadata,
-            status: "failed",
-            error,
-          },
-        },
+      await writeOnCurrent<BaseEntity>({
+        read: () =>
+          this.context.entityService.getEntity({
+            entityType: this.entityType,
+            id: entityId,
+            visibilityScope: internalFullScope("mark generation stub failed"),
+          }),
+        change: (existing) =>
+          existing.metadata["status"] === "generating"
+            ? this.asFailed(existing, error)
+            : undefined,
+        write: (entity, expectedContentHash) =>
+          this.context.entityService.updateEntity({
+            entity,
+            options: { expectedContentHash },
+          }),
       });
     } catch (failure) {
       this.logger.warn("Failed to mark generation stub as failed", {
@@ -663,6 +784,24 @@ export abstract class BaseGenerationJobHandler<
         entityType: this.entityType,
       });
     }
+  }
+
+  private asFailed(existing: BaseEntity, error: string): BaseEntity {
+    return {
+      ...existing,
+      // A read that carries its document has the failure written there;
+      // a declared type's read is its body, and its metadata carries it,
+      // so the stored header keeps its order.
+      content:
+        this.readsDocument() && FRONTMATTER_BLOCK.test(existing.content)
+          ? updateFrontmatterField(
+              updateFrontmatterField(existing.content, "status", "failed"),
+              "error",
+              error,
+            )
+          : existing.content,
+      metadata: { ...existing.metadata, status: "failed", error },
+    };
   }
 
   private async enqueueGenericCoverImageIfRequested(
@@ -727,7 +866,10 @@ export abstract class BaseGenerationJobHandler<
  * A committed entity read back as the generation that saved it: its title
  * and slug, where its metadata carries them, are what the result reported.
  */
-function savedGeneration(entity: BaseEntity): GeneratedContent {
+function savedGeneration(
+  entity: BaseEntity,
+  followUps: Record<string, unknown> | undefined,
+): GeneratedContent {
   const title = entity.metadata["title"];
   const slug = entity.metadata["slug"];
   const resultExtras = withoutUndefined({
@@ -738,6 +880,7 @@ function savedGeneration(entity: BaseEntity): GeneratedContent {
     id: entity.id,
     content: entity.content,
     metadata: entity.metadata,
+    ...(followUps && { followUps }),
     ...(typeof title === "string" && { title }),
     ...(Object.keys(resultExtras).length > 0 && { resultExtras }),
   };

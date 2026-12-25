@@ -79,7 +79,7 @@ fi
 
 # Deploy scripts are copied into generated-project templates, which cannot
 # import from this monorepo. Only runs when one of those copies changed.
-if git diff --cached --name-only | grep -qE '(deploy-support/src/deploy-scripts/|templates/.*deploy/scripts/)'; then
+if git diff --cached --name-only | grep -qE '(deploy-support/src/|brains-ops/templates/|templates/.*deploy/scripts/)'; then
   echo "🚢 Checking copied deploy scripts are in sync..."
   bun run deploy-scripts:check
 fi

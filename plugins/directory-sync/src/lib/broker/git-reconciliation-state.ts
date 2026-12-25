@@ -7,6 +7,7 @@ import type {
 } from "../../types";
 import {
   getChangedPaths,
+  getRenamedPaths,
   tryResolveRemoteHead,
   withoutKeptFiles,
 } from "./git-pull";
@@ -147,14 +148,14 @@ export async function getReconciliationDelta(
     };
   }
 
-  const localChanges =
-    checkpoint.lastReconciledGitHead === current.lastReconciledGitHead
-      ? { files: [], deletedFiles: [] }
-      : await getChangedPaths(
-          git,
-          checkpoint.lastReconciledGitHead,
-          current.lastReconciledGitHead,
-        );
+  const range = [
+    checkpoint.lastReconciledGitHead,
+    current.lastReconciledGitHead,
+  ] as const;
+  const moved = range[0] !== range[1];
+  const localChanges = moved
+    ? await getChangedPaths(git, ...range)
+    : { files: [], deletedFiles: [] };
   const remoteChanges = await getRemoteChanges(git, checkpoint, current);
   if (!remoteChanges) {
     return {
@@ -164,10 +165,12 @@ export async function getReconciliationDelta(
     };
   }
 
+  const renames = moved ? await getRenamedPaths(git, ...range) : [];
   return {
     mode: "incremental",
     checkpoint: current,
     files: localChanges.files,
     deletedFiles: remoteChanges.deletedFiles,
+    ...(renames.length > 0 && { renames }),
   };
 }

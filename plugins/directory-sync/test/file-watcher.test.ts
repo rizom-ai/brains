@@ -7,7 +7,11 @@ import chokidar, { FSWatcher } from "chokidar";
 import { createSilentLogger } from "@brains/test-utils";
 import { Effect } from "@brains/utils/effect";
 import { TestClock } from "@brains/utils/effect/test";
-import { FileWatcher, shouldProcessPath } from "../src/lib/file-watcher";
+import {
+  FileWatcher,
+  REMOVAL_BURST_DELAY_MS,
+  shouldProcessPath,
+} from "../src/lib/file-watcher";
 import { deferred } from "@brains/utils/deferred";
 
 const sha256 = (text: string): string =>
@@ -222,6 +226,45 @@ describe("FileWatcher lifecycle characterization", () => {
     );
   });
 
+  it("delivers a renamed file's removal together with its arrival", async () => {
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const clock = yield* TestClock.testClockWith(Effect.succeed);
+        const onFileChanges = mock(async (): Promise<void> => {});
+        const fakeWatcher = new FSWatcher();
+        fakeWatcher.close = mock(() => Promise.resolve());
+        installWatcher(fakeWatcher);
+        const syncPath = "/tmp/file-watcher-rename";
+        const watcher = new FileWatcher({
+          syncPath,
+          watchInterval: 100,
+          logger: createSilentLogger("file-watcher-rename"),
+          clock,
+          onFileChanges,
+        });
+
+        yield* Effect.promise(() => startWatcher(watcher, fakeWatcher));
+        fakeWatcher.emit("unlink", `${syncPath}/old.md`);
+        // The new name is reported once its write has settled.
+        yield* TestClock.adjust(2_100);
+        yield* Effect.yieldNow;
+        expect(onFileChanges).not.toHaveBeenCalled();
+        fakeWatcher.emit("add", `${syncPath}/new.md`);
+        yield* TestClock.adjust(REMOVAL_BURST_DELAY_MS);
+        yield* Effect.yieldNow;
+
+        expect(onFileChanges).toHaveBeenCalledTimes(1);
+        expect(onFileChanges).toHaveBeenCalledWith(
+          new Map([
+            [`${syncPath}/old.md`, "delete"],
+            [`${syncPath}/new.md`, "add"],
+          ]),
+        );
+        yield* Effect.promise(() => watcher.stop());
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+  });
+
   it("delivers a burst through one batch callback", async () => {
     await Effect.runPromise(
       Effect.gen(function* () {
@@ -247,7 +290,7 @@ describe("FileWatcher lifecycle characterization", () => {
         fakeWatcher.emit("change", `${syncPath}/document/book.epub.meta.json`);
         fakeWatcher.emit("unlink", `${syncPath}/document/kept.pdf.meta.json`);
         fakeWatcher.emit("unlink", `${syncPath}/document/gone.pdf`);
-        yield* TestClock.adjust(500);
+        yield* TestClock.adjust(REMOVAL_BURST_DELAY_MS);
         yield* Effect.yieldNow;
 
         expect(onFileChanges).toHaveBeenCalledTimes(1);
@@ -309,7 +352,7 @@ describe("FileWatcher lifecycle characterization", () => {
           writeFileSync(otherPath, "Someone's own file\n");
           scenario.events.forEach((event) => fakeWatcher.emit(event, notePath));
           fakeWatcher.emit("change", otherPath);
-          yield* TestClock.adjust(500);
+          yield* TestClock.adjust(REMOVAL_BURST_DELAY_MS);
           yield* Effect.yieldNow;
           // Stopping waits for the batch that is reading the files.
           yield* Effect.promise(() => watcher.stop());
@@ -411,7 +454,7 @@ describe("FileWatcher lifecycle characterization", () => {
         fakeWatcher.emit("add", `${syncPath}/pulled.md`);
         fakeWatcher.emit("unlink", `${syncPath}/removed.md`);
         fakeWatcher.emit("change", `${syncPath}/local.md`);
-        yield* TestClock.adjust(500);
+        yield* TestClock.adjust(REMOVAL_BURST_DELAY_MS);
         yield* Effect.yieldNow;
         yield* Effect.promise(() => watcher.stop());
       }).pipe(Effect.provide(TestClock.layer())),

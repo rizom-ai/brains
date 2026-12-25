@@ -39,6 +39,8 @@ export interface HomepageListData {
   decksListUrl: string;
   cta: SiteInfoCTA | null;
   sections: HomepageSections;
+  /** The areas of expertise that have a topic page, and its address. */
+  expertisePages?: { subject: string; url: string | null }[] | undefined;
   /** Placement is separate from copy availability; never synthesize absent copy. */
   homepageOpening?: boolean | undefined;
   opening?: HomepageOpeningContent | null | undefined;
@@ -93,6 +95,7 @@ export const HomepageListLayout = ({
   decksListUrl,
   cta,
   sections,
+  expertisePages = [],
   opening,
   atlas = null,
   askBox = false,
@@ -216,7 +219,13 @@ export const HomepageListLayout = ({
                 </p>
               )}
               {profile.expertise && profile.expertise.length > 0 && (
-                <SubjectsList subjects={profile.expertise} />
+                <SubjectsList
+                  subjects={profile.expertise}
+                  hrefFor={(subject) =>
+                    expertisePages.find((page) => page.subject === subject)
+                      ?.url ?? undefined
+                  }
+                />
               )}
               <a
                 href="/about"

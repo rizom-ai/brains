@@ -18,6 +18,7 @@ import {
   type SiteInfoBody,
   type SiteInfoCTA,
 } from "@brains/site-info";
+import { loadExpertisePages, type ExpertisePage } from "./expertise-pages";
 import {
   professionalProfileSchema,
   type ProfessionalProfile,
@@ -58,6 +59,7 @@ interface HomepageDataSourceOutput {
   decksListUrl: string;
   cta: SiteInfoCTA | null;
   sections: HomepageSections;
+  expertisePages: ExpertisePage[];
   opening?: HomepageOpeningData | null;
   atlas?: HomepageAtlasData | null;
   askBox?: boolean;
@@ -166,6 +168,10 @@ export function homepageListDataSource(
         decksListUrl,
         cta: siteInfo.cta ?? null,
         sections: siteInfo.sections ?? {},
+        expertisePages: await loadExpertisePages(
+          entityService,
+          profile.expertise ?? [],
+        ),
         ...(await loadHomepagePlacement(placement(runtime, context), build)),
       };
       return data;

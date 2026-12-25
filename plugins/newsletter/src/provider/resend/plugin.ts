@@ -7,13 +7,17 @@ import {
   serviceRuntime,
   withApiRoutes,
   withTools,
+  withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
 import {
   signupAdmission,
   subscribeRoute,
   type SignupState,
 } from "../subscribe-route";
+import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
+import { confirmRoutes } from "../confirm-route";
 import { registerNewsletterProvider } from "../register-provider";
+import type { NewsletterSignups } from "../signup";
 import { createNewsletterSubscriberTools } from "../tools";
 import type { ResendClientDeps } from "./resend-client";
 import { ResendNewsletterProvider } from "./resend-provider";
@@ -56,13 +60,16 @@ function isConfigured(config: ResendPluginConfig): boolean {
 /** What the service holds once set up: no provider until it is configured. */
 interface ResendState extends SignupState {
   readonly provider: ResendNewsletterProvider | undefined;
+  readonly signups?: NewsletterSignups;
+  readonly confirming?: WebRouteDefinition[];
 }
 
 /**
  * Resend newsletter delivery and subscriber integration: with an API key,
  * a Segment and a sender, it publishes newsletters, offers the subscriber
  * tools and the signup route, and adds the signup form to the site's
- * footer.
+ * footer. Resend confirms nobody itself, so a sign-up waits for the link the
+ * brain mails.
  */
 export function createResendPackage(
   deps: ResendClientDeps = {},
@@ -86,20 +93,29 @@ export function createResendPackage(
         runtime.logger,
         deps,
       );
-      registerNewsletterProvider(runtime, provider, {
+      const signups = registerNewsletterProvider(runtime, provider, {
         pluginId: runtime.pluginId,
         signupAction: `/api/${runtime.pluginId}/subscribe`,
-        signupSuccessMessage: "You are subscribed.",
         autoSendOnPublish,
       });
-      return { provider, admission: signupAdmission(runtime) };
+      return {
+        provider,
+        signups,
+        confirming: confirmRoutes(signups, runtime),
+        admission: signupAdmission(runtime),
+      };
     },
   });
-  return withApiRoutes<typeof resendConfigSchema, ResendState>(
-    withTools<typeof resendConfigSchema, ResendState>(service, ({ state }) =>
-      state.provider ? createNewsletterSubscriberTools(state.provider) : [],
+  return withWebRoutes<typeof resendConfigSchema, ResendState>(
+    withApiRoutes<typeof resendConfigSchema, ResendState>(
+      withTools<typeof resendConfigSchema, ResendState>(service, ({ state }) =>
+        state.provider && state.signups
+          ? createNewsletterSubscriberTools(state.provider, state.signups)
+          : [],
+      ),
+      ({ config, state }) =>
+        isConfigured(config) ? [subscribeRoute(state)] : [],
     ),
-    ({ config, state }) =>
-      isConfigured(config) ? [subscribeRoute(state)] : [],
+    ({ state }) => state.confirming ?? [],
   );
 }

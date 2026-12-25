@@ -57,13 +57,15 @@ export function parseArgs(argv: string[]): ParsedArgs {
     return parsed;
   }
 
-  const scope = commandFlagScope(parsed.command, parsed.args);
+  const remote = parsed.flags["remote"] !== undefined;
+  const scope = commandFlagScope(parsed.command, parsed.args, remote);
   if (!scope) return parsed;
   if (!scope.builtIn) {
     const brainCommand = parseBrainCommand(argv, scope.flags, parsed.flags);
     const brainScope = commandFlagScope(
       brainCommand.command,
       brainCommand.args,
+      remote,
     );
     if (!brainScope?.builtIn) return brainCommand;
   }

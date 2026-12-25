@@ -195,10 +195,18 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
 - **Approval** is `agent_set_standing` with `contact: "approved"` (and
   `"archived"` to stop contacting a peer), an admin-only tool that confirms
   first. It records the approval and then writes the status to match.
-  Archiving a peer, or dismissing its sighting in the Inbox, also revokes its
-  trusted inbound access; approving or restoring one never grants it.
   Connecting a new peer with `agent_connect` and the Inbox's connect action
-  record it the same way.
+  record it the same way. `agent_connect` never changes a saved contact's
+  standing: it refreshes the card of an approved one and refuses a discovered
+  or archived one.
+- **Trusted inbound access lasts as long as the contact.** A peer keeps it
+  while its contact is saved under the same domain and not archived. It ends
+  when the contact is deleted, archived or given another address, whoever
+  makes the change: a tool, the Inbox, an edited file or an expired card. A
+  contact that went while the brain was stopped is caught up at the next
+  start. Approving or restoring a contact never grants it, and an archived
+  contact cannot be given it. When the access cannot be revoked, archiving
+  stops there and says so, and the contact stays as it was.
 - **Shared entities travel without a model.** A brain declares the
   `https://rizom.ai/ext/entity-sharing/v1` extension on its Agent Card and
   serves an entity its owner marked `shared` to a peer it trusts (content
