@@ -4,6 +4,7 @@ import {
   requireSameOriginRequest,
   type WebRouteDefinition,
 } from "@brains/sdk/internal/interface-runtime";
+import { webChatUploadMaxBodyBytes } from "./upload-handlers";
 
 interface WebChatRouteHandlers {
   handleChatPage(request: Request): Promise<Response>;
@@ -29,6 +30,9 @@ interface WebChatRouteHandlers {
   handleUploadRequest(request: Request): Promise<Response>;
   handleUploadDownloadRequest(request: Request): Promise<Response>;
 }
+
+/** A message's text may be a million characters, some of several bytes. */
+const MESSAGE_MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 interface CreateWebChatRoutesOptions {
   routePath: string;
@@ -94,6 +98,7 @@ export function createWebChatRoutes({
       method: "POST",
       public: true,
       role: "chat-api",
+      maxBodyBytes: MESSAGE_MAX_BODY_BYTES,
       handler: (request): Promise<Response> =>
         handlers.handleChatRequest(request),
     },
@@ -209,6 +214,7 @@ export function createWebChatRoutes({
       method: "POST",
       public: true,
       body: "other",
+      maxBodyBytes: webChatUploadMaxBodyBytes,
       handler: (request): Promise<Response> =>
         handlers.handleUploadRequest(request),
     },
@@ -223,6 +229,7 @@ export function createWebChatRoutes({
       path: "/api/agent/chat",
       method: "POST",
       public: true,
+      maxBodyBytes: MESSAGE_MAX_BODY_BYTES,
       handler: (request): Promise<Response> =>
         handlers.handleRemoteAgentChatRequest(request),
     },

@@ -8,6 +8,12 @@ export const HOMESERVER_PATH_PREFIXES: readonly string[] = [
   "/_tuwunel",
 ];
 
+/**
+ * The homeserver holds uploads to its own limit, so this only has to stay
+ * above it. A forwarded body is streamed through, never held here.
+ */
+const FORWARDED_MAX_BODY_BYTES = 128 * 1024 * 1024;
+
 const FORWARDED_METHODS = [
   "GET",
   "HEAD",
@@ -89,6 +95,7 @@ export function forwardingRoutes(
       method,
       match: "prefix",
       public: true,
+      maxBodyBytes: FORWARDED_MAX_BODY_BYTES,
       handler: (request: Request): Promise<Response> =>
         forwardToHomeserver(request, options),
     })),

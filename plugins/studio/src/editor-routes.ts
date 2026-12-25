@@ -52,7 +52,7 @@ import {
 import { handleDeleteEntity, handleUpdateEntity } from "./editor-entity-update";
 import { handleSaveVersion } from "./editor-translations";
 import { handleResolveConflict } from "./editor-conflicts";
-import { handleUpload } from "./editor-upload";
+import { handleUpload, UPLOAD_MAX_BODY_BYTES } from "./editor-upload";
 import {
   handleGetDocumentDetails,
   handleGetDocumentFile,
@@ -90,6 +90,12 @@ export type {
   StudioTypeCapabilities,
   EditorRouteOptions,
 } from "./editor-contracts";
+
+/**
+ * A save carries the whole entry, which is at most 5 MB as a file, and JSON
+ * escapes what is in it.
+ */
+const ENTRY_MAX_BODY_BYTES = 16 * 1024 * 1024;
 
 const workspaceActionPayloadSchema = z.object({
   id: z.string().trim().min(1),
@@ -673,7 +679,11 @@ export function createEditorRoutes(
     api(
       "PUT",
       "entities",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request, access): Promise<Response> => {
         return handleUpdateEntity(
           getContext(),
@@ -687,7 +697,11 @@ export function createEditorRoutes(
     api(
       "PUT",
       "translations",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request, access): Promise<Response> => {
         return handleSaveVersion(
           getContext(),
@@ -709,7 +723,11 @@ export function createEditorRoutes(
     api(
       "POST",
       "entities",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request, access): Promise<Response> => {
         return handleCreateEntity(
           getContext(),
@@ -737,7 +755,11 @@ export function createEditorRoutes(
     api(
       "POST",
       "upload",
-      { level: "trusted", sameOrigin: "request" },
+      {
+        level: "trusted",
+        sameOrigin: "request",
+        maxBodyBytes: UPLOAD_MAX_BODY_BYTES,
+      },
       async (request, access): Promise<Response> => {
         return handleUpload(
           getContext(),

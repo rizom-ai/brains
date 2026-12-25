@@ -42,6 +42,7 @@ describe("ServerManager (in-process)", () => {
       match?: WebRouteMatch;
       admission?: SharedHostAdmission;
       preview?: boolean;
+      maxBodyBytes?: number;
       claims?: (path: string) => boolean;
     } = {},
   ): RegisteredHttpRoute {
@@ -54,6 +55,7 @@ describe("ServerManager (in-process)", () => {
       sharedHostAdmission: options.admission ?? "admit",
       handler,
       ...(options.preview ? { preview: true } : {}),
+      ...(options.maxBodyBytes ? { maxBodyBytes: options.maxBodyBytes } : {}),
       ...(options.claims ? { claims: options.claims } : {}),
     };
   }
@@ -169,6 +171,180 @@ describe("ServerManager (in-process)", () => {
     manager = new ServerManager(opts);
     return manager;
   }
+
+  describe("the size of a request's body", () => {
+    const MB = 1024 * 1024;
+
+    /** A body sent in pieces, with no length named ahead, and how much of it
+     * was asked for. */
+    function pieces(size: number): {
+      body: ReadableStream<Uint8Array>;
+      pulled: () => number;
+    } {
+      let sent = 0;
+      return {
+        pulled: () => sent,
+        body: new ReadableStream<Uint8Array>({
+          pull(controller): void {
+            if (sent >= size) return controller.close();
+            sent += 64 * 1024;
+            controller.enqueue(new Uint8Array(64 * 1024).fill(97));
+          },
+        }),
+      };
+    }
+
+    async function serving(): Promise<{
+      url: string;
+      read: number[];
+      ran: unknown[];
+    }> {
+      const read: number[] = [];
+      const ran: unknown[] = [];
+      testDir = mkdtempSync(join(tmpdir(), "body-cap-"));
+      const takes: WebRouteHandler = async (request) => {
+        try {
+          const { byteLength } = await request.arrayBuffer();
+          read.push(byteLength);
+          return Response.json({ byteLength });
+        } catch {
+          return new Response("Unreadable", { status: 400 });
+        }
+      };
+      manager = new ServerManager({
+        logger: createSilentLogger("test"),
+        productionDistDir: testDir,
+        sharedImagesDir: testDir,
+        productionPort: 0,
+        getRoutes: (): RegisteredHttpRoute[] => [
+          handlerRoute("test", "/small", takes, { method: "POST" }),
+          handlerRoute("test", "/upload", takes, {
+            method: "POST",
+            maxBodyBytes: 3 * MB,
+          }),
+          toolRoute("test", "/api/test/run", {
+            path: "/run",
+            method: "POST",
+            tool: "run",
+            public: true,
+          }),
+        ],
+        executeTool: async (_route, args): Promise<unknown> => {
+          ran.push(args);
+          return { success: true, data: { success: true, data: {} } };
+        },
+      });
+      await manager.start();
+      return {
+        url: manager.getStatus().productionUrl ?? "",
+        read,
+        ran,
+      };
+    }
+
+    const post = (
+      url: string,
+      body: BodyInit,
+      type = "application/octet-stream",
+    ): Promise<Response> =>
+      fetch(url, {
+        method: "POST",
+        body,
+        headers: { "content-type": type },
+      });
+
+    it("is refused over 1 MB, before the route runs", async () => {
+      const { url, read } = await serving();
+      const kept = await post(`${url}/small`, new Uint8Array(MB));
+      expect(await kept.json()).toEqual({ byteLength: MB });
+      const refused = await post(`${url}/small`, new Uint8Array(MB + 1));
+      expect(refused.status).toBe(413);
+      expect(read).toEqual([MB]);
+    });
+
+    it("is refused over 1 MB on a tool's route too", async () => {
+      const { url, ran } = await serving();
+      const run = (length: number): Promise<Response> =>
+        post(
+          `${url}/api/test/run`,
+          JSON.stringify({ text: "x".repeat(length) }),
+          "application/json",
+        );
+      expect((await run(10)).status).toBe(200);
+      expect((await run(MB)).status).toBe(413);
+      expect(ran).toEqual([{ text: "x".repeat(10) }]);
+    });
+
+    it("is cut off at the limit when it names no length", async () => {
+      const { url, read, ran } = await serving();
+      const small = pieces(256 * 1024);
+      expect(await (await post(`${url}/small`, small.body)).json()).toEqual({
+        byteLength: 256 * 1024,
+      });
+      for (const [path, type] of [
+        ["/small", "application/octet-stream"],
+        ["/api/test/run", "application/json"],
+      ] as const) {
+        const refused = await post(`${url}${path}`, pieces(2 * MB).body, type);
+        expect(refused.status).toBe(413);
+      }
+      expect(read).toEqual([256 * 1024]);
+      expect(ran).toEqual([]);
+    });
+
+    it("may be larger where a route says so, up to what it says", async () => {
+      const { url, read } = await serving();
+      const kept = await post(`${url}/upload`, new Uint8Array(3 * MB));
+      expect(kept.status).toBe(200);
+      const streamed = await post(`${url}/upload`, pieces(2 * MB).body);
+      expect(streamed.status).toBe(200);
+      const refused = await post(`${url}/upload`, new Uint8Array(3 * MB + 1));
+      expect(refused.status).toBe(413);
+      expect(read).toEqual([3 * MB, 2 * MB]);
+    });
+
+    it("still reaches a route as it was sent", async () => {
+      testDir = mkdtempSync(join(tmpdir(), "body-cap-"));
+      manager = new ServerManager({
+        logger: createSilentLogger("test"),
+        productionDistDir: testDir,
+        sharedImagesDir: testDir,
+        productionPort: 0,
+        getRoutes: (): RegisteredHttpRoute[] => [
+          handlerRoute(
+            "test",
+            "/form",
+            async (request, transport) => {
+              const form = await request.formData();
+              return Response.json({
+                url: new URL(request.url).search,
+                name: form.get("name"),
+                peer: transport?.remoteAddress !== undefined,
+              });
+            },
+            { method: "POST" },
+          ),
+        ],
+      });
+      await manager.start();
+      const sent = new Response(new URLSearchParams({ name: "Ada" }));
+      const answered = await post(
+        `${manager.getStatus().productionUrl}/form?a=1`,
+        new ReadableStream({
+          async start(controller): Promise<void> {
+            controller.enqueue(new Uint8Array(await sent.arrayBuffer()));
+            controller.close();
+          },
+        }),
+        "application/x-www-form-urlencoded",
+      );
+      expect(await answered.json()).toEqual({
+        url: "?a=1",
+        name: "Ada",
+        peer: true,
+      });
+    });
+  });
 
   it("passes only Bun socket metadata to routes, never forwarded or Host headers", async () => {
     testDir = mkdtempSync(join(tmpdir(), "peer-routing-"));

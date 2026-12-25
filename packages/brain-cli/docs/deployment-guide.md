@@ -410,6 +410,10 @@ A header is read only from a connection on a loopback or private network, where 
 
 The generated deployment needs no setting: its firewall admits only Cloudflare to the web ports, Cloudflare sets `CF-Connecting-IP`, and Kamal's proxy passes it on. Set `reverse-proxy` when another proxy replaces Cloudflare: Kamal's proxy passes a client's own `CF-Connecting-IP` through unchanged, so the default would let a visitor choose their address. Set `none` when the brain is reachable without a proxy from a private network or through Docker Desktop's port forwarding, which makes every connection come from a private address.
 
+### Request size
+
+The brain refuses a request whose body is over 1 MB with status 413. Routes that take more allow it themselves: chat messages and MCP calls 4 MB, A2A requests 2 MB, Studio saves 16 MB, files in Studio 25 MB, files in its rooms 24 MB, and files in chat 50 MB. Files saved through the drive and requests to the Matrix homeserver reach the drive and the homeserver at up to 128 MB, and each applies its own limit. A proxy in front has to let the largest of these through.
+
 ## CI/CD
 
 `brain init --deploy` scaffolds three workflows: manual **Provision new server** (see [enrollment](#enroll-the-server)), **Publish Image** and **Deploy**.

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { ensureBotAccount } from "../src/bot-account";
-import { forwardToHomeserver, wellKnownRoutes } from "../src/routes";
+import {
+  forwardingRoutes,
+  forwardToHomeserver,
+  wellKnownRoutes,
+} from "../src/routes";
 import { renderHomeserverConfig } from "../src/homeserver-config";
 
 const HOMESERVER = "http://homeserver.internal:8008";
@@ -197,6 +201,13 @@ describe("discovery", () => {
 });
 
 describe("forwarding", () => {
+  it("leaves the size of an upload to the homeserver", () => {
+    const routes = forwardingRoutes({ homeserverUrl: "http://homeserver" });
+    expect(routes.map(({ maxBodyBytes }) => maxBodyBytes)).toEqual(
+      routes.map(() => 128 * 1024 * 1024),
+    );
+  });
+
   it("forwards a request to the homeserver with its path, query, method, headers and body", async () => {
     const seen: Request[] = [];
     const response = await forwardToHomeserver(
