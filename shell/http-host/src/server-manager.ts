@@ -16,6 +16,7 @@ import {
   visitorAddress,
   type TrustedProxy,
 } from "@brains/utils/network";
+import { DEFAULT_MAX_BODY_BYTES, withinBodyLimit } from "./request-body-limit";
 import type { RouteToolExecutor } from "./route-tool-executor";
 import {
   toPublicRuntimeReadiness,
@@ -194,6 +195,7 @@ export type ServeFn = (options: {
   hostname?: string;
   port: number;
   idleTimeout: number;
+  maxRequestBodySize: number;
   fetch: (
     req: Request,
     server?: {
@@ -301,6 +303,13 @@ export class ServerManager {
         ...(this.options.hostname ? { hostname: this.options.hostname } : {}),
         port: this.options.productionPort,
         idleTimeout: this.options.idleTimeout ?? WEBSERVER_IDLE_TIMEOUT_SECONDS,
+        // The most any route takes; each is then held to its own limit.
+        maxRequestBodySize: Math.max(
+          DEFAULT_MAX_BODY_BYTES,
+          ...this.routes.map((route) =>
+            route.kind === "handler" ? (route.maxBodyBytes ?? 0) : 0,
+          ),
+        ),
         fetch: async (received, server) => {
           // A keep-alive connection can still carry a request after stop()
           // began; it is refused rather than added to the drain.
@@ -668,9 +677,11 @@ export class ServerManager {
       if (handlerRoute.sharedHostAdmission === "deny") {
         return c.text("Unauthorized", 401);
       }
-      const response = await handlerRoute.handler(
+      const transport = this.transport.get(c.req.raw);
+      const response = await withinBodyLimit(
         c.req.raw,
-        this.transport.get(c.req.raw),
+        handlerRoute.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES,
+        (request) => handlerRoute.handler(request, transport),
       );
       if (response instanceof SitePageResponse && response.slot) {
         return (

@@ -3,10 +3,14 @@ import {
   type TrustedSkillsAskResponse,
 } from "@brains/contracts";
 import { parseAgentCard } from "@brains/sdk/internal/interface-runtime";
+import { readBoundedJson } from "@brains/utils/safe-public-fetch";
 import { z } from "@brains/utils/zod";
 import type { A2AClientDeps } from "./client";
 import { httpRefusal, postToPeer, refused } from "./peer-request";
 import { askablePeer } from "./shared-entity-client";
+
+/** As much as is read of a brain's public Agent Card. */
+const MAX_CARD_BYTES = 256 * 1024;
 
 const cardAnswerSchema = z.looseObject({ result: z.unknown() });
 
@@ -38,7 +42,7 @@ export async function fetchTrustedSkills(
   const { card: publicCard, response } = posted;
   if (!response.ok) return httpRefusal(agentId, response);
   const answer = cardAnswerSchema.safeParse(
-    await response.json().catch(() => null),
+    await readBoundedJson(response, MAX_CARD_BYTES),
   );
   const fuller = answer.success ? parseAgentCard(answer.data.result) : null;
   if (!fuller) {
