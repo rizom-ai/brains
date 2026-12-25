@@ -49,7 +49,8 @@ import {
 } from "./tools/agent-scan-directories";
 import { createAgentSetStandingTool } from "./tools/agent-set-standing";
 import { createAgentSharedEntitiesTool } from "./tools/agent-shared-entities";
-import { createNetworkAskTool } from "./tools/network-ask";
+import { consultationPeersContract } from "@brains/contracts";
+import { consultationPeers, createNetworkAskTool } from "./tools/network-ask";
 
 const atprotoNotificationCandidateSchema = z
   .object({
@@ -192,6 +193,16 @@ export function createAgentDiscoveryPackages(
         const context = agentContextOf(runtime);
         trust.bind(context);
         const { config } = setupContext;
+        runtime.answer(consultationPeersContract, async ({ request }) => ({
+          brains: (
+            await consultationPeers(
+              context,
+              approvals,
+              request.question,
+              config,
+            )
+          ).map(({ id, name }) => ({ domain: id, name })),
+        }));
         const atprotoNotifications = runtime.classRuntimeState.scoped({
           namespace: "agent-discovery.atproto-notifications",
           schema: atprotoNotificationCandidateSchema,
@@ -330,9 +341,13 @@ export function createAgentDiscoveryPackages(
           deserializeEntity: (markdown, entityType) =>
             runtime.entityReads.deserializeEntity(markdown, entityType),
         }),
-        createNetworkAskTool(context, {
-          askAllApproved: slotContext.config.askAllApproved,
-        }),
+        createNetworkAskTool(
+          context,
+          {
+            askAllApproved: slotContext.config.askAllApproved,
+          },
+          approvals,
+        ),
       ];
     },
   );

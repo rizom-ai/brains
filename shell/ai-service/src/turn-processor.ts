@@ -15,7 +15,10 @@ import {
   sumGuestSettlements,
   withEmbeddingUsage,
 } from "./openai-guest-pricing";
-import type { AgentContextItem } from "@brains/contracts";
+import {
+  consultationInterfaceType,
+  type AgentContextItem,
+} from "@brains/contracts";
 import {
   getGuestDisplayCards,
   RELATED_READING_ID,
@@ -32,7 +35,7 @@ import {
 import { getErrorMessage } from "@brains/utils/error";
 import { isRecord } from "@brains/utils/is-record";
 import { type Logger } from "@brains/utils/logger";
-import type { IMCPService } from "@brains/mcp-service";
+import { runToolAtPlaceLevel, type IMCPService } from "@brains/mcp-service";
 import {
   groupRecordsOf,
   type ConversationMessageActor,
@@ -72,6 +75,7 @@ import {
 } from "./answer-sources";
 import {
   extractToolResults,
+  confirmationFrom,
   buildTurnToolCalls,
   buildToolErrorFallback,
   buildToolResultPromptFallback,
@@ -210,6 +214,8 @@ export class TurnProcessor {
     signal?: AbortSignal,
   ): Promise<AgentResponse> {
     signal?.throwIfAborted();
+    if (input.interfaceType === consultationInterfaceType)
+      return this.proposeConsultation(input, signal);
     const turn = await this.admitTurn(input);
     if (input.message.trim().length === 0 && input.attachments.length > 0)
       return this.answerAttachmentsOnly(turn);
@@ -226,6 +232,92 @@ export class TurnProcessor {
           guestSettlement: withEmbeddingUsage(response.guestSettlement, usage),
         }
       : response;
+  }
+
+  /** An explicit account request, never a guest tool or a general member
+   * turn. No model, private context, history, attachments or extra tools.
+   * Leave dispatch to the ordinary requester-bound confirmation machine. */
+  private async proposeConsultation(
+    input: ProcessMessageInput,
+    signal?: AbortSignal,
+  ): Promise<AgentResponse> {
+    const {
+      actor,
+      interfaceType,
+      conversationId,
+      channelId,
+      channelName,
+      interfaceId,
+    } = input;
+    if (
+      !actor ||
+      !isPeerReviewer(actor) ||
+      actor.identity.kind !== "user" ||
+      actor.interfaceType !== interfaceType ||
+      input.userPermissionLevel !== "public" ||
+      input.isAnchor ||
+      input.sharedPlace ||
+      input.source ||
+      input.attachments.length ||
+      input.guestExecution ||
+      !interfaceId ||
+      channelId !== conversationId
+    )
+      throw new Error("Account review required");
+    const tool = this.deps.mcpService
+      .listAgentToolsForPermissionLevel("public")
+      .find(({ tool }) => tool.name === "network_ask")?.tool;
+    if (!tool || (tool.isAvailable && !(await tool.isAvailable())))
+      return { text: "Network unavailable.", usage: emptyUsage };
+    signal?.throwIfAborted();
+    const args = { question: input.message };
+    const output = await runToolAtPlaceLevel(tool, args, {
+      interfaceType,
+      interfaceId,
+      conversationId,
+      channelId,
+      channelName,
+      actor: actor.identity,
+      isAnchor: false,
+      userPermissionLevel: "public",
+      peerMessageReview: true,
+      ...(signal && { signal }),
+    });
+    const requested = confirmationFrom({
+      args,
+      toolResult: {
+        toolCallId: crypto.randomUUID(),
+        toolName: tool.name,
+        output,
+      },
+    });
+    if (requested?.confirmation.toolName !== "network_ask")
+      return { text: "Network unavailable.", usage: emptyUsage };
+    await this.deps.conversationService.addMessage({
+      conversationId,
+      role: "user",
+      content: input.message,
+      ...(await this.messages.memberMessageMetadata({
+        actor,
+        source: null,
+        userPermissionLevel: "public",
+      })),
+    });
+    const text = "Review the message and recipients before sending.";
+    await this.messages.saveAssistantMessage({
+      conversationId,
+      channelId,
+      channelName,
+      content: text,
+      userPermissionLevel: "public",
+      cards: [requested.card],
+    });
+    return {
+      text,
+      usage: emptyUsage,
+      pendingConfirmations: [requested.confirmation],
+      cards: [requested.card],
+    };
   }
 
   private async processAdmittedTurn(

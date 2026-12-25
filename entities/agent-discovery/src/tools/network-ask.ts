@@ -2,6 +2,7 @@ import { parseAgentEntity } from "../lib/agent-content";
 import { guestInterfaceType } from "@brains/contracts/chat";
 import {
   a2aAskContract,
+  consultationInterfaceType,
   networkAskMessage,
   toSdkError,
 } from "@brains/contracts";
@@ -25,6 +26,7 @@ import {
   type ToolResponse,
 } from "@brains/sdk/internal/service-runtime";
 import type { AgentContext } from "../lib/agent-context";
+import type { ContactApprovals } from "../lib/contact-approvals";
 
 const networkAskInputSchema = z.object({
   question: z
@@ -76,11 +78,17 @@ async function peerDistances(
 async function listPeers(
   context: NetworkAskContext,
   callerLevel: Parameters<typeof permissionToVisibilityScope>[0],
+  publicDirectory = false,
 ): Promise<PeerCandidate[]> {
   if (!context.entityService.hasEntityType(AGENT_ENTITY_TYPE)) return [];
   const [agents, distances, trusted] = await Promise.all([
     context.entityService.listEntities(
-      { entityType: AGENT_ENTITY_TYPE },
+      {
+        entityType: AGENT_ENTITY_TYPE,
+        ...(publicDirectory && {
+          options: { filter: { visibilityScope: "public" } },
+        }),
+      },
       agentEntitySchema,
     ),
     peerDistances(context),
@@ -102,6 +110,27 @@ async function listPeers(
   });
 }
 
+/** The offer, review and delivery all use the public directory and current
+ * contact approvals. Proximity alone is not a reason to suggest a send. */
+export async function consultationPeers(
+  context: NetworkAskContext,
+  approvals: Pick<ContactApprovals, "isApproved">,
+  question: string,
+  routing: PeerRouting,
+): Promise<PeerCandidate[]> {
+  const peers = await listPeers(context, "public", true);
+  const allowed = await Promise.all(
+    peers.map((peer) => approvals.isApproved(peer.id)),
+  );
+  const eligible = peers.filter(
+    (peer, i) => allowed[i] && z.hostname().safeParse(peer.id).success,
+  );
+  const matches = choosePeers(question, eligible, { requireMatch: true });
+  return matches.length && routing.askAllApproved
+    ? choosePeers(question, eligible, routing)
+    : matches;
+}
+
 /** Whether the directory holds a peer the network may ask: an approved one. */
 async function hasApprovedPeer(context: NetworkAskContext): Promise<boolean> {
   if (!context.entityService.hasEntityType(AGENT_ENTITY_TYPE)) return false;
@@ -117,6 +146,7 @@ async function askPeer(
   context: NetworkAskContext,
   peer: PeerCandidate,
   question: string,
+  publicOnly: boolean,
   signal?: AbortSignal,
 ): Promise<PeerReply> {
   try {
@@ -124,6 +154,7 @@ async function askPeer(
     return await context.messaging.request(a2aAskContract, {
       agent: peer.id,
       question,
+      ...(publicOnly && { publicOnly: true }),
       ...(signal && { signal }),
     });
   } catch (error) {
@@ -146,6 +177,7 @@ async function askPeer(
 export function createNetworkAskTool(
   context: NetworkAskContext,
   routing: PeerRouting = {},
+  approvals?: Pick<ContactApprovals, "isApproved">,
 ): Tool {
   const gate = createConfirmationGate({
     label: "network question",
@@ -196,11 +228,23 @@ export function createNetworkAskTool(
         };
       }
       const { question } = parsed.data;
-      const peers = choosePeers(
-        question,
-        await listPeers(context, caller.userPermissionLevel),
-        routing,
-      );
+      const consultation = caller.interfaceType === consultationInterfaceType;
+      if (
+        consultation &&
+        (!approvals ||
+          caller.actor.kind !== "user" ||
+          caller.userPermissionLevel !== "public" ||
+          caller.peerMessageReview !== true)
+      )
+        return { success: false, error: "Account review required." };
+      const peers =
+        consultation && approvals
+          ? await consultationPeers(context, approvals, question, routing)
+          : choosePeers(
+              question,
+              await listPeers(context, caller.userPermissionLevel),
+              routing,
+            );
       const review =
         caller.peerMessageReview === true ||
         caller.interfaceType === "web-chat";
@@ -252,7 +296,13 @@ export function createNetworkAskTool(
       const replies = await Promise.all(
         peers.map(async (peer) => ({
           peer,
-          reply: await askPeer(context, peer, question, caller.signal),
+          reply: await askPeer(
+            context,
+            peer,
+            question,
+            consultation,
+            caller.signal,
+          ),
         })),
       );
       const data = collectNetworkAnswers(question, replies);

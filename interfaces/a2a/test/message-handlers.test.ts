@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
-import { createPluginHarness } from "@brains/plugins/test";
+import {
+  createPluginHarness,
+  createMockAuthBackend,
+} from "@brains/plugins/test";
 import { createA2APlugin, resolvePublicHost } from "./a2a-plugin";
 import type { A2AConfigInput } from "../src/config";
 import { z } from "@brains/utils/zod";
@@ -357,8 +360,10 @@ describe("A2A network ask channel", () => {
   async function installed(
     fetchFn: ReturnType<typeof mock>,
     config: A2AConfigInput = {},
+    auth?: ReturnType<typeof createMockAuthBackend>,
   ): Promise<ReturnType<typeof createPluginHarness>> {
     const harness = createPluginHarness();
+    if (auth) harness.getMockShell().getAuthRegistry().bindBackend(auth);
     harness.addEntities([
       {
         id: "approved.example",
@@ -405,6 +410,47 @@ describe("A2A network ask channel", () => {
         },
         sender: "agent",
       });
+
+  it("uses only public A2A for the site consultation, never this Brain’s trust grant", async () => {
+    const key = mock(async (): Promise<never> => {
+      throw new Error("Signing key unavailable");
+    });
+    const fetchFn = citingFetch();
+    const harness = await installed(
+      fetchFn,
+      {},
+      createMockAuthBackend({
+        getIssuer: () => "https://owner.example",
+        getA2ASigningKey: key,
+      }),
+    );
+    try {
+      const result = await harness
+        .getMockShell()
+        .getMessageBus()
+        .send({
+          sender: "agent",
+          type: a2aAskContract.name,
+          payload: {
+            agent: "approved.example",
+            question: "Compost?",
+            publicOnly: true,
+          },
+        });
+      expect(result).toMatchObject({
+        success: true,
+        data: { response: "Cited answer" },
+      });
+      expect(key).not.toHaveBeenCalled();
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+      expect(await ask(harness, "approved.example")).toMatchObject({
+        success: false,
+      });
+      expect(key).toHaveBeenCalledTimes(1);
+    } finally {
+      await harness.getMockShell().getDaemonRegistry().stopPlugin("a2a");
+    }
+  });
 
   it("honors network caller cancellation before contacting the peer", async () => {
     const fetchFn = citingFetch();

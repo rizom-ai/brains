@@ -39,12 +39,15 @@ const askSignalSchema: z.ZodCustom<AbortSignal, AbortSignal> =
 type A2AAskRequestSchema = z.ZodObject<{
   agent: z.ZodString;
   question: z.ZodString;
+  /** Do not present this Brain's own credentials to a peer on a site visitor's behalf. */
+  publicOnly: z.ZodOptional<z.ZodLiteral<true>>;
   signal: z.ZodOptional<typeof askSignalSchema>;
 }>;
 
 export const a2aAskRequestSchema: A2AAskRequestSchema = z.object({
   agent: z.string().trim().min(1).max(253),
   question: z.string().trim().min(1).max(4_000),
+  publicOnly: z.literal(true).optional(),
   signal: askSignalSchema.optional(),
 });
 
@@ -880,6 +883,21 @@ export const connectedBrainsContract: BusContract<
 });
 
 export type ConnectedBrains = z.output<typeof connectedBrainsContract.response>;
+
+/** A private, account-owned review. Never the guest or Studio transport. */
+export const consultationInterfaceType = "web-chat-consultation";
+
+/** Local directory lookup only. Does not contact peers or mint an approval. */
+export const consultationPeersContract: BusContract<
+  z.ZodObject<{ question: z.ZodString }>,
+  ConnectedBrainsResponseSchema,
+  "request"
+> = defineBusContract({
+  channel: "agent:consultation-peers",
+  request: z.object({ question: z.string().trim().min(1).max(4000) }),
+  response: connectedBrainsContract.response,
+  delivery: "request",
+});
 
 type EntryLinkResolveResponseSchema = z.ZodDiscriminatedUnion<
   [

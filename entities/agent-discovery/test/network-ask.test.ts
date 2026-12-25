@@ -192,6 +192,12 @@ describe("choosePeers", () => {
   });
 });
 
+import { contactApprovalStore } from "../src/lib/contact-approvals";
+import {
+  consultationInterfaceType,
+  consultationPeersContract,
+} from "@brains/contracts";
+
 describe("network_ask", () => {
   type Harness = ReturnType<typeof createPluginHarness<Plugin>>;
 
@@ -272,6 +278,71 @@ describe("network_ask", () => {
       expect(calls).toBe(0);
     },
   );
+
+  it("offers only specialist matches with current public approval and rechecks before delivery", async () => {
+    const harness = await setup();
+    const approvals = contactApprovalStore(
+      harness.getMockShell().getRuntimeState(),
+    );
+    for (const id of ["ivy.example", "jo.example", "kai.example"])
+      await approvals.set(id, { approvedAt: "2026-12-07" });
+    const tool = networkAsk(harness);
+    const caller = {
+      ...directContext,
+      interfaceType: consultationInterfaceType,
+      peerMessageReview: true as const,
+      actor: { kind: "user" as const, userId: "account" },
+    };
+    const question = "How do I plan a permaculture garden?";
+    const asked: string[] = [];
+    harness.subscribe<{ agent: string; question: string }, unknown>(
+      a2aAskContract.name,
+      async ({ payload }) => {
+        asked.push(payload.agent);
+        expect(payload).toMatchObject({ question, publicOnly: true });
+        return {
+          success: true,
+          data: { state: "completed", response: "Use compost.", sources: [] },
+        };
+      },
+    );
+    const offer = await harness.getMockShell().getMessageBus().send({
+      type: consultationPeersContract.name,
+      sender: "web-chat",
+      payload: { question },
+    });
+    expect(offer).toMatchObject({
+      data: {
+        brains: [
+          { domain: "jo.example", name: "Jo" },
+          { domain: "ivy.example", name: "Ivy" },
+        ],
+      },
+    });
+    expect(
+      await tool.handler({ question: "Photovoltaic panels?" }, caller),
+    ).toMatchObject({ success: false });
+    expect(
+      await tool.handler(
+        { question },
+        { ...caller, actor: directContext.actor },
+      ),
+    ).toMatchObject({ success: false });
+    const pending = await tool.handler({ question }, caller);
+    if (!("needsConfirmation" in pending)) throw new Error("Expected review");
+    expect(asked).toEqual([]);
+    await approvals.delete("ivy.example");
+    expect(await tool.handler(pending.args, caller)).toMatchObject({
+      success: false,
+    });
+    expect(asked).toEqual([]);
+    const next = await tool.handler({ question }, caller);
+    if (!("needsConfirmation" in next)) throw new Error("Expected new review");
+    expect(await tool.handler(next.args, caller)).toMatchObject({
+      success: true,
+    });
+    expect(asked).toEqual(["jo.example"]);
+  });
 
   it("retains the public direct-tool contract", async () => {
     const tool = networkAsk(await setup());
