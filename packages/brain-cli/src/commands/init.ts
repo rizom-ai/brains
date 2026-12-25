@@ -19,7 +19,7 @@ import {
   renderExtractBrainConfigScript,
   renderKamalDeploy,
   renderPreDeployHook,
-  isPriorDeployHook,
+  isGeneratedWorkflow,
   renderProvisionWorkflow,
   renderPublishImageWorkflow,
   type DeployScriptName,
@@ -206,8 +206,8 @@ interface DeployFile {
   path: string;
   content: string;
   executable?: boolean;
-  /** Recognizes an earlier version's copy; `isGeneratedCopy` by default. */
-  isEarlierVersion?: (current: string) => boolean;
+  /** Passes the secrets this brain's .env.schema names. */
+  passesSecrets?: boolean;
 }
 
 function writeDeployFile(
@@ -221,8 +221,9 @@ function writeDeployFile(
   if (!regen && existsSync(path)) {
     const current = readFileSync(path, "utf-8");
     if (current === file.content) return "current";
-    const isEarlierVersion =
-      file.isEarlierVersion?.(current) ?? isGeneratedCopy(file.path, current);
+    const isEarlierVersion = file.passesSecrets
+      ? isGeneratedWorkflow(file.path, current, file.content)
+      : isGeneratedCopy(file.path, current);
     if (!isEarlierVersion) return "kept";
   }
 
@@ -530,7 +531,6 @@ export type { EnvSchemaEntry } from "@rizom/brain/deploy";
  */
 function renderDeployFiles(dir: string): DeployFile[] {
   const secrets = resolveWorkflowSecrets(dir);
-  const preDeployHook = renderPreDeployHook();
   return [
     {
       path: "config/deploy.yml",
@@ -538,9 +538,8 @@ function renderDeployFiles(dir: string): DeployFile[] {
     },
     {
       path: ".kamal/hooks/pre-deploy",
-      content: preDeployHook,
+      content: renderPreDeployHook(),
       executable: true,
-      isEarlierVersion: (current) => isPriorDeployHook(current, preDeployHook),
     },
     {
       path: "scripts/extract-brain-config.rb",
@@ -557,10 +556,12 @@ function renderDeployFiles(dir: string): DeployFile[] {
     {
       path: ".github/workflows/deploy.yml",
       content: renderDeployWorkflow(secrets),
+      passesSecrets: true,
     },
     {
       path: ".github/workflows/provision.yml",
       content: renderProvisionWorkflow(secrets),
+      passesSecrets: true,
     },
     { path: "deploy/scripts/helpers.ts", content: DEPLOY_HELPERS_SHIM },
     ...SHARED_DEPLOY_SCRIPTS.map((script) => ({

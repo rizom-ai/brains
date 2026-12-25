@@ -12,7 +12,6 @@ import {
   renderKamalDeploy,
   REQUIRED_DEPLOY_MOUNTS,
   renderPreDeployHook,
-  isPriorDeployHook,
 } from "@brains/deploy-support";
 import { isErrnoException, isNotFoundError } from "@brains/utils/predicates";
 import { writeUsersTable } from "./render-users-table";
@@ -102,16 +101,10 @@ const templateRootDir = fileURLToPath(
 );
 
 type StarterFilePath = (typeof starterFilePaths)[number];
-/** A rerun rewrites only a copy that an earlier version generated. */
-function isEarlierVersion(
-  relativePath: StarterFilePath,
-  current: string,
-  template: string,
-): boolean {
-  if (relativePath === ".kamal/hooks/pre-deploy")
-    return isPriorDeployHook(current, template);
-  return isGeneratedCopy(relativePath, current);
-}
+
+/** The files a rerun upgrades, when they are a copy an earlier version generated. */
+export const upgradedStarterFilePaths: readonly string[] =
+  starterFilePaths.filter((path) => !operatorOwnedStarterFilePaths.has(path));
 
 // The stock workflow has no mandatory snapshot receipt gate. A workflow
 // consuming that output owns its backup contract, even if it also contains
@@ -240,7 +233,7 @@ async function writeStarterFileIfMissing(
     return "current";
   }
 
-  if (!isEarlierVersion(relativePath, current, content)) {
+  if (!isGeneratedCopy(relativePath, current)) {
     // Operators tune rollout timings, accessories and secrets. Upgrade only
     // the generated header, never replace a customized SSH section.
     if (

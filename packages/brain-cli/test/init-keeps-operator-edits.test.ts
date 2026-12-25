@@ -126,4 +126,104 @@ describe("a plain brain init --deploy on an edited brain", () => {
     expect(readFileSync(file, "utf8")).toBe(generated);
     expect(message).not.toContain("Kept ");
   });
+
+  it("upgrades every brain's earlier copies, whatever its name, domain and secrets", async () => {
+    const names = ["ada-notes", "research-hub"];
+    const domains = ["ada.example.com", "hub.example.net"];
+    const backends = ["none", "bitwarden"];
+    const brains = await Promise.all(
+      names.map(async (name, index) => {
+        const cwd = mkdtempSync(join(tmpdir(), "brain-init-two-"));
+        dirs.push(cwd);
+        const run = async (): Promise<string> => {
+          const result = await runCommand(
+            parseArgs([
+              ...["init", name, "--deploy", "--no-interactive"],
+              ...["--domain", domains[index] ?? ""],
+              ...["--backend", backends[index] ?? ""],
+            ]),
+            cwd,
+          );
+          expect(result.success).toBe(true);
+          return result.message ?? "";
+        };
+        await run();
+        // What an operator adds to the schema reaches the workflows.
+        const schema = join(cwd, name, ".env.schema");
+        const token = `${name.toUpperCase().replace("-", "_")}_TOKEN`;
+        writeFileSync(
+          schema,
+          `${readFileSync(schema, "utf8")}\n# @sensitive\n${token}=\n`,
+        );
+        const path = (file: string): string => join(cwd, name, file);
+        rmSync(path(".github"), { recursive: true });
+        await run();
+        return { path, run };
+      }),
+    );
+    const workflow = (brain: (typeof brains)[number]): string =>
+      readFileSync(brain.path(".github/workflows/deploy.yml"), "utf8");
+    const [ada, hub] = brains;
+    if (!ada || !hub) throw new Error("Missing brain");
+    expect(workflow(ada)).toContain("ADA_NOTES_TOKEN");
+    expect(workflow(hub)).not.toContain("ADA_NOTES_TOKEN");
+
+    for (const { path, run } of brains) {
+      const upgraded = Object.entries({
+        "provision-workflow.alpha-1110.txt": ".github/workflows/provision.yml",
+        "deploy-workflow.alpha-1110.txt": ".github/workflows/deploy.yml",
+        "extract-brain-config.alpha-1024.txt":
+          "scripts/extract-brain-config.rb",
+        "dockerfile.before-lockfile.txt": "deploy/Dockerfile",
+      }).map(([fixture, file]) => {
+        const current = readFileSync(path(file), "utf8");
+        const secrets = current
+          .split("\n")
+          .filter((line) =>
+            /^ {10}([A-Z]\w*): \$\{\{ secrets\.\1 \}\}$/.test(line),
+          );
+        const earlier = readFileSync(
+          join(import.meta.dir, "fixtures", "deploy-vintages", fixture),
+          "utf8",
+        ).replaceAll("__SECRETS__", [...new Set(secrets)].join("\n"));
+        expect(earlier).not.toBe(current);
+        writeFileSync(path(file), earlier);
+        return { file, current };
+      });
+
+      expect(await run()).not.toContain("Kept ");
+      for (const { file, current } of upgraded)
+        expect(readFileSync(path(file), "utf8")).toBe(current);
+    }
+  });
+
+  it("keeps an earlier workflow passing a secret that .env.schema lacks", async () => {
+    const { cwd, path } = await deployableBrain();
+    const file = path(".github/workflows/provision.yml");
+    const line = "          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}\n";
+    const edited = readFileSync(file, "utf8").replace(
+      line,
+      `${line}${line.replaceAll("HCLOUD_TOKEN", "NOTION_TOKEN")}`,
+    );
+    expect(edited).toContain("NOTION_TOKEN");
+    writeFileSync(file, edited);
+
+    expect(await init(cwd)).toContain("Kept .github/workflows/provision.yml:");
+    expect(readFileSync(file, "utf8")).toBe(edited);
+  });
+
+  it("gives a workflow the secrets since added to .env.schema", async () => {
+    const { cwd, path } = await deployableBrain();
+    const schema = path(".env.schema");
+    writeFileSync(
+      schema,
+      `${readFileSync(schema, "utf8")}\n# @sensitive\nNOTION_TOKEN=\n`,
+    );
+
+    expect(await init(cwd)).not.toContain("Kept ");
+
+    expect(
+      readFileSync(path(".github/workflows/deploy.yml"), "utf8"),
+    ).toContain("NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}");
+  });
 });

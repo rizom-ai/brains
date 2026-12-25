@@ -1293,6 +1293,21 @@ describe("initPilotRepo", () => {
     }
   });
 
+  it("upgrades an unedited earlier copy of any scaffold file, not only deploy files", async () => {
+    const repo = join(await createTempDir("brains-ops-init-"), "rover-pilot");
+    await initPilotRepo(repo);
+    const file = join(repo, ".github/workflows/health-watchdog-smoke.yml");
+    const current = await readFile(file, "utf8");
+    // The version before the workflow named its Hetzner project.
+    const earlier = current.replace(/^ {2}HCLOUD_PROJECT: .*\n/m, "");
+    expect(earlier).not.toBe(current);
+    await writeFile(file, earlier);
+
+    expect((await initPilotRepo(repo)).keptFiles).toEqual([]);
+
+    expect(await readFile(file, "utf8")).toBe(current);
+  });
+
   it("adds the verified SSH configuration to a customized deploy.yml, keeping its edits", async () => {
     const root = await createTempDir("brains-ops-init-");
     const repo = join(root, "rover-pilot");

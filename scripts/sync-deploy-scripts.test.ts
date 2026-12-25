@@ -117,11 +117,11 @@ describe("compareDeployScripts", () => {
 describe("the history of generated files", () => {
   const recorded = { "config/deploy.yml": [hashGeneratedFile("one")] };
 
-  it("finds a changed version, and a deploy file it has never listed", () => {
+  it("finds a changed version, and a file it has never listed", () => {
     const files = [
       { path: "config/deploy.yml", content: "two" },
       { path: "deploy/scripts/new.ts", content: "new" },
-      { path: "README.md", content: "never upgraded" },
+      { path: "config/deploy.yml", content: "one" },
     ];
 
     const unrecorded = findUnrecordedVersions(recorded, files);

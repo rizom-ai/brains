@@ -42,17 +42,10 @@ export {
   generatedFileHistory,
   hashGeneratedFile,
   isGeneratedCopy,
+  isGeneratedWorkflow,
   type GeneratedFileHistory,
 } from "./generated-files";
 
-export function isPriorDeployHook(current: string, template: string): boolean {
-  return (
-    current.replace(
-      /scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=\/dev\/null /,
-      'scp -F "${BRAIN_SSH_CONFIG:?Verify the deployment host first}" ',
-    ) === template
-  );
-}
 export type {
   DeployWorkflowTemplateOptions,
   PreDeployHookTemplateOptions,

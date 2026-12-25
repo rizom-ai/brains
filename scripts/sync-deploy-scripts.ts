@@ -26,10 +26,14 @@ import {
 import { tmpdir } from "os";
 import { join } from "path";
 import { scaffold } from "../packages/brain-cli/src/commands/init";
-import { initPilotRepo } from "../packages/brains-ops/src/init";
+import {
+  initPilotRepo,
+  upgradedStarterFilePaths,
+} from "../packages/brains-ops/src/init";
 import {
   generatedFileHistory,
   hashGeneratedFile,
+  withoutSecretNames,
   type GeneratedFileHistory,
 } from "../shared/deploy-support/src/generated-files";
 
@@ -122,12 +126,17 @@ export interface GeneratedFile {
   content: string;
 }
 
-/** Every file a fresh standalone brain and a fresh pilot repo are given. */
+/**
+ * Every file a rerun upgrades in a standalone brain and in a pilot repo, as
+ * the history hashes it.
+ */
 export async function renderGeneratedFiles(): Promise<GeneratedFile[]> {
   const root = mkdtempSync(join(tmpdir(), "generated-files-"));
   try {
     const standalone = join(root, "standalone");
+    const local = join(root, "local");
     const pilot = join(root, "pilot");
+    scaffold(local, { recipe: "personal" });
     scaffold(standalone, { recipe: "personal", deploy: true });
     await initPilotRepo(pilot);
     const read = (dir: string): GeneratedFile[] =>
@@ -138,27 +147,30 @@ export async function renderGeneratedFiles(): Promise<GeneratedFile[]> {
           path: path.slice(dir.length + 1),
           content: readFileSync(path, "utf8"),
         }));
-    const deployFiles = read(standalone).filter(
-      ({ path }) => path === "config/deploy.yml" || path.startsWith("deploy/"),
+    // What --deploy adds to a brain scaffolded without it.
+    const base = new Set(read(local).map(({ path }) => path));
+    const deployFiles = read(standalone)
+      .filter(({ path }) => !base.has(path))
+      .map(({ path, content }) => ({
+        path,
+        content: withoutSecretNames(content),
+      }));
+    const pilotFiles = read(pilot).filter(({ path }) =>
+      upgradedStarterFilePaths.includes(path),
     );
-    return [...deployFiles, ...read(pilot)];
+    return [...deployFiles, ...pilotFiles];
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
 
-/**
- * The generated versions the history lacks. It covers every file under
- * `deploy/`, and whichever other files it already lists.
- */
+/** The generated versions the history lacks. */
 export function findUnrecordedVersions(
   history: GeneratedFileHistory,
   files: GeneratedFile[],
 ): GeneratedFile[] {
   return files.filter(
-    ({ path, content }) =>
-      (path in history || path.startsWith("deploy/")) &&
-      !history[path]?.includes(hashGeneratedFile(content)),
+    ({ path, content }) => !history[path]?.includes(hashGeneratedFile(content)),
   );
 }
 
@@ -207,7 +219,7 @@ if (import.meta.main) {
     await renderGeneratedFiles(),
   );
   if (unrecorded.length === 0) {
-    console.log("✓ every generated deploy file's version is recorded");
+    console.log("✓ every generated file's version is recorded");
   } else if (check) {
     for (const { path } of unrecorded)
       console.error(`✗ this version of ${path} is missing in ${HISTORY_FILE}`);
