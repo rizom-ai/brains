@@ -311,6 +311,25 @@ export const commentProposalSchema: z.ZodType<
 export type CommentProposalOutcome =
   "proposed" | "duplicate" | "no-passage" | "no-entry";
 
+export interface CommentOpenThreadsRequest {
+  entityType: string;
+  entityId: string;
+}
+/**
+ * The open threads of an entry, for a reader the asker has already let in to
+ * the entry: it names no person and checks none. Never a proposal.
+ */
+export const commentOpenThreadsContract: BusContract<
+  z.ZodType<CommentOpenThreadsRequest, CommentOpenThreadsRequest>,
+  z.ZodType<{ threads: CommentThread[] }, { threads: CommentThread[] }>,
+  "request"
+> = defineBusContract({
+  channel: "comments:open-threads",
+  request: z.object(entry),
+  response: z.object({ threads: z.array(commentThreadSchema) }),
+  delivery: "request",
+});
+
 /**
  * Whether the brain proposes comments from what is said in a room about an
  * entry. Only then is such a room read at all; without an answer it is not.

@@ -445,7 +445,9 @@ describe("a public newsletter sign-up on Buttondown", () => {
 
   /** Buttondown with one address that unsubscribed, one on its list and one it
    * stopped mailing. `current` answers as the API does since 2024-08-01. */
-  function buttondown(current: boolean): {
+  /** Buttondown as documented, answering a key of `keyVersion` unless the
+   * request names a version itself. */
+  function buttondown(keyVersion = "2026-11-10"): {
     types: Map<string, string>;
     confirmations: string[];
     fetch: ButtondownFetch;
@@ -456,53 +458,84 @@ describe("a public newsletter sign-up on Buttondown", () => {
       ["reader@example.com", "regular"],
       ["paying@example.com", "premium"],
       ["complained@example.com", "complained"],
+      ["pending@example.com", "unactivated"],
     ]);
     const confirmations: string[] = [];
     const failing: { patch?: string } = {};
-    const refused = (code: string): Response =>
-      Response.json({ code, detail: "Refused" }, { status: 400 });
-    const subscriber = (email: string): Response =>
-      Response.json({
-        id: `sub-${email}`,
-        ...(current
-          ? { email_address: email, type: types.get(email) }
-          : { email, subscriber_type: types.get(email) }),
-      });
+    const refused = (code: string, status = 400): Response =>
+      Response.json({ code, detail: "Refused" }, { status });
     return {
       types,
       confirmations,
       failing,
       fetch: async (url, init): Promise<Response> => {
-        const body = z
-          .object({ email_address: z.string(), type: z.string() })
-          .partial()
+        const version =
+          new Headers(init.headers).get("x-api-version") ?? keyVersion;
+        const renamed = version >= "2024-08-01";
+        const shown = (email: string): Record<string, unknown> => ({
+          id: `sub-${email}`,
+          metadata: { source: { page: 1 } },
+          ...(renamed
+            ? { email_address: email, type: types.get(email) }
+            : { email, subscriber_type: types.get(email) }),
+        });
+        const sent = z
+          .record(z.string(), z.unknown())
           .parse(JSON.parse(String(init.body ?? "{}")));
-        if (init.method === "POST") {
-          const email = body.email_address ?? "";
-          if (types.has(email)) return refused("email_already_exists");
-          types.set(email, body.type ?? "unactivated");
-          if (body.type !== "regular") confirmations.push(email);
-          return subscriber(email);
+        const type = z
+          .string()
+          .optional()
+          .parse(sent[renamed ? "type" : "subscriber_type"]);
+        const [, , , , , id, action] = url.split("/");
+        const email = decodeURIComponent(id ?? "");
+
+        if (!id) {
+          if (init.method !== "POST")
+            return Response.json({
+              results: [...types.keys()].map(shown),
+              count: types.size,
+            });
+          const added = z
+            .string()
+            .safeParse(sent[renamed ? "email_address" : "email"]);
+          if (!added.success) return refused("email_invalid", 422);
+          if (types.has(added.data)) return refused("email_already_exists");
+          types.set(added.data, type ?? "unactivated");
+          if (type !== "regular") confirmations.push(added.data);
+          return Response.json(shown(added.data));
         }
-        const email = decodeURIComponent(url.split("/").at(-1) ?? "");
+        const held = types.get(email);
+        if (!held) return refused("not_found", 404);
+        if (action === "send-reminder") {
+          if (held !== "unactivated") return refused("not_unactivated");
+          confirmations.push(email);
+          return Response.json({});
+        }
+        if (init.method === "DELETE") {
+          if (version >= "2024-09-30") types.delete(email);
+          else types.set(email, "unsubscribed");
+          return new Response(null, { status: 204 });
+        }
         if (init.method === "PATCH") {
           if (failing.patch) return refused(failing.patch);
-          if (types.get(email) !== "unsubscribed")
-            return refused("subscriber_type_invalid");
-          types.set(email, body.type ?? "");
-          if (body.type === "unactivated") confirmations.push(email);
+          const allowed =
+            type === "unsubscribed"
+              ? ["regular", "premium"].includes(held)
+              : held === "unsubscribed";
+          if (!type || !allowed) return refused("subscriber_type_invalid");
+          types.set(email, type);
+          if (type === "unactivated") confirmations.push(email);
         }
-        return subscriber(email);
+        return Response.json(shown(email));
       },
     };
   }
 
-  for (const [version, current] of [
-    ["the current API", true],
-    ["an API key of an older version", false],
-  ] as const)
-    it(`has Buttondown ask an address that unsubscribed to confirm, with ${version}`, async () => {
-      const list = buttondown(current);
+  const KEY_VERSIONS = ["2024-07-01", "2024-08-01", "2024-09-30", "2026-11-10"];
+
+  for (const version of KEY_VERSIONS)
+    it(`has Buttondown ask an address that unsubscribed to confirm, with a key of ${version}`, async () => {
+      const list = buttondown(version);
       const b = await brain({
         plugin: () => createButtondownPlugin({ apiKey: "key" }, list),
       });
@@ -513,7 +546,11 @@ describe("a public newsletter sign-up on Buttondown", () => {
 
       // Subscribed only once Buttondown's own mail is followed.
       expect(list.types.get(GONE)).toBe("unactivated");
-      expect([...list.confirmations].sort()).toEqual([GONE, "new@example.com"]);
+      expect([...list.confirmations].sort()).toEqual([
+        GONE,
+        "new@example.com",
+        "pending@example.com",
+      ]);
       expect(b.mails).toEqual([]);
       // Nobody else's subscription changes, and nobody can tell them apart.
       expect(list.types.get("reader@example.com")).toBe("regular");
@@ -523,14 +560,94 @@ describe("a public newsletter sign-up on Buttondown", () => {
       expect(
         new Set(answers.map((answer) => JSON.stringify(answer))).size,
       ).toBe(1);
-
-      // Asked again, it sends no second mail.
-      expectSuccess(await b.signUp(GONE));
-      expect(list.confirmations).toHaveLength(2);
     });
 
+  it("mails an address that never confirmed again, three times a day at most", async () => {
+    const list = buttondown();
+    const b = await brain({
+      plugin: () => createButtondownPlugin({ apiKey: "key" }, list),
+    });
+    const answers = await Promise.all(
+      Array.from({ length: 5 }, () => b.signUp("pending@example.com")),
+    );
+    answers.forEach((answer) => expectSuccess(answer));
+    expect(new Set(answers.map((answer) => JSON.stringify(answer))).size).toBe(
+      1,
+    );
+    expect(list.confirmations).toEqual(Array(3).fill("pending@example.com"));
+    expect(list.types.get("pending@example.com")).toBe("unactivated");
+
+    setSystemTime(Date.now() + 24 * 3_600_000 + 1);
+    expectSuccess(await b.signUp("pending@example.com"));
+    expect(list.confirmations).toHaveLength(4);
+  });
+
+  it("does not count a sign-up that Buttondown did not take", async () => {
+    const list = buttondown();
+    list.failing.patch = "newsletter_not_accepting_subscribers";
+    const b = await brain({
+      plugin: () => createButtondownPlugin({ apiKey: "key" }, list),
+    });
+    for (const _ of Array(4)) await b.signUp(GONE);
+    delete list.failing.patch;
+    expectSuccess(await b.signUp(GONE));
+    expect(list.confirmations).toEqual([GONE]);
+  });
+
+  describe.each(KEY_VERSIONS)("an admin, with a key of %s", (version) => {
+    const admin = async (): Promise<{
+      list: ReturnType<typeof buttondown>;
+      run: (input: Record<string, unknown>) => ReturnType<Brain["signUp"]>;
+    }> => {
+      const list = buttondown(version);
+      const b = await brain({
+        plugin: () => createButtondownPlugin({ apiKey: "key" }, list),
+      });
+      return {
+        list,
+        run: (input) => b.harness.executeTool("newsletter_subscribers", input),
+      };
+    };
+
+    it("unsubscribes a reader, who stays on record as unsubscribed", async () => {
+      const { list, run } = await admin();
+      for (const email of ["reader@example.com", "paying@example.com", GONE]) {
+        expectSuccess(await run({ action: "unsubscribe", email }));
+        expect(list.types.get(email)).toBe("unsubscribed");
+      }
+    });
+
+    it("says so when an address cannot be unsubscribed, and leaves it", async () => {
+      const { list, run } = await admin();
+      for (const [email, type] of [
+        ["pending@example.com", "unactivated"],
+        ["complained@example.com", "complained"],
+      ] as const) {
+        expect(await run({ action: "unsubscribe", email })).toMatchObject({
+          success: false,
+          error: expect.stringContaining(type),
+        });
+        expect(list.types.get(email)).toBe(type);
+      }
+    });
+
+    it("lists every subscriber with the status Buttondown gives", async () => {
+      const { list, run } = await admin();
+      list.types.set("later@example.com", "a_status_of_tomorrow");
+      const listed = await run({ action: "list" });
+      expectSuccess(listed);
+      expect(listed.data).toMatchObject({
+        count: list.types.size,
+        subscribers: [...list.types].map(([email, status]) => ({
+          email,
+          status,
+        })),
+      });
+    });
+  });
+
   it("has an address that unsubscribed confirm even where new ones need not", async () => {
-    const list = buttondown(true);
+    const list = buttondown();
     const b = await brain({
       plugin: () =>
         createButtondownPlugin({ apiKey: "key", doubleOptIn: false }, list),
@@ -543,7 +660,7 @@ describe("a public newsletter sign-up on Buttondown", () => {
   });
 
   it("takes a sign-up that another one just before it already handled", async () => {
-    const list = buttondown(true);
+    const list = buttondown();
     list.failing.patch = "subscriber_type_invalid";
     const b = await brain({
       plugin: () => createButtondownPlugin({ apiKey: "key" }, list),
@@ -552,7 +669,7 @@ describe("a public newsletter sign-up on Buttondown", () => {
   });
 
   it("does not claim a confirmation that Buttondown could not send", async () => {
-    const list = buttondown(true);
+    const list = buttondown();
     list.failing.patch = "newsletter_not_accepting_subscribers";
     const b = await brain({
       plugin: () => createButtondownPlugin({ apiKey: "key" }, list),
