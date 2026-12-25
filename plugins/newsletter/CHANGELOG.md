@@ -1,5 +1,69 @@
 # @brains/newsletter
 
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- Updated dependencies [[`6597fdd`](https://github.com/rizom-ai/brains/commit/6597fdd9c58684dd53fe208aaa666aea85f81656), [`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3)]:
+  - @brains/contracts@0.2.0-alpha.1220
+  - @brains/utils@0.2.0-alpha.1220
+  - @brains/sdk@0.2.0-alpha.1220
+  - @rizom/brain-ui@0.2.0-alpha.1220
+  - @brains/atproto-contracts@0.2.0-alpha.1220
+  - @brains/forms@0.2.0-alpha.1220
+  - @brains/site-composition@0.2.0-alpha.1220
+
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- [#1994](https://github.com/rizom-ai/brains/pull/1994) [`99dab86`](https://github.com/rizom-ai/brains/commit/99dab86041fb1373efb55f2f4e994ec9abb227bd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With Buttondown, unsubscribing someone now always unsubscribes them. With an API key made for version 2024-09-30 or later of its API it deleted them, and with that the record that they had left. For a paying subscriber, Buttondown also ends the paid subscription. An address that is pending or undeliverable cannot be unsubscribed; the brain says so and changes nothing.
+
+  The subscriber list no longer fails when someone has another status than free, pending or unsubscribed. Paying subscribers are listed as `premium`, `gifted` or `churning`, in Buttondown's own words.
+
+  Every request now asks for one version of Buttondown's API, so the brain works the same with a key of any version, sending issues included.
+
+  Someone who never followed the confirmation mail and signs up again gets it once more, at most three times a day.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1219
+  - @rizom/brain-ui@0.2.0-alpha.1219
+  - @brains/atproto-contracts@0.2.0-alpha.1219
+  - @brains/contracts@0.2.0-alpha.1219
+  - @brains/forms@0.2.0-alpha.1219
+  - @brains/site-composition@0.2.0-alpha.1219
+  - @brains/utils@0.2.0-alpha.1219
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- Updated dependencies [[`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c)]:
+  - @brains/utils@0.2.0-alpha.1218
+  - @brains/sdk@0.2.0-alpha.1218
+  - @brains/forms@0.2.0-alpha.1218
+  - @rizom/brain-ui@0.2.0-alpha.1218
+  - @brains/atproto-contracts@0.2.0-alpha.1218
+  - @brains/contracts@0.2.0-alpha.1218
+  - @brains/site-composition@0.2.0-alpha.1218
+
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- [#1992](https://github.com/rizom-ai/brains/pull/1992) [`68f007b`](https://github.com/rizom-ai/brains/commit/68f007bfd07fc6f972a9475b46652a0450b837a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With Buttondown, someone who unsubscribed can come back through the newsletter form. Buttondown mails them its confirmation, and they are on the list again once they follow it; before, nothing happened and no mail came. This also holds with `doubleOptIn: false`, since anyone can type in someone else's address. The form answers every address alike, and says that a returning reader should check their email.
+
+  Sign-ups and the subscriber list now also work with a Buttondown API key made for a current version of its API, whose answers name the address and status differently.
+
+- Updated dependencies [[`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2)]:
+  - @brains/contracts@0.2.0-alpha.1217
+  - @brains/sdk@0.2.0-alpha.1217
+  - @rizom/brain-ui@0.2.0-alpha.1217
+  - @brains/atproto-contracts@0.2.0-alpha.1217
+  - @brains/forms@0.2.0-alpha.1217
+  - @brains/site-composition@0.2.0-alpha.1217
+  - @brains/utils@0.2.0-alpha.1217
+
 ## 0.2.0-alpha.1216
 
 ### Patch Changes

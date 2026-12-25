@@ -1,7 +1,7 @@
 {
   "name": "@brains/utils",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1216",
+  "version": "0.2.0-alpha.1220",
   "dependencies": {
     "@effect/platform-bun": "4.0.1",
     "effect": "4.0.1",
@@ -54,6 +54,7 @@
     "./object-keys": "./src/object-keys.ts",
     "./p-limit": "./src/p-limit.ts",
     "./passage-anchor": "./src/passage-anchor.ts",
+    "./page-visit": "./src/page-visit.ts",
     "./parse-schema": "./src/parse-schema.ts",
     "./predicates": "./src/predicates.ts",
     "./progress": "./src/progress.ts",

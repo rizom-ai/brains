@@ -1,5 +1,72 @@
 # @brains/studio
 
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- [#1957](https://github.com/rizom-ai/brains/pull/1957) [`6597fdd`](https://github.com/rizom-ai/brains/commit/6597fdd9c58684dd53fe208aaa666aea85f81656) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain reads and writes comments for you. With an entry open in Studio, or in the room about it, the brain is given the entry's open comments, so you can ask what is still open. Ask it to comment on a passage, reply in a thread, or resolve or reopen one, and it does so in your words under your name. It reads only what you may read, and removes nothing.
+
+- [#2015](https://github.com/rizom-ai/brains/pull/2015) [`524f7bf`](https://github.com/rizom-ai/brains/commit/524f7bf0a6817014a9ec1149ebbbb22ecce8febd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Track commitments, dependencies and milestones in Projects. Store reviews and brain assignments as shared or restricted Markdown records, check personal follow-ups in For you, review cross-project work and turn a weekly pulse into a draft playbook.
+- Updated dependencies [[`6597fdd`](https://github.com/rizom-ai/brains/commit/6597fdd9c58684dd53fe208aaa666aea85f81656), [`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3)]:
+  - @brains/contracts@0.2.0-alpha.1220
+  - @brains/utils@0.2.0-alpha.1220
+  - @brains/sdk@0.2.0-alpha.1220
+  - @brains/document@0.2.0-alpha.1220
+  - @brains/operator-view-react@0.2.0-alpha.1220
+  - @brains/app-ui-react@0.2.0-alpha.1220
+  - @brains/console-theme@0.2.0-alpha.1220
+  - @brains/brand-rizom@0.2.0-alpha.1220
+  - @brains/installable@0.2.0-alpha.1220
+
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1219
+  - @brains/app-ui-react@0.2.0-alpha.1219
+  - @brains/brand-rizom@0.2.0-alpha.1219
+  - @brains/console-theme@0.2.0-alpha.1219
+  - @brains/contracts@0.2.0-alpha.1219
+  - @brains/document@0.2.0-alpha.1219
+  - @brains/installable@0.2.0-alpha.1219
+  - @brains/operator-view-react@0.2.0-alpha.1219
+  - @brains/utils@0.2.0-alpha.1219
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- [#1987](https://github.com/rizom-ai/brains/pull/1987) [`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain refuses a request whose body is over 1 MB with 413, where it used to hold up to 128 MB of anyone's. A body that names no length is cut off at the limit. Routes that need more say how much: a chat conversation 32 MB, a message from another agent 8 MB, MCP calls and Slack events 4 MB, an open entry synced with a chat 2 MB, A2A requests 2 MB, chat uploads 50 MB, Studio saves 32 MB, uploads 25 MB and room files 24 MB. Studio says so when a file for a chat is too large. The drive and the Matrix homeserver still apply limits of their own.
+
+  What another brain answers is read up to a limit too, during sign-in and when asking it for entries or skills, and Paperstage's record of who asked in the last hour holds at most 2,000 networks.
+
+- Updated dependencies [[`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c)]:
+  - @brains/utils@0.2.0-alpha.1218
+  - @brains/sdk@0.2.0-alpha.1218
+  - @brains/contracts@0.2.0-alpha.1218
+  - @brains/document@0.2.0-alpha.1218
+  - @brains/operator-view-react@0.2.0-alpha.1218
+  - @brains/app-ui-react@0.2.0-alpha.1218
+  - @brains/console-theme@0.2.0-alpha.1218
+  - @brains/brand-rizom@0.2.0-alpha.1218
+  - @brains/installable@0.2.0-alpha.1218
+
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- Updated dependencies [[`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2)]:
+  - @brains/contracts@0.2.0-alpha.1217
+  - @brains/sdk@0.2.0-alpha.1217
+  - @brains/document@0.2.0-alpha.1217
+  - @brains/operator-view-react@0.2.0-alpha.1217
+  - @brains/app-ui-react@0.2.0-alpha.1217
+  - @brains/brand-rizom@0.2.0-alpha.1217
+  - @brains/console-theme@0.2.0-alpha.1217
+  - @brains/installable@0.2.0-alpha.1217
+  - @brains/utils@0.2.0-alpha.1217
+
 ## 0.2.0-alpha.1216
 
 ### Patch Changes

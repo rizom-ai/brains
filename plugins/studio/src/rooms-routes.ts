@@ -421,7 +421,11 @@ export function roomsRoutes({
     api(
       "POST",
       "room-files",
-      { level: "trusted", sameOrigin: "request" },
+      {
+        level: "trusted",
+        sameOrigin: "request",
+        maxBodyBytes: ROOM_FILE_MAX_BYTES + FORM_ALLOWANCE_BYTES,
+      },
       async (request, access) => {
         const declared = Number(request.headers.get("content-length"));
         // Refused before the body is read.

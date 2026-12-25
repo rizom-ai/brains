@@ -335,6 +335,22 @@ async function readBoundedBody(
 }
 
 /**
+ * Another server's answer as JSON, read up to `maxBytes`: nothing when it is
+ * longer, stops halfway or is no JSON.
+ */
+export async function readBoundedJson(
+  response: Response,
+  maxBytes: number,
+): Promise<unknown> {
+  try {
+    const body = await readBoundedBody(response, maxBytes);
+    return JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Candidate-controlled, credential-free fetch with redirect and body caps.
  * Every hop is checked as it is fetched and sent to the address it was
  * checked at (`connectToChecked`), so a host whose DNS answer changes
