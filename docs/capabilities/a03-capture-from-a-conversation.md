@@ -5,6 +5,7 @@ id: A3
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: private minutes and decision drafts do not trigger pickup.
 # Setup guidance at alpha.1190 neither captures credentials nor changes note creation.
+# Forgotten thread review: buttons and finished jobs answer in a thread that was idle or forgotten in a restart; what this capability offers is unchanged.
 theme: Capture and retain what people know
 title: Capture from a conversation
 # Field guidance at alpha.1190 still requires type-specific values supplied by the user.

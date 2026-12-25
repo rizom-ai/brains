@@ -277,6 +277,7 @@ export {
   assistantTurnSchema,
   type AssistantTurn,
 } from "./assistant-turn";
+export { answerReadersSchema, type AnswerReaders } from "./answer-readers";
 export {
   actorRefKey,
   actorRefSchema,
