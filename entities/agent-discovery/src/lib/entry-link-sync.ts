@@ -13,10 +13,7 @@ import {
   permissionToVisibilityScope,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
-import {
-  formatEntryAddress,
-  parseEntryAddress,
-} from "@brains/utils/entry-address";
+import { parseEntryAddress } from "@brains/utils/entry-address";
 import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import {
   entryLinkPages,
@@ -30,7 +27,7 @@ import {
   type FollowAsker,
   type LostLink,
 } from "./entry-links";
-import { sharedCopyId } from "./shared-copies";
+import { findSharedCopy } from "./shared-copies";
 import { connectedBrains } from "./connected-brains";
 import type { ContactApprovals } from "./contact-approvals";
 import { sharedCopyMetadataSchema } from "../schemas/shared-copy";
@@ -102,18 +99,13 @@ async function copyHeld(
   ) {
     return undefined;
   }
-  const copy = await runtime.entityReads.getEntity({
-    entityType: SHARED_COPY_ENTITY_TYPE,
-    id: sharedCopyId(source.brain, source.type, source.id),
-    visibilityScope: permissionToVisibilityScope(level),
-  });
+  const copy = await findSharedCopy(
+    runtime.entityReads,
+    { brain: source.brain, type: source.type, id: source.id },
+    permissionToVisibilityScope(level),
+  );
   const metadata = sharedCopyMetadataSchema.safeParse(copy?.metadata).data;
-  const held = parseEntryAddress(metadata?.address ?? "");
-  // Ids are slugs, so the copy found must be of this very address.
-  return copy &&
-    metadata?.sourceState === "active" &&
-    held !== undefined &&
-    formatEntryAddress(held) === address
+  return copy && metadata?.sourceState === "active"
     ? { title: metadata.title, copyId: copy.id }
     : undefined;
 }

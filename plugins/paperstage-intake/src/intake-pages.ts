@@ -6,7 +6,6 @@ import {
 } from "@brains/paperstage-format";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
-import { type ServiceRuntime } from "@brains/sdk/internal/service-runtime";
 import {
   PAGE_HEADERS,
   OPENING_HEADERS,
@@ -25,6 +24,7 @@ import {
   openingPage,
   pastedPage,
 } from "./page";
+import { configuredOrigin, type SiteAddress } from "./origins";
 import { workshopResponse } from "./workshop";
 import type { PaperstageEditing } from "./edit";
 import { pastedPaperstageSchema, type PastedPaperstage } from "./paste";
@@ -54,16 +54,8 @@ import {
   type PageRuntime,
 } from "./intake-reads";
 
-function siteOrigin(
-  runtime: Pick<ServiceRuntime, "siteUrl" | "localSiteUrl" | "preferLocalUrls">,
-  request: Request,
-): string {
-  const configured =
-    (runtime.preferLocalUrls ? runtime.localSiteUrl : runtime.siteUrl) ??
-    runtime.localSiteUrl ??
-    runtime.siteUrl;
-  return new URL(configured ?? request.url).origin;
-}
+const siteOrigin = (runtime: SiteAddress, request: Request): string =>
+  configuredOrigin(runtime) ?? new URL(request.url).origin;
 
 /** What the paperstage pages hand on to: each a service a brain may run. */
 export interface PageServices {

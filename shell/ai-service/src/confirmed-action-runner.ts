@@ -33,6 +33,7 @@ import {
   buildAgentContactCandidates,
   buildEntityMemoryRefs,
 } from "./entity-memory-refs";
+import { readForTurn } from "./turn-reads";
 import { buildConfirmedActionResult } from "./confirmed-action";
 import { composeConfirmationReply } from "./confirmation-reply";
 import { toTokenUsage } from "./generation-options";
@@ -195,10 +196,8 @@ export class ConfirmedActionRunner {
       // reach conversation history even if nobody is waiting for the reply.
       signal?.throwIfAborted();
       try {
-        result = await runToolAtPlaceLevel(
-          tool.tool,
-          pendingConfirmation.args,
-          context,
+        result = await readForTurn(interfaceType, () =>
+          runToolAtPlaceLevel(tool.tool, pendingConfirmation.args, context),
         );
       } catch (error) {
         result = {

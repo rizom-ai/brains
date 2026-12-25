@@ -1,5 +1,131 @@
 # @brains/studio
 
+## 0.2.0-alpha.1214
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1214
+  - @brains/app-ui-react@0.2.0-alpha.1214
+  - @brains/brand-rizom@0.2.0-alpha.1214
+  - @brains/console-theme@0.2.0-alpha.1214
+  - @brains/contracts@0.2.0-alpha.1214
+  - @brains/document@0.2.0-alpha.1214
+  - @brains/installable@0.2.0-alpha.1214
+  - @brains/operator-view-react@0.2.0-alpha.1214
+  - @brains/utils@0.2.0-alpha.1214
+
+## 0.2.0-alpha.1213
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1213
+  - @brains/document@0.2.0-alpha.1213
+  - @brains/operator-view-react@0.2.0-alpha.1213
+  - @brains/app-ui-react@0.2.0-alpha.1213
+  - @brains/brand-rizom@0.2.0-alpha.1213
+  - @brains/console-theme@0.2.0-alpha.1213
+  - @brains/contracts@0.2.0-alpha.1213
+  - @brains/installable@0.2.0-alpha.1213
+  - @brains/utils@0.2.0-alpha.1213
+
+## 0.2.0-alpha.1212
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1212
+  - @brains/app-ui-react@0.2.0-alpha.1212
+  - @brains/brand-rizom@0.2.0-alpha.1212
+  - @brains/console-theme@0.2.0-alpha.1212
+  - @brains/contracts@0.2.0-alpha.1212
+  - @brains/document@0.2.0-alpha.1212
+  - @brains/installable@0.2.0-alpha.1212
+  - @brains/operator-view-react@0.2.0-alpha.1212
+  - @brains/utils@0.2.0-alpha.1212
+
+## 0.2.0-alpha.1211
+
+### Patch Changes
+
+- [#1985](https://github.com/rizom-ai/brains/pull/1985) [`6c20885`](https://github.com/rizom-ai/brains/commit/6c20885ebed88e5dac4bdd81384bf5eb6c2e06b6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain no longer starts with a public note about its own seed content. `brain init` explains `seed-content/` in the project's `README.md` instead. A brain that already has the note ("Personal Brain Seed Content", "Brain Seed Content", "Headless Brain Seed Content" or "Team seed content") keeps it; delete it like any other note.
+
+  The professional home page links an area of expertise only when the site has a topic page for it, and shows the others as text instead of dead links.
+
+  Saving an image's or document's details in Studio while someone else changes it is reported as a conflict instead of as saved.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1211
+  - @brains/app-ui-react@0.2.0-alpha.1211
+  - @brains/brand-rizom@0.2.0-alpha.1211
+  - @brains/console-theme@0.2.0-alpha.1211
+  - @brains/contracts@0.2.0-alpha.1211
+  - @brains/document@0.2.0-alpha.1211
+  - @brains/installable@0.2.0-alpha.1211
+  - @brains/operator-view-react@0.2.0-alpha.1211
+  - @brains/utils@0.2.0-alpha.1211
+
+## 0.2.0-alpha.1210
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1210
+  - @brains/app-ui-react@0.2.0-alpha.1210
+  - @brains/brand-rizom@0.2.0-alpha.1210
+  - @brains/console-theme@0.2.0-alpha.1210
+  - @brains/contracts@0.2.0-alpha.1210
+  - @brains/document@0.2.0-alpha.1210
+  - @brains/installable@0.2.0-alpha.1210
+  - @brains/operator-view-react@0.2.0-alpha.1210
+  - @brains/utils@0.2.0-alpha.1210
+
+## 0.2.0-alpha.1209
+
+### Patch Changes
+
+- Updated dependencies [[`b981ead`](https://github.com/rizom-ai/brains/commit/b981ead656ce702293aeee686945a95a5c23b507), [`d449229`](https://github.com/rizom-ai/brains/commit/d44922915f6fd935979de1084d472337866f52e1), [`e7004bb`](https://github.com/rizom-ai/brains/commit/e7004bb103ace89107aed2d3c8b2bde005a3441e)]:
+  - @brains/utils@0.2.0-alpha.1209
+  - @brains/contracts@0.2.0-alpha.1209
+  - @brains/sdk@0.2.0-alpha.1209
+  - @brains/document@0.2.0-alpha.1209
+  - @brains/operator-view-react@0.2.0-alpha.1209
+  - @brains/app-ui-react@0.2.0-alpha.1209
+  - @brains/console-theme@0.2.0-alpha.1209
+  - @brains/brand-rizom@0.2.0-alpha.1209
+  - @brains/installable@0.2.0-alpha.1209
+
+## 0.2.0-alpha.1208
+
+### Patch Changes
+
+- Updated dependencies [[`3017966`](https://github.com/rizom-ai/brains/commit/301796612877418df759158f8ddac70731c80eee)]:
+  - @brains/utils@0.2.0-alpha.1208
+  - @brains/sdk@0.2.0-alpha.1208
+  - @brains/contracts@0.2.0-alpha.1208
+  - @brains/document@0.2.0-alpha.1208
+  - @brains/operator-view-react@0.2.0-alpha.1208
+  - @brains/app-ui-react@0.2.0-alpha.1208
+  - @brains/console-theme@0.2.0-alpha.1208
+  - @brains/brand-rizom@0.2.0-alpha.1208
+  - @brains/installable@0.2.0-alpha.1208
+
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1207
+  - @brains/operator-view-react@0.2.0-alpha.1207
+  - @brains/app-ui-react@0.2.0-alpha.1207
+  - @brains/brand-rizom@0.2.0-alpha.1207
+  - @brains/console-theme@0.2.0-alpha.1207
+  - @brains/contracts@0.2.0-alpha.1207
+  - @brains/document@0.2.0-alpha.1207
+  - @brains/installable@0.2.0-alpha.1207
+  - @brains/utils@0.2.0-alpha.1207
+
 ## 0.2.0-alpha.1206
 
 ### Patch Changes

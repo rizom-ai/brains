@@ -32,7 +32,10 @@ export interface CommentBatch {
   key: string;
   /** The name people know the conversation's place under. */
   place?: string | undefined;
-  /** The people it was said among, when that is not the whole team. */
+  /**
+   * The people it was said among, when that is not the whole team. Empty
+   * when none of them is left, which is not the same as absent.
+   */
   audience?: string[] | undefined;
   /** The entry its room is about, which needs no link to be known. */
   about?: EntryRef | undefined;
@@ -43,14 +46,16 @@ export interface CommentBatch {
 /**
  * Proposes as comment threads what a batch's new messages say about
  * passages of the entry the conversation is about. Nothing when it is about
- * no entry, when its people may not read the entry, or when the brain keeps
- * no comments. The keys of what now waits for a person.
+ * no entry, when its people may not read the entry, when none of them is
+ * left, or when the brain keeps no comments. The keys of what now waits for a person.
  */
 export async function proposeComments(
   deps: CommentPickupDeps,
   batch: CommentBatch,
 ): Promise<string[]> {
   if (batch.fresh.length === 0) return [];
+  // Said among people of whom none is left: there is nobody to propose it to.
+  if (batch.audience?.length === 0) return [];
   const ref = batch.about ?? deps.about([...batch.context, ...batch.fresh]);
   const entry = ref && (await deps.entry(ref));
   if (!entry) return [];
@@ -71,7 +76,7 @@ export async function proposeComments(
       remarks: comment.remarks,
       conversationId: batch.conversationId,
       ...(batch.place ? { place: batch.place } : {}),
-      ...(batch.audience?.length ? { audience: batch.audience } : {}),
+      ...(batch.audience ? { audience: batch.audience } : {}),
       key,
     });
     return outcome === "proposed" ? [...done, key] : done;

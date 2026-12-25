@@ -50,8 +50,8 @@ export const routes: RouteDefinitionInput[] = [
   {
     id: "subscribe-thanks",
     path: "/subscribe/thanks",
-    title: "Thanks for subscribing",
-    description: "Newsletter subscription confirmation",
+    title: "Thanks for signing up",
+    description: "Newsletter sign-up received",
     layout: "default",
     navigation: {
       show: false,

@@ -9,13 +9,12 @@ import {
   type ChatContext,
 } from "@brains/sdk/internal/interface-runtime";
 import {
-  resolveChatIdentity,
+  resolveOwnIdentity,
   type ChatIdentityAccess,
   type ChatPermissionLookup,
 } from "./chat-identity";
 import {
   getSpaceId,
-  isKnownBot,
   listsChannel,
   nativeChannelId,
   type RoutedThread,
@@ -213,11 +212,10 @@ export class PlaceLevels {
       userIds.map(
         async (userId) =>
           (
-            await resolveChatIdentity(
+            await resolveOwnIdentity(
               this.deps.permissions,
               "matrix",
               userId,
-              { isBot: isKnownBot({ userId, isBot: false }) },
               this.deps.identityAccess(),
             )
           ).principal?.userId,
@@ -248,13 +246,10 @@ export class PlaceLevels {
    * another brain, is unknown until linked to a person here.
    */
   async isTeammate(userId: string, bot: string): Promise<boolean> {
-    const identity = await resolveChatIdentity(
+    const identity = await resolveOwnIdentity(
       this.deps.permissions,
       "matrix",
       userId,
-      // No channel: what a configured space grants whoever speaks in it does
-      // not say who they are.
-      { isBot: isKnownBot({ userId, isBot: false }) },
       this.deps.identityAccess(),
     );
     if (

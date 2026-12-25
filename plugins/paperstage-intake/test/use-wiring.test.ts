@@ -29,6 +29,7 @@ function signIns(): {
   const signedIn: string[] = [];
   const runtime: AccessRuntime = {
     state: createMemoryRuntimeStateNamespace(),
+    origins: [ORIGIN],
     sendLink: async (_to, link, _purpose, code) => {
       mails.push({ link, code });
       return "sent";

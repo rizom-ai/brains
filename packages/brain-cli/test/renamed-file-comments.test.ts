@@ -464,9 +464,12 @@ describe("the comments on an entry whose file is renamed", () => {
         { timeoutMs: 20_000 },
       );
 
+      // The new id is visible before the rename event moves the threads.
+      // Drain the active watcher callback before checking both stores.
+      await sync.stopWatching();
+      await runQueuedJobs();
       expect(await notes()).toEqual(["lantern-evening"]);
       expect(await remarks("lantern-evening")).toEqual(["Is eleven right?"]);
-      await sync.stopWatching();
     }, 30_000);
 
     it("are removed with an entry whose file is deleted", async () => {

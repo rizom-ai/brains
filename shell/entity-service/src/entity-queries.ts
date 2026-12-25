@@ -31,7 +31,6 @@ import {
 } from "./entity-id-path";
 import type { EmbeddingDB } from "./db/embedding-db";
 import {
-  getVisibleContentVisibilities,
   type BaseEntity,
   type ContentVisibility,
   type EntityWriteSnapshot,
@@ -39,7 +38,8 @@ import {
 } from "./types";
 import { entities } from "./schema/entities";
 import type { SharingTarget } from "./entity-sharing";
-import { admitKept, keptTargetsSchema } from "./kept-targets";
+import { keptTargetsSchema } from "./kept-targets";
+import { readerConditions } from "./reader-conditions";
 import { withoutFrontmatterFields } from "./frontmatter-extensions";
 import { entityRevision } from "./entity-revision";
 import { canonicalProjectionJson } from "./projection-write-intent-applier";
@@ -210,20 +210,11 @@ export class EntityQueries {
     options.signal?.throwIfAborted();
     this.logger.debug(`Getting entity of type ${entityType} with ID ${id}`);
 
-    const scope: ContentVisibility = visibilityScope ?? "public";
     const conditions: SQL[] = [
       eq(entities.id, id),
       eq(entities.entityType, entityType),
+      ...readerConditions(visibilityScope, keptTargets, [entityType]),
     ];
-    if (scope !== "restricted") {
-      conditions.push(
-        admitKept(
-          inArray(entities.visibility, getVisibleContentVisibilities(scope)),
-          keptTargets,
-          [entityType],
-        ),
-      );
-    }
     if (publishGate) {
       conditions.push(publishedStatusCondition(publishGate.publishedStatuses));
     }
@@ -463,14 +454,7 @@ export class EntityQueries {
     const types = grouping.types.filter((type) => admitted.has(type));
     const conditions = [
       inArray(entities.entityType, types),
-      admitKept(
-        inArray(
-          entities.visibility,
-          getVisibleContentVisibilities(input.visibilityScope ?? "public"),
-        ),
-        input.keptTargets,
-        types,
-      ),
+      ...readerConditions(input.visibilityScope, input.keptTargets, types),
     ];
     const path = `$.${grouping.field}`;
     // Protect json_each itself: scalar strings extracted from JSON aren't JSON documents.
@@ -596,17 +580,9 @@ export class EntityQueries {
       conditions.push(publishedStatusCondition(publishedStatuses));
     }
 
-    // Fail closed: undefined scope filters to public-only.
-    const scope: ContentVisibility = visibilityScope ?? "public";
-    if (scope !== "restricted") {
-      conditions.push(
-        admitKept(
-          inArray(entities.visibility, getVisibleContentVisibilities(scope)),
-          keptTargets,
-          [entityType],
-        ),
-      );
-    }
+    conditions.push(
+      ...readerConditions(visibilityScope, keptTargets, [entityType]),
+    );
 
     if (visibility) conditions.push(eq(entities.visibility, visibility));
     if (contentContains?.trim()) {
@@ -746,16 +722,7 @@ export class EntityQueries {
   ): Promise<Array<{ entityType: string; count: number }>> {
     this.logger.debug("Getting entity counts by type");
 
-    const scope: ContentVisibility = visibilityScope ?? "public";
-    const conditions: SQL[] = [];
-    if (scope !== "restricted") {
-      conditions.push(
-        admitKept(
-          inArray(entities.visibility, getVisibleContentVisibilities(scope)),
-          keptTargets,
-        ),
-      );
-    }
+    const conditions = readerConditions(visibilityScope, keptTargets);
 
     const baseQuery = this.db
       .select({

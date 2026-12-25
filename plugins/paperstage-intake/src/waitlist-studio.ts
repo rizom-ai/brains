@@ -13,12 +13,14 @@ import { countWaitlist } from "./waitlist";
 type CountSchema = z.ZodObject<{
   waiting: z.ZodNumber;
   onNewsletter: z.ZodNumber;
+  confirming: z.ZodNumber;
   pending: z.ZodNumber;
 }>;
 
 const countSchema: CountSchema = z.object({
   waiting: z.number().int(),
   onNewsletter: z.number().int(),
+  confirming: z.number().int(),
   pending: z.number().int(),
 });
 
@@ -43,7 +45,7 @@ export const paidWaitlistWorkspace: ReturnType<
     kicker: "Paperstage",
     title: "Paid waitlist",
     description:
-      "People who asked on the Pricing page to hear when the paid plan opens. Each is also added to the newsletter; without a newsletter the addition waits until one is set up.",
+      "People who asked on the Pricing page to hear when the paid plan opens. Each is also signed up for the newsletter, once they confirm by mail; without a newsletter the sign-up waits until one is set up.",
     blocks: [
       {
         type: "stats" as const,
@@ -57,7 +59,12 @@ export const paidWaitlistWorkspace: ReturnType<
           {
             label: "On the newsletter",
             value: String(data.onNewsletter),
-            caption: "Added to the newsletter's list",
+            caption: "Handed to the newsletter's list",
+          },
+          {
+            label: "Asked to confirm",
+            value: String(data.confirming),
+            caption: "On the newsletter once they follow the mailed link",
           },
           {
             label: "Not added yet",
@@ -78,7 +85,7 @@ export const paidWaitlistCounts: ReadDefinition<
 > = defineRead({
   name: "counts",
   description:
-    "Read Paperstage's paid waitlist in counts only: how many left their address on the Pricing page, how many of them the newsletter has, and how many are still pending. The addresses stay in the brain.",
+    "Read Paperstage's paid waitlist in counts only: how many left their address on the Pricing page, how many of them the newsletter has, how many were asked by mail to confirm, and how many are still pending. The addresses stay in the brain.",
   permission: "admin",
   input: z.object({}),
   output: countSchema,
