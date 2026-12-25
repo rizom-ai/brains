@@ -1,5 +1,6 @@
 import {
   canWriteVisibility,
+  makesPublic,
   permissionToVisibilityScope,
   resolveEntityOrError,
 } from "@brains/entity-service";
@@ -21,6 +22,7 @@ import {
 } from "./entity-action-policy";
 import {
   applyUpdateOperation,
+  visibilityAfter,
   brainOwnedChangeError,
   buildUpdateDiff,
   describeStoredChange,
@@ -39,6 +41,7 @@ import {
   type UserMessageSource,
 } from "./conversation-message-source";
 import type { SystemServices } from "./types";
+import { keptReach, type KeptReach } from "./kept-records";
 import {
   buildEntityMutationEventContext,
   createConfirmationGate,
@@ -58,6 +61,11 @@ function failure(error: string): ToolFailure {
   return { success: false, error };
 }
 
+/** What the caller may read here: every read of the record goes by it. */
+type UpdateScope = KeptReach["read"] & {
+  visibilityScope: ReturnType<typeof permissionToVisibilityScope>;
+};
+
 interface NormalizedOperation {
   operation: UpdateOperation;
   /** A user-message source pinned to the text it resolved to. */
@@ -76,6 +84,7 @@ async function normalizeOperation(
   input: UpdateInput,
   entity: BaseEntity,
   context: ToolContext,
+  scope: UpdateScope,
 ): Promise<NormalizedOperation | ToolFailure> {
   if (
     input.contentHash !== undefined &&
@@ -105,7 +114,7 @@ async function normalizeOperation(
     const stored = await services.entityService.getEntity({
       entityType: entity.entityType,
       id: entity.id,
-      visibilityScope: permissionToVisibilityScope(context.userPermissionLevel),
+      ...scope,
       source: true,
     });
     if (stored?.contentHash !== entity.contentHash)
@@ -177,6 +186,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
     { entity, form }: UpdateTarget,
     operation: UpdateOperation,
     context: ToolContext,
+    scope: UpdateScope,
   ): Promise<ToolResponse> => {
     const gateError = confirmationGate.validateConfirmed(
       input.confirmationToken,
@@ -220,7 +230,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
     const stored = await entityService.getEntity({
       entityType: entity.entityType,
       id: entity.id,
-      visibilityScope: permissionToVisibilityScope(context.userPermissionLevel),
+      ...scope,
     });
     const completionDetail = stored
       ? describeStoredChange(entity, stored)
@@ -239,7 +249,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
   const withSourceFieldsRead = async (
     entity: BaseEntity,
     operation: UpdateOperation,
-    visibilityScope: ReturnType<typeof permissionToVisibilityScope>,
+    scope: UpdateScope,
   ): Promise<UpdateTarget> => {
     const form = entityService.getEntityReadForm(entity.entityType);
     if (operation.kind !== "fields") return { entity, form };
@@ -256,7 +266,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
     const stored = await entityService.getEntity({
       entityType: entity.entityType,
       id: entity.id,
-      visibilityScope,
+      ...scope,
       source: true,
     });
     return stored
@@ -274,7 +284,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
   const brainOwnedChange = async (
     { entity, form }: UpdateTarget,
     operation: UpdateOperation,
-    visibilityScope: ReturnType<typeof permissionToVisibilityScope>,
+    scope: UpdateScope,
   ): Promise<ToolFailure | undefined> => {
     if (
       operation.kind !== "content" ||
@@ -286,7 +296,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         ? await entityService.getEntity({
             entityType: entity.entityType,
             id: entity.id,
-            visibilityScope,
+            ...scope,
             source: true,
           })
         : undefined;
@@ -347,30 +357,34 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         { on: "update", allow: ["visibility", "coverImageId", "ogImageId"] },
       );
       if (uneditable) return failure(uneditable);
+      const reach = await keptReach(services, context, input.entityType);
+      const scope: UpdateScope = {
+        visibilityScope: permissionToVisibilityScope(
+          context.userPermissionLevel,
+        ),
+        ...reach.read,
+      };
       const resolved = await resolveEntityOrError(
         entityService,
         { entityType: input.entityType, identifier: input.id },
-        {
-          visibilityScope: permissionToVisibilityScope(
-            context.userPermissionLevel,
-          ),
-          logger,
-        },
+        { ...scope, logger },
       );
       if (!resolved.ok) return failure(notFoundHere(resolved.error, context));
+      const keptFor = reach.keptFor(resolved.entity);
 
       const normalized = await normalizeOperation(
         services,
         input,
         resolved.entity,
         context,
+        scope,
       );
       if ("success" in normalized) return normalized;
       const { operation } = normalized;
       const target = await withSourceFieldsRead(
         resolved.entity,
         operation,
-        permissionToVisibilityScope(context.userPermissionLevel),
+        scope,
       );
 
       const { entity, form } = target;
@@ -382,30 +396,47 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         form,
       );
       if (invalid) return invalid;
+      const visibility = visibilityAfter(entity, operation);
+      // Membership lets someone work on the record, not decide who reads it.
+      if (keptFor.length > 0 && visibility !== entity.visibility)
+        return failure(
+          `This record is kept for ${keptFor.join(", ")}. Its visibility cannot be changed here; an Admin decides who else reads it.`,
+        );
 
-      // Every action the write needs: publishing is not permission to edit.
-      const policyError = requiredUpdateActionsOf(
+      // Every action the write needs: publishing is not permission to edit,
+      // and making the record public is publishing it.
+      const toPublic = makesPublic(
+        entity.entityType,
         entity,
-        operation,
+        { visibility },
         entityRegistry,
-        form,
-      )
-        .map((action) =>
-          entityActionRefusal(services, input.entityType, action, context),
-        )
-        .find((refusal) => refusal !== undefined);
+      );
+      const refusals = await Promise.all(
+        requiredUpdateActionsOf(
+          entity,
+          operation,
+          entityRegistry,
+          form,
+          toPublic,
+        ).map((action) =>
+          entityActionRefusal(
+            services,
+            input.entityType,
+            action,
+            context,
+            toPublic,
+          ),
+        ),
+      );
+      const policyError = refusals.find((refusal) => refusal !== undefined);
       if (policyError) return policyError;
 
       // A replacement leaves the fields the brain owns as stored.
-      const brainOwned = await brainOwnedChange(
-        target,
-        operation,
-        permissionToVisibilityScope(context.userPermissionLevel),
-      );
+      const brainOwned = await brainOwnedChange(target, operation, scope);
       if (brainOwned) return brainOwned;
 
       return input.confirmed
-        ? commitUpdate(input, target, operation, context)
+        ? commitUpdate(input, target, operation, context, scope)
         : proposeUpdate(input, entity, normalized);
     },
     {

@@ -153,6 +153,7 @@ export class EntityServiceReads {
             ),
           }
         : undefined,
+      request.keptTargets,
     );
     if (!entityData) {
       return null;

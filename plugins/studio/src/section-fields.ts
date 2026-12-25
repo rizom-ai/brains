@@ -2,12 +2,10 @@ import {
   sitePageTextsContract,
   siteSectionOfTextContract,
 } from "@brains/contracts";
-import {
-  generateMarkdownWithFrontmatter,
-  type GetEntityRequest,
-} from "@brains/sdk/internal/entity-runtime";
+import { generateMarkdownWithFrontmatter } from "@brains/sdk/internal/entity-runtime";
 import type { StoredBodyFields } from "@brains/sdk/internal/service-runtime";
 import { splitEntityContent } from "./editor-content";
+import type { OwnView } from "./group-notes";
 import type { StudioContext } from "./studio-context";
 
 /** The type of a site's texts, each the copy of one section of a page. */
@@ -81,7 +79,7 @@ export interface SectionReference {
 export async function sectionReference(
   context: StudioContext,
   entity: { entityType: string; id: string },
-  visibilityScope: GetEntityRequest["visibilityScope"],
+  view: OwnView,
 ): Promise<SectionReference | undefined> {
   if (entity.entityType !== SITE_TEXT_TYPE) return undefined;
   const section = await context.messaging.request(siteSectionOfTextContract, {
@@ -98,7 +96,7 @@ export async function sectionReference(
     context.entityService.getEntityRaw({
       entityType: SITE_TEXT_TYPE,
       id: original,
-      visibilityScope,
+      ...view,
       source: true,
     }),
     context.messaging.request(siteSectionOfTextContract, { id: original }),
@@ -142,7 +140,7 @@ export async function pageTextsOf(
   context: StudioContext,
   entityType: string,
   prefix: readonly string[] | null,
-  visibilityScope: GetEntityRequest["visibilityScope"],
+  view: OwnView,
 ): Promise<PageTexts | undefined> {
   if (entityType !== SITE_TEXT_TYPE || !prefix?.length) return undefined;
   const page = await context.messaging.request(sitePageTextsContract, {
@@ -157,7 +155,7 @@ export async function pageTextsOf(
         (await context.entityService.getEntityRaw({
           entityType: SITE_TEXT_TYPE,
           id,
-          visibilityScope,
+          ...view,
         })) !== null,
     ),
   );

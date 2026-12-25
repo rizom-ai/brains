@@ -1,5 +1,7 @@
 import {
   ANSWER_LEVEL_METADATA_KEY,
+  GROUP_RECORDS_METADATA_KEY,
+  groupRecordsOf,
   type InterfaceRuntime,
   coerceConversationMetadata,
   getStoredMessageCards,
@@ -351,6 +353,7 @@ export async function handleBranchSessionRequest(
     for (const message of messages) {
       const content = stripInternalEntityMemoryNote(message.content);
       if (!content.trim()) continue;
+      const groups = groupRecordsOf(message);
       await deps.conversations.addMessage({
         conversationId: id,
         role: message.role,
@@ -363,6 +366,7 @@ export async function handleBranchSessionRequest(
               ? "admin"
               : "trusted",
           }),
+          ...(groups.length > 0 && { [GROUP_RECORDS_METADATA_KEY]: groups }),
         },
       });
     }

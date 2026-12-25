@@ -17,7 +17,18 @@ export const monthStyles: Record<
   | "mark"
   | "time"
   | "title"
-  | "more",
+  | "more"
+  | "pickedDay"
+  | "dots"
+  | "dot"
+  | "pick"
+  | "agenda"
+  | "agendaDay"
+  | "agendaEvents"
+  | "agendaEmpty"
+  | "wholeEvent"
+  | "wholeTime"
+  | "wholeTitle",
   stylex.StyleXStyles
 > = stylex.create({
   root: { display: "grid", gap: 10, minWidth: 0 },
@@ -51,13 +62,26 @@ export const monthStyles: Record<
     minHeight: 104,
     padding: 6,
     backgroundColor: "var(--console-bg)",
-    "@media (max-width: 640px)": { minHeight: 72, padding: 3 },
+    // A narrow day is a control: its number over its dots.
+    "@media (max-width: 640px)": {
+      position: "relative",
+      justifyItems: "center",
+      minHeight: 56,
+      padding: "6px 2px",
+    },
+  },
+  // The day whose events are listed under the grid.
+  pickedDay: {
+    backgroundColor: {
+      default: null,
+      "@media (max-width: 640px)": "var(--console-accent-soft)",
+    },
   },
   outsideDay: { backgroundColor: "var(--console-bg-deep)" },
   number: {
     display: "inline-grid",
     placeItems: "center",
-    justifySelf: "start",
+    justifySelf: { default: "start", "@media (max-width: 640px)": "center" },
     minWidth: 24,
     height: 24,
     borderRadius: 12,
@@ -82,6 +106,79 @@ export const monthStyles: Record<
     margin: 0,
     padding: 0,
     listStyle: "none",
+    // No room for words in a narrow day: its dots stand in for them.
+    "@media (max-width: 640px)": { display: "none" },
+  },
+  dots: {
+    display: { default: "none", "@media (max-width: 640px)": "flex" },
+    justifyContent: "center",
+    gap: 3,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: "50%",
+    color: "var(--console-text-muted)",
+    backgroundColor: "currentColor",
+  },
+  // Covers its day on a narrow screen, and is not there on a wide one.
+  pick: {
+    display: { default: "none", "@media (max-width: 640px)": "block" },
+    position: "absolute",
+    inset: 0,
+    width: "100%",
+    height: "100%",
+    padding: 0,
+    borderWidth: 0,
+    backgroundColor: "transparent",
+    cursor: "pointer",
+    outlineOffset: -2,
+  },
+  // The chosen day's events, whole, under a narrow grid.
+  agenda: {
+    display: { default: "none", "@media (max-width: 640px)": "grid" },
+    gap: 8,
+    minWidth: 0,
+  },
+  agendaDay: {
+    margin: 0,
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    fontWeight: 600,
+    color: "var(--console-text)",
+  },
+  agendaEvents: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gap: 6,
+    margin: 0,
+    padding: 0,
+    listStyle: "none",
+  },
+  agendaEmpty: {
+    margin: 0,
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    color: "var(--console-text-muted)",
+  },
+  wholeEvent: {
+    gap: 8,
+    minHeight: 44,
+    alignItems: "center",
+    padding: "8px 10px",
+    borderRadius: 6,
+    fontSize: 14,
+    "@media (max-width: 640px)": { gap: 8, padding: "8px 10px", fontSize: 14 },
+  },
+  wholeTime: {
+    fontSize: 12,
+    "@media (max-width: 640px)": { display: "inline" },
+  },
+  wholeTitle: {
+    overflow: "visible",
+    textOverflow: "clip",
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
   },
   event: {
     display: "flex",

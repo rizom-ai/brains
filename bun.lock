@@ -906,6 +906,7 @@
         "@brains/guide": "workspace:*",
         "@brains/hacker-news": "workspace:*",
         "@brains/http-host": "workspace:*",
+        "@brains/http-signatures": "workspace:*",
         "@brains/identity-service": "workspace:*",
         "@brains/image": "workspace:*",
         "@brains/image-plugin": "workspace:*",
@@ -1876,6 +1877,7 @@
       "devDependencies": {
         "@brains/auth-service": "workspace:*",
         "@brains/build-tools": "workspace:*",
+        "@brains/comments": "workspace:*",
         "@brains/entity-service": "workspace:*",
         "@brains/plugins": "workspace:*",
         "@brains/templates": "workspace:*",
@@ -1923,7 +1925,10 @@
         "@brains/utils": "workspace:*",
       },
       "devDependencies": {
+        "@brains/auth-service": "workspace:*",
+        "@brains/entity-service": "workspace:*",
         "@brains/plugins": "workspace:*",
+        "@brains/templates": "workspace:*",
         "@brains/test-utils": "workspace:*",
         "@brains/typescript-config": "workspace:*",
         "@types/bun": "^1.5.0",
@@ -2734,6 +2739,7 @@
       "devDependencies": {
         "@brains/ai-service": "workspace:*",
         "@brains/atproto": "workspace:*",
+        "@brains/comments": "workspace:*",
         "@brains/content-service": "workspace:*",
         "@brains/conversation-service": "workspace:*",
         "@brains/entity-service": "workspace:*",

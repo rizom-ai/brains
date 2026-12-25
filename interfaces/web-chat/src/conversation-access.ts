@@ -1,5 +1,7 @@
 import {
   coerceConversationMetadata,
+  getStoredMessageCards,
+  groupRecordsOf,
   heldMessageIds,
   type InterfaceRuntime,
 } from "@brains/sdk/internal/interface-runtime";
@@ -107,6 +109,26 @@ export function withoutHeldMessages<
 >(messages: readonly T[]): T[] {
   const held = heldMessageIds(messages);
   return messages.filter(({ id }) => !held.has(id));
+}
+
+/** The groups whose own records an approval request in this chat showed. */
+export async function approvalGroupRecords(
+  conversations: ConversationService,
+  conversationId: string,
+  approvalId: string,
+): Promise<string[]> {
+  const messages = await conversations.getMessages(conversationId, {
+    limit: ALL_MESSAGES,
+  });
+  return [
+    ...new Set(
+      messages
+        .filter(({ metadata }) =>
+          getStoredMessageCards(metadata).some(({ id }) => id === approvalId),
+        )
+        .flatMap(groupRecordsOf),
+    ),
+  ];
 }
 
 /** History and branching use the same window of up to 100 visible messages. */
