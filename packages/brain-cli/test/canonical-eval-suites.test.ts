@@ -118,7 +118,7 @@ const expectedMembers: Record<SuiteName, string> = {
 };
 const expectedCaseCounts: Record<SuiteName, number> = {
   headless: 31,
-  personal: 50,
+  personal: 52,
   professional: 111,
   paperstage: 3,
   "paperstage-reports": 3,
