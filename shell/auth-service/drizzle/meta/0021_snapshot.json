@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "68b44404-f98c-4971-8c24-6ff233fe5620",
+  "id": "6ff13333-05b0-4fdd-b1c4-9d62bfb19697",
   "prevId": "b26746a8-c474-4be5-8d62-f4fbfe6540d5",
   "tables": {
     "auth_access_seed_state": {
@@ -187,7 +187,13 @@
           "name": "idx_person_identity_claims_active_key",
           "columns": ["identity_key_hash"],
           "isUnique": true,
-          "where": "revoked_at IS NULL"
+          "where": "revoked_at IS NULL AND type <> 'oauth'"
+        },
+        "idx_person_identity_claims_active_issuer_key": {
+          "name": "idx_person_identity_claims_active_issuer_key",
+          "columns": ["issuer", "identity_key_hash"],
+          "isUnique": true,
+          "where": "revoked_at IS NULL AND type = 'oauth'"
         },
         "idx_person_identity_claims_key": {
           "name": "idx_person_identity_claims_key",
@@ -1109,14 +1115,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "operator_issued": {
-          "name": "operator_issued",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         },
         "created_at": {
           "name": "created_at",

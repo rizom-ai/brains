@@ -1,0 +1,1 @@
+ALTER TABLE `oauth_auth_codes` ADD `session_id` text;

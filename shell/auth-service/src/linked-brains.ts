@@ -15,6 +15,7 @@ import type { AppPasswordPersistence } from "./app-password-store";
 import type { AuthorizationCodePersistence } from "./auth-code-store";
 import {
   hashIdentityKey,
+  matchesIdentity,
   normalizeIdentityKey,
   verifiedEvidence,
 } from "./identity-store";
@@ -98,10 +99,7 @@ export function isLinkedThrough(
       .innerJoin(authUsers, eq(authUsers.personId, authIdentities.personId))
       .where(
         and(
-          eq(
-            authIdentities.identityKeyHash,
-            hashIdentityKey(normalizeIdentityKey({ ...link, type: "oauth" })),
-          ),
+          matchesIdentity({ ...link, type: "oauth" }),
           eq(authUsers.id, link.userId),
           isLinkedBrain(db),
         ),
@@ -292,12 +290,7 @@ export class LinkedBrains {
         .innerJoin(authUsers, eq(authUsers.personId, authIdentities.personId))
         .where(
           and(
-            eq(
-              authIdentities.identityKeyHash,
-              hashIdentityKey(
-                normalizeIdentityKey({ ...input, type: "oauth" }),
-              ),
-            ),
+            matchesIdentity({ ...input, type: "oauth" }),
             eq(authUsers.id, input.userId),
             isLinkedBrain(this.db),
           ),

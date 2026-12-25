@@ -22,7 +22,12 @@ import {
 import type { AuthKeyStore } from "./key-store";
 import type { AuthSessionRecord } from "./session-store";
 import { signJwt } from "./jwt";
-import { getBearerToken, verifyAccessToken } from "./token-verifier";
+import {
+  CONNECTION_CLAIM,
+  getBearerToken,
+  verifyLiveAccessToken,
+} from "./token-verifier";
+import { hashToken } from "./token-hash";
 import type { JwksResponse } from "./types";
 import {
   hasMatchingClientMetadataRedirectUri,
@@ -777,14 +782,6 @@ export class OAuthEndpoints {
   }): Promise<Response> {
     const issuedAt = Math.floor(Date.now() / 1000);
     const expiresIn = 15 * 60;
-    const accessToken = await signJwt(await this.keyStore.getPrivateJwk(), {
-      iss: options.issuer,
-      sub: options.subject,
-      aud: options.clientId,
-      iat: issuedAt,
-      exp: issuedAt + expiresIn,
-      ...(options.scope ? { scope: options.scope } : {}),
-    });
     const refreshToken =
       options.refreshToken ??
       (
@@ -797,6 +794,15 @@ export class OAuthEndpoints {
             : {}),
         })
       ).token;
+    const accessToken = await signJwt(await this.keyStore.getPrivateJwk(), {
+      iss: options.issuer,
+      sub: options.subject,
+      aud: options.clientId,
+      iat: issuedAt,
+      exp: issuedAt + expiresIn,
+      [CONNECTION_CLAIM]: hashToken(refreshToken),
+      ...(options.scope ? { scope: options.scope } : {}),
+    });
 
     const idToken = hasScope(options.scope, "openid")
       ? await signJwt(await this.keyStore.getPrivateJwk(), {
@@ -835,12 +841,18 @@ export class OAuthEndpoints {
 
     let verified;
     try {
-      verified = await verifyAccessToken(token, await this.getJwks(), {
-        issuer,
-      });
+      verified = await verifyLiveAccessToken(
+        token,
+        await this.getJwks(),
+        this.refreshTokenStore,
+        { issuer },
+      );
     } catch {
       // Any verification failure is the caller's token, not a server fault.
       return bearerError(401, "invalid_token", "The access token is invalid");
+    }
+    if (!verified) {
+      return bearerError(401, "invalid_token", "The access token was revoked");
     }
     if (!verified.scope.includes("openid")) {
       return bearerError(

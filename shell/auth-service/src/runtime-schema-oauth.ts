@@ -45,6 +45,7 @@ export type OauthAuthCodesTable = AuthTable<
     pkceChallenge: AuthTextColumn<"oauth_auth_codes", "pkce_challenge", true>;
     scope: AuthTextColumn<"oauth_auth_codes", "scope", true>;
     nonce: AuthTextColumn<"oauth_auth_codes", "nonce", false>;
+    sessionId: AuthTextColumn<"oauth_auth_codes", "session_id", false>;
     expiresAt: AuthIntegerColumn<"oauth_auth_codes", "expires_at", true>;
     consumedAt: AuthIntegerColumn<"oauth_auth_codes", "consumed_at", false>;
     createdAt: AuthIntegerColumn<"oauth_auth_codes", "created_at", true>;
@@ -65,6 +66,8 @@ export const oauthAuthCodes: OauthAuthCodesTable = sqliteTable(
     pkceChallenge: text("pkce_challenge").notNull(),
     scope: text("scope").notNull(),
     nonce: text("nonce"),
+    /** The session that approved it. Null when the brain itself did. */
+    sessionId: text("session_id"),
     expiresAt: integer("expires_at").notNull(),
     consumedAt: integer("consumed_at"),
     createdAt: integer("created_at").notNull(),
