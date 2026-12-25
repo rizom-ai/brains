@@ -14,7 +14,7 @@ import type {
 import { answeringTo } from "./answering";
 import type { ChatInputBuilder } from "./chat-input-builder";
 import { roomEntryAttachment, type ReadEntry } from "./room-entry";
-import { resolveSpeaker } from "./chat-identity";
+import { resolveOwnIdentity, resolveSpeaker } from "./chat-identity";
 import type {
   ChatIdentityAccess,
   ChatIdentityResolution,
@@ -272,10 +272,28 @@ export class ChatTurnController {
 
     app.onAction(SPACE_NOTICE_ACTION, async (event) => {
       const { context } = this.deps.host;
-      if (!event.thread) return;
-      if (!isEnabledChatPlatform(this.deps.config, event.adapter.name)) return;
+      if (!event.thread || !event.value) return;
+      const platform = event.adapter.name;
+      if (!isEnabledChatPlatform(this.deps.config, platform)) return;
       const platformConfig = this.getPlatformConfig(event.thread);
       if (!shouldHandleChatAction(event.thread, platformConfig)) return;
+      // A configured space trusts whoever writes there, guests too. Undo asks
+      // for the clicker's own level, wherever they click.
+      const { isAnchor, permissionLevel } = await resolveOwnIdentity(
+        context.permissions,
+        platform,
+        event.user.userId,
+        this.deps.identityAccess(),
+      );
+      if (!isAnchor && permissionLevel === "public") {
+        await event.thread.post(
+          formatChatNoticePayload(
+            "Only team members can undo a record.",
+            "Undo not available",
+          ),
+        );
+        return;
+      }
       // Every plugin hears the click; only the notice's poster answers.
       await handleSpaceNoticeAction(async (action) => {
         const gathered = await context.gather(

@@ -92,6 +92,21 @@ export async function resolveChatIdentity(
 }
 
 /**
+ * Resolve who someone is wherever they are: as a linked person, or as an
+ * account the brain's configuration names. What a configured space grants
+ * whoever speaks in it does not say who they are, so it is left out: the
+ * permission rules grant that only for a channel, and none is given.
+ */
+export function resolveOwnIdentity(
+  permissions: ChatPermissionLookup,
+  platform: ChatPlatform,
+  userId: string,
+  identityAccess: ChatIdentityAccess | undefined,
+): Promise<ChatIdentityResolution> {
+  return resolveChatIdentity(permissions, platform, userId, {}, identityAccess);
+}
+
+/**
  * Resolve who is speaking, also through a channel connected to a room. Such
  * a person keeps in the room what they may do in their channel: connecting it
  * gives nobody more rights, or fewer. An account that speaks for nobody has
