@@ -523,6 +523,29 @@ describe("GitSync (simplified)", () => {
       );
     });
 
+    it("names changed and deleted files as they are, whatever is in the name", async () => {
+      const names = ["Café.md", "東京 notes.md", 'the "quoted" one.md'];
+      const gs = await createGitSync();
+      await gs.initialize();
+      const checkpoint = await createBaseline(gs);
+      const cloneDir = join(testDir, "names-clone");
+      await seedClone(cloneDir);
+      for (const name of names) writeFileSync(join(cloneDir, name), name);
+      await commitAndPush(cloneDir, "add them");
+
+      expect((await gs.pull()).files.sort()).toEqual([...names].sort());
+      const added = await gs.getReconciliationDelta(checkpoint);
+      if (added.mode !== "incremental") throw new Error("Expected a delta");
+      expect(added.files.sort()).toEqual([...names].sort());
+
+      for (const name of names) rmSync(join(cloneDir, name));
+      await commitAndPush(cloneDir, "delete them");
+      expect((await gs.pull()).deletedFiles?.sort()).toEqual([...names].sort());
+      const removed = await gs.getReconciliationDelta(added.checkpoint);
+      if (removed.mode !== "incremental") throw new Error("Expected a delta");
+      expect(removed.deletedFiles.sort()).toEqual([...names].sort());
+    });
+
     it("does not classify a local export deletion as a remote deletion", async () => {
       const gs = await createGitSync();
       await gs.initialize();

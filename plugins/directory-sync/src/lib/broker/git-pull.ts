@@ -314,19 +314,27 @@ export async function getChangedPaths(
   from: string,
   to: string,
 ): Promise<ChangedPaths> {
-  const diff = await git.diff([from, to, "--name-status", "--no-renames"]);
-  const files: string[] = [];
-  const deletedFiles: string[] = [];
-
-  for (const line of diff.split("\n")) {
-    if (!line.trim()) continue;
-    const [status, filePath] = line.split("\t");
-    if (!status || !filePath) continue;
-    files.push(filePath);
-    if (status.startsWith("D")) deletedFiles.push(filePath);
-  }
-
-  return { files, deletedFiles };
+  // Without `-z`, git quotes and escapes a name with an accent or a quote.
+  const diff = await git.raw([
+    "diff",
+    "--name-status",
+    "-z",
+    "--no-renames",
+    from,
+    to,
+  ]);
+  // A status and a name, for each.
+  const fields = diff.split("\0");
+  const changed = fields.flatMap((status, index) => {
+    const path = fields[index + 1];
+    return index % 2 === 0 && status && path ? [{ status, path }] : [];
+  });
+  return {
+    files: changed.map(({ path }) => path),
+    deletedFiles: changed
+      .filter(({ status }) => status.startsWith("D"))
+      .map(({ path }) => path),
+  };
 }
 
 export async function tryResolveRemoteHead(
