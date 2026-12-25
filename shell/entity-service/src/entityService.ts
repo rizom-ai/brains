@@ -90,6 +90,7 @@ import type { SharingRecord, SharingTarget } from "./entity-sharing";
 import { EntityQueries } from "./entity-queries";
 import { EntityMutations } from "./entity-mutations";
 import { EntityMaintenance } from "./entity-maintenance";
+import { expiredStubPage } from "./generation-retention";
 import type {
   EntityReadText,
   RestatedEntity,
@@ -146,6 +147,7 @@ export interface EntityServiceOptions {
 
 export class EntityService implements IEntityService {
   private db: EntityDB;
+  private expiryCursor = 0;
   private embeddingDb: EmbeddingDB;
   private readonly databases: EntityDatabases;
   // Assigned inside the constructor's try block: null until that succeeds, so
@@ -292,6 +294,7 @@ export class EntityService implements IEntityService {
               )
               .map((hit) => hit.contentHash),
           ),
+        this.entityRegistry,
       );
       this.entityMutations = new EntityMutations({
         db: this.db,
@@ -608,6 +611,40 @@ export class EntityService implements IEntityService {
     await this.initialize();
     this.indexReady = false;
     return this.entityMutations.backfillMissingEmbeddings();
+  }
+
+  public async expireGenerationStubs(
+    mentionedInChat: (id: string) => Promise<boolean>,
+  ): Promise<number> {
+    await this.initialize();
+    const page = await expiredStubPage(this.db, this.expiryCursor);
+    if (!page.length) {
+      this.expiryCursor = 0;
+      return 0;
+    }
+    // A retry can be queued against the same id before its first write.
+    const active = await this.jobQueueService.getActiveJobs();
+    let removed = 0;
+    for (const { cursor, entityType, id, generationStub } of page) {
+      // If a check fails, resume at the next item, not past the whole page.
+      this.expiryCursor = cursor;
+      if (!generationStub || !this.entityRegistry.hasEntityType(entityType))
+        continue;
+      if (
+        active.some((job) => job.data.includes(id)) ||
+        (await mentionedInChat(id))
+      )
+        continue;
+      if (
+        await this.deleteEntity({
+          entityType,
+          id,
+          options: { expiredStub: generationStub },
+        })
+      )
+        removed++;
+    }
+    return removed;
   }
 
   public async backfillMissingReads(): Promise<{ queued: number }> {

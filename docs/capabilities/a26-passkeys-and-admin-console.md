@@ -1,5 +1,6 @@
 ---
 id: A26
+# Reviewed at alpha.1222: Cleanup is a separate Admin workspace with no account or access actions.
 # Reviewed at alpha.1218: signed-in permissions still govern record creation.
 # Reviewed at alpha.1214: shared assignment posts require the signed-in owner.
 # Local preview review at alpha.1203: the preview framed in Studio on localhost signs in with a frame-bound cookie; who may open it is unchanged.

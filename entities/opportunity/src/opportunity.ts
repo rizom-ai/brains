@@ -92,7 +92,15 @@ export const opportunity: EntityDefinition<
     purpose:
       "One grant, fellowship, programme, call, client or partnership being considered or pursued, with its status, dates and applicant; the pipeline is the list of these.",
     metadata: opportunityMetadataSchema,
-    config: { projectionSource: false, projectionSourceRole: "excluded" },
+    config: {
+      projectionSource: false,
+      projectionSourceRole: "excluded",
+      freezesReferences: {
+        field: "applications",
+        statuses: ["submitted", "won", "lost"],
+        types: ["note", "refined-note"],
+      },
+    },
     instructions: OPPORTUNITY_INSTRUCTIONS,
     // Restricted, always. The runtime hands this check the body only; the
     // status rules live on the metadata schema, which it validates.

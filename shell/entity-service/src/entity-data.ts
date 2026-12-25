@@ -13,6 +13,7 @@ const metadataSchema = z.record(z.string(), z.unknown());
  * Database timestamps are stored as Unix milliseconds; serializers expose ISO strings.
  */
 export interface EntityData {
+  frozen?: boolean;
   id: string;
   entityType: string;
   content: string;
@@ -27,9 +28,12 @@ export interface EntityData {
 /**
  * Convert a Drizzle entity row into the normalized shape consumed by serializers.
  */
-export function normalizeEntityRow(row: Entity): EntityData {
+export function normalizeEntityRow(
+  row: Entity & { frozen?: boolean },
+): EntityData {
   noteRowRead(row);
   return {
+    ...(row.frozen && { frozen: true }),
     id: row.id,
     entityType: row.entityType,
     content: row.content,

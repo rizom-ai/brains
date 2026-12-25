@@ -36,12 +36,20 @@ const searchScopeInputSchema: SearchScopeInputSchema = z.discriminatedUnion(
   ],
 );
 
+const includeHistory: z.ZodOptional<z.ZodBoolean> = z
+  .boolean()
+  .optional()
+  .describe(
+    "Include superseded records and frozen applications when asked about history or what was sent. Label historical results and name the replacement when available.",
+  );
+
 export const searchInputSchema: z.ZodObject<{
   query: z.ZodString;
   scope: typeof searchScopeInputSchema;
   limit: z.ZodOptional<z.ZodNumber>;
   minScore: z.ZodOptional<z.ZodNumber>;
   includeUngenerated: z.ZodOptional<z.ZodBoolean>;
+  includeHistory: typeof includeHistory;
 }> = z.object({
   query: z.string().describe("Search term"),
   scope: searchScopeInputSchema.describe(
@@ -59,6 +67,7 @@ export const searchInputSchema: z.ZodObject<{
     .boolean()
     .optional()
     .describe("Include queued/failed generation stubs in results"),
+  includeHistory,
 });
 
 export const getInputSchema: z.ZodObject<{
@@ -80,6 +89,7 @@ export const listInputSchema: z.ZodObject<{
   entityType: z.ZodString;
   status: z.ZodOptional<z.ZodString>;
   limit: z.ZodOptional<z.ZodNumber>;
+  includeHistory: typeof includeHistory;
 }> = z.object({
   entityType: z.string().describe("Entity type to list"),
   status: z
@@ -92,6 +102,7 @@ export const listInputSchema: z.ZodObject<{
     .number()
     .optional()
     .describe("Maximum number of results (default: 20)"),
+  includeHistory,
 });
 
 const uploadIdInputSchema: z.ZodString = z
