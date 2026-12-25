@@ -1,5 +1,6 @@
 ---
 id: A27
+# Local preview review at alpha.1203: the preview framed in Studio on localhost signs in with a frame-bound cookie; who may open it is unchanged.
 # Reviewed at alpha.1203: scheduled checks require an active account and readable room.
 # At alpha.1190 shared chat directs private account requests to a private place without changing access.
 theme: Multiple people on one brain
