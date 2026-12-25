@@ -906,6 +906,7 @@
         "@brains/guide": "workspace:*",
         "@brains/hacker-news": "workspace:*",
         "@brains/http-host": "workspace:*",
+        "@brains/http-signatures": "workspace:*",
         "@brains/identity-service": "workspace:*",
         "@brains/image": "workspace:*",
         "@brains/image-plugin": "workspace:*",
