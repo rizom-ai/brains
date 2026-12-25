@@ -8,10 +8,12 @@
 export { AIService } from "./aiService";
 export { AIOutputValidationError, aiProviderDeclinedMessage } from "./errors";
 export {
+  hasUnsupportedPrefix,
   isSupportedTextModel,
   resolveTextProvider,
   selectTextProvider,
   selectImageProvider,
+  unsupportedProviderMessage,
 } from "./provider-selection";
 export type { ResolvedModelProvider } from "./provider-selection";
 export {

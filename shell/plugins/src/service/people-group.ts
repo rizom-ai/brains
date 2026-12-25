@@ -1,18 +1,24 @@
-import { internalFullScope } from "@brains/entity-service";
 import type { ServicePluginContext } from "./context";
+import { changeGroups, withGroup } from "./record-groups";
 
 /** A people group as a package that keeps something for it alone sees it. */
 export interface ServicePeopleGroup {
   /** The accounts in it that are active now. */
   readonly userIds: ReadonlySet<string>;
-  /** Let the group read a record; again does nothing. */
-  share(record: { entityType: string; id: string }): Promise<void>;
+  /**
+   * Keep a record for the group, which then reads it; again does nothing.
+   * The record names the group, so its content hash changes: `replaced` is
+   * the one it had. Nothing for a record taken back or public by now.
+   */
+  share(record: {
+    entityType: string;
+    id: string;
+  }): Promise<{ replaced: string; hash: string } | undefined>;
 }
 
 /** The group, or none once it is deleted or without an auth backend. */
 export async function peopleGroupOf(
   context: Pick<ServicePluginContext, "auth" | "entityService">,
-  serviceId: string,
   groupId: string,
 ): Promise<ServicePeopleGroup | undefined> {
   const auth = context.auth.get();
@@ -29,17 +35,12 @@ export async function peopleGroupOf(
         status === "active" && members.has(personId) ? [userId] : [],
       ),
     ),
-    async share({ entityType, id }): Promise<void> {
-      const record = await context.entityService.getEntity({
-        entityType,
-        id,
-        visibilityScope: internalFullScope("sharing a record with its group"),
-      });
-      // Taken back in the meantime, or everyone's anyway.
-      if (!record || record.visibility === "public") return;
-      const target = await context.entityService.sharingTarget(record, true);
-      if (!target) throw new Error(`Could not share ${entityType} "${id}"`);
-      await auth.entityReadGrants.shareWithGroup(serviceId, groupId, target);
+    share: async (record): ReturnType<ServicePeopleGroup["share"]> => {
+      // Its grant follows in the process that serves the brain.
+      const change = await changeGroups(context, record, withGroup(group.name));
+      return change
+        ? { replaced: change.replaced, hash: change.record.contentHash }
+        : undefined;
     },
   };
 }

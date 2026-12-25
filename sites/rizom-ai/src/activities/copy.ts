@@ -68,56 +68,9 @@ export const activitiesRoute: RouteDefinitionInput = {
         previous: [],
       },
     },
-    {
-      id: "events",
-      template: "activities:events",
-      content: {
-        label: "Events",
-        heading: "Where people meet",
-        intro:
-          "Evenings and meetings that bring people together around a shared problem.",
-        upcomingLabel: "Upcoming",
-        upcoming: [
-          {
-            when: "Early February 2027",
-            title: "Digital Autonomy: kick-off",
-            text: "Organizations with a challenge, startups, freelancers and people who know the subject meet each other, and say what they want to contribute to.",
-          },
-          {
-            when: "From April 2027",
-            title: "Digital Autonomy: monthly meetings",
-            text: "One organization a month brings its challenge, and people who know the subject join. In person and online in turn.",
-          },
-        ],
-        doors: [
-          {
-            label: "Join the kick-off",
-            href: "/contact?topic=Digital%20Autonomy%20kick-off",
-          },
-        ],
-        previousLabel: "Previous",
-        previous: [
-          {
-            when: "11 February 2026",
-            title: "Fatality! New Grounds for Collaboration",
-            text: "Equals, Amsterdam",
-            href: "https://luma.com/ja4kpqnn",
-          },
-          {
-            when: "22 January 2026",
-            title: "Fatality! Stop Competing, Start Building Together",
-            text: "42workspace, Rotterdam",
-            href: "https://luma.com/bvajwwzf",
-          },
-          {
-            when: "28 October 2025",
-            title: "Fatality! End the Fight & Start Building Together",
-            text: "Taipei",
-            href: "https://luma.com/ti1lnfr7",
-          },
-        ],
-      },
-    },
+    // The brain's public events, read live (see ./events); the words around
+    // them are the section's own.
+    { id: "event-list", template: "rizom:activities-events", dataQuery: {} },
     { id: "writing", template: "rizom:activities-writing", dataQuery: {} },
   ],
 };

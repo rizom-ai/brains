@@ -5,13 +5,16 @@ import {
 } from "@brains/contracts";
 import {
   internalFullScope,
+  type ContentVisibility,
   type ServiceEntityReads,
 } from "@brains/sdk/internal/service-runtime";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import {
   formatEntryAddress,
   parseEntryAddress,
+  type EntryAddress,
 } from "@brains/utils/entry-address";
+import { sha256Hex } from "@brains/utils/hash";
 import { getErrorMessage } from "@brains/utils/error";
 import { slugify } from "@brains/utils/string-utils";
 import {
@@ -19,6 +22,9 @@ import {
   type SharedCopyMetadata,
 } from "../schemas/shared-copy";
 import type { AgentContext } from "./agent-context";
+
+/** The entity a copy is taken from: the brain it is on, its type and its id there. */
+export type SharedCopySource = EntryAddress & { brain: string };
 
 /** What taking, refreshing and dropping copies reads and writes. */
 export interface SharedCopyContext {
@@ -80,15 +86,19 @@ export async function askPeer(
   return { kind: "no-answer", code: answer.code, error: answer.error };
 }
 
-/** A copy's id: the peer, the entity's type and its id there, as one slug. */
-export function sharedCopyId(
-  agent: string,
-  entityType: string,
-  id: string,
-): string {
+/**
+ * A new copy's id: the peer, the entity's type and its id there, readable,
+ * and a hash of its address, which tells apart what reads the same: an
+ * owner's `a.b` and `a-b` are two entities. A copy is found by its address,
+ * so one taken under an earlier form of id is found and keeps it.
+ */
+export function sharedCopyId(source: SharedCopySource): string {
   const part = (value: string): string =>
     slugify(value.replace(/[.:~_/]+/g, "-"));
-  return [agent, entityType, id].map(part).join("--");
+  return [
+    ...[source.brain, source.type, source.id].map(part),
+    sha256Hex(formatEntryAddress(source)).slice(0, 16),
+  ].join("--");
 }
 
 /** An owner's document as its header, as written, and its body. */
@@ -138,15 +148,23 @@ export function readAsOwnType(
   }
 }
 
+/** The copy this brain holds of one entity, active or withdrawn, by its address. */
 export async function findSharedCopy(
-  context: Pick<SharedCopyContext, "entityService">,
-  copyId: string,
-): Promise<BaseEntity | null> {
-  return context.entityService.getEntity({
+  entityReads: Pick<SharedCopyContext["entityService"], "listEntities">,
+  source: SharedCopySource,
+  visibilityScope: ContentVisibility = everyCopy,
+): Promise<BaseEntity | undefined> {
+  const [copy] = await entityReads.listEntities({
     entityType: SHARED_COPY_ENTITY_TYPE,
-    id: copyId,
-    visibilityScope: everyCopy,
+    options: {
+      limit: 1,
+      filter: {
+        metadata: { address: formatEntryAddress(source) },
+        visibilityScope,
+      },
+    },
   });
+  return copy;
 }
 
 interface HeldCopy {
@@ -187,19 +205,16 @@ export async function storeSharedCopy(
   const readable = readAsOwnType(context, entity);
   if (!readable.ok) return readable;
 
-  const copyId = sharedCopyId(agent, entity.entityType, entity.id);
-  const existing = await findSharedCopy(context, copyId);
+  const source = { brain: agent, type: entity.entityType, id: entity.id };
+  const existing = await findSharedCopy(context.entityService, source);
+  const copyId = existing?.id ?? sharedCopyId(source);
   const { header, body } = documentParts(entity.markdown);
   const kept = existing
     ? sharedCopyMetadataSchema.safeParse(existing.metadata).data
     : undefined;
   const metadata: SharedCopyMetadata = {
     title: readable.title,
-    address: formatEntryAddress({
-      brain: agent,
-      type: entity.entityType,
-      id: entity.id,
-    }),
+    address: formatEntryAddress(source),
     sourceState: "active",
     sourceContentHash: entity.contentHash,
     receivedAt: kept?.receivedAt ?? now,

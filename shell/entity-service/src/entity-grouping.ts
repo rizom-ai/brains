@@ -1,5 +1,6 @@
 import { z } from "@brains/utils/zod";
 import { canonicalContentVisibilitySchema } from "@brains/contracts";
+import { keptTargetsSchema } from "./kept-targets";
 
 export const entityGroupingSchema: z.ZodObject<{
   key: z.ZodString;
@@ -62,6 +63,7 @@ export const queryGroupingCatalogSchema: z.ZodObject<{
   grouping: z.ZodString;
   entityTypes: z.ZodArray<z.ZodString>;
   visibilityScope: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
+  keptTargets: z.ZodOptional<typeof keptTargetsSchema>;
   limit: z.ZodDefault<z.ZodNumber>;
   offset: z.ZodDefault<z.ZodNumber>;
   signal: z.ZodOptional<z.ZodCustom<AbortSignal, AbortSignal>>;
@@ -70,6 +72,8 @@ export const queryGroupingCatalogSchema: z.ZodObject<{
   /** Required caller-admitted set; it can only narrow the declared types. */
   entityTypes: z.array(z.string().min(1)).max(100),
   visibilityScope: canonicalContentVisibilitySchema.optional(),
+  /** Restricted records kept for the reader's groups, admitted beside the scope. */
+  keptTargets: keptTargetsSchema.optional(),
   limit: z
     .number()
     .int()
@@ -84,6 +88,7 @@ export const queryGroupingMembersSchema: z.ZodObject<{
   grouping: z.ZodString;
   entityTypes: z.ZodArray<z.ZodString>;
   visibilityScope: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
+  keptTargets: z.ZodOptional<typeof keptTargetsSchema>;
   limit: z.ZodDefault<z.ZodNumber>;
   offset: z.ZodDefault<z.ZodNumber>;
   signal: z.ZodOptional<z.ZodCustom<AbortSignal, AbortSignal>>;
@@ -104,6 +109,7 @@ export const queryGroupingUsageSchema: z.ZodObject<{
   grouping: z.ZodString;
   entityTypes: z.ZodArray<z.ZodString>;
   visibilityScope: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
+  keptTargets: z.ZodOptional<typeof keptTargetsSchema>;
   signal: z.ZodOptional<z.ZodCustom<AbortSignal, AbortSignal>>;
   values: z.ZodDefault<z.ZodArray<z.ZodString>>;
 }> = queryGroupingCatalogSchema.omit({ limit: true, offset: true }).extend({
@@ -140,6 +146,7 @@ export const GROUPING_RESERVED_FIELDS: ReadonlySet<string> = new Set([
   "created",
   "updated",
   "visibility",
+  "groups",
   "metadata",
   "__proto__",
   "constructor",

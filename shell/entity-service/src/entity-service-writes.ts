@@ -95,6 +95,7 @@ export class EntityServiceWrites {
         ...(input.visibility !== undefined
           ? { visibility: input.visibility }
           : {}),
+        ...(input.groups !== undefined ? { groups: input.groups } : {}),
       },
       options: { ...options, contentForm: "document" },
     });

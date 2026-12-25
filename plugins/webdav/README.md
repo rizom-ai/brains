@@ -39,20 +39,23 @@ Three types have no folder: `agent`, the brain's records of the brains it is con
 
 Every request runs at the visibility scope of the app password's owner: a trusted person sees public and shared entities, an admin restricted ones too. Anything outside the scope is not listed and answers 404, as a path that does not exist. A folder exists while something the caller may see is inside it.
 
+A trusted person also sees the restricted records kept for a people group they are in, in the same folders, and finds them by search and as related entries. Which those are is asked at every request, so leaving the group ends it at the next one. They save edits to such a record's text. A file that names another `visibility` answers 403, and one that names none stays restricted. Creating a restricted entry, deleting or renaming a kept one, and replacing the bytes of a kept image or document answer 403: a rename and new bytes would end the group's access. Asking the brain about such a record, publishing it, its comments, and searching connected brains with its text are not offered here: those calls answer as if the person had no such file.
+
 ## Saving
 
 A save goes through what a Studio edit goes through:
 
 - the type's adapter reads the document; one it cannot read (a schema it fails, frontmatter that is not YAML) answers 422 with the reason and changes nothing;
-- the entity action policy and the visibility policy apply at the saver's permission level, and moving into a published status needs the publish action; a refusal answers 403 and is recorded in the audit log;
+- the entity action policy, with what the saver's people groups are granted on top of their permission level, and the visibility policy apply; moving into a published status needs the publish action, and so does making an entity `public` that was not; a refusal answers 403 and is recorded in the audit log;
 - a file that names no `visibility` keeps the stored one;
 - the write only goes through over the version it was based on: the one `If-Match` names, or else the one this app password last read or saved. A save naming an older version answers 412. A save naming none, over a newer version than this app password last had, is kept as a conflict in the Inbox, where it can be applied or dismissed, and answers 204; the newer version stays;
 - a markdown file larger than `maxFileBytes` (default 5 MiB) answers 413;
-- a save that changes nothing succeeds and writes nothing.
+- a save that changes nothing succeeds and writes nothing;
+- an empty file (no text, or a header with no fields) saved over an entry that has text answers 204 and changes nothing. Many clients empty a file before they write it, in a save of its own; the save with the text then goes through, and a client that stops in between has not emptied the entry. A sync client sends whole files only, so its empty file is stored.
 
 ### Saves shown back as sent
 
-rclone reads a file's size back after it uploads it, and takes any other size as a corrupted upload: it deletes the file and uploads it again, with a growing wait, for as long as the drive is mounted. A save the drive answers as saved but does not store as sent, because it is kept as a conflict or stored in another form (frontmatter written differently, a blank line dropped), would be such an upload.
+rclone reads a file's size back after it uploads it, and takes any other size as a corrupted upload: it deletes the file and uploads it again, with a growing wait, for as long as the drive is mounted. A save the drive answers as saved but does not store as sent, because it is kept as a conflict, stored in another form (frontmatter written differently, a blank line dropped) or empty over an entry that has text, would be such an upload.
 
 So for ten minutes after such a save, the app password that sent it reads that file (GET, HEAD and PROPFIND) as it was sent, with the size it had. Nothing else changes: every other app password, Studio and the brain itself have the stored version, and nothing of the held save is stored. The hold:
 
@@ -71,7 +74,7 @@ One hidden folder is kept instead of forgotten: `.obsidian` at the root, where O
 
 ## Creating and deleting
 
-A new file creates the entity its path names, only if none is there yet: `post/first.md` is the post `first`, a file at the root is a note. The path must be one `brain-data/` could hold; any other answers 403. A file that names no `visibility` is public, as an imported file is. An id already taken, by an entity the person may see or not, answers 412. `If-None-Match: *` saves only if no file is there.
+A new file creates the entity its path names, only if none is there yet: `post/first.md` is the post `first`, a file at the root is a note. The path must be one `brain-data/` could hold; any other answers 403. A file that names no `visibility` is public, as an imported file is, from someone who may publish its type; from anyone else it is `shared`. So is a new image or document. An id already taken, by an entity the person may see or not, answers 412. `If-None-Match: *` saves only if no file is there.
 
 A file is created inside a folder that exists. A new folder (`MKCOL`) is only a place to save into: it is the person's own, in memory, until an entity is saved inside it, and that entity's id is what makes the folder real. A folder at the root must be an entity type.
 

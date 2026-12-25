@@ -31,6 +31,11 @@ export class CleanupGuard {
     this.expected.set(keyOf(userId, segments), now + CLEANUP_WINDOW_MS);
   }
 
+  /** A later save to this path was stored as sent: no cleanup follows it. */
+  forget(userId: string, segments: string[]): void {
+    this.expected.delete(keyOf(userId, segments));
+  }
+
   /** Whether a delete now is the cleanup after such a save; each is taken once. */
   take(userId: string, segments: string[]): boolean {
     const key = keyOf(userId, segments);

@@ -18,7 +18,9 @@ import methodStyles from "./method/method.css" with { type: "text" };
 import methodScript from "./method/method.boot.js" with { type: "text" };
 import { hubsSections } from "./hubs/sections";
 import { activitiesSections, labSections } from "./activities/sections";
+import { activitiesEventsTemplate } from "./activities/events";
 import { activitiesWritingTemplate } from "./activities/writing";
+import { eventsDataSource } from "./events-datasource";
 import { movedPages } from "./moved";
 import { foundationSections } from "./foundation/home";
 import { foundationWritingTemplate } from "./foundation/writing-chapter";
@@ -57,10 +59,16 @@ export const rizomAiSite: SitePackage = createRizomSite({
       writing: writingTemplate,
       "foundation-writing": foundationWritingTemplate,
       "activities-writing": activitiesWritingTemplate,
+      "activities-events": activitiesEventsTemplate,
       asked: askedTemplate,
       "ask-room": askRoomTemplate,
     },
-    dataSources: [openingDataSource, writingDataSource, askedDataSource],
+    dataSources: [
+      openingDataSource,
+      writingDataSource,
+      askedDataSource,
+      eventsDataSource,
+    ],
   },
   // Every page is authored schema-first (see ./living-memory, ./brain,
   // ./work, ./foundation): the Foundation's home and its reading pages.

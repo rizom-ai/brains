@@ -1,3 +1,4 @@
+import type { ContentVisibility } from "@brains/contracts";
 import type { BaseEntity, EntityAdapter } from "./types";
 
 /**
@@ -18,7 +19,13 @@ export interface GenerationStubAdapterLookup {
  */
 export function buildGenerationStubEntity(
   entityRegistry: GenerationStubAdapterLookup,
-  input: { entityType: string; id: string; title: string },
+  input: {
+    entityType: string;
+    id: string;
+    title: string;
+    /** Who may read it; public unless said. */
+    visibility?: ContentVisibility | undefined;
+  },
 ): BaseEntity | undefined {
   const adapter = entityRegistry.getAdapter(input.entityType);
   if (!adapter.buildStub) return undefined;
@@ -30,7 +37,7 @@ export function buildGenerationStubEntity(
     entityType: input.entityType,
     content: stub.content,
     metadata: stub.metadata,
-    visibility: "public",
+    visibility: input.visibility ?? "public",
     created: now,
     updated: now,
     contentHash: "",

@@ -95,11 +95,7 @@ export class EntityRenamer {
       entityId: id,
     });
 
-    const revision = entityRevision({
-      contentHash: priorData.contentHash,
-      metadata: priorData.metadata,
-      visibility: priorData.visibility,
-    });
+    const revision = entityRevision(priorData);
     try {
       await this.projectionStore.withDirtyInputs(
         [

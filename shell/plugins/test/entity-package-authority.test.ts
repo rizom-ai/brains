@@ -485,6 +485,7 @@ describe("entity package jobs read as their requester", () => {
       authority,
       input: { reason: "asked" },
       entityId: "drafted",
+      placeholder: { status: "generating", bodyHash: expect.any(String) },
     });
 
     // Data queued before requester authority existed is invalid, not run.
@@ -557,6 +558,7 @@ describe("entity package jobs read as their requester", () => {
       },
       input: { prompt: "tides" },
       entityId: "prompted",
+      placeholder: { status: "generating", bodyHash: expect.any(String) },
     });
     await runQueuedJob(shell, jobId);
     expect(seen).toEqual([

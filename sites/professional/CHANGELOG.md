@@ -1,5 +1,319 @@
 # @brains/site-professional
 
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- Updated dependencies [[`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c)]:
+  - @brains/utils@0.2.0-alpha.1218
+  - @brains/blog@0.2.0-alpha.1218
+  - @brains/decks@0.2.0-alpha.1218
+  - @brains/faq@0.2.0-alpha.1218
+  - @brains/sdk@0.2.0-alpha.1218
+  - @brains/knowledge-map@0.2.0-alpha.1218
+  - @brains/profile@0.2.0-alpha.1218
+  - @brains/site-info@0.2.0-alpha.1218
+  - @brains/site-atlas@0.2.0-alpha.1218
+  - @rizom/brain-ui@0.2.0-alpha.1218
+  - @brains/content-formatters@0.2.0-alpha.1218
+  - @brains/contracts@0.2.0-alpha.1218
+  - @brains/site-composition@0.2.0-alpha.1218
+
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- Updated dependencies [[`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2)]:
+  - @brains/contracts@0.2.0-alpha.1217
+  - @brains/blog@0.2.0-alpha.1217
+  - @brains/decks@0.2.0-alpha.1217
+  - @brains/faq@0.2.0-alpha.1217
+  - @brains/sdk@0.2.0-alpha.1217
+  - @rizom/brain-ui@0.2.0-alpha.1217
+  - @brains/knowledge-map@0.2.0-alpha.1217
+  - @brains/profile@0.2.0-alpha.1217
+  - @brains/content-formatters@0.2.0-alpha.1217
+  - @brains/site-atlas@0.2.0-alpha.1217
+  - @brains/site-composition@0.2.0-alpha.1217
+  - @brains/site-info@0.2.0-alpha.1217
+  - @brains/utils@0.2.0-alpha.1217
+
+## 0.2.0-alpha.1216
+
+### Patch Changes
+
+- Updated dependencies [[`46b3c97`](https://github.com/rizom-ai/brains/commit/46b3c979433de0f9a076d8b27b10f186638debf3)]:
+  - @brains/contracts@0.2.0-alpha.1216
+  - @brains/blog@0.2.0-alpha.1216
+  - @brains/decks@0.2.0-alpha.1216
+  - @brains/faq@0.2.0-alpha.1216
+  - @brains/sdk@0.2.0-alpha.1216
+  - @rizom/brain-ui@0.2.0-alpha.1216
+  - @brains/knowledge-map@0.2.0-alpha.1216
+  - @brains/profile@0.2.0-alpha.1216
+  - @brains/content-formatters@0.2.0-alpha.1216
+  - @brains/site-atlas@0.2.0-alpha.1216
+  - @brains/site-composition@0.2.0-alpha.1216
+  - @brains/site-info@0.2.0-alpha.1216
+  - @brains/utils@0.2.0-alpha.1216
+
+## 0.2.0-alpha.1215
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1215
+  - @brains/decks@0.2.0-alpha.1215
+  - @brains/faq@0.2.0-alpha.1215
+  - @brains/sdk@0.2.0-alpha.1215
+  - @rizom/brain-ui@0.2.0-alpha.1215
+  - @brains/knowledge-map@0.2.0-alpha.1215
+  - @brains/profile@0.2.0-alpha.1215
+  - @brains/site-info@0.2.0-alpha.1215
+  - @brains/content-formatters@0.2.0-alpha.1215
+  - @brains/contracts@0.2.0-alpha.1215
+  - @brains/site-atlas@0.2.0-alpha.1215
+  - @brains/site-composition@0.2.0-alpha.1215
+  - @brains/utils@0.2.0-alpha.1215
+
+## 0.2.0-alpha.1214
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1214
+  - @brains/decks@0.2.0-alpha.1214
+  - @brains/faq@0.2.0-alpha.1214
+  - @brains/sdk@0.2.0-alpha.1214
+  - @rizom/brain-ui@0.2.0-alpha.1214
+  - @brains/knowledge-map@0.2.0-alpha.1214
+  - @brains/profile@0.2.0-alpha.1214
+  - @brains/site-info@0.2.0-alpha.1214
+  - @brains/content-formatters@0.2.0-alpha.1214
+  - @brains/contracts@0.2.0-alpha.1214
+  - @brains/site-atlas@0.2.0-alpha.1214
+  - @brains/site-composition@0.2.0-alpha.1214
+  - @brains/utils@0.2.0-alpha.1214
+
+## 0.2.0-alpha.1213
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1213
+  - @brains/decks@0.2.0-alpha.1213
+  - @brains/faq@0.2.0-alpha.1213
+  - @brains/sdk@0.2.0-alpha.1213
+  - @brains/profile@0.2.0-alpha.1213
+  - @brains/knowledge-map@0.2.0-alpha.1213
+  - @brains/site-info@0.2.0-alpha.1213
+  - @brains/site-atlas@0.2.0-alpha.1213
+  - @rizom/brain-ui@0.2.0-alpha.1213
+  - @brains/content-formatters@0.2.0-alpha.1213
+  - @brains/contracts@0.2.0-alpha.1213
+  - @brains/site-composition@0.2.0-alpha.1213
+  - @brains/utils@0.2.0-alpha.1213
+
+## 0.2.0-alpha.1212
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1212
+  - @brains/decks@0.2.0-alpha.1212
+  - @brains/faq@0.2.0-alpha.1212
+  - @brains/sdk@0.2.0-alpha.1212
+  - @rizom/brain-ui@0.2.0-alpha.1212
+  - @brains/knowledge-map@0.2.0-alpha.1212
+  - @brains/profile@0.2.0-alpha.1212
+  - @brains/site-info@0.2.0-alpha.1212
+  - @brains/content-formatters@0.2.0-alpha.1212
+  - @brains/contracts@0.2.0-alpha.1212
+  - @brains/site-atlas@0.2.0-alpha.1212
+  - @brains/site-composition@0.2.0-alpha.1212
+  - @brains/utils@0.2.0-alpha.1212
+
+## 0.2.0-alpha.1211
+
+### Patch Changes
+
+- [#1985](https://github.com/rizom-ai/brains/pull/1985) [`6c20885`](https://github.com/rizom-ai/brains/commit/6c20885ebed88e5dac4bdd81384bf5eb6c2e06b6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain no longer starts with a public note about its own seed content. `brain init` explains `seed-content/` in the project's `README.md` instead. A brain that already has the note ("Personal Brain Seed Content", "Brain Seed Content", "Headless Brain Seed Content" or "Team seed content") keeps it; delete it like any other note.
+
+  The professional home page links an area of expertise only when the site has a topic page for it, and shows the others as text instead of dead links.
+
+  Saving an image's or document's details in Studio while someone else changes it is reported as a conflict instead of as saved.
+
+- Updated dependencies [[`6c20885`](https://github.com/rizom-ai/brains/commit/6c20885ebed88e5dac4bdd81384bf5eb6c2e06b6)]:
+  - @rizom/brain-ui@0.2.0-alpha.1211
+  - @brains/blog@0.2.0-alpha.1211
+  - @brains/decks@0.2.0-alpha.1211
+  - @brains/faq@0.2.0-alpha.1211
+  - @brains/knowledge-map@0.2.0-alpha.1211
+  - @brains/site-atlas@0.2.0-alpha.1211
+  - @brains/sdk@0.2.0-alpha.1211
+  - @brains/profile@0.2.0-alpha.1211
+  - @brains/site-info@0.2.0-alpha.1211
+  - @brains/content-formatters@0.2.0-alpha.1211
+  - @brains/contracts@0.2.0-alpha.1211
+  - @brains/site-composition@0.2.0-alpha.1211
+  - @brains/utils@0.2.0-alpha.1211
+
+## 0.2.0-alpha.1210
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1210
+  - @brains/decks@0.2.0-alpha.1210
+  - @brains/faq@0.2.0-alpha.1210
+  - @brains/sdk@0.2.0-alpha.1210
+  - @rizom/brain-ui@0.2.0-alpha.1210
+  - @brains/knowledge-map@0.2.0-alpha.1210
+  - @brains/profile@0.2.0-alpha.1210
+  - @brains/site-info@0.2.0-alpha.1210
+  - @brains/content-formatters@0.2.0-alpha.1210
+  - @brains/contracts@0.2.0-alpha.1210
+  - @brains/site-atlas@0.2.0-alpha.1210
+  - @brains/site-composition@0.2.0-alpha.1210
+  - @brains/utils@0.2.0-alpha.1210
+
+## 0.2.0-alpha.1209
+
+### Patch Changes
+
+- [#1982](https://github.com/rizom-ai/brains/pull/1982) [`d449229`](https://github.com/rizom-ai/brains/commit/d44922915f6fd935979de1084d472337866f52e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With Resend, a newsletter sign-up is confirmed by email before anything changes on the list. The brain mails a link that works once, for a day; until its button is pressed, the address is neither subscribed nor subscribed again after it unsubscribed. This holds for the site's form and for Paperstage's paid waitlist. The form now needs the brain's outgoing email: without it the form is not shown, and the log says what to set up. Rebuild the site after setting up email. The page after a sign-up no longer promises an email that may not be sent. An address an admin adds is still subscribed at once.
+
+  One network can post ten sign-ups an hour, so it can no longer use up the hour's hundred for everyone. The Buttondown client no longer logs subscribers' addresses.
+
+- Updated dependencies [[`b981ead`](https://github.com/rizom-ai/brains/commit/b981ead656ce702293aeee686945a95a5c23b507), [`d449229`](https://github.com/rizom-ai/brains/commit/d44922915f6fd935979de1084d472337866f52e1), [`e7004bb`](https://github.com/rizom-ai/brains/commit/e7004bb103ace89107aed2d3c8b2bde005a3441e)]:
+  - @brains/utils@0.2.0-alpha.1209
+  - @brains/contracts@0.2.0-alpha.1209
+  - @brains/blog@0.2.0-alpha.1209
+  - @brains/decks@0.2.0-alpha.1209
+  - @brains/faq@0.2.0-alpha.1209
+  - @brains/sdk@0.2.0-alpha.1209
+  - @rizom/brain-ui@0.2.0-alpha.1209
+  - @brains/knowledge-map@0.2.0-alpha.1209
+  - @brains/profile@0.2.0-alpha.1209
+  - @brains/site-info@0.2.0-alpha.1209
+  - @brains/content-formatters@0.2.0-alpha.1209
+  - @brains/site-atlas@0.2.0-alpha.1209
+  - @brains/site-composition@0.2.0-alpha.1209
+
+## 0.2.0-alpha.1208
+
+### Patch Changes
+
+- Updated dependencies [[`3017966`](https://github.com/rizom-ai/brains/commit/301796612877418df759158f8ddac70731c80eee)]:
+  - @brains/utils@0.2.0-alpha.1208
+  - @brains/blog@0.2.0-alpha.1208
+  - @brains/decks@0.2.0-alpha.1208
+  - @brains/faq@0.2.0-alpha.1208
+  - @brains/sdk@0.2.0-alpha.1208
+  - @rizom/brain-ui@0.2.0-alpha.1208
+  - @brains/knowledge-map@0.2.0-alpha.1208
+  - @brains/profile@0.2.0-alpha.1208
+  - @brains/site-info@0.2.0-alpha.1208
+  - @brains/content-formatters@0.2.0-alpha.1208
+  - @brains/contracts@0.2.0-alpha.1208
+  - @brains/site-atlas@0.2.0-alpha.1208
+  - @brains/site-composition@0.2.0-alpha.1208
+
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1207
+  - @brains/decks@0.2.0-alpha.1207
+  - @brains/faq@0.2.0-alpha.1207
+  - @brains/sdk@0.2.0-alpha.1207
+  - @brains/knowledge-map@0.2.0-alpha.1207
+  - @brains/profile@0.2.0-alpha.1207
+  - @brains/site-info@0.2.0-alpha.1207
+  - @brains/site-atlas@0.2.0-alpha.1207
+  - @rizom/brain-ui@0.2.0-alpha.1207
+  - @brains/content-formatters@0.2.0-alpha.1207
+  - @brains/contracts@0.2.0-alpha.1207
+  - @brains/site-composition@0.2.0-alpha.1207
+  - @brains/utils@0.2.0-alpha.1207
+
+## 0.2.0-alpha.1206
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1206
+  - @brains/decks@0.2.0-alpha.1206
+  - @brains/faq@0.2.0-alpha.1206
+  - @brains/sdk@0.2.0-alpha.1206
+  - @rizom/brain-ui@0.2.0-alpha.1206
+  - @brains/knowledge-map@0.2.0-alpha.1206
+  - @brains/profile@0.2.0-alpha.1206
+  - @brains/site-info@0.2.0-alpha.1206
+  - @brains/content-formatters@0.2.0-alpha.1206
+  - @brains/contracts@0.2.0-alpha.1206
+  - @brains/site-atlas@0.2.0-alpha.1206
+  - @brains/site-composition@0.2.0-alpha.1206
+  - @brains/utils@0.2.0-alpha.1206
+
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- Updated dependencies [[`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63)]:
+  - @brains/contracts@0.2.0-alpha.1205
+  - @brains/sdk@0.2.0-alpha.1205
+  - @brains/blog@0.2.0-alpha.1205
+  - @brains/decks@0.2.0-alpha.1205
+  - @brains/faq@0.2.0-alpha.1205
+  - @rizom/brain-ui@0.2.0-alpha.1205
+  - @brains/knowledge-map@0.2.0-alpha.1205
+  - @brains/profile@0.2.0-alpha.1205
+  - @brains/content-formatters@0.2.0-alpha.1205
+  - @brains/site-atlas@0.2.0-alpha.1205
+  - @brains/site-composition@0.2.0-alpha.1205
+  - @brains/site-info@0.2.0-alpha.1205
+  - @brains/utils@0.2.0-alpha.1205
+
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1204
+  - @brains/decks@0.2.0-alpha.1204
+  - @brains/faq@0.2.0-alpha.1204
+  - @brains/sdk@0.2.0-alpha.1204
+  - @brains/profile@0.2.0-alpha.1204
+  - @brains/knowledge-map@0.2.0-alpha.1204
+  - @brains/site-info@0.2.0-alpha.1204
+  - @brains/site-atlas@0.2.0-alpha.1204
+  - @rizom/brain-ui@0.2.0-alpha.1204
+  - @brains/content-formatters@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/site-composition@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+
+## 0.2.0-alpha.1203
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1203
+  - @brains/decks@0.2.0-alpha.1203
+  - @brains/faq@0.2.0-alpha.1203
+  - @brains/sdk@0.2.0-alpha.1203
+  - @brains/knowledge-map@0.2.0-alpha.1203
+  - @brains/profile@0.2.0-alpha.1203
+  - @brains/site-info@0.2.0-alpha.1203
+  - @brains/site-atlas@0.2.0-alpha.1203
+  - @rizom/brain-ui@0.2.0-alpha.1203
+  - @brains/content-formatters@0.2.0-alpha.1203
+  - @brains/contracts@0.2.0-alpha.1203
+  - @brains/site-composition@0.2.0-alpha.1203
+  - @brains/utils@0.2.0-alpha.1203
+
 ## 0.2.0-alpha.1202
 
 ### Patch Changes

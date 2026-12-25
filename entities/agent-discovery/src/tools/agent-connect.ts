@@ -21,6 +21,7 @@ import {
   isEndpointRefusal,
   type ParsedAgentCard,
   type Tool,
+  type ToolContext,
   type ToolResponse,
 } from "@brains/sdk/internal/service-runtime";
 import { canWriteVisibility } from "@brains/sdk/internal/entity-runtime";
@@ -92,6 +93,35 @@ function findSavedAgent(
   );
 }
 
+/**
+ * Why connecting leaves a saved agent alone, if it does. What a caller may
+ * not write is refused naming no content or status; and a contact's standing
+ * is an admin's to set, so connecting refreshes an approved contact and
+ * neither approves a discovered one nor restores an archived one.
+ */
+function refusalForSaved(
+  saved: AgentEntity | null,
+  toolContext: ToolContext,
+): ToolResponse | undefined {
+  if (!saved) return undefined;
+  const refused = (error: string): ToolResponse => ({
+    success: false,
+    error,
+    code: "agent_already_saved",
+  });
+  if (!canWriteVisibility(toolContext.userPermissionLevel, saved.visibility)) {
+    return refused(
+      `Agent ${saved.id} is already saved and can't be changed at your access.`,
+    );
+  }
+  const { status } = saved.metadata;
+  return status === "approved"
+    ? undefined
+    : refused(
+        `Agent ${saved.id} is already saved as ${status}. Only an admin can approve or restore it, with agent_set_standing.`,
+      );
+}
+
 async function upsertConnectedAgent(params: {
   context: AgentConnectContext;
   entityId: string;
@@ -100,7 +130,10 @@ async function upsertConnectedAgent(params: {
 }): Promise<{ entity: AgentEntity; created: boolean }> {
   const { context, entityId, existing, card } = params;
   const now = new Date().toISOString();
-  const built = buildAgentFromCard(card, { status: "approved" });
+  // A saved contact keeps the standing it has; only a new one gets one here.
+  const built = buildAgentFromCard(card, {
+    status: existing?.metadata.status ?? "approved",
+  });
   const parsedContent = agentFromMarkdown(built.content);
   const metadata = {
     ...parsedContent.metadata,
@@ -127,7 +160,10 @@ async function upsertConnectedAgent(params: {
       },
       updated: now,
     };
-    await context.entityService.updateEntity({ entity: updated });
+    await context.entityService.updateEntity({
+      entity: updated,
+      options: { expectedContentHash: existing.contentHash },
+    });
     return { entity: updated, created: false };
   }
 
@@ -192,6 +228,13 @@ export function createAgentConnectTool(
         };
       }
 
+      // Refused before any request or approval is asked for.
+      const refusal = refusalForSaved(
+        await findSavedAgent(context, normalized.domain),
+        toolContext,
+      );
+      if (refusal) return refusal;
+
       if (input.confirmed) {
         const token = input.confirmationToken;
         const validation = confirmationArgsStore.validate(token, input);
@@ -207,23 +250,6 @@ export function createAgentConnectTool(
             success: false,
             error:
               "Confirmed agent connection arguments do not match the pending approval. Please request connection again and confirm the new approval.",
-          };
-        }
-
-        // A caller may change only what it may write: an agent saved above
-        // that is refused before any request, naming no content or status.
-        const existing = await findSavedAgent(context, normalized.domain);
-        if (
-          existing &&
-          !canWriteVisibility(
-            toolContext.userPermissionLevel,
-            existing.visibility,
-          )
-        ) {
-          return {
-            success: false,
-            error: `Agent ${normalized.domain} is already saved and can't be changed at your access.`,
-            code: "agent_already_saved",
           };
         }
 
@@ -257,11 +283,18 @@ export function createAgentConnectTool(
         }
 
         const { card } = verified;
-        // Connecting is the admin's approval; the saved entry shows it.
-        await approvals.approve(
-          normalized.domain,
-          authenticatedUserId(toolContext),
-        );
+        // Read again: the contact may have been saved or archived while its
+        // card was fetched.
+        const existing = await findSavedAgent(context, normalized.domain);
+        const refusedSince = refusalForSaved(existing, toolContext);
+        if (refusedSince) return refusedSince;
+        // Connecting a new contact approves it; the saved entry shows it.
+        if (!existing) {
+          await approvals.approve(
+            normalized.domain,
+            authenticatedUserId(toolContext),
+          );
+        }
         const { entity, created } = await upsertConnectedAgent({
           context,
           entityId: normalized.domain,

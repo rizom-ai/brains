@@ -202,7 +202,39 @@ const entryCommentsSchema: z.ZodType<EntryComments> = z.object({
   admin: z.boolean(),
 });
 
+import {
+  planView,
+  type PlanView,
+  type PlanAction,
+} from "../../src/room-plan-contract";
+import {
+  reviewView,
+  type ReviewView,
+  type ReviewInput,
+} from "../../src/room-review-contract";
 export class StudioApi {
+  async reviewRoom(
+    expectedUserId: string,
+    roomId: string,
+    review: ReviewInput,
+    signal: AbortSignal,
+  ): Promise<ReviewView> {
+    return reviewView.parse(
+      await this.sendJson<unknown>(
+        this.path("room-missed"),
+        { expectedUserId, roomId, review },
+        { signal },
+      ),
+    );
+  }
+  async roomPlan(expectedUserId: string, plan: PlanAction): Promise<PlanView> {
+    return planView.parse(
+      await this.sendJson<unknown>(this.path("room-missed"), {
+        expectedUserId,
+        plan,
+      }),
+    );
+  }
   private readonly basePath: string;
   /**
    * The transport this client was built on. The lazily loaded account
@@ -996,6 +1028,26 @@ export class StudioApi {
     return response.id && watch.ids.includes(response.id) ? response.id : null;
   }
 
+  async shareAssignment(
+    roomId: string,
+    expectedUserId: string,
+    assignmentUpdate: {
+      id: string;
+      state: string;
+      sendId: string;
+      text: string;
+      confirmed: true;
+      thread?: string;
+    },
+  ): Promise<string> {
+    return roomSendContract.response.parse(
+      await this.sendJson<unknown>(this.path("room-missed"), {
+        roomId,
+        expectedUserId,
+        assignmentUpdate,
+      }),
+    ).messageId;
+  }
   async roomAssignment(
     roomId: string,
     expectedUserId: string,

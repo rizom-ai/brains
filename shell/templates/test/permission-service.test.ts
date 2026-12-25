@@ -1,8 +1,11 @@
 import { describe, it, expect, beforeEach } from "bun:test";
 import { hashInterfacePrincipal } from "@brains/contracts";
 import {
+  EntityActionPermissionError,
   PermissionService,
   UserPermissionLevelSchema,
+  groupActionPolicyConfigSchema,
+  mergeGroupActions,
 } from "../src/permission-service";
 import type {
   EntityActionPolicyRule,
@@ -932,5 +935,154 @@ describe("entity action floors", () => {
     expect(
       overridden.canPerformEntityAction("trusted", "vocabulary", "create"),
     ).toBe(false);
+  });
+});
+
+describe("group rights", () => {
+  const service = new PermissionService({
+    entityActions: {
+      "*": { create: "admin", update: "admin", publish: "admin" },
+      summary: { update: "never" },
+    },
+    groupActions: {
+      Team: { note: ["create", "update"] },
+      Board: { "*": ["create", "update"], post: ["update"] },
+    },
+  });
+
+  it("grants an action on a type to a group below the required role", () => {
+    expect(
+      service.canPerformEntityAction("trusted", "note", "update", ["Team"]),
+    ).toBe(true);
+    expect(() =>
+      service.assertEntityActionAllowed("note", "update", undefined, ["Team"]),
+    ).not.toThrow();
+    // Neither another action nor another type comes along.
+    expect(
+      service.canPerformEntityAction("trusted", "note", "publish", ["Team"]),
+    ).toBe(false);
+    expect(
+      service.canPerformEntityAction("trusted", "post", "update", ["Team"]),
+    ).toBe(false);
+  });
+
+  it('grants every type through "*"', () => {
+    expect(
+      service.canPerformEntityAction("public", "link", "create", ["Board"]),
+    ).toBe(true);
+  });
+
+  it('prefers a type\'s own entry over "*" for that group', () => {
+    expect(
+      service.canPerformEntityAction("trusted", "post", "update", ["Board"]),
+    ).toBe(true);
+    expect(
+      service.canPerformEntityAction("trusted", "post", "create", ["Board"]),
+    ).toBe(false);
+  });
+
+  it("combines the grants of all the caller's groups", () => {
+    const both = new PermissionService({
+      entityActions: { "*": { create: "admin" } },
+      groupActions: { Team: { note: [] }, Board: { "*": ["create"] } },
+    });
+    expect(
+      both.canPerformEntityAction("trusted", "note", "create", ["Team"]),
+    ).toBe(false);
+    expect(
+      both.canPerformEntityAction("trusted", "note", "create", [
+        "Team",
+        "Board",
+      ]),
+    ).toBe(true);
+  });
+
+  it("knows whether any group is granted anything", () => {
+    expect(service.hasGroupActions()).toBe(true);
+    expect(new PermissionService({}).hasGroupActions()).toBe(false);
+  });
+
+  it("matches group names trimmed and case-insensitively", () => {
+    expect(
+      service.canPerformEntityAction("trusted", "note", "update", [" tEAM "]),
+    ).toBe(true);
+    const padded = new PermissionService({
+      entityActions: { "*": { update: "admin" } },
+      groupActions: { " team ": { note: ["update"] } },
+    });
+    expect(
+      padded.canPerformEntityAction("trusted", "note", "update", ["Team"]),
+    ).toBe(true);
+  });
+
+  it("changes nothing for a caller without a granted group", () => {
+    const refusal =
+      "Updating `note` requires Admin permission; your current permission is Trusted.";
+    for (const groups of [undefined, [], ["Guests"]]) {
+      expect(
+        service.canPerformEntityAction("trusted", "note", "update", groups),
+      ).toBe(false);
+      const attempt = (): void =>
+        service.assertEntityActionAllowed("note", "update", "trusted", groups);
+      expect(attempt).toThrow(EntityActionPermissionError);
+      expect(attempt).toThrow(refusal);
+    }
+    expect(service.canPerformEntityAction("admin", "note", "update")).toBe(
+      true,
+    );
+  });
+
+  it("never overrides a never", () => {
+    expect(
+      service.canPerformEntityAction("admin", "summary", "update", ["Board"]),
+    ).toBe(false);
+    expect(() =>
+      service.assertEntityActionAllowed("summary", "update", "admin", [
+        "Board",
+      ]),
+    ).toThrow("is not allowed through system tools");
+
+    const floored = new PermissionService(
+      { groupActions: { Team: { memo: ["update"] } } },
+      {
+        entityActionFloor: (): EntityActionPolicyRule => ({ update: "never" }),
+      },
+    );
+    expect(
+      floored.canPerformEntityAction("admin", "memo", "update", ["Team"]),
+    ).toBe(false);
+  });
+
+  it("names the groups granted an action, as configured", () => {
+    expect(service.groupsGranted("note", "update")).toEqual(["Team", "Board"]);
+    expect(service.groupsGranted("post", "create")).toEqual([]);
+    expect(service.groupsGranted("summary", "update")).toEqual([]);
+    expect(new PermissionService({}).groupsGranted("note", "update")).toEqual(
+      [],
+    );
+  });
+
+  it("rejects invalid shapes and publish without update", () => {
+    const accepts = (config: unknown): boolean =>
+      groupActionPolicyConfigSchema.safeParse(config).success;
+
+    expect(accepts({ Team: { note: ["create"], "*": [] } })).toBe(true);
+    expect(accepts({ Team: { note: ["update", "publish"] } })).toBe(true);
+    expect(accepts({ Team: { note: ["approve"] } })).toBe(false);
+    expect(accepts({ Team: { note: "update" } })).toBe(false);
+    expect(accepts({ Team: ["update"] })).toBe(false);
+    expect(accepts({ Team: { note: ["publish"] } })).toBe(false);
+    expect(accepts({ Team: { "*": ["create", "publish"] } })).toBe(false);
+  });
+
+  it("merges spellings of one group under the first", () => {
+    expect(
+      mergeGroupActions(
+        { Team: { note: ["create"], link: ["create"] } },
+        undefined,
+        { "team ": { note: ["update"] } },
+      ),
+    ).toEqual({ Team: { note: ["update"], link: ["create"] } });
+    expect(mergeGroupActions(undefined)).toBeUndefined();
   });
 });

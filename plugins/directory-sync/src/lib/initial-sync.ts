@@ -177,6 +177,7 @@ async function queueStartupBatches(
       });
       batch = reconciled.batch;
     } else {
+      await directorySync.settleMovedFiles();
       batch = await directorySync.queueSyncBatch(context, INITIAL_SYNC_SOURCE);
     }
   } catch (error) {

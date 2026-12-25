@@ -47,6 +47,38 @@ describe("messages the brain was told to forget", () => {
     );
   });
 
+  it("leave what was said after a removed mention unanswered", async () => {
+    await suite.harness.installPlugin(
+      createChatPlugin({ adapters: { matrix: baseMatrixConfig } }),
+    );
+    const id = "matrix:!room%3Abrain.example.com";
+    const thread = createThread({
+      id,
+      channelId: id,
+      adapter: { name: "matrix" },
+    });
+    const mention = createMessage({ id: "$gone", text: "@brain which one?" });
+    const chatter = createMessage({
+      id: "$kept",
+      text: "The blue one, I think",
+      isMention: false,
+      author: { ...mention.author, userId: "@jo:brain.example.com" },
+    });
+    await suite.harness
+      .getMockShell()
+      .getMessageBus()
+      .send({
+        type: roomForgetContract.name,
+        payload: { messageIds: ["$gone"] },
+        sender: "matrix-server",
+      });
+    await MockChatSdk.instances[0]?.handlers.mentions[0]?.(thread, chatter, {
+      skipped: [mention],
+      totalSinceLastHandler: 2,
+    });
+    expect(suite.agentService.chat).not.toHaveBeenCalled();
+  });
+
   it("are not kept in mind for ever", async () => {
     const rows = new Map<string, { at: number }>();
     let now = 0;

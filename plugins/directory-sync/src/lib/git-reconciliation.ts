@@ -8,6 +8,7 @@ import { z } from "@brains/utils/zod";
 import type {
   BatchMetadata,
   BatchResult,
+  FileRename,
   GitReconciliationCheckpoint,
   GitReconciliationDelta,
   IDirectorySync,
@@ -15,6 +16,7 @@ import type {
 } from "../types";
 import { gitReconciliationCheckpointSchema } from "../types/results";
 import type { MatchesHead } from "./file-watcher";
+import { withSidecars } from "./settle-renames";
 
 const storedCheckpointSchema = z.object({
   checkpoint: gitReconciliationCheckpointSchema.optional(),
@@ -165,7 +167,7 @@ export class GitReconciliationService {
       );
     }
     options.signal?.throwIfAborted();
-    return this.queueCurrentDelta(options);
+    return this.queueCurrentDelta(options, pulled.renames);
   }
 
   /** Replay an already-mutated checkout during startup without another pull. */
@@ -175,8 +177,10 @@ export class GitReconciliationService {
     return this.queueCurrentDelta(options);
   }
 
+  /** `pulledRenames` stand in for the delta's own where a full scan has none. */
   private async queueCurrentDelta(
     options: QueueReconciliationOptions,
+    pulledRenames: FileRename[] = [],
   ): Promise<GitReconciliationResult> {
     // The lease used to refuse a cancelled turn on the caller's behalf. It is
     // gone, so refusing is this method's job: nothing below is worth starting
@@ -219,6 +223,10 @@ export class GitReconciliationService {
       });
 
     if (delta.mode === "full") {
+      if (complete) {
+        await options.directorySync.settleRenames(pulledRenames);
+        await options.directorySync.settleMovedFiles();
+      }
       const batch = await options.directorySync.queueSyncBatch(
         options.context,
         options.source,
@@ -235,13 +243,22 @@ export class GitReconciliationService {
       };
     }
 
+    const settled = await this.settleDeltaRenames(
+      options.directorySync,
+      delta.renames ?? [],
+      complete,
+    );
+    const changed = delta.files.filter((path) => !settled.has(path));
+    const deletedFiles = delta.deletedFiles.filter(
+      (path) => !settled.has(path),
+    );
     // Auto-sync commits the brain's own exports, so the delta lists them
     // again; a file that is already its stored entity has nothing to import.
     const files =
-      delta.files.length === 0
+      changed.length === 0
         ? []
-        : await options.directorySync.withoutStoredEchoes(delta.files);
-    if (files.length === 0 && delta.deletedFiles.length === 0) {
+        : await options.directorySync.withoutStoredEchoes(changed);
+    if (files.length === 0 && deletedFiles.length === 0) {
       if (delta.files.length > 0) {
         options.directorySync.ignorePulledWatchPaths(
           delta.files,
@@ -261,16 +278,13 @@ export class GitReconciliationService {
     // Recorded under the batch that deletes them, before it is queued: an
     // export in between would write back a file the pull removed.
     const batchId = createId();
-    await options.directorySync.recordPendingPullDeletes(
-      delta.deletedFiles,
-      batchId,
-    );
+    await options.directorySync.recordPendingPullDeletes(deletedFiles, batchId);
     const batch = await options.directorySync.queueSyncBatch(
       options.context,
       options.source,
       { ...options.metadata, batchId },
       files,
-      delta.deletedFiles,
+      deletedFiles,
     );
     if (batch) {
       // The batch imports and deletes what the pull changed; the watcher
@@ -285,10 +299,31 @@ export class GitReconciliationService {
     return {
       mode: delta.mode,
       files,
-      deletedFiles: delta.deletedFiles,
+      deletedFiles,
       batch,
       checkpointAdvanced: batch !== null,
     };
+  }
+
+  /**
+   * Rename the entities of a delta's renamed files, and answer the paths that
+   * settles. While plugins still register, nobody who follows a rename hears
+   * of it yet: both files then wait for the full scan the next sync makes.
+   */
+  private async settleDeltaRenames(
+    directorySync: IDirectorySync,
+    renames: FileRename[],
+    complete: boolean,
+  ): Promise<Set<string>> {
+    if (renames.length === 0) return new Set();
+    if (!complete) {
+      await this.requireFullScan();
+      return withSidecars(renames.flatMap(({ from, to }) => [from, to]));
+    }
+    const settled = await directorySync.settleRenames(renames);
+    // The file under its new name stays, to be compared with the renamed
+    // entity like any other changed file.
+    return withSidecars(settled.map(({ from }) => from));
   }
 }
 

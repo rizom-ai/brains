@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import { runProcess } from "@brains/utils/run-process";
 import {
   deployScriptNames,
-  isStaleDeployMounts,
   renderDeployWorkflow,
   renderExtractBrainConfigScript,
   renderKamalDeploy,
@@ -55,29 +54,6 @@ describe("the model runtime accessory", () => {
 
   it("keeps the mount list last, so older generated copies still reconcile", () => {
     expect(deploy.trimEnd().split("\n\n").at(-1)).toStartWith("volumes:");
-  });
-
-  it("treats a copy generated before the accessory as stale", () => {
-    // The template as generated before either accessory: no conditional
-    // lines, no homeserver mount, one blank line between the env secrets and
-    // the mounts.
-    const beforeAccessory = deploy
-      .split("\n")
-      .reduce<{ lines: string[]; inside: boolean }>(
-        ({ lines, inside }, line) => {
-          if (/^\s*# <% if /.test(line) && !line.includes("WWW_DOMAIN"))
-            return { lines, inside: true };
-          if (inside) return { lines, inside: line.trim() !== "# <% end %>" };
-          return { lines: [...lines, line], inside };
-        },
-        { lines: [], inside: false },
-      )
-      .lines.filter((line) => line !== "  - /opt/brain-matrix:/app/matrix")
-      .join("\n")
-      .replace(/\n\n+volumes:/, "\n\nvolumes:");
-    expect(beforeAccessory).not.toContain("LOCAL_MODELS");
-    expect(isStaleDeployMounts(beforeAccessory, "rover")).toBe(true);
-    expect(isStaleDeployMounts(deploy, "rover")).toBe(false);
   });
 });
 

@@ -1,10 +1,15 @@
 import type { Plugin } from "@brains/plugins";
 import {
   entityActionPolicyConfigSchema,
+  groupActionPolicyConfigSchema,
+  mergeGroupActions,
   type EntityActionPolicyConfig,
+  type EntityActionPolicyRule,
   type EntityActionRequiredLevel,
+  type GroupActionPolicyConfig,
   type PermissionConfig,
 } from "@brains/templates";
+import { formatZodIssues } from "@brains/utils/zod-issues";
 import type { BrainDefinition } from "../brain-definition";
 import type { InstanceOverrides } from "../instance-overrides";
 
@@ -51,6 +56,13 @@ export function buildPermissions(
   );
   validatePublishPolicy(entityActions);
 
+  const groupActions = mergeGroupActions(
+    parseGroupActions(definitionPerms?.groupActions),
+    parseGroupActions(bundlePerms?.groupActions),
+    parseGroupActions(yamlPerms?.groupActions),
+  );
+  validateGroupActions(groupActions, entityActions);
+
   return {
     permissions: {
       ...permissionDefaults,
@@ -64,6 +76,7 @@ export function buildPermissions(
       ...(yamlPerms?.trusted && { trusted: yamlPerms.trusted }),
       ...(yamlPerms?.rules && { rules: yamlPerms.rules }),
       ...(entityActions && { entityActions }),
+      ...(groupActions && { groupActions }),
     },
   };
 }
@@ -162,6 +175,48 @@ const ENTITY_ACTION_RESTRICTIVENESS: Record<EntityActionRequiredLevel, number> =
     never: 3,
   };
 
+function resolveEntityActions(
+  policy: EntityActionPolicyConfig,
+  entityType: string,
+): EntityActionPolicyRule {
+  return {
+    ...(policy["*"] ?? {}),
+    ...(policy[entityType] ?? {}),
+  };
+}
+
+function parseGroupActions(
+  config: PermissionConfig["groupActions"],
+): GroupActionPolicyConfig | undefined {
+  const parsed = groupActionPolicyConfigSchema.optional().safeParse(config);
+  if (!parsed.success) {
+    throw new Error(`Invalid group actions: ${formatZodIssues(parsed.error)}`);
+  }
+  return parsed.data;
+}
+
+/** `never` is absolute, so granting such an action by name is a mistake. */
+function validateGroupActions(
+  groupActions: GroupActionPolicyConfig | undefined,
+  policy: EntityActionPolicyConfig | undefined,
+): void {
+  if (!groupActions || !policy) return;
+
+  for (const [group, grants] of Object.entries(groupActions)) {
+    for (const [entityType, actions] of Object.entries(grants)) {
+      // A "*" grant simply does not reach the actions set to never.
+      if (entityType === "*") continue;
+      const resolved = resolveEntityActions(policy, entityType);
+      const forbidden = actions.find((action) => resolved[action] === "never");
+      if (forbidden) {
+        throw new Error(
+          `Invalid group actions for "${group}": "${forbidden}" on "${entityType}" is set to never, which no group can override`,
+        );
+      }
+    }
+  }
+}
+
 /** Publishing must never be easier than editing. */
 function validatePublishPolicy(
   policy: EntityActionPolicyConfig | undefined,
@@ -169,10 +224,7 @@ function validatePublishPolicy(
   if (!policy) return;
 
   for (const entityType of Object.keys(policy)) {
-    const resolved = {
-      ...(policy["*"] ?? {}),
-      ...(policy[entityType] ?? {}),
-    };
+    const resolved = resolveEntityActions(policy, entityType);
     if (!resolved.update || !resolved.publish) continue;
 
     if (

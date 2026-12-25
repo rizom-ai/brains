@@ -295,6 +295,68 @@ describe("preview login", () => {
   });
 });
 
+describe("the preview framed in Studio", () => {
+  function framed(url: string, cookie = ""): Request {
+    return new Request(url, {
+      headers: { cookie, "sec-fetch-dest": "iframe" },
+    });
+  }
+  function login(issuer: string, previewUrl: string): PreviewLogin {
+    return new PreviewLogin({
+      issuer,
+      previewUrl,
+      activeSession: adminSession,
+      sessionAccess: async (): Promise<PreviewAccess> => "admin",
+      now: (): number => 0,
+    });
+  }
+  const local = "http://localhost:8199";
+  const localPreview = "http://preview.localhost:8199";
+
+  // To a browser localhost and preview.localhost are two sites, so in the
+  // frame it neither keeps nor sends a Lax cookie.
+  it("signs in locally with a cookie a cross-site frame keeps, for Studio alone", async () => {
+    const auth = login(local, preview);
+    const initial = await auth.authorize(framed(`${localPreview}${draft}`));
+    const callback = redirect(
+      await auth.approve(framed(redirect(initial)), local),
+    );
+    const binding = initial?.headers.get("set-cookie") ?? "";
+    const accepted = await auth.authorize(
+      framed(callback, binding.split(";")[0]),
+    );
+    expect(redirect(accepted)).toBe(draft);
+    const grant = accepted?.headers.get("set-cookie") ?? "";
+    for (const cookie of [binding, grant]) {
+      expect(cookie).toContain("; HttpOnly");
+      expect(cookie).toContain("; SameSite=None;");
+      expect(cookie).toEndWith("; Secure; Partitioned");
+    }
+    expect(
+      await auth.authorize(framed(localPreview, grant.split(";")[0])),
+    ).toBeNull();
+  });
+
+  it("says what to do when the browser keeps no login in the frame", async () => {
+    const auth = login(local, preview);
+    const initial = await auth.authorize(framed(localPreview));
+    const callback = redirect(
+      await auth.approve(framed(redirect(initial)), local),
+    );
+    const answer = await auth.authorize(framed(callback));
+    expect(answer?.status).toBe(400);
+    expect(answer?.headers.has("set-cookie")).toBe(false);
+    expect(await answer?.text()).toContain("Open preview");
+  });
+
+  it("keeps the Lax cookie in a local tab, and everywhere on a deployed brain", async () => {
+    cookieOf(await login(local, preview).authorize(request(localPreview)));
+    const deployed = await login(site, preview).authorize(framed(preview));
+    expect(cookieOf(deployed)).toStartWith("__Host-");
+    expect(deployed?.headers.get("set-cookie")).not.toContain("Partitioned");
+  });
+});
+
 it("expires pending logins after five minutes and codes after one minute, including time in the session check", async () => {
   let now = 0;
   let delay = 0;

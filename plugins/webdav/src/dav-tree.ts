@@ -20,6 +20,7 @@ import {
   assetRefSchema,
   type ContentVisibility,
   type ServiceEntityReads,
+  type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 
 /** The entity reads the drive is made of. */
@@ -36,6 +37,11 @@ export type DavReader = Pick<
   | "statAsset"
   | "openAsset"
 >;
+
+/** The records kept for a person's groups, as the runtime reads them. */
+export type GroupRecords = ReturnType<ServiceRuntime["groupRecords"]>;
+/** Those records, as one request's reads admit them. */
+export type KeptTargets = Awaited<ReturnType<GroupRecords["keptTargets"]>>;
 
 /** An entry near another, as the file it is on the drive. */
 export interface RelatedEntry {
@@ -134,11 +140,16 @@ const CONTENT_TYPES: Record<string, string> = {
  * caller's visibility scope. Which entity a path names is whatever
  * `@brains/entity-placement` says, so the drive, the sync directory and the
  * content repository never disagree. Nothing outside the scope is listed or
- * resolved: it is indistinguishable from a path that does not exist.
+ * resolved, but what is kept for a group the caller is in: it is
+ * indistinguishable from a path that does not exist.
  */
 export class DavTree {
   private readonly reader: DavReader;
-  private readonly scope: ContentVisibility;
+  /** What every read of the tree admits: the scope, and the groups' records. */
+  private readonly admits: {
+    visibilityScope: ContentVisibility;
+    keptTargets?: KeptTargets;
+  };
   private readonly containment: Containment;
   /** Every type's folder exists, empty or not: what a sync client sees. */
   private readonly everyType: boolean;
@@ -146,10 +157,14 @@ export class DavTree {
   constructor(
     reader: DavReader,
     scope: ContentVisibility,
-    options: { everyType?: boolean } = {},
+    options: { everyType?: boolean; keptTargets?: KeptTargets } = {},
   ) {
     this.reader = reader;
-    this.scope = scope;
+    const { keptTargets = [] } = options;
+    this.admits = {
+      visibilityScope: scope,
+      ...(keptTargets.length > 0 && { keptTargets }),
+    };
     this.containment = containmentOf(reader);
     this.everyType = options.everyType ?? false;
   }
@@ -200,10 +215,12 @@ export class DavTree {
     files: DavFile[];
   }> {
     const counts = new Map(
-      (await this.reader.getEntityCounts(this.scope)).map((row) => [
-        row.entityType,
-        row.count,
-      ]),
+      (
+        await this.reader.getEntityCounts(
+          this.admits.visibilityScope,
+          this.admits.keptTargets,
+        )
+      ).map((row) => [row.entityType, row.count]),
     );
     const folders = this.reader
       .getEntityTypes()
@@ -309,7 +326,7 @@ export class DavTree {
     const page = await this.reader.queryEntityHierarchy({
       entityType,
       prefix: first === undefined ? null : [first, ...rest],
-      visibilityScope: this.scope,
+      ...this.admits,
       limit: HIERARCHY_PAGE,
       offset,
       source: true,
@@ -356,14 +373,14 @@ export class DavTree {
     if (!origin) return undefined;
     const nearest = await this.nearestTo(origin.entity, limit);
     if (nearest === "unindexed") return nearest;
-    // Read again at this caller's scope: only what they may see, and only
+    // Read again as this caller: only what they may see, and only
     // what has a file, is named.
     const entries = await Promise.all(
       nearest.map(async (near): Promise<RelatedEntry | undefined> => {
         const entity = await this.reader.getEntityRaw({
           entityType: near.entityType,
           id: near.entityId,
-          visibilityScope: this.scope,
+          ...this.admits,
           source: true,
         });
         const file = entity ? await this.fileOf(entity) : undefined;
@@ -414,17 +431,17 @@ export class DavTree {
         excludeTypes: this.reader
           .getEntityTypes()
           .filter((type) => storesBytes(type) || OWN_RECORDS.has(type)),
-        visibilityScope: this.scope,
+        ...this.admits,
       },
     });
-    // Read again at this caller's scope: only what they may see, and only
+    // Read again as this caller: only what they may see, and only
     // what has a file, is named.
     const entries = await Promise.all(
       found.map(async (hit): Promise<FoundEntry | undefined> => {
         const entity = await this.reader.getEntityRaw({
           entityType: hit.entity.entityType,
           id: hit.entity.id,
-          visibilityScope: this.scope,
+          ...this.admits,
           source: true,
         });
         const file = entity ? await this.fileOf(entity) : undefined;
@@ -456,7 +473,7 @@ export class DavTree {
           .getEntityTypes()
           .filter((type) => !storesBytes(type) && !OWN_RECORDS.has(type)),
         limit,
-        visibilityScope: this.scope,
+        ...this.admits,
       });
     } catch (error) {
       if (error instanceof SemanticIndexingDisabledError) return "unindexed";
@@ -470,7 +487,7 @@ export class DavTree {
     const entity = await this.reader.getEntityRaw({
       entityType,
       id,
-      visibilityScope: this.scope,
+      ...this.admits,
       source: true,
     });
     const file = entity ? await this.fileOf(entity) : undefined;
@@ -499,7 +516,7 @@ export class DavTree {
     const entity = await this.reader.getEntityRaw({
       entityType,
       id,
-      visibilityScope: this.scope,
+      ...this.admits,
       source: true,
     });
     const file = entity ? await this.fileOf(entity) : undefined;

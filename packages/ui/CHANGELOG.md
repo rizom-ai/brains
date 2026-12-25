@@ -1,5 +1,75 @@
 # @rizom/brain-ui
 
+## 0.2.0-alpha.1218
+
+No changes in this release.
+
+## 0.2.0-alpha.1217
+
+No changes in this release.
+
+## 0.2.0-alpha.1216
+
+No changes in this release.
+
+## 0.2.0-alpha.1215
+
+No changes in this release.
+
+## 0.2.0-alpha.1214
+
+No changes in this release.
+
+## 0.2.0-alpha.1213
+
+No changes in this release.
+
+## 0.2.0-alpha.1212
+
+No changes in this release.
+
+## 0.2.0-alpha.1211
+
+### Patch Changes
+
+- [#1985](https://github.com/rizom-ai/brains/pull/1985) [`6c20885`](https://github.com/rizom-ai/brains/commit/6c20885ebed88e5dac4bdd81384bf5eb6c2e06b6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain no longer starts with a public note about its own seed content. `brain init` explains `seed-content/` in the project's `README.md` instead. A brain that already has the note ("Personal Brain Seed Content", "Brain Seed Content", "Headless Brain Seed Content" or "Team seed content") keeps it; delete it like any other note.
+
+  The professional home page links an area of expertise only when the site has a topic page for it, and shows the others as text instead of dead links.
+
+  Saving an image's or document's details in Studio while someone else changes it is reported as a conflict instead of as saved.
+
+## 0.2.0-alpha.1210
+
+No changes in this release.
+
+## 0.2.0-alpha.1209
+
+No changes in this release.
+
+## 0.2.0-alpha.1208
+
+No changes in this release.
+
+## 0.2.0-alpha.1207
+
+No changes in this release.
+
+## 0.2.0-alpha.1206
+
+No changes in this release.
+
+## 0.2.0-alpha.1205
+
+No changes in this release.
+
+## 0.2.0-alpha.1204
+
+No changes in this release.
+
+## 0.2.0-alpha.1203
+
+No changes in this release.
+
 ## 0.2.0-alpha.1202
 
 No changes in this release.

@@ -82,6 +82,70 @@ export type EntityActionPolicyConfigInput = z.input<
 export type EntityActionPolicyEntry = EntityActionPolicyRule;
 export type EntityActionPolicy = EntityActionPolicyConfig;
 
+/** The actions a people group is granted, by entity type or "*". */
+export const groupActionPolicyRuleSchema: z.ZodRecord<
+  z.ZodString,
+  z.ZodArray<typeof EntityActionSchema>
+> = z.record(
+  z.string(),
+  z
+    .array(EntityActionSchema)
+    .refine(
+      (actions) => !actions.includes("publish") || actions.includes("update"),
+      "granting publish requires update as well",
+    ),
+);
+
+export type GroupActionPolicyRule = z.output<
+  typeof groupActionPolicyRuleSchema
+>;
+
+export const groupActionPolicyConfigSchema: z.ZodRecord<
+  z.ZodString,
+  typeof groupActionPolicyRuleSchema
+> = z.record(z.string(), groupActionPolicyRuleSchema);
+
+export type GroupActionPolicyConfig = z.output<
+  typeof groupActionPolicyConfigSchema
+>;
+export type GroupActionPolicyConfigInput = z.input<
+  typeof groupActionPolicyConfigSchema
+>;
+
+/** Group names compare trimmed and case-insensitively. */
+export function normalizeGroupName(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+/**
+ * Add later sources to earlier ones: a type's action list replaces that
+ * group's earlier list for the type. Spellings of one group's name merge
+ * under the first.
+ */
+export function mergeGroupActions(
+  ...sources: Array<GroupActionPolicyConfigInput | undefined>
+): GroupActionPolicyConfig | undefined {
+  if (!sources.some(Boolean)) return undefined;
+
+  const groups = new Map<
+    string,
+    { name: string; rule: GroupActionPolicyRule }
+  >();
+  for (const source of sources) {
+    for (const [name, rule] of Object.entries(source ?? {})) {
+      const key = normalizeGroupName(name);
+      const existing = groups.get(key);
+      groups.set(key, {
+        name: existing?.name ?? name,
+        rule: { ...existing?.rule, ...rule },
+      });
+    }
+  }
+  return Object.fromEntries(
+    [...groups.values()].map(({ name, rule }) => [name, rule]),
+  );
+}
+
 const ACTION_LABELS: Record<EntityAction, string> = {
   create: "Creating",
   update: "Updating",
@@ -130,6 +194,8 @@ export interface PermissionConfig {
   trusted?: string[];
   rules?: PermissionRuleInput[];
   entityActions?: EntityActionPolicyConfigInput;
+  /** Actions people groups may take on top of what their role allows. */
+  groupActions?: GroupActionPolicyConfigInput;
 }
 
 export class EntityActionPermissionError extends Error {
@@ -199,6 +265,7 @@ export class PermissionService {
   private rules: PermissionRule[];
   private spaces: string[];
   private entityActions?: EntityActionPolicyConfig;
+  private readonly groupActions: GroupActionPolicyConfig;
   private readonly entityActionFloor?: PermissionServiceOptions["entityActionFloor"];
 
   constructor(
@@ -225,6 +292,10 @@ export class PermissionService {
         config.entityActions,
       );
     }
+    this.groupActions =
+      mergeGroupActions(
+        groupActionPolicyConfigSchema.optional().parse(config.groupActions),
+      ) ?? {};
   }
 
   /**
@@ -353,21 +424,62 @@ export class PermissionService {
     return this.getEntityActionRequiredLevel(entityType, action);
   }
 
+  /** Whether any group is granted anything: without it, nobody's groups matter. */
+  hasGroupActions(): boolean {
+    return Object.keys(this.groupActions).length > 0;
+  }
+
+  /**
+   * The configured groups, as written in config, that are granted an action
+   * on a type. A type's own entry wins over the group's "*", and no group is
+   * granted an action whose required level is `never`.
+   */
+  groupsGranted(entityType: string, action: EntityAction): string[] {
+    if (this.getEntityActionRequiredLevel(entityType, action) === "never") {
+      return [];
+    }
+    return Object.entries(this.groupActions)
+      .filter(([, rule]) => {
+        const actions = Object.hasOwn(rule, entityType)
+          ? rule[entityType]
+          : rule["*"];
+        return actions?.includes(action) ?? false;
+      })
+      .map(([name]) => name);
+  }
+
+  private isGrantedByGroup(
+    entityType: string,
+    action: EntityAction,
+    groups: readonly string[] | undefined,
+  ): boolean {
+    if (!groups?.length) return false;
+    const callerGroups = new Set(groups.map(normalizeGroupName));
+    return this.groupsGranted(entityType, action).some((name) =>
+      callerGroups.has(normalizeGroupName(name)),
+    );
+  }
+
   canPerformEntityAction(
     userLevel: UserPermissionLevel | undefined,
     entityType: string,
     action: EntityAction,
+    groups?: readonly string[],
   ): boolean {
     const requiredLevel = this.getEntityActionRequiredLevel(entityType, action);
     if (!requiredLevel) return true;
     if (requiredLevel === "never") return false;
-    return this.hasPermission(userLevel ?? "public", requiredLevel);
+    return (
+      this.hasPermission(userLevel ?? "public", requiredLevel) ||
+      this.isGrantedByGroup(entityType, action, groups)
+    );
   }
 
   assertEntityActionAllowed(
     entityType: string,
     action: EntityAction,
     userLevel: UserPermissionLevel | undefined,
+    groups?: readonly string[],
   ): void {
     const requiredLevel = this.getEntityActionRequiredLevel(entityType, action);
     if (!requiredLevel) return;
@@ -379,6 +491,7 @@ export class PermissionService {
 
     const callerLevel = userLevel ?? "public";
     if (this.hasPermission(callerLevel, requiredLevel)) return;
+    if (this.isGrantedByGroup(entityType, action, groups)) return;
 
     throw new EntityActionPermissionError({
       entityType,

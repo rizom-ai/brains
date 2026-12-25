@@ -1,5 +1,6 @@
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
+import { withoutAddress } from "./without-address";
 
 export interface ButtondownConfig {
   apiKey: string;
@@ -102,6 +103,33 @@ const subscriberSchema: z.ZodObject<
 export type Subscriber = z.output<typeof subscriberSchema>;
 
 /**
+ * A subscriber as Buttondown sends one. API versions since 2024-08-01 name
+ * the address `email_address` and the status `type`; which version answers
+ * depends on the API key. The status can be any of theirs, such as "premium".
+ */
+const wireSubscriberSchema = z
+  .looseObject({
+    email: z.string().optional(),
+    email_address: z.string().optional(),
+    subscriber_type: z.string().optional(),
+    type: z.string().optional(),
+  })
+  .transform((sent) => ({
+    ...sent,
+    email: sent.email_address ?? sent.email,
+    subscriber_type: sent.type ?? sent.subscriber_type,
+  }));
+
+const readSubscriber = (payload: unknown): Subscriber =>
+  subscriberSchema.parse(wireSubscriberSchema.parse(payload));
+
+/** What Buttondown calls a new address it already has. */
+const DUPLICATE_CODES: ReadonlySet<string | undefined> = new Set([
+  "email_already_exists",
+  "subscriber_already_exists",
+]);
+
+/**
  * Buttondown email
  */
 const buttondownEmailSchema: z.ZodObject<
@@ -124,7 +152,7 @@ const buttondownEmailSchema: z.ZodObject<
 export type ButtondownEmail = z.output<typeof buttondownEmailSchema>;
 
 const listSubscribersResponseSchema = z.looseObject({
-  results: z.array(subscriberSchema),
+  results: z.array(z.unknown().transform(readSubscriber)),
   count: z.number(),
 });
 
@@ -181,7 +209,7 @@ export class ButtondownClient {
     const url = `${BUTTONDOWN_API_URL}${endpoint}`;
 
     this.logger.debug("Buttondown API request", {
-      endpoint,
+      endpoint: withoutAddress(endpoint),
       method: options.method ?? "GET",
     });
 
@@ -202,10 +230,10 @@ export class ButtondownClient {
         : `HTTP ${response.status}`;
       const code = error.success ? error.data.code : undefined;
       this.logger.error("Buttondown API error", {
-        endpoint,
+        endpoint: withoutAddress(endpoint),
         status: response.status,
         code,
-        error: message,
+        error: withoutAddress(message),
       });
       throw new ButtondownApiError(
         `Buttondown API error: ${message}`,
@@ -219,7 +247,8 @@ export class ButtondownClient {
 
   /**
    * Create a new subscriber
-   * Returns subscriber with subscriber_type "already_subscribed" if they exist
+   * Returns subscriber with subscriber_type "already_subscribed" if they
+   * exist, and one who unsubscribed as pending, asked by Buttondown to confirm
    */
   async createSubscriber(input: CreateSubscriberInput): Promise<Subscriber> {
     const body: {
@@ -240,10 +269,10 @@ export class ButtondownClient {
       body.tags = input.tags;
     }
 
-    this.logger.info("Creating subscriber", { email: input.email });
+    this.logger.info("Creating subscriber");
 
     try {
-      return subscriberSchema.parse(
+      return readSubscriber(
         await this.request("/subscribers", {
           method: "POST",
           body: JSON.stringify(body),
@@ -253,15 +282,44 @@ export class ButtondownClient {
       // Duplicate email - look up the existing subscriber and flag it
       if (
         error instanceof ButtondownApiError &&
-        error.code === "email_already_exists"
+        DUPLICATE_CODES.has(error.code)
       ) {
-        this.logger.info("Subscriber already exists", { email: input.email });
-        const existing = await this.getSubscriberByEmail(input.email);
-        return {
+        this.logger.info("Subscriber already exists");
+        const existing = wireSubscriberSchema.parse(
+          await this.request(`/subscribers/${encodeURIComponent(input.email)}`),
+        );
+        const returning =
+          existing.subscriber_type === "unsubscribed" &&
+          (await this.askToConfirm(input.email));
+        return subscriberSchema.parse({
           ...existing,
-          subscriber_type: "already_subscribed",
-        };
+          subscriber_type: returning ? "unactivated" : "already_subscribed",
+        });
       }
+      throw error;
+    }
+  }
+
+  /**
+   * Have Buttondown mail an unsubscribed address its confirmation. It is
+   * pending until the link is followed, also where new addresses need no
+   * confirmation: whoever asked may not be who unsubscribed. False when
+   * another sign-up just before this one already had it asked.
+   */
+  private async askToConfirm(email: string): Promise<boolean> {
+    this.logger.info("Asking an unsubscribed address to confirm");
+    try {
+      await this.request(`/subscribers/${encodeURIComponent(email)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ type: "unactivated" }),
+      });
+      return true;
+    } catch (error) {
+      if (
+        error instanceof ButtondownApiError &&
+        error.code === "subscriber_type_invalid"
+      )
+        return false;
       throw error;
     }
   }
@@ -270,7 +328,7 @@ export class ButtondownClient {
    * Get a subscriber by email address
    */
   async getSubscriberByEmail(email: string): Promise<Subscriber> {
-    return subscriberSchema.parse(
+    return readSubscriber(
       await this.request(`/subscribers/${encodeURIComponent(email)}`),
     );
   }
@@ -279,7 +337,7 @@ export class ButtondownClient {
    * Unsubscribe a subscriber by email
    */
   async unsubscribe(email: string): Promise<void> {
-    this.logger.info("Unsubscribing", { email });
+    this.logger.info("Unsubscribing");
 
     await this.request(`/subscribers/${encodeURIComponent(email)}`, {
       method: "DELETE",

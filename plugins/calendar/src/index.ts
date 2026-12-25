@@ -18,6 +18,13 @@ export {
   type EventMetadata,
 } from "./entity/schema";
 export type { CalendarEntry, Occurrence } from "./model";
+export {
+  PUBLIC_FEED_PATH,
+  publicEventSchema,
+  publicEventsSchema,
+  type PublicEvent,
+  type PublicEvents,
+} from "./public-events";
 
 /** The calendar, as a brain composes it. */
 const calendarPackage: ReturnType<typeof createCalendarPackage> =

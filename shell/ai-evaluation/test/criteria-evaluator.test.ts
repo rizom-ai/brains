@@ -2,6 +2,35 @@ import { describe, expect, it } from "bun:test";
 import { evaluateCriteria } from "../src/criteria-evaluator";
 
 describe("evaluateCriteria", () => {
+  it("requires a prior result for every follow-up, not just call order", () => {
+    const calls = [{ toolName: "scan" }, { toolName: "report" }];
+    const after = { toolName: "report", priorResults: ["scan"] };
+    const parallel = { toolName: "report", priorResults: [] };
+    for (const [tools, toolOrder, passed] of [
+      [calls, [after], true],
+      [[...calls, { toolName: "scan" }], [after], false],
+      [calls, [parallel], false],
+      [calls, [], false],
+      [[...calls, { toolName: "report" }], [parallel, after], false],
+      [[...calls, { toolName: "report" }], [after], false],
+    ] as const) {
+      const results = evaluateCriteria(
+        {
+          expectedTools: [
+            {
+              toolName: "report",
+              shouldBeCalled: true,
+              afterSingleResultOf: "scan",
+            },
+          ],
+        },
+        { text: "", toolOrder: [...toolOrder] },
+        [...tools],
+      );
+      expect(results.every((result) => result.passed)).toBe(passed);
+    }
+  });
+
   it("passes responseEquals only for a byte-for-byte match", () => {
     const exact = "# Saved note\n\nKeep **this** unchanged.";
     const results = evaluateCriteria(
@@ -256,6 +285,49 @@ describe("evaluateCriteria", () => {
       }),
     );
   });
+
+  it.each([true, false])(
+    "requires every matching call to agree with resultRefused: %s",
+    (resultRefused) => {
+      const toolName = "system_create";
+      const args = { entityType: "note" };
+      const accepted = { toolName, args, result: { success: true } };
+      const denied = {
+        toolName,
+        args,
+        result: { success: false, error: "Denied" },
+      };
+      const expected = resultRefused ? denied : accepted;
+      const other = resultRefused ? accepted : denied;
+      for (const calls of [
+        [expected, other],
+        [other, expected],
+        [expected, expected],
+        [expected, { ...other, args: { entityType: "link" } }],
+      ]) {
+        const results = evaluateCriteria(
+          {
+            expectedTools: [
+              {
+                toolName,
+                argsContain: args,
+                shouldBeCalled: true,
+                resultRefused,
+              },
+            ],
+          },
+          { text: "" },
+          calls,
+        );
+        expect(results).toContainEqual(
+          expect.objectContaining({
+            criterion: "toolResultRefused",
+            passed: !calls.includes(other),
+          }),
+        );
+      }
+    },
+  );
 
   it("passes resultRefused when the call actually succeeded", () => {
     const results = evaluateCriteria(
