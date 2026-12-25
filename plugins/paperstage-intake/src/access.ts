@@ -126,7 +126,13 @@ type Person = z.output<typeof personSchema>;
 export interface ListChange {
   action: "subscribe" | "unsubscribe";
   email: string;
+  /** The reader opened a link mailed to the address, so it is their own. */
+  confirmed?: true;
 }
+
+/** How a change went: done, waiting for the reader to confirm by mail,
+ * refused, or no list on this brain. */
+export type ListChangeResult = "done" | "confirming" | "failed" | "unavailable";
 
 /** What drawing by email takes: state, the brain's mail, and its newsletter. */
 export interface AccessRuntime {
@@ -138,8 +144,8 @@ export interface AccessRuntime {
     purpose: LinkPurpose,
     code: string,
   ): Promise<"sent" | "unavailable">;
-  /** Change the newsletter's list: done, refused, or no list on this brain. */
-  changeList(change: ListChange): Promise<"done" | "failed" | "unavailable">;
+  /** Change the newsletter's list. */
+  changeList(change: ListChange): Promise<ListChangeResult>;
   /** A browser was signed in, by the link or by the code: counted, nothing more. */
   signedIn?(how: "link" | "code"): Promise<void>;
 }
@@ -626,7 +632,12 @@ export class DrawAccess {
       return false;
     const action = current.list === "pending" ? "subscribe" : "unsubscribe";
     const result = await this.runtime
-      .changeList({ action, email: current.email })
+      .changeList({
+        action,
+        email: current.email,
+        // Kept only once the link or its code was used.
+        ...(action === "subscribe" && { confirmed: true as const }),
+      })
       .catch(() => "failed" as const);
     if (result !== "done") return false;
     return this.people.compareAndSet(person, current, {

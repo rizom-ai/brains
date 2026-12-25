@@ -16,7 +16,9 @@ import type { FetchLike } from "@brains/utils/fetch-like";
 import type { Logger } from "@brains/utils/logger";
 import { ButtondownNewsletterProvider } from "./buttondown-provider";
 import { ResendNewsletterProvider } from "./resend/resend-provider";
+import { confirmRoutes } from "./confirm-route";
 import { registerNewsletterProvider } from "./register-provider";
+import type { NewsletterSignups } from "./signup";
 import {
   signupAdmission,
   subscribeRoute,
@@ -48,6 +50,7 @@ const config: z.ZodObject<{ autoSendOnPublish: z.ZodBoolean }> = z.object({
 interface State extends SignupState {
   routes: WebRouteDefinition[];
   provider: NewsletterDeliveryProvider;
+  signups: NewsletterSignups;
 }
 
 /** Resolve at each operation, not at registration: a worker must observe a pause
@@ -109,7 +112,7 @@ export function ownerNewsletterPackage(
           group: "Publishing",
           description: "Send newsletters through Buttondown or Resend.",
           guidance:
-            "Use a separate newsletter key. Buttondown requires subscriber confirmation. Resend needs a verified sender and segment. Disconnect before switching providers or lists.",
+            "Use a separate newsletter key. Buttondown requires subscriber confirmation. Resend needs a verified sender and segment, and the brain's own email, which mails the confirmation. Disconnect before switching providers or lists.",
           afterChange: "Rebuild the site to update signup forms.",
           limit: 1,
           fields: [{ kind: "secret", key: "apiKey", label: "API key" }],
@@ -212,6 +215,7 @@ export function ownerNewsletterPackage(
         name: "owner-newsletter",
         publish: (content, metadata) =>
           run((client) => client.publish(content, metadata)),
+        signupConfirmation: () => run((client) => client.signupConfirmation()),
         createSubscriber: (subscriber) =>
           run((client) => client.createSubscriber(subscriber)),
         unsubscribe: (email) => run((client) => client.unsubscribe(email)),
@@ -221,17 +225,16 @@ export function ownerNewsletterPackage(
           Boolean(await connection.active()) &&
           run((client) => client.validateCredentials()),
       };
-      registerNewsletterProvider(runtime, live, {
+      const signups = registerNewsletterProvider(runtime, live, {
         pluginId: runtime.pluginId,
         signupAction: `/api/${runtime.pluginId}/subscribe`,
-        signupSuccessMessage:
-          "Request received. Check your inbox for any confirmation steps.",
         autoSendOnPublish: context.config.autoSendOnPublish,
         available: async () => Boolean(await connection.active()),
       });
       return {
         provider: live,
-        routes: connection.routes(),
+        signups,
+        routes: [...connection.routes(), ...confirmRoutes(signups, runtime)],
         admission: signupAdmission(runtime),
       };
     },
@@ -239,7 +242,7 @@ export function ownerNewsletterPackage(
   return withWebRoutes<typeof config, State>(
     withApiRoutes<typeof config, State>(
       withTools<typeof config, State>(service, ({ state }) =>
-        createNewsletterSubscriberTools(state.provider),
+        createNewsletterSubscriberTools(state.provider, state.signups),
       ),
       ({ state }) => [subscribeRoute(state)],
     ),
