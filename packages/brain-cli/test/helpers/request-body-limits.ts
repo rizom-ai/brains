@@ -131,9 +131,12 @@ export const REQUEST_BODY_LIMITS: Record<string, BodyLimit> = {
   "DELETE /_matrix*": homeserver,
   "POST /_matrix*": homeserver,
   "PUT /_matrix*": homeserver,
-  "DELETE /_tuwunel*": homeserver,
-  "POST /_tuwunel*": homeserver,
-  "PUT /_tuwunel*": homeserver,
+  "DELETE /_tuwunel/oidc*": homeserver,
+  "DELETE /_tuwunel/sso*": homeserver,
+  "POST /_tuwunel/oidc*": homeserver,
+  "POST /_tuwunel/sso*": homeserver,
+  "PUT /_tuwunel/oidc*": homeserver,
+  "PUT /_tuwunel/sso*": homeserver,
 
   // Forms on the site
   "POST /contact": byDefault("a form; its policy allows at most 256 KB"),
