@@ -11,6 +11,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import {
   DEFAULT_TRUSTED_PROXY,
+  trustsForwardedHost,
   visitorAddress,
   type TrustedProxy,
 } from "@brains/utils/network";
@@ -126,6 +127,12 @@ const RASTER_IMAGE = /\.(png|jpe?g|webp|gif|avif)$/i;
  */
 const IMAGE_DOCUMENT_SANDBOX =
   "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+
+function withoutForwardedHost(request: Request): Request {
+  const headers = new Headers(request.headers);
+  headers.delete("x-forwarded-host");
+  return new Request(request, { headers });
+}
 
 function resolveConfiguredRoutes(
   options: ServerManagerOptions,
@@ -293,7 +300,7 @@ export class ServerManager {
         ...(this.options.hostname ? { hostname: this.options.hostname } : {}),
         port: this.options.productionPort,
         idleTimeout: this.options.idleTimeout ?? WEBSERVER_IDLE_TIMEOUT_SECONDS,
-        fetch: async (req, server) => {
+        fetch: async (received, server) => {
           // A keep-alive connection can still carry a request after stop()
           // began; it is refused rather than added to the drain.
           if (this.stopping) {
@@ -304,12 +311,20 @@ export class ServerManager {
           }
           // Capture Bun's socket peer before routing. Headers are not peer
           // identity; behind the configured proxy one of them names the visitor.
-          const remoteAddress = server?.requestIP(req)?.address;
+          const remoteAddress = server?.requestIP(received)?.address;
+          const proxy = this.options.proxy ?? DEFAULT_TRUSTED_PROXY;
           const visitor = visitorAddress(
             remoteAddress,
-            req.headers,
-            this.options.proxy ?? DEFAULT_TRUSTED_PROXY,
+            received.headers,
+            proxy,
           );
+          // Routes read the header as the brain's own host; any other peer's
+          // copy is the client's to forge.
+          const req =
+            received.headers.has("x-forwarded-host") &&
+            !trustsForwardedHost(remoteAddress, proxy)
+              ? withoutForwardedHost(received)
+              : received;
           this.transport.set(
             req,
             Object.freeze({

@@ -406,7 +406,7 @@ Sign-in, forms and other public routes limit each visitor. The brain tells visit
 | `reverse-proxy`        | A proxy that sets or appends `X-Forwarded-For` (Kamal's proxy, nginx, Caddy, Traefik), without Cloudflare | the last `X-Forwarded-For` entry |
 | `none`                 | Nothing: the brain's port is reachable directly                                                           | the connection's own address     |
 
-A header is read only from a connection on a loopback or private network, where the proxy connects from. A connection from a public address is the visitor itself, whatever its headers say.
+A header is read only from a connection on a loopback or private network, where the proxy connects from. A connection from a public address is the visitor itself, whatever its headers say. `X-Forwarded-Host` follows the same rule: from any other connection it is dropped, and the request's own `Host` counts. A proxy that connects from a public address must pass the visitor's `Host` on unchanged.
 
 The generated deployment needs no setting: its firewall admits only Cloudflare to the web ports, Cloudflare sets `CF-Connecting-IP`, and Kamal's proxy passes it on. Set `reverse-proxy` when another proxy replaces Cloudflare: Kamal's proxy passes a client's own `CF-Connecting-IP` through unchanged, so the default would let a visitor choose their address. Set `none` when the brain is reachable without a proxy from a private network or through Docker Desktop's port forwarding, which makes every connection come from a private address.
 
