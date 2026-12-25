@@ -23,6 +23,7 @@ export {
   getStandardConfig,
   httpSettingsSchema,
   logLevelSchema,
+  parseSettings,
   reasoningEffortSchema,
   shellConfigSchema,
   STANDARD_PATHS,

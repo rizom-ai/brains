@@ -25,6 +25,7 @@ import { MessageBus, answerContract } from "@brains/messaging-service";
 import { AuthRegistry } from "@brains/plugins";
 import { createMockAuthBackend, createMockShell } from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
+import { z } from "@brains/utils/zod";
 import {
   keptRecordsOf,
   memberGroupIds,
@@ -202,6 +203,24 @@ describe("what is kept for someone's groups", () => {
     if (!tool) throw new Error(`No ${name}`);
     return tool.handler(input, context);
   }
+  /** A write as proposed and then approved, or what it was refused with. */
+  async function confirmed(
+    name: string,
+    input: unknown,
+    userId: string,
+  ): Promise<unknown> {
+    const context = at(user(userId));
+    const proposed = await run(name, input, context);
+    const confirmation = z
+      .object({
+        needsConfirmation: z.literal(true),
+        args: z.record(z.string(), z.unknown()),
+      })
+      .safeParse(proposed);
+    return confirmation.success
+      ? run(name, confirmation.data.args, context)
+      : proposed;
+  }
   const reads = [
     ["system_get", { entityType: "note", id: "minutes" }],
     ["system_get", { entityType: "note", id: "Title of minutes" }],
@@ -291,6 +310,110 @@ describe("what is kept for someone's groups", () => {
     );
     expect(JSON.stringify(open)).not.toContain("keptFor");
     expect(noted.size).toBe(0);
+  });
+
+  it("lets only an Admin change whose it is, in any form of update", async () => {
+    await keep("minutes");
+    const name = async (id: string, names: string[]): Promise<void> => {
+      const entity = await service.getEntityRaw({
+        entityType: "note",
+        id,
+        visibilityScope: "restricted",
+        source: true,
+      });
+      if (!entity) throw new Error(`Missing ${id}`);
+      await service.updateEntity({ entity: { ...entity, groups: names } });
+    };
+    const groupsOf = async (id: string): Promise<string[] | undefined> =>
+      (
+        await service.getEntity({
+          entityType: "note",
+          id,
+          visibilityScope: "restricted",
+        })
+      )?.groups;
+    await name("minutes", ["Board"]);
+    await name("open", ["Board"]);
+    const header = (visibility: string, names: string): string =>
+      `---\nvisibility: ${visibility}\ngroups: ${names}\n---\nText\n`;
+    const update = (
+      userId: string,
+      id: string,
+      operation: Record<string, unknown>,
+    ): Promise<unknown> =>
+      confirmed("system_update", { entityType: "note", id, operation }, userId);
+    for (const [id, visibility] of [
+      ["minutes", "restricted"],
+      ["open", "shared"],
+    ] as const) {
+      for (const operation of [
+        { fields: { groups: ["Staff"] } },
+        { fields: { groups: null } },
+        { document: header(visibility, "[Board, Staff]") },
+        { document: header(visibility, "[]") },
+        { edits: [{ oldText: "Board", newText: "Staff" }] },
+      ])
+        expect(await update("alice", id, operation)).toMatchObject({
+          success: false,
+          error: expect.stringContaining("Admin"),
+        });
+      expect(await groupsOf(id)).toEqual(["Board"]);
+      // The same names, or a text without them, are no change to them.
+      for (const operation of [
+        { document: header(visibility, "[Board]") },
+        { document: `---\nvisibility: ${visibility}\n---\nMore\n` },
+        { content: "Only text." },
+      ])
+        expect(await update("alice", id, operation)).toMatchObject({
+          success: true,
+        });
+      expect(await groupsOf(id)).toEqual(["Board"]);
+
+      for (const [operation, names] of [
+        [{ fields: { groups: ["Staff"] } }, ["Staff"]],
+        [{ document: header(visibility, "[Board]") }, ["Board"]],
+        [{ edits: [{ oldText: "Board", newText: "Staff" }] }, ["Staff"]],
+        [{ fields: { groups: null } }, undefined],
+      ] as const) {
+        expect(await update("ada", id, operation)).toMatchObject({
+          success: true,
+        });
+        expect(await groupsOf(id)).toEqual(names && [...names]);
+      }
+    }
+    expect(
+      await update("ada", "open", { fields: { groups: "Board" } }),
+    ).toMatchObject({ success: false });
+  });
+
+  it("lets only an Admin create a record for a group", async () => {
+    const create = async (
+      userId: string,
+      visibility: string,
+    ): Promise<unknown> =>
+      confirmed(
+        "system_create",
+        {
+          entityType: "note",
+          title: `By ${userId}`,
+          source: {
+            kind: "document",
+            document: `---\nvisibility: ${visibility}\ngroups: [Board]\n---\nText\n`,
+          },
+        },
+        userId,
+      );
+    expect(await create("alice", "shared")).toMatchObject({
+      success: false,
+      error: expect.stringContaining("Admin"),
+    });
+    // Public, it would open to everyone what is meant for a few.
+    expect(await create("ada", "public")).toMatchObject({ success: false });
+    expect(await service.listRecordsWithGroups()).toEqual([]);
+    expect(await create("ada", "restricted")).toMatchObject({ success: true });
+    expect(await service.listRecordsWithGroups()).toEqual([
+      { entityType: "note", id: "by-ada", groups: ["Board"] },
+    ]);
   });
 
   it("answers everyone else, and everywhere else, as if it did not exist", async () => {

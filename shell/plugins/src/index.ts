@@ -288,6 +288,7 @@ export {
   type HoldingGroup,
   type KeptForMember,
 } from "./service/kept-targets";
+export { followRecordGroups, nameGrantedGroups } from "./service/record-groups";
 export { createEntityReader } from "./entity/entity-reader";
 export { serviceJobStatus } from "./service/job-status";
 export { matchesToolDefinition } from "./internal/tool-definition";
@@ -608,6 +609,7 @@ export type {
 } from "@brains/entity-service";
 export {
   applyVisibilityToMarkdown,
+  extractGroupsFromMarkdown,
   extractVisibilityFromMarkdown,
   BaseEntityAdapter,
   parseTypedFrontmatter,

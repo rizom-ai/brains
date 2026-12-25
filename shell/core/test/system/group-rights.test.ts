@@ -286,6 +286,23 @@ describe("what a group may do through the system tools", () => {
     });
   });
 
+  it("a group's right to edit does not reach the groups a record names", async () => {
+    await add("note", "plan", "shared");
+    const naming = (who: string, groups: string[]): Promise<ToolResponse> =>
+      update(who, "note", "plan", { fields: { groups } });
+    const refused = {
+      success: false,
+      error: "Only an Admin changes the groups a record is kept for.",
+    };
+    expect(await naming("alice", ["Team"])).toEqual(refused);
+    expect(await naming("ada", ["Team"])).toMatchObject({ success: true });
+    expect(await naming("alice", [])).toEqual(refused);
+    expect(
+      await update("alice", "note", "plan", { content: "Amended." }),
+    ).toMatchObject({ success: true });
+    expect((await stored("note", "plan"))?.groups).toEqual(["Team"]);
+  });
+
   it("asks nobody's groups while the brain grants none anything", async () => {
     start({ entityActions: rights.entityActions });
     expect(await create("alice", "note", "plan")).toMatchObject({

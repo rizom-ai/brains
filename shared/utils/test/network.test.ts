@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { isPrivatePeer, peerNetwork, visitorAddress } from "../src/network";
+import {
+  isPrivatePeer,
+  peerNetwork,
+  trustsForwardedHost,
+  visitorAddress,
+} from "../src/network";
 
 const proxy = "172.18.0.2";
 const visitor = "203.0.113.7";
@@ -12,6 +17,19 @@ describe("peerNetwork", () => {
     expect(peerNetwork("2001:db8:1:2:3:4:5:6")).toBe("v6:2001:db8:1:2");
     expect(peerNetwork("::ffff:203.0.113.7")).toBe("v4:203.0.113");
     expect(peerNetwork("not an address")).toBeUndefined();
+  });
+});
+
+describe("trustsForwardedHost", () => {
+  it("believes the proxy's private peer, and with no proxy only this machine", () => {
+    for (const proxy of ["cloudflare", "reverse-proxy"] as const) {
+      expect(trustsForwardedHost("172.18.0.2", proxy)).toBe(true);
+      expect(trustsForwardedHost("198.51.100.1", proxy)).toBe(false);
+      expect(trustsForwardedHost(undefined, proxy)).toBe(false);
+    }
+    expect(trustsForwardedHost("172.18.0.2", "none")).toBe(false);
+    for (const peer of ["127.0.0.1", "::ffff:127.0.0.1", "::1"])
+      expect(trustsForwardedHost(peer, "none")).toBe(true);
   });
 });
 

@@ -1,3 +1,4 @@
+import { parseSettings } from "@brains/core";
 import { appConfigSchema, type AppConfig, type AppConfigInput } from "./types";
 
 /**
@@ -6,7 +7,7 @@ import { appConfigSchema, type AppConfig, type AppConfigInput } from "./types";
  */
 export function defineConfig(config: AppConfigInput): AppConfig {
   // Validate config at definition time
-  const validated = appConfigSchema.parse({
+  const validated = parseSettings(appConfigSchema, {
     ...config,
     // Ensure plugins array is preserved (not validated by schema)
     plugins: config.plugins ?? [],

@@ -83,6 +83,12 @@ export interface BaseEntity<TMetadata = Record<string, unknown>> {
   created: string;
   updated: string;
   visibility: ContentVisibility;
+  /**
+   * The people groups a record is kept for, by name; absent when there are
+   * none. On a write, absent keeps what is stored and an empty list clears
+   * it. The entity service owns it: no type's schema names it.
+   */
+  groups?: string[];
   metadata: TMetadata;
   /** SHA256 hash of content for change detection */
   contentHash: string;

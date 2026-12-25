@@ -41,11 +41,13 @@ import {
   clearingOldCookies,
   linkMail,
   type AccessRuntime,
+  type ListChangeResult,
 } from "./access";
 import {
   newsletterSubscribersContract,
   notificationsSendContract,
 } from "@brains/contracts";
+import { ownOrigins } from "./origins";
 import { busPaidCalls } from "./paid-calls";
 import { OutlineWriting, outlineRuntime } from "./outline";
 import { OutlineTidying, tidyRuntime } from "./tidy";
@@ -168,6 +170,7 @@ function accessRuntime(
         .catch(() => undefined);
     },
     state: runtime.classRuntimeState,
+    origins: ownOrigins(runtime),
     sendLink: async (
       email,
       link,
@@ -191,7 +194,7 @@ function accessRuntime(
         ? "sent"
         : "unavailable";
     },
-    changeList: async (change): Promise<"done" | "failed" | "unavailable"> => {
+    changeList: async (change): Promise<ListChangeResult> => {
       const changed = await runtime.messaging.request(
         newsletterSubscribersContract,
         change,

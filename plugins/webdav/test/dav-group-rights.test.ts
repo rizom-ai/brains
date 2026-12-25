@@ -223,6 +223,22 @@ describe("what a group may do on the drive", () => {
     expect(await stored("note", "mine")).toBeNull();
   });
 
+  it("a group's right to edit does not reach the groups a record names", async () => {
+    await start(rights);
+    await add("note", "plan", "shared");
+    const naming = doc("Plan", "visibility: shared\ngroups: [Team]\n");
+    expect(await put(alice, "plan.md", naming)).toMatchObject({
+      status: 403,
+      text: expect.stringContaining("Only an Admin changes the groups"),
+    });
+    expect((await stored("note", "plan"))?.groups).toBeUndefined();
+    expect((await put(admin, "plan.md", naming)).status).toBe(204);
+    const without = doc("Plan", "visibility: shared\ngroups: []\n");
+    expect((await put(alice, "plan.md", without)).status).toBe(403);
+    expect((await put(alice, "plan.md", doc("Amended"))).status).toBe(204);
+    expect((await stored("note", "plan"))?.groups).toEqual(["Team"]);
+  });
+
   it("asks for a person's groups only while the brain grants one something", async () => {
     const list = spyOn(auth.peopleGroups, "list");
     /** How often a refused save reads the groups, its own reads included. */

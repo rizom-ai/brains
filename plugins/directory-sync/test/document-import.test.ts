@@ -1,6 +1,13 @@
 import { createMockEntityService } from "@brains/entity-service/test";
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import type { BaseEntity } from "@brains/plugins";
@@ -155,6 +162,42 @@ describe("importing a PDF file of an asset-backed document type", () => {
     expect(result.imported).toBe(1);
     expect(upserts[0]?.entity.visibility).toBe("restricted");
     expect(upserts[0]?.stagedAsset).toBeUndefined();
+  });
+
+  it("carries the groups a document is kept for in its sidecar, apart from its metadata", async () => {
+    await dirSync.writeEntityFile({
+      entityType: "document",
+      id: "carousel",
+      content: TINY_PDF_DATA_URL,
+      visibility: "restricted",
+      groups: ["Board"],
+      contentHash: "stored",
+      created: "2026-01-01T00:00:00.000Z",
+      updated: "2026-01-01T00:00:00.000Z",
+      metadata: { filename: "carousel.pdf", mimeType: "application/pdf" },
+    });
+    expect(
+      JSON.parse(
+        readFileSync(
+          join(testDir, "document", "carousel.pdf.meta.json"),
+          "utf-8",
+        ),
+      ),
+    ).toMatchObject({ visibility: "restricted", groups: ["Board"] });
+    const upserts = captureUpserts();
+    expect((await dirSync.importEntities()).imported).toBe(1);
+    expect(upserts[0]?.entity.groups).toEqual(["Board"]);
+    expect(upserts[0]?.entity.metadata).not.toHaveProperty("groups");
+  });
+
+  it("does not import a document that names a group on a public record", async () => {
+    const upserts = captureUpserts();
+    const stage = spyOn(mockEntityService, "stageAsset");
+    writePdf({ groups: ["Board"] });
+    expect((await dirSync.importEntities()).failed).toBe(1);
+    expect(upserts).toHaveLength(0);
+    expect(stage).not.toHaveBeenCalled();
+    expect(existsSync(join(testDir, "document", "carousel.pdf"))).toBe(true);
   });
 
   it("does not restore a malformed sidecar as a public document", async () => {

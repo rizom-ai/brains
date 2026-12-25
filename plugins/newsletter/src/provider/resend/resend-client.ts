@@ -1,5 +1,6 @@
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
+import { withoutAddress } from "../lib/without-address";
 
 const RESEND_API_URL = "https://api.resend.com";
 
@@ -261,7 +262,7 @@ export class ResendNewsletterClient {
     options: RequestInit = {},
   ): Promise<unknown> {
     this.logger.debug("Resend API request", {
-      endpoint,
+      endpoint: withoutAddress(endpoint),
       method: options.method ?? "GET",
     });
     const request = this.fetchFn ?? globalThis.fetch;
@@ -282,10 +283,10 @@ export class ResendNewsletterClient {
         : `HTTP ${response.status}`;
       const code = parsed.success ? parsed.data.name : undefined;
       this.logger.error("Resend API error", {
-        endpoint,
+        endpoint: withoutAddress(endpoint),
         status: response.status,
         code,
-        error: detail,
+        error: withoutAddress(detail),
       });
       throw new ResendApiError(
         `Resend API error: ${detail}`,

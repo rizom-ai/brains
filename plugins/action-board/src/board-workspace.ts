@@ -180,10 +180,13 @@ export function createBoardHandlers(
     if (!caller) throw new SdkError("unauthenticated");
     const grouping = await definition();
     if (!grouping?.types.includes(input.entityType)) return undefined;
+    // As stored: most types read back their body alone, which holds no
+    // header, and whose own text is never read as one.
     const source = await context.entityService.getEntity({
       entityType: input.entityType,
       id: input.entityId,
       visibilityScope: permissionToVisibilityScope(caller.permission),
+      source: true,
     });
     if (!source || !isVisibleWithinScope(source.visibility, deps.visibility))
       throw new SdkError("invalid_input", {

@@ -79,7 +79,9 @@ describe("public authoring testing entry packed", () => {
           );
         }
         await runCommand(["bun", "run", "check"], project);
-        const result = await runCommand(["bun", "test"], project);
+        const result = await runCommand(["bun", "test"], project, {
+          timeoutMs: 120_000,
+        });
         expect(combinedOutput(result)).toContain(" 1 pass");
         expect(files).not.toContain("dist/test/");
         if (family === "service") {
@@ -119,7 +121,9 @@ describe("public authoring testing entry packed", () => {
       await buildAndPackFixturePackage(source, staging, destination, tarballs);
       const project = join(staging, "@example__memos");
       await runCommand(["bun", "run", "check"], project);
-      const result = await runCommand(["bun", "test"], project);
+      const result = await runCommand(["bun", "test"], project, {
+        timeoutMs: 120_000,
+      });
       expect(combinedOutput(result)).toContain(" 1 pass");
     } finally {
       await rm(root, { recursive: true, force: true });
@@ -159,6 +163,8 @@ describe("public authoring testing entry packed", () => {
           [
             "bun",
             "test",
+            // Each test boots a brain.
+            "--timeout=60000",
             "./test/reminders.test.ts",
             "./test/due-work.exercise.ts",
           ],

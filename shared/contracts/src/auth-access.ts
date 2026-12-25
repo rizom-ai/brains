@@ -8,6 +8,7 @@ import type {
   AuthSetupDeliveryInput,
 } from "./auth-admin";
 import { z } from "@brains/utils/zod";
+import { peopleGroupNameSchema } from "./entity-groups";
 import { defineChannel, type Channel } from "./channel";
 import type { JsonObject } from "./json";
 
@@ -136,13 +137,18 @@ export interface EntityReadGrantAccess {
     groupId: string,
   ): Promise<(EntitySharingTarget & { grantId: string })[]>;
   /**
-   * A record a package made for a group, shared with that group and nobody
-   * else. The package has no account, so the audit names it.
+   * Bring a record's group grants to the groups it names, for its instance
+   * now and no other: a missing one is added, any other of the record's group
+   * grants ends. A name without a group is skipped; without an instance none
+   * is added. A person's own grant is never touched. No account does this, so
+   * the audit names the service.
    */
-  shareWithGroup(
+  settleGroups(
     serviceId: string,
-    groupId: string,
-    target: EntitySharingTarget,
+    record: Omit<EntitySharingTarget, "sharingKey"> & {
+      sharingKey: string | null;
+    },
+    groupNames: readonly string[],
   ): Promise<void>;
   /**
    * A record a person made for a group they are in, kept for that group and
@@ -210,7 +216,7 @@ export const peopleGroupOperationSchema: z.ZodDiscriminatedUnion<
 > = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("create"),
-    name: z.string().trim().min(1).max(80),
+    name: peopleGroupNameSchema,
   }),
   z.strictObject({
     action: z.literal("delete"),

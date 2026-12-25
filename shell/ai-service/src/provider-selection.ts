@@ -3,7 +3,7 @@
  *
  * Pure functions — no SDK imports, no side effects.
  */
-import { isProviderId } from "./providers";
+import { isProviderId, PROVIDER_IDS } from "./providers";
 
 export interface ResolvedModelProvider {
   provider: string;
@@ -65,6 +65,23 @@ export function resolveTextProvider(model: string): ResolvedModelProvider {
  */
 export function isSupportedTextModel(model: string): boolean {
   return isProviderId(resolveTextProvider(model).provider);
+}
+
+/**
+ * Whether a model is written with a provider prefix the brain does not know.
+ * A model runtime's own tags look the same ("qwen3:4b"), so this says
+ * something is wrong only where no runtime is set.
+ */
+export function hasUnsupportedPrefix(model: string): boolean {
+  const prefixed = parseProviderPrefix(model);
+  return prefixed !== null && !isProviderId(prefixed.provider);
+}
+
+/** Why a model's provider cannot run, with the providers that can. */
+export function unsupportedProviderMessage(model: string): string {
+  const provider =
+    parseProviderPrefix(model)?.provider ?? resolveTextProvider(model).provider;
+  return `"${provider}" is not a supported provider (${model}). Supported: ${PROVIDER_IDS.join(", ")}. For a model on your own model runtime, write local:${model}.`;
 }
 
 /**

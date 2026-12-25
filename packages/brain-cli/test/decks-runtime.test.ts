@@ -10,6 +10,7 @@ import { defineEntity, defineEntityPackage } from "@brains/plugins";
 import { scopeEntityReads } from "@brains/entity-service";
 import { z } from "@brains/utils/zod";
 import { createMockProgressReporter } from "@brains/test-utils";
+import { createId } from "@brains/utils/id";
 import {
   declaredEntityStore,
   type DeclaredEntityStore,
@@ -65,6 +66,7 @@ async function imported(
   return (await opened.stored("deck", id))?.content;
 }
 
+/** Each queued job has an id of its own; a rerun of one finishes what it saved. */
 async function generate(
   opened: DeclaredEntityStore,
   data: unknown,
@@ -75,7 +77,7 @@ async function generate(
   if (!handler) throw new Error("No deck generation");
   return handler.process(
     handler.validateAndParse(data),
-    "job-under-test",
+    createId(),
     createMockProgressReporter(),
     new AbortController().signal,
   );
