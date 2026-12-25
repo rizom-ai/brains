@@ -483,6 +483,8 @@ Use `--remote` to run brain-specific commands against a deployed brain over MCP 
 # Basic mode (default): chat and confirm only
 brain --remote https://mybrain.example.com help
 brain --remote https://mybrain.example.com chat "What have I written about wetlands?"
+# Continue with the conversationId from the reply
+brain --remote https://mybrain.example.com chat "And in 2025?" --conversationId "$CONVERSATION_ID"
 
 # Debug mode only; actual commands depend on plugins and permissions
 brain --remote https://mybrain.example.com search --help
@@ -503,7 +505,7 @@ Use the exact MCP tool name in scripts. Remote lookup tries exact names, then de
 
 A failed remote call exits nonzero and reports the error on stderr. A pending confirmation exits zero but **is not a completed action**. Check `needsConfirmation` before reading `data`. For a conversational approval pass the returned `args.approvalId` and `args.conversationId` to `confirm` with `--confirmed=true` or `--confirmed=false` according to the user's decision.
 
-Remote mode applies only to brain-specific commands. Built-in commands such as `brain init`, `brain start`, and `brain tool` run in the local process and refuse `--remote` rather than boot a second brain against the same data.
+Remote mode applies only to brain-specific commands. `chat` with a message is one: it sends the message to the remote brain and prints the reply. Without a message, `brain chat` is the interactive terminal chat, which runs locally. Other built-in commands such as `brain init`, `brain start`, and `brain tool` run in the local process and refuse `--remote` rather than boot a second brain against the same data.
 
 ## Global options
 
