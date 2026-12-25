@@ -1,5 +1,6 @@
-import type { AuthPrincipal } from "@brains/contracts";
+import type { AuthPrincipal, PeopleGroup } from "@brains/contracts";
 import {
+  internalFullScope,
   isVisibleWithinScope,
   permissionToVisibilityScope,
   type BaseEntity,
@@ -59,6 +60,18 @@ interface Audience {
   ending?: string[];
 }
 
+/** A people group a record can be kept for. */
+export interface KeepingGroup {
+  groupId: string;
+  name: string;
+}
+
+/** A record with its groups: those of them this person may name. */
+export interface KeptRecord {
+  entity: BaseEntity;
+  groups: KeepingGroup[];
+}
+
 /** Ending individual access needs an Admin, however often the editor retries. */
 type AudienceCheck = Audience | { adminRequired: true };
 
@@ -95,11 +108,38 @@ export interface ServiceEntitySharing {
    * every earlier one on the same record: its read, audience check and save.
    */
   write: typeof sharingWrite;
-  /** The signed-in person's current grants, each with its reader view. */
+  /**
+   * The signed-in person's current grants, each with its reader view. One
+   * kept for a group they are in is marked: its members work on it together.
+   */
   received(
     principal: AuthPrincipal,
     grantId?: string,
-  ): Promise<ReceivedRecord[]>;
+  ): Promise<(ReceivedRecord & { kept?: true })[]>;
+  /**
+   * The groups this person can keep a record for: the ones they are in, and
+   * for an Admin every one. None for a Public account.
+   */
+  groups(principal: AuthPrincipal): Promise<KeepingGroup[]>;
+  /**
+   * A restricted record kept for a group this person can name, as its source,
+   * whatever their role reads. Membership is read now; a view is still
+   * required, so a type that never reaches a reader is never kept.
+   */
+  kept(
+    principal: AuthPrincipal,
+    address: Pick<BaseEntity, "entityType" | "id">,
+  ): Promise<KeptRecord | null>;
+  /**
+   * Keep a record for one of this person's groups and nobody else. Refused
+   * for a public record, a type that never reaches a reader, and anyone who
+   * is neither an active member nor an Admin.
+   */
+  keep(
+    principal: AuthPrincipal,
+    address: Pick<BaseEntity, "entityType" | "id">,
+    groupId: string,
+  ): Promise<void>;
   manage(
     principal: AuthPrincipal,
     record: BaseEntity,
@@ -144,18 +184,106 @@ export function entitySharingOf(
   };
   const view = (record: BaseEntity): ReaderView | undefined =>
     recordView(granted, record);
+  /** A person's own groups; every group for an Admin; none for Public. */
+  async function groupsOf(principal: AuthPrincipal): Promise<PeopleGroup[]> {
+    const auth = context.auth.get();
+    if (
+      !auth ||
+      principal.status !== "active" ||
+      !principal.personId ||
+      principal.permissionLevel === "public"
+    )
+      return [];
+    const all = await auth.peopleGroups.list();
+    return principal.permissionLevel === "admin"
+      ? all
+      : all.filter(({ memberPersonIds }) =>
+          memberPersonIds.includes(principal.personId),
+        );
+  }
+  async function kept(
+    principal: AuthPrincipal,
+    { entityType, id }: Pick<BaseEntity, "entityType" | "id">,
+  ): Promise<KeptRecord | null> {
+    const store = context.auth.get()?.entityReadGrants;
+    if (!store) return null;
+    const holding: KeepingGroup[] = [];
+    let entity: BaseEntity | null = null;
+    for (const group of await groupsOf(principal)) {
+      const target = (await store.forGroup(group.id)).find(
+        (one) => one.entityType === entityType && one.entityId === id,
+      );
+      // Only the instance the group was given: a replacement at the same
+      // address is not the group's.
+      const current = target && (await entityService.readGrantedEntity(target));
+      if (!current) continue;
+      entity = current;
+      holding.push({ groupId: group.id, name: group.name });
+    }
+    // A record on a wider level is that level's; a group's own is restricted.
+    if (entity?.visibility !== "restricted" || !view(entity)) return null;
+    // Leaving a group, or its deletion, during the reads ends it at once.
+    const still = new Set((await groupsOf(principal)).map((group) => group.id));
+    const groups = holding.filter(({ groupId }) => still.has(groupId));
+    return groups.length ? { entity, groups } : null;
+  }
   return {
     textSimilarity: (...args) => entityService.textSimilarity(...args),
     view,
     write: sharingWrite,
     readable: (entityType) => readableType(granted, entityType),
     text: (record) => receivedText(entityService, record),
-    async received(principal, grantId): Promise<ReceivedRecord[]> {
+    async received(
+      principal,
+      grantId,
+    ): Promise<(ReceivedRecord & { kept?: true })[]> {
       const store = authority(principal).entityReadGrants;
-      return readGrantedRecords(
+      const records = await readGrantedRecords(
         granted,
         () => store.forPerson(principal.personId),
         grantId,
+      );
+      if (!records.length || principal.permissionLevel === "public")
+        return records;
+      const address = ({
+        entityType,
+        id,
+      }: Pick<BaseEntity, "entityType" | "id">): string =>
+        JSON.stringify([entityType, id]);
+      const own = new Set<string>();
+      for (const group of await groupsOf(principal))
+        for (const target of await store.forGroup(group.id))
+          own.add(address({ ...target, id: target.entityId }));
+      return records.map((record) =>
+        record.entity.visibility === "restricted" &&
+        own.has(address(record.entity))
+          ? { ...record, kept: true as const }
+          : record,
+      );
+    },
+    async groups(principal): Promise<KeepingGroup[]> {
+      return (await groupsOf(principal)).map(({ id, name }) => ({
+        groupId: id,
+        name,
+      }));
+    },
+    kept,
+    async keep(principal, { entityType, id }, groupId): Promise<void> {
+      const auth = authority(principal);
+      // Read for the grant alone: nothing of it goes back to the caller.
+      const record = await entityService.getEntity({
+        entityType,
+        id,
+        visibilityScope: internalFullScope("keeping a record for its group"),
+      });
+      if (!record || record.visibility === "public" || !view(record))
+        throw new Error("This record cannot be kept for a group");
+      const target = await entityService.sharingTarget(record, true);
+      if (!target) throw new Error("This record cannot be kept for a group");
+      await auth.entityReadGrants.keepForGroup(
+        principal.userId,
+        groupId,
+        target,
       );
     },
     async manage(principal, record, action): Promise<Panel | null> {
@@ -313,11 +441,14 @@ export function entitySharingOf(
       // Without an auth service no one holds a grant to widen the audience.
       if (!context.auth.get() || !view(record)) return null;
       const store = authority(principal).entityReadGrants;
+      // Someone whose role does not read it may still work on it as a
+      // member of a group it is kept for.
       if (
         !isVisibleWithinScope(
           record.visibility,
           permissionToVisibilityScope(principal.permissionLevel),
-        )
+        ) &&
+        !(await kept(principal, record))
       )
         throw new Error("Record unavailable");
       const target = await entityService.sharingTarget(record);

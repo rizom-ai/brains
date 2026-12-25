@@ -1,5 +1,25 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1203
+
+### Minor Changes
+
+- [#1948](https://github.com/rizom-ai/brains/pull/1948) [`5c5055d`](https://github.com/rizom-ai/brains/commit/5c5055d957ff4c2326eba3ddf4fa6ea28cd20188) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/move-brain-volume.ts` moves a running brain into a live backup volume on the server's own disk, so `brain backup --live` works without an extra disk. It puts everything back if the brain does not become ready. You run it by hand; no existing server changes.
+
+### Patch Changes
+
+- [#1946](https://github.com/rizom-ai/brains/pull/1946) [`a551fe1`](https://github.com/rizom-ai/brains/commit/a551fe176254fffee0c5edccddbed9f3304b06fc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Approving a sign-in twice, too late or after the brain started again no longer ends on "Invalid authorization approval token". The brain asks for the approval once more, or goes straight on where it was already given.
+
+- [#1942](https://github.com/rizom-ai/brains/pull/1942) [`c57e7d0`](https://github.com/rizom-ai/brains/commit/c57e7d047fda0ba924b0cba389a2073551b97c15) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An event can be public. A site lists the brain's public events through the `@brains/calendar:events` data source, and anyone can subscribe to them at `/calendar/public.ics`. An event can carry `dateLabel`, how its date reads while it is not fixed. `calendar_act` `add` takes `visibility` in place of `shared`.
+
+- [#1931](https://github.com/rizom-ai/brains/pull/1931) [`b3754f4`](https://github.com/rizom-ai/brains/commit/b3754f40bb93ef43a9eb93f815253ded8aa85ea4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can keep a calendar with the `calendar` add-on. Events are records, shown on a Calendar page in Studio as a month with each event on its day. Other calendars subscribe to the brain's events by an address, the brain follows calendars kept elsewhere, and the Anchor can connect Google Calendar so each shows the other's events.
+
+- [#1944](https://github.com/rizom-ai/brains/pull/1944) [`c11c11b`](https://github.com/rizom-ai/brains/commit/c11c11ba4cda2c7cb2d1422b202c52af2ce4a094) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Carrying a project now goes through an admin. In Studio a team member chooses **Ask to carry** on a project nobody carries and can withdraw the request; an admin approves or declines it from the Inbox, takes a project directly with **Carry this**, or assigns, changes and removes a carrier on the project's page. **Stop carrying** hands a project back, which was not possible before. Who carries a project is no longer set by saving the brief, by a team member creating one, or by the assistant.
+
+- [#1945](https://github.com/rizom-ai/brains/pull/1945) [`d1443a2`](https://github.com/rizom-ai/brains/commit/d1443a2d28f6423ce2816b303f116219a1e4fc5d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat checks that you asked for a fresh review before repeating a completed one. Looking up a completed review keeps the answer separate from other open reviews. Chat shows the assistant a single Board card without other cards' deadlines alongside it, and each blocker in the Inbox includes its own saved deadline when available.
+
+- [#1943](https://github.com/rizom-ai/brains/pull/1943) [`ae877dc`](https://github.com/rizom-ai/brains/commit/ae877dc1edc8b3982a54b7c5383d11f9c536124b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio keeps edits made while a save is in progress. Restoring a browser draft based on an older version pauses autosave and asks before replacing newer work.
+
 ## 0.2.0-alpha.1202
 
 ### Patch Changes

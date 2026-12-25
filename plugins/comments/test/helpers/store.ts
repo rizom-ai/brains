@@ -17,7 +17,7 @@ import { commentType } from "../comment-plugins";
 const noteFrontmatter = z.object({ title: z.string() });
 
 /** A plain text type to comment on: a title and a body. */
-class NoteAdapter extends BaseEntityAdapter<BaseEntity> {
+export class NoteAdapter extends BaseEntityAdapter<BaseEntity> {
   constructor() {
     super({
       entityType: "note",

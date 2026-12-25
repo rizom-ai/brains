@@ -98,10 +98,17 @@ export function StudioSystemFields(props: {
   const grouped = fields.filter(
     (field) => field.widget === "object" && field.fields?.length,
   );
+  const readers = ["forGroup", "visibility"];
   const simple = fields.filter(
-    (field) => !grouped.includes(field) && field.name !== "visibility",
+    (field) => !grouped.includes(field) && !readers.includes(field.name),
   );
-  const access = fields.filter((field) => field.name === "visibility");
+  // Who reads it: one of the person's groups, or else a level.
+  const access = fields
+    .filter(
+      (field) =>
+        readers.includes(field.name) && isFieldVisible(field, props.draft),
+    )
+    .sort((a, b) => readers.indexOf(a.name) - readers.indexOf(b.name));
   const render = (field: FieldDescriptor): ReactElement => (
     <AtPath key={field.name} segment={field.name}>
       <SystemField
