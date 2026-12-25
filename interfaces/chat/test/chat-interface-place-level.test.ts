@@ -116,6 +116,7 @@ describe("ChatInterface keeps to the place's level", () => {
       userPermissionLevel: "admin",
       audience: { permissionLevel: "public", directMessages: true },
     });
+    expect(lastContext()).not.toHaveProperty("onlyAskerReads");
   });
 
   it("keeps the admin's own level in a direct message", async () => {
@@ -130,7 +131,10 @@ describe("ChatInterface keeps to the place's level", () => {
       }),
     );
 
-    expect(lastContext()).toMatchObject({ userPermissionLevel: "admin" });
+    expect(lastContext()).toMatchObject({
+      userPermissionLevel: "admin",
+      onlyAskerReads: true,
+    });
     expect(lastContext()).not.toHaveProperty("audience");
   });
 
@@ -172,12 +176,18 @@ describe("ChatInterface keeps to the place's level", () => {
 
     await mention(room.thread, from(MIRA));
     expect(lastContext()).not.toHaveProperty("audience");
+    // As the person it is linked to, whose groups are then theirs.
+    expect(lastContext()).toMatchObject({
+      onlyAskerReads: true,
+      actor: { identity: { kind: "user", userId: MIRA } },
+    });
 
     room.invite(STRANGER);
     await mention(room.thread, from(MIRA));
     expect(lastContext()).toMatchObject({
       audience: { permissionLevel: "public" },
     });
+    expect(lastContext()).not.toHaveProperty("onlyAskerReads");
   });
 
   it("holds an answer back when someone was invited while it was written", async () => {

@@ -1924,6 +1924,8 @@
         "@brains/utils": "workspace:*",
       },
       "devDependencies": {
+        "@brains/auth-service": "workspace:*",
+        "@brains/entity-service": "workspace:*",
         "@brains/plugins": "workspace:*",
         "@brains/test-utils": "workspace:*",
         "@brains/typescript-config": "workspace:*",

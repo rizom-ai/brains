@@ -56,6 +56,8 @@ export async function runAtPlaceLevel(
     progressToken: _progressToken,
     sendProgress: _sendProgress,
     actorPermissionLevel: _actorPermissionLevel,
+    onlyAskerReads: _onlyAskerReads,
+    noteGroupRecords: _noteGroupRecords,
     ...elsewhere
   } = context;
   try {

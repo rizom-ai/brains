@@ -14,6 +14,7 @@ import {
 } from "@brains/contracts/chat";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
+  GROUP_RECORDS_METADATA_KEY,
   permissionToVisibilityScope,
   requireSameOriginJson,
   type ChatAttachment,
@@ -38,7 +39,11 @@ import {
 import type { ChatStreamTransport } from "./chat-stream-transport";
 import { webChatInterfaceType } from "./config";
 import { handleContextSessionRequest as handleContextSessionRouteRequest } from "./context-session-handler";
-import { contextHandoffOf, sharingOf } from "./conversation-access";
+import {
+  approvalGroupRecords,
+  contextHandoffOf,
+  sharingOf,
+} from "./conversation-access";
 import { entryContextAttachment } from "./entry-context-source";
 
 type ContextSource = Pick<ChatContextHandoffRequest, "sourceId" | "itemId">;
@@ -156,17 +161,24 @@ export class ChatRequestHandler {
         );
       },
       createId: (prefix: string): string => this.createId(prefix),
-      persistUnmatchedApprovalTerminal: (
+      persistUnmatchedApprovalTerminal: async (
         id: string,
         approvalResponse: (typeof approvalResponses)[number],
         errorText: string,
-      ): Promise<void> =>
-        streamContext.conversations.addMessage({
+      ): Promise<void> => {
+        // The card repeats what its request showed, for the same groups.
+        const groups = await approvalGroupRecords(
+          streamContext.conversations,
+          id,
+          approvalResponse.id,
+        );
+        await streamContext.conversations.addMessage({
           conversationId: id,
           role: "assistant",
           content: errorText,
           metadata: {
             userPermissionLevel: readingLevel,
+            ...(groups.length > 0 && { [GROUP_RECORDS_METADATA_KEY]: groups }),
             cards: [
               {
                 kind: "tool-approval",
@@ -185,7 +197,8 @@ export class ChatRequestHandler {
               },
             ],
           },
-        }),
+        });
+      },
       displayBaseUrl:
         streamContext.preferLocalUrls && streamContext.localSiteUrl
           ? streamContext.localSiteUrl

@@ -1,4 +1,8 @@
-import type { AuthPrincipal, PeopleGroup } from "@brains/contracts";
+import type {
+  AuthPrincipal,
+  EntitySharingTarget,
+  PeopleGroup,
+} from "@brains/contracts";
 import {
   internalFullScope,
   isVisibleWithinScope,
@@ -17,6 +21,7 @@ import {
   type GrantedRecordsDeps,
   type ReceivedRecord,
 } from "./granted-records";
+import { groupsOfMember, keptForMember } from "./kept-targets";
 
 export type { ReaderView } from "./entity-reader";
 export type { ReceivedRecord } from "./granted-records";
@@ -131,6 +136,18 @@ export interface ServiceEntitySharing {
     address: Pick<BaseEntity, "entityType" | "id">,
   ): Promise<KeptRecord | null>;
   /**
+   * What a Trusted member's groups are given, for a read's own
+   * `keptTargets`: it admits these records beside what their role reads.
+   * One per record, of types that may reach a reader. None for an Admin, who
+   * reads by role, nor for a Public or inactive account. Membership is read
+   * at the call: ask once per request and never keep the result for another,
+   * or someone who left a group goes on reading its records.
+   */
+  keptTargets(
+    principal: AuthPrincipal,
+    entityType?: string,
+  ): Promise<EntitySharingTarget[]>;
+  /**
    * Keep a record for one of this person's groups and nobody else. Refused
    * for a public record, a type that never reaches a reader, and anyone who
    * is neither an active member nor an Admin.
@@ -151,6 +168,16 @@ export interface ServiceEntitySharing {
     next?: BaseEntity["visibility"],
   ): Promise<AudienceCheck | null>;
 }
+
+/**
+ * What a surface that lists and saves records for a signed-in person needs
+ * of their groups: which records those are given, and whether one is still
+ * kept for them. Nothing here keeps, shares or ends anything.
+ */
+export type ServiceGroupRecords = Pick<
+  ServiceEntitySharing,
+  "keptTargets" | "kept"
+>;
 
 // A grant, an editor save and a Board action may come from different plugins
 // and stores. Each reads the record, reviews its audience and writes as one
@@ -186,20 +213,9 @@ export function entitySharingOf(
     recordView(granted, record);
   /** A person's own groups; every group for an Admin; none for Public. */
   async function groupsOf(principal: AuthPrincipal): Promise<PeopleGroup[]> {
-    const auth = context.auth.get();
-    if (
-      !auth ||
-      principal.status !== "active" ||
-      !principal.personId ||
-      principal.permissionLevel === "public"
-    )
-      return [];
-    const all = await auth.peopleGroups.list();
-    return principal.permissionLevel === "admin"
-      ? all
-      : all.filter(({ memberPersonIds }) =>
-          memberPersonIds.includes(principal.personId),
-        );
+    return principal.status === "active"
+      ? groupsOfMember(context.auth.get(), principal)
+      : [];
   }
   async function kept(
     principal: AuthPrincipal,
@@ -268,6 +284,16 @@ export function entitySharingOf(
       }));
     },
     kept,
+    async keptTargets(principal, entityType): Promise<EntitySharingTarget[]> {
+      if (principal.status !== "active") return [];
+      const records = await keptForMember(
+        context.auth.get(),
+        granted,
+        principal,
+        entityType,
+      );
+      return records.map(({ target }) => target);
+    },
     async keep(principal, { entityType, id }, groupId): Promise<void> {
       const auth = authority(principal);
       // Read for the grant alone: nothing of it goes back to the caller.

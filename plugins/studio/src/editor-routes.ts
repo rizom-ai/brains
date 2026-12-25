@@ -361,7 +361,7 @@ export function createEditorRoutes(
           context,
           routePath,
           query,
-          visibilityScope: access.visibilityScope,
+          access,
           entityDisplay,
         }).catch(() => []);
         const actions = await workspaceRegistry.listPaletteActions(
@@ -390,7 +390,7 @@ export function createEditorRoutes(
             routePath,
             query,
             related: true,
-            visibilityScope: access.visibilityScope,
+            access,
             entityDisplay: getEntityDisplay(),
           });
           return jsonResponse(
