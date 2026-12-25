@@ -10,7 +10,7 @@ import { GuestBox } from "./GuestBox";
 import { createWebChatClient } from "./web-chat-client";
 import { openGuestBrowserSession } from "./guest-session";
 import { useGuestGate } from "./use-guest-gate";
-import { useGuestConversations } from "./use-guest-conversations";
+import { takeReview, useGuestConversations } from "./use-guest-conversations";
 import { useGuestSession } from "./use-guest-session";
 import { useGuestTranscript } from "./use-guest-transcript";
 import { useGuestSend } from "./use-guest-send";
@@ -148,9 +148,10 @@ export function GuestApp({
         const opened = await openSession(lifetime.signal);
         lifetime.signal.throwIfAborted();
         setBoxState(opened.canSend ? "ready" : "unavailable");
-        // The box opens empty on every load; the full chat page picks up the
-        // conversation this tab handed it.
-        const locator = box ? undefined : adoptSavedConversation();
+        // A box opens empty except for an explicit same-tab sign-in return.
+        // The server checks ownership again. Never replay a question or action.
+        const returning = box && opened.consultation ? takeReview() : undefined;
+        const locator = box ? returning : adoptSavedConversation();
         if (locator) {
           const history = await client.getMessages(locator);
           lifetime.signal.throwIfAborted();
@@ -158,7 +159,14 @@ export function GuestApp({
           restoredQuestion.current = history
             .filter((message) => message.role === "user")
             .at(-1)?.id;
-          noteConversation(locator);
+          if (returning) {
+            remember(locator);
+            const last = history.at(-1);
+            if (last?.role === "assistant") {
+              setBoxState("complete");
+              onAnswered?.(last.cards ?? []);
+            }
+          } else noteConversation(locator);
           if (history.at(-1)?.role === "user") {
             setBoxState("incomplete");
             setStatus(incompleteHistoryNotice);
@@ -287,6 +295,11 @@ export function GuestApp({
   if (box)
     return (
       <GuestBox
+        {...(session?.consultation &&
+          id &&
+          window.location.pathname.replace(/\/$/, "") === "/ask" && {
+            consultationId: id,
+          })}
         copy={{
           title: session?.presentation?.title ?? "",
           notice: session?.presentation?.introduction ?? "",

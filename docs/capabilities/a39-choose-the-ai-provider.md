@@ -1,5 +1,6 @@
 ---
 id: A39
+# Ask review at alpha.1215: optional offers use the existing screening call. No new provider, second screening call or model approval step.
 theme: Ownership and control
 title: Choose the AI provider, or run it locally
 # Only OpenAI agent calls defer the Administration schema; other providers keep their existing tools.

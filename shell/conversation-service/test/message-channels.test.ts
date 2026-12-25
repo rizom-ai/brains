@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { consultationInterfaceType } from "@brains/contracts";
 import { guestInterfaceType } from "@brains/contracts/chat";
 import { MessageBus } from "@brains/messaging-service";
 import { createSilentLogger } from "@brains/test-utils";
@@ -109,6 +110,39 @@ describe("conversation message channels", () => {
       success: true,
       data: { conversationId: "room", role: "assistant" },
     });
+  });
+
+  it("keeps consultation receipts out of FAQ, chat listings and memory, with a fixed deadline", async () => {
+    const send = spyOn(messageBus, "send");
+    const start = (id: string, until: number): Promise<string> =>
+      service.startConversation({
+        sessionId: id,
+        channelId: id,
+        personId: "p",
+        interfaceType: consultationInterfaceType,
+        metadata: {
+          interfaceType: consultationInterfaceType,
+          channelName: "Review",
+          channelId: id,
+          reviewerId: "u",
+          consultationUntil: new Date(until).toISOString(),
+        },
+      });
+    await start("review", Date.now() + 60000);
+    await service.addMessage({
+      conversationId: "review",
+      role: "assistant",
+      content: "Private reply",
+      metadata: { userPermissionLevel: "public" },
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(await service.getMessages("review")).toHaveLength(1);
+    expect(await service.listConversations()).toEqual([]);
+    expect(await service.searchConversations("Private")).toEqual([]);
+    await start("expired", Date.now() - 60000);
+    expect(await service.getConversation("expired")).toBeNull();
+    expect(await service.deleteExpiredGuestConversations()).toBe(1);
+    expect(await service.getConversation("review")).not.toBeNull();
   });
 
   it("takes a guest message's place, which is all it announces", async () => {

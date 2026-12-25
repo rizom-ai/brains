@@ -2,6 +2,7 @@ import { parseAgentEntity } from "../lib/agent-content";
 import { guestInterfaceType } from "@brains/contracts/chat";
 import {
   a2aAskContract,
+  consultationInterfaceType,
   networkAskMessage,
   toSdkError,
 } from "@brains/contracts";
@@ -27,6 +28,7 @@ import {
   type ToolResponse,
 } from "@brains/sdk/internal/service-runtime";
 import type { AgentContext } from "../lib/agent-context";
+import type { ContactApprovals } from "../lib/contact-approvals";
 
 const networkAskInputSchema = z.object({
   question: z
@@ -111,6 +113,27 @@ async function listPeers(
   });
 }
 
+/** The offer, review and delivery all use the public directory and current
+ * contact approvals. Proximity alone is not a reason to suggest a send. */
+export async function consultationPeers(
+  context: NetworkAskContext,
+  approvals: Pick<ContactApprovals, "isApproved">,
+  question: string,
+  routing: PeerRouting,
+): Promise<PeerCandidate[]> {
+  const peers = await listPeers(context, "public");
+  const allowed = await Promise.all(
+    peers.map((peer) => approvals.isApproved(peer.id)),
+  );
+  const eligible = peers.filter(
+    (peer, i) => allowed[i] && z.hostname().safeParse(peer.id).success,
+  );
+  const matches = choosePeers(question, eligible, { requireMatch: true });
+  return matches.length && routing.askAllApproved
+    ? choosePeers(question, eligible, routing)
+    : matches;
+}
+
 /** Whether the caller may see a peer the network may ask: an approved one. */
 async function hasApprovedPeer(
   context: NetworkAskContext,
@@ -134,7 +157,7 @@ async function askPeer(
   context: NetworkAskContext,
   peer: PeerCandidate,
   question: string,
-  caller: Pick<ToolContext, "userPermissionLevel" | "signal">,
+  caller: Pick<ToolContext, "userPermissionLevel" | "signal" | "interfaceType">,
 ): Promise<PeerReply> {
   const { signal, userPermissionLevel } = caller;
   try {
@@ -143,6 +166,9 @@ async function askPeer(
       agent: peer.id,
       question,
       userPermissionLevel,
+      ...(caller.interfaceType === consultationInterfaceType && {
+        publicOnly: true,
+      }),
       ...(signal && { signal }),
     });
   } catch (error) {
@@ -165,6 +191,7 @@ async function askPeer(
 export function createNetworkAskTool(
   context: NetworkAskContext,
   routing: PeerRouting = {},
+  approvals?: Pick<ContactApprovals, "isApproved">,
 ): Tool {
   const gate = createConfirmationGate({
     label: "network question",
@@ -215,11 +242,23 @@ export function createNetworkAskTool(
         };
       }
       const { question } = parsed.data;
-      const peers = choosePeers(
-        question,
-        await listPeers(context, caller.userPermissionLevel),
-        routing,
-      );
+      const consultation = caller.interfaceType === consultationInterfaceType;
+      if (
+        consultation &&
+        (!approvals ||
+          caller.actor.kind !== "user" ||
+          caller.userPermissionLevel !== "public" ||
+          caller.peerMessageReview !== true)
+      )
+        return { success: false, error: "Account review required." };
+      const peers =
+        consultation && approvals
+          ? await consultationPeers(context, approvals, question, routing)
+          : choosePeers(
+              question,
+              await listPeers(context, caller.userPermissionLevel),
+              routing,
+            );
       const review =
         caller.peerMessageReview === true ||
         caller.interfaceType === "web-chat";

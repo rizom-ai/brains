@@ -609,7 +609,13 @@ export function createBrainAgentFactory(
           ),
           guestScreening:
             judgment.kind === "judged"
-              ? { outcome: "answered" as const }
+              ? {
+                  outcome: "answered" as const,
+                  ...(!declined &&
+                    judgment.suggestConsultation && {
+                      suggestConsultation: true as const,
+                    }),
+                }
               : { outcome: "unscreened" as const },
         };
       },
