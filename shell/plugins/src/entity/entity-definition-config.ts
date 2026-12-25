@@ -61,6 +61,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     >;
     retiredFields: FieldNamesSchema;
     translatedFields: FieldNamesSchema;
+    guardedFields: FieldNamesSchema;
     actionPolicy: z.ZodOptional<typeof entityActionPolicyRuleSchema>;
     projectionSource: z.ZodOptional<z.ZodBoolean>;
     projectionSourceRole: z.ZodOptional<
@@ -108,6 +109,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
   deletedHistory: z.enum(["kept", "purged"]).optional(),
   retiredFields: fieldNamesSchema,
   translatedFields: fieldNamesSchema,
+  guardedFields: fieldNamesSchema,
   actionPolicy: entityActionPolicyRuleSchema.optional(),
   projectionSource: z.boolean().optional(),
   projectionSourceRole: z

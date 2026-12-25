@@ -57,6 +57,12 @@ export interface EntityJobOptions {
    * either way.
    */
   contentForm?: EntityContentForm | undefined;
+  /**
+   * The fields its type guards (`guardedFields`) that this write may set,
+   * its writer having settled who asks: the named ones, or `all` for an
+   * import of the record's own file. Any other is left as stored.
+   */
+  guardedFields?: readonly string[] | "all" | undefined;
 }
 
 /** Options for updating an existing entity. */
