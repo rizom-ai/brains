@@ -36,21 +36,33 @@ const askSignalSchema: z.ZodCustom<AbortSignal, AbortSignal> =
       typeof AbortSignal !== "undefined" && value instanceof AbortSignal,
   );
 
+/** The level of whoever asks: only peers saved for it are asked. */
+const askerLevelSchema: z.ZodEnum<{
+  admin: "admin";
+  trusted: "trusted";
+  public: "public";
+}> = z.enum(["admin", "trusted", "public"]);
+
 type A2AAskRequestSchema = z.ZodObject<{
   agent: z.ZodString;
   question: z.ZodString;
+  userPermissionLevel: z.ZodOptional<typeof askerLevelSchema>;
+  /** Use only public contacts and never present this Brain's credentials on a site visitor's behalf. */
+  publicOnly: z.ZodOptional<z.ZodLiteral<true>>;
   signal: z.ZodOptional<typeof askSignalSchema>;
 }>;
 
 export const a2aAskRequestSchema: A2AAskRequestSchema = z.object({
   agent: z.string().trim().min(1).max(253),
   question: z.string().trim().min(1).max(4_000),
+  userPermissionLevel: askerLevelSchema.optional(),
+  publicOnly: z.literal(true).optional(),
   signal: askSignalSchema.optional(),
 });
 
 /**
- * Ask one saved, approved peer a question within the network-ask budget. The
- * request carries no level, so only peers saved public are asked. The A2A
+ * Ask one saved, approved peer a question within the network-ask budget: one
+ * the asker's level may see, and without a level one saved public. The A2A
  * interface owns it; a peer that does not complete its answer is a failure
  * with the reason.
  */
@@ -79,7 +91,7 @@ export const a2aTurnRequestSchema: A2ATurnRequestSchema = z.object({
  * Put one turn of an exchange to a saved, approved peer, within the turn
  * budget. Unlike an ask, the message reaches the peer as written and may
  * carry what other peers answered, so it is longer than a question and says
- * itself what kind of answer it wants. Like an ask it carries no level, so
+ * itself what kind of answer it wants. It carries no level, so
  * only peers saved public are reached, and a peer that does not complete its
  * answer is a failure with the reason.
  */
@@ -99,11 +111,7 @@ type A2AAgentsRequestSchema = z.ZodObject<{
   entityId: z.ZodOptional<z.ZodString>;
   actor: z.ZodOptional<typeof actorRefSchema>;
   interfaceType: z.ZodOptional<z.ZodString>;
-  userPermissionLevel: z.ZodEnum<{
-    admin: "admin";
-    trusted: "trusted";
-    public: "public";
-  }>;
+  userPermissionLevel: typeof askerLevelSchema;
 }>;
 
 /**
@@ -116,7 +124,7 @@ export const a2aAgentsRequestSchema: A2AAgentsRequestSchema = z.object({
   entityId: z.string().optional(),
   actor: actorRefSchema.optional(),
   interfaceType: z.string().optional(),
-  userPermissionLevel: z.enum(["admin", "trusted", "public"]),
+  userPermissionLevel: askerLevelSchema,
 });
 
 type A2ACallRequestSchema = z.ZodObject<
@@ -880,6 +888,21 @@ export const connectedBrainsContract: BusContract<
 });
 
 export type ConnectedBrains = z.output<typeof connectedBrainsContract.response>;
+
+/** A private, account-owned review. Never the guest or Studio transport. */
+export const consultationInterfaceType = "web-chat-consultation";
+
+/** Local directory lookup only. Does not contact peers or mint an approval. */
+export const consultationPeersContract: BusContract<
+  z.ZodObject<{ question: z.ZodString }>,
+  ConnectedBrainsResponseSchema,
+  "request"
+> = defineBusContract({
+  channel: "agent:consultation-peers",
+  request: z.object({ question: z.string().trim().min(1).max(4000) }),
+  response: connectedBrainsContract.response,
+  delivery: "request",
+});
 
 type EntryLinkResolveResponseSchema = z.ZodDiscriminatedUnion<
   [

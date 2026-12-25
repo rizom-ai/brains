@@ -399,6 +399,19 @@ describe("HttpRouteRegistry", () => {
     expect(apiReads).toBe(1);
   });
 
+  it("carries a route's own body allowance, and refuses one that is no size", () => {
+    const finalized = (maxBodyBytes: number): unknown =>
+      HttpRouteRegistry.createFresh().finalize([
+        contributor("example", {
+          webRoutes: [webRoute("/upload", { method: "POST", maxBodyBytes })],
+          apiRoutes: [],
+        }),
+      ]);
+    expect(finalized(5000)).toMatchObject([{ maxBodyBytes: 5000 }]);
+    for (const size of [0, -1, 1.5, Infinity])
+      expect(() => finalized(size)).toThrow("body allowance");
+  });
+
   it("exposes a handler-free diagnostic manifest", () => {
     const registry = HttpRouteRegistry.createFresh();
     registry.finalize([

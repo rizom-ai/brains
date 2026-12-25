@@ -16,6 +16,13 @@ export const HOMESERVER_PATH_PREFIXES: readonly string[] = [
   "/_tuwunel/sso",
 ];
 
+/**
+ * The homeserver holds uploads to its own limit, so this only has to stay
+ * above it. A forwarded body is streamed through, not held here; a sign-in,
+ * which is read, has a limit of its own.
+ */
+const FORWARDED_MAX_BODY_BYTES = 128 * 1024 * 1024;
+
 const FORWARDED_METHODS = [
   "GET",
   "HEAD",
@@ -82,8 +89,8 @@ async function readLogin(
   if (Number(request.headers.get("content-length") ?? 0) > LOGIN_MAX_BYTES) {
     return tooLarge();
   }
-  const text = await request.text();
-  if (Buffer.byteLength(text) > LOGIN_MAX_BYTES) return tooLarge();
+  const text = await readTextUpTo(request, LOGIN_MAX_BYTES);
+  if (text === undefined) return tooLarge();
   const login = loginSchema.safeParse(parseJson(text));
   if (!login.success) {
     return matrixError(400, "M_BAD_JSON", "The sign-in is not valid");
@@ -126,6 +133,23 @@ async function withoutPasswordFlow(answer: Response): Promise<Response> {
     statusText: answer.statusText,
     headers,
   });
+}
+
+/** A request's text, or nothing once it is larger than `maxBytes`: a body
+ * need not name its length, and anyone can send a sign-in. */
+async function readTextUpTo(
+  request: Request,
+  maxBytes: number,
+): Promise<string | undefined> {
+  if (!request.body) return "";
+  const chunks: Uint8Array[] = [];
+  let read = 0;
+  for await (const chunk of request.body) {
+    read += chunk.byteLength;
+    if (read > maxBytes) return undefined;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }
 
 function parseJson(text: string): unknown {
@@ -203,6 +227,7 @@ export function forwardingRoutes(
       method,
       match: "prefix",
       public: true,
+      maxBodyBytes: FORWARDED_MAX_BODY_BYTES,
       handler: (request: Request): Promise<Response> =>
         forwardToHomeserver(request, options),
     })),

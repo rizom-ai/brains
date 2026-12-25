@@ -16,6 +16,9 @@ export interface VisitorLimits {
 
 export const HOUR = 3_600_000;
 
+/** How many askers one hour's record holds, so it stays a small one. */
+const MAX_ASKERS = 2_000;
+
 const ledgerSchema = z.object({
   revision: z.number().int(),
   hourStart: z.number(),
@@ -35,7 +38,9 @@ export const answer = (status: number, body: unknown): Response =>
 
 /**
  * Asks counted per asker per hour, atomically, in the brain's runtime
- * state, so a restart remembers them and every process shares them.
+ * state, so a restart remembers them and every process shares them. A full
+ * record forgets whoever asked least, so one more asker neither grows it nor
+ * is turned away, and an asker whose hour is used stays refused.
  */
 export class HourlyCount {
   private readonly ledger: IRuntimeStateStore<Ledger, Ledger>;
@@ -70,13 +75,23 @@ export class HourlyCount {
     const next: Ledger = {
       revision: base.revision + 1,
       hourStart: hourly ? now : base.hourStart,
-      askers: { ...askers, [key]: used + 1 },
+      askers: { ...(used ? askers : withRoom(askers)), [key]: used + 1 },
     };
     const written = current
       ? await this.ledger.compareAndSet("ledger", current, next)
       : await this.ledger.setIfNotExists("ledger", next);
     return written ? "allowed" : this.count(asker, attempts - 1);
   }
+}
+
+/** The hour's askers, without the one that asked least when they are full. */
+function withRoom(askers: Ledger["askers"]): Ledger["askers"] {
+  const entries = Object.entries(askers);
+  if (entries.length < MAX_ASKERS) return askers;
+  const [least] = entries.reduce((low, entry) =>
+    entry[1] < low[1] ? entry : low,
+  );
+  return Object.fromEntries(entries.filter(([key]) => key !== least));
 }
 
 /** Whether a paid call may go ahead, and the reservation it holds if so. */

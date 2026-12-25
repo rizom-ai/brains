@@ -1123,6 +1123,17 @@ footer.site-footer {
     0 0 0 3px var(--color-bg),
     0 0 0 4px var(--color-secondary-text);
 }
+.net-layer:is(.is-rizom, .has-replies):not(.inspecting)
+  :is(.net-reply, .net-mark).is-reviewed {
+  opacity: 1;
+  color: var(--color-accent-text);
+  stroke: currentColor;
+}
+.net-mark.is-reviewed i {
+  box-shadow:
+    0 0 0 3px var(--color-bg),
+    0 0 0 4px var(--color-accent);
+}
 .net-mark.is-hot {
   z-index: 1;
 }
@@ -1371,7 +1382,7 @@ footer.site-footer {
     stroke-dasharray: 1;
     animation: net-grow 0.45s ease-out both;
   }
-  .asking .net-pulse,
+  .net-reply.is-outgoing .net-pulse,
   .net-reply.is-lit .net-pulse {
     display: block;
     stroke: var(--color-text);
@@ -1383,6 +1394,10 @@ footer.site-footer {
     stroke: var(--color-secondary-text);
     animation-delay: 0s;
     animation-direction: reverse;
+  }
+  .net-reply.is-outgoing .net-pulse {
+    stroke: var(--color-accent);
+    animation-direction: normal;
   }
   /* Trace on the underlying thread so leaving a citation never restarts
      the answer's own pulse. Both legs run backwards along their paths. */

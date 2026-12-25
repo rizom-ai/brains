@@ -94,6 +94,16 @@ describe("A2A HTTP routes", () => {
     ).toThrow(/trustedTokens legacy config is no longer supported/);
   });
 
+  it("takes a request of up to 2 MB, past the host's default", async () => {
+    serveHttp();
+    const plugin = createA2APlugin({});
+    await harness.installPlugin(plugin);
+
+    expect(routeOf(plugin, "POST", "/a2a").maxBodyBytes).toBe(
+      A2A_MAX_REQUEST_BYTES,
+    );
+  });
+
   it("returns a helpful 405 for GET /a2a", async () => {
     serveHttp();
     const plugin = createA2APlugin({});

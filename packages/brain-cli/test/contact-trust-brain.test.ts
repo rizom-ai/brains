@@ -6,11 +6,12 @@ import type { App } from "@brains/app";
 import { authServiceOf, type AuthService } from "@brains/auth-service";
 import type { Shell } from "@brains/core";
 import { withinTime } from "@brains/utils/within-time";
-import { createFullPresetApp } from "./helpers/full-preset-app";
+import { createFullPresetApp, fullPresetYaml } from "./helpers/full-preset-app";
 
 /**
- * One whole brain whose contacts change in ways no trust tool hears of: the
- * peers it trusted lose their way in through the entity events alone.
+ * One whole brain whose contacts change in ways no trust tool hears of: what
+ * it granted the peers ends through the entity events alone. And only an admin
+ * takes a contact away.
  */
 
 let directory: string;
@@ -20,7 +21,15 @@ let auth: AuthService;
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), "contact-trust-"));
-  app = createFullPresetApp(directory);
+  // An owner who lets the team delete what it likes, contacts not named.
+  app = createFullPresetApp(
+    directory,
+    `${fullPresetYaml}permissions:
+  entityActions:
+    "*":
+      delete: trusted
+`,
+  );
   await app.initialize({ mode: "startup-check" });
   shell = app.getShell();
   auth = authServiceOf(shell.getAuthRegistry());
@@ -78,6 +87,43 @@ async function trustedPeer(domain: string): Promise<void> {
   });
 }
 
+/** Studio's delete, with the version the person has open. */
+async function deleteInStudio(
+  cookie: string,
+  id: string,
+  entityType = "agent",
+): Promise<Response> {
+  const route = shell
+    .getPluginWebRoutes()
+    .find(
+      ({ fullPath, definition }) =>
+        fullPath === "/studio/api/entities" && definition.method === "DELETE",
+    );
+  if (!route) throw new Error("Expected Studio's delete route");
+  const saved = await shell.getEntityService().getEntity({
+    entityType,
+    id,
+    visibilityScope: "restricted",
+  });
+  return route.definition.handler(
+    new Request(
+      `https://brain.test/studio/api/entities?type=${entityType}&id=${id}`,
+      {
+        method: "DELETE",
+        headers: {
+          Origin: "https://brain.test",
+          "Content-Type": "application/json",
+          Cookie: cookie,
+        },
+        body: JSON.stringify({
+          confirmed: true,
+          baseContentHash: saved?.contentHash,
+        }),
+      },
+    ),
+  );
+}
+
 async function untrusted(domain: string): Promise<boolean> {
   if ((await auth.getA2APeerTrust(domain)) === undefined) return true;
   await Bun.sleep(20);
@@ -102,4 +148,30 @@ it("takes trust from a peer whose contact was deleted or archived in its file", 
     true,
   );
   expect(await auth.getA2APeerTrust("kept.example")).toBeDefined();
+}, 20_000);
+
+it("lets an admin delete a contact, and nobody below", async () => {
+  await importFile("archived-peer.example", "archived");
+  const admin = await auth.createAuthSession();
+  const member = await auth.createUser({
+    displayName: "Alice",
+    role: "trusted",
+    status: "active",
+  });
+  const trusted = await auth.createAuthSession(member.userId);
+
+  const refused = await deleteInStudio(trusted.cookie, "archived-peer.example");
+  expect(refused.status, await refused.text()).toBe(403);
+  // The drive, the system tools and a package's own tools ask this policy.
+  const permissions = shell.getPermissionService();
+  expect(permissions.canPerformEntityAction("trusted", "agent", "delete")).toBe(
+    false,
+  );
+  // This brain opens deleting to them for the types that name no rule.
+  expect(permissions.canPerformEntityAction("trusted", "post", "delete")).toBe(
+    true,
+  );
+
+  const deleted = await deleteInStudio(admin.cookie, "archived-peer.example");
+  expect(deleted.status, await deleted.text()).toBe(200);
 }, 20_000);

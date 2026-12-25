@@ -95,6 +95,10 @@ export const conversationGuestMessageAddedChannel: Channel<
  */
 export interface ConversationMetadata {
   guest?: GuestConversationOwnership;
+  /** Local account that initiated a site consultation, never a guest id. */
+  reviewerId?: string;
+  /** Fixed retention deadline of an account review; activity cannot renew it. */
+  consultationUntil?: string;
   channelName: string; // Human-readable name for the channel/room
   interfaceType: string; // Interface that created the conversation (e.g., 'matrix', 'cli')
   channelId: string; // Original channel/room identifier
