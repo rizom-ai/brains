@@ -209,11 +209,9 @@ const studioService = defineServicePlugin(
       const assignments = new RoomAssignments(vault);
       const roomPreferences = vault ? new RoomPreferences(vault) : undefined;
       const roomPlan = vault ? new RoomPlan(vault) : undefined;
-      if (roomPlan && !runtime.executionOnly)
-        slot.lifecycle.onCleanup(roomPlan.start(runtime, context, assignments));
       if (vault && !runtime.executionOnly) {
         const sweep = (): void => {
-          void vault
+          void assignments
             .sweep()
             .catch(() =>
               runtime.logger.warn("Room assignment expiry unavailable"),
@@ -243,11 +241,18 @@ const studioService = defineServicePlugin(
           : undefined;
       if (push && !runtime.executionOnly) {
         runtime.answer(studioApprovalRequested, async ({ request, sender }) => {
-          if (sender === "web-chat") await push.approval(request.userId);
+          if (sender === "web-chat")
+            await push.remind(request.userId, "approval");
         });
         push.listen(runtime);
         slot.lifecycle.onCleanup(() => push.stop());
       }
+      if (roomPlan && !runtime.executionOnly)
+        slot.lifecycle.onCleanup(
+          roomPlan.start(runtime, context, assignments, async (userId) =>
+            push?.remind(userId, "assignment"),
+          ),
+        );
       const entityDisplay = (): StudioEntityDisplayMap | undefined =>
         slot.config.entityDisplay ?? parseEntityDisplay(context.entityDisplay);
       // The shell keeps the brain's workspaces, Studio or not; Studio serves
