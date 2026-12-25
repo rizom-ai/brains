@@ -49,6 +49,18 @@ const when: WhenShape = z.object({
     ),
 }).shape;
 
+type VisibilitySchema = z.ZodEnum<{
+  restricted: "restricted";
+  shared: "shared";
+  public: "public";
+}>;
+/** Who sees an event: its Admins, the team, or anyone. */
+const visibilitySchema: VisibilitySchema = z.enum([
+  "restricted",
+  "shared",
+  "public",
+]);
+
 type AddInput = z.ZodObject<
   WhenShape & {
     title: z.ZodString;
@@ -56,7 +68,8 @@ type AddInput = z.ZodObject<
     url: z.ZodOptional<z.ZodString>;
     notes: z.ZodOptional<z.ZodString>;
     recurrence: z.ZodOptional<z.ZodString>;
-    shared: z.ZodOptional<z.ZodBoolean>;
+    dateLabel: z.ZodOptional<z.ZodString>;
+    visibility: z.ZodOptional<VisibilitySchema>;
   }
 >;
 type PlannedOutput = z.ZodObject<{
@@ -74,7 +87,7 @@ export const calendarAdd: ActionDefinition<"add", AddInput, PlannedOutput> =
   defineAction({
     name: "add",
     description:
-      'Put an event in the calendar: its title, its day and, unless it lasts all day, its clock times as the user says them; the calendar works out the instants. Takes { title, date, startTime?, endTime?, endDate?, timezone?, location?, url?, notes?, recurrence?, shared? }. recurrence is an iCalendar rule such as FREQ=WEEKLY;BYDAY=MO. shared true makes it the whole team\'s; otherwise it is restricted. Creates an "event" record and returns its id.',
+      'Put an event in the calendar: its title, its day and, unless it lasts all day, its clock times as the user says them; the calendar works out the instants. Takes { title, date, startTime?, endTime?, endDate?, timezone?, location?, url?, notes?, recurrence?, dateLabel?, visibility? }. recurrence is an iCalendar rule such as FREQ=WEEKLY;BYDAY=MO. visibility is "restricted" unless said: "shared" makes it the whole team\'s, and "public" lets anyone see it and puts it on the site, so use it only when the user asks for a public event. dateLabel is how the date reads while it is not fixed, such as Early February 2027. Creates an "event" record and returns its id.',
     permission: "admin",
     input: z.object({
       title: z.string().trim().min(1).max(200),
@@ -88,7 +101,8 @@ export const calendarAdd: ActionDefinition<"add", AddInput, PlannedOutput> =
           message: "An iCalendar rule, such as FREQ=WEEKLY;BYDAY=MO",
         })
         .optional(),
-      shared: z.boolean().optional(),
+      dateLabel: z.string().trim().min(1).max(80).optional(),
+      visibility: visibilitySchema.optional(),
     }),
     output: plannedOutput,
   });
@@ -174,7 +188,7 @@ export function plannedEvent(
   id: string;
   content: string;
   metadata: EventMetadata;
-  visibility: "restricted" | "shared";
+  visibility: z.output<VisibilitySchema>;
 } {
   const metadata = eventMetadataSchema.parse({
     title: input.title,
@@ -182,12 +196,13 @@ export function plannedEvent(
     ...(input.location ? { location: input.location } : {}),
     ...(input.url ? { url: input.url } : {}),
     ...(input.recurrence ? { recurrence: input.recurrence } : {}),
+    ...(input.dateLabel ? { dateLabel: input.dateLabel } : {}),
   });
   return {
     id: `${slugify(input.title)}-${input.date}`,
     content: input.notes ?? "",
     metadata,
-    visibility: input.shared ? "shared" : "restricted",
+    visibility: input.visibility ?? "restricted",
   };
 }
 

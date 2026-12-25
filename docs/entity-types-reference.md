@@ -71,7 +71,7 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 | `method`                                        | `method` (`@brains/method`)                      | add-only      | Reusable instructions with a version and ordered steps.                            |
 | `book`, `book-section`                          | `book` (`@brains/book`)                          | add-only      | Imported books and their sections, read-only.                                      |
 | `seminar`                                       | `seminar` (`@brains/seminar`)                    | add-only      | One question put to approved peers, with their answers.                            |
-| `event`                                         | `calendar` (`@brains/calendar`)                  | add-only      | A calendar event, restricted or shared.                                            |
+| `event`                                         | `calendar` (`@brains/calendar`)                  | add-only      | A calendar event; a site lists public ones.                                        |
 | `contact-request`                               | `contact` (`@brains/contact`)                    | add-only      | Contact form submissions, restricted.                                              |
 | `quiz-result`                                   | `quiz` (`@brains/quiz`)                          | add-only      | A quiz taken, and the report written from it, restricted.                          |
 | `mail-item`                                     | `email-workflows` (`@brains/email-workflows`)    | add-only      | Restricted routing summaries of inbound email.                                     |
@@ -978,7 +978,7 @@ The body holds the turns in the order they were taken, then the chair's closing.
 
 ### `event`
 
-An event is something planned on the brain's calendar, from the `calendar` add-on. `calendar_act` plans and moves events from a day and clock times; `calendar_list` reads them as the times they happen. An event is restricted or shared, never public. See [Calendar](./calendar.md).
+An event is something planned on the brain's calendar, from the `calendar` add-on. `calendar_act` plans and moves events from a day and clock times; `calendar_list` reads them as the times they happen. An event is restricted unless its creator says shared or public; a site lists the public ones. See [Calendar](./calendar.md).
 
 Key frontmatter:
 
@@ -990,6 +990,7 @@ Key frontmatter:
 - `location` and `url`
 - `recurrence`: an RFC 5545 rule, such as `FREQ=WEEKLY;BYDAY=MO`, and `excludedDates`, the days it skips
 - `cancelled`: `true` for an event that is off but stays on the calendar
+- `dateLabel`: how the date reads while it is not fixed, such as `Early February 2027`; a site shows it in place of the day
 
 The body holds the event's notes.
 
