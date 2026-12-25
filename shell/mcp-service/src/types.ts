@@ -322,11 +322,11 @@ export interface Tool<TOutput = ToolResponse> {
     | null
     | undefined;
   /**
-   * Whether the tool can serve a call now, such as asking peers when the
-   * brain has some to ask; checked as each agent turn starts, and the agent
+   * Whether the tool can serve a call by a caller of this level now, such as
+   * asking peers when the caller may see some to ask; checked as each agent turn starts, and the agent
    * is not offered the tool while it resolves false. Absent: always.
    */
-  isAvailable?: () => Promise<boolean>;
+  isAvailable?: (callerLevel: UserPermissionLevel) => Promise<boolean>;
   /** Defaults to Admin debug. Only the MCP chat and confirm adapters may use basic exposure. */
   directMcpExposure?: DirectMcpExposure;
   /** MCP protocol annotations advertised to external clients. Derived from sideEffects when omitted. */
