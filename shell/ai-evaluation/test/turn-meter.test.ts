@@ -3,7 +3,7 @@ import { generateText, stepCountIs, tool } from "ai";
 import { z } from "@brains/utils/zod";
 import { MockLanguageModelV3 } from "ai/test";
 import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
-import { measureTurn } from "../src/turn-meter";
+import { completedTools, measureTurn } from "../src/turn-meter";
 
 type ModelResponse = Awaited<ReturnType<MockLanguageModelV3["doGenerate"]>>;
 
@@ -24,6 +24,19 @@ function model(text: string, priced = false): MockLanguageModelV3 {
 }
 
 describe("measureTurn", () => {
+  it("credits only uniquely paired calls and results from the same step", () => {
+    const scan = { toolName: "scan", toolCallId: "one" };
+    const other = { toolName: "other", toolCallId: "one" };
+    expect(completedTools([scan], [scan])).toEqual(["scan"]);
+    expect(completedTools([], [scan])).toEqual([]);
+    expect(completedTools([scan], [other])).toEqual([]);
+    expect(completedTools([scan], [{ ...scan, toolCallId: "two" }])).toEqual(
+      [],
+    );
+    expect(completedTools([scan, other], [scan])).toEqual([]);
+    expect(completedTools([scan], [scan, scan])).toEqual([]);
+  });
+
   it("records completed results only for later steps of the same generation", async () => {
     const operation = tool({
       inputSchema: z.strictObject({}),

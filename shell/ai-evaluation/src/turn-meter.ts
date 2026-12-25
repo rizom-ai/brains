@@ -23,6 +23,29 @@ interface MeasuringTurn extends TurnMeasure {
   resultsByGeneration: Map<string, Set<string>>;
 }
 
+interface StepTool {
+  toolName: string;
+  toolCallId: string;
+}
+
+/** A delayed, orphaned or ambiguous result is not evidence for this step. */
+export function completedTools(
+  calls: StepTool[],
+  results: StepTool[],
+): string[] {
+  return results.flatMap(({ toolCallId, toolName }) => {
+    const sameId = (entry: StepTool): boolean =>
+      entry.toolCallId === toolCallId;
+    const matching = calls.filter(sameId);
+    return toolCallId &&
+      matching.length === 1 &&
+      matching[0]?.toolName === toolName &&
+      results.filter(sameId).length === 1
+      ? [toolName]
+      : [];
+  });
+}
+
 const turns = new AsyncLocalStorage<MeasuringTurn>();
 let registered = false;
 
@@ -46,7 +69,8 @@ function ensureRegistered(): void {
       const priorResults = [...completed];
       for (const { toolName } of toolCalls)
         turn.toolOrder.push({ toolName, priorResults });
-      for (const { toolName } of toolResults) completed.add(toolName);
+      for (const toolName of completedTools(toolCalls, toolResults))
+        completed.add(toolName);
       turn.resultsByGeneration.set(callId, completed);
     },
     onLanguageModelCallStart: (event) => {

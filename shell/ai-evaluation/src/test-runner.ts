@@ -212,6 +212,7 @@ export class TestRunner implements ITestRunner {
     let previousAttachments: ChatAttachment[] = [];
     let lastSources: ResponseSource[] = [];
     const toolOrder: TurnMeasure["toolOrder"] = [];
+    let completeOrder = true;
 
     for (let i = 0; i < testCase.turns.length; i++) {
       const turn = testCase.turns[i];
@@ -284,6 +285,9 @@ export class TestRunner implements ITestRunner {
         )
           ? observed
           : [];
+      // An unrecorded prerequisite can otherwise disappear from the case's
+      // single-call count, even if every later turn has complete evidence.
+      if (matchedOrder !== observed) completeOrder = false;
       toolOrder.push(...matchedOrder);
       lastSources = responseSources(response);
       // A turn the agent could not answer fails on that, once: its text is the
@@ -352,7 +356,7 @@ export class TestRunner implements ITestRunner {
       {
         text: turnResults.at(-1)?.assistantResponse ?? "",
         sources: lastSources,
-        toolOrder,
+        toolOrder: completeOrder ? toolOrder : [],
       },
       collector.getAllToolCalls(),
     ).filter((result) => !result.passed);

@@ -1673,9 +1673,9 @@ describe("TestRunner", () => {
         });
       });
 
-      it.each([true, false])(
-        "matches step evidence to the recorded turn (same turn: %s)",
-        async (sameTurn) => {
+      it.each(["matched", "wrong turn", "unrecorded scan", "reordered"])(
+        "matches step evidence to the recorded turn: %s",
+        async (scenario) => {
           let turn = 0;
           const operation = tool({
             inputSchema: z.strictObject({}),
@@ -1683,12 +1683,14 @@ describe("TestRunner", () => {
           });
           mockAgentService.chat.mockImplementation(async () => {
             const first = turn++ === 0;
-            if (first) {
+            if (first || scenario === "unrecorded scan") {
               let step = 0;
               await generateText({
                 prompt: "scan then report",
                 tools: { scan: operation, report: operation },
-                stopWhen: stepCountIs(2),
+                stopWhen: stepCountIs(
+                  first && scenario === "unrecorded scan" ? 1 : 2,
+                ),
                 model: new MockLanguageModelV3({
                   doGenerate: async (): Promise<ModelResponse> => {
                     const toolName = step++ === 0 ? "scan" : "report";
@@ -1720,13 +1722,14 @@ describe("TestRunner", () => {
                 }),
               });
             }
+            const recorded = [{ toolName: "scan" }, { toolName: "report" }];
+            if (scenario === "reordered") recorded.reverse();
+            const recordFirst =
+              scenario === "matched" || scenario === "reordered";
             return {
               text: "done",
               usage: { promptTokens: 2, completionTokens: 2, totalTokens: 4 },
-              toolResults:
-                first === sameTurn
-                  ? [{ toolName: "scan" }, { toolName: "report" }]
-                  : [],
+              toolResults: first === recordFirst ? recorded : [],
             };
           });
           const result = await testRunner.runTest({
@@ -1744,7 +1747,7 @@ describe("TestRunner", () => {
           });
           expect(result.turnResults).toHaveLength(2);
           expect(result.failures.map((f) => f.criterion)).toEqual(
-            sameTurn ? [] : ["afterSingleResultOf"],
+            scenario === "matched" ? [] : ["afterSingleResultOf"],
           );
         },
       );
