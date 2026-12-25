@@ -121,6 +121,19 @@ A web address on its own is not made a note. Your brain fetches it and offers to
 
 Your brain can also make changes for you, such as saving a link or making an entry. Each waits in the pane with a number. `:Brain approve` or `:Brain decline` answers the first; `:Brain approve 2` the one numbered 2. Nothing changes until you answer.
 
+## Comment on a passage
+
+Select words in a note and run `:'<,'>Brain comment`. It asks what you want to say and opens a thread on those words, for everyone who can read the note. You do not need to save first.
+
+`:Brain comments` lists the note's threads in a pane beside it, and highlights the passage of each open thread in the note.
+
+- Enter on a thread goes to its passage.
+- `r` replies, `x` resolves the thread or reopens it.
+- `D` removes a thread you opened, after a yes.
+- `q` closes the list.
+
+A comment stays with its words while the note is edited. When the words are gone, the thread is listed as lost: select the words it is about now, then press `a` on it in the list.
+
 ## See what is related
 
 `:Brain related` opens a pane beside your note with the entries your brain holds nearest to it in meaning, linked or not. It follows you from note to note and asks again when you save. Enter on an entry the folder holds opens it. `:Brain related` again closes it.
@@ -178,6 +191,8 @@ map("x", "<leader>ra", ":Brain ask<CR>", { desc = "Ask about the selection" })
 map("n", "<leader>rc", "<cmd>Brain capture<CR>", { desc = "Capture a thought" })
 map("x", "<leader>rc", ":Brain capture<CR>", { desc = "Capture the selection" })
 map("n", "<leader>rk", "<cmd>Brain related<CR>", { desc = "Related pane" })
+map("n", "<leader>rm", "<cmd>Brain comments<CR>", { desc = "Comments on this note" })
+map("x", "<leader>rm", ":Brain comment<CR>", { desc = "Comment on the selection" })
 map("n", "<leader>re", "<cmd>Brain create<CR>", { desc = "New entry" })
 map("n", "<leader>rp", "<cmd>Brain publish<CR>", { desc = "Publish this entry" })
 ```

@@ -57,7 +57,7 @@ Built for Discord, Slack and Matrix ([Interface Setup](../interface-setup.md#wha
 
 - The brain is a visible member. A new room has it by default; whoever makes the room can leave it out, and any member can see which it is.
 - A room without the brain feeds no memory and no search. The page says plainly that whoever runs the homeserver holds people's keys and could still read it.
-- Decisions and action items picked up in a group's room are shared with that group and nobody else; in _Everyone_, with the team. A room without a group feeds no pickup: visibility knows levels, and what was decided there would reach people who were not in it.
+- Decisions and action items picked up in a group's room are shared with that group and nobody else; in _Everyone_, with the team. A room without a group feeds no pickup: visibility knows levels, and what was decided there would reach people who were not in it. A room about an entry is read for one thing, in a brain set to: proposing comments on that entry to the people in the room ([entry-comments.md](./entry-comments.md)).
 
 ### Slack and Discord as doors
 

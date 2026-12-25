@@ -1,5 +1,9 @@
 import {
+  commentActionSchema,
   MAX_ENTRY_SEARCH_RESULTS,
+  type CommentActResponse,
+  type CommentListResponse,
+  type CommentPerson,
   type EntrySearchAcrossBrainsResponse,
 } from "@brains/contracts";
 import { parseEntryAddress } from "@brains/utils/entry-address";
@@ -43,6 +47,21 @@ const PUBLISH_PATH = [".brain", "publish"];
 const publishBodySchema: z.ZodObject<{ path: z.ZodString }> = z.object({
   /** The file, as a path below the drive's root. */
   path: z.string().min(1).max(MAX_PATH_LENGTH),
+});
+
+/**
+ * Where a sync client's person reads the comments on the entry a file is,
+ * with `?path=`, and says something about it themselves, with a POST.
+ */
+export const COMMENTS_PATH: string[] = [".brain", "comments"];
+const commentBodySchema: z.ZodObject<{
+  path: z.ZodOptional<z.ZodString>;
+  action: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+}> = z.object({
+  /** The file a new thread is on, as a path below the drive's root. */
+  path: z.string().min(1).max(MAX_PATH_LENGTH).optional(),
+  /** What to do, as the comments contract reads it once the entry is named. */
+  action: z.record(z.string(), z.unknown()),
 });
 
 /** Where a sync client's person asks the brain, and answers what it waits on. */
@@ -287,8 +306,8 @@ function tooLargeCall(): Response {
 
 /**
  * What a sync client's person does beyond files: ask the brain, answer what
- * it waits on, publish. Nothing else is a POST, and none of it is there for
- * a desktop's mount.
+ * it waits on, publish, comment. Nothing else is a POST, and none of it is
+ * there for a desktop's mount.
  */
 export async function post(
   server: DavServer,
@@ -301,7 +320,12 @@ export async function post(
     ask: server.options.ask,
     confirmAsk: server.options.confirmAsk,
   });
-  const calls = [ASK_PATH, ASK_CONFIRM_PATH, PUBLISH_PATH.join("/")];
+  const calls = [
+    ASK_PATH,
+    ASK_CONFIRM_PATH,
+    PUBLISH_PATH.join("/"),
+    COMMENTS_PATH.join("/"),
+  ];
   if (path === undefined || !calls.includes(path)) {
     return new Response("The drive takes no POST here", {
       status: 405,
@@ -312,6 +336,7 @@ export async function post(
   if (sent === TOO_LARGE) return tooLargeCall();
   if (path === ASK_PATH) return askTurn(askDeps(), sent);
   if (path === ASK_CONFIRM_PATH) return askConfirm(askDeps(), sent);
+  if (path === COMMENTS_PATH.join("/")) return commentAct(server, dav, sent);
   return publishEntry(server, dav, sent);
 }
 
@@ -350,6 +375,97 @@ async function publishEntry(
     status: 200,
     headers: { "Content-Type": "application/json; charset=utf-8" },
   });
+}
+
+/** The person a request's app password is, as comments are kept under. */
+function commentPerson(dav: DavRequest): CommentPerson {
+  const { userId, displayName, permissionLevel } = dav.grant.principal;
+  return { userId, displayName, permissionLevel };
+}
+
+/** What the keeper of comments answered, or why there is no answer. */
+function commentsSaid(
+  answer:
+    CommentListResponse | CommentActResponse | { message: string } | undefined,
+): Response {
+  if (!answer) {
+    return new Response("Nothing keeps comments here right now.", {
+      status: 503,
+    });
+  }
+  // Its own reason, written for the person to read.
+  if ("message" in answer) {
+    return new Response(answer.message, { status: 409 });
+  }
+  return jsonAnswer(answer);
+}
+
+/**
+ * The threads of comments on the entry at the path a sync client names, as
+ * its person may read them. A path that names no entry they may see has
+ * none: answered all the same, so the client can tell a brain that has this
+ * call from one that has not.
+ */
+export async function commentsAnswer(
+  server: DavServer,
+  dav: DavRequest,
+): Promise<Response> {
+  const path = new URL(dav.request.url).searchParams.get("path") ?? "";
+  if (path === "" || path.length > MAX_PATH_LENGTH) {
+    return new Response("Name the file with ?path=", { status: 400 });
+  }
+  const located = await dav.tree.entityAt(path.split("/"));
+  if (!located) return jsonAnswer({ threads: [], proposals: [] });
+  return commentsSaid(
+    await server.options.comments?.({
+      entityType: located.entity.entityType,
+      entityId: located.entity.id,
+      person: commentPerson(dav),
+    }),
+  );
+}
+
+/**
+ * What a sync client's person does with comments. A new thread is opened on
+ * the entry the path names, which the drive fills in; every other action
+ * names its thread. Whatever keeps comments decides who may, and its reason,
+ * when it refuses, is the person's to read.
+ */
+async function commentAct(
+  server: DavServer,
+  dav: DavRequest,
+  sent: unknown,
+): Promise<Response> {
+  const invalid = (): Response =>
+    new Response('Name what to do: { "path": "…", "action": { "act": "…" } }', {
+      status: 400,
+    });
+  const body = commentBodySchema.safeParse(sent);
+  if (!body.success) return invalid();
+  const opens = body.data.action["act"] === "open";
+  if (opens && body.data.path === undefined) return invalid();
+  const located =
+    opens && body.data.path !== undefined
+      ? await dav.tree.entityAt(body.data.path.split("/"))
+      : undefined;
+  // Refused, not "not found": a brain from before this call answers that.
+  if (opens && !located) {
+    return new Response("There is no entry at this path.", { status: 409 });
+  }
+  const action = commentActionSchema.safeParse({
+    ...body.data.action,
+    ...(located && {
+      entityType: located.entity.entityType,
+      entityId: located.entity.id,
+    }),
+  });
+  if (!action.success) return invalid();
+  return commentsSaid(
+    await server.options.commentAct?.({
+      action: action.data,
+      person: commentPerson(dav),
+    }),
+  );
 }
 
 /** The conflict a path names for settling, when it names exactly one. */

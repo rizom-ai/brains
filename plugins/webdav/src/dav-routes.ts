@@ -24,12 +24,14 @@ import {
   BRAIN_FOLDER,
   BRAINS_PATH,
   CHANGES_PATH,
+  COMMENTS_PATH,
   RELATED_PATH,
   RESOLVE_PATH,
   SEARCH_PATH,
   VAULT_SHAPES_PATH,
   brainsAnswer,
   changesAnswer,
+  commentsAnswer,
   post,
   relatedAnswer,
   resolveAnswer,
@@ -215,6 +217,9 @@ async function read(
   }
   if (dav.sync && dav.path?.segments.join("/") === RESOLVE_PATH.join("/")) {
     return resolveAnswer(server, dav);
+  }
+  if (dav.sync && dav.path?.segments.join("/") === COMMENTS_PATH.join("/")) {
+    return commentsAnswer(server, dav);
   }
   if (
     dav.sync &&

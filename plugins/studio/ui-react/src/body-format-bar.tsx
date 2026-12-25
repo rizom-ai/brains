@@ -336,6 +336,8 @@ export function BodyFormatBar(props: {
 export function BodySelectionBar(props: {
   view: EditorView | null;
   host: RefObject<HTMLElement | null>;
+  /** Comment on the selected words, where the entry can be commented on. */
+  onComment?: (() => void) | undefined;
 }): ReactElement | null {
   const { view, host } = props;
   const canAsk = useStudioCanAsk();
@@ -406,6 +408,11 @@ export function BodySelectionBar(props: {
       {canAsk && (
         <Tool label="Ask about these words" onRun={openStudioAsk}>
           <span {...stylex.props(f.askLabel)}>Ask</span>
+        </Tool>
+      )}
+      {props.onComment && (
+        <Tool label="Comment on these words" onRun={props.onComment}>
+          <span {...stylex.props(f.askLabel)}>Comment</span>
         </Tool>
       )}
     </div>

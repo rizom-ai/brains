@@ -22,8 +22,15 @@ import type { MemoryEntityService } from "../memory-context";
 import { z } from "@brains/utils/zod";
 import type { PickupProject } from "../memory-projects";
 import type { ChannelClaimExtractor } from "./claim-extractor";
-import { chatMessageIdOf, groupOf, sourcePositionOf } from "./messages";
+import {
+  chatMessageIdOf,
+  commentsOnlyFor,
+  entryOf,
+  groupOf,
+  sourcePositionOf,
+} from "./messages";
 import { claimEntityType, pickUpClaims } from "./claims";
+import { proposeComments, type CommentPickupDeps } from "./comments";
 import type {
   BrainMember,
   ChannelActionItemExtractor,
@@ -207,6 +214,11 @@ export interface ChannelPickupDeps {
   claims?:
     | { extractor: Pick<ChannelClaimExtractor, "extract">; insights: boolean }
     | undefined;
+  /**
+   * Proposes as comment threads what the messages say about a passage of
+   * the entry they are about; nothing is proposed without it.
+   */
+  comments?: CommentPickupDeps | undefined;
   entityService: Pick<
     MemoryEntityService,
     | "createEntity"
@@ -252,6 +264,8 @@ export type ChannelPickupResult =
       decisions?: string[];
       /** The insights it recorded, when it picks insights up. */
       insights?: string[];
+      /** The comment threads it proposed, by key, when it proposes them. */
+      proposals?: string[];
     }
   | { status: "up-to-date" }
   | { status: "claimed-elsewhere" }
@@ -471,10 +485,22 @@ export async function pickUpChannel(
       : undefined;
   };
   const projectId = first && projectOf(first);
+  // What people said in a room about an entry is read for comments alone;
+  // what was said with the brain there goes along with either kind.
+  const onlyComments = (item: PositionedMessage): boolean =>
+    commentsOnlyFor(item.message) !== undefined;
+  const [firstSaid] = read.filter(
+    (item) => item.position >= from && !item.withBrain,
+  );
+  const forComments = firstSaid ? onlyComments(firstSaid) : false;
+  const sameUse = (item: PositionedMessage): boolean =>
+    item.withBrain === true || onlyComments(item) === forComments;
   const next = read.find(
     (item) =>
       item.position > from &&
-      (groupOf(item.message) !== groupId || projectOf(item) !== projectId),
+      (groupOf(item.message) !== groupId ||
+        projectOf(item) !== projectId ||
+        !sameUse(item)),
   );
   const through = next ? next.position - 1 : count;
   const group = groupId ? await teamDeps.group(groupId) : undefined;
@@ -489,7 +515,8 @@ export async function pickUpChannel(
           (item) =>
             item.position <= through &&
             groupOf(item.message) === groupId &&
-            projectOf(item) === projectId,
+            projectOf(item) === projectId &&
+            sameUse(item),
         );
   const key = batchKey(conversationId, groupId);
   const context = positioned.filter(({ position }) => position < from);
@@ -497,22 +524,79 @@ export async function pickUpChannel(
   const own = fresh.length
     ? await ownCards(deps, conversationId, key, from)
     : [];
-  const { items, updates, withdrawals } = fresh.length
-    ? await deps.extractor.extract({
-        context,
-        fresh,
-        members: (await deps.members()).filter(
-          ({ id }) => !group || group.userIds.has(id),
-        ),
-        cards: own,
-      })
-    : { items: [], updates: [], withdrawals: [] };
+  const { items, updates, withdrawals } =
+    fresh.length && !forComments
+      ? await deps.extractor.extract({
+          context,
+          fresh,
+          members: (await deps.members()).filter(
+            ({ id }) => !group || group.userIds.has(id),
+          ),
+          cards: own,
+        })
+      : { items: [], updates: [], withdrawals: [] };
   const channelName = await channelNameOf(
     positioned,
     conversation,
     deps.conversations,
   );
   if (!(await stillClaimed())) return { status: "claimed-elsewhere" };
+  // The entry a room is about, as its newest message says.
+  const about = fresh
+    .filter(({ withBrain }) => !withBrain)
+    .flatMap(({ message }) => entryOf(message) ?? [])
+    .at(-1);
+  if (forComments) {
+    const said = fresh.filter(({ withBrain }) => !withBrain);
+    // Only those who could read all of it.
+    const audience = said
+      .map(({ message }) => commentsOnlyFor(message) ?? [])
+      .reduce((all, some) => all.filter((id) => some.includes(id)));
+    const proposals =
+      deps.comments && about && audience.length
+        ? await proposeComments(deps.comments, {
+            conversationId,
+            key,
+            ...(channelName ? { place: channelName } : {}),
+            audience,
+            about,
+            context,
+            fresh,
+          })
+        : [];
+    const passed = await updateBookmark(
+      deps.bookmarks,
+      conversationId,
+      (latest) =>
+        latest && ownsClaim(latest)
+          ? {
+              processedThrough: through,
+              ...(latest.notices && { notices: latest.notices }),
+              ...(latest.rejected && { rejected: latest.rejected }),
+              ...(latest.own && { own: latest.own }),
+            }
+          : undefined,
+    );
+    if (!passed) {
+      if (await stillClaimed())
+        throw new Error("Could not advance channel pickup bookmark.");
+      return { status: "claimed-elsewhere" };
+    }
+    const rest =
+      through < count
+        ? await pickUpChannel(teamDeps, conversationId, jobId)
+        : undefined;
+    const later = rest?.status === "processed" ? rest : undefined;
+    return {
+      ...later,
+      status: "processed",
+      through: later?.through ?? through,
+      created: later?.created ?? [],
+      ...(deps.comments && {
+        proposals: [...proposals, ...(later?.proposals ?? [])],
+      }),
+    };
+  }
   const project = projectId ? await deps.project?.(projectId) : undefined;
   const origin = {
     kind: "conversation",
@@ -659,6 +743,19 @@ export async function pickUpChannel(
         )
       : undefined;
   if (decided === null) return { status: "claimed-elsewhere" };
+  // Proposed once per message, so a run that dies after this proposes none twice.
+  const proposals =
+    deps.comments && fresh.length
+      ? await proposeComments(deps.comments, {
+          conversationId,
+          key,
+          ...(channelName ? { place: channelName } : {}),
+          ...(group ? { audience: [...group.userIds] } : {}),
+          ...(about ? { about } : {}),
+          context,
+          fresh,
+        })
+      : [];
   const decisionCards = [
     ...(decided?.claims ?? []).map(
       ({ kind, id, title, sourceMessageId }): NoticeCard => ({
@@ -781,6 +878,9 @@ export async function pickUpChannel(
     }),
     ...(deps.claims?.insights && {
       insights: [...createdClaims("insight"), ...(later?.insights ?? [])],
+    }),
+    ...(deps.comments && {
+      proposals: [...proposals, ...(later?.proposals ?? [])],
     }),
   };
 }

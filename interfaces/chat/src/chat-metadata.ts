@@ -109,6 +109,10 @@ export function buildChatSpaceMessageMetadata(
     groupId?: string | undefined;
     kept: boolean;
     projectPickupId?: string | undefined;
+    /** The entry the room is about. */
+    about?: { entityType: string; entityId: string } | undefined;
+    /** Read only to propose comments on it, to these people. */
+    commentsFor?: string[] | undefined;
   },
 ): Record<string, unknown> {
   const ids = getThreadIdParts(thread.id);
@@ -119,6 +123,13 @@ export function buildChatSpaceMessageMetadata(
     spaceId: getSpaceId(platform, thread),
     ...(room.groupId && { groupId: room.groupId }),
     ...(room.kept && { keptRoom: true }),
+    ...(room.about && {
+      aboutEntry: {
+        entityType: room.about.entityType,
+        entityId: room.about.entityId,
+      },
+    }),
+    ...(room.commentsFor && { commentsFor: room.commentsFor }),
     ...(room.kept &&
       platform === "matrix" &&
       room.projectPickupId && { projectPickupId: room.projectPickupId }),

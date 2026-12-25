@@ -23,10 +23,17 @@ export const DOCUMENT_EXTENSIONS: readonly string[] = [".pdf", ".epub"];
 const DOCUMENT_PLACE = "The brain keeps PDFs and EPUBs in the document folder.";
 
 /**
- * Entity types the brain lists that a vault does not hold: conflicts are the
- * brain's own record of edits that lost.
+ * The type of a thread of comments, as the brain's change feed names it. It
+ * is read and written through the brain's comment calls, never as a file.
  */
-const UNSYNCED_TYPES: ReadonlySet<string> = new Set(["conflict"]);
+export const COMMENT_TYPE = "comment";
+
+/**
+ * Entity types the brain lists that a vault does not hold: conflicts are the
+ * brain's own record of edits that lost, and an older brain lists threads
+ * of comments.
+ */
+const UNSYNCED_TYPES: ReadonlySet<string> = new Set(["conflict", COMMENT_TYPE]);
 
 /** What a folder of another brain's entries starts with: the `@` of their addresses. */
 export const OTHER_BRAIN_MARK = "@";

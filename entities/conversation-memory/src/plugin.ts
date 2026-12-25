@@ -16,6 +16,7 @@ import { actionItem, decision, insight } from "./memory-entities";
 import { summaryListTemplate } from "./templates/summary-list";
 import { summaryDetailTemplate } from "./templates/summary-detail";
 import { channelActionItemsTemplate } from "./templates/channel-action-items";
+import { channelCommentsTemplate } from "./templates/channel-comments";
 import { channelDecisionsTemplate } from "./templates/channel-decisions";
 import { summaryDataSource } from "./datasources/summary-datasource";
 import { registerActionItemsWidget } from "./lib/widgets/action-items";
@@ -38,6 +39,7 @@ import {
 } from "./lib/studio/memory-workspace";
 import { SUMMARY_PLUGIN_ID } from "./lib/constants";
 import { OPEN_IN_MEMORY } from "./lib/channel-pickup/notice-inbox";
+import { commentRoomsContract } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 
 /**
@@ -82,6 +84,7 @@ const memoryService = withJobHandlers<
           "summary-detail": summaryDetailTemplate,
           "channel-action-items": channelActionItemsTemplate,
           "channel-decisions": channelDecisionsTemplate,
+          "channel-comments": channelCommentsTemplate,
         })) {
           runtime.template(name, template);
         }
@@ -104,6 +107,13 @@ const memoryService = withJobHandlers<
           visibility: setupContext.config.memoryVisibility,
           captureInsights: setupContext.config.captureInsights,
         });
+
+        // A room about an entry is read only by a brain that proposes comments.
+        runtime.answer(commentRoomsContract, async () => ({
+          read:
+            setupContext.config.captureComments === true &&
+            (await gate.enabled()),
+        }));
 
         registerActionItemsWidget(runtime, context);
         registerDecisionsWidget(runtime);
@@ -170,6 +180,7 @@ const memoryService = withJobHandlers<
         enabled: slotContext.state.enabled,
         visibility: slotContext.config.memoryVisibility,
         captureInsights: slotContext.config.captureInsights,
+        captureComments: slotContext.config.captureComments,
       }),
     ];
   },

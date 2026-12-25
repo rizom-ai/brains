@@ -1,0 +1,29 @@
+{
+  "name": "@brains/comments",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.0-alpha.1194",
+  "description": "Comments on a passage of an entry, kept as threads that stay with their passage",
+  "dependencies": {
+    "@brains/contracts": "workspace:*",
+    "@brains/sdk": "workspace:*",
+    "@brains/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "@brains/entity-service": "workspace:*",
+    "@brains/plugins": "workspace:*",
+    "@brains/test-utils": "workspace:*",
+    "@brains/typescript-config": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "private": true,
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bun check --no-script --declaration"
+  },
+  "type": "module"
+}

@@ -195,7 +195,7 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
   } = props;
   const { mode, deleteOpen } = editor;
   const model = deriveStudioAppModel(props);
-  const askPanel = askPanelFor(props, model);
+  const askPanel = askPanelFor(props, model) ?? commentsPanelFor(props);
   const { editing, canDelete, collectionLabel, workspaceBadges } = model;
   return (
     <div
@@ -326,6 +326,29 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
         </ConfirmDialog>
       )}
     </div>
+  );
+}
+
+// Comments load with their first opening, as Ask does.
+const LazyCommentsPanel = lazy(async () => {
+  const module = await import("./studio-comments-beside");
+  return { default: module.StudioCommentsBeside };
+});
+
+/** Comments beside the open entry, when they are open. */
+function commentsPanelFor(props: StudioAppViewProps): ReactElement | null {
+  const { comments, editor } = props;
+  const { mode } = editor;
+  if (!comments?.open || mode.kind !== "edit") return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyCommentsPanel
+        comments={comments}
+        entry={{ entityType: mode.entity.entityType, entityId: mode.entity.id }}
+        text={editor.body}
+        onClose={() => comments.setOpen(false)}
+      />
+    </Suspense>
   );
 }
 

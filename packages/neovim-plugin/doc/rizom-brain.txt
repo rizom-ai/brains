@@ -15,6 +15,7 @@ CONTENTS                                                 *rizom-brain-contents*
   10. New entries .................................... |rizom-brain-create|
   11. Related ........................................ |rizom-brain-related|
   12. Search ......................................... |rizom-brain-search|
+  13. Comments ....................................... |rizom-brain-comments|
 
 ==============================================================================
 1. SETUP                                                    *rizom-brain-setup*
@@ -223,5 +224,47 @@ now.
                         The same, picked with a preview.
 :Telescope rizom_brain search across=true
                         Across brains, picked with a preview.
+
+==============================================================================
+13. COMMENTS                                             *rizom-brain-comments*
+
+The people of a brain comment on a passage of a note, answer in the thread
+and resolve it, as in a shared document. A thread is on the words selected:
+the brain finds them again after the note changed, and lists the thread as
+lost when they are gone.
+
+:'<,'>Brain comment [text]
+                        Open a thread on the words selected. Characters
+                        selected with v are taken as they are; lines selected
+                        with V, a block, or a range typed by hand, as whole
+                        lines. Without a text, it is asked for. The note need
+                        not be saved first. The list below then opens.
+:Brain comments         List the threads of the note you are in, in a pane
+                        beside it, in the order of their passages: the lost
+                        ones after them, the resolved ones under a heading of
+                        their own. Each has its passage, quoted, and what was
+                        said, with who said it and when. The passage of each
+                        open thread is highlighted in the note while the list
+                        is open. The list is read again after each of its
+                        keys, and when the brain says comments changed.
+
+In the list, on a thread:
+
+<CR>                    Go to its passage in the note.
+r                       Reply: the text is asked for.
+x                       Resolve it, or reopen it when it is resolved.
+a                       Attach a lost thread to the words last selected in
+                        the note: select them there first, then press a here.
+D                       Remove it for everyone, after a yes. For whoever
+                        opened it, or an admin; the brain says so otherwise.
+q                       Close the list. The highlights go with it.
+
+                                                        *hl-RizomBrainComment*
+The passages are highlighted with RizomBrainComment, linked to |hl-DiffText|
+unless your colorscheme or config sets it: >vim
+    highlight RizomBrainComment guibg=#3a3a00
+<
+It needs a brain recent enough to keep comments, and a `brain` command recent
+enough to ask: an older one says so.
 
  vim:tw=78:ts=8:ft=help:norl:

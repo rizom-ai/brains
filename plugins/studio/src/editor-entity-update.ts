@@ -1,4 +1,7 @@
-import { recordConflictContract } from "@brains/contracts";
+import {
+  commentFollowContract,
+  recordConflictContract,
+} from "@brains/contracts";
 import {
   canWriteVisibility,
   editableFieldsOf,
@@ -349,6 +352,19 @@ async function saveStudioEntity(
     entityType,
     id,
   );
+  // Comments on the entry follow their passages through this edit: a save
+  // holds both versions, which a change heard of afterwards does not. A
+  // brain that keeps no comments answers nothing, and nothing is lost.
+  if (!result.skipped) {
+    await context.messaging
+      .request(commentFollowContract, {
+        entityType,
+        entityId: id,
+        before: existing.content,
+        after: content,
+      })
+      .catch(() => undefined);
+  }
   // skipped: the content was already stored byte-identically — no event is
   // emitted, so nothing flows down the export/commit pipeline.
   return jsonResponse({

@@ -168,6 +168,10 @@ export const conversationMessageMetadataSchema: z.ZodObject<
     spaceId: z.ZodOptional<z.ZodString>;
     groupId: z.ZodOptional<z.ZodString>;
     keptRoom: z.ZodOptional<z.ZodBoolean>;
+    aboutEntry: z.ZodOptional<
+      z.ZodObject<{ entityType: z.ZodString; entityId: z.ZodString }>
+    >;
+    commentsFor: z.ZodOptional<z.ZodArray<z.ZodString>>;
   },
   z.core.$loose
 > = z.looseObject({
@@ -179,6 +183,16 @@ export const conversationMessageMetadataSchema: z.ZodObject<
   groupId: z.string().min(1).optional(),
   /** Said in a room the brain keeps, which is a space without being configured. */
   keptRoom: z.boolean().optional(),
+  /** The entry the room it was said in is about. */
+  aboutEntry: z
+    .object({ entityType: z.string().min(1), entityId: z.string().min(1) })
+    .optional(),
+  /**
+   * Stored for one use only: proposing comments on that entry to these
+   * people, the ones who could read it being said. Nothing else is recorded
+   * from it.
+   */
+  commentsFor: z.array(z.string().min(1)).min(1).optional(),
 });
 
 export type ConversationMessageMetadata = z.output<

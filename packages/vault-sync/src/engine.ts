@@ -3,6 +3,7 @@ import {
   DriveMissingError,
   DriveOfflineError,
   DriveUnavailableError,
+  type CommentAction,
   type DriveClient,
 } from "./drive-client";
 import { getErrorMessage } from "@brains/utils/error";
@@ -10,6 +11,8 @@ import { BrainQueries } from "./brain-queries";
 import type {
   AskAnswer,
   BrainsAnswer,
+  CommentAnswer,
+  CommentsAnswer,
   PublishAnswer,
   RelatedAnswer,
   ResolveAnswer,
@@ -322,6 +325,16 @@ export class SyncEngine {
     confirmed: boolean;
   }): Promise<AskAnswer> {
     return this.queries.answerAsk(input);
+  }
+
+  /** The comments on the entry a file is; see {@link BrainQueries.comments}. */
+  comments(path: string): Promise<CommentsAnswer> {
+    return this.queries.comments(path);
+  }
+
+  /** Open a thread, or do something with one; see {@link BrainQueries.comment}. */
+  comment(path: string, action: CommentAction): Promise<CommentAnswer> {
+    return this.queries.comment(path, action);
   }
 
   /**

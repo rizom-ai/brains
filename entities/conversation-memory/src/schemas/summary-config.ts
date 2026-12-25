@@ -30,6 +30,7 @@ export const summaryConfigSchema: z.ZodObject<{
   ownerAutomation: z.ZodOptional<typeof automationPolicySchema>;
   memoryVisibility: typeof summaryMemoryVisibilitySchema;
   captureInsights: z.ZodDefault<z.ZodBoolean>;
+  captureComments: z.ZodDefault<z.ZodBoolean>;
 }> = z.object({
   ownerAutomation: automationPolicySchema.optional(),
   memoryVisibility: summaryMemoryVisibilitySchema.describe(
@@ -40,6 +41,12 @@ export const summaryConfigSchema: z.ZodObject<{
     .default(false)
     .describe(
       "Whether insights are picked up from channels beside action items and decisions",
+    ),
+  captureComments: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Whether what people say in a channel about a passage of an entry they linked to is proposed as a comment thread on it, for a person to accept or dismiss",
     ),
 });
 

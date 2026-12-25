@@ -1,5 +1,6 @@
 import type {
   AskTurn,
+  CommentThread,
   EntryLinkAnswer,
   FoundEntry,
   LinkableBrain,
@@ -88,6 +89,30 @@ export type AskAnswer =
   /** The brain is from before it could be asked. */
   | { status: "old-brain" }
   | { status: "offline" | "unavailable" | "signed-out" };
+
+/** The threads of comments on a file's entry, or why they could not be read. */
+export type CommentsAnswer =
+  /** Every thread, resolved ones too, oldest first. */
+  | { status: "ok"; threads: CommentThread[] }
+  /** The brain's own sentence on why not. */
+  | { status: "refused"; reason: string }
+  /** The file is the vault's only, or has not gone up yet. */
+  | { status: "not-in-brain" }
+  /** The brain is from before it kept comments. */
+  | { status: "old-brain" }
+  | DriveFailure;
+
+/** What came of opening a thread or doing something with one. */
+export type CommentAnswer =
+  /** The thread as it is now; none once it is removed. */
+  | { status: "ok"; thread?: CommentThread }
+  /** The brain's own sentence on why not. */
+  | { status: "refused"; reason: string }
+  /** The file is the vault's only, or has not gone up yet. */
+  | { status: "not-in-brain" }
+  /** The brain is from before it kept comments. */
+  | { status: "old-brain" }
+  | DriveFailure;
 
 /** What came of asking the brain to publish a file's entry. */
 export type PublishAnswer =

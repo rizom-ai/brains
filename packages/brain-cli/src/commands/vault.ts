@@ -6,6 +6,8 @@ import {
   driveUrl,
   type DeleteDecision,
   type AskAnswer,
+  type CommentAnswer,
+  type CommentsAnswer,
   DriveAuthError,
   DriveOfflineError,
   filledTemplate,
@@ -26,6 +28,7 @@ import {
 import { getErrorMessage } from "@brains/utils/error";
 import { generateIdFromText } from "@brains/utils/string-utils";
 import type { CommandResult } from "../lib/command-result";
+import { commentActionOf, placedThreads } from "../lib/vault-comments";
 import { saveLogin, type VaultLogin } from "../lib/vault-credentials";
 import { follow, type Relay } from "./vault-follow";
 import type { ShapesFailure, VaultDeps, VaultOptions } from "./vault-io";
@@ -301,6 +304,32 @@ export async function runVault(
           id,
         );
       });
+    },
+    // Read and written at once, saved or not: a passage is kept by its
+    // words, so the file need not go up first.
+    comments: ({ path, buffer }, id): void => {
+      void engine
+        .comments(path)
+        .catch((): CommentsAnswer => ({ status: "unavailable" }))
+        .then((answer) =>
+          deps.io.events?.comments(
+            answer.status === "ok"
+              ? { status: "ok", threads: placedThreads(buffer, answer.threads) }
+              : answer,
+            id,
+          ),
+        );
+    },
+    comment: ({ path, action: asked }, id): void => {
+      const action = commentActionOf(asked);
+      if ("status" in action) {
+        deps.io.events?.commented(action, id);
+        return;
+      }
+      void engine
+        .comment(path, action)
+        .catch((): CommentAnswer => ({ status: "unavailable" }))
+        .then((answer) => deps.io.events?.commented(answer, id));
     },
   });
   try {
