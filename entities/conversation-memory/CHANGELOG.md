@@ -1,5 +1,20 @@
 # @brains/conversation-memory
 
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- [#1950](https://github.com/rizom-ai/brains/pull/1950) [`dc0028e`](https://github.com/rizom-ai/brains/commit/dc0028e6c529224c4b11edd4237d8edf59ad7be2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Comments suggested from the room about an entry: a room about a restricted entry now suggests comments too, shown only to people of the room who can read the entry. What was said in such a room is taken out of the brain's store once it has been read for suggestions.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1219
+  - @rizom/brain-ui@0.2.0-alpha.1219
+  - @brains/dashboard@0.2.0-alpha.1219
+  - @brains/action-items@0.2.0-alpha.1219
+  - @brains/content-formatters@0.2.0-alpha.1219
+  - @brains/contracts@0.2.0-alpha.1219
+  - @brains/utils@0.2.0-alpha.1219
+  - @brains/conversation-service@0.2.0-alpha.1219
+
 ## 0.2.0-alpha.1218
 
 ### Patch Changes

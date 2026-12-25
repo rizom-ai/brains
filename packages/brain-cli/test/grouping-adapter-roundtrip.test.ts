@@ -51,6 +51,7 @@ const clients = {
   types: ["note", "post"],
 };
 const query = { grouping: "clients", entityTypes: ["note", "post"] };
+const contributors = [...clients.types, "review", "assignment", "milestone"];
 
 type GroupActions = NonNullable<
   ConstructorParameters<typeof PermissionService>[0]
@@ -917,6 +918,34 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     const revisionIn = (page: string): string =>
       /"revision":"([^"]+)"/.exec(page)?.[1] ?? "";
 
+    test("a member commits to the group's card they took", async () => {
+      const { send, board, card, leave } = await kept(false);
+      const plan = async (
+        revision: Promise<string> | string = board().then(revisionIn),
+      ): Promise<Response> =>
+        send(
+          "workspace",
+          act("plan", {
+            id: "terms",
+            project: "Harbor",
+            revision: await revision,
+            commitment: true,
+            dependsOn: [],
+            milestone: "",
+          }),
+        );
+      expect((await plan()).status).toBe(409);
+      expect((await send("workspace", take)).status).toBe(200);
+      expect((await plan()).status).toBe(200);
+      expect(await card()).toMatchObject({
+        commitment: true,
+        visibility: "restricted",
+      });
+      const known = revisionIn(await board());
+      await leave();
+      expect((await plan(known)).status).toBe(409);
+    });
+
     test("a member finds the card on the Board, opens it there and works it", async () => {
       const { send, board, card } = await kept(false);
       const page = await board();
@@ -1259,7 +1288,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       key: "areas",
       label: "Areas",
       field: "areas",
-      types: ["note", "post"],
+      types: contributors,
     };
     const catalog = { grouping: "areas", entityTypes: ["note", "post"] };
     const originals = new Map<string, string>();
@@ -1549,7 +1578,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     expect(
       await (await request("GET", catalog, undefined, "admin")).json(),
     ).toEqual({
-      grouping: { ...clients, rules: { multiple: true } },
+      grouping: { ...clients, types: contributors, rules: { multiple: true } },
       values: [{ value: "Visible client", count: 1 }],
       total: 1,
     });
@@ -1632,6 +1661,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         groupings: [
           {
             ...clients,
+            types: contributors,
             rules: {
               multiple: vocabulary.groupings.clients.multiple,
               values: vocabulary.groupings.clients.values,
@@ -1785,6 +1815,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         groupings: [
           {
             ...clients,
+            types: contributors,
             rules: {
               multiple: single.groupings.clients.multiple,
               values: single.groupings.clients.values,

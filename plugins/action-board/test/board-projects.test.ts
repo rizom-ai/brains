@@ -233,6 +233,51 @@ const CARDS: Card[] = [
 ];
 
 describe("projects on the Board", () => {
+  it("allows only the card owner to commit, checks revisions and refuses circular or foreign dependencies", async () => {
+    const { registration, service } = await brain(CARDS);
+    const run = registration.actionHandler;
+    if (!run) throw new Error("No Board action");
+    const read = async (id: string): Promise<ActionItemEntity> => {
+      const item = await service.getEntity(
+        { id, entityType: "action-item", visibilityScope: "shared" },
+        actionItemSchema,
+      );
+      if (!item) throw new Error("missing");
+      return item;
+    };
+    for (const id of ["a", "b"])
+      await run({ actionId: "take", input: { id, project: "Hub" } }, niels);
+    const plan = async (
+      id: string,
+      dependsOn: string[],
+    ): Promise<{ actionId: string; input: Record<string, unknown> }> => ({
+      actionId: "plan",
+      input: {
+        id,
+        project: "Hub",
+        revision: (await read(id)).contentHash,
+        commitment: true,
+        dependsOn,
+        milestone: "",
+      },
+    });
+    const action = await plan("a", ["b"]);
+    await expect(
+      run(action, {
+        ...niels,
+        userId: "u-sam",
+        actor: { kind: "user", userId: "u-sam" },
+      }),
+    ).rejects.toThrow();
+    await expect(run(await plan("a", ["e"]), niels)).rejects.toThrow();
+    expect(await run(action, niels)).toEqual({});
+    expect((await read("a")).metadata).toMatchObject({
+      commitment: true,
+      dependsOn: ["b"],
+    });
+    await expect(run(action, niels)).rejects.toThrow();
+    await expect(run(await plan("b", ["a"]), niels)).rejects.toThrow();
+  });
   it("resolves competing Take requests once, without handing a card to a stale claimant", async () => {
     const { registration, service } = await brain(CARDS);
     const run = registration.actionHandler;

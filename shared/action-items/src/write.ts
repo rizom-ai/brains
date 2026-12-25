@@ -212,6 +212,7 @@ export async function updateActionItemPlan(
     id: string;
     revision: string;
     membership?: Membership | undefined;
+    planning?: { commitment: boolean; dependsOn: string[]; milestone: string };
     assignee?: ActionItemAssigneeMember | undefined;
     dueDate?: string | undefined;
   },
@@ -235,7 +236,21 @@ export async function updateActionItemPlan(
             ...(original.dueDate ? { projectedDueDate: original.dueDate } : {}),
           }
         : {}),
-      ...(request.assignee ? { assignedTo: [request.assignee] } : {}),
+      ...(request.assignee
+        ? {
+            assignedTo: [request.assignee],
+            ...(original.commitment &&
+            original.assignedTo?.[0]?.id !== request.assignee.id
+              ? { commitment: false }
+              : {}),
+          }
+        : {}),
+      ...(request.planning
+        ? {
+            ...request.planning,
+            milestone: request.planning.milestone || undefined,
+          }
+        : {}),
       ...(request.dueDate ? { dueDate: request.dueDate } : {}),
     };
     const content = withMembership(
