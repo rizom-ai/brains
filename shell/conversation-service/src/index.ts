@@ -3,6 +3,9 @@ export { ConversationService } from "./conversation-service";
 export { coerceConversationMetadata } from "./metadata";
 export {
   ANSWER_LEVEL_METADATA_KEY,
+  GROUP_RECORDS_METADATA_KEY,
+  groupHeldMessageIds,
+  groupRecordsOf,
   heldMessageIds,
   isTeamReadableAnswer,
 } from "./held-messages";

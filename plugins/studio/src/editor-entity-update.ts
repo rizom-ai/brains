@@ -39,6 +39,12 @@ import {
 import { entryBodyFields } from "./section-fields";
 import type { StudioContext } from "./studio-context";
 import { readEditorEntity } from "./editor-entity-read";
+import {
+  groupOf,
+  ownView,
+  readWorkEntity,
+  requestedGroup,
+} from "./group-notes";
 
 const updateEntityPayloadSchema = z.object({
   audience: z.string().length(64).optional(),
@@ -112,14 +118,11 @@ async function saveStudioEntity(
     return jsonResponse({ error: `Unknown entity type: ${entityType}` }, 404);
   }
 
-  const existing = await readEditorEntity(context, {
-    entityType,
-    id,
-    visibilityScope: access.visibilityScope,
-  });
-  if (!existing) {
+  const work = await readWorkEntity(context, access, { entityType, id });
+  if (!work) {
     return jsonResponse({ error: `Entity not found: ${id}` }, 404);
   }
+  const { entity: existing, viaGroup } = work;
 
   const bodyError = rejectBodyForBodylessType(
     context,
@@ -249,7 +252,36 @@ async function saveStudioEntity(
     return actionDenied;
   }
 
-  if (!canWriteVisibility(access.permissionLevel, entity.visibility)) {
+  // A group's entry stays the group's: its members edit it, and neither they
+  // nor an editor's save move it to other readers or to another group.
+  const group = groupOf(work);
+  const asked = requestedGroup(payload.frontmatter);
+  const moved =
+    (asked !== undefined && asked.toLowerCase() !== group?.toLowerCase()) ||
+    (viaGroup && entity.visibility !== existing.visibility);
+  if (moved) {
+    await recordStudioMutationAudit(
+      recordAuditEvent,
+      access,
+      "update",
+      "denied",
+      entityType,
+      id,
+      "visibility-policy",
+    );
+    return jsonResponse(
+      {
+        error: group
+          ? `This stays with ${group}. Moving it to other readers is not available here.`
+          : "Keeping an entry for a group is chosen when it is written.",
+      },
+      403,
+    );
+  }
+  if (
+    !viaGroup &&
+    !canWriteVisibility(access.permissionLevel, entity.visibility)
+  ) {
     await recordStudioMutationAudit(
       recordAuditEvent,
       access,
@@ -396,7 +428,7 @@ async function staleStudioSave(
     (await readEditorEntity(context, {
       entityType: existing.entityType,
       id: existing.id,
-      visibilityScope: access.visibilityScope,
+      ...(await ownView(context, access)),
     })) ?? existing;
   const kept = await context.messaging.request(recordConflictContract, {
     entityType: current.entityType,

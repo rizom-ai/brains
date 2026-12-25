@@ -39,6 +39,7 @@ export type TestCaseType = z.output<typeof testCaseTypeSchema>;
 
 type ExpectedToolCallSchema = z.ZodObject<{
   toolName: z.ZodString;
+  afterSingleResultOf: z.ZodOptional<z.ZodString>;
   argsContain: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   argsMatch: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   argsAbsent: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -54,6 +55,13 @@ type ExpectedToolCallSchema = z.ZodObject<{
  */
 export const expectedToolCallSchema: ExpectedToolCallSchema = z.object({
   toolName: z.string(),
+  afterSingleResultOf: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "The named tool must be called exactly once in scope. Every call of this tool must follow its result in a later step of the same generation. Requires observed steps.",
+    ),
   argsContain: z.record(z.string(), z.unknown()).optional(),
   argsMatch: z
     .record(z.string(), z.string())

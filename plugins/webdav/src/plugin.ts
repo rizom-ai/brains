@@ -116,6 +116,7 @@ const service = defineServicePlugin({
         basePath: WEBDAV_BASE_PATH,
         realm: runtime.identity.get().name,
         reader: runtime.entityReads,
+        groupRecords: runtime.groupRecords(),
         shapes: runtime.entityShapes,
         changes,
         writes: {

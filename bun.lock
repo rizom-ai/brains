@@ -33,7 +33,7 @@
     },
     "entities/agent-discovery": {
       "name": "@brains/agent-discovery",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/content-formatters": "workspace:*",
@@ -59,7 +59,7 @@
     },
     "entities/ask-content": {
       "name": "@brains/ask-content",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -77,7 +77,7 @@
     },
     "entities/assessment": {
       "name": "@brains/assessment",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -95,7 +95,7 @@
     },
     "entities/blog": {
       "name": "@brains/blog",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -121,7 +121,7 @@
     },
     "entities/book": {
       "name": "@brains/book",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -147,7 +147,7 @@
     },
     "entities/conflict": {
       "name": "@brains/conflict",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -165,7 +165,7 @@
     },
     "entities/conversation-memory": {
       "name": "@brains/conversation-memory",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/action-items": "workspace:*",
         "@brains/content-formatters": "workspace:*",
@@ -189,7 +189,7 @@
     },
     "entities/decks": {
       "name": "@brains/decks",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/content-formatters": "workspace:*",
@@ -215,7 +215,7 @@
     },
     "entities/doc": {
       "name": "@brains/doc",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/docs-chrome": "workspace:*",
@@ -235,7 +235,7 @@
     },
     "entities/document": {
       "name": "@brains/document-plugin",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/document": "workspace:*",
@@ -254,7 +254,7 @@
     },
     "entities/faq": {
       "name": "@brains/faq",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -278,7 +278,7 @@
     },
     "entities/form": {
       "name": "@brains/form",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/forms": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -295,7 +295,7 @@
     },
     "entities/guide": {
       "name": "@brains/guide",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/content-formatters": "workspace:*",
@@ -316,7 +316,7 @@
     },
     "entities/image": {
       "name": "@brains/image-plugin",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/image": "workspace:*",
@@ -335,7 +335,7 @@
     },
     "entities/link": {
       "name": "@brains/link",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/content-formatters": "workspace:*",
@@ -357,7 +357,7 @@
     },
     "entities/method": {
       "name": "@brains/method",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/sdk": "workspace:*",
         "mdast-util-to-string": "^4.0.0",
@@ -371,7 +371,7 @@
     },
     "entities/note": {
       "name": "@brains/note",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -392,7 +392,7 @@
     },
     "entities/opportunity": {
       "name": "@brains/opportunity",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/opportunity-pipeline": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -409,7 +409,7 @@
     },
     "entities/pamphlet": {
       "name": "@brains/pamphlet",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/media-page-composer": "workspace:*",
         "@brains/media-renderer": "workspace:*",
@@ -429,7 +429,7 @@
     },
     "entities/paperstage": {
       "name": "@brains/paperstage",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/image": "workspace:*",
@@ -456,7 +456,7 @@
     },
     "entities/portfolio": {
       "name": "@brains/portfolio",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/content-formatters": "workspace:*",
@@ -479,7 +479,7 @@
     },
     "entities/prompt": {
       "name": "@brains/prompt",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -494,7 +494,7 @@
     },
     "entities/reference": {
       "name": "@brains/reference",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-client": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -516,7 +516,7 @@
     },
     "entities/refined-note": {
       "name": "@brains/refined-note",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -536,7 +536,7 @@
     },
     "entities/seminar": {
       "name": "@brains/seminar",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -560,7 +560,7 @@
     },
     "entities/series": {
       "name": "@brains/series",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/content-formatters": "workspace:*",
@@ -581,7 +581,7 @@
     },
     "entities/social-media": {
       "name": "@brains/social-media",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-client": "workspace:*",
         "@brains/atproto-contracts": "workspace:*",
@@ -603,7 +603,7 @@
     },
     "entities/style-guide": {
       "name": "@brains/style-guide",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -621,7 +621,7 @@
     },
     "entities/topics": {
       "name": "@brains/topics",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/content-formatters": "workspace:*",
@@ -642,7 +642,7 @@
     },
     "entities/video": {
       "name": "@brains/video",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -658,7 +658,7 @@
     },
     "entities/wishlist": {
       "name": "@brains/wishlist",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -674,7 +674,7 @@
     },
     "interfaces/a2a": {
       "name": "@brains/a2a",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@a2a-js/sdk": "^0.3.13",
         "@brains/contracts": "workspace:*",
@@ -696,7 +696,7 @@
     },
     "interfaces/chat": {
       "name": "@brains/chat",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@beeper/chat-adapter-matrix": "^0.2.0",
         "@brains/contracts": "workspace:*",
@@ -718,7 +718,7 @@
     },
     "interfaces/chat-repl": {
       "name": "@brains/chat-repl",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -740,7 +740,7 @@
     },
     "interfaces/email": {
       "name": "@brains/email",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -762,7 +762,7 @@
     },
     "interfaces/mcp": {
       "name": "@brains/mcp",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -781,7 +781,7 @@
     },
     "interfaces/web-chat": {
       "name": "@brains/web-chat",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@ai-sdk/react": "^4.0.169",
         "@brains/app-ui-react": "workspace:*",
@@ -823,7 +823,7 @@
     },
     "packages/book-import": {
       "name": "@brains/book-import",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/book": "workspace:*",
         "@brains/plugins": "workspace:*",
@@ -839,7 +839,7 @@
     },
     "packages/brain-cli": {
       "name": "@rizom/brain",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "bin": {
         "brain": "./dist/brain.js",
       },
@@ -988,7 +988,7 @@
     },
     "packages/brain-sdk": {
       "name": "@brains/sdk",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/entity-service": "workspace:*",
@@ -1006,7 +1006,7 @@
     },
     "packages/brains-ops": {
       "name": "@rizom/ops",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "bin": {
         "brains-ops": "./dist/brains-ops.js",
       },
@@ -1034,7 +1034,7 @@
     },
     "packages/build-tools": {
       "name": "@brains/build-tools",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "bin": {
         "publish-manifest": "./src/cli.ts",
       },
@@ -1056,7 +1056,7 @@
     },
     "packages/neovim-plugin": {
       "name": "@brains/neovim-plugin",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "devDependencies": {
         "@brains/typescript-config": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -1068,7 +1068,7 @@
     },
     "packages/obsidian-plugin": {
       "name": "@brains/obsidian-plugin",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/utils": "workspace:*",
         "@brains/vault-sync": "workspace:*",
@@ -1106,7 +1106,7 @@
     },
     "packages/ui": {
       "name": "@rizom/brain-ui",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "class-variance-authority": "^0.7.0",
         "clsx": "^2.1.0",
@@ -1141,7 +1141,7 @@
     },
     "packages/vault-sync": {
       "name": "@brains/vault-sync",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/utils": "workspace:*",
       },
@@ -1166,7 +1166,7 @@
     },
     "plugins/action-board": {
       "name": "@brains/action-board",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/action-items": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -1185,7 +1185,7 @@
     },
     "plugins/admin": {
       "name": "@brains/admin",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1203,7 +1203,7 @@
     },
     "plugins/analytics": {
       "name": "@brains/analytics",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1222,7 +1222,7 @@
     },
     "plugins/atproto": {
       "name": "@brains/atproto",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-client": "workspace:*",
         "@brains/atproto-contracts": "workspace:*",
@@ -1242,7 +1242,7 @@
     },
     "plugins/atproto-registry": {
       "name": "@brains/atproto-registry",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1259,7 +1259,7 @@
     },
     "plugins/calendar": {
       "name": "@brains/calendar",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1277,7 +1277,7 @@
     },
     "plugins/cloudflare-cache": {
       "name": "@brains/cloudflare-cache",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1294,7 +1294,7 @@
     },
     "plugins/comments": {
       "name": "@brains/comments",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1312,7 +1312,7 @@
     },
     "plugins/contact": {
       "name": "@brains/contact",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/console-theme": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -1338,7 +1338,7 @@
     },
     "plugins/content-pipeline": {
       "name": "@brains/content-pipeline",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1357,7 +1357,7 @@
     },
     "plugins/dashboard": {
       "name": "@brains/dashboard",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/brand-rizom": "workspace:*",
         "@brains/console-theme": "workspace:*",
@@ -1388,7 +1388,7 @@
     },
     "plugins/directory-sync": {
       "name": "@brains/directory-sync",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -1414,7 +1414,7 @@
     },
     "plugins/discussions": {
       "name": "@brains/discussions",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1431,7 +1431,7 @@
     },
     "plugins/email-workflows": {
       "name": "@brains/email-workflows",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1452,7 +1452,7 @@
     },
     "plugins/hacker-news": {
       "name": "@brains/hacker-news",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1470,7 +1470,7 @@
     },
     "plugins/knowledge-map": {
       "name": "@brains/knowledge-map",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -1488,7 +1488,7 @@
     },
     "plugins/linkedin-import": {
       "name": "@brains/linkedin-import",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/linkedin-oauth": "workspace:*",
@@ -1508,7 +1508,7 @@
     },
     "plugins/linkedin-publishing": {
       "name": "@brains/linkedin-publishing",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/linkedin-oauth": "workspace:*",
@@ -1527,7 +1527,7 @@
     },
     "plugins/matrix-server": {
       "name": "@brains/matrix-server",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1546,7 +1546,7 @@
     },
     "plugins/newsletter": {
       "name": "@brains/newsletter",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -1570,7 +1570,7 @@
     },
     "plugins/notifications": {
       "name": "@brains/notifications",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1586,7 +1586,7 @@
     },
     "plugins/oauth-broker": {
       "name": "@brains/oauth-broker",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1603,7 +1603,7 @@
     },
     "plugins/onboarding": {
       "name": "@brains/onboarding",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1621,7 +1621,7 @@
     },
     "plugins/opportunity-agenda": {
       "name": "@brains/opportunity-agenda",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/opportunity-pipeline": "workspace:*",
@@ -1640,7 +1640,7 @@
     },
     "plugins/paperstage-intake": {
       "name": "@brains/paperstage-intake",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/assets": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -1669,7 +1669,7 @@
     },
     "plugins/playbooks": {
       "name": "@brains/playbooks",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/action-items": "workspace:*",
         "@brains/content-formatters": "workspace:*",
@@ -1690,7 +1690,7 @@
     },
     "plugins/profile": {
       "name": "@brains/profile",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1708,7 +1708,7 @@
     },
     "plugins/public-spend": {
       "name": "@brains/public-spend",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1726,7 +1726,7 @@
     },
     "plugins/quiz": {
       "name": "@brains/quiz",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/forms": "workspace:*",
@@ -1749,7 +1749,7 @@
     },
     "plugins/site-builder": {
       "name": "@brains/site-builder-plugin",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/image": "workspace:*",
@@ -1780,7 +1780,7 @@
     },
     "plugins/site-content": {
       "name": "@brains/site-content",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -1802,7 +1802,7 @@
     },
     "plugins/site-info": {
       "name": "@brains/site-info",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1821,7 +1821,7 @@
     },
     "plugins/stock-photo": {
       "name": "@brains/stock-photo",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/image": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1840,7 +1840,7 @@
     },
     "plugins/studio": {
       "name": "@brains/studio",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/app-ui-react": "workspace:*",
         "@brains/brand-rizom": "workspace:*",
@@ -1876,6 +1876,7 @@
       "devDependencies": {
         "@brains/auth-service": "workspace:*",
         "@brains/build-tools": "workspace:*",
+        "@brains/comments": "workspace:*",
         "@brains/entity-service": "workspace:*",
         "@brains/plugins": "workspace:*",
         "@brains/templates": "workspace:*",
@@ -1892,7 +1893,7 @@
     },
     "plugins/unified-inbox": {
       "name": "@brains/unified-inbox",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -1913,7 +1914,7 @@
     },
     "plugins/webdav": {
       "name": "@brains/webdav",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/document": "workspace:*",
@@ -1923,6 +1924,8 @@
         "@brains/utils": "workspace:*",
       },
       "devDependencies": {
+        "@brains/auth-service": "workspace:*",
+        "@brains/entity-service": "workspace:*",
         "@brains/plugins": "workspace:*",
         "@brains/test-utils": "workspace:*",
         "@brains/typescript-config": "workspace:*",
@@ -1933,7 +1936,7 @@
     },
     "shared/action-items": {
       "name": "@brains/action-items",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -1951,7 +1954,7 @@
     },
     "shared/app-ui-react": {
       "name": "@brains/app-ui-react",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@stylexjs/stylex": "^0.19.0",
         "radix-ui": "^1.6.0",
@@ -1971,7 +1974,7 @@
     },
     "shared/assets": {
       "name": "@brains/assets",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/utils": "workspace:*",
       },
@@ -1983,7 +1986,7 @@
     },
     "shared/atproto-client": {
       "name": "@brains/atproto-client",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -1998,7 +2001,7 @@
     },
     "shared/atproto-contracts": {
       "name": "@brains/atproto-contracts",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -2013,7 +2016,7 @@
     },
     "shared/brand-rizom": {
       "name": "@brains/brand-rizom",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/theme-base": "workspace:*",
       },
@@ -2027,7 +2030,7 @@
     },
     "shared/console-theme": {
       "name": "@brains/console-theme",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/theme-base": "workspace:*",
       },
@@ -2041,7 +2044,7 @@
     },
     "shared/content-formatters": {
       "name": "@brains/content-formatters",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -2059,7 +2062,7 @@
     },
     "shared/contracts": {
       "name": "@brains/contracts",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/assets": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -2074,7 +2077,7 @@
     },
     "shared/db": {
       "name": "@brains/db",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/utils": "workspace:*",
         "@libsql/client": "^0.17.4",
@@ -2090,7 +2093,7 @@
     },
     "shared/deploy-support": {
       "name": "@brains/deploy-support",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/utils": "workspace:*",
       },
@@ -2103,7 +2106,7 @@
     },
     "shared/docs-chrome": {
       "name": "@brains/docs-chrome",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/utils": "workspace:*",
         "@rizom/brain-ui": "workspace:*",
@@ -2119,7 +2122,7 @@
     },
     "shared/document": {
       "name": "@brains/document",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/assets": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -2136,7 +2139,7 @@
     },
     "shared/entity-placement": {
       "name": "@brains/entity-placement",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -2150,7 +2153,7 @@
     },
     "shared/forms": {
       "name": "@brains/forms",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/console-theme": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -2173,7 +2176,7 @@
     },
     "shared/http-signatures": {
       "name": "@brains/http-signatures",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/utils": "workspace:*",
       },
@@ -2185,7 +2188,7 @@
     },
     "shared/image": {
       "name": "@brains/image",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -2204,7 +2207,7 @@
     },
     "shared/installable": {
       "name": "@brains/installable",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@resvg/resvg-wasm": "^2.6.2",
       },
@@ -2218,7 +2221,7 @@
     },
     "shared/linkedin-oauth": {
       "name": "@brains/linkedin-oauth",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -2234,7 +2237,7 @@
     },
     "shared/media-page-composer": {
       "name": "@brains/media-page-composer",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/media-renderer": "workspace:*",
@@ -2259,7 +2262,7 @@
     },
     "shared/media-renderer": {
       "name": "@brains/media-renderer",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/utils": "workspace:*",
       },
@@ -2274,7 +2277,7 @@
     },
     "shared/operation-context": {
       "name": "@brains/operation-context",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
       },
@@ -2286,7 +2289,7 @@
     },
     "shared/operator-view-react": {
       "name": "@brains/operator-view-react",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/app-ui-react": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -2308,7 +2311,7 @@
     },
     "shared/opportunity-pipeline": {
       "name": "@brains/opportunity-pipeline",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/utils": "workspace:*",
       },
@@ -2321,7 +2324,7 @@
     },
     "shared/paperstage-format": {
       "name": "@brains/paperstage-format",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -2342,7 +2345,7 @@
     },
     "shared/site-atlas": {
       "name": "@brains/site-atlas",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -2368,7 +2371,7 @@
     },
     "shared/site-composition": {
       "name": "@brains/site-composition",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -2386,7 +2389,7 @@
     },
     "shared/site-engine": {
       "name": "@brains/site-engine",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/image": "workspace:*",
@@ -2409,7 +2412,7 @@
     },
     "shared/template-definitions": {
       "name": "@brains/template-definitions",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -2425,7 +2428,7 @@
     },
     "shared/test-utils": {
       "name": "@brains/test-utils",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/utils": "workspace:*",
         "parse5": "^7.3.0",
@@ -2439,7 +2442,7 @@
     },
     "shared/theme-base": {
       "name": "@brains/theme-base",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "devDependencies": {
         "@brains/typescript-config": "workspace:*",
         "typescript": "^7.1.2",
@@ -2502,7 +2505,7 @@
     },
     "shared/translation": {
       "name": "@brains/translation",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -2518,11 +2521,11 @@
     },
     "shared/typescript-config": {
       "name": "@brains/typescript-config",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
     },
     "shared/utils": {
       "name": "@brains/utils",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@effect/platform-bun": "4.0.1",
         "effect": "4.0.1",
@@ -2544,7 +2547,7 @@
     },
     "shared/webfonts": {
       "name": "@brains/webfonts",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/utils": "workspace:*",
       },
@@ -2557,7 +2560,7 @@
     },
     "shell/ai-evaluation": {
       "name": "@brains/ai-evaluation",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "bin": {
         "brain-eval": "./src/run-evaluations.ts",
       },
@@ -2588,7 +2591,7 @@
     },
     "shell/ai-service": {
       "name": "@brains/ai-service",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@ai-sdk/anthropic": "^4.0.99",
         "@ai-sdk/google": "^4.0.114",
@@ -2615,7 +2618,7 @@
     },
     "shell/app": {
       "name": "@brains/app",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "bin": {
         "brains": "./src/runner.ts",
         "brain-build": "./scripts/build.ts",
@@ -2653,7 +2656,7 @@
     },
     "shell/auth-service": {
       "name": "@brains/auth-service",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/db": "workspace:*",
@@ -2677,7 +2680,7 @@
     },
     "shell/content-service": {
       "name": "@brains/content-service",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/ai-service": "workspace:*",
         "@brains/content-formatters": "workspace:*",
@@ -2696,7 +2699,7 @@
     },
     "shell/conversation-service": {
       "name": "@brains/conversation-service",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/db": "workspace:*",
@@ -2715,7 +2718,7 @@
     },
     "shell/core": {
       "name": "@brains/core",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -2734,6 +2737,7 @@
       "devDependencies": {
         "@brains/ai-service": "workspace:*",
         "@brains/atproto": "workspace:*",
+        "@brains/comments": "workspace:*",
         "@brains/content-service": "workspace:*",
         "@brains/conversation-service": "workspace:*",
         "@brains/entity-service": "workspace:*",
@@ -2751,7 +2755,7 @@
     },
     "shell/entity-service": {
       "name": "@brains/entity-service",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/assets": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -2772,7 +2776,7 @@
     },
     "shell/http-host": {
       "name": "@brains/http-host",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/plugins": "workspace:*",
@@ -2790,7 +2794,7 @@
     },
     "shell/identity-service": {
       "name": "@brains/identity-service",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -2807,7 +2811,7 @@
     },
     "shell/job-queue": {
       "name": "@brains/job-queue",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/db": "workspace:*",
@@ -2829,7 +2833,7 @@
     },
     "shell/mcp-service": {
       "name": "@brains/mcp-service",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/messaging-service": "workspace:*",
@@ -2848,7 +2852,7 @@
     },
     "shell/messaging-service": {
       "name": "@brains/messaging-service",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/operation-context": "workspace:*",
@@ -2864,7 +2868,7 @@
     },
     "shell/plugins": {
       "name": "@brains/plugins",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/ai-service": "workspace:*",
         "@brains/atproto-contracts": "workspace:*",
@@ -2896,7 +2900,7 @@
     },
     "shell/recurring-checks": {
       "name": "@brains/recurring-checks",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/job-queue": "workspace:*",
         "@brains/runtime-state": "workspace:*",
@@ -2913,7 +2917,7 @@
     },
     "shell/runtime-state": {
       "name": "@brains/runtime-state",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/db": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -2931,7 +2935,7 @@
     },
     "shell/scheduler": {
       "name": "@brains/scheduler",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/utils": "workspace:*",
       },
@@ -2944,7 +2948,7 @@
     },
     "shell/templates": {
       "name": "@brains/templates",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -2979,7 +2983,7 @@
     },
     "sites/default": {
       "name": "@brains/site-default",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/site-professional": "workspace:*",
       },
@@ -3010,7 +3014,7 @@
     },
     "sites/organization": {
       "name": "@brains/site-organization",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/agent-discovery": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -3055,7 +3059,7 @@
     },
     "sites/personal": {
       "name": "@brains/site-personal",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/blog": "workspace:*",
         "@brains/profile": "workspace:*",
@@ -3079,7 +3083,7 @@
     },
     "sites/professional": {
       "name": "@brains/site-professional",
-      "version": "0.2.0-alpha.1202",
+      "version": "0.2.0-alpha.1203",
       "dependencies": {
         "@brains/blog": "workspace:*",
         "@brains/content-formatters": "workspace:*",

@@ -33,9 +33,10 @@ import { getErrorMessage } from "@brains/utils/error";
 import { isRecord } from "@brains/utils/is-record";
 import { type Logger } from "@brains/utils/logger";
 import type { IMCPService } from "@brains/mcp-service";
-import type {
-  ConversationMessageActor,
-  Message,
+import {
+  groupRecordsOf,
+  type ConversationMessageActor,
+  type Message,
 } from "@brains/conversation-service";
 import type { IBrainCharacterService } from "@brains/identity-service";
 import type {
@@ -62,7 +63,6 @@ import {
   buildAgentContextInstructions,
   buildMessageWithAttachments,
   buildModelMessages,
-  historyForTurn,
   resolveConversationUploadContinuity,
 } from "./conversation-messages";
 import {
@@ -93,6 +93,7 @@ import { toTokenUsage } from "./generation-options";
 import { aiProviderDeclinedMessage } from "./errors";
 import { fetchAgentContext } from "./agent-context-fetch";
 import { answerLevelOf } from "./answer-level";
+import { groupRecordsRead } from "./shared-place";
 import { ConfirmedActionRunner } from "./confirmed-action-runner";
 import {
   TurnMessageRecorder,
@@ -109,6 +110,7 @@ export interface TurnProcessorDeps {
   getAgent: (interfaceType: string) => BrainAgent;
   assistantAgentId: string | undefined;
   canonicalIdentityResolver: AgentConfig["canonicalIdentityResolver"];
+  memberGroupIds: AgentConfig["memberGroupIds"];
   agentContextProvider: AgentConfig["agentContextProvider"];
   uploadAttachmentResolver: AgentConfig["uploadAttachmentResolver"];
   guestAnswerSources: AgentConfig["guestAnswerSources"];
@@ -481,13 +483,12 @@ export class TurnProcessor {
       userPermissionLevel,
       attachments,
     } = turn.input;
-    const storedHistoryMessages =
-      await this.deps.conversationService.getMessages(conversationId, {
-        limit: 50,
-      });
-    const historyMessages = historyForTurn(
-      storedHistoryMessages,
-      turn.input,
+    const historyMessages = (
+      await this.messages.historyFor(
+        conversationId,
+        turn.input,
+        turn.attributedActor,
+      )
     ).map((entry) => (turn.guest ? { ...entry, metadata: null } : entry));
 
     const uploadContinuity = resolveConversationUploadContinuity({
@@ -591,6 +592,7 @@ export class TurnProcessor {
       channelName,
       userPermissionLevel,
       sharedPlace,
+      groupReads,
       isAnchor,
     } = turn.input;
     const hasCurrentUploadAttachments = prepared.effectiveAttachments.some(
@@ -606,6 +608,7 @@ export class TurnProcessor {
         : {}),
       userPermissionLevel,
       sharedPlace,
+      groupReads,
       isAnchor,
       conversationId,
       channelId,
@@ -838,6 +841,12 @@ export class TurnProcessor {
           },
         };
 
+    // An answer that builds on an earlier one stays with that one's groups.
+    const groupRecords = groupRecordsRead(
+      turn.input.groupReads,
+      prepared.history.flatMap(groupRecordsOf),
+    );
+
     // Save assistant response. When a tool requires confirmation, do not save
     // potentially misleading model completion text (e.g. "Deleted.") before
     // the action has actually been confirmed and executed.
@@ -854,6 +863,7 @@ export class TurnProcessor {
         userPermissionLevel,
         sharedPlace: turn.input.sharedPlace,
         cards: responseCards,
+        groupRecordsOf: groupRecords,
         // Only an admin's private answer can hold more than the team may see.
         ...(userPermissionLevel === "admin" && {
           answerLevel: answerLevelOf({
@@ -892,11 +902,13 @@ export class TurnProcessor {
       channelName: string | undefined;
       userPermissionLevel: ChatContext["userPermissionLevel"];
     },
+    groupRecordsOf?: readonly string[],
   ): Promise<void> {
     await this.confirmedActions.persistCancelledAction(
       conversationId,
       response,
       context,
+      groupRecordsOf,
     );
   }
 

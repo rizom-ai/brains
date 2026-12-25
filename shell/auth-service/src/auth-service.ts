@@ -486,6 +486,10 @@ export class AuthService implements AuthBackend {
       this.withReadGrants((store) =>
         store.shareWithGroup(serviceId, groupId, target),
       ),
+    keepForGroup: (actor, groupId, target) =>
+      this.withReadGrants((store) =>
+        store.keepForGroup(actor, groupId, target),
+      ),
     readers: (actor, target) =>
       this.withReadGrants((store) => store.readers(actor, target)),
     audience: (target, visibility) =>

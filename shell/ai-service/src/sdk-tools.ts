@@ -26,6 +26,7 @@ import { inlineToolDefinitions } from "./inline-tool-definitions";
 import { publishedSourceUrl, type EntityLinks } from "./entity-citation";
 import { guestEntityTarget, type GuestPageRead } from "./guest-citations";
 import { getToolDataSchema } from "./tool-data-schemas";
+import { groupReadContext } from "./shared-place";
 import type { IAIService } from "./types";
 
 const GUEST_RETRIEVAL_UNAVAILABLE = {
@@ -67,6 +68,8 @@ export interface ToolContextInfo {
   actorPermissionLevel?: UserPermissionLevel | undefined;
   /** The group a shared place belongs to: see ToolContext. */
   readerGroupId?: string | undefined;
+  /** Present where only the asker reads the answer: see TurnLevels. */
+  groupReads?: Set<string> | undefined;
   isAnchor?: boolean | undefined;
   enableCreateUpload?: boolean | undefined;
   enableCreateTransform?: boolean | undefined;
@@ -454,6 +457,7 @@ export function convertToSDKTools(
   const readCache = new Map<string, unknown>();
   const { userText, judge, isGuestPage, entityLinks } = options;
   const requests = new Map<string, Promise<boolean>>();
+  const groupReads = guest ? undefined : contextInfo.groupReads;
 
   for (const t of pluginTools) {
     if (guest && !isGuestToolAllowed(t)) continue;
@@ -542,6 +546,7 @@ export function convertToSDKTools(
           ...(contextInfo.readerGroupId && {
             readerGroupId: contextInfo.readerGroupId,
           }),
+          ...groupReadContext(groupReads),
           ...(contextInfo.isAnchor !== undefined && {
             isAnchor: contextInfo.isAnchor,
           }),

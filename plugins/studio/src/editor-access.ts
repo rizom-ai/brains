@@ -6,6 +6,7 @@ import type {
   StudioTypeCapabilities,
   EditorRouteOptions,
 } from "./editor-contracts";
+import { ownView } from "./group-notes";
 import type { StudioContext } from "./studio-context";
 
 export function toStudioWorkspaceActor(
@@ -182,7 +183,7 @@ export async function getTypeCapabilities(
   }
   const visibleCount = await context.entityService.countEntities({
     entityType,
-    options: { filter: { visibilityScope: access.visibilityScope } },
+    options: { filter: await ownView(context, access) },
   });
   return deriveTypeCapabilities(context, entityType, visibleCount, access);
 }

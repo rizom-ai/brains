@@ -280,6 +280,13 @@ export {
   receivedText,
   type ReceivedRecord,
 } from "./service/granted-records";
+export {
+  groupsOfMember,
+  keptForMember,
+  type GroupMember,
+  type HoldingGroup,
+  type KeptForMember,
+} from "./service/kept-targets";
 export { createEntityReader } from "./entity/entity-reader";
 export { serviceJobStatus } from "./service/job-status";
 export { matchesToolDefinition } from "./internal/tool-definition";
@@ -842,7 +849,10 @@ export {
   CONVERSATION_MESSAGE_ADDED_CHANNEL,
   CONVERSATION_SOURCE_KIND,
   ANSWER_LEVEL_METADATA_KEY,
+  GROUP_RECORDS_METADATA_KEY,
   coerceConversationMetadata,
+  groupHeldMessageIds,
+  groupRecordsOf,
   heldMessageIds,
   isTeamReadableAnswer,
   conversationMessageActorSchema,
