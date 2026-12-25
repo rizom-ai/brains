@@ -9,6 +9,7 @@ import {
   type RoomPerson,
 } from "@brains/contracts";
 import type { AccountRoom } from "../src/account-rooms";
+import { RoomGlimpses } from "../src/room-glimpses";
 import { downloadMatrixMedia } from "@brains/utils/matrix-media";
 import {
   TeamRooms,
@@ -325,6 +326,128 @@ describe("the team's room, for one person", () => {
     ).toBe(true);
   });
 
+  it("recovers an older mention when its key arrives without a newer event", async () => {
+    const latest = spoke("$3", BOB);
+    page = [
+      latest,
+      said("$2", undefined, { type: "m.room.encrypted", sender: BOB }),
+    ];
+    expect((await theRoom())?.recent?.map((m) => m.id)).toEqual(["$3"]);
+    page = [latest, spoke("$2", BOB, { "m.mentions": { user_ids: [ADA] } })];
+    expect((await theRoom())?.recent?.at(-1)).toMatchObject({
+      id: "$2",
+      mentioned: true,
+      fresh: true,
+    });
+    await theRoom();
+    expect(asked).toHaveLength(2);
+  });
+
+  it("spaces out repeated reads for a missing key without delaying a new event", async () => {
+    let now = 1;
+    let reads = 0;
+    const glimpses = new RoomGlimpses({
+      now: (): number => now,
+      read: async (): Promise<RoomMessage[]> => {
+        reads++;
+        return page;
+      },
+      readMark: async (): Promise<undefined> => undefined,
+      isDoor: (): boolean => false,
+    });
+    const person = { userId: "ada", matrixUserId: ADA, accounts: [ADA] };
+    const refresh = async (id: string): Promise<void> => {
+      await glimpses.of(
+        person,
+        listed.map((room) => ({ ...room, newest: { id, sentAt: 1 } })),
+        [person],
+      );
+    };
+    page = [
+      spoke("$3", BOB),
+      said("$2", undefined, { type: "m.room.encrypted", sender: BOB }),
+    ];
+    await refresh("$3");
+    await refresh("$3");
+    now += 1_000;
+    await refresh("$3");
+    expect(reads).toBe(2);
+    now += 30_000;
+    await refresh("$3");
+    expect(reads).toBe(3);
+    page.unshift(spoke("$4", BOB));
+    await refresh("$4");
+    expect(reads).toBe(4);
+    page[2] = spoke("$2", BOB);
+    await refresh("$4");
+    now += 30_000;
+    await refresh("$4");
+    expect(reads).toBe(5);
+  });
+
+  it("shares a retry, withholds stale text after failure and waits before retrying again", async () => {
+    let now = 1;
+    let reads = 0;
+    const pending = Promise.withResolvers<RoomMessage[]>();
+    const glimpses = new RoomGlimpses({
+      now: (): number => now,
+      read: async (): Promise<RoomMessage[]> => {
+        reads++;
+        if (reads === 1)
+          return [
+            spoke("$3", BOB),
+            said("$2", undefined, { type: "m.room.encrypted", sender: BOB }),
+          ];
+        if (reads === 2) return pending.promise;
+        return [spoke("$3", BOB), spoke("$2", BOB)];
+      },
+      readMark: async (): Promise<undefined> => undefined,
+      isDoor: (): boolean => false,
+    });
+    const person = { userId: "ada", matrixUserId: ADA, accounts: [ADA] };
+    const current = listed.map((room) => ({
+      ...room,
+      newest: { id: "$3", sentAt: 1 },
+    }));
+    const refresh = (): ReturnType<RoomGlimpses["of"]> =>
+      glimpses.of(person, current, [person]);
+    expect((await refresh()).get(ROOM)?.recent).toHaveLength(1);
+    const overlapping = Promise.all([refresh(), refresh()]);
+    pending.reject(new Error("unavailable"));
+    for (const result of await overlapping)
+      expect(result.get(ROOM)).toEqual({});
+    expect((await refresh()).get(ROOM)).toEqual({});
+    expect(reads).toBe(2);
+    now += 30_000;
+    expect((await refresh()).get(ROOM)?.recent).toHaveLength(2);
+    expect(reads).toBe(3);
+  });
+
+  it("refreshes mentions and unread boundaries after an account is unlinked", async () => {
+    const alias = "@ada:else";
+    page = [
+      spoke("$3", BOB, { "m.mentions": { user_ids: [alias] } }),
+      spoke("$2", alias),
+    ];
+    expect(await theRoom()).toMatchObject({
+      unread: 1,
+      recent: [{ id: "$3", mentioned: true }],
+    });
+    const people = deps.people();
+    deps.people = (): TeamPerson[] =>
+      people.map((person) => ({
+        ...person,
+        accounts: person.accounts.filter((id) => id !== alias),
+      }));
+    expect(await theRoom()).toMatchObject({
+      unread: 2,
+      recent: [
+        { id: "$3", mentioned: false },
+        { id: "$2", from: alias },
+      ],
+    });
+  });
+
   it("stores Studio marks as separate events and preserves thread roots, not extra unread text", async () => {
     const root = spoke("$root", BOB);
     deps.devices.find = async (): Promise<RoomMessage> => root;
@@ -425,6 +548,21 @@ describe("the team's room, for one person", () => {
       ["Bob", "$5"],
     ]);
     expect(told).toMatchObject({ hasBrain: true, you: "Ada", isAll: true });
+  });
+
+  it("marks catch-up partial while an earlier message cannot be read, but not for removals", async () => {
+    const input = { userId: "ada", roomId: ROOM, after: "$1" };
+    const encrypted = { type: "m.room.encrypted", sender: BOB };
+    page = [
+      spoke("$3", BOB),
+      said("$2", undefined, encrypted),
+      spoke("$1", BOB),
+    ];
+    const partial = await rooms.missed(input);
+    expect(partial.said.map((m) => m.id)).toEqual(["$3"]);
+    expect(partial.isAll).toBe(false);
+    page[1] = said("$2", {}, encrypted);
+    expect((await rooms.missed(input)).isAll).toBe(true);
   });
 
   it("goes back only so far, and says so", async () => {

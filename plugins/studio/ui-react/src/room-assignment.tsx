@@ -117,8 +117,9 @@ export function RoomAssignment({
             <p>{view.instruction}</p>
             {view.count !== undefined && (
               <small>
-                {view.partial ? "Limited to the last " : "Based on "}
-                {view.count} {view.count === 1 ? "message" : "messages"}
+                Based on {view.count}{" "}
+                {view.count === 1 ? "message" : "messages"}
+                {view.partial && ". Some messages were left out."}
               </small>
             )}
             <p role="status">
