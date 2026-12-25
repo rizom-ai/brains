@@ -6,6 +6,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -112,6 +113,28 @@ test("captures without a network, then uploads that point", async () => {
   expect(upload).toContain("bucket.env");
   // The newest container's image: during a deploy two are running.
   expect(capture).toContain("sha256:image-of-new");
+});
+
+const markerPath = (): string =>
+  join(root, "volume/brain/brain-state/backups/nightly-backup.json");
+
+test("tells the brain when the newest uploaded point was captured", async () => {
+  expect((await run()).exitCode).toBe(0);
+  const [id = ""] = readdirSync(store);
+  const marker = JSON.parse(readFileSync(markerPath(), "utf8"));
+  const captured = Math.floor(statSync(join(store, id)).mtimeMs / 1000) * 1000;
+  expect(Date.parse(marker.capturedAt)).toBe(captured);
+});
+
+test("a failed night leaves the brain with the last point that was stored", async () => {
+  mkdirSync(join(root, "volume/brain/brain-state/backups"), {
+    recursive: true,
+  });
+  const before = '{"capturedAt":"2026-12-01T01:00:00Z"}\n';
+  writeFileSync(markerPath(), before);
+  flag("upload-fails");
+  expect((await run()).exitCode).toBe(1);
+  expect(readFileSync(markerPath(), "utf8")).toBe(before);
 });
 
 test("the watchdog cannot take a long upload for a stuck brain", async () => {
@@ -293,6 +316,20 @@ test("installs valid shell and keeps keys out of the units", async () => {
     "chmod 0600 '/etc/brains-nightly-backup/keys.env.new'",
   );
   expect(script).toContain("enable --now brains-nightly-backup.timer");
+});
+
+test("refuses a brain with Matrix, which no capture supports", async () => {
+  expect(() =>
+    buildNightlyBackupInstallScript({ ...settings, MATRIX_ENABLED: "true" }),
+  ).toThrow("Matrix");
+  // Run by hand there is no MATRIX_ENABLED: the server's own files decide,
+  // before anything is written.
+  const script = buildNightlyBackupInstallScript(settings);
+  const refusal = script.indexOf(
+    "ls -A '/opt/brain-volume/brain/brain-matrix'",
+  );
+  expect(refusal).toBeGreaterThan(-1);
+  expect(refusal).toBeLessThan(script.indexOf("mkdir -p"));
 });
 
 test("passes the optional S3 region only to the uploader and leaves R2 on its default", () => {
