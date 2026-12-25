@@ -1,5 +1,8 @@
 import type { BusContract, Channel, WebRouteRole } from "@brains/contracts";
-import type { ServiceEntitySharing } from "./entity-sharing";
+import type {
+  ServiceEntitySharing,
+  ServiceGroupRecords,
+} from "./entity-sharing";
 import type { ServicePeopleGroup } from "./people-group";
 import type { Logger } from "@brains/utils/logger";
 import type { z } from "@brains/utils/zod";
@@ -279,6 +282,12 @@ export interface ServiceRuntime {
   auth(): AuthBackend | undefined;
   /** Only Studio's authenticated browser routes can use the sharing bridge. */
   entitySharing(): ServiceEntitySharing;
+  /**
+   * The records kept for a signed-in person's groups, for the drive, which
+   * authenticates each request itself; any other package is refused. Ask for
+   * the person a request was resolved to, and once per request.
+   */
+  groupRecords(): ServiceGroupRecords;
   /** A people group to keep records for alone: none once it is deleted. */
   peopleGroup(groupId: string): Promise<ServicePeopleGroup | undefined>;
   /**

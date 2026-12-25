@@ -26,6 +26,8 @@ import { inlineToolDefinitions } from "./inline-tool-definitions";
 import { publishedSourceUrl, type EntityLinks } from "./entity-citation";
 import { guestEntityTarget, type GuestPageRead } from "./guest-citations";
 import { getToolDataSchema } from "./tool-data-schemas";
+import { groupReadContext } from "./shared-place";
+import { readForTurn } from "./turn-reads";
 import type { IAIService } from "./types";
 
 const GUEST_RETRIEVAL_UNAVAILABLE = {
@@ -67,6 +69,8 @@ export interface ToolContextInfo {
   actorPermissionLevel?: UserPermissionLevel | undefined;
   /** The group a shared place belongs to: see ToolContext. */
   readerGroupId?: string | undefined;
+  /** Present where only the asker reads the answer: see TurnLevels. */
+  groupReads?: Set<string> | undefined;
   isAnchor?: boolean | undefined;
   enableCreateUpload?: boolean | undefined;
   enableCreateTransform?: boolean | undefined;
@@ -454,6 +458,7 @@ export function convertToSDKTools(
   const readCache = new Map<string, unknown>();
   const { userText, judge, isGuestPage, entityLinks } = options;
   const requests = new Map<string, Promise<boolean>>();
+  const groupReads = guest ? undefined : contextInfo.groupReads;
 
   for (const t of pluginTools) {
     if (guest && !isGuestToolAllowed(t)) continue;
@@ -542,6 +547,7 @@ export function convertToSDKTools(
           ...(contextInfo.readerGroupId && {
             readerGroupId: contextInfo.readerGroupId,
           }),
+          ...groupReadContext(groupReads),
           ...(contextInfo.isAnchor !== undefined && {
             isAnchor: contextInfo.isAnchor,
           }),
@@ -550,11 +556,15 @@ export function convertToSDKTools(
             t.name === "system_search" &&
             isGuestPage && { isGuestPage }),
         };
+        const run = (): ReturnType<typeof runToolAtPlaceLevel> =>
+          readForTurn(contextInfo.interfaceType, () =>
+            runToolAtPlaceLevel(t, args, context),
+          );
         if (t.sideEffects !== "none" || peer) {
           if (t.sideEffects === "writes" || t.sideEffects === "external") {
             readCache.clear();
           }
-          return runToolAtPlaceLevel(t, args, context);
+          return run();
         }
 
         const cacheKey = `${t.name}:${JSON.stringify(args)}`;
@@ -565,7 +575,7 @@ export function convertToSDKTools(
         try {
           result = guest
             ? guestOutcome(await t.handler(args, context))
-            : await runToolAtPlaceLevel(t, args, context);
+            : await run();
         } catch (error) {
           if (!guest) throw error;
           // Storage/provider exceptions may contain private internals or SQL parameters.

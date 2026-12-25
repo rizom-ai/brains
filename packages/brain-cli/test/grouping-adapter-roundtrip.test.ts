@@ -47,6 +47,7 @@ const clients = {
   types: ["note", "post"],
 };
 const query = { grouping: "clients", entityTypes: ["note", "post"] };
+const contributors = [...clients.types, "review", "assignment", "milestone"];
 
 describe("Clients through the real Note and BlogPost adapters", () => {
   const services: EntityService[] = [];
@@ -699,7 +700,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         )
       ).status,
     ).toBe(403);
-    expect((await update({ visibility: "public" })).status).toBe(400);
+    expect((await update({ visibility: "public" })).status).toBe(403);
     expect((await update({ phase: "completed" })).status).toBe(200);
     expect((await update({ phase: "archived" })).status).toBe(200);
     expect(await (await request("GET", members)).json()).toMatchObject({
@@ -753,7 +754,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       key: "areas",
       label: "Areas",
       field: "areas",
-      types: ["note", "post"],
+      types: contributors,
     };
     const catalog = { grouping: "areas", entityTypes: ["note", "post"] };
     const originals = new Map<string, string>();
@@ -1043,7 +1044,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     expect(
       await (await request("GET", catalog, undefined, "admin")).json(),
     ).toEqual({
-      grouping: { ...clients, rules: { multiple: true } },
+      grouping: { ...clients, types: contributors, rules: { multiple: true } },
       values: [{ value: "Visible client", count: 1 }],
       total: 1,
     });
@@ -1070,12 +1071,12 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       };
       expect(
         (
-          await request("POST", "entities", {
-            entityType,
-            idPath: ["old"],
-            frontmatter,
-            body: "Body",
-          })
+          await request(
+            "POST",
+            "entities",
+            { entityType, idPath: ["old"], frontmatter, body: "Body" },
+            "admin",
+          )
         ).status,
       ).toBe(201);
       const original = await service.getEntity({
@@ -1126,6 +1127,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         groupings: [
           {
             ...clients,
+            types: contributors,
             rules: {
               multiple: vocabulary.groupings.clients.multiple,
               values: vocabulary.groupings.clients.values,
@@ -1279,6 +1281,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         groupings: [
           {
             ...clients,
+            types: contributors,
             rules: {
               multiple: single.groupings.clients.multiple,
               values: single.groupings.clients.values,
@@ -1786,8 +1789,9 @@ describe("Clients through the real Note and BlogPost adapters", () => {
           label: "Visibility",
           widget: "select",
           required: true,
-          default: "public",
-          options: expect.any(Array),
+          // Publishing a note is not this Trusted person's.
+          default: "shared",
+          options: ["shared"],
         },
       ],
     });
@@ -1879,8 +1883,13 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       ).status,
     ).toBe(201);
     expect(
-      (await service.queryGroupingMembers({ ...query, value: "New client" }))
-        .total,
+      (
+        await service.queryGroupingMembers({
+          ...query,
+          value: "New client",
+          visibilityScope: "shared",
+        })
+      ).total,
     ).toBe(1);
   });
   test.each(["note", "post"])(

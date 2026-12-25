@@ -237,7 +237,7 @@ describe("ChatInterface message routing", () => {
       }),
     );
     expect(suite.agentService.chat.mock.calls[0]?.[0]).toContain(
-      "Latest message to answer:\nactually, save the newest version",
+      "Message to answer:\nactually, save the newest version",
     );
   });
 

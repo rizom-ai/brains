@@ -7,6 +7,7 @@ import type {
   GuestChatSessionResponse,
 } from "@brains/contracts/chat";
 import { GuestTranscript } from "./GuestTranscript";
+import { Consultation } from "./Consultation";
 import { GuestBoxComposer } from "./GuestBoxComposer";
 import { GuestBoxFreshConfirmation, GuestBoxNotice } from "./GuestBoxNotice";
 import { GuestBoxPending } from "./GuestBoxPending";
@@ -22,6 +23,7 @@ import { ASK_DOCK_ATTRIBUTE } from "@brains/contracts";
 
 export interface GuestBoxProps {
   copy: GuestBoxCopy;
+  consultationId?: string;
   submitOnReady?: boolean;
   session: GuestChatSessionResponse | undefined;
   state: GuestBoxState;
@@ -60,6 +62,7 @@ export function GuestBox(props: GuestBoxProps): ReactElement {
   const input = useRef<HTMLTextAreaElement>(null);
   const freshButton = useRef<HTMLButtonElement>(null);
   const [confirmFresh, setConfirmFresh] = useState(false);
+  const [consulting, setConsulting] = useState(false);
   // A fresh token whenever anything that changes the region's height does.
   const contentKey = useMemo(
     () => ({}),
@@ -94,7 +97,8 @@ export function GuestBox(props: GuestBoxProps): ReactElement {
     (state === "ready" || state === "connecting");
 
   function submit(): void {
-    if (!props.canSend || busy || over > 0 || !draft.trim()) return;
+    if (!props.canSend || busy || consulting || over > 0 || !draft.trim())
+      return;
     tail.follow();
     props.onSend();
     // Full screen, the keyboard closes so the answer gets the screen back.
@@ -167,6 +171,31 @@ export function GuestBox(props: GuestBoxProps): ReactElement {
         )}
         <GuestTranscript
           messages={messages}
+          afterAnswer={(index): ReactElement | null => {
+            const prior = messages[index - 1];
+            if (
+              !props.consultationId ||
+              prior?.role !== "user" ||
+              messages[index]?.askedBefore
+            )
+              return null;
+            return (
+              <Consultation
+                id={props.consultationId}
+                question={prior.content}
+                cards={messages[index]?.cards}
+                onSending={setConsulting}
+                hasDraft={draft.length > 0}
+                current={
+                  index === messages.length - 1 && state === "complete" && !busy
+                }
+                revise={() => {
+                  props.setDraft(prior.content);
+                  input.current?.focus();
+                }}
+              />
+            );
+          }}
           sourceLinks
           {...(owner ? { assistantLabel: owner } : {})}
         />
@@ -248,7 +277,7 @@ export function GuestBox(props: GuestBoxProps): ReactElement {
           over={over}
           welcome={welcome}
           busy={busy}
-          canSend={props.canSend}
+          canSend={props.canSend && !consulting}
           onSubmit={submit}
         />
         {/* The rest of a long answer is offered where the note was, never

@@ -7,6 +7,7 @@ import {
 } from "./cli-operator";
 import type { ToolResponse } from "@brains/mcp-service";
 import { getErrorMessage } from "@brains/utils/error";
+import { withDescribedErrors } from "@brains/utils/describe-error";
 import { formerEnvNames } from "@brains/utils/env-aliases";
 import { withProcessRole } from "@brains/utils/logger";
 
@@ -44,11 +45,17 @@ type InitializeOptions = Parameters<
  */
 export function installCrashHandlers(name: string): void {
   process.on("uncaughtException", (error) => {
-    console.error(withProcessRole(`❌ ${name} crashed:`), error);
+    console.error(
+      withProcessRole(`❌ ${name} crashed:`),
+      withDescribedErrors(error),
+    );
     process.exit(1);
   });
   process.on("unhandledRejection", (reason) => {
-    console.error(withProcessRole(`❌ ${name} unhandled rejection:`), reason);
+    console.error(
+      withProcessRole(`❌ ${name} unhandled rejection:`),
+      withDescribedErrors(reason),
+    );
     process.exit(1);
   });
 }

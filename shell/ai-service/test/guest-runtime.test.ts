@@ -8,6 +8,10 @@ import {
   getGuestSourceCards,
   RELATED_READING_ID,
 } from "@brains/contracts/chat";
+import {
+  consultationInterfaceType,
+  networkAskMessage,
+} from "@brains/contracts";
 import { testGuestExecution } from "./fixtures/guest-execution";
 import { createMockMCPService } from "@brains/mcp-service/test";
 import type { Tool, IMCPService } from "@brains/mcp-service";
@@ -76,6 +80,7 @@ afterEach(async () => {
 });
 
 interface GuestRuntimeHarness {
+  mcp: IMCPService;
   service: AgentService;
   generate: Mock<BrainAgent["generate"]>;
   factory: Mock<BrainAgentFactory>;
@@ -154,6 +159,7 @@ function harness(
   );
   services.push(service);
   return {
+    mcp,
     service,
     generate,
     factory,
@@ -166,6 +172,124 @@ function harness(
     canonicalIdentityResolver,
   };
 }
+
+describe("account consultation boundary", () => {
+  it("only reviews as the local requester, never generates, and dispatches once in the same channel", async () => {
+    const id = "account-ask";
+    const actor = {
+      identity: { kind: "user" as const, userId: "sam" },
+      displayName: "Sam",
+      interfaceType: consultationInterfaceType,
+      role: "user" as const,
+    };
+    const context: ChatContext = {
+      actor,
+      interfaceType: consultationInterfaceType,
+      interfaceId: "web-chat",
+      channelId: id,
+      userPermissionLevel: "public",
+      isAnchor: false,
+    };
+    const h = harness({
+      ...conversation,
+      id,
+      sessionId: id,
+      channelId: id,
+      interfaceType: consultationInterfaceType,
+      personId: "p",
+      metadata: JSON.stringify({ reviewerId: "sam" }),
+    });
+    const question = "Should I use compost?";
+    let sends = 0;
+    const network = tool("network_ask", {
+      handler: async (args, caller) => {
+        expect(caller).toMatchObject({
+          actor: actor.identity,
+          interfaceType: consultationInterfaceType,
+          peerMessageReview: true,
+          userPermissionLevel: "public",
+        });
+        if (
+          sends === 0 &&
+          JSON.stringify(args) === JSON.stringify({ question })
+        )
+          return {
+            needsConfirmation: true,
+            toolName: "network_ask",
+            summary: "To: jo.example",
+            preview: networkAskMessage(question),
+            args: {
+              question,
+              recipients: ["jo.example"],
+              confirmed: true,
+              confirmationToken: "secret-token",
+            },
+          };
+        sends++;
+        return {
+          success: true,
+          data: {
+            answers: [{ agent: "jo.example", answer: "Yes", sources: [] }],
+          },
+        };
+      },
+    });
+    h.mcp.listAgentToolsForPermissionLevel = (): ReturnType<
+      IMCPService["listAgentToolsForPermissionLevel"]
+    > => [{ pluginId: "test", tool: network }];
+    const other = {
+      ...context,
+      actor: {
+        ...actor,
+        identity: { kind: "user" as const, userId: "another" },
+      },
+    };
+    await expect(h.service.chat(question, id, other)).rejects.toThrow(
+      "Consultation unavailable",
+    );
+    await expect(
+      h.service.chat(question, id, { ...context, interfaceType: "web-chat" }),
+    ).rejects.toThrow("Consultation unavailable");
+    const result = await h.service.chat(question, id, context);
+    const [approval] = result.pendingConfirmations ?? [];
+    if (!approval) throw new Error(`Expected a proposal: ${result.text}`);
+    expect(approval.args).toMatchObject({
+      question,
+      recipients: ["jo.example"],
+    });
+    expect((await h.service.chat("yes", id, context)).approvalState).toBe(
+      "waiting",
+    );
+    expect(JSON.stringify(result)).not.toContain("secret-token");
+    for (const wrong of [
+      other,
+      { ...context, channelId: "other" },
+      { ...context, interfaceType: "web-chat" },
+    ]) {
+      const denied = await h.service.confirmPendingAction(
+        id,
+        true,
+        approval.id,
+        wrong,
+      );
+      expect(denied.toolResults).toBeUndefined();
+    }
+    expect(sends).toBe(0);
+    const sent = await h.service.confirmPendingAction(
+      id,
+      true,
+      approval.id,
+      context,
+    );
+    expect(sent.toolResults?.[0]?.data).toMatchObject({
+      answers: [{ agent: "jo.example" }],
+    });
+    await h.service.confirmPendingAction(id, true, approval.id, context);
+    expect(sends).toBe(1);
+    expect(h.generate).not.toHaveBeenCalled();
+    expect(h.conversations.getMessages).not.toHaveBeenCalled();
+  });
+});
 
 describe("guest runtime boundary", () => {
   it("rejects privilege, anchor, actor, source and attachment escalation before model or storage writes", async () => {

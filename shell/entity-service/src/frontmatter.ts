@@ -7,8 +7,12 @@ import {
 import { z } from "@brains/utils/zod";
 import { objectKeys } from "@brains/utils/object-keys";
 import { isPlainRecord } from "@brains/utils/predicates";
-import type { EntityContentForm } from "@brains/contracts";
-import type { BaseEntity, ContentVisibility } from "./types";
+import {
+  entityGroupsSchema,
+  type BaseEntity,
+  type ContentVisibility,
+  type EntityContentForm,
+} from "@brains/contracts";
 
 /**
  * Configuration for frontmatter handling
@@ -40,7 +44,8 @@ export interface FrontmatterValidationSchema<T> {
 
 /**
  * The fields the entity service owns on every entity, never a type's own
- * metadata. Of these only `visibility` is written into stored frontmatter.
+ * metadata. Of these only `visibility` and `groups` are written into stored
+ * frontmatter.
  */
 export const ENTITY_SYSTEM_FIELDS: readonly (keyof BaseEntity)[] = [
   "id",
@@ -50,6 +55,7 @@ export const ENTITY_SYSTEM_FIELDS: readonly (keyof BaseEntity)[] = [
   "created",
   "updated",
   "visibility",
+  "groups",
 ];
 
 /**
@@ -236,18 +242,18 @@ export function generateFrontmatter(metadata: Record<string, unknown>): string {
 }
 
 /**
- * Inverse of `applyVisibilityToMarkdown` for the adapter parse path: the
- * export pipeline injects the system-owned `visibility` key into every
- * non-public file's frontmatter, so it must be removed again before a domain
- * frontmatter schema validates — a strict adapter schema must accept its own
+ * Inverse of `applyVisibilityToMarkdown` and `applyGroupsToMarkdown` for the
+ * adapter parse path: the export pipeline injects the system-owned
+ * `visibility` and `groups` keys into a non-public file's frontmatter, so
+ * they must be removed again before a domain frontmatter schema validates — a strict adapter schema must accept its own
  * exported file on re-import. Module-internal: consumed by
  * `BaseEntityAdapter.parseFrontMatter`, not part of the package API.
  */
-export function stripSystemVisibility(data: unknown): unknown {
+export function stripSystemFrontmatter(data: unknown): unknown {
   if (!isPlainRecord(data)) {
     return data;
   }
-  const { visibility: _visibility, ...rest } = data;
+  const { visibility: _visibility, groups: _groups, ...rest } = data;
   return rest;
 }
 
@@ -278,17 +284,61 @@ export function extractVisibilityFromMarkdown(
   return visibilityFrontmatterSchema.parse(parsed.data).visibility;
 }
 
+const groupsFrontmatterSchema = z.object({
+  // A key left empty names nobody, as an empty list does.
+  groups: z.preprocess(
+    (value) => (value === null ? [] : value),
+    entityGroupsSchema.optional(),
+  ),
+});
+
+/**
+ * Read the people groups a markdown file names, or undefined when it has no
+ * such key: absence says nothing, an empty list says none. Reading a document
+ * as an entity never returns them, so a writer that takes a document has to
+ * ask here, and settle who may name a group.
+ */
+export function extractGroupsFromMarkdown(
+  markdown: string,
+): string[] | undefined {
+  const parsed = readMarkdownFrontmatter(markdown);
+  return groupsFrontmatterSchema.parse(parsed.data ?? {}).groups;
+}
+
+function hasFrontmatterKey(markdown: string, key: string): boolean {
+  const header = markdown.match(/^---\r?\n[\s\S]*?\r?\n---/)?.[0];
+  return header?.split(/\r?\n/u).some((line) => line.startsWith(key)) ?? false;
+}
+
 export function hasVisibilityFrontmatter(markdown: string): boolean {
-  const frontmatterMatch = markdown.match(/^---\r?\n[\s\S]*?\r?\n---/);
-  const visibilityMatch = frontmatterMatch?.[0].match(/^visibility:/m);
-  return visibilityMatch !== null && visibilityMatch !== undefined;
+  return hasFrontmatterKey(markdown, "visibility:");
 }
 
 export function applyVisibilityToMarkdown(
   markdown: string,
   visibility: ContentVisibility,
 ): string {
-  if (visibility === "public" && !hasVisibilityFrontmatter(markdown)) {
+  return withSystemKey(
+    markdown,
+    "visibility",
+    visibility === "public" ? undefined : visibility,
+  );
+}
+
+/** Write the groups a record is kept for; the key goes when there are none. */
+export function applyGroupsToMarkdown(
+  markdown: string,
+  groups: readonly string[],
+): string {
+  return withSystemKey(
+    markdown,
+    "groups",
+    groups.length > 0 ? [...groups] : undefined,
+  );
+}
+
+function withSystemKey(markdown: string, name: string, value: unknown): string {
+  if (value === undefined && !hasFrontmatterKey(markdown, `${name}:`)) {
     return markdown;
   }
 
@@ -298,11 +348,11 @@ export function applyVisibilityToMarkdown(
   }
   const fields: [string, unknown][] = Object.entries(parsed.data);
   const frontmatter = Object.fromEntries(
-    fields.filter(([key]) => key !== "visibility"),
+    fields.filter(([key]) => key !== name),
   );
 
-  if (visibility !== "public") {
-    frontmatter["visibility"] = visibility;
+  if (value !== undefined) {
+    frontmatter[name] = value;
   }
 
   return generateMarkdownWithFrontmatter(parsed.content.trim(), frontmatter);

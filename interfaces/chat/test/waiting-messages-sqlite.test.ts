@@ -1,12 +1,12 @@
 import { RuntimeStateService } from "@brains/runtime-state";
 import { migrateRuntimeState } from "@brains/runtime-state/migrate";
+import { INSTANCE_STALE_MS } from "@brains/utils/live-instances";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { QueueEntry } from "chat";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  INSTANCE_STALE_MS,
   WaitingMessages,
   createWaitingMessageStores,
 } from "../src/waiting-messages";

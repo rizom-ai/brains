@@ -124,6 +124,30 @@ describe.skipIf(!onWindows)("the drive, mounted by Windows", () => {
     );
   });
 
+  it("keeps a note's text while its file is emptied, and saves what is written next", async () => {
+    const saves = (): number =>
+      opened().requests.filter((request) => request === "PUT /dav/tea.md")
+        .length;
+    const before = saves();
+    await writeFile(at("tea.md"), "");
+    await until(async () => saves() > before, "the empty save");
+    expect((await opened().get("note", "tea"))?.content).toContain(
+      "Three minutes.",
+    );
+
+    await writeFile(at("tea.md"), "# Tea\n\nFour minutes.\n");
+    await until(
+      async () =>
+        (await opened().get("note", "tea"))?.content.includes(
+          "Four minutes.",
+        ) ?? false,
+      "the text written after it",
+    );
+    expect((await opened().get("note", "tea"))?.content).toContain(
+      "Four minutes.",
+    );
+  });
+
   it("renames a note in the brain", async () => {
     await rename(at("coffee.md"), at("espresso.md"));
     await until(

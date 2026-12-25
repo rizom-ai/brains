@@ -1,9 +1,6 @@
-import {
-  canonicalContentVisibilitySchema,
-  entityStartersContract,
-  type EntityStarter,
-} from "@brains/contracts";
-import { canWriteVisibility } from "@brains/sdk/internal/entity-runtime";
+import { entityStartersContract, type EntityStarter } from "@brains/contracts";
+import { typeAccessFields } from "./access-fields";
+import { readWorkEntity } from "./group-notes";
 import {
   entityTypeLabels,
   isRawEntityType,
@@ -48,14 +45,10 @@ export async function handleGetSchema(
   const raw = isRawEntityType(entityType, context.entities);
   // A site text named by its id is edited as its section's fields.
   const id = params.get("id");
-  const entry = id
-    ? await context.entityService.getEntityRaw({
-        entityType,
-        id,
-        visibilityScope: access.visibilityScope,
-        source: true,
-      })
+  const work = id
+    ? await readWorkEntity(context, access, { entityType, id })
     : null;
+  const entry = work?.entity ?? null;
   const section = entry ? await sectionFields(context, entry) : undefined;
   // Fields the type keeps in its body are edited after its header's.
   const bodyShape = raw
@@ -111,27 +104,15 @@ export async function handleGetSchema(
             : field,
       )
     : domainFields;
-  const visibilityField = {
-    name: "visibility",
-    label: "Visibility",
-    widget: "select",
-    required: true,
-    default:
-      entityType === "note" &&
-      options.defaultNoteVisibility === "shared" &&
-      canWriteVisibility(access.permissionLevel, "shared")
-        ? "shared"
-        : "public",
-    options: canonicalContentVisibilitySchema.options.filter((visibility) =>
-      canWriteVisibility(access.permissionLevel, visibility),
-    ),
-  };
-  // A type with a fixed visibility has exactly one workable value. Offering
-  // a choice invites saves that are refused for a reason nobody can see.
-  const fields =
-    typeConfig.fixedVisibility === undefined
-      ? [...draftedFields, visibilityField]
-      : draftedFields;
+  const fields = [
+    ...draftedFields,
+    ...(await typeAccessFields(
+      context,
+      access,
+      entityType,
+      options.defaultNoteVisibility,
+    )),
+  ];
 
   const contributorTypes: Array<{ entityType: string; label: string }> = [];
   // Preserve authored exclusions, but never render registered system types as

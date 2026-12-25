@@ -23,6 +23,7 @@ import {
 import { BoundContactApprovals } from "./lib/contact-approvals";
 import { BoundInboundTrust } from "./lib/inbound-trust";
 import { registerContactApprovalSync } from "./lib/contact-approval-sync";
+import { registerContactGrantsSync } from "./lib/contact-grants-sync";
 import { registerEntryLinks } from "./lib/entry-link-sync";
 import { registerEntrySearch } from "./lib/entry-search-sync";
 import { registerConnectedBrains } from "./lib/connected-brains";
@@ -48,7 +49,8 @@ import {
 } from "./tools/agent-scan-directories";
 import { createAgentSetStandingTool } from "./tools/agent-set-standing";
 import { createAgentSharedEntitiesTool } from "./tools/agent-shared-entities";
-import { createNetworkAskTool } from "./tools/network-ask";
+import { consultationPeersContract } from "@brains/contracts";
+import { consultationPeers, createNetworkAskTool } from "./tools/network-ask";
 
 const atprotoNotificationCandidateSchema = z
   .object({
@@ -146,6 +148,7 @@ export function createAgentDiscoveryPackages(
         runtime.dataSource(proximityMapDataSource);
         registerAtprotoBrainCardHandlers(runtime, context);
         registerContactApprovalSync(runtime, context, approvals);
+        registerContactGrantsSync(runtime, context, { trust, approvals });
         registerEntryLinks(runtime, approvals);
         registerEntrySearch(runtime, approvals);
         registerConnectedBrains(runtime, approvals);
@@ -190,6 +193,16 @@ export function createAgentDiscoveryPackages(
         const context = agentContextOf(runtime);
         trust.bind(context);
         const { config } = setupContext;
+        runtime.answer(consultationPeersContract, async ({ request }) => ({
+          brains: (
+            await consultationPeers(
+              context,
+              approvals,
+              request.question,
+              config,
+            )
+          ).map(({ id, name }) => ({ domain: id, name })),
+        }));
         const atprotoNotifications = runtime.classRuntimeState.scoped({
           namespace: "agent-discovery.atproto-notifications",
           schema: atprotoNotificationCandidateSchema,
@@ -328,9 +341,13 @@ export function createAgentDiscoveryPackages(
           deserializeEntity: (markdown, entityType) =>
             runtime.entityReads.deserializeEntity(markdown, entityType),
         }),
-        createNetworkAskTool(context, {
-          askAllApproved: slotContext.config.askAllApproved,
-        }),
+        createNetworkAskTool(
+          context,
+          {
+            askAllApproved: slotContext.config.askAllApproved,
+          },
+          approvals,
+        ),
       ];
     },
   );

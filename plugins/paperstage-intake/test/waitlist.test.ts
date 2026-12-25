@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
 import { z } from "@brains/utils/zod";
-import type { ListChange } from "../src/access";
+import type { ListChange, ListChangeResult } from "../src/access";
 import { personKey } from "../src/access";
 import { pastePageRoute } from "../src";
 import {
@@ -20,7 +20,7 @@ interface Setup {
   waitlist: PaidWaitlist;
   state: ReturnType<typeof createMemoryRuntimeStateNamespace>;
   changes: ListChange[];
-  list: { answers: "done" | "failed" | "unavailable" };
+  list: { answers: ListChangeResult };
 }
 
 function setup(): Setup {
@@ -30,7 +30,8 @@ function setup(): Setup {
   const runtime: WaitlistRuntime = {
     state,
     changeList: async (change) => {
-      if (list.answers === "done") changes.push(change);
+      if (list.answers === "done" || list.answers === "confirming")
+        changes.push(change);
       return list.answers;
     },
   };
@@ -105,8 +106,32 @@ describe("the paid waitlist", () => {
     expect(await s.waitlist.count()).toEqual({
       waiting: 1,
       onNewsletter: 1,
+      confirming: 0,
       pending: 0,
     });
+  });
+
+  it("never vouches for an address, and counts one asked to confirm apart until it asks again", async () => {
+    const s = setup();
+    s.list.answers = "confirming";
+    expect(await joined(s, "reader@example.com")).toEqual({
+      status: 200,
+      body: { status: "joined" },
+    });
+    expect(s.changes).toEqual([
+      { action: "subscribe", email: "reader@example.com" },
+    ]);
+    expect(await s.waitlist.count()).toEqual({
+      waiting: 1,
+      onNewsletter: 0,
+      confirming: 1,
+      pending: 0,
+    });
+    // The maintenance mails nobody twice; the visitor asking again does.
+    expect(await s.waitlist.syncList()).toBe(0);
+    expect(s.changes).toHaveLength(1);
+    await joined(s, "reader@example.com");
+    expect(s.changes).toHaveLength(2);
   });
 
   it("answers an address already on the list as it answered the first time, and keeps it once", async () => {
@@ -194,6 +219,7 @@ describe("the paid waitlist", () => {
     expect(await s.waitlist.count()).toEqual({
       waiting: 2,
       onNewsletter: 0,
+      confirming: 0,
       pending: 2,
     });
     expect((await s.waitlist.entryOf("reader@example.com"))?.list).toBe(
@@ -209,6 +235,7 @@ describe("the paid waitlist", () => {
     expect(await s.waitlist.count()).toEqual({
       waiting: 2,
       onNewsletter: 2,
+      confirming: 0,
       pending: 0,
     });
     // Nothing left to make.

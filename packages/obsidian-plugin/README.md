@@ -32,7 +32,9 @@ The threads of comments on the open note are read from the drive (`.brain/commen
 
 ## Install
 
-Until it is in Obsidian's community directory: download the `rizom-brain` artifact of the latest "Obsidian plugin" workflow run, or build it (`bun run build` in this package), then copy `dist/main.js`, `dist/manifest.json` and `dist/styles.css` into `<vault>/.obsidian/plugins/rizom-brain/` and turn it on under Settings → Community plugins.
+Install it from Obsidian's community directory: Settings → Community plugins → Browse, search for Rizom Brain, then Install and Enable.
+
+To try a build that is not released yet, download the `rizom-brain` artifact of the latest "Obsidian plugin" workflow run, or build it (`bun run build` in this package), then copy `dist/main.js`, `dist/manifest.json` and `dist/styles.css` into `<vault>/.obsidian/plugins/rizom-brain/` and turn it on under Settings → Community plugins.
 
 ## Publishing
 

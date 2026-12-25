@@ -19,6 +19,7 @@ type EventMetadataSchema = z.ZodObject<{
   recurrence: z.ZodOptional<z.ZodString>;
   excludedDates: z.ZodOptional<z.ZodArray<z.ZodISODate>>;
   cancelled: z.ZodOptional<z.ZodBoolean>;
+  dateLabel: z.ZodOptional<z.ZodString>;
 }>;
 
 function onWholeDay(value: string): boolean {
@@ -69,6 +70,15 @@ export const eventMetadataSchema: EventMetadataSchema = z
       .optional()
       .describe("Days (YYYY-MM-DD) a repeating event skips."),
     cancelled: z.boolean().optional(),
+    dateLabel: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .optional()
+      .describe(
+        "How the date reads while it is not fixed, such as Early February 2027. A site shows it in place of the day; the calendar still places the event at its start.",
+      ),
   })
   .superRefine((metadata, context) => {
     const { start, end, allDay } = metadata;

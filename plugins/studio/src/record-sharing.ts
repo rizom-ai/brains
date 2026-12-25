@@ -76,6 +76,8 @@ export interface ReaderRecord {
 }
 export interface SharedRecord extends ReaderRecord {
   grantId: string;
+  /** Kept for a group they are in: where its members edit it. */
+  edit?: Pick<BaseEntity, "entityType" | "id">;
 }
 /** What a reader opens: the declared facts, own text or book contents. */
 export interface ReaderContent {
@@ -220,10 +222,16 @@ export function readerSummary(
 
 export function sharedSummary(
   context: StudioContext,
-  { entity, view, grantId }: ReceivedRecord,
+  { entity, view, grantId, kept }: ReceivedRecord,
 ): SharedRecord | undefined {
   const record = readerSummary(context, entity, view);
-  return record && { grantId, ...record };
+  return (
+    record && {
+      grantId,
+      ...record,
+      ...(kept && { edit: { entityType: entity.entityType, id: entity.id } }),
+    }
+  );
 }
 
 /** A shared record as a reader lists it, with what its projections read. */

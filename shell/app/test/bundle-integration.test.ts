@@ -689,3 +689,162 @@ describe("bundle permission integration", () => {
     expect(permissions.entityActions?.["note"]?.["create"]).toBe("admin");
   });
 });
+
+describe("group actions across sources", () => {
+  type Permissions = NonNullable<BrainDefinition["permissions"]>;
+  type GroupActions = NonNullable<Permissions["groupActions"]>;
+
+  function groupDefinition(input: {
+    definition?: Permissions;
+    core?: GroupActions;
+    team?: GroupActions;
+    teamOverridesCore?: boolean;
+  }): BrainDefinition {
+    return defineBrain({
+      name: "groups",
+      version: "1.0.0",
+      capabilities: [["alpha", trackingFactory("alpha"), {}]],
+      interfaces: [],
+      ...(input.definition ? { permissions: input.definition } : {}),
+      bundles: [
+        defineBundle({
+          id: "core",
+          members: ["alpha"],
+          permissions: [
+            { member: "alpha", config: { groupActions: input.core ?? {} } },
+          ],
+        }),
+        defineBundle({
+          id: "team",
+          members: [],
+          permissions: [
+            {
+              member: "alpha",
+              config: { groupActions: input.team ?? {} },
+              ...(input.teamOverridesCore ? { overrides: "core" } : {}),
+            },
+          ],
+        }),
+      ],
+    });
+  }
+
+  const bundles = ["core", "team"];
+
+  test("merges definition, bundle and instance per group and per type", () => {
+    const { permissions } = resolve(
+      groupDefinition({
+        definition: {
+          groupActions: { Team: { note: ["create"], link: ["create"] } },
+        },
+        core: { team: { note: ["create", "update"], doc: ["update"] } },
+        team: { Board: { "*": ["create"] } },
+      }),
+      {},
+      {
+        bundles,
+        permissions: { groupActions: { TEAM: { doc: ["create"] } } },
+      },
+    );
+
+    expect(permissions?.groupActions).toEqual({
+      Team: { note: ["create", "update"], link: ["create"], doc: ["create"] },
+      Board: { "*": ["create"] },
+    });
+  });
+
+  test("leaves the key out when no source configures it", () => {
+    const definition = defineBrain({
+      name: "plain",
+      version: "1.0.0",
+      capabilities: [],
+      interfaces: [],
+    });
+    expect(resolve(definition, {}).permissions).not.toHaveProperty(
+      "groupActions",
+    );
+  });
+
+  test("bundles that disagree on a grant conflict unless one overrides", () => {
+    const core: GroupActions = { Team: { note: ["create", "update"] } };
+    const same: GroupActions = { team: { note: ["update", "create"] } };
+    const other: GroupActions = { team: { note: ["create"] } };
+
+    expect(
+      resolve(groupDefinition({ core, team: same }), {}, { bundles })
+        .permissions?.groupActions,
+    ).toEqual(core);
+    expect(() =>
+      resolve(groupDefinition({ core, team: other }), {}, { bundles }),
+    ).toThrow(/permission conflict.*groupActions\.team\.note.*core.*team/i);
+    expect(
+      resolve(
+        groupDefinition({ core, team: other, teamOverridesCore: true }),
+        {},
+        { bundles },
+      ).permissions?.groupActions,
+    ).toEqual({ team: { note: ["create"] } });
+  });
+
+  test("rejects a grant of an action the policy never allows", () => {
+    expect(() =>
+      resolve(
+        groupDefinition({}),
+        {},
+        {
+          bundles,
+          permissions: {
+            groupActions: { Team: { "anchor-profile": ["create", "update"] } },
+          },
+        },
+      ),
+    ).toThrow(
+      'Invalid group actions for "Team": "create" on "anchor-profile" is set to never, which no group can override',
+    );
+    // A level inherited from "*" counts as well.
+    expect(() =>
+      resolve(
+        groupDefinition({
+          definition: {
+            entityActions: { "*": { delete: "never" } },
+            groupActions: { Team: { note: ["delete"] } },
+          },
+        }),
+        {},
+        { bundles },
+      ),
+    ).toThrow(/"delete" on "note" is set to never/);
+  });
+
+  test('accepts a "*" grant beside types that never allow the action', () => {
+    const groupActions: GroupActions = { Team: { "*": ["create"] } };
+    expect(
+      resolve(
+        groupDefinition({}),
+        {},
+        { bundles, permissions: { groupActions } },
+      ).permissions?.groupActions,
+    ).toEqual(groupActions);
+  });
+
+  test("rejects publish without update from any source", () => {
+    const groupActions: GroupActions = { Team: { "*": ["publish"] } };
+    expect(() =>
+      resolve(
+        groupDefinition({ definition: { groupActions } }),
+        {},
+        { bundles },
+      ),
+    ).toThrow(/Team.*publish requires update/s);
+    expect(() =>
+      resolve(groupDefinition({ core: groupActions }), {}, { bundles }),
+    ).toThrow(/Team.*publish requires update/s);
+    expect(() =>
+      resolve(
+        groupDefinition({}),
+        {},
+        { bundles, permissions: { groupActions } },
+      ),
+    ).toThrow(/Team.*publish requires update/s);
+  });
+});

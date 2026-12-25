@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { EntityRegistry, EntityService } from "@brains/entity-service";
+import {
+  EntityRegistry,
+  EntityService,
+  type BaseEntity,
+} from "@brains/entity-service";
 import { migrateEntities } from "@brains/entity-service/migrate";
 import type { JobHandler, JobQueueEnqueueRequest } from "@brains/job-queue";
 import {
@@ -9,7 +13,7 @@ import {
   waitUntil,
 } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
-import { createMockShell } from "../src/test/mock-shell";
+import { createMockShell, type MockShell } from "../src/test/mock-shell";
 import { queuedByPackage } from "../src/test/package-job-data";
 import {
   createTemplate,
@@ -50,11 +54,21 @@ interface Counters {
   followUp: "die" | "throw" | "run";
   /** Whether an attempt died inside its follow-up. */
   died: boolean;
+  /** The shelf entry the dispatch is linked into, when the test asks for one. */
+  linkInto?: string;
+  /** What happens elsewhere while the dispatch is being written. */
+  whileGenerating?: () => Promise<void>;
 }
 
 function counters(followUp: Counters["followUp"]): Counters {
   return { generated: 0, followedUp: [], followUp, died: false };
 }
+
+const shelf = defineEntity({
+  type: "shelf",
+  purpose: "Lists the dispatches it holds.",
+  metadata: z.object({ title: z.string(), holds: z.array(z.string()) }),
+});
 
 function dispatch(counters: Counters): Parameters<typeof defineEntity>[0] {
   return {
@@ -67,12 +81,20 @@ function dispatch(counters: Counters): Parameters<typeof defineEntity>[0] {
         input: z.object({}),
         generate: async (context) => {
           counters.generated += 1;
+          await counters.whileGenerating?.();
           return entityRuntime(context).deduplicated({
             success: true,
             id: "taken",
             body: `Generated ${counters.generated}`,
             metadata: { title: "Taken", status: "queued" },
             resultExtras: { title: "Taken" },
+            ...(counters.linkInto !== undefined && {
+              linkInto: {
+                entityType: "shelf",
+                entityId: counters.linkInto,
+                list: "holds",
+              },
+            }),
           });
         },
       },
@@ -95,6 +117,7 @@ async function install(counters: Counters): Promise<{
   handler: JobHandler;
   service: EntityService;
   enqueued: JobQueueEnqueueRequest[];
+  shell: MockShell;
 }> {
   const directory = await createTestDirectory();
   const logger = createSilentLogger();
@@ -102,7 +125,7 @@ async function install(counters: Counters): Promise<{
   const plugins = instantiatePluginPackageDefinition(
     defineEntityPackage({
       id: "dispatches",
-      entities: [defineEntity(dispatch(counters))],
+      entities: [defineEntity(dispatch(counters)), shelf],
     }),
     {},
     { name: "@fixture/dispatches", version: "0.1.0" },
@@ -160,7 +183,7 @@ async function install(counters: Counters): Promise<{
   };
   const handler = queue.getHandler("dispatch:generation");
   if (!handler) throw new Error("No dispatch generation");
-  return { handler, service, enqueued };
+  return { handler, service, enqueued, shell };
 }
 
 function run(
@@ -306,6 +329,44 @@ describe("a deduplicated generation run again under its job id", () => {
     expect(coverImages(enqueued)).toEqual([]);
   });
 
+  it("links what it wrote when the rerun finishes it", async () => {
+    const state = { ...counters("die"), linkInto: "front" };
+    const { handler, service } = await install(state);
+    await service.createEntity({
+      entity: {
+        id: "front",
+        entityType: "shelf",
+        content: "",
+        metadata: { title: "Front", holds: [] },
+      },
+    });
+    const linked = async (): Promise<unknown> =>
+      (
+        await service.getEntity({
+          entityType: "shelf",
+          id: "front",
+          visibilityScope: "restricted",
+        })
+      )?.metadata["holds"];
+
+    await killedAfterCommit(handler, state, "job-linked");
+    // Taken out again, as a kill before the link was written leaves it.
+    expect(await linked()).toEqual(["taken-2"]);
+    const front = await service.getEntity({
+      entityType: "shelf",
+      id: "front",
+      visibilityScope: "restricted",
+    });
+    if (!front) throw new Error("No shelf");
+    await service.updateEntity({
+      entity: { ...front, metadata: { title: "Front", holds: [] } },
+    });
+    await run(handler, "job-linked");
+
+    expect(state.generated).toBe(1);
+    expect(await linked()).toEqual(["taken-2"]);
+  });
+
   it("runs a filled stub's follow-ups once across reruns", async () => {
     const state = counters("run");
     const { handler, service, enqueued } = await install(state);
@@ -331,5 +392,157 @@ describe("a deduplicated generation run again under its job id", () => {
         deduplicationKey: "job-stub:cover-image",
       },
     ]);
+  });
+});
+
+describe("a generation filling a placeholder", () => {
+  async function allocate(service: EntityService): Promise<void> {
+    await service.createEntity({
+      entity: {
+        id: "allocated",
+        entityType: "dispatch",
+        content: "",
+        metadata: { title: "Allocated", status: "generating" },
+      },
+    });
+  }
+
+  async function read(service: EntityService): Promise<BaseEntity> {
+    const entity = await service.getEntity({
+      entityType: "dispatch",
+      id: "allocated",
+      visibilityScope: "restricted",
+    });
+    if (!entity) throw new Error("No allocated dispatch");
+    return entity;
+  }
+
+  /** What a person changes in the entry, through the same store. */
+  async function edit(
+    service: EntityService,
+    change: Partial<Pick<BaseEntity, "content" | "metadata">>,
+  ): Promise<void> {
+    await service.updateEntity({
+      entity: { ...(await read(service)), ...change },
+    });
+  }
+
+  it("keeps the finished draft when a follow-up fails, and finishes on the retry", async () => {
+    const state = counters("throw");
+    const { handler, service, enqueued } = await install(state);
+    await allocate(service);
+
+    const failed = await run(handler, "job-stub", "allocated");
+
+    expect(failed).toEqual({
+      success: false,
+      entityId: "allocated",
+      error:
+        "Saved dispatch/allocated, but a step after it failed: The follow-up's queue refused it",
+    });
+    expect(await read(service)).toMatchObject({
+      content: "Generated 1",
+      metadata: { title: "Taken", status: "queued" },
+    });
+    expect((await read(service)).metadata).not.toHaveProperty("error");
+
+    state.followUp = "run";
+    const retried = await run(handler, "job-stub", "allocated");
+
+    expect(retried).toMatchObject({ success: true, entityId: "allocated" });
+    expect(state.generated).toBe(1);
+    expect(state.followedUp).toEqual(["allocated"]);
+    expect(coverImages(enqueued)).toHaveLength(1);
+  });
+
+  it("keeps an edit made between the fill and the rerun of a killed job", async () => {
+    const state = counters("die");
+    const { handler, service } = await install(state);
+    await allocate(service);
+    void run(handler, "job-stub", "allocated");
+    await waitUntil(() => state.died, "the first attempt to die");
+    state.followUp = "run";
+    await edit(service, { content: "Generated 1, corrected by its reader" });
+
+    const result = await run(handler, "job-stub", "allocated");
+
+    expect(result).toMatchObject({ success: true, entityId: "allocated" });
+    expect((await read(service)).content).toBe(
+      "Generated 1, corrected by its reader",
+    );
+    expect(state.generated).toBe(1);
+    expect(state.followedUp).toEqual(["allocated"]);
+  });
+
+  /** Queue the placeholder's generation as system_generate does. */
+  async function queued(
+    shell: MockShell,
+    handler: JobHandler,
+  ): Promise<() => Promise<unknown>> {
+    const enqueue = shell.getEntityRegistry().getGenerationEnqueuer("dispatch");
+    if (!enqueue) throw new Error("dispatch queues no generation");
+    const jobId = await enqueue(
+      { entityId: "allocated" },
+      { interfaceType: "mcp", actor: { kind: "service", serviceId: "test" } },
+    );
+    const job = await shell.getJobQueueService().getStatus(jobId);
+    if (!job) throw new Error("No queued generation");
+    return () =>
+      handler.process(
+        handler.validateAndParse(JSON.parse(job.data)),
+        jobId,
+        createMockProgressReporter(),
+        new AbortController().signal,
+      );
+  }
+
+  it("does not write over text someone typed while it was generating", async () => {
+    const state = counters("run");
+    const { handler, service, shell } = await install(state);
+    await allocate(service);
+    const attempt = await queued(shell, handler);
+    state.whileGenerating = (): Promise<void> =>
+      edit(service, { content: "I wrote it myself" });
+
+    const result = await attempt();
+
+    expect(result).toMatchObject({ success: false });
+    expect((await read(service)).content).toBe("I wrote it myself");
+    // The queue's retry finds the text still there and generates nothing.
+    await attempt();
+    expect(state.generated).toBe(1);
+    expect((await read(service)).content).toBe("I wrote it myself");
+    expect(state.followedUp).toEqual([]);
+  });
+
+  it("leaves an entry someone finished meanwhile as they left it", async () => {
+    const state = counters("run");
+    const { handler, service } = await install(state);
+    await allocate(service);
+    const finished = { title: "Mine", status: "draft" };
+    state.whileGenerating = (): Promise<void> =>
+      edit(service, { metadata: finished });
+
+    const result = await run(handler, "job-stub", "allocated");
+
+    expect(result).toMatchObject({ success: false });
+    expect(await read(service)).toMatchObject({
+      content: "",
+      metadata: finished,
+    });
+  });
+
+  it("does not write over text typed while its job waited in the queue", async () => {
+    const state = counters("run");
+    const { handler, service, shell } = await install(state);
+    await allocate(service);
+    const attempt = await queued(shell, handler);
+    await edit(service, { content: "I wrote it myself" });
+
+    const result = await attempt();
+
+    expect(result).toMatchObject({ success: false });
+    expect(state.generated).toBe(0);
+    expect((await read(service)).content).toBe("I wrote it myself");
   });
 });

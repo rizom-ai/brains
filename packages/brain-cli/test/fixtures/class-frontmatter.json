@@ -2441,6 +2441,12 @@
         },
         "cancelled": {
           "type": "boolean"
+        },
+        "dateLabel": {
+          "description": "How the date reads while it is not fixed, such as Early February 2027. A site shows it in place of the day; the calendar still places the event at its start.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
         }
       },
       "required": ["title", "start"]
@@ -2769,6 +2775,23 @@
           "items": {
             "type": "string"
           }
+        },
+        "commitment": {
+          "type": "boolean"
+        },
+        "dependsOn": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "milestone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
         }
       },
       "required": ["capturedAt", "status"]
@@ -3363,6 +3386,95 @@
         }
       },
       "required": ["title"]
+    },
+    "review": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "meeting",
+            "retrospective",
+            "pulse",
+            "planning",
+            "decision",
+            "progress"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "reviewed", "archived"]
+        },
+        "periodEnd": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        }
+      },
+      "required": ["title", "kind", "status"]
+    },
+    "assignment": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "owner": {
+          "studioWidget": "members",
+          "maxItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^user:.+$"
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": ["proposed", "working", "in-review", "completed", "cancelled"]
+        },
+        "dueDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        }
+      },
+      "required": ["title", "status"]
+    },
+    "milestone": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "owner": {
+          "studioWidget": "members",
+          "maxItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^user:.+$"
+          }
+        },
+        "target": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["planned", "active", "reached", "cancelled"]
+        }
+      },
+      "required": ["title", "target", "status"]
     }
   },
   "obsidian": {

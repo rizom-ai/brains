@@ -1,6 +1,5 @@
 import { studioRoomPath } from "./chat-workspace";
 import type { StudioRequestAccess } from "./editor-contracts";
-import { entityDisplayTitle } from "./entity-display-title";
 import type { RoomNoteLink } from "./room-notes-contract";
 import type { StudioContext } from "./studio-context";
 import { studioEntityPath } from "./studio-paths";
@@ -13,7 +12,7 @@ const LIMIT = 200;
  */
 export async function roomNotes(
   context: StudioContext,
-  access: StudioRequestAccess,
+  access: Pick<StudioRequestAccess, "visibilityScope">,
   input: { roomId: string; name: string; routePath: string },
 ): Promise<RoomNoteLink[]> {
   const notes = await context.entityService.listEntities({
@@ -30,7 +29,8 @@ export async function roomNotes(
     .filter(({ content }) => content.includes(`> **${input.name}**, `))
     .map((note) => ({
       id: note.id,
-      title: entityDisplayTitle(context, note) ?? note.id,
+      // Read as its body, which is what its type names it from.
+      title: context.shapes.displayTitle(note) ?? note.id,
       href: studioEntityPath(input.routePath, "note", note.id),
     }));
 }

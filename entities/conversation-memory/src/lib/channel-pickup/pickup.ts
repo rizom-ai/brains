@@ -13,6 +13,7 @@ import {
 } from "@brains/action-items";
 import {
   conversationMessageMetadataSchema,
+  groupHeldMessageIds,
   type ClassRuntimeState,
   type ClassRuntimeStateStore,
   type ContentVisibility,
@@ -127,6 +128,7 @@ type ChannelBookmarkSchema = z.ZodObject<{
   notices: z.ZodOptional<z.ZodArray<ChannelNoticeSchema>>;
   rejected: z.ZodOptional<z.ZodArray<z.ZodString>>;
   own: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+  forget: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }>;
 
 const channelBookmarkSchema: ChannelBookmarkSchema = z.object({
@@ -152,7 +154,16 @@ const channelBookmarkSchema: ChannelBookmarkSchema = z.object({
    * read.
    */
   own: z.record(z.string(), z.string()).optional(),
+  /**
+   * Messages of a room about an entry, by the chat app's own ids, that were
+   * read for comments and are read along with nothing that follows: the chat
+   * interface takes what they said out of the store.
+   */
+  forget: z.array(z.string().min(1)).optional(),
 });
+
+/** The most messages one bookmark holds to be forgotten; the oldest go first. */
+export const FORGET_KEPT = 500;
 
 export type ChannelBookmark = z.output<typeof channelBookmarkSchema>;
 
@@ -243,7 +254,12 @@ export interface ChannelPickupDeps {
 /** A people group whose room is read: what is found there is its alone. */
 export interface PickupGroup {
   userIds: ReadonlySet<string>;
-  share(record: { entityType: string; id: string }): Promise<void>;
+  /** The record names the group from then on: the hash that replaced, and its
+   * new one. Nothing for a record that is gone. */
+  share(record: {
+    entityType: string;
+    id: string;
+  }): Promise<{ replaced: string; hash: string } | undefined>;
 }
 
 /**
@@ -464,11 +480,15 @@ export async function pickUpChannel(
   const messages = await teamDeps.conversations.getMessages(conversationId, {
     range: { start: firstRead, end: count },
   });
-  const read: PositionedMessage[] = messages.map((message, index) => ({
-    position: firstRead + index,
-    message,
-    withBrain: isWithBrain(message),
-  }));
+  // An answer made from a group's own records becomes nobody else's memory.
+  const held = groupHeldMessageIds(messages, []);
+  const read: PositionedMessage[] = messages
+    .map((message, index) => ({
+      position: firstRead + index,
+      message,
+      withBrain: isWithBrain(message),
+    }))
+    .filter(({ message }) => !held.has(message.id));
   // One batch is for one audience: up to where the room changed hands.
   const [first] = read.filter(({ position }) => position >= from);
   const groupId = first && groupOf(first.message);
@@ -564,6 +584,15 @@ export async function pickUpChannel(
             fresh,
           })
         : [];
+    // Kept only to read what follows: what the next batch no longer reads
+    // along is to be taken out of the store.
+    const done = read
+      .filter(
+        (item) => item.position <= through - contextSize && onlyComments(item),
+      )
+      .flatMap(({ message }) => chatMessageIdOf(message) ?? []);
+    const toForget = (latest: ChannelBookmark): string[] =>
+      [...new Set([...(latest.forget ?? []), ...done])].slice(-FORGET_KEPT);
     const passed = await updateBookmark(
       deps.bookmarks,
       conversationId,
@@ -574,6 +603,7 @@ export async function pickUpChannel(
               ...(latest.notices && { notices: latest.notices }),
               ...(latest.rejected && { rejected: latest.rejected }),
               ...(latest.own && { own: latest.own }),
+              ...(toForget(latest).length > 0 && { forget: toForget(latest) }),
             }
           : undefined,
     );
@@ -775,26 +805,42 @@ export async function pickUpChannel(
       }),
     ),
   ];
-  // What the pickup wrote or rewrote, by the hash it now has.
-  const written = Object.fromEntries(
-    [...(decided?.claims ?? []), ...(decided?.superseded ?? [])].flatMap(
-      ({ id, hash }) => (hash ? [[id, hash]] : []),
-    ),
-  );
 
   // Before the batch counts as done, so a run that died here shares on its
   // next try. Until then only admins can read what it wrote.
+  const shares: Array<
+    [string, Awaited<ReturnType<NonNullable<typeof group>["share"]>>]
+  > = [];
   if (group) {
     if (!(await stillClaimed())) return { status: "claimed-elsewhere" };
-    await Promise.all([
-      ...found.map(({ id }) =>
+    await Promise.all(
+      found.map(({ id }) =>
         group.share({ entityType: ACTION_ITEM_ENTITY_TYPE, id }),
       ),
-      ...(decided?.claims ?? []).map(({ kind, id }) =>
-        group.share({ entityType: claimEntityType(kind), id }),
-      ),
-    ]);
+    );
+    shares.push(
+      ...(await Promise.all(
+        (decided?.claims ?? []).map(
+          async ({ kind, id }): Promise<(typeof shares)[number]> => [
+            id,
+            await group.share({ entityType: claimEntityType(kind), id }),
+          ],
+        ),
+      )),
+    );
   }
+  // What the pickup wrote or rewrote, by the hash it now has. Sharing names
+  // the group in the record; one edited before that is no longer its own.
+  const shareOf = new Map(shares);
+  const written = Object.fromEntries(
+    [...(decided?.claims ?? []), ...(decided?.superseded ?? [])].flatMap(
+      ({ id, hash }) => {
+        if (!hash) return [];
+        const share = shareOf.get(id);
+        return [[id, share?.replaced === hash ? share.hash : hash]];
+      },
+    ),
+  );
 
   // Finish only while the claim is still this run's; announce everything
   // the batch did that no earlier notice lists, so a crashed run's is too.

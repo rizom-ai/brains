@@ -1,5 +1,77 @@
 # @brains/ops
 
+## 0.2.0-alpha.1219
+
+No changes in this release.
+
+## 0.2.0-alpha.1218
+
+No changes in this release.
+
+## 0.2.0-alpha.1217
+
+No changes in this release.
+
+## 0.2.0-alpha.1216
+
+No changes in this release.
+
+## 0.2.0-alpha.1215
+
+No changes in this release.
+
+## 0.2.0-alpha.1214
+
+No changes in this release.
+
+## 0.2.0-alpha.1213
+
+No changes in this release.
+
+## 0.2.0-alpha.1212
+
+No changes in this release.
+
+## 0.2.0-alpha.1211
+
+No changes in this release.
+
+## 0.2.0-alpha.1210
+
+No changes in this release.
+
+## 0.2.0-alpha.1209
+
+No changes in this release.
+
+## 0.2.0-alpha.1208
+
+No changes in this release.
+
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- [#1968](https://github.com/rizom-ai/brains/pull/1968) [`7d9ec44`](https://github.com/rizom-ai/brains/commit/7d9ec449604847d05b2279f768eae1c8b39a65bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init --deploy`, `brains-ops init` and `brains-ops upgrade` no longer replace a deploy file you changed. Before, an added `env.secret` entry in `deploy.yml`, or an edit to a deploy script or workflow, was reverted without a word, and the next deploy ran without that secret. Now a file is upgraded in place only when it is exactly what an earlier version generated. That now includes files that used to stay out of date: a standalone brain's workflows, Dockerfile and `extract-brain-config.rb`, and every pilot workflow and guide. `brain init --deploy` prints one line for each file it keeps; `--regen` replaces them.
+
+## 0.2.0-alpha.1206
+
+No changes in this release.
+
+## 0.2.0-alpha.1205
+
+No changes in this release.
+
+## 0.2.0-alpha.1204
+
+No changes in this release.
+
+## 0.2.0-alpha.1203
+
+### Minor Changes
+
+- [#1948](https://github.com/rizom-ai/brains/pull/1948) [`5c5055d`](https://github.com/rizom-ai/brains/commit/5c5055d957ff4c2326eba3ddf4fa6ea28cd20188) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/move-brain-volume.ts` moves a running brain into a live backup volume on the server's own disk, so `brain backup --live` works without an extra disk. It puts everything back if the brain does not become ready. You run it by hand; no existing server changes.
+
 ## 0.2.0-alpha.1202
 
 No changes in this release.

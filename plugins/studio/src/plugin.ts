@@ -7,6 +7,7 @@ import {
   STUDIO_INTERACTION_ID,
   consoleJumpDestinationsContract,
   studioEntryContextContract,
+  commentOpenThreadsContract,
   studioApprovalRequested,
 } from "@brains/contracts";
 import { StudioPush } from "./studio-push";
@@ -40,6 +41,7 @@ import {
 import { createEditorRoutes } from "./editor-routes";
 import { RoomAssignments } from "./room-assignments";
 import { RoomPreferences } from "./room-preferences";
+import { RoomPlan } from "./room-plan";
 import { RoomVault } from "./room-vault";
 import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
@@ -51,6 +53,11 @@ import type { GroupingDefinitionSource } from "./grouping-definition-source";
 import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contract";
 import { groupingDefinitionsEntity } from "./entity/grouping-definitions-entity";
 import { projectEntity } from "./entity/project";
+import {
+  reviewEntity,
+  assignmentEntity,
+  milestoneEntity,
+} from "./entity/team-work";
 import { ProjectCarrierInboxSource } from "./project-carrier";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { postOriginSchema } from "./post-draft";
@@ -161,6 +168,7 @@ function entityBacklink(entityType: string, entityId: string): string {
 interface StudioState {
   readonly assignments: RoomAssignments;
   readonly roomPreferences: RoomPreferences | undefined;
+  readonly roomPlan: RoomPlan | undefined;
   readonly context: StudioContext;
   readonly push: StudioPush | undefined;
   readonly sharedChat: SharedChatHandler | undefined;
@@ -183,7 +191,13 @@ const studioService = defineServicePlugin(
   {
     id: "studio",
     config: studioPluginConfigSchema,
-    entities: [groupingDefinitionsEntity, projectEntity],
+    entities: [
+      groupingDefinitionsEntity,
+      projectEntity,
+      reviewEntity,
+      assignmentEntity,
+      milestoneEntity,
+    ],
     setup: (slot): StudioState => {
       const runtime = serviceRuntime(slot);
       const context = studioContextOf(
@@ -206,6 +220,9 @@ const studioService = defineServicePlugin(
         : undefined;
       const assignments = new RoomAssignments(vault);
       const roomPreferences = vault ? new RoomPreferences(vault) : undefined;
+      const roomPlan = vault ? new RoomPlan(vault) : undefined;
+      if (roomPlan && !runtime.executionOnly)
+        slot.lifecycle.onCleanup(roomPlan.start(runtime, context, assignments));
       if (vault && !runtime.executionOnly) {
         const sweep = (): void => {
           void vault
@@ -392,6 +409,13 @@ const studioService = defineServicePlugin(
           context,
           request,
           entityDisplay()?.[request.entityType]?.label,
+          async (entry) => {
+            const answer = await runtime.messaging.request(
+              commentOpenThreadsContract,
+              entry,
+            );
+            return answer.status === "answered" ? answer.data.threads : [];
+          },
         ),
       );
       runtime.answer(
@@ -461,6 +485,7 @@ const studioService = defineServicePlugin(
         sharedChat,
         assignments,
         roomPreferences,
+        roomPlan,
         workspaceRegistry,
         overviewRegistry,
         entityDisplay,
@@ -501,6 +526,7 @@ export function createStudioPackage(): ServicePackageDefinition<
         sharedChat: state.sharedChat,
         assignments: state.assignments,
         roomPreferences: state.roomPreferences,
+        roomPlan: state.roomPlan,
         push: async (request, principal) =>
           state.push?.handle(request, principal) ??
           jsonResponse({ available: false }),

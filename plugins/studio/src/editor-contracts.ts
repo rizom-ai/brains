@@ -11,6 +11,7 @@ import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contrac
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import type { StudioContext } from "./studio-context";
 import type { StudioHome } from "./home-contract";
+import type { RoomPlan } from "./room-plan";
 import type { RoomPreferences } from "./room-preferences";
 import type { RoomAssignments } from "./room-assignments";
 
@@ -93,6 +94,7 @@ export interface EditorRouteOptions {
   sharedChat?: SharedChatHandler | undefined;
   assignments?: RoomAssignments | undefined;
   roomPreferences?: RoomPreferences | undefined;
+  roomPlan?: RoomPlan | undefined;
   resolveAuthPrincipal: (
     request: Request,
   ) => Promise<AuthPrincipal | undefined>;

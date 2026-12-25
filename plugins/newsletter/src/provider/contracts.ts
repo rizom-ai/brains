@@ -6,7 +6,9 @@ export type NewsletterSubscriberStatus =
 export interface NewsletterSubscriber {
   id: string;
   email: string;
-  status: NewsletterSubscriberStatus;
+  /** A `NewsletterSubscriberStatus`, or another in the provider's own word,
+   * such as Buttondown's "premium" for a paying subscriber. */
+  status: string;
 }
 
 export interface NewsletterSubscribeInput {
@@ -26,12 +28,21 @@ export interface NewsletterSubscriberList {
 }
 
 /**
+ * Who has a new reader confirm: the provider, with a mail of its own; the
+ * brain, for a provider that sends none; or nobody, as the operator chose.
+ */
+export type SignupConfirmation = "provider" | "brain" | "none";
+
+/**
  * Provider-neutral newsletter delivery and subscriber operations.
  *
  * Provider-specific adapters normalize their native subscriber states to the
  * existing newsletter tool vocabulary.
  */
 export interface NewsletterDeliveryProvider extends PublishProvider {
+  /** Who asks an address nobody verified to confirm its sign-up. */
+  signupConfirmation(): Promise<SignupConfirmation>;
+  /** Put an address on the list, as an admin or its owner decided. */
   createSubscriber(
     input: NewsletterSubscribeInput,
   ): Promise<NewsletterSubscriber>;

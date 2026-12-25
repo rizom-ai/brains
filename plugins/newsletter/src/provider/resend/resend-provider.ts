@@ -6,6 +6,7 @@ import type {
   NewsletterSubscriberList,
   NewsletterSubscriberListInput,
   NewsletterSubscribeInput,
+  SignupConfirmation,
 } from "../contracts";
 import { renderNewsletterEmail } from "../email-renderer";
 import {
@@ -51,6 +52,11 @@ export class ResendNewsletterProvider implements NewsletterDeliveryProvider {
       ...(previewText ? { previewText } : {}),
     });
     return { id: broadcast.id };
+  }
+
+  /** Resend adds a contact as told and mails nobody: the brain confirms. */
+  async signupConfirmation(): Promise<SignupConfirmation> {
+    return "brain";
   }
 
   async createSubscriber(

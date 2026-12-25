@@ -74,8 +74,10 @@ A file saved on the drive goes through the same checks as a Studio edit:
 
 - The type's schema reads the file. A file it cannot read (frontmatter that is not YAML, a missing required field) is refused with the reason, and nothing changes.
 - Your role's permissions apply. Moving an entry into a published status needs permission to publish. Refusals are recorded in the access log.
-- A file that names no `visibility` keeps the stored one; a new note without one is Public. The local file may not show the field after saving. Reopen the note in Studio to verify the stored audience.
+- A file that names no `visibility` keeps the stored one; a new note without one is Public from someone who may publish notes, such as an Admin, and Shared from anyone else. The local file may not show the field after saving. Reopen the note in Studio to verify the stored audience.
+- `groups` names [the groups a record is kept for](./visibility.md#groups). Only an Admin's save can change it; a file without it keeps the stored ones.
 - A save that changes nothing writes nothing.
+- An empty file saved over an entry that has text does not empty the entry: many programs empty a file before they write it. The computer that sent it may show the file as empty for up to ten minutes. To empty a note on purpose, edit it in Studio.
 
 **Creating.** A new file creates the entry its path names: `post/first.md` is the post `first`, and a file at the root is a note. The path must be one `brain-data/` could hold, and the id must be free. A new folder is only a place to save into until an entry is saved inside it.
 
@@ -137,7 +139,9 @@ Earlier versions wrote `_obsidian/` from the brain itself, through an `obsidian-
 
 When the drive is opened directly as a vault, Obsidian keeps its settings, open tabs and plugins in `.obsidian` at the root. The drive keeps that folder for each person, never as an entry, stored with the brain's runtime state, so it survives restarts and is there from that person's other devices. Each person's `.obsidian` holds up to 32 MiB.
 
-With the plugin, `.obsidian` is the local vault's own folder and is not synced. The plugin stores its app password and sync record in its `data.json` there, unencrypted like any plugin's settings; revoke the app password in **Account → Apps & devices → Drive** if a device is lost.
+With the plugin, `.obsidian` is the local vault's own folder and is not synced. The plugin keeps its app password in Obsidian's secret store on that device, not in a file in the vault. Revoke it in **Account → Apps & devices → Drive** if the device is lost. Its other settings and its sync record are in its `data.json`, in `.obsidian/plugins/rizom-brain/`.
+
+**Do not let iCloud, Syncthing, Obsidian Sync or any other tool copy that `data.json` between devices.** The sync record says which version of each file this device and the brain last had in common. With another device's record, a note that is still old here looks like one you edited here, and the plugin uploads it over the newer version in the brain. Exclude the file from any such tool, and connect the plugin on each device by itself.
 
 ## <a name="brain-vault"></a>A folder on disk: `brain vault`
 

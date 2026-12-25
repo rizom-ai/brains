@@ -16,6 +16,7 @@ import type {
 } from "./entity-grouping";
 import { SHELL_CHANNELS } from "@brains/contracts";
 import type { EntityDB } from "./db";
+import type { RecordWithGroups } from "./entity-service-types";
 import { dbUrlToPath, type EmbeddingDB } from "./db/embedding-db";
 import type {
   EntityDbConfig,
@@ -577,6 +578,11 @@ export class EntityService implements IEntityService {
     return this.writes.deleteEntity(request);
   }
 
+  public async listRecordsWithGroups(): Promise<RecordWithGroups[]> {
+    await this.initialize();
+    return this.entityQueries.listRecordsWithGroups();
+  }
+
   public purgeEntityType(entityType: string): Promise<number> {
     return this.writes.purgeEntityType(entityType);
   }
@@ -840,9 +846,10 @@ export class EntityService implements IEntityService {
 
   public async getEntityCounts(
     visibilityScope?: ContentVisibility,
+    keptTargets?: readonly SharingTarget[],
   ): Promise<Array<{ entityType: string; count: number }>> {
     await this.initialize();
-    return this.entityQueries.getEntityCounts(visibilityScope);
+    return this.entityQueries.getEntityCounts(visibilityScope, keptTargets);
   }
 
   // ── Search ────────────────────────────────────────────────────────

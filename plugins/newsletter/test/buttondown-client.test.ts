@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "bun:test";
+import { describe, it, expect, beforeEach, spyOn } from "bun:test";
 import {
   ButtondownApiError,
   ButtondownClient,
@@ -29,6 +29,42 @@ describe("ButtondownClient", () => {
       mockLogger,
       { fetch: delegatingFetch },
     );
+  });
+
+  it("logs no subscriber's address", async () => {
+    const logger = createSilentLogger();
+    const recorded: unknown[][] = [];
+    (["debug", "info", "warn", "error"] as const).forEach((level) =>
+      spyOn(logger, level).mockImplementation((...line: unknown[]) => {
+        recorded.push(line);
+      }),
+    );
+    const logged = new ButtondownClient(
+      { apiKey: "test-api-key", doubleOptIn: true },
+      logger,
+      {
+        fetch: async (_url, init): Promise<Response> =>
+          init.method === "POST"
+            ? Response.json(
+                {
+                  code: "email_already_exists",
+                  detail: "reader@example.com is on the list",
+                },
+                { status: 400 },
+              )
+            : Response.json({
+                id: "sub-123",
+                email: "reader@example.com",
+                subscriber_type: "regular",
+              }),
+      },
+    );
+    await logged.createSubscriber({ email: "reader@example.com" });
+    await logged.unsubscribe("reader@example.com");
+    const lines = JSON.stringify(recorded);
+    expect(lines).toContain("Creating subscriber");
+    expect(lines).toContain("[address]");
+    expect(lines).not.toMatch(/reader(?:@|%40)example\.com/);
   });
 
   describe("createSubscriber", () => {
@@ -168,9 +204,11 @@ describe("ButtondownClient", () => {
       // request at all, or issued the wrong one against the wrong subscriber.
       let capturedUrl: string | undefined;
       let capturedMethod: string | undefined;
+      let capturedBody: unknown;
       stubFetch((url, options) => {
         capturedUrl = url;
         capturedMethod = options.method;
+        capturedBody = options.body;
         return Promise.resolve({
           ok: true,
           status: 200,
@@ -180,7 +218,8 @@ describe("ButtondownClient", () => {
 
       await client.unsubscribe("test@example.com");
 
-      expect(capturedMethod).toBe("DELETE");
+      expect(capturedMethod).toBe("PATCH");
+      expect(capturedBody).toBe(JSON.stringify({ type: "unsubscribed" }));
       expect(capturedUrl).toContain("/subscribers/test%40example.com");
     });
   });

@@ -1,10 +1,11 @@
 import { and, eq } from "drizzle-orm";
+import { groupsAtVisibility } from "@brains/contracts";
 import { createId } from "@brains/utils/id";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
 import { computeContentHash } from "@brains/utils/hash";
 import type { EntityDB } from "./db";
-import type { EntityMutationReceiptKey } from "./entity-mutation-receipt";
+import type { EntityMutationReceiptEntry } from "./entity-mutation-receipt";
 import type { EntityQueries } from "./entity-queries";
 import type { EntitySerializer } from "./entity-serializer";
 import { stableJson } from "./entity-revision";
@@ -68,6 +69,16 @@ function assertFixedVisibility(
   ]);
 }
 
+/** The entity kept for these groups, or for none when it is public. */
+function keptFor(
+  entity: BaseEntity,
+  groups: readonly string[] | undefined,
+): BaseEntity {
+  const { groups: _requested, ...rest } = entity;
+  const named = groupsAtVisibility(groups, entity.visibility);
+  return named.length > 0 ? { ...rest, groups: named } : rest;
+}
+
 export interface FoldRemoval {
   condition: EntityWritePrecondition & { expectedRevision: string };
   prior: BaseEntity;
@@ -89,7 +100,7 @@ export interface EntityWriteGuard {
 export interface EntityCreatePlan extends EntityWriteGuard {
   options: CreateEntityOptions | undefined;
   precondition: EntityWritePrecondition | undefined;
-  receipt: EntityMutationReceiptKey | undefined;
+  receipt: EntityMutationReceiptEntry | undefined;
 }
 
 /** A validated, serialized update and the stored row it replaces. */
@@ -97,7 +108,7 @@ export interface EntityUpdatePlan extends EntityWriteGuard {
   options: UpdateEntityOptions | undefined;
   precondition: EntityWritePrecondition | undefined;
   fold: FoldRemoval | undefined;
-  receipt: EntityMutationReceiptKey | undefined;
+  receipt: EntityMutationReceiptEntry | undefined;
   previousMetadata: BaseEntity["metadata"];
   /** Every persisted field already matches the stored row. */
   unchanged: boolean;
@@ -140,7 +151,7 @@ export class EntityWritePlanner {
   /** Fill, validate and serialize a create, and resolve its final ID. */
   public async prepareCreate<T extends BaseEntity>(
     request: CreateEntityRequest<T>,
-    receipt: EntityMutationReceiptKey | undefined,
+    receipt: EntityMutationReceiptEntry | undefined,
   ): Promise<EntityCreatePlan> {
     const { entity, options, stagedAsset } = request;
     options?.signal?.throwIfAborted();
@@ -184,10 +195,11 @@ export class EntityWritePlanner {
       contentHash: computeContentHash(current.content),
     };
 
-    const validatedEntity = this.entityRegistry.validateEntity(
+    const requested = this.entityRegistry.validateEntity(
       entity["entityType"],
       entityWithDefaults,
     );
+    const validatedEntity = keptFor(requested, requested.groups);
 
     await validatePersist(this.entityRegistry, validatedEntity, "create");
     options?.signal?.throwIfAborted();
@@ -241,6 +253,23 @@ export class EntityWritePlanner {
     return rows.at(0)?.content;
   }
 
+  /** The groups the stored row is kept for, when it is stored. */
+  private async storedGroups(
+    entity: BaseEntity,
+  ): Promise<string[] | undefined> {
+    const rows = await this.db
+      .select({ groups: entities.groups })
+      .from(entities)
+      .where(
+        and(
+          eq(entities.id, entity.id),
+          eq(entities.entityType, entity.entityType),
+        ),
+      )
+      .limit(1);
+    return rows.at(0)?.groups ?? undefined;
+  }
+
   /**
    * Validate and serialize an update, read the row it replaces, and settle
    * every check that can refuse or skip it before a transaction opens.
@@ -248,7 +277,7 @@ export class EntityWritePlanner {
   public async prepareUpdate<T extends BaseEntity>(
     request: UpdateEntityRequest<T>,
     fold: FoldRemoval | undefined,
-    receipt: EntityMutationReceiptKey | undefined,
+    receipt: EntityMutationReceiptEntry | undefined,
   ): Promise<PreparedEntityUpdate> {
     const { entity, options, stagedAsset } = request;
     options?.signal?.throwIfAborted();
@@ -291,9 +320,14 @@ export class EntityWritePlanner {
       contentHash: computeContentHash(current.content),
     };
 
-    const validatedEntity = this.entityRegistry.validateEntity(
+    const requested = this.entityRegistry.validateEntity(
       entity.entityType,
       updatedEntity,
+    );
+    // A write that says nothing about groups keeps the stored ones.
+    const validatedEntity = keptFor(
+      requested,
+      requested.groups ?? (await this.storedGroups(requested)),
     );
 
     const stored = this.entitySerializer.keepsStoredFrontmatter(
@@ -330,6 +364,7 @@ export class EntityWritePlanner {
       .select({
         contentHash: entities.contentHash,
         visibility: entities.visibility,
+        groups: entities.groups,
         metadata: entities.metadata,
       })
       .from(entities)
@@ -401,6 +436,8 @@ export class EntityWritePlanner {
           !receipt &&
           existingEntity.contentHash === contentHash &&
           existingEntity.visibility === validatedEntity.visibility &&
+          stableJson(existingEntity.groups ?? []) ===
+            stableJson(validatedEntity.groups ?? []) &&
           stableJson(existingEntity.metadata) === stableJson(metadata),
       },
     };

@@ -149,6 +149,45 @@ describe("Studio create prefill", () => {
     },
   );
 
+  it.each([
+    { offered: ["Board", "Team"], group: "Board", visibility: "shared" },
+    // Not in the group: the level asked for, as far as this person may set it.
+    { offered: ["Team"], group: undefined, visibility: "restricted" },
+  ])(
+    "written for a group, is kept for it only when offered $offered",
+    ({ offered, group, visibility }) => {
+      const { draft } = createPrefilledDraft(
+        [
+          titleField,
+          {
+            name: "forGroup",
+            label: "Group",
+            widget: "select",
+            required: false,
+            default: "",
+            options: [...offered],
+          },
+          {
+            name: "visibility",
+            label: "Visibility",
+            widget: "select",
+            required: true,
+            default: "shared",
+            options: ["public", "shared", "restricted"],
+          },
+        ],
+        {
+          title: "Minutes",
+          source: { label: "Board", href: "/chat?room=%21board" },
+          visibility: "restricted",
+          forGroup: "board",
+        },
+      );
+      expect(draft["forGroup"]).toBe(group ?? "");
+      expect(draft["visibility"]).toBe(visibility);
+    },
+  );
+
   it("renders a readable source section when no summary is available", () => {
     expect(
       createPrefilledDraft([], {
@@ -163,4 +202,24 @@ describe("Studio create prefill", () => {
       body: "# Review the proposal\n\n## Source\n\n[Open the Inbox item](entity://mail-item/mail-1)",
     });
   });
+});
+
+it("keeps the default level when the one asked for is not offered", () => {
+  const { draft } = createPrefilledDraft(
+    [
+      {
+        name: "visibility",
+        label: "Visibility",
+        widget: "select",
+        default: "shared",
+        options: ["shared"],
+      },
+    ],
+    {
+      title: "Launch",
+      visibility: "public",
+      source: { label: "Room", href: "/studio" },
+    },
+  );
+  expect(draft["visibility"]).toBe("shared");
 });

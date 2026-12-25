@@ -696,12 +696,17 @@ describe("agent_call reads saved agents at the caller's access", () => {
       savedAgent("hidden.example", "archived", "restricted"),
     ]);
     const fetchFn = unreachableFetch();
-    const tool = createAgentCallTool({ fetch: fetchFn, entityService });
+    const tool = createAgentCallTool({
+      resolveHostname: resolvePublicHost,
+      fetch: fetchFn,
+      entityService,
+    });
 
     const admin = await tool.handler(
       { agent: "hidden.example", message: "hello" },
       { ...toolContext, userPermissionLevel: "admin" },
     );
+    expect(fetchFn).not.toHaveBeenCalled();
     const trusted = await tool.handler(
       { agent: "hidden.example", message: "hello" },
       { ...toolContext, userPermissionLevel: "trusted" },
@@ -709,6 +714,7 @@ describe("agent_call reads saved agents at the caller's access", () => {
 
     expect(admin).toMatchObject({ success: false, code: "agent_archived" });
     // The trusted caller meets an unsaved domain: verified from scratch.
+    expect(fetchFn).toHaveBeenCalled();
     expect(trusted).toMatchObject({
       success: false,
       code: "agent_card_unavailable",

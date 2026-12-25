@@ -6,11 +6,12 @@ import type {
 import type { JobsNamespace } from "@brains/job-queue";
 import type { IConversationService } from "@brains/conversation-service";
 import type { BrainCharacter, AnchorProfile } from "@brains/identity-service";
-import type { DefaultQueryResponse } from "@brains/contracts";
+import type { ActorRef, DefaultQueryResponse } from "@brains/contracts";
 import type { Logger } from "@brains/utils/logger";
 import type {
   IAttachmentsNamespace,
   IRuntimeUploadsNamespace,
+  KeptForMember,
   ReceivedRecord,
   RuntimeAppInfo,
 } from "@brains/plugins";
@@ -38,6 +39,18 @@ export interface SystemServices {
 
   /** What is shared with a people group, as its members read it. */
   groupRecords: (groupId: string) => Promise<ReceivedRecord[]>;
+  /** What is kept for the groups a Trusted person is in now; others, none. */
+  keptRecords: (
+    actor: ActorRef,
+    entityType?: string,
+  ) => Promise<KeptForMember[]>;
+  /** The people groups someone is in now; every one for an Admin. */
+  memberGroupIds: (actor: ActorRef) => Promise<readonly string[]>;
+  /**
+   * The names of the groups someone is a member of now, an Admin's own too;
+   * none, unasked, while the brain grants no group an action.
+   */
+  memberGroupNames: (actor: ActorRef) => Promise<readonly string[]>;
 
   /** AI query — direct service call */
   query: (

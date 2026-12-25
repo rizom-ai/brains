@@ -33,6 +33,7 @@ import {
   memberSchema,
   noteAction,
   projectAction,
+  planAction,
   takeAction,
   openCardSchema,
   reopenAction,
@@ -56,6 +57,7 @@ type BoardActions = readonly [
   typeof createAction,
   typeof projectAction,
   typeof takeAction,
+  typeof planAction,
 ];
 
 export const COLUMNS: readonly {
@@ -438,6 +440,7 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     createAction,
     projectAction,
     takeAction,
+    planAction,
   ],
   lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
   // The agent reads and works the Board through action-board_list and _act.
@@ -471,6 +474,8 @@ export const boardWorkspace: StudioWorkspaceDefinition<
         expectedVisibility: data.cardVisibility,
         sourceNoteId: "",
         sourceNoteHash: "",
+        sourceDecisionId: "",
+        sourceDecisionHash: "",
       },
       form: {
         presentation: "disclosure" as const,
