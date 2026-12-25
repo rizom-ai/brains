@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1210
+
+### Patch Changes
+
+- [#1960](https://github.com/rizom-ai/brains/pull/1960) [`c50e737`](https://github.com/rizom-ai/brains/commit/c50e7378f8bd2daa5bafe1641316c8afaddbe32d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When nobody is left in a group by the time the brain reads what was said in its room, nothing from it is suggested as a comment. Before, such a suggestion went to everyone who can read the entry.
+
+- [#1981](https://github.com/rizom-ai/brains/pull/1981) [`4a20216`](https://github.com/rizom-ai/brains/commit/4a20216cdeba7b4821d30ee7b2ba37cdb8bb7e44) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Site page shows the site preview on a brain running on your own machine, instead of "Preview login unavailable". A browser that does not keep that login inside Studio says to choose **Open preview**.
+
+- [#1980](https://github.com/rizom-ai/brains/pull/1980) [`93111f8`](https://github.com/rizom-ai/brains/commit/93111f8cf5e300debb2fbe750d2360f23c7d1317) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain --remote <url> chat "<message>"` sends the message to the remote brain and prints its reply, as the CLI reference says; it was refused before. Add `--conversationId` to continue a conversation. `chat` without a message and `--remote` explains that the interactive chat runs locally, and other refused built-in commands point to `help` on that brain instead of a command it may not offer.
+
 ## 0.2.0-alpha.1209
 
 ### Patch Changes

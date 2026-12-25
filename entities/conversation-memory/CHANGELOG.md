@@ -1,5 +1,20 @@
 # @brains/conversation-memory
 
+## 0.2.0-alpha.1210
+
+### Patch Changes
+
+- [#1960](https://github.com/rizom-ai/brains/pull/1960) [`c50e737`](https://github.com/rizom-ai/brains/commit/c50e7378f8bd2daa5bafe1641316c8afaddbe32d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When nobody is left in a group by the time the brain reads what was said in its room, nothing from it is suggested as a comment. Before, such a suggestion went to everyone who can read the entry.
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1210
+  - @brains/sdk@0.2.0-alpha.1210
+  - @rizom/brain-ui@0.2.0-alpha.1210
+  - @brains/action-items@0.2.0-alpha.1210
+  - @brains/content-formatters@0.2.0-alpha.1210
+  - @brains/contracts@0.2.0-alpha.1210
+  - @brains/utils@0.2.0-alpha.1210
+  - @brains/conversation-service@0.2.0-alpha.1210
+
 ## 0.2.0-alpha.1209
 
 ### Patch Changes

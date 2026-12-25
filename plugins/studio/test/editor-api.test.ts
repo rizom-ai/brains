@@ -3458,6 +3458,57 @@ describe("studio image details", () => {
 
     expect(response.status).toBe(409);
   });
+
+  it("reports a save that another writer overtook before the write", async () => {
+    const { shell, plugin, cookie } = await detailsShell();
+    const service = shell.getEntityService();
+    const read = (): ReturnType<typeof service.getEntityRaw> =>
+      service.getEntityRaw({
+        entityType: "image",
+        id: "harbor",
+        visibilityScope: "restricted",
+        source: true,
+      });
+    const opened = await read();
+    if (!opened) throw new Error("The image is missing");
+    const update = service.updateEntity.bind(service);
+    // Someone replaces the image between this save's check and its write.
+    service.updateEntity = async (
+      request,
+    ): ReturnType<typeof service.updateEntity> => {
+      await update({
+        entity: { ...opened, content: "asset://replaced" },
+        options: { contentForm: "document" },
+      });
+      return update(request);
+    };
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/image-details",
+      "PUT",
+    ).handler(
+      apiRequest("/studio/api/image-details", {
+        cookie,
+        method: "PUT",
+        body: {
+          id: "harbor",
+          title: "Harbor",
+          alt: "Boats",
+          baseContentHash: opened.contentHash,
+        },
+      }),
+    );
+
+    const current = await read();
+    if (!current) throw new Error("The image is missing");
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error:
+        "This image changed since it was opened. Reload to review before saving again.",
+      currentContentHash: current.contentHash,
+    });
+  });
 });
 
 describe("studio documents", () => {

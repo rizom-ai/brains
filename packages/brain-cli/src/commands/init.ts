@@ -762,6 +762,7 @@ ${examples}${firstRun}
 - \`package.json\` — pins \`@rizom/brain\` and declares React and React DOM for module resolution
 - \`tsconfig.json\` — JSX runtime hint (React)
 - \`.env\` — secrets (keep out of Git; see \`.env.example\` for available settings)
+- \`seed-content/\` — starter content, copied to \`brain-data/\` on first start and not read again. Every Markdown file in it becomes an entry; one outside a type's folder becomes a note
 - \`brain-data/\` — content (created on first sync, gitignored by default)
 ${authState}${siteAuthoringLines}
 New Markdown notes imported without \`visibility\` default to **Public**.

@@ -1,5 +1,20 @@
 # @brains/ai-evaluation
 
+## 0.2.0-alpha.1210
+
+### Patch Changes
+
+- [#1990](https://github.com/rizom-ai/brains/pull/1990) [`79045dc`](https://github.com/rizom-ai/brains/commit/79045dc9fb348f70c6b67cda35724139aedb2f9f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Check every matching tool call when an evaluation requires a non-refused result. A successful retry no longer hides an earlier refusal.
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1210
+  - @brains/contracts@0.2.0-alpha.1210
+  - @brains/utils@0.2.0-alpha.1210
+  - @brains/ai-service@0.2.0-alpha.1210
+  - @brains/app@0.2.0-alpha.1210
+  - @brains/mcp-service@0.2.0-alpha.1210
+  - @brains/plugins@0.2.0-alpha.1210
+  - @brains/templates@0.2.0-alpha.1210
+
 ## 0.2.0-alpha.1209
 
 ### Patch Changes
