@@ -233,6 +233,51 @@ const CARDS: Card[] = [
 ];
 
 describe("projects on the Board", () => {
+  it("allows only the card owner to commit, checks revisions and refuses circular or foreign dependencies", async () => {
+    const { registration, service } = await brain(CARDS);
+    const run = registration.actionHandler;
+    if (!run) throw new Error("No Board action");
+    const read = async (id: string): Promise<ActionItemEntity> => {
+      const item = await service.getEntity(
+        { id, entityType: "action-item", visibilityScope: "shared" },
+        actionItemSchema,
+      );
+      if (!item) throw new Error("missing");
+      return item;
+    };
+    for (const id of ["a", "b"])
+      await run({ actionId: "take", input: { id, project: "Hub" } }, niels);
+    const plan = async (
+      id: string,
+      dependsOn: string[],
+    ): Promise<{ actionId: string; input: Record<string, unknown> }> => ({
+      actionId: "plan",
+      input: {
+        id,
+        project: "Hub",
+        revision: (await read(id)).contentHash,
+        commitment: true,
+        dependsOn,
+        milestone: "",
+      },
+    });
+    const action = await plan("a", ["b"]);
+    await expect(
+      run(action, {
+        ...niels,
+        userId: "u-sam",
+        actor: { kind: "user", userId: "u-sam" },
+      }),
+    ).rejects.toThrow();
+    await expect(run(await plan("a", ["e"]), niels)).rejects.toThrow();
+    expect(await run(action, niels)).toEqual({});
+    expect((await read("a")).metadata).toMatchObject({
+      commitment: true,
+      dependsOn: ["b"],
+    });
+    await expect(run(action, niels)).rejects.toThrow();
+    await expect(run(await plan("b", ["a"]), niels)).rejects.toThrow();
+  });
   it("resolves competing Take requests once, without handing a card to a stale claimant", async () => {
     const { registration, service } = await brain(CARDS);
     const run = registration.actionHandler;
@@ -447,6 +492,68 @@ describe("projects on the Board", () => {
       rollup.blocks.find((block) => block.id === "project-blocked"),
     );
     expect(blocked.items.map((item) => item.title)).toEqual(["Ask the city"]);
+  });
+
+  it("counts every finished card of a project, though its column shows the latest", async () => {
+    const finished = Array.from({ length: 26 }, (_, index) => ({
+      id: `done-${index}`,
+      text: `Task ${index}`,
+      status: "done" as const,
+      projects: ["Hub"],
+    }));
+    const { registration } = await brain(finished);
+
+    const rollup = rollupSchema.parse(
+      (await blocks(registration, { project: "Hub" })).find(
+        (block) => block.id === "project-rollup",
+      ),
+    );
+    expect(
+      countsSchema.parse(
+        rollup.blocks.find((block) => block.id === "project-counts"),
+      ).items,
+    ).toContainEqual({ label: "Done", value: 26 });
+    expect(
+      (await boardTitles(registration, { project: "Hub" }))["done"],
+    ).toHaveLength(20);
+  });
+
+  it("rolls up the whole project while the columns show only my cards", async () => {
+    const { registration } = await brain(CARDS);
+    await registration.actionHandler?.(
+      { actionId: "take", input: { id: "a", project: "Hub" } },
+      niels,
+    );
+    const query = { project: "Hub", assigned: "me" };
+
+    expect(await boardTitles(registration, query)).toEqual({
+      open: ["Draft the hub brief"],
+      doing: [],
+      blocked: [],
+      done: [],
+    });
+    const rollup = rollupSchema.parse(
+      (await blocks(registration, query)).find(
+        (block) => block.id === "project-rollup",
+      ),
+    );
+    expect(
+      countsSchema
+        .parse(rollup.blocks.find((block) => block.id === "project-counts"))
+        .items.map(({ value }) => value),
+    ).toEqual([2, 0, 1, 1]);
+    expect(
+      blockedListSchema
+        .parse(rollup.blocks.find((block) => block.id === "project-blocked"))
+        .items.map(({ title }) => title),
+    ).toEqual(["Ask the city"]);
+  });
+
+  it("says nothing of when a card was finished where none is", async () => {
+    const { registration } = await brain([]);
+    const board = JSON.stringify(await blocks(registration));
+    expect(board).toContain("Nothing finished yet.");
+    expect(board).not.toContain("14 days");
   });
 
   it("keeps an item when its project is removed", async () => {

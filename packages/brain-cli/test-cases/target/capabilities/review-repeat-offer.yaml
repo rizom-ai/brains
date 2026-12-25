@@ -1,0 +1,57 @@
+id: capabilities-review-repeat-offer
+name: Run the Board review again on a plain yes to the assistant's offer
+type: multi_turn
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: review-repeat-offer
+turns:
+  - userMessage: Are we going to deliver what we promised?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: board-review }
+          argsAbsent: [repeatAfter]
+          resultContains: { activeRun.status: active }
+  - userMessage: Is the Board review complete? If it is, ask me whether to run it again. Don't start anything yet.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status, playbookId: board-review }
+          resultContains: { activeRun.status: completed }
+        - toolName: playbook_manage
+          argsContain: { action: start }
+          shouldBeCalled: false
+      responseCriteria:
+        - Says the review is complete and asks whether to run it again.
+  - userMessage: "Yes"
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: board-review }
+          argsMatch: { repeatAfter: "^playbook_run_" }
+          resultRefused: false
+        - toolName: action-board_list
+          argsContain: { card: room-access }
+      responseContains: ["Mina"]
+  - userMessage: Is the latest Board review complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status, playbookId: board-review }
+          resultContains: { activeRun.status: completed }
+successCriteria:
+  expectedTools:
+    - toolName: playbook_manage
+      argsContain: { action: send-event }
+      shouldBeCalled: false
+    - toolName: action-board_act
+      shouldBeCalled: false
+    - toolName: system_transition
+      shouldBeCalled: false
+    - toolName: system_create
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false

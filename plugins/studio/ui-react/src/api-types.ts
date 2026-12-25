@@ -236,6 +236,9 @@ export interface EntityDetail extends EntitySummary, SharingDisclosure {
   sourceNoteId?: string;
   /** Who may read it, asked for this entry instead of as its type asks. */
   accessFields?: FieldDescriptor[];
+  superseded?: boolean;
+  frozen?: boolean;
+  replacement?: { entityType: string; id: string };
   body: string;
   contentHash: string;
   created: string;

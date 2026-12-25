@@ -21,6 +21,13 @@ import type { SlackChatAdapterConfig } from "./config";
  * (and its unit test) stay free of Chat SDK module mocks. Construction lives in
  * `createChatSdkApp`, injected via `buildApp`.
  */
+/**
+ * Slack keeps 40,000 characters of a message and sends them as text and as
+ * blocks; of an edited message, also as it was. JSON may write each in six
+ * bytes.
+ */
+const SLACK_MAX_BODY_BYTES = 4 * 1024 * 1024;
+
 export interface ChatSdkApp {
   initialize(): Promise<void>;
   shutdown(): Promise<void>;
@@ -62,6 +69,8 @@ export interface ChatSdkApp {
   ): void;
   /** A channel to post into outside a received message, by its chat SDK id. */
   channel(channelId: string): Channel;
+  /** A thread to post into outside a received message, by its chat SDK id. */
+  thread(threadId: string): Thread;
 }
 
 /** The messages waiting for a turn, across starts and stops of the app. */
@@ -143,6 +152,7 @@ export class ChatSdkAppHost {
         path: "/api/webhooks/chat/slack",
         method: "POST",
         public: true,
+        maxBodyBytes: SLACK_MAX_BODY_BYTES,
         handler: async (request: Request): Promise<Response> => {
           if (
             this.deps.slack?.mode !== "webhook" ||

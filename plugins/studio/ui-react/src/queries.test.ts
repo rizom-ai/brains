@@ -378,6 +378,15 @@ describe("Studio workspace invalidation", () => {
     expect(client.getQueryState(agenda)?.isInvalidated).toBe(true);
     expect(client.getQueryState(other)?.isInvalidated).toBe(false);
   });
+  it("reads the projects again after a Board action, and after no other", async () => {
+    const client = createStudioQueryClient();
+    const projects = ["studio", "project-home", "usr_ada", "projects"];
+    client.setQueryData(projects, []);
+    await invalidateAfterWorkspaceAction(client, "publishing");
+    expect(client.getQueryState(projects)?.isInvalidated).toBe(false);
+    await invalidateAfterWorkspaceAction(client, "action-board:board");
+    expect(client.getQueryState(projects)?.isInvalidated).toBe(true);
+  });
   it("invalidates the acted-on workspace scope and the badge-carrying navigation", async () => {
     const client = createStudioQueryClient();
     client.setQueryData(studioKeys.workspace("publishing"), { data: "before" });

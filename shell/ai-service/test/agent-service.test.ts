@@ -610,6 +610,12 @@ describe("AgentService", () => {
       );
       const messages = callArgs.messages;
 
+      // The request checks read a short answer beside what it replied to.
+      expect(callArgs.options).toMatchObject({
+        userText: "New message",
+        precedingMessage: "Previous response",
+      });
+
       // Should include history plus new message
       expect(messages.length).toBe(3);
       expect(messages[0]).toEqual(
@@ -3201,6 +3207,7 @@ describe("AgentService", () => {
       "save-only",
       "cancel",
       "other-type",
+      "two-guides",
     ] as const) {
       it(`binds only the offered guide decision to the confirmed write: ${choice}`, async () => {
         const args = { entityType: choice === "other-type" ? "post" : "note" };
@@ -3257,6 +3264,31 @@ describe("AgentService", () => {
                     },
                   ]
                 : [
+                    // A paused review beside the guide offers no save.
+                    {
+                      id: "review",
+                      source: "active-playbook",
+                      content: "An unfinished review.",
+                    },
+                    ...(choice === "two-guides"
+                      ? [
+                          {
+                            id: "second",
+                            source: "active-playbook",
+                            content: "Capture an idea.",
+                            writeApproval: {
+                              step: "visit-2",
+                              label: "Save for “Capture”",
+                              targets: [
+                                {
+                                  toolName: "system_create" as const,
+                                  entityType: "note",
+                                },
+                              ],
+                            },
+                          },
+                        ]
+                      : []),
                     {
                       id: "run",
                       source: "active-playbook",
@@ -3280,7 +3312,7 @@ describe("AgentService", () => {
         const pending = proposal.pendingConfirmations?.[0];
         if (!pending) throw new Error("No pending save");
         expect(handler).not.toHaveBeenCalled();
-        const applies = choice !== "other-type";
+        const applies = choice !== "other-type" && choice !== "two-guides";
         expect(pending.playbookLabel).toBe(
           applies ? "Save for “Meeting handoff”" : undefined,
         );

@@ -5,6 +5,20 @@ import {
   type RawContentVisibility,
 } from "./content-visibility";
 
+/** History is independent of generation or ingestion status. The replacement
+ * address is omitted when it would reveal a more private record. */
+export const supersessionFields: {
+  superseded: z.ZodOptional<z.ZodLiteral<true>>;
+  supersededBy: z.ZodOptional<z.ZodString>;
+} = {
+  superseded: z.literal(true).optional().meta({ studioWidget: "hidden" }),
+  supersededBy: z
+    .string()
+    .regex(/^[^/\s]+\/.+$/)
+    .optional()
+    .meta({ studioWidget: "hidden" }),
+};
+
 /**
  * Base entity schema that all entities must extend
  */
@@ -90,6 +104,8 @@ export interface BaseEntity<TMetadata = Record<string, unknown>> {
    */
   groups?: string[];
   metadata: TMetadata;
+  /** Read-time policy, not a stored property of this entry. */
+  frozen?: boolean | undefined;
   /** SHA256 hash of content for change detection */
   contentHash: string;
 }

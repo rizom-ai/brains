@@ -47,7 +47,7 @@ describe("newsletter provider registration", () => {
     expect(slots[0]?.render()?.props).toMatchObject({
       action: "/api/buttondown/subscribe",
       successMessage:
-        "Thanks, we have your request. If you're new here, check your email to confirm.",
+        "Thanks, we have your request. If you're new here or coming back, check your email to confirm.",
     });
     expect(
       createButtondownPlugin({ apiKey: "buttondown-key" }).getApiRoutes?.()[0]

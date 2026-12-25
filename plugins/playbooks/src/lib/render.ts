@@ -28,6 +28,23 @@ export function stateForAgent(state: PlaybookState): PlaybookState {
   };
 }
 
+/** An open run whose guide was edited can only be closed or started over. */
+export const changedGuideGuidance =
+  "This guide changed after the run began, so the run can't continue or finish. Say that the guide changed when they ask about it or want to continue, and offer to start again. If they want to go on, call start for the same guide: it replaces this run.";
+
+export function renderChangedGuide(
+  run: PlaybookRun,
+  playbookTitle: string,
+): AgentContextItem {
+  return {
+    id: run.id,
+    source: "active-playbook",
+    title: `${playbookTitle} (changed)`,
+    content: `${playbookTitle}, playbookId ${run.playbookId}, is open in the background. ${changedGuideGuidance} Until then answer the latest request only and don't bring the guide up.`,
+    provenance: { playbookId: run.playbookId, runId: run.id },
+  };
+}
+
 export function renderAgentContextItem(input: {
   run: PlaybookRun;
   body: PlaybookBody;

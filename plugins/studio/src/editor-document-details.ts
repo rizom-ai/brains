@@ -104,7 +104,12 @@ export async function handleListDocuments(
   request: Request,
   access: StudioRequestAccess,
 ): Promise<Response> {
-  const page = await listMedia(context, DOCUMENT, request, access);
+  const page = await listMedia(
+    context,
+    DOCUMENT,
+    request,
+    await ownView(context, access),
+  );
   if (!page) return jsonResponse({ error: "Invalid document page" }, 400);
   return jsonResponse({
     total: page.total,

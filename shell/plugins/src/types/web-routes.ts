@@ -59,6 +59,12 @@ export interface WebRouteDefinition {
   public?: boolean;
   /** Also serve on the preview host. Reachability only; admission checks still apply. */
   preview?: boolean;
+  /**
+   * The largest request body this route takes, in bytes. The host refuses a
+   * larger one with 413. Declare it only where a request needs more than the
+   * host's default of 1 MB: a file, a whole document.
+   */
+  maxBodyBytes?: number;
   /** The well-known route this is, for other plugins to find it by. */
   role?: WebRouteRole;
   /** Request handler */

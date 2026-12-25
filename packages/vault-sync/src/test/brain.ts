@@ -5,6 +5,10 @@ import { join } from "node:path";
 import commentsPackage from "@brains/comments";
 import conflictPackage from "@brains/conflict";
 import {
+  commentProposeContract,
+  type CommentProposal,
+} from "@brains/contracts";
+import {
   EntityRegistry,
   EntityService,
   type BaseEntity,
@@ -88,6 +92,8 @@ export interface TestBrain {
     state?: "active" | "withdrawn",
   ): Promise<void>;
   conflicts(): Promise<BaseEntity[]>;
+  /** Suggest a comment, as the brain does from what people said somewhere. */
+  propose(proposal: CommentProposal): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -284,6 +290,13 @@ export async function openBrain(): Promise<TestBrain> {
         entityType: "conflict",
         options: { filter: { visibilityScope: "restricted" } },
       }),
+    propose: async (proposal) => {
+      await messageBus.send({
+        type: commentProposeContract.name,
+        payload: proposal,
+        sender: "conversation-memory",
+      });
+    },
     close: async () => {
       service.close();
       await removeFolder(directory, 20);

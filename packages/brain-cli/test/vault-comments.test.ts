@@ -3,6 +3,7 @@ import type { CommentThread } from "@brains/vault-sync";
 import {
   commentActionOf,
   passageAt,
+  placedProposals,
   placedThreads,
 } from "../src/lib/vault-comments";
 
@@ -114,6 +115,23 @@ describe("the threads of a note, as an editor lists them", () => {
   });
 });
 
+describe("what the brain suggests as comments, as an editor lists it", () => {
+  it("comes as the brain gave it, each with where its passage is in the buffer", () => {
+    const placed = placedProposals(NOTE, [
+      thread("later", "The end", { proposed: { place: "Tea club" } }),
+      thread("lost", "a sentence that was taken out again", { proposed: {} }),
+      thread("earlier", "Tea", { proposed: {} }),
+    ]);
+
+    expect(placed.map(({ id, at }) => [id, at])).toEqual([
+      ["later", { line: 4, col: 0, endLine: 4, endCol: 7 }],
+      ["lost", undefined],
+      ["earlier", { line: 1, col: 2, endLine: 1, endCol: 5 }],
+    ]);
+    expect(placed[0]?.proposed).toEqual({ place: "Tea club" });
+  });
+});
+
 describe("what an editor does with a comment, as the brain takes it", () => {
   it("turns a selection into its passage, and leaves the rest as it is", () => {
     const selection = { line: 3, col: 25, endLine: 3, endCol: 38 };
@@ -140,6 +158,14 @@ describe("what an editor does with a comment, as the brain takes it", () => {
     expect(passageAt(NOTE, selection).quote).toBe("three minutes");
     expect(commentActionOf({ act: "resolve", threadId: "t1" })).toEqual({
       act: "resolve",
+      threadId: "t1",
+    });
+    expect(commentActionOf({ act: "accept", threadId: "t1" })).toEqual({
+      act: "accept",
+      threadId: "t1",
+    });
+    expect(commentActionOf({ act: "dismiss", threadId: "t1" })).toEqual({
+      act: "dismiss",
       threadId: "t1",
     });
   });

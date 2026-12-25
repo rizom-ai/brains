@@ -3,10 +3,14 @@ export { ConversationService } from "./conversation-service";
 export { coerceConversationMetadata } from "./metadata";
 export {
   ANSWER_LEVEL_METADATA_KEY,
+  FROM_SHARED_COPY_METADATA_KEY,
+  READ_SHARED_COPY_METADATA_KEY,
   GROUP_RECORDS_METADATA_KEY,
   groupHeldMessageIds,
   groupRecordsOf,
   heldMessageIds,
+  hasReadCopy,
+  isFromSharedCopy,
   isTeamReadableAnswer,
 } from "./held-messages";
 

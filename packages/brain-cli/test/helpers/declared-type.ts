@@ -17,6 +17,7 @@ export function declaredType(
   definition: PluginPackageDefinition,
   packageName: string,
   pluginId: string,
+  entityType?: string,
 ): {
   schema: DeclaredEntityTypePlugin["schema"];
   adapter: EntityAdapter<BaseEntity>;
@@ -26,7 +27,11 @@ export function declaredType(
     {},
     { name: packageName, version: "0.0.0-test" },
     { pluginId },
-  ).find((candidate) => isDeclaredEntityType(candidate));
+  ).find(
+    (candidate) =>
+      isDeclaredEntityType(candidate) &&
+      (entityType === undefined || candidate.entityType === entityType),
+  );
   if (!isDeclaredEntityType(plugin)) {
     throw new Error(`${packageName} installs no entity plugin`);
   }

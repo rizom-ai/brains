@@ -859,6 +859,7 @@ export {
   groupHeldMessageIds,
   groupRecordsOf,
   heldMessageIds,
+  isFromSharedCopy,
   isTeamReadableAnswer,
   conversationMessageActorSchema,
   conversationMessageMetadataSchema,

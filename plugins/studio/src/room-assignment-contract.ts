@@ -52,3 +52,31 @@ export const assignmentRequest: z.ZodType<{
     z.strictObject({ action: z.enum(["cancel", "clear"]), id: z.uuid() }),
   ]),
 });
+
+export const ASSIGNMENT_UPDATE_MAX_LENGTH = 12_000;
+/** What its owner posts about it, in words they read first. */
+export interface AssignmentUpdate {
+  id: string;
+  /** How it stood when they read it. */
+  state: "working" | "ready" | "failed" | "cancelled";
+  sendId: string;
+  text: string;
+  confirmed: true;
+  thread?: string | undefined;
+}
+export const assignmentUpdateRequest: z.ZodType<{
+  roomId: string;
+  expectedUserId: string;
+  update: AssignmentUpdate;
+}> = z.strictObject({
+  roomId: z.string().min(1).max(500),
+  expectedUserId: z.string().min(1),
+  update: z.strictObject({
+    id: z.uuid(),
+    state: z.enum(["working", "ready", "failed", "cancelled"]),
+    sendId: z.uuid(),
+    text: z.string().trim().min(1).max(ASSIGNMENT_UPDATE_MAX_LENGTH),
+    confirmed: z.literal(true),
+    thread: z.string().min(1).max(500).optional(),
+  }),
+});

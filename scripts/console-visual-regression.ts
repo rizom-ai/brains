@@ -94,6 +94,7 @@ import {
   exerciseStudioAccount,
   exerciseStudioLibrary,
   exerciseStudioNavigation,
+  verifyInboxHistory,
   exerciseStudioPublishing,
   exerciseStudioRefine,
   exerciseStudioSite,
@@ -266,6 +267,8 @@ async function captureSurface(
   if (surface === "studio-chat" || surface === "studio-account")
     await verifyStudioProfileNavigation(page, surface);
   if (surface === "studio-chat") await verifyChatAttachments(visualCase);
+  if (surface === "studio-inbox" && viewport.width === 390)
+    await verifyInboxHistory(page);
 }
 
 await mkdir(BASELINE_DIR, { recursive: true });

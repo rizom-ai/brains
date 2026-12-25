@@ -14,7 +14,7 @@ import { truncateText } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import { splitEntityContent } from "./editor-content";
 import { readEditorEntity } from "./editor-entity-read";
-import { projectFields } from "./entity/project";
+import { PROJECT_CARRIER_FIELDS, projectFields } from "./entity/project";
 import type { StudioContext } from "./studio-context";
 
 const PROJECT = "project";
@@ -193,6 +193,8 @@ export async function changeProjectCarrier(
       ...actor.options,
       expectedContentHash: existing.contentHash,
       contentForm: "document",
+      // Decided above: no other write of a brief sets who carries it.
+      guardedFields: PROJECT_CARRIER_FIELDS,
     },
   });
   return result.skipReason === "content-conflict"

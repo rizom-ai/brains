@@ -25,8 +25,9 @@ export interface KeptReach {
 const none: KeptReach = { read: {}, keptFor: () => [] };
 
 /**
- * Where a Trusted person asks and only they read the answer, the records kept
- * for the groups they are in now. Nowhere else, and never in a room, which
+ * Where someone asks and only they read the answer, the records kept for the
+ * groups they are in now: a Trusted person's, or a guest's, whose account is
+ * Public and who reads nothing else beyond what is public. Nowhere else, and never in a room, which
  * goes by its own group. Asked anew at every call: membership is as it is now.
  */
 export async function keptReach(
@@ -39,12 +40,17 @@ export async function keptReach(
     context.onlyAskerReads !== true ||
     !noteGroupRecords ||
     actor.kind !== "user" ||
-    context.userPermissionLevel !== "trusted" ||
+    context.userPermissionLevel === undefined ||
+    context.userPermissionLevel === "admin" ||
     context.actorPermissionLevel !== undefined ||
     context.readerGroupId !== undefined
   )
     return none;
-  const kept = await keptRecords(actor, entityType);
+  const kept = await keptRecords(
+    actor,
+    context.userPermissionLevel,
+    entityType,
+  );
   if (kept.length === 0) return none;
   const scope = permissionToVisibilityScope(context.userPermissionLevel);
   return {

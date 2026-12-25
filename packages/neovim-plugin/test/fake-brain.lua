@@ -128,6 +128,30 @@ local function placed(threads, buffer)
   return all
 end
 
+--- What the brain suggests as threads, as brain vault lists it: in the order
+--- kept, each with where its words are in the buffer.
+local function suggested(threads, buffer)
+  local proposals = vim.tbl_filter(function(thread)
+    return thread.proposed ~= nil
+  end, threads)
+  for _, proposal in ipairs(proposals) do
+    local from, to = buffer:find(proposal.passage.quote, 1, true)
+    if from then
+      local line, col = place_of(buffer, from - 1)
+      local end_line, end_col = place_of(buffer, to)
+      proposal.at = { line = line, col = col, endLine = end_line, endCol = end_col }
+    end
+  end
+  return proposals
+end
+
+--- The threads kept that are threads: nobody has to add them first.
+local function accepted(threads)
+  return vim.tbl_filter(function(thread)
+    return thread.proposed == nil
+  end, threads)
+end
+
 --- Do what a comment command asks with the threads kept; what is answered.
 local function commented(command)
   local action = command.action
@@ -151,7 +175,13 @@ local function commented(command)
   end
   for index, thread in ipairs(threads) do
     if thread.id == action.threadId then
-      if action.act == "remove" then
+      if action.act == "accept" then
+        thread.proposed = nil
+      elseif action.act == "dismiss" then
+        table.remove(threads, index)
+        keep_threads(threads)
+        return { status = "ok" }
+      elseif action.act == "remove" then
         -- Only whoever opened a thread removes it: this brain says so.
         if thread.remarks[1].by ~= "usr_writer" then
           return { status = "refused", reason = "Only who opened this thread, or an admin, removes it." }
@@ -432,7 +462,13 @@ for line in io.stdin:lines() do
     -- Only tea.md is in the brain; any other file is the folder's only.
     send({ type = command.type == "comments" and "comments" or "commented", id = command.id, status = "not-in-brain" })
   elseif command.type == "comments" then
-    send({ type = "comments", id = command.id, status = "ok", threads = placed(kept_threads(), command.buffer) })
+    send({
+      type = "comments",
+      id = command.id,
+      status = "ok",
+      threads = placed(accepted(kept_threads()), command.buffer),
+      proposals = suggested(kept_threads(), command.buffer),
+    })
   elseif command.type == "comment" then
     send(vim.tbl_extend("force", { type = "commented", id = command.id }, commented(command)))
   elseif command.type == "stop" and not stubborn then
