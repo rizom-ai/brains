@@ -142,6 +142,7 @@
 + studio|handler|POST|/studio/api/entities|exact|true
 + studio|handler|POST|/studio/api/form-file|exact|true
 + studio|handler|POST|/studio/api/form-trial|exact|true
++ studio|handler|POST|/studio/api/project-carrier|exact|true
 + studio|handler|POST|/studio/api/push|exact|true
 + studio|handler|POST|/studio/api/record-sharing|exact|true
 + studio|handler|POST|/studio/api/refine|exact|true

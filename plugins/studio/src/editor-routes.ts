@@ -67,7 +67,15 @@ import {
   handleAssist,
   handleListAgents,
 } from "./editor-assist";
-import { getTypeCapabilities, toStudioWorkspaceActor } from "./editor-access";
+import {
+  getTypeCapabilities,
+  studioMutationOptions,
+  toStudioWorkspaceActor,
+} from "./editor-access";
+import {
+  changeProjectCarrier,
+  projectCarrierChangeSchema,
+} from "./project-carrier";
 import type {
   StudioRequestAccess,
   StudioRequestAccessResolution,
@@ -415,6 +423,31 @@ export function createEditorRoutes(
       { level: "active", sameOrigin: "json" },
       async (request, access): Promise<Response> => {
         return handleWorkspaceAction(workspaceRegistry, request, access);
+      },
+    ),
+    api(
+      "POST",
+      "project-carrier",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
+        const change = projectCarrierChangeSchema.safeParse(
+          await request.json().catch(() => undefined),
+        );
+        if (!change.success)
+          return jsonResponse({ error: "Invalid carrier change" }, 400);
+        const outcome = await changeProjectCarrier(
+          getContext(),
+          {
+            member: `user:${access.principal.userId}`,
+            admin: access.permissionLevel === "admin",
+            visibilityScope: access.visibilityScope,
+            options: studioMutationOptions(access),
+          },
+          change.data,
+        );
+        return outcome.ok
+          ? jsonResponse({ ok: true })
+          : jsonResponse({ error: outcome.error }, outcome.status);
       },
     ),
     api("GET", "members", { level: "trusted" }, async (): Promise<Response> => {

@@ -33,6 +33,7 @@ const projects = [
     value: "Winter",
     goal: "Funding for the work the team wants to do this winter.",
     phase: "planned",
+    carrierRequest: ["user:sam"],
     nextStep: "Confirm the shortlist",
   }),
 ];
