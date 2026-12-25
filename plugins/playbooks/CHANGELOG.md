@@ -1,5 +1,122 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1226
+  - @brains/action-items@0.2.0-alpha.1226
+  - @brains/content-formatters@0.2.0-alpha.1226
+  - @brains/contracts@0.2.0-alpha.1226
+  - @brains/opportunity-pipeline@0.2.0-alpha.1226
+  - @brains/utils@0.2.0-alpha.1226
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- [#2020](https://github.com/rizom-ai/brains/pull/2020) [`a9d457e`](https://github.com/rizom-ai/brains/commit/a9d457e472a1bf1eb62de518983cf9815ac7beaa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guides and reviews in chat:
+
+  - With a review paused, another guide in the same chat now moves on when you save what it asked for, and Studio shows that guide's progress again. Before, the save could count for the review instead, and the guide stayed stuck.
+  - Asked for in a shared chat or channel, a review now says that it needs a private chat. Before, it reported that it had started and could never finish.
+  - When you edit a guide while it is running, its status now says that the guide changed, and starting it again begins fresh with the edited version. Before, the old run stayed open and could not be completed.
+  - A short answer to the brain's own question, such as "Two hours", now lets a review finish, and "Yes" to "Shall I run it again?" starts a new one. The checks before a Board note, a card move (also from the Inbox) and an expected decision date read what the brain said just before too, so "Yes" to such an offer counts there as well. Approvals are unchanged.
+  - After a repeat review that you closed halfway, the next one again shows what changed since the last completed review.
+  - In a chat that others can read, a guide written for admins no longer appears in their answers, and their questions no longer complete it.
+
+- Updated dependencies [[`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0), [`a9d457e`](https://github.com/rizom-ai/brains/commit/a9d457e472a1bf1eb62de518983cf9815ac7beaa), [`3ee6d24`](https://github.com/rizom-ai/brains/commit/3ee6d24d506ea81520f6337481157659bde7c903)]:
+  - @brains/action-items@0.2.0-alpha.1225
+  - @brains/contracts@0.2.0-alpha.1225
+  - @brains/sdk@0.2.0-alpha.1225
+  - @brains/content-formatters@0.2.0-alpha.1225
+  - @brains/opportunity-pipeline@0.2.0-alpha.1225
+  - @brains/utils@0.2.0-alpha.1225
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- Updated dependencies [[`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33)]:
+  - @brains/contracts@0.2.0-alpha.1224
+  - @brains/sdk@0.2.0-alpha.1224
+  - @brains/action-items@0.2.0-alpha.1224
+  - @brains/content-formatters@0.2.0-alpha.1224
+  - @brains/opportunity-pipeline@0.2.0-alpha.1224
+  - @brains/utils@0.2.0-alpha.1224
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1223
+  - @brains/action-items@0.2.0-alpha.1223
+  - @brains/content-formatters@0.2.0-alpha.1223
+  - @brains/contracts@0.2.0-alpha.1223
+  - @brains/opportunity-pipeline@0.2.0-alpha.1223
+  - @brains/utils@0.2.0-alpha.1223
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1222
+  - @brains/action-items@0.2.0-alpha.1222
+  - @brains/content-formatters@0.2.0-alpha.1222
+  - @brains/contracts@0.2.0-alpha.1222
+  - @brains/opportunity-pipeline@0.2.0-alpha.1222
+  - @brains/utils@0.2.0-alpha.1222
+
+## 0.2.0-alpha.1221
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1221
+  - @brains/action-items@0.2.0-alpha.1221
+  - @brains/content-formatters@0.2.0-alpha.1221
+  - @brains/contracts@0.2.0-alpha.1221
+  - @brains/opportunity-pipeline@0.2.0-alpha.1221
+  - @brains/utils@0.2.0-alpha.1221
+
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- Updated dependencies [[`6597fdd`](https://github.com/rizom-ai/brains/commit/6597fdd9c58684dd53fe208aaa666aea85f81656), [`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3), [`524f7bf`](https://github.com/rizom-ai/brains/commit/524f7bf0a6817014a9ec1149ebbbb22ecce8febd)]:
+  - @brains/contracts@0.2.0-alpha.1220
+  - @brains/utils@0.2.0-alpha.1220
+  - @brains/action-items@0.2.0-alpha.1220
+  - @brains/sdk@0.2.0-alpha.1220
+  - @brains/content-formatters@0.2.0-alpha.1220
+  - @brains/opportunity-pipeline@0.2.0-alpha.1220
+
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1219
+  - @brains/action-items@0.2.0-alpha.1219
+  - @brains/content-formatters@0.2.0-alpha.1219
+  - @brains/contracts@0.2.0-alpha.1219
+  - @brains/opportunity-pipeline@0.2.0-alpha.1219
+  - @brains/utils@0.2.0-alpha.1219
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- Updated dependencies [[`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c)]:
+  - @brains/utils@0.2.0-alpha.1218
+  - @brains/sdk@0.2.0-alpha.1218
+  - @brains/action-items@0.2.0-alpha.1218
+  - @brains/content-formatters@0.2.0-alpha.1218
+  - @brains/contracts@0.2.0-alpha.1218
+  - @brains/opportunity-pipeline@0.2.0-alpha.1218
+
 ## 0.2.0-alpha.1217
 
 ### Patch Changes

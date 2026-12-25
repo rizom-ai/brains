@@ -233,6 +233,14 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
   never by the public, cannot be edited, is not written to the content
   repo, and is never served onward to another brain: a peer's question is
   answered without the copies, however much this brain trusts that peer.
+  An answer this brain gives from a copy is marked, and so is each answer
+  given while that one is among the conversation's last 50 messages. An
+  answer marked only for an earlier one marks none after it, so the effect
+  ends 50 messages after the last read. Channel memory (decisions, insights
+  and action items) is made without the marked answers, so a copy's text does
+  not reach a peer that way. What a person writes in their own words, and an
+  entry someone asks the brain to write from a copy, are this brain's own
+  and are shared by their visibility.
 - **A copy stays current while its owner shares it.** A daily check asks the
   owner again. New text replaces the copy. When the owner answers that it
   shares the entity no longer, the text is erased and a stub stays: the

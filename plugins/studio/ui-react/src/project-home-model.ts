@@ -1,3 +1,4 @@
+import { isRecord } from "@brains/utils/is-record";
 import type { EntitySummary, StudioApi } from "./api";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
 import { studioGroupingQuerySchema } from "../../src/grouping-query";
@@ -115,6 +116,16 @@ export async function readProjectMembers(
   });
 }
 
+/** Who a field names: a person by their key, or by name without an account. */
+export function peopleOf(row: EntitySummary, field: string): string[] {
+  const values = row.frontmatter[field];
+  if (!Array.isArray(values)) return [];
+  return values.flatMap((value: unknown) => {
+    const id = isRecord(value) ? (value["id"] ?? value["name"]) : value;
+    return typeof id === "string" && id ? [id] : [];
+  });
+}
+
 export type Progress = Record<
   "take" | "todo" | "doing" | "done",
   EntitySummary[]
@@ -123,12 +134,11 @@ export function projectProgress(rows: EntitySummary[]): Progress {
   const progress: Progress = { take: [], todo: [], doing: [], done: [] };
   for (const row of rows) {
     if (row.entityType !== "action-item") continue;
-    const { status, assignedTo } = row.frontmatter;
+    const { status } = row.frontmatter;
     if (status === "open")
-      (Array.isArray(assignedTo) && assignedTo.length
-        ? progress.todo
-        : progress.take
-      ).push(row);
+      (peopleOf(row, "assignedTo").length ? progress.todo : progress.take).push(
+        row,
+      );
     else if (status === "doing" || status === "blocked")
       progress.doing.push(row);
     else if (status === "done") progress.done.push(row);

@@ -1,5 +1,5 @@
 import { assetRefSchema } from "@brains/assets";
-import { baseEntityParserSchema } from "@brains/contracts";
+import { baseEntityParserSchema, supersessionFields } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 
 /** The formats a document's file is stored in. */
@@ -41,30 +41,34 @@ export type DocumentDescriptionSource = z.output<
   typeof documentDescriptionSourceSchema
 >;
 
-type DocumentMetadataSchema = z.ZodObject<{
-  title: z.ZodOptional<z.ZodString>;
-  description: z.ZodOptional<z.ZodString>;
-  descriptionSource: z.ZodOptional<typeof documentDescriptionSourceSchema>;
-  mimeType: typeof documentMimeTypeSchema;
-  filename: z.ZodString;
-  pageCount: z.ZodOptional<z.ZodNumber>;
-  sectionCount: z.ZodOptional<z.ZodNumber>;
-  sizeBytes: z.ZodOptional<z.ZodNumber>;
-  status: z.ZodOptional<typeof documentIngestionStatusSchema>;
-  origin: z.ZodOptional<typeof documentOriginSchema>;
-  processingJobId: z.ZodOptional<z.ZodString>;
-  processingError: z.ZodOptional<z.ZodString>;
-  sourceEntityType: z.ZodOptional<z.ZodString>;
-  sourceEntityId: z.ZodOptional<z.ZodString>;
-  sourceUploadId: z.ZodOptional<z.ZodString>;
-  sourceFilename: z.ZodOptional<z.ZodString>;
-  sourceMediaType: z.ZodOptional<z.ZodString>;
-  attachmentType: z.ZodOptional<z.ZodString>;
-  dedupKey: z.ZodOptional<z.ZodString>;
-}>;
+type DocumentMetadataSchema = z.ZodObject<
+  typeof supersessionFields & {
+    title: z.ZodOptional<z.ZodString>;
+    description: z.ZodOptional<z.ZodString>;
+    descriptionSource: z.ZodOptional<typeof documentDescriptionSourceSchema>;
+    mimeType: typeof documentMimeTypeSchema;
+    filename: z.ZodString;
+    pageCount: z.ZodOptional<z.ZodNumber>;
+    sectionCount: z.ZodOptional<z.ZodNumber>;
+    sizeBytes: z.ZodOptional<z.ZodNumber>;
+    status: z.ZodOptional<typeof documentIngestionStatusSchema>;
+    origin: z.ZodOptional<typeof documentOriginSchema>;
+    processingJobId: z.ZodOptional<z.ZodString>;
+    processingError: z.ZodOptional<z.ZodString>;
+    sourceEntityType: z.ZodOptional<z.ZodString>;
+    sourceEntityId: z.ZodOptional<z.ZodString>;
+    sourceUploadId: z.ZodOptional<z.ZodString>;
+    sourceFilename: z.ZodOptional<z.ZodString>;
+    sourceMediaType: z.ZodOptional<z.ZodString>;
+    attachmentType: z.ZodOptional<z.ZodString>;
+    dedupKey: z.ZodOptional<z.ZodString>;
+    versionedRender: z.ZodOptional<z.ZodBoolean>;
+  }
+>;
 
 // A person titles a document; the rest records the file.
 export const documentMetadataSchema: DocumentMetadataSchema = z.object({
+  ...supersessionFields,
   title: z.string().optional(),
   // One line saying what the document is, written by the brain from its
   // text once it is read, or by a person; a person's is never replaced.
@@ -121,6 +125,8 @@ export const documentMetadataSchema: DocumentMetadataSchema = z.object({
     .optional()
     .meta({ studioWidget: "provenance" }),
   dedupKey: z.string().min(1).optional().meta({ studioWidget: "hidden" }),
+  // The renderer allocated this id, not a caller keeping a fixed document.
+  versionedRender: z.boolean().optional().meta({ studioWidget: "hidden" }),
 });
 
 export type DocumentMetadata = z.output<typeof documentMetadataSchema>;

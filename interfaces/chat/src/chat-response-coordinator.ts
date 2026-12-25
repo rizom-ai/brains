@@ -48,6 +48,9 @@ const PLACE_CHANGED =
   "Who can read this conversation changed while I was working, so I kept my answer back. Please ask again.";
 const PLACE_CHANGED_CONFIRMED =
   "Who can read this conversation changed while I was working, so I kept the result back.";
+/** The same of a job, which may not say who could read when it started. */
+const PLACE_CHANGED_JOB =
+  "A job asked for here has ended. Who can read this conversation may have changed since, so I kept the result back. Whoever asked for it can ask me for it.";
 
 interface PendingJobArtifactDelivery {
   card: Extract<StructuredChatCard, { kind: "attachment" }>;
@@ -81,6 +84,8 @@ interface ChatResponseCoordinatorDeps {
     channelId: string,
   ) => void;
   threadRegistry: ThreadRegistry;
+  /** The thread by its id, also when the registry has forgotten it. */
+  findThread: (threadId: string) => Promise<ChatThread | undefined>;
   /** Who can read along, read anew for everything posted. */
   placeOf: (thread: PlacedThread) => Promise<Place>;
   jobStartedIn: (jobId: string, place: Place) => void;
@@ -487,6 +492,12 @@ export class ChatResponseCoordinator {
     }
   }
 
+  /** Says that a job ended and nothing of what came of it. */
+  async holdBackJob(jobId: string, thread: ChatThread): Promise<void> {
+    this.pendingJobArtifacts.delete(jobId);
+    await thread.post(toPlatformText(thread.id, PLACE_CHANGED_JOB));
+  }
+
   async deliverCompletedJobArtifacts(
     event: Pick<JobProgressEvent, "id" | "status">,
   ): Promise<void> {
@@ -501,7 +512,7 @@ export class ChatResponseCoordinator {
     this.pendingJobArtifacts.delete(event.id);
 
     for (const delivery of pending) {
-      const thread = this.deps.threadRegistry.get(delivery.channelId);
+      const thread = await this.deps.findThread(delivery.channelId);
       if (!thread) continue;
       try {
         const resolved = await this.artifactDelivery.resolve([delivery.card], {

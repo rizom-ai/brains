@@ -128,8 +128,9 @@ async function saveStudioEntity(
   if (!work) {
     return jsonResponse({ error: `Entity not found: ${id}` }, 404);
   }
-  const { entity: existing, viaGroup } = work;
+  const { entity: existing, viaGroup, keptFor } = work;
 
+  if (existing.frozen) return frozenEntry();
   const bodyError = rejectBodyForBodylessType(
     context,
     entityType,
@@ -307,7 +308,11 @@ async function saveStudioEntity(
     return jsonResponse(
       {
         error: group
-          ? `This is kept for ${group}. You can share it with everyone invited in; only an Admin gives it to another group or takes it from this one.`
+          ? `This is kept for ${group}. ${
+              canWriteVisibility(access.permissionLevel, "shared")
+                ? "You can share it with everyone invited in; only"
+                : "Only"
+            } an Admin gives it to another group or takes it from this one.`
           : "Keeping an entry for a group is chosen when it is written. Later an Admin changes it.",
       },
       403,
@@ -328,7 +333,9 @@ async function saveStudioEntity(
     );
     return jsonResponse(
       {
-        error: `Cannot set entity visibility to "${entity.visibility}" at ${access.permissionLevel} permission.`,
+        error: movesOut
+          ? `This is kept for ${keptFor.map(({ name }) => name).join(" and ")}. Your account does not read what is shared with everyone invited in, so it cannot move this there: ask an Admin.`
+          : `Cannot set entity visibility to "${entity.visibility}" at ${access.permissionLevel} permission.`,
       },
       403,
     );
@@ -532,6 +539,13 @@ export function deserializeStudioEntity(
   }
 }
 
+function frozenEntry(): Response {
+  return jsonResponse(
+    { error: "This entry is frozen. Make a copy to edit it." },
+    409,
+  );
+}
+
 export async function handleDeleteEntity(
   context: StudioContext,
   request: Request,
@@ -586,22 +600,30 @@ export async function handleDeleteEntity(
     return actionDenied;
   }
 
+  if (existing.frozen) return frozenEntry();
   // Another writer (an agent, a drive, a file import) may have changed this
   // entity since it was opened: its newer version is not deleted unseen.
   if (payload.baseContentHash !== existing.contentHash) {
     return staleStudioDelete(existing);
   }
 
-  const deleted = await context.entityService.deleteEntity({
-    entityType,
-    id,
-    options: {
-      ...studioMutationOptions(access),
-      // The check above and this delete are one: a change made between
-      // them is not deleted.
-      expectedContentHash: payload.baseContentHash,
-    },
-  });
+  let deleted;
+  try {
+    deleted = await context.entityService.deleteEntity({
+      entityType,
+      id,
+      options: {
+        ...studioMutationOptions(access),
+        // The check above and this delete are one: a change made between
+        // them is not deleted.
+        expectedContentHash: payload.baseContentHash,
+      },
+    });
+  } catch (error) {
+    const invalid = editorValidationResponse(error);
+    if (invalid) return invalid;
+    throw error;
+  }
   if (!deleted) {
     // Refused at the write: changed in between, or already gone.
     const current = await readEditorEntity(context, {

@@ -319,6 +319,11 @@ export interface RoomsView {
   teams: RoomTeam[];
   /** To this team, for an admin to answer. */
   invitations: RoomInvitation[];
+  /**
+   * Why their rooms cannot be told yet; absent when `rooms` is all of them.
+   * While it is there, a room that is missing says nothing.
+   */
+  waitsFor?: "starting" | "keys-elsewhere" | undefined;
 }
 /** Another team asks this one into a room. */
 export interface RoomInvitation {
@@ -348,6 +353,7 @@ export const roomsListContract: BusContract<
         team: roomTeamSchema,
       }),
     ),
+    waitsFor: z.enum(["starting", "keys-elsewhere"]).optional(),
   }),
   delivery: "request",
 });
@@ -440,11 +446,18 @@ export interface RoomMissedView {
   said: {
     id?: string | undefined;
     from: string;
+    /** Whether the person who asks said it themselves. */
+    own?: boolean | undefined;
     sentAt: number;
     text: string;
   }[];
   /** Whether that is everything since. */
   isAll: boolean;
+  /**
+   * When the oldest event it looked at happened. What was said before that
+   * was not looked at, rather than gone. Absent where it looked at nothing.
+   */
+  reaches?: number | undefined;
 }
 export type RoomMissedRequest = RoomMissedInput & { userId: string };
 /** What was said in a room since they last read it, for the brain to tell. */
@@ -462,11 +475,13 @@ export const roomMissedContract: BusContract<
       z.object({
         id: z.string().optional(),
         from: z.string(),
+        own: z.boolean().optional(),
         sentAt: z.number(),
         text: z.string(),
       }),
     ),
     isAll: z.boolean(),
+    reaches: z.number().optional(),
   }),
   delivery: "request",
 });

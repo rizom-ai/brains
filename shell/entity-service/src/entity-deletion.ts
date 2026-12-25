@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { Logger } from "@brains/utils/logger";
 import type { EntityDB } from "./db";
 import type { EntityData } from "./entity-data";
@@ -14,6 +14,8 @@ import type { EmbeddingIndexCoordinator } from "./embedding-index-coordinator";
 import { internalFullScope } from "./internal-scope";
 import type { ProjectionStore } from "./projection-store";
 import { entities } from "./schema/entities";
+import { assertNotFrozen } from "./current-entities";
+import { canExpireStub } from "./generation-retention";
 import type {
   BaseEntity,
   DeleteEntityRequest,
@@ -25,6 +27,65 @@ import type {
 interface EntityDeletePlan extends DeleteEntityRequest {
   stored: EntityData;
   prior: BaseEntity | undefined;
+}
+
+/** Check inside the delete transaction, across all visibility levels, without
+ * returning the referring records. A literal mention in markdown, a URL or
+ * metadata is enough to keep a file. False positives cost only storage. */
+async function canRetire(
+  db: Pick<EntityDB, "select">,
+  { entityType, id, options }: EntityDeletePlan,
+): Promise<boolean> {
+  const guard = options?.retireIfUnused;
+  if (!guard) return true;
+  const pair = await db
+    .select()
+    .from(entities)
+    .where(
+      and(
+        eq(entities.entityType, entityType),
+        inArray(entities.id, [id, guard.replacementId]),
+      ),
+    );
+  const prior = pair.find((row) => row.id === id);
+  const next = pair.find((row) => row.id === guard.replacementId);
+  if (
+    !prior ||
+    !next ||
+    prior.sharingKey !== null ||
+    prior.groups?.length ||
+    prior.visibility !== next.visibility ||
+    prior.created >= next.created ||
+    entityRevision(prior) !== guard.expectedRevision ||
+    entityRevision(next) !== guard.replacementRevision
+  )
+    return false;
+
+  return unreferenced(db, entityType, id);
+}
+
+async function unreferenced(
+  db: Pick<EntityDB, "select">,
+  entityType: string,
+  id: string,
+): Promise<boolean> {
+  const names = [...new Set([id, encodeURIComponent(id)])];
+  const [mention] = await db
+    .select({ id: entities.id })
+    .from(entities)
+    .where(
+      and(
+        or(ne(entities.entityType, entityType), ne(entities.id, id)),
+        or(
+          ...names.flatMap((value) => [
+            sql`instr(${entities.content}, ${value}) > 0`,
+            sql`instr(${entities.metadata}, ${value}) > 0`,
+          ]),
+        ),
+      ),
+    )
+    .limit(1);
+  return !mention;
 }
 
 export interface EntityDeletionDeps {
@@ -102,6 +163,13 @@ export class EntityDeletion {
   public async deleteEntity(request: DeleteEntityRequest): Promise<boolean> {
     const plans: EntityDeletePlan[] = [];
     await this.planDeletes(request, plans);
+    // Automatic retirement must never cascade through other records.
+    if (
+      (request.options?.retireIfUnused ||
+        request.options?.expiredStub !== undefined) &&
+      plans.length !== 1
+    )
+      return false;
     if (!plans.length || !(await this.commitDelete(plans))) return false;
 
     for (const { entityType, id } of plans)
@@ -177,6 +245,25 @@ export class EntityDeletion {
         async (transaction) => {
           for (const plan of plans) {
             const { entityType, id, stored, options } = plan;
+            if (
+              options?.expiredStub !== undefined &&
+              (!plan.prior ||
+                stored.frozen ||
+                !(await canExpireStub(
+                  transaction,
+                  entityType,
+                  id,
+                  options.expiredStub,
+                )) ||
+                !(await unreferenced(transaction, entityType, id)))
+            )
+              throw new StaleEntityUpdateError();
+            await assertNotFrozen(transaction, this.entityRegistry, plan);
+            if (
+              options?.retireIfUnused &&
+              !(await canRetire(transaction, plan))
+            )
+              throw new StaleEntityUpdateError();
             // Children were scheduled before their parents, so anything
             // still here was not part of the admitted deletion.
             if (

@@ -2,7 +2,7 @@ import { it, expect } from "bun:test";
 import { RoomPlan } from "../src/room-plan";
 import { planAction } from "../src/room-plan-contract";
 import { RoomVault } from "../src/room-vault";
-import type { Room } from "@brains/contracts";
+import type { Room, RoomMissedView } from "@brains/contracts";
 const owner = { personId: "P", userId: "A" };
 const room: Room = {
   kind: "room",
@@ -22,6 +22,12 @@ const start = {
   first: 61000,
   cadence: "daily" as const,
 };
+const read = async (): Promise<RoomMissedView> => ({
+  hasBrain: true,
+  you: "A",
+  isAll: true,
+  said: [],
+});
 function fixture(): RoomPlan {
   const map = new Map<string, string>();
   return new RoomPlan(
@@ -50,11 +56,11 @@ it("requires an explicit start and claims a daily assignment once even across si
   expect(
     (await plan.change(owner, [room], start, 1000))?.rules[0]?.remaining,
   ).toBe(7);
-  await plan.tick(owner, [room], 2000, run);
+  await plan.tick(owner, { rooms: [room] }, 2000, { read, run });
   expect(calls).toBe(0);
   await Promise.all([
-    plan.tick(owner, [room], 61000, run),
-    plan.tick(owner, [room], 61000, run),
+    plan.tick(owner, { rooms: [room] }, 61000, { read, run }),
+    plan.tick(owner, { rooms: [room] }, 61000, { read, run }),
   ]);
   expect(calls).toBe(1);
   const result = await plan.view(owner, [room]);
@@ -63,7 +69,12 @@ it("requires an explicit start and claims a daily assignment once even across si
     status: "started",
     next: 61000 + 86400000,
   });
-  await plan.tick(owner, [{ ...room, access: "left" }], 61000 + 86400000, run);
+  await plan.tick(
+    owner,
+    { rooms: [{ ...room, access: "left" }] },
+    61000 + 86400000,
+    { read, run },
+  );
   expect(calls).toBe(1);
   expect((await plan.view(owner, [room])).rules).toEqual([]);
 });
@@ -76,8 +87,8 @@ it("never replays missed intervals after downtime or silently runs after a stop"
     return "busy";
   };
   const now = start.first + 3 * 86400000;
-  await plan.tick(owner, [room], now, run);
-  await plan.tick(owner, [room], now + 1, run);
+  await plan.tick(owner, { rooms: [room] }, now, { read, run });
+  await plan.tick(owner, { rooms: [room] }, now + 1, { read, run });
   expect(calls).toBe(1);
   await plan.change(
     owner,
@@ -85,6 +96,6 @@ it("never replays missed intervals after downtime or silently runs after a stop"
     { kind: "stop", id: initial?.rules[0]?.id ?? "", revision: 1 },
     now + 2,
   );
-  await plan.tick(owner, [room], now + 86400000, run);
+  await plan.tick(owner, { rooms: [room] }, now + 86400000, { read, run });
   expect(calls).toBe(1);
 });

@@ -11,19 +11,66 @@ import type {
 
 import { roomAssignmentView } from "./room-assignment-contract";
 import type { RoomVault } from "./room-vault";
+/** A message the work was made from, without its text. */
+interface Source {
+  id?: string | undefined;
+  sentAt: number;
+  hash: string;
+}
 const checkpoint = z.object({
   view: roomAssignmentView,
-  sources: z.array(z.string()),
+  sources: z.array(
+    z.object({
+      id: z.string().optional(),
+      sentAt: z.number(),
+      hash: z.string(),
+    }),
+  ),
   started: z.number(),
+  /** Until when it is kept. */
+  until: z.number(),
+  /** Whether a schedule started it, so that its next run may replace it. */
+  scheduled: z.boolean(),
 });
 interface Work {
   view: RoomAssignmentView;
-  sources: string[];
+  sources: Source[];
   controller: AbortController;
   expiry: ReturnType<typeof setTimeout>;
 }
-const stamp = (item: RoomMissedView["said"][number]): string =>
-  sha256Hex(JSON.stringify(item));
+const HOUR = 3_600_000;
+/** What someone asked for while they wait, and what ran while they were away. */
+const KEPT = HOUR;
+const SCHEDULED_KEPT = 24 * HOUR;
+const RUN_LIMIT = 300_000;
+
+/** A run nobody waits for: its owner is told once there is a result. */
+export interface ScheduledRun {
+  finished: () => void;
+}
+const sourceOf = ({
+  id,
+  sentAt,
+  text,
+}: RoomMissedView["said"][number]): Source => ({
+  id,
+  sentAt,
+  hash: sha256Hex(text),
+});
+/** Whether each message still reads as it did, or lies further back than was
+ * looked at. One removed or edited within reach withdraws the work. */
+function stillSaid(room: RoomMissedView, sources: Source[]): boolean {
+  const said = room.said.map(sourceOf);
+  return sources.every((source) => {
+    const found = said.find(
+      ({ id, sentAt }) => id === source.id && sentAt === source.sentAt,
+    );
+    if (found) return found.hash === source.hash;
+    return (
+      !room.isAll && room.reaches !== undefined && source.sentAt < room.reaches
+    );
+  });
+}
 type Generate = (
   instruction: string,
   messages: RoomMissedView["said"],
@@ -35,8 +82,17 @@ type Generate = (
 export class RoomAssignments {
   private readonly work = new Map<string, Work>();
   private readonly vault: RoomVault | undefined;
-  constructor(vault?: RoomVault) {
+  private readonly now: () => number;
+  constructor(vault?: RoomVault, now: () => number = Date.now) {
     this.vault = vault;
+    this.now = now;
+  }
+  /** Forget what is past, also where nobody asks for it again. */
+  async sweep(): Promise<void> {
+    const now = this.now();
+    await this.vault?.clear("assignment:", checkpoint, (data, updatedAt) =>
+      data ? now >= data.until : now >= updatedAt + KEPT,
+    );
   }
   /** Only the host winning the encrypted reservation may generate. A restart never replays a prompt. */
   async request(
@@ -44,21 +100,26 @@ export class RoomAssignments {
     action: RoomAssignmentAction,
     room: RoomMissedView,
     generate: Generate,
+    schedule?: ScheduledRun,
   ): Promise<RoomAssignmentView> {
     const vault = this.vault;
     if (!vault) return this.run(scope, action, room, generate);
     const key = vault.key("assignment", scope);
     const { token, data } = await vault.read(key, checkpoint);
-    const now = Date.now();
-    const visible = new Set(room.said.map(stamp));
+    const now = this.now();
     const denied =
-      !room.hasBrain || data?.sources.some((hash) => !visible.has(hash));
-    if (denied || (data && now - data.started >= 3600000)) {
+      !room.hasBrain || (data !== null && !stillSaid(room, data.sources));
+    const past = denied || (data !== null && now >= data.until);
+    if (past && (action.action !== "start" || !room.hasBrain)) {
       if (data && (await vault.replace(key, token, null)) !== null)
         this.remove(key);
       return { state: denied ? "unavailable" : "idle" };
     }
-    if (data) {
+    const superseded =
+      schedule !== undefined &&
+      data?.scheduled === true &&
+      (data.view.state !== "working" || now - data.started >= RUN_LIMIT);
+    if (data && !past && !superseded) {
       const view = data.view;
       if (action.action !== "check" && action.id !== view.id)
         return { state: "busy" };
@@ -70,7 +131,7 @@ export class RoomAssignments {
       }
       if (
         view.state === "working" &&
-        (action.action === "cancel" || now - data.started >= 300000)
+        (action.action === "cancel" || now - data.started >= RUN_LIMIT)
       ) {
         view.state = action.action === "cancel" ? "cancelled" : "failed";
         if ((await vault.replace(key, token, data)) === null)
@@ -83,7 +144,13 @@ export class RoomAssignments {
     const messages = fitting(room.said);
     if (!messages.length) return { state: "unavailable" };
     const view = working(action, messages, room);
-    const record = { view, started: now, sources: messages.map(stamp) };
+    const record = {
+      view,
+      started: now,
+      until: now + (schedule ? SCHEDULED_KEPT : KEPT),
+      scheduled: schedule !== undefined,
+      sources: messages.map(sourceOf),
+    };
     const generation = await vault.replace(key, token, record);
     if (!generation) return { state: "busy" };
     this.remove(key);
@@ -95,10 +162,11 @@ export class RoomAssignments {
         try {
           const result = await generate(instruction, excerpt, signal);
           signal.throwIfAborted();
-          await vault.replace(key, generation, {
+          const saved = await vault.replace(key, generation, {
             ...record,
             view: { ...view, state: "ready", result },
           });
+          if (saved) schedule?.finished();
           return result;
         } catch (error) {
           await vault.replace(key, generation, {
@@ -134,8 +202,7 @@ export class RoomAssignments {
       return { state: "unavailable" };
     }
     if (task) {
-      const visible = new Set(room.said.map(stamp));
-      if (!task.sources.every((hash) => visible.has(hash))) {
+      if (!stillSaid(room, task.sources)) {
         this.remove(key);
         return { state: "unavailable" };
       }
@@ -163,15 +230,15 @@ export class RoomAssignments {
     const controller = new AbortController();
     const entry: Work = {
       controller,
-      sources: messages.map(stamp),
-      expiry: setTimeout(() => this.remove(key), 3600000).unref(),
+      sources: messages.map(sourceOf),
+      expiry: setTimeout(() => this.remove(key), KEPT).unref(),
       view: working(action, messages, room),
     };
     this.work.set(key, entry);
     const deadline = setTimeout(() => {
       entry.view = { ...entry.view, state: "failed" };
       controller.abort();
-    }, 300000).unref();
+    }, RUN_LIMIT).unref();
     controller.signal.addEventListener("abort", () => clearTimeout(deadline), {
       once: true,
     });
