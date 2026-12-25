@@ -734,7 +734,7 @@ Key frontmatter:
 - `sentAt`
 - `sourceEntityType`
 
-A brain selects at most one delivery provider. Resend configuration requires an API key, a Segment ID, and a verified sender; Buttondown configuration may enable its native double opt-in behavior. With no provider configured, newsletter drafts and generation remain available while subscriber tools, signup UI, and external publishing stay disabled.
+A brain selects at most one delivery provider. Resend configuration requires an API key, a Segment ID, and a verified sender; Buttondown configuration may enable its native double opt-in behavior. With Resend, public signups confirm through a link the brain mails, so the signup UI also needs the brain's outgoing email. With no provider configured, newsletter drafts and generation remain available while subscriber tools, signup UI, and external publishing stay disabled.
 
 ```ts
 newsletter({

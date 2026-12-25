@@ -9,18 +9,18 @@ export const SubscribeThanksLayout = (): JSX.Element => {
   return (
     <>
       <Head
-        title="Thanks for subscribing!"
-        description="You've successfully subscribed to the newsletter."
+        title="Thanks for signing up"
+        description="Your newsletter sign-up was received."
       />
       <div className="min-h-[60vh] flex items-center justify-center px-6">
         <div className="text-center max-w-md">
           <div className="text-6xl mb-6">&#127881;</div>
           <h1 className="text-3xl font-semibold mb-4 text-heading">
-            Thanks for subscribing!
+            Thanks for signing up
           </h1>
           <p className="text-lg text-theme-muted mb-8">
-            You'll receive a confirmation email shortly. Check your inbox to
-            confirm your subscription.
+            If we need you to confirm your address, an email with a link is on
+            its way. Follow it and you're subscribed.
           </p>
           <LinkButton href="/" variant="primary">
             Back to Home

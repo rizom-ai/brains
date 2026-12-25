@@ -41,6 +41,7 @@ import {
   clearingOldCookies,
   linkMail,
   type AccessRuntime,
+  type ListChangeResult,
 } from "./access";
 import {
   newsletterSubscribersContract,
@@ -191,7 +192,7 @@ function accessRuntime(
         ? "sent"
         : "unavailable";
     },
-    changeList: async (change): Promise<"done" | "failed" | "unavailable"> => {
+    changeList: async (change): Promise<ListChangeResult> => {
       const changed = await runtime.messaging.request(
         newsletterSubscribersContract,
         change,

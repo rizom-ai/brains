@@ -390,7 +390,7 @@ describe("the newsletter, for those who did not decline", () => {
     const s = setup();
     await verified(s, "reader@example.com", true);
     expect(s.changes).toEqual([
-      { action: "subscribe", email: "reader@example.com" },
+      { action: "subscribe", email: "reader@example.com", confirmed: true },
     ]);
     const consent = await s.access.consentOf("reader@example.com");
     expect(consent).toEqual({
@@ -423,7 +423,7 @@ describe("the newsletter, for those who did not decline", () => {
     s.list.answers = "done";
     expect(await s.access.syncList()).toBe(1);
     expect(s.changes).toEqual([
-      { action: "subscribe", email: "reader@example.com" },
+      { action: "subscribe", email: "reader@example.com", confirmed: true },
     ]);
     expect((await s.access.consentOf("reader@example.com"))?.list).toBe(
       "added",
@@ -437,7 +437,7 @@ describe("the newsletter, for those who did not decline", () => {
     s.clock.now += 60_000;
     await verified(s, "reader@example.com", false);
     expect(s.changes).toEqual([
-      { action: "subscribe", email: "reader@example.com" },
+      { action: "subscribe", email: "reader@example.com", confirmed: true },
       { action: "unsubscribe", email: "reader@example.com" },
     ]);
     expect((await s.access.consentOf("reader@example.com"))?.list).toBe(
@@ -883,7 +883,7 @@ describe("a code from the email, for a browser or app the link does not open in"
       left: DRAWS_PER_DAY,
     });
     expect(s.changes).toEqual([
-      { action: "subscribe", email: "reader@example.com" },
+      { action: "subscribe", email: "reader@example.com", confirmed: true },
     ]);
   });
 });
