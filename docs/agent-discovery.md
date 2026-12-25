@@ -226,7 +226,8 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
   brain's own, and it is taken only when the document fits this brain's own
   schema for its type. It is readable by this brain's trusted users and
   never by the public, cannot be edited, is not written to the content
-  repo, and is never served onward to another brain.
+  repo, and is never served onward to another brain: a peer's question is
+  answered without the copies, however much this brain trusts that peer.
 - **A copy stays current while its owner shares it.** A daily check asks the
   owner again. New text replaces the copy. When the owner answers that it
   shares the entity no longer, the text is erased and a stub stays: the

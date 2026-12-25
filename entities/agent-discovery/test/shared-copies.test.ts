@@ -35,7 +35,9 @@ const note = defineEntity({
   metadata: z.object({ title: z.string() }),
 });
 
-const COPY_ID = "peer-example--note--pricing";
+const COPY_ID = "peer-example--note--pricing--9056d31d8e5ffe98";
+/** The id the same copy got before a copy's id told every address apart. */
+const EARLIER_COPY_ID = "peer-example--note--pricing";
 
 const attestation = {
   signedAt: "2026-11-26T08:00:00.000Z",
@@ -43,12 +45,16 @@ const attestation = {
   signature: "c2lnbmVk",
 };
 
-function served(markdown: string, contentHash = "hash-1"): unknown {
+function served(
+  markdown: string,
+  contentHash = "hash-1",
+  id = "pricing",
+): unknown {
   return {
     status: "found",
     entity: {
       entityType: "note",
-      id: "pricing",
+      id,
       markdown,
       contentHash,
       attestation,
@@ -270,6 +276,87 @@ describe("taking a copy of what a peer shares", () => {
         metadata: expect.objectContaining({ title: "Pricing 2027" }),
       }),
     ]);
+    await harness.reset();
+  });
+
+  it("keeps apart two entities whose ids read the same as a slug", async () => {
+    const ids = ["a.b", "a-b", "a_b", "a/b", "A-b"];
+    const { harness } = await brain(({ id }) =>
+      served(`---\ntitle: Pricing\n---\nThe text of ${id}.`, "hash-1", id),
+    );
+
+    for (const id of ids) expectSuccess(await take(harness, id));
+
+    const held = await copies(harness);
+    expect(new Set(held.map(({ id }) => id)).size).toBe(ids.length);
+    expect(
+      held
+        .map(({ content, metadata }) => [metadata["address"], content])
+        .sort(),
+    ).toEqual(
+      ids
+        .map((id) => [`@peer.example/note/${id}`, `The text of ${id}.`])
+        .sort(),
+    );
+    await harness.reset();
+  });
+
+  it("finds a copy taken under an earlier form of id, and keeps that id", async () => {
+    const { harness } = await brain(
+      () => served("---\ntitle: Pricing 2027\n---\nNext year.", "hash-2"),
+      () => ({
+        status: "found",
+        entities: [{ entityType: "note", id: "pricing", title: "Pricing" }],
+      }),
+    );
+    await harness.getEntityService().createEntity({
+      entity: {
+        id: EARLIER_COPY_ID,
+        entityType: "shared-copy",
+        content: "What we charge.",
+        metadata: {
+          title: "Pricing",
+          address: "@peer.example/note/pricing",
+          sourceState: "active",
+          sourceContentHash: "hash-1",
+          receivedAt: attestation.signedAt,
+          sourceSignedAt: attestation.signedAt,
+          sourceKeyId: attestation.keyId,
+          sourceSignature: attestation.signature,
+        },
+        visibility: "shared",
+        created: attestation.signedAt,
+        updated: attestation.signedAt,
+      },
+    });
+
+    const listed = await harness.executeTool("agent_shared_entities", {
+      agent: "peer.example",
+      action: "list",
+    });
+    expectSuccess(listed);
+    expect(listed.data).toMatchObject({ entities: [{ copied: true }] });
+
+    await refresh(harness);
+    expectSuccess(await take(harness));
+    expect(await copies(harness)).toEqual([
+      expect.objectContaining({ id: EARLIER_COPY_ID, content: "Next year." }),
+    ]);
+
+    const drop = await harness.executeTool("agent_shared_entities", {
+      agent: "peer.example",
+      action: "drop",
+      entityType: "note",
+      id: "pricing",
+    });
+    expectConfirmation(drop);
+    expectSuccess(
+      await harness.executeTool(
+        "agent_shared_entities",
+        confirmationArgs(drop),
+      ),
+    );
+    expect(await copies(harness)).toEqual([]);
     await harness.reset();
   });
 

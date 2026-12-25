@@ -3,6 +3,7 @@ import { guestInterfaceType } from "@brains/contracts/chat";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import type { AgentConfig, ChatContext } from "./agent-types";
+import { readForTurn } from "./turn-reads";
 
 export interface AgentContextFetchDeps {
   logger: Logger;
@@ -26,22 +27,25 @@ export async function fetchAgentContext(
     userPermissionLevel: ChatContext["userPermissionLevel"];
   },
 ): Promise<AgentContextItem[] | undefined> {
-  if (params.interfaceType === guestInterfaceType || !deps.agentContextProvider)
+  const { agentContextProvider } = deps;
+  if (params.interfaceType === guestInterfaceType || !agentContextProvider)
     return undefined;
 
   try {
-    return await deps.agentContextProvider({
-      ...(params.phase ? { phase: params.phase } : {}),
-      ...(params.confirmedAction && {
-        confirmedAction: params.confirmedAction,
+    return await readForTurn(params.interfaceType, () =>
+      agentContextProvider({
+        ...(params.phase ? { phase: params.phase } : {}),
+        ...(params.confirmedAction && {
+          confirmedAction: params.confirmedAction,
+        }),
+        conversationId: params.conversationId,
+        message: params.message,
+        interfaceType: params.interfaceType,
+        channelId: params.channelId,
+        channelName: params.channelName,
+        userPermissionLevel: params.userPermissionLevel ?? "public",
       }),
-      conversationId: params.conversationId,
-      message: params.message,
-      interfaceType: params.interfaceType,
-      channelId: params.channelId,
-      channelName: params.channelName,
-      userPermissionLevel: params.userPermissionLevel ?? "public",
-    });
+    );
   } catch (error) {
     // Agent context is optional enrichment. A provider that fails leaves the
     // turn without extra context rather than dropping the user's message.
