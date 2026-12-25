@@ -2,6 +2,18 @@ import { describe, expect, it } from "bun:test";
 import { getAgentDiscoveryInstructions } from "../src/lib/agent-instructions";
 
 describe("getAgentDiscoveryInstructions", () => {
+  it("distinguishes a question for the same peer from finding an expert", () => {
+    const instructions = getAgentDiscoveryInstructions();
+    expect(instructions).toContain("To find an expert or recommend a peer");
+    expect(instructions).toContain(
+      "For a follow-up to that peer about its skills, propose a fresh agent_call to the same id for review",
+    );
+    expect(instructions).toContain("Drafts stay here without tools");
+    expect(instructions).toContain(
+      "Peer messages require recipient and text review",
+    );
+  });
+
   it("keeps the stable agent tool contracts concise", () => {
     const instructions = getAgentDiscoveryInstructions();
 
@@ -40,6 +52,13 @@ describe("getAgentDiscoveryInstructions", () => {
       "agent_connect only to verify and save a new domain/URL",
     );
     expect(instructions).toContain("returned entity id/domain");
+    expect(instructions).toContain("search agents once");
+    expect(instructions).toContain("use only a clear name match");
+    expect(instructions).toContain("Report a refused save separately");
+    expect(instructions).toContain("I couldn't find a clear match for <name>");
+    expect(instructions).toContain(
+      "Omit other hits, even a refused save target",
+    );
     expect(instructions).toContain(
       "Without agent_call, refuse individual contact without tools",
     );

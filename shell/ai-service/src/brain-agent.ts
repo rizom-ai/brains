@@ -149,6 +149,55 @@ const unscriptedStart = z.object({
   ]),
 });
 
+const permissionDenied = z.object({
+  success: z.literal(false),
+  code: z.literal("permission_denied"),
+  error: z.string(),
+});
+const completed = z.object({ success: z.literal(true) });
+
+const agentLookup = z.object({
+  scope: z.object({ kind: z.literal("type"), entityType: z.literal("agent") }),
+});
+const separateLookup =
+  "Report the denied action separately. Continue any other requested work. For expertise or broader discovery, follow normal search guidance. Only for an exact name lookup: compare the requested name with entity.metadata.name. One exact match settles it even among similar hits; give requested facts from that record (domain: entity.id). If several match, ask which one. If none match, including empty results with belowThreshold, do not lower minScore or suggest alternatives unless requested. Say you found no clear match, not that the contact doesn't exist. Omit unrelated hits even if one matches the denied request.";
+
+type ReceiptRequests = WeakMap<object, NonNullable<Tool["agentReceipt"]>>;
+
+// Ask for a short reply on the original call, never on a separate restoration
+// step. Keep this hint off the wire to handlers, approvals and stored arguments.
+function offerReceipt(t: Tool, requests: ReceiptRequests): Tool {
+  const outcome = t.agentReceipt;
+  if (!outcome) return t;
+  const view = t.modelInput;
+  const shape = view ? view.inputSchema() : t.inputSchema;
+  if (
+    Object.hasOwn(shape, "onlyTask") ||
+    Object.hasOwn(t.inputSchema, "onlyTask")
+  )
+    return t;
+  const onlyTask = z
+    .boolean()
+    .optional()
+    .describe(
+      "True for one task even if approval is needed. False if any other work was requested, even conditionally.",
+    );
+  return {
+    ...t,
+    modelInput: {
+      ...(view ?? { preserveInput: true }),
+      inputSchema: () => ({ ...shape, onlyTask }),
+      toToolInput: ({ onlyTask: single, ...args }): Record<string, unknown> => {
+        const input = view ? view.toToolInput(args) : args;
+        if (single !== true) return input;
+        const marked = { ...input };
+        requests.set(marked, outcome);
+        return marked;
+      },
+    },
+  };
+}
+
 const rejectedRepeat = z.object({
   input: z.object({ repeatAfter: z.string().min(1) }),
   output: z.object({
@@ -336,6 +385,60 @@ export function createBrainAgentFactory(
               : firstStepReminder(messages.at(-1), context);
           return reminder ? { messages: [...messages, reminder] } : lookup;
         }
+        // A compound or unmarked request keeps its full tool and step budget.
+        const receipts = runtimeContext["receiptRequests"];
+        const followUp = runtimeContext["receiptFollowUp"];
+        const result = last.toolResults[0];
+        const requested =
+          receipts instanceof WeakMap && result
+            ? receipts.get(result.input)
+            : undefined;
+        if (
+          steps.length === 1 &&
+          Array.isArray(followUp) &&
+          result &&
+          last.toolCalls.length === 1 &&
+          last.toolResults.length === 1 &&
+          ((requested === "denial" &&
+            permissionDenied.safeParse(result.output).success) ||
+            (requested === "success" &&
+              completed.safeParse(result.output).success))
+        ) {
+          // Keep authorized local lookup and specialist discovery one call
+          // away. Neither should spend a step just restoring the catalogue.
+          return { activeTools: followUp };
+        }
+        // Weak search hits can include the earlier, refused target. Keep
+        // these outcomes separate without promoting any result to instructions.
+        const opening = steps[0];
+        if (
+          steps.length === 2 &&
+          receipts instanceof WeakMap &&
+          opening?.toolCalls.length === 1 &&
+          opening.toolResults.length === 1 &&
+          opening.toolResults[0]?.toolName === "agent_connect" &&
+          permissionDenied.safeParse(opening.toolResults[0].output).success &&
+          last.toolCalls.length === 1 &&
+          last.toolResults.length === 1 &&
+          result?.toolName === "system_search" &&
+          agentLookup.safeParse(result.input).success &&
+          completed.safeParse(result.output).success
+        ) {
+          return {
+            messages: [
+              ...messages,
+              { role: "system" as const, content: separateLookup },
+            ],
+          };
+        }
+        // The SDK carries step messages forward. A later search or retry
+        // must not inherit guidance about the first lookup.
+        if (steps.length === 3 && receipts instanceof WeakMap) {
+          const history = messages.filter(
+            (m) => m.role !== "system" || m.content !== separateLookup,
+          );
+          if (history.length !== messages.length) return { messages: history };
+        }
         // A follow-up call hands control back to the tool-choosing model.
         const answer =
           answerModel &&
@@ -409,9 +512,19 @@ export function createBrainAgentFactory(
         const presented = personalSearch
           ? localMemberTools(allowedTools)
           : allowedTools;
+        const receipts: ReceiptRequests | undefined =
+          !guest &&
+          toolOptions.strictTools &&
+          !answerModel &&
+          stepLimit >= 5 &&
+          allowedTools.length > 1
+            ? new WeakMap()
+            : undefined;
         // Convert tools with proper context from call options
         const toolsWithContext = convertToSDKTools(
-          presented,
+          receipts
+            ? presented.map((t) => offerReceipt(t, receipts))
+            : presented,
           {
             conversationId: callOptions.conversationId,
             channelId: callOptions.channelId,
@@ -476,6 +589,22 @@ export function createBrainAgentFactory(
           ...settings,
           runtimeContext: {
             ...settings.runtimeContext,
+            // The SDK resolves load_tool only against active deferred names.
+            // Include those candidates, not their schemas or an unrelated
+            // plugin with a colliding loader name.
+            receiptFollowUp: receipts
+              ? Object.keys(tools).filter(
+                  (name) =>
+                    name === "system_search" ||
+                    // Peer instructions require a refusal when these tools
+                    // are absent. Don't turn a shorter list into a denial.
+                    name === "agent_call" ||
+                    name === "agent_set_standing" ||
+                    (tools !== toolsWithContext &&
+                      (name === "load_tool" || tools[name]?.deferLoading)),
+                )
+              : undefined,
+            receiptRequests: receipts,
             incomingPeer: callOptions.interfaceType === "a2a",
             networkOnly: toolOptions.strictTools && network && !direct,
             guestSearch,

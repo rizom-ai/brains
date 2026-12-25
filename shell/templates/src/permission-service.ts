@@ -198,7 +198,15 @@ export interface PermissionConfig {
   groupActions?: GroupActionPolicyConfigInput;
 }
 
+// The shell and a bundled model can have different copies of this class.
+// This in-process marker classifies an existing refusal, never grants access.
+const entityActionDenial = Symbol.for("rizom.entity-action-permission-denial");
+
 export class EntityActionPermissionError extends Error {
+  static isDenial(error: unknown): error is EntityActionPermissionError {
+    return Error.isError(error) && Object.hasOwn(error, entityActionDenial);
+  }
+
   public readonly entityType: string;
   public readonly action: EntityAction;
   public readonly callerLevel: UserPermissionLevel;
@@ -213,6 +221,7 @@ export class EntityActionPermissionError extends Error {
     super(
       `${ACTION_LABELS[input.action]} \`${input.entityType}\` requires ${LEVEL_LABELS[input.requiredLevel]} permission; your current permission is ${LEVEL_LABELS[input.callerLevel]}.`,
     );
+    Object.defineProperty(this, entityActionDenial, { value: true });
     this.name = "EntityActionPermissionError";
     this.entityType = input.entityType;
     this.action = input.action;

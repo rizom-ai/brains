@@ -128,7 +128,12 @@ describe("the action board's registered surface", () => {
     if (!tool) throw new Error("Missing Board action tool");
     const check = tool.agentVariant?.("trusted")?.agentRequest;
     if (!check) throw new Error("Missing Board request check");
-    expect(check({ action: "note" })).toContain("note");
+    const note = check({ action: "note" });
+    expect(note).toContain("explicitly ask");
+    expect(note).toContain("with a note");
+    expect(note).toContain("verbatim clause");
+    expect(note).toContain("reason alone");
+    expect(note).toContain("negations");
     expect(check({ action: "update" })).toBeUndefined();
     expect(check({ action: "finish" })).toBeUndefined();
     expect(tool.agentRequest).toBeUndefined();

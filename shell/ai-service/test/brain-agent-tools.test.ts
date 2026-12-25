@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import type { Tool } from "@brains/mcp-service";
+import type { Tool, ToolResponse } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
 import { MockLanguageModelV3 } from "ai/test";
 import { createMockMessageBus } from "@brains/messaging-service/test";
@@ -170,6 +170,479 @@ describe("tools offered to the agent", () => {
       "Manage access",
     );
   });
+
+  it.each([
+    [
+      "completed action",
+      { success: true, data: { updated: 2 } },
+      true,
+      true,
+      6,
+    ],
+    ["short loop", { success: true, data: { updated: 2 } }, true, false, 4],
+    [
+      "policy denial",
+      { success: false, code: "permission_denied", error: "Admin only" },
+      false,
+      true,
+      6,
+    ],
+    ["ordinary read", { success: true, data: { updated: 2 } }, false, false, 6],
+    ["input error", { success: false, error: "Supply an id" }, true, false, 6],
+    [
+      "untyped failure",
+      { success: false, error: "permission_denied" },
+      false,
+      false,
+      6,
+    ],
+  ] as const)(
+    "offers a compact reply only for a final result: %s",
+    async (_, output, receipt, compact, stepLimit) => {
+      const first = {
+        ...tool("action"),
+        agentReceipt: receipt ? ("success" as const) : ("denial" as const),
+        handler: mock(async () => output),
+      };
+      const other = tool("read");
+      const search = tool("system_search");
+      const direct = tool("agent_call");
+      const standing = tool("agent_set_standing");
+      const hidden = tool("unavailable");
+      const specialist = {
+        ...tool("apps_setup"),
+        agentSpecialty: "Set up apps",
+      };
+      const scripted = ["action", "load_tool", "apps_setup"];
+      let single = false;
+      let index = 0;
+      const model = new MockLanguageModelV3({
+        doGenerate: async (): Promise<ModelResponse> => {
+          const name = scripted[index++];
+          if (!name) return answer();
+          return {
+            ...answer(),
+            content: [
+              {
+                type: "tool-call",
+                toolCallId: `call${index}`,
+                toolName: name,
+                input:
+                  name === "load_tool"
+                    ? JSON.stringify({ query: "apps_setup" })
+                    : name === "action" && stepLimit >= 5
+                      ? JSON.stringify({ onlyTask: single })
+                      : "{}",
+              },
+            ],
+            finishReason: { unified: "tool-calls", raw: "tool-calls" },
+          };
+        },
+      });
+      const agent = createBrainAgentFactory({
+        model,
+        modelId: "openai:gpt-4o",
+        messageBus: createMockMessageBus(),
+      })({
+        identity: {
+          name: "Test",
+          role: "Reader",
+          purpose: "Answer",
+          values: [],
+        },
+        stepLimit,
+        tools: [first, other, search, direct, standing, specialist, hidden],
+        getToolsForPermission: () => [
+          first,
+          other,
+          ...(receipt ? [standing] : [search, direct]),
+          specialist,
+        ],
+      });
+      const response = await agent.generate({
+        messages: [
+          { role: "user", content: "Do the task, then set up the app." },
+        ],
+        options: {
+          conversationId: "test",
+          interfaceType: "cli",
+          userPermissionLevel: "trusted",
+        },
+      });
+      // Peer guidance distinguishes unavailable capabilities from available
+      // ones. Never hide an authorized one or add a missing one.
+      const available = receipt
+        ? ["agent_set_standing"]
+        : ["system_search", "agent_call"];
+      const full = ["action", "read", ...available, "load_tool"];
+      const loaded = [
+        "action",
+        "read",
+        ...available,
+        "apps_setup",
+        "load_tool",
+      ];
+      const followUp = [...available, "load_tool"];
+      const calls = model.doGenerateCalls;
+      const opening = JSON.stringify(calls[0]?.tools);
+      if (stepLimit >= 5) {
+        expect(opening).toContain("onlyTask");
+        expect(opening).toContain(
+          "True for one task even if approval is needed",
+        );
+        expect(opening).toContain(
+          "False if any other work was requested, even conditionally",
+        );
+      } else {
+        expect(opening).not.toContain("onlyTask");
+      }
+      expect(calls.map((call) => call.tools?.map((t) => t.name))).toEqual([
+        full,
+        full,
+        loaded,
+        loaded,
+      ]);
+      expect(response.text).toBe("Hello.");
+      expect(JSON.stringify(calls[1]?.tools)).not.toContain("unavailable");
+      expect(first.handler).toHaveBeenCalledTimes(1);
+      expect(other.handler).not.toHaveBeenCalled();
+      expect(specialist.handler).toHaveBeenCalledTimes(1);
+      expect(hidden.handler).not.toHaveBeenCalled();
+
+      // A new request starts with the ordinary tools and can finish in
+      // two steps without reloading anything or replaying the action.
+      index = 0;
+      single = true;
+      scripted.length = 1;
+      const start = calls.length;
+      const reply = await agent.generate({
+        messages: [{ role: "user", content: "Just do the task." }],
+        options: {
+          conversationId: "test",
+          interfaceType: "cli",
+          userPermissionLevel: "trusted",
+        },
+      });
+      expect(reply.text).toBe("Hello.");
+      expect(
+        calls.slice(start).map((call) => call.tools?.map((t) => t.name)),
+      ).toEqual([full, compact ? followUp : full]);
+      expect(first.handler).toHaveBeenCalledTimes(2);
+      expect(
+        first.handler.mock.calls.map((args: unknown[]) => args[0]),
+      ).toEqual([{}, {}]);
+      expect(specialist.handler).toHaveBeenCalledTimes(1);
+
+      if (!compact) return;
+      // Local lookups and specialist loading must not cost an extra call.
+      scripted.push(
+        ...(receipt ? ["load_tool", "apps_setup"] : ["system_search"]),
+      );
+      index = 0;
+      const from = calls.length;
+      const additional = await agent.generate({
+        messages: [{ role: "user", content: "Then do the additional work." }],
+        options: {
+          conversationId: "test",
+          interfaceType: "cli",
+          userPermissionLevel: "trusted",
+        },
+      });
+      expect(additional.text).toBe("Hello.");
+      expect(
+        calls.slice(from).map((call) => call.tools?.map((t) => t.name)),
+      ).toEqual(
+        receipt ? [full, followUp, loaded, loaded] : [full, followUp, full],
+      );
+      const guidance = "Report the denied action separately";
+      expect(JSON.stringify(calls.at(-1)?.prompt)).not.toContain(guidance);
+      expect(JSON.stringify(calls[from]?.prompt)).not.toContain(guidance);
+      expect(search.handler).toHaveBeenCalledTimes(receipt ? 0 : 1);
+      expect(specialist.handler).toHaveBeenCalledTimes(receipt ? 2 : 1);
+      expect(first.handler).toHaveBeenCalledTimes(3);
+      expect(hidden.handler).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([false, true])(
+    "checks the prepared projection for an onlyTask collision: %s",
+    async (collision) => {
+      let prepared = false;
+      const action: Tool = {
+        ...tool("action"),
+        agentReceipt: "success",
+        modelInput: {
+          prepare: async () => {
+            await Promise.resolve();
+            prepared = true;
+          },
+          // The SDK's construction-time catalog has the opposite shape.
+          // Only the prepared projection may decide who owns onlyTask.
+          inputSchema: () =>
+            prepared === collision
+              ? { onlyTask: z.string() }
+              : { label: z.string() },
+          toToolInput: (input) => {
+            expect(Object.keys(input)).toEqual([
+              collision ? "onlyTask" : "label",
+            ]);
+            return { value: input[collision ? "onlyTask" : "label"] };
+          },
+        },
+      };
+      const tools = [action, tool("read")];
+      let first = true;
+      const model = new MockLanguageModelV3({
+        doGenerate: async (): Promise<ModelResponse> => {
+          if (!first) return answer();
+          first = false;
+          return {
+            ...answer(),
+            content: [
+              {
+                type: "tool-call",
+                toolCallId: "first",
+                toolName: action.name,
+                input: JSON.stringify(
+                  collision
+                    ? { onlyTask: "plan" }
+                    : { label: "plan", onlyTask: true },
+                ),
+              },
+            ],
+            finishReason: { unified: "tool-calls", raw: "tool-calls" },
+          };
+        },
+      });
+      const agent = createBrainAgentFactory({
+        model,
+        modelId: "openai:gpt-4o",
+        messageBus: createMockMessageBus(),
+      })({
+        identity: {
+          name: "Test",
+          role: "Reader",
+          purpose: "Answer",
+          values: [],
+        },
+        tools,
+        getToolsForPermission: () => tools,
+      });
+      await agent.generate({
+        messages: [{ role: "user", content: "Do the task." }],
+        options: {
+          conversationId: "test",
+          interfaceType: "cli",
+          userPermissionLevel: "admin",
+        },
+      });
+      expect(action.handler).toHaveBeenCalledWith(
+        { value: "plan" },
+        expect.anything(),
+      );
+      expect(model.doGenerateCalls[1]?.tools?.map((t) => t.name) ?? []).toEqual(
+        collision ? ["action", "read"] : [],
+      );
+    },
+  );
+
+  it.each([5, 6])(
+    "keeps room to report a scan, read and specialist action in %i steps",
+    async (stepLimit) => {
+      const scan = {
+        ...tool("agent_scan_directories"),
+        agentReceipt: "success" as const,
+      };
+      const read = tool("read");
+      const setup = { ...tool("apps_setup"), agentSpecialty: "Set up apps" };
+      const tools = [scan, read, setup];
+      const pending = [
+        scan.name,
+        read.name,
+        ...(stepLimit === 6 ? [read.name] : []),
+        "load_tool",
+        setup.name,
+      ];
+      let id = 0;
+      const model = new MockLanguageModelV3({
+        doGenerate: async (options): Promise<ModelResponse> => {
+          const available = options.tools?.map((t) => t.name) ?? [];
+          const name = pending.shift();
+          if (!name) return answer();
+          expect(available).toContain(name);
+          return {
+            ...answer(),
+            content: [
+              {
+                type: "tool-call",
+                toolCallId: `call${++id}`,
+                toolName: name,
+                input:
+                  name === "load_tool"
+                    ? JSON.stringify({ query: setup.name })
+                    : name === read.name
+                      ? JSON.stringify({ value: `record-${id}` })
+                      : "{}",
+              },
+            ],
+            finishReason: { unified: "tool-calls", raw: "tool-calls" },
+          };
+        },
+      });
+      const agent = createBrainAgentFactory({
+        model,
+        modelId: "openai:gpt-4o",
+        messageBus: createMockMessageBus(),
+      })({
+        identity: {
+          name: "Test",
+          role: "Reader",
+          purpose: "Answer",
+          values: [],
+        },
+        stepLimit,
+        tools,
+        getToolsForPermission: () => tools,
+      });
+      const response = await agent.generate({
+        messages: [
+          {
+            role: "user",
+            content:
+              "Scan, read the plan, then set up its app and report back.",
+          },
+        ],
+        options: {
+          conversationId: "test",
+          interfaceType: "cli",
+          userPermissionLevel: "admin",
+        },
+      });
+      expect(scan.handler).toHaveBeenCalledTimes(1);
+      expect(read.handler).toHaveBeenCalledTimes(stepLimit - 4);
+      expect(setup.handler).toHaveBeenCalledTimes(1);
+      expect(response.text).toBe("Hello.");
+      expect(model.doGenerateCalls).toHaveLength(stepLimit);
+    },
+  );
+
+  it.each([
+    ["agent_connect", "agent", "single", true],
+    ["agent_connect", "note", "single", false],
+    ["system_create", "agent", "single", false],
+    ["agent_connect", "agent", "failed", false],
+    ["agent_connect", "agent", "repeat", false],
+    ["agent_connect", "agent", "after-note", false],
+  ] as const)(
+    "limits directory reminders after denied %s to one successful lookup: %s (%s)",
+    async (action, entityType, scenario, remind) => {
+      const reads = new Set<string>();
+      const tools: Tool[] = [
+        {
+          ...tool(action),
+          handler: async () => ({
+            success: false,
+            code: "permission_denied",
+            error: "Admin only",
+          }),
+        },
+        {
+          ...tool("system_search"),
+          inputSchema: {
+            scope: z.object({
+              kind: z.literal("type"),
+              entityType: z.string(),
+            }),
+          },
+          handler: async (_, context): Promise<ToolResponse> => {
+            context.noteGroupRecords?.(["grp_board"]);
+            if (scenario === "failed")
+              return { success: false, error: "Unavailable" };
+            return { success: true, data: { results: [] } };
+          },
+        },
+      ];
+      const multiple = scenario === "repeat" || scenario === "after-note";
+      const sequence = [action, "system_search"];
+      if (multiple) sequence.push("system_search");
+      const model = new MockLanguageModelV3({
+        doGenerate: async (): Promise<ModelResponse> => {
+          const name = sequence.shift();
+          if (!name) return answer();
+          const type =
+            scenario === "after-note" && sequence.length ? "note" : entityType;
+          return {
+            ...answer(),
+            content: [
+              {
+                type: "tool-call",
+                toolCallId: `${name}-${sequence.length}`,
+                toolName: name,
+                input:
+                  name === action
+                    ? "{}"
+                    : JSON.stringify({
+                        scope: { kind: "type", entityType: type },
+                      }),
+              },
+            ],
+            finishReason: { unified: "tool-calls", raw: "tool-calls" },
+          };
+        },
+      });
+      const agent = createBrainAgentFactory({
+        model,
+        modelId: "openai:gpt-4o",
+        messageBus: createMockMessageBus(),
+      })({
+        identity: {
+          name: "Test",
+          role: "Reader",
+          purpose: "Answer",
+          values: [],
+        },
+        tools,
+        getToolsForPermission: () => tools,
+      });
+      await agent.generate({
+        messages: [
+          { role: "user", content: "Try the save, then look this up." },
+        ],
+        options: {
+          conversationId: "test",
+          interfaceType: "cli",
+          userPermissionLevel: "trusted",
+          groupReads: reads,
+        },
+      });
+      expect([...reads]).toEqual(["grp_board"]);
+      expect(model.doGenerateCalls).toHaveLength(multiple ? 4 : 3);
+      if (multiple) {
+        expect(
+          JSON.stringify(model.doGenerateCalls[2]?.prompt).includes(
+            "Report the denied action separately",
+          ),
+        ).toBe(scenario === "repeat");
+      }
+      const last = model.doGenerateCalls.at(-1)?.prompt ?? [];
+      const guidance = last.find(
+        (m) =>
+          m.role === "system" &&
+          m.content.includes("Report the denied action separately"),
+      );
+      expect(!!guidance).toBe(remind);
+      if (remind) {
+        expect(guidance?.content).toContain("entity.metadata.name");
+        expect(guidance?.content).toContain("Only for an exact name lookup:");
+        expect(guidance?.content).toContain(
+          "For expertise or broader discovery, follow normal search guidance",
+        );
+        expect(guidance?.content).toContain("do not lower minScore");
+        expect(guidance?.content).toContain("entity.id");
+        expect(guidance?.content).toContain("no clear match");
+      }
+    },
+  );
 
   it("keeps provider web search off during tool-free approval replies", async () => {
     const hosted = "anthropic:claude-sonnet-4-5";

@@ -6,6 +6,7 @@ import {
 import { describe, expect, it, beforeEach, spyOn } from "bun:test";
 import { authenticatedUserId } from "@brains/contracts";
 import { createSystemTools } from "../../src/system/tools";
+import { entityActionRefusal } from "../../src/system/entity-action-policy";
 import {
   createInputSchema,
   createOutputSchema,
@@ -21,7 +22,11 @@ import type {
 } from "@brains/entity-service";
 import type { Tool, ToolContext, ToolResponse } from "@brains/mcp-service";
 import type { IConversationService } from "@brains/conversation-service";
-import { PermissionService, type UserPermissionLevel } from "@brains/templates";
+import {
+  EntityActionPermissionError,
+  PermissionService,
+  type UserPermissionLevel,
+} from "@brains/templates";
 import { z } from "@brains/utils/zod";
 import { slugify } from "@brains/utils/string-utils";
 
@@ -2767,6 +2772,40 @@ A saved research link.`;
     expect(services.getLastEnqueuedJob()).toBeUndefined();
   });
 
+  it("handles a denial outside the local Error chain only for agent calls", async () => {
+    const denial = new EntityActionPermissionError({
+      entityType: "summary",
+      action: "create",
+      callerLevel: "trusted",
+      requiredLevel: "admin",
+    });
+    Object.setPrototypeOf(denial, null);
+    expect(denial).not.toBeInstanceOf(Error);
+    services.permissionService = new PermissionService({
+      entityActions: { summary: { create: "admin" } },
+    });
+    spyOn(
+      services.permissionService,
+      "assertEntityActionAllowed",
+    ).mockImplementation(() => {
+      throw denial;
+    });
+    const context = buildContext({ userPermissionLevel: "trusted" });
+    await expect(
+      entityActionRefusal(services, "summary", "create", context),
+    ).rejects.toBe(denial);
+    expect(
+      await entityActionRefusal(services, "summary", "create", {
+        ...context,
+        toolCallId: "agent-call",
+      }),
+    ).toEqual({
+      success: false,
+      error: denial.message,
+      code: "permission_denied",
+    });
+  });
+
   it("should enforce entity action policy before generic direct create", async () => {
     services.permissionService = new PermissionService({
       entityActions: {
@@ -2780,11 +2819,12 @@ A saved research link.`;
         entityType: "summary",
         content: "Protected summary",
       },
-      { userPermissionLevel: "trusted" },
+      { userPermissionLevel: "trusted", toolCallId: "call-1" },
     );
 
     expect(result).toMatchObject({
       success: false,
+      code: "permission_denied",
       error:
         "Creating `summary` requires Admin permission; your current permission is Trusted.",
     });
@@ -2814,6 +2854,7 @@ A saved research link.`;
       { userPermissionLevel: "trusted" },
     );
 
+    expect(result).not.toHaveProperty("code");
     expect(result).toMatchObject({
       success: false,
       error:

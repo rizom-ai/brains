@@ -287,7 +287,7 @@ export const boardNote: ActionDefinition<
   description:
     "Append a note to an existing Board card under the caller's name. A reason for moving a card is not a request for a note. For deadlines or assignments use update.",
   agentRequest:
-    "Did the user explicitly ask to record a note or comment on a card? Explaining why to move, close or reschedule a card is not a request for a note. A request to both move and leave a note counts. Advice, negations and hypothetical notes do not.",
+    "Did the user explicitly ask to record a note or comment on a card? A move requested with a note to add counts; a reason alone does not. Reject advice, negations, hypothetical or merely quoted requests. If requested, quote the short verbatim clause asking for the note, not the entire move.",
   permission: "trusted",
   input: noteInput,
   output: moveResultSchema,

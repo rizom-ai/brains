@@ -1,5 +1,8 @@
-import type { EntityAction } from "@brains/templates";
 import { makingPublicRefusal } from "@brains/entity-service";
+import {
+  EntityActionPermissionError,
+  type EntityAction,
+} from "@brains/templates";
 import { actingPermissionLevel, type Tool } from "@brains/mcp-service";
 import type { SystemServices } from "./types";
 
@@ -18,7 +21,9 @@ export async function entityActionRefusal(
   context: ToolContext,
   /** Whether the action is asked for to make an entry public. */
   toPublic = false,
-): Promise<{ success: false; error: string } | undefined> {
+): Promise<
+  { success: false; error: string; code?: "permission_denied" } | undefined
+> {
   const { actor } = context;
   const groups =
     actor.kind === "user" ? await services.memberGroupNames(actor) : [];
@@ -33,7 +38,9 @@ export async function entityActionRefusal(
   } catch (error) {
     if (action === "publish" && toPublic)
       return { success: false, error: makingPublicRefusal(entityType, error) };
-    if (error instanceof Error) {
+    const denied =
+      !!context.toolCallId && EntityActionPermissionError.isDenial(error);
+    if (error instanceof Error || denied) {
       // What the system tools never write, a workspace's own action may.
       const elsewhere = systemToolsNeverWrite(services.permissionService)(
         entityType,
@@ -41,7 +48,16 @@ export async function entityActionRefusal(
       )
         ? " A workspace that owns it may: find its actions with workspace_read, then use workspace_run."
         : "";
-      return { success: false, error: `${error.message}${elsewhere}` };
+      return {
+        success: false,
+        error: `${error.message}${elsewhere}`,
+        // Only an agent loop needs to distinguish a final denial from a
+        // recoverable tool error. Keep direct clients' error shape unchanged.
+        ...(denied &&
+          !elsewhere && {
+            code: "permission_denied" as const,
+          }),
+      };
     }
     throw error;
   }

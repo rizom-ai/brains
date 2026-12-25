@@ -303,6 +303,8 @@ export interface Tool<TOutput = ToolResponse> {
   agentTool?: boolean;
   /** Short purpose shown in place of the full schema until the model requests it. */
   agentSpecialty?: string;
+  /** A model may request a short final reply on this outcome of a standalone task. */
+  agentReceipt?: "success" | "denial";
   /** Optional request check for the chat agent, evaluated on the original
    * turn independently of the tool choice. Not a permission or confirmation. */
   agentRequest?: (input: Record<string, unknown>) => string | undefined;

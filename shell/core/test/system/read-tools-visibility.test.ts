@@ -102,7 +102,7 @@ describe("read tool model contracts", () => {
     // Types the user names are searched at once, not after a broad search:
     // each further step resends the whole prompt.
     expect(tool?.description).toContain(
-      "When the user names entity types, search each with scope.kind type in the same step, without a broad search first.",
+      "For multiple named types, issue one scope.kind type call per type in parallel in the same step, without a broad search first.",
     );
     expect(tool?.description).toContain("default minScore of 0.5");
     expect(searchInputSchema.shape.minScore.description).toContain(
