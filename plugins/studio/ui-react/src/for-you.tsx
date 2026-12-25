@@ -105,7 +105,8 @@ export default function Personal({
       return result.sort((a, b) => b.at - a.at);
     },
   });
-  const data = plan.data;
+  const data = plan.isError ? undefined : plan.data;
+  const approvalPage = approvals.isError ? undefined : approvals.data;
   const since = data?.through ?? 0;
   const available = rooms.isError ? [] : (rooms.data?.rooms ?? []);
   const alerts = attention(available, focusOf, data?.rules ?? []);
@@ -153,7 +154,14 @@ export default function Personal({
     </a>
   );
   const changes = alerts.filter((a) => a.item.sentAt > since);
-  const projectChanges = projects.data?.filter((p) => p.at > since) ?? [];
+  const projectChanges = projects.isError
+    ? []
+    : (projects.data?.filter((p) => p.at > since) ?? []);
+  const latestSeen = Math.max(
+    since,
+    ...projectChanges.map((p) => p.at),
+    ...changes.map((a) => a.item.sentAt),
+  );
   const needs = alerts.filter(
     (a) => a.item.mentioned || a.reason === "Topic match",
   );
@@ -206,8 +214,12 @@ export default function Personal({
                   : "Your recent activity"}
               </strong>
               <p>
-                {changes.length} recent room alerts · {projectChanges.length}{" "}
-                projects with updates · {approvals.data?.items.length ?? "…"}{" "}
+                {rooms.isError || rooms.isLoading ? "…" : changes.length} recent
+                room alerts ·{" "}
+                {projects.isError || projects.isLoading
+                  ? "…"
+                  : projectChanges.length}{" "}
+                projects with updates · {approvalPage?.items.length ?? "…"}{" "}
                 conversations awaiting approval
               </p>
               {projects.isError && (
@@ -225,7 +237,9 @@ export default function Personal({
               {data &&
                 !projects.isError &&
                 !rooms.isError &&
-                !projects.isLoading && (
+                !projects.isLoading &&
+                !rooms.isLoading &&
+                latestSeen > since && (
                   <Button
                     type="button"
                     disabled={pending}
@@ -233,7 +247,7 @@ export default function Personal({
                       void save({
                         kind: "visit",
                         revision: data.revision,
-                        through: data.observed,
+                        through: Math.min(data.observed, latestSeen),
                       })
                     }
                   >
@@ -328,7 +342,7 @@ export default function Personal({
                     Assignment · {r.name}
                   </Button>
                 ))}
-              {approvals.data?.items.map((item) => (
+              {approvalPage?.items.map((item) => (
                 <div key={item.id}>
                   {link(
                     studioChatWorkspacePath("", item.id),
@@ -336,7 +350,7 @@ export default function Personal({
                   )}
                 </div>
               ))}
-              {approvals.data?.limited && (
+              {approvalPage?.limited && (
                 <small>
                   Only available conversations in the latest 100 are shown.
                 </small>
