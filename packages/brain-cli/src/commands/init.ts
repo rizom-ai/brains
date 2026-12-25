@@ -12,16 +12,14 @@ import { stringify } from "yaml";
 import pkg from "../../package.json" with { type: "json" };
 import sitePkg from "../../../site/package.json" with { type: "json" };
 import {
-  isStaleDeployDockerfile,
-  isStaleDeployScript,
-  matchesLegacyStandaloneDeployYml,
+  isGeneratedCopy,
   renderDeployWorkflow,
   renderDockerfile,
   renderDockerignore,
   renderExtractBrainConfigScript,
   renderKamalDeploy,
   renderPreDeployHook,
-  isPriorDeployHook,
+  isGeneratedWorkflow,
   renderProvisionWorkflow,
   renderPublishImageWorkflow,
   type DeployScriptName,
@@ -78,6 +76,11 @@ export interface ScaffoldOptions {
   imageModel?: string | undefined;
 }
 
+export interface ScaffoldResult {
+  /** Instance-relative deploy files left as they are, though they differ. */
+  keptDeployFiles: string[];
+}
+
 /**
  * Scaffold a new brain instance directory.
  *
@@ -100,8 +103,15 @@ export interface ScaffoldOptions {
  *
  * The `tsconfig.json` extends the public `@rizom/brain` instance config
  * so standalone apps share the same JSX/runtime authoring contract.
+ *
+ * With `deploy` on an existing directory, a deploy file is rewritten only when
+ * it is a copy an earlier version generated, or with `regen`. Any other copy
+ * that differs may hold the operator's edits: it stays, and is returned.
  */
-export function scaffold(dir: string, options: ScaffoldOptions): void {
+export function scaffold(
+  dir: string,
+  options: ScaffoldOptions,
+): ScaffoldResult {
   const existing = existsSync(join(dir, "brain.yaml"))
     ? parseBrainYaml(dir)
     : undefined;
@@ -127,15 +137,11 @@ export function scaffold(dir: string, options: ScaffoldOptions): void {
   }
 
   // Deploy files only with --deploy
-  if (options.deploy) {
-    writeDeployYml(dir, options.regen);
-    writePreDeployHook(dir, options.regen);
-    writeExtractBrainConfigScript(dir, options.regen);
-    writeDeployDockerfile(dir, options.regen);
-    writePublishWorkflow(dir, options.regen);
-    writeDeployWorkflow(dir, options.regen);
-    writeSharedDeployScripts(dir, options.regen);
-  }
+  if (!options.deploy) return { keptDeployFiles: [] };
+  const keptDeployFiles = renderDeployFiles(dir)
+    .filter((file) => writeDeployFile(dir, file, options.regen) === "kept")
+    .map((file) => file.path);
+  return { keptDeployFiles };
 }
 
 /**
@@ -178,75 +184,52 @@ export function deployRefusal(
 function writeScaffoldFile(
   path: string,
   content: string,
-  options: { executable?: boolean; overwrite?: boolean; mode?: number } = {},
+  options: { mode?: number } = {},
 ): void {
   mkdirSync(dirname(path), { recursive: true });
   try {
     writeFileSync(path, content, {
-      flag: options.overwrite ? "w" : "wx",
+      flag: "wx",
       mode: options.mode ?? 0o666,
     });
   } catch (err) {
-    if (
-      !options.overwrite &&
-      err instanceof Error &&
-      "code" in err &&
-      err.code === "EEXIST"
-    ) {
+    if (err instanceof Error && "code" in err && err.code === "EEXIST") {
       return;
     }
     throw err;
   }
-  if (options.executable) {
-    chmodSync(path, 0o755);
-  }
 }
 
-function writeReconcilableScaffoldFile(options: {
+/** A deploy file as this version generates it. */
+interface DeployFile {
+  /** Relative to the instance directory. */
   path: string;
   content: string;
   executable?: boolean;
-  shouldReconcile?: (current: string) => boolean;
-  regen?: boolean;
-}): void {
-  const {
-    path,
-    content,
-    executable = false,
-    shouldReconcile,
-    regen = false,
-  } = options;
+  /** Passes the secrets this brain's .env.schema names. */
+  passesSecrets?: boolean;
+}
+
+function writeDeployFile(
+  dir: string,
+  file: DeployFile,
+  regen = false,
+): "written" | "current" | "kept" {
+  const path = join(dir, file.path);
   mkdirSync(dirname(path), { recursive: true });
 
-  if (regen) {
-    writeFileSync(path, content);
-    if (executable) {
-      chmodSync(path, 0o755);
-    }
-    return;
+  if (!regen && existsSync(path)) {
+    const current = readFileSync(path, "utf-8");
+    if (current === file.content) return "current";
+    const isEarlierVersion = file.passesSecrets
+      ? isGeneratedWorkflow(file.path, current, file.content)
+      : isGeneratedCopy(file.path, current);
+    if (!isEarlierVersion) return "kept";
   }
 
-  if (!existsSync(path)) {
-    writeFileSync(path, content, { flag: "wx" });
-    if (executable) {
-      chmodSync(path, 0o755);
-    }
-    return;
-  }
-
-  const current = readFileSync(path, "utf-8");
-  if (current === content) {
-    return;
-  }
-
-  if (!(shouldReconcile?.(current) ?? false)) {
-    return;
-  }
-
-  writeFileSync(path, content);
-  if (executable) {
-    chmodSync(path, 0o755);
-  }
+  writeFileSync(path, file.content);
+  if (file.executable) chmodSync(path, 0o755);
+  return "written";
 }
 
 function shouldScaffoldLocalSiteTheme(recipe: BrainRecipeName): boolean {
@@ -381,22 +364,6 @@ function writeRecipeSeedContent(dir: string, recipe: BrainRecipeName): void {
   }
 }
 
-/**
- * Static Kamal deploy template. Same for ALL brain instances.
- * All instance-specific values come from env vars that CI
- * extracts from brain.yaml.
- */
-function writeDeployYml(dir: string, regen = false): void {
-  const content = renderKamalDeploy({ serviceName: "brain" });
-
-  writeReconcilableScaffoldFile({
-    path: join(dir, "config", "deploy.yml"),
-    content,
-    shouldReconcile: matchesLegacyStandaloneDeployYml,
-    regen,
-  });
-}
-
 function writeEnvExample(dir: string, contentRepo?: string): void {
   // Only a content repo needs a Git credential; a brain without one keeps
   // its content in brain-data/ and never asks for a token.
@@ -484,23 +451,6 @@ function writeEnv(
   writeScaffoldFile(join(dir, ".env"), lines.join("\n"), { mode: 0o600 });
 }
 
-function writePreDeployHook(dir: string, regen = false): void {
-  const content = renderPreDeployHook();
-  writeReconcilableScaffoldFile({
-    path: join(dir, ".kamal", "hooks", "pre-deploy"),
-    content,
-    executable: true,
-    shouldReconcile: (current) => isPriorDeployHook(current, content),
-    regen,
-  });
-}
-function writeExtractBrainConfigScript(dir: string, regen = false): void {
-  writeScaffoldFile(
-    join(dir, "scripts", "extract-brain-config.rb"),
-    renderExtractBrainConfigScript(),
-    { executable: true, overwrite: regen },
-  );
-}
 interface WorkflowSecrets {
   secretNames: string[];
   bootstrapSecrets: string[];
@@ -520,14 +470,6 @@ function resolveWorkflowSecrets(dir: string): WorkflowSecrets {
   return { secretNames: envNames, bootstrapSecrets: [] };
 }
 
-function writePublishWorkflow(dir: string, regen = false): void {
-  writeReconcilableScaffoldFile({
-    path: join(dir, ".github", "workflows", "publish-image.yml"),
-    content: renderPublishImageWorkflow(),
-    regen,
-  });
-}
-
 const packageDeployScriptsDir = resolvePackageDeployScriptsDir();
 
 function resolvePackageDeployScriptsDir(): string {
@@ -544,36 +486,6 @@ function resolvePackageDeployScriptsDir(): string {
   }
 
   throw new Error("Missing package-local deploy scripts for brain init");
-}
-
-function writeDeployDockerfile(dir: string, regen = false): void {
-  const content = renderDockerfile();
-
-  writeReconcilableScaffoldFile({
-    path: join(dir, "deploy", "Dockerfile"),
-    content,
-    shouldReconcile: isStaleDeployDockerfile,
-    regen,
-  });
-  // Publish Image builds with the repository root as its context.
-  writeReconcilableScaffoldFile({
-    path: join(dir, ".dockerignore"),
-    content: renderDockerignore(),
-    regen,
-  });
-}
-
-function writeDeployWorkflow(dir: string, regen = false): void {
-  writeReconcilableScaffoldFile({
-    path: join(dir, ".github", "workflows", "deploy.yml"),
-    content: renderDeployWorkflow(resolveWorkflowSecrets(dir)),
-    regen,
-  });
-  writeReconcilableScaffoldFile({
-    path: join(dir, ".github", "workflows", "provision.yml"),
-    content: renderProvisionWorkflow(resolveWorkflowSecrets(dir)),
-    regen,
-  });
 }
 
 const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
@@ -612,26 +524,51 @@ const DEPLOY_HELPERS_SHIM = `export {
 export type { EnvSchemaEntry } from "@rizom/brain/deploy";
 `;
 
-function writeSharedDeployScripts(dir: string, regen = false): void {
-  const scriptsDir = packageDeployScriptsDir;
-
-  writeReconcilableScaffoldFile({
-    path: join(dir, "deploy", "scripts", "helpers.ts"),
-    content: DEPLOY_HELPERS_SHIM,
-    shouldReconcile: (current) => current.includes('"@rizom/brain/deploy"'),
-    regen,
-  });
-
-  for (const script of SHARED_DEPLOY_SCRIPTS) {
-    const content = readFileSync(join(scriptsDir, script), "utf-8");
-    writeReconcilableScaffoldFile({
-      path: join(dir, "deploy", "scripts", script),
-      content,
-      shouldReconcile: (current) =>
-        isStaleDeployScript(script, current, content),
-      regen,
-    });
-  }
+/**
+ * Everything `--deploy` generates. Instance-specific values come from the env
+ * vars CI extracts from brain.yaml, except the workflows, which name the
+ * secrets `.env.schema` declares.
+ */
+function renderDeployFiles(dir: string): DeployFile[] {
+  const secrets = resolveWorkflowSecrets(dir);
+  return [
+    {
+      path: "config/deploy.yml",
+      content: renderKamalDeploy({ serviceName: "brain" }),
+    },
+    {
+      path: ".kamal/hooks/pre-deploy",
+      content: renderPreDeployHook(),
+      executable: true,
+    },
+    {
+      path: "scripts/extract-brain-config.rb",
+      content: renderExtractBrainConfigScript(),
+      executable: true,
+    },
+    { path: "deploy/Dockerfile", content: renderDockerfile() },
+    // Publish Image builds with the repository root as its context.
+    { path: ".dockerignore", content: renderDockerignore() },
+    {
+      path: ".github/workflows/publish-image.yml",
+      content: renderPublishImageWorkflow(),
+    },
+    {
+      path: ".github/workflows/deploy.yml",
+      content: renderDeployWorkflow(secrets),
+      passesSecrets: true,
+    },
+    {
+      path: ".github/workflows/provision.yml",
+      content: renderProvisionWorkflow(secrets),
+      passesSecrets: true,
+    },
+    { path: "deploy/scripts/helpers.ts", content: DEPLOY_HELPERS_SHIM },
+    ...SHARED_DEPLOY_SCRIPTS.map((script) => ({
+      path: `deploy/scripts/${script}`,
+      content: readFileSync(join(packageDeployScriptsDir, script), "utf-8"),
+    })),
+  ];
 }
 
 function writeGitignore(dir: string): void {
