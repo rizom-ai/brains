@@ -1,7 +1,7 @@
 {
   "name": "@brains/method",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1224",
+  "version": "0.2.0-alpha.1225",
   "description": "Reusable methods with versioned instructions in Markdown",
   "dependencies": {
     "@brains/sdk": "workspace:*",
