@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, mock, type Mock } from "bun:test";
-import { generateText } from "ai";
+import { generateText, stepCountIs, tool } from "ai";
+import { z } from "@brains/utils/zod";
 import { MockLanguageModelV3 } from "ai/test";
 
 import { createExternalActorId } from "@brains/contracts";
@@ -1671,6 +1672,82 @@ describe("TestRunner", () => {
           };
         });
       });
+
+      it.each([true, false])(
+        "matches step evidence to the recorded turn (same turn: %s)",
+        async (sameTurn) => {
+          let turn = 0;
+          const operation = tool({
+            inputSchema: z.strictObject({}),
+            execute: async () => ({ success: true }),
+          });
+          mockAgentService.chat.mockImplementation(async () => {
+            const first = turn++ === 0;
+            if (first) {
+              let step = 0;
+              await generateText({
+                prompt: "scan then report",
+                tools: { scan: operation, report: operation },
+                stopWhen: stepCountIs(2),
+                model: new MockLanguageModelV3({
+                  doGenerate: async (): Promise<ModelResponse> => {
+                    const toolName = step++ === 0 ? "scan" : "report";
+                    return {
+                      content: [
+                        {
+                          type: "tool-call",
+                          toolCallId: toolName,
+                          toolName,
+                          input: "{}",
+                        },
+                      ],
+                      finishReason: {
+                        unified: "tool-calls",
+                        raw: "tool-calls",
+                      },
+                      usage: {
+                        inputTokens: {
+                          total: 1,
+                          noCache: 1,
+                          cacheRead: 0,
+                          cacheWrite: 0,
+                        },
+                        outputTokens: { total: 1, text: 1, reasoning: 0 },
+                      },
+                      warnings: [],
+                    };
+                  },
+                }),
+              });
+            }
+            return {
+              text: "done",
+              usage: { promptTokens: 2, completionTokens: 2, totalTokens: 4 },
+              toolResults:
+                first === sameTurn
+                  ? [{ toolName: "scan" }, { toolName: "report" }]
+                  : [],
+            };
+          });
+          const result = await testRunner.runTest({
+            ...budgetCase(1000),
+            turns: [{ userMessage: "one" }, { userMessage: "two" }],
+            successCriteria: {
+              expectedTools: [
+                {
+                  toolName: "report",
+                  shouldBeCalled: true,
+                  afterResultOf: "scan",
+                },
+              ],
+            },
+          });
+          expect(result.turnResults).toHaveLength(2);
+          expect(result.failures.map((f) => f.criterion)).toEqual(
+            sameTurn ? [] : ["afterResultOf"],
+          );
+        },
+      );
 
       it("holds the token budget to the reference count, whatever the model counts", async () => {
         const result = await testRunner.runTest(budgetCase(100));

@@ -257,7 +257,6 @@ export class TestRunner implements ITestRunner {
               ),
       );
       const response = measured.value;
-      toolOrder.push(...measured.toolOrder);
       pendingApprovalIds = this.extractPendingApprovalIds(response);
       const metrics = {
         ...collector.endTurn({
@@ -274,6 +273,18 @@ export class TestRunner implements ITestRunner {
       };
 
       const toolCalls = collector.getToolCallsForTurn(i);
+      // Pair the observed trace with this turn before combining evidence.
+      // A missing call and an extra call in different turns must not cancel
+      // out. If the tool sequences disagree, don't guess the correspondence.
+      const observed = measured.toolOrder;
+      const matchedOrder =
+        observed.length === toolCalls.length &&
+        toolCalls.every(
+          ({ toolName }, index) => observed[index]?.toolName === toolName,
+        )
+          ? observed
+          : [];
+      toolOrder.push(...matchedOrder);
       lastSources = responseSources(response);
       // A turn the agent could not answer fails on that, once: its text is the
       // error, so holding it to the turn's criteria would only restate it.
@@ -302,7 +313,7 @@ export class TestRunner implements ITestRunner {
             {
               text: response.text,
               sources: lastSources,
-              toolOrder: measured.toolOrder,
+              toolOrder: matchedOrder,
             },
             toolCalls,
           )
