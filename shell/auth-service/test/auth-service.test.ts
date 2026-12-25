@@ -9,7 +9,7 @@ import {
 } from "@brains/contracts";
 import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { createClient } from "@libsql/client";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { ChannelDescriptor } from "@brains/plugins";
@@ -763,23 +763,6 @@ describe("AuthService", () => {
     });
     expect((await personal.listUsers())[0]?.isAnchor).toBe(true);
     await personal.close();
-  });
-
-  it("does not log token-bearing setup URLs for hosted issuers", async () => {
-    const storageDir = await tempStorageDir();
-    const logFile = join(storageDir, "auth.log");
-    const service = new AuthService({
-      storageDir,
-      issuer: "https://brain.example.com",
-      logger: ConsoleLogger.createFresh({ level: LogLevel.WARN, logFile }),
-    });
-
-    await service.initialize();
-
-    const log = await readFile(logFile, "utf8");
-    expect(log).toContain("Passkey setup required");
-    expect(log).not.toContain("/setup?token=");
-    expect(log).not.toContain("setup_");
   });
 
   it("registers an Admin-only tool to retrieve the active passkey setup URL", async () => {

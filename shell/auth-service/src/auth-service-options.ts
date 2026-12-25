@@ -41,7 +41,7 @@ export interface AuthServiceOptions {
   setupTokenTtlSeconds?: number;
   /** Where a person lands after registering their first passkey; defaults to "/". */
   resolveHomePath?: () => string;
-  /** Whether this process issues and logs the first-passkey setup link at startup. */
+  /** Whether `initialize` issues the first-passkey setup link. Defaults to true. */
   issuesSetupLinks?: boolean;
   /** The brain's purpose and links for onboarding emails. */
   getOnboardingDetails?: () => Promise<OnboardingDetails>;
