@@ -2,7 +2,7 @@
 
 ## Status
 
-Phases 1 to 8 are built: the thread and its store, Studio, the drive, the Obsidian plugin, Neovim, and the brain reading and writing comments for whoever asks. Phase 9, comments proposed from conversations, is built for rooms about an entry and for channels that link to one. Studio was tried on a running brain; the Obsidian panel was not tried in Obsidian, and Neovim only headless. Proposing was tried against a real model through the plugin's evals, and accepting and dismissing in Studio on a running brain; no live message, from a channel or a room, has gone through it. Mockup: [entry-comments-mockup.html](./entry-comments-mockup.html).
+Phases 1 to 8 are built: the thread and its store, Studio, the drive, the Obsidian plugin, Neovim, and the brain reading and writing comments for whoever asks. Phase 9, comments proposed from conversations, is built for rooms about an entry and for channels that link to one; Studio, the Obsidian plugin and Neovim show the proposals, with accept and dismiss. Studio was tried on a running brain; the Obsidian panel was not tried in Obsidian, and Neovim only headless. The proposals in the two editors were tried in neither real application: the Obsidian panel only through its model's tests, Neovim's list only headless. Proposing was tried against a real model through the plugin's evals, and accepting and dismissing in Studio on a running brain; no live message, from a channel or a room, has gone through it. Mockup: [entry-comments-mockup.html](./entry-comments-mockup.html).
 
 People who read the same entry have no way to remark on a passage of it. A room about an entry ([team-rooms.md](./team-rooms.md), phase 4) is a conversation beside the entry: it quotes a passage as text, but nothing marks the passage, nothing is resolved, and someone who joins later reads only from their invitation on. A comment is an annotation on the content, as in a shared document: on these words, for everyone who can read them, until it is resolved.
 
@@ -92,7 +92,7 @@ Someone who can read an entry selects a passage and comments on it. Everyone els
 4. Each is proposed under a key made of the conversation and the message's position.
    - Proposed before, accepted or not → nothing happens.
    - Nothing keeps comments in this brain → nothing happens.
-5. The proposal shows beside the entry in Studio, under **Suggested from conversations**, to the people it was said among.
+5. The proposal shows beside the entry in Studio, in the Obsidian plugin's Comments panel and in Neovim's `:Brain comments` list, under **Suggested from conversations**, to the people it was said among.
    - **Add to comments** → it is a thread, for everyone who can read the entry.
    - **Dismiss** → it is deleted.
 
@@ -106,12 +106,11 @@ Someone who can read an entry selects a passage and comments on it. Everyone els
 6. **The drive and Obsidian.** `.brain/comments`; the type off the drive and out of vaults; a Comments panel in the Rizom Brain plugin, with the passages marked in the note.
 7. **Neovim.** `brain vault --json` passes comments on; `:Brain comments` lists the threads of the buffer, with comment, answer and resolve.
 8. **The brain knows.** Open threads are part of what the brain is given about an entry someone has open in Studio or talks about in the entry's room (`comments:open-threads`, on the entry context Studio answers). The brain lists an entry's threads, and comments, replies, resolves and reopens for the person who asks, through the plugin's operations (`comments_list`, `comments_act`).
-9. **Proposed from conversations.** `comments:propose`, accept and dismiss; the suggestions beside the entry in Studio; the comment extractor in the channel pickup, for a channel that links to an entry.
+9. **Proposed from conversations.** `comments:propose`, accept and dismiss; the suggestions beside the entry in Studio; the comment extractor in the channel pickup, for a channel that links to an entry; the suggestions in the Obsidian plugin's panel and in Neovim's list, through the drive and `brain vault --json`.
 
 ## Open questions
 
 - **One entry per batch.** Outside a room about an entry, a batch of messages is read against the entry linked last. A channel that talks about two entries at once has the other one's remarks judged against the wrong text, and dropped there, since their words are not in it.
-- **Proposals in Obsidian and Neovim.** The drive passes them on and takes accept and dismiss; neither editor shows them yet.
 - **Proposals nobody looks at.** They wait beside the entry and are announced nowhere: no notice in the channel, no Inbox item. A proposal on an entry nobody opens stays.
 
 - **Hearing of a comment outside Studio.** The Comments page tells people inside Studio. No push notification, email or chat message is sent for a comment; a push needs its own kind and a setting per device.

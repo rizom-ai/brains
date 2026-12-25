@@ -183,7 +183,8 @@ export class BrainQueries {
 
   /**
    * Open a thread on a passage of the entry a file is, or answer, resolve,
-   * reopen, attach again or remove one of its threads. Only for a file the
+   * reopen, attach again or remove one of its threads, or add or dismiss what
+   * the brain suggests as one. Only for a file the
    * brain holds. What the person changed in the file is not sent first: a
    * passage is kept by its words, never by its place, so a thread opened on
    * words the brain does not hold yet is kept and attaches once the file is
