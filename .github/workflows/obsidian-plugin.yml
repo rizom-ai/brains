@@ -1,7 +1,9 @@
 name: Obsidian plugin
 
 # Builds the Rizom Brain plugin as Obsidian loads it and keeps the three files
-# as a run artifact to download and install by hand. Nothing is published.
+# as a run artifact, to try a build that is not released yet. Nothing is
+# published here: the plugin in Obsidian's community directory is released from
+# rizom-ai/obsidian-rizom-brain (see packages/obsidian-plugin/README.md).
 on:
   push:
     branches: ["main"]

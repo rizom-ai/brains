@@ -1,5 +1,65 @@
 # @brains/decks
 
+## 0.2.0-alpha.1208
+
+### Patch Changes
+
+- Updated dependencies [[`3017966`](https://github.com/rizom-ai/brains/commit/301796612877418df759158f8ddac70731c80eee)]:
+  - @brains/utils@0.2.0-alpha.1208
+  - @brains/sdk@0.2.0-alpha.1208
+  - @rizom/brain-ui@0.2.0-alpha.1208
+  - @brains/atproto-contracts@0.2.0-alpha.1208
+  - @brains/content-formatters@0.2.0-alpha.1208
+  - @brains/contracts@0.2.0-alpha.1208
+  - @brains/image@0.2.0-alpha.1208
+  - @brains/media-page-composer@0.2.0-alpha.1208
+  - @brains/site-composition@0.2.0-alpha.1208
+
+## 0.2.0-alpha.1207
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1207
+  - @brains/image@0.2.0-alpha.1207
+  - @brains/media-page-composer@0.2.0-alpha.1207
+  - @rizom/brain-ui@0.2.0-alpha.1207
+  - @brains/atproto-contracts@0.2.0-alpha.1207
+  - @brains/content-formatters@0.2.0-alpha.1207
+  - @brains/contracts@0.2.0-alpha.1207
+  - @brains/site-composition@0.2.0-alpha.1207
+  - @brains/utils@0.2.0-alpha.1207
+
+## 0.2.0-alpha.1206
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1206
+  - @rizom/brain-ui@0.2.0-alpha.1206
+  - @brains/atproto-contracts@0.2.0-alpha.1206
+  - @brains/content-formatters@0.2.0-alpha.1206
+  - @brains/contracts@0.2.0-alpha.1206
+  - @brains/image@0.2.0-alpha.1206
+  - @brains/media-page-composer@0.2.0-alpha.1206
+  - @brains/site-composition@0.2.0-alpha.1206
+  - @brains/utils@0.2.0-alpha.1206
+
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- Updated dependencies [[`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63)]:
+  - @brains/contracts@0.2.0-alpha.1205
+  - @brains/sdk@0.2.0-alpha.1205
+  - @rizom/brain-ui@0.2.0-alpha.1205
+  - @brains/atproto-contracts@0.2.0-alpha.1205
+  - @brains/content-formatters@0.2.0-alpha.1205
+  - @brains/media-page-composer@0.2.0-alpha.1205
+  - @brains/site-composition@0.2.0-alpha.1205
+  - @brains/image@0.2.0-alpha.1205
+  - @brains/utils@0.2.0-alpha.1205
+
 ## 0.2.0-alpha.1204
 
 ### Patch Changes

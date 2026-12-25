@@ -81,13 +81,22 @@ describe("language models", () => {
     );
   });
 
+  it("does not send an unsupported provider's user to the model runtime", () => {
+    // "mistral" also names a family a model runtime serves.
+    expect(() =>
+      getLanguageModel(createProviderClients({}), "mistral:large"),
+    ).toThrow(
+      '"mistral" is not a supported provider (mistral:large). Supported: anthropic, openai, google, local. For a model on your own model runtime, write local:mistral:large.',
+    );
+  });
+
   it("refuses an unknown provider", () => {
     const clients = createProviderClients({
       providerKeys: { openai: "sk-proj-test" },
     });
 
     expect(() => getLanguageModel(clients, "mystery:model")).toThrow(
-      'mystery:model: unknown provider "mystery"',
+      '"mystery" is not a supported provider (mystery:model). Supported: anthropic, openai, google, local. For a model on your own model runtime, write local:mystery:model.',
     );
   });
 });

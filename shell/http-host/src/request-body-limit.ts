@@ -12,7 +12,12 @@ const tooLarge = (maxBytes: number): Response =>
     {
       error: `This request is too large: the limit is ${Math.floor(maxBytes / MB)} MB.`,
     },
-    { status: 413, headers: { "Cache-Control": "no-store" } },
+    // The rest of the body is not read. Without closing, the connection waits
+    // for it, and holds up a shutdown.
+    {
+      status: 413,
+      headers: { "Cache-Control": "no-store", Connection: "close" },
+    },
   );
 
 /**

@@ -81,6 +81,37 @@ describe("ChatInterface public spending", () => {
     });
   }
 
+  it("declines a public mention that waited while someone from the team wrote", async () => {
+    suite.harness.setPermissionService(
+      new PermissionService({
+        rules: [{ pattern: "slack:U-ADMIN", level: "admin" }],
+      }),
+    );
+    const deny = mock(() => refused);
+    suite.harness.subscribe(spendReserveContract.name, deny);
+    await suite.harness.installPlugin(
+      createChatPlugin({ adapters: { slack: baseSlackConfig } }),
+    );
+    const thread = createThread({
+      id: "slack:C123:1712345678.000100",
+      channelId: "slack:C123",
+      adapter: { name: "slack" },
+    });
+    const mention = createMessage();
+    await MockChatSdk.instances[0]?.handlers.mentions[0]?.(
+      thread,
+      createMessage({
+        id: "message-124",
+        text: "Lunch?",
+        isMention: false,
+        author: { ...mention.author, userId: "U-ADMIN" },
+      }),
+      { skipped: [mention], totalSinceLastHandler: 2 },
+    );
+    expect(suite.agentService.chat).not.toHaveBeenCalled();
+    expect(deny).toHaveBeenCalledTimes(1);
+  });
+
   it("does not answer public DMs without a ledger", async () => {
     await suite.harness.installPlugin(createPlugin());
     const thread = createThread({

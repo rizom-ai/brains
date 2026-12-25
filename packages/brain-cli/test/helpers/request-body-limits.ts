@@ -20,7 +20,7 @@ const ids = byDefault("ids and short fields");
 const drawing = byDefault("a prompt of 300 characters, ids and a style");
 const homeserver = allowed(
   128 * MB,
-  "a media upload; Tuwunel's own limit is 24 MiB unless it is set higher, and it streams through",
+  "a media upload; Tuwunel's own limit is 24 MiB unless it is set higher. It streams through, except a sign-in, which is read up to 64 KB",
 );
 const davXml = byDefault("a small XML document, or none");
 
@@ -95,6 +95,7 @@ export const REQUEST_BODY_LIMITS: Record<string, BodyLimit> = {
   "POST /_forms/quiz": byDefault("a form; at most 256 KB"),
   "POST /_forms/paperstage-claims": byDefault("a form; at most 256 KB"),
   "POST /_forms/paperstage-paste": byDefault("a form; at most 256 KB"),
+  "POST /subscribe/confirm": byDefault("one token"),
   "POST /api/buttondown/subscribe": byDefault("an address and a name"),
   "POST /api/owner-newsletter/subscribe": byDefault("an address and a name"),
   "POST /api/resend/subscribe": byDefault("an address and a name"),

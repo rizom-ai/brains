@@ -3,7 +3,7 @@ import type { CallerPrincipal } from "@brains/content-service";
 import type { ActorRef } from "@brains/contracts";
 import type { BaseEntity, ContentVisibility } from "@brains/entity-service";
 import { PermissionService } from "@brains/templates";
-import { createMockProgressReporter } from "@brains/test-utils";
+import { createMockProgressReporter, waitUntil } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { createMockShell, type MockShell } from "../src/test/mock-shell";
 import {
@@ -135,16 +135,29 @@ function toolCaller(userId: string, level: Level): ToolContext {
   };
 }
 
-/** Queue the type's generation as system_generate does, and run it. */
+/** Queue the type's generation as system_generate does. */
+async function queue(
+  shell: MockShell,
+  entityType: string,
+  data: Record<string, unknown>,
+  caller: ToolContext,
+): Promise<string> {
+  const enqueue = shell.getEntityRegistry().getGenerationEnqueuer(entityType);
+  if (!enqueue) throw new Error(`${entityType} queues no generation`);
+  return enqueue(data, caller);
+}
+
+/** Queue the type's generation, and run it. */
 async function generate(
   shell: MockShell,
   entityType: string,
   data: Record<string, unknown>,
   caller: ToolContext,
 ): Promise<unknown> {
-  const enqueue = shell.getEntityRegistry().getGenerationEnqueuer(entityType);
-  if (!enqueue) throw new Error(`${entityType} queues no generation`);
-  const jobId = await enqueue(data, caller);
+  return runQueued(shell, await queue(shell, entityType, data, caller));
+}
+
+async function runQueued(shell: MockShell, jobId: string): Promise<unknown> {
   const job = await shell.getJobQueueService().getStatus(jobId);
   if (!job) throw new Error(`Missing job ${jobId}`);
   const handler = shell.getJobQueueService().getHandler(job.type);
@@ -276,6 +289,107 @@ describe("a generation whose type uses up its sources", () => {
     expect(await exists(shell, "polished", "polished")).toBe(false);
     expect(await exists(shell, SCRAP, "first")).toBe(true);
     expect(await exists(shell, SCRAP, "second")).toBe(true);
+  });
+
+  // The first run died between saving its text and removing the source; the
+  // rerun finishes from the saved text and still knows which version it read.
+  it("removes its sources on the rerun that finishes a saved entry", async () => {
+    const shell = await install({ usr_admin: "admin" });
+    const service = shell.getEntityService();
+    const jobId = await queue(
+      shell,
+      "polished",
+      { sourceEntityType: SCRAP, sourceEntityIds: ["first"] },
+      toolCaller("usr_admin", "admin"),
+    );
+    const remove = service.deleteEntity.bind(service);
+    let died = false;
+    service.deleteEntity = async (): Promise<boolean> => {
+      died = true;
+      return new Promise<never>(() => {});
+    };
+    void runQueued(shell, jobId);
+    await waitUntil(() => died, "the first attempt to die");
+    service.deleteEntity = remove;
+
+    expect(await runQueued(shell, jobId)).toMatchObject({
+      success: true,
+      entityId: "polished",
+    });
+    expect(await exists(shell, SCRAP, "first")).toBe(false);
+  });
+
+  describe("when a source could not be removed", () => {
+    const LOCKED = "scrap/first (database is locked)";
+
+    /** A finished run whose source could not be removed, and how to unlock it. */
+    async function keptItsSource(): Promise<{
+      shell: MockShell;
+      jobId: string;
+      unlock: () => void;
+    }> {
+      const shell = await install({ usr_admin: "admin" });
+      const service = shell.getEntityService();
+      const jobId = await queue(
+        shell,
+        "polished",
+        { sourceEntityType: SCRAP, sourceEntityIds: ["first"] },
+        toolCaller("usr_admin", "admin"),
+      );
+      const remove = service.deleteEntity.bind(service);
+      service.deleteEntity = async (): Promise<boolean> => {
+        throw new Error("database is locked");
+      };
+      expect(await runQueued(shell, jobId)).toMatchObject({
+        success: false,
+        entityId: "polished",
+        error: expect.stringContaining(LOCKED),
+      });
+      return {
+        shell,
+        jobId,
+        unlock: (): void => {
+          service.deleteEntity = remove;
+        },
+      };
+    }
+
+    it("removes it when the queue retries the job", async () => {
+      const { shell, jobId, unlock } = await keptItsSource();
+      unlock();
+
+      expect(await runQueued(shell, jobId)).toMatchObject({
+        success: true,
+        entityId: "polished",
+      });
+      expect(await exists(shell, SCRAP, "first")).toBe(false);
+      expect(await contentOf(shell, "essay", "a-plan")).toContain(
+        "[[polished/polished]]",
+      );
+    });
+
+    it("still says so when the retry cannot remove it either", async () => {
+      const { shell, jobId } = await keptItsSource();
+
+      expect(await runQueued(shell, jobId)).toMatchObject({
+        success: false,
+        entityId: "polished",
+        error: expect.stringContaining(LOCKED),
+      });
+      expect(await exists(shell, SCRAP, "first")).toBe(true);
+    });
+
+    it("leaves a source written again after it was removed", async () => {
+      const { shell, jobId, unlock } = await keptItsSource();
+      unlock();
+      await runQueued(shell, jobId);
+      await shell
+        .getEntityService()
+        .createEntity({ entity: entry("first", SCRAP, "public") });
+
+      expect(await runQueued(shell, jobId)).toMatchObject({ success: true });
+      expect(await exists(shell, SCRAP, "first")).toBe(true);
+    });
   });
 
   // Its owner edits a source after the generation read it: what was written

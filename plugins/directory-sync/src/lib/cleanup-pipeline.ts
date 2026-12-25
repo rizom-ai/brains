@@ -88,7 +88,7 @@ export async function removeOrphanedEntities(
   for (const entityType of typesToCheck) {
     // Every page is read before anything is deleted: deleting while paging
     // by offset would shift the later pages and skip entities.
-    const orphans = await findOrphans(deps, entityType, 0);
+    const orphans = await findOrphans(deps, entityType);
     for (const { entity, syncedVersion } of orphans) {
       try {
         // An entity that changed since its file was last written stays.
@@ -115,7 +115,7 @@ export async function removeOrphanedEntities(
 }
 
 /** An entity whose file is gone, and the version sync recorded for it. */
-interface Orphan {
+export interface Orphan {
   entity: BaseEntity;
   syncedVersion: string | undefined;
 }
@@ -127,10 +127,10 @@ const ORPHAN_SCAN_PAGE = 1000;
  * The entities of a type whose files are gone, from `offset` on, a page at a
  * time. A refused placement or a quarantined file keeps its entity.
  */
-async function findOrphans(
+export async function findOrphans(
   deps: CleanupPipelineDeps,
   entityType: string,
-  offset: number,
+  offset = 0,
 ): Promise<Orphan[]> {
   const page = await deps.entityService.listEntities({
     entityType,

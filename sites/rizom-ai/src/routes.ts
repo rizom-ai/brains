@@ -113,8 +113,8 @@ export const aiRoutes: RouteDefinitionInput[] = [
   {
     id: "subscribe-thanks",
     path: "/subscribe/thanks",
-    title: "You're on the list — Rizom",
-    description: "The Rizom newsletter will arrive once a month.",
+    title: "Thanks for signing up — Rizom",
+    description: "The newsletter signup was received.",
     layout: "default",
     navigation: { show: false },
     sections: [
@@ -122,9 +122,9 @@ export const aiRoutes: RouteDefinitionInput[] = [
         id: "head",
         template: "reading:head",
         content: {
-          title: "You're on the list",
+          title: "Thanks for signing up",
           subtitle:
-            "The Rizom newsletter will arrive in your inbox once a month.",
+            "If we need you to confirm your address, an email with a link is on its way. The newsletter arrives once a month after that.",
         },
       },
       {

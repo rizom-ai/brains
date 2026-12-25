@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { ensureBotAccount } from "../src/bot-account";
+import { z } from "@brains/utils/zod";
 import {
   forwardingRoutes,
   forwardToHomeserver,
@@ -202,7 +203,10 @@ describe("discovery", () => {
 
 describe("forwarding", () => {
   it("leaves the size of an upload to the homeserver", () => {
-    const routes = forwardingRoutes({ homeserverUrl: "http://homeserver" });
+    const routes = forwardingRoutes({
+      homeserverUrl: "http://homeserver",
+      botPassword: async () => undefined,
+    });
     expect(routes.map(({ maxBodyBytes }) => maxBodyBytes)).toEqual(
       routes.map(() => 128 * 1024 * 1024),
     );
@@ -225,6 +229,7 @@ describe("forwarding", () => {
       ),
       {
         homeserverUrl: HOMESERVER,
+        botPassword: async () => "bot-password",
         fetch: async (input) => {
           seen.push(input instanceof Request ? input : new Request(input));
           return Response.json({ event_id: "$e" }, { status: 200 });
@@ -248,6 +253,119 @@ describe("forwarding", () => {
     expect(await forwarded?.text()).toBe(JSON.stringify({ body: "hi" }));
   });
 
+  /** What the brain answers a sign-in from outside, and what it passed on. */
+  async function signInFromOutside(
+    body: string,
+    path = "/_matrix/client/v3/login",
+  ): Promise<{
+    status: number;
+    errcode?: string | undefined;
+    passedOn: unknown[];
+  }> {
+    const passedOn: unknown[] = [];
+    const response = await forwardToHomeserver(
+      new Request(`https://brain.example.com${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+      }),
+      {
+        homeserverUrl: HOMESERVER,
+        botPassword: async () => "bot-password",
+        fetch: async (input) => {
+          passedOn.push(await new Request(input).json());
+          return Response.json({ access_token: "t" });
+        },
+      },
+    );
+    return {
+      status: response.status,
+      ...z
+        .object({ errcode: z.string().optional() })
+        .parse(await response.json()),
+      passedOn,
+    };
+  }
+  const passwordLogin = (password: string): Record<string, unknown> => ({
+    type: "m.login.password",
+    identifier: { type: "m.id.user", user: "_brain" },
+    password,
+  });
+
+  it("keeps wrong passwords from the homeserver, which would lock the brain's own sign-in out", async () => {
+    const refused = { status: 403, errcode: "M_FORBIDDEN", passedOn: [] };
+    const wrong = JSON.stringify(passwordLogin("wrong"));
+
+    expect(await signInFromOutside(wrong)).toEqual(refused);
+    expect(await signInFromOutside(wrong, "/_matrix/client/r0/login")).toEqual(
+      refused,
+    );
+    // No password at all is a wrong one too.
+    expect(
+      await signInFromOutside(JSON.stringify({ type: "m.login.password" })),
+    ).toEqual(refused);
+  });
+
+  it("passes on what it read of a sign-in, not what else the request held", async () => {
+    const token = { type: "m.login.token", token: "one-time" };
+    expect(await signInFromOutside(JSON.stringify(token))).toEqual({
+      status: 200,
+      passedOn: [token],
+    });
+    // Two types in one body: the homeserver gets the one that was looked at.
+    expect(
+      await signInFromOutside(
+        '{"type":"m.login.password","type":"m.login.token","token":"x"}',
+      ),
+    ).toEqual({
+      status: 200,
+      passedOn: [{ type: "m.login.token", token: "x" }],
+    });
+  });
+
+  it("refuses a sign-in it cannot read, or one far too large", async () => {
+    const refused = { status: 400, errcode: "M_BAD_JSON", passedOn: [] };
+    expect(await signInFromOutside("not json")).toEqual(refused);
+    expect(await signInFromOutside('{"password":"x"}')).toEqual(refused);
+    expect(
+      await signInFromOutside(
+        JSON.stringify({ type: "m.login.token", token: "x".repeat(100_000) }),
+      ),
+    ).toEqual({ status: 413, errcode: "M_TOO_LARGE", passedOn: [] });
+  });
+
+  it("stops reading a sign-in that names no length once it is too large", async () => {
+    let read = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller): void {
+        read += 16_384;
+        if (read > 4_000_000) controller.close();
+        else controller.enqueue(new Uint8Array(16_384));
+      },
+    });
+    const response = await forwardToHomeserver(
+      new Request("https://brain.example.com/_matrix/client/v3/login", {
+        method: "POST",
+        body: endless,
+      }),
+      {
+        homeserverUrl: HOMESERVER,
+        botPassword: async () => "bot-password",
+        fetch: async () => Response.json({}),
+      },
+    );
+    expect(response.status).toBe(413);
+    expect(read).toBeLessThan(200_000);
+  });
+
+  it("lets the brain's own bot sign in through its public address", async () => {
+    const login = { ...passwordLogin("bot-password"), device_id: "chat" };
+    expect(await signInFromOutside(JSON.stringify(login))).toEqual({
+      status: 200,
+      passedOn: [login],
+    });
+  });
+
   it("passes the homeserver's redirects back unfollowed", async () => {
     const response = await forwardToHomeserver(
       new Request(
@@ -255,6 +373,7 @@ describe("forwarding", () => {
       ),
       {
         homeserverUrl: HOMESERVER,
+        botPassword: async () => "bot-password",
         fetch: async () =>
           new Response(null, {
             status: 302,
@@ -274,6 +393,7 @@ describe("forwarding", () => {
       new Request("https://brain.example.com/_matrix/client/versions"),
       {
         homeserverUrl: HOMESERVER,
+        botPassword: async () => "bot-password",
         fetch: async () => {
           throw new Error("connect ECONNREFUSED");
         },
