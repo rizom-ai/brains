@@ -1,5 +1,6 @@
 ---
 id: A27
+# Reviewed at alpha.1218: Board checks ownership, audience, project and revision.
 # Reviewed at alpha.1214: recheck assignment state, room access and local audience before posting.
 # Local preview review at alpha.1203: the preview framed in Studio on localhost signs in with a frame-bound cookie; who may open it is unchanged.
 # Reviewed at alpha.1203: scheduled checks require an active account and readable room.
