@@ -57,7 +57,7 @@ import { brainChatStateSchema, keepOpening, openBrainChat } from "./brain-chat";
 import {
   claimRoomMaking,
   EVERYONE_ROOM,
-  InviteRefusals,
+  InviteWaits,
   keepRoom,
   roomClaimSchema,
 } from "./kept-room";
@@ -888,6 +888,7 @@ export function createMatrixServerPackage(
           const teamMember = async (person: {
             userId: string;
             personId: string;
+            displayName: string;
             status: string;
             role: string;
           }): Promise<GroupMember> => {
@@ -900,6 +901,7 @@ export function createMatrixServerPackage(
             );
             return {
               personId: person.personId,
+              name: person.displayName,
               // A public account is an outsider's: what the team says is not theirs.
               active: person.status === "active" && person.role !== "public",
               accounts: [
@@ -1210,7 +1212,12 @@ export function createMatrixServerPackage(
               Date.now,
             );
           const keptRounds = new SerialQueue();
-          const refusals = new InviteRefusals(Date.now);
+          const waits = new InviteWaits(Date.now, (invite) =>
+            runtime.logger.warn(
+              "Could not invite someone's Matrix account to the team's rooms for more than a day. Check the account under People",
+              invite,
+            ),
+          );
           const tendKeptRooms = (): Promise<void> =>
             keptRounds.run(async () => {
               const failed = (error: unknown): void =>
@@ -1236,6 +1243,7 @@ export function createMatrixServerPackage(
                 if (!bot) return;
                 const users = await auth.listUsers();
                 const members = await Promise.all(users.map(teamMember));
+                waits.keepOnly(members.flatMap(({ accounts }) => accounts));
                 team = users.flatMap((user, index) => {
                   const { active, accounts } = members[index] ?? {};
                   return active && accounts?.length
@@ -1255,7 +1263,7 @@ export function createMatrixServerPackage(
                   serverName: config.serverName,
                   people: members,
                   isDoor: (id: string): boolean => doorAccounts.isOurs(id),
-                  refusals,
+                  waits,
                   failed,
                 };
                 everyone = await keepRoom({

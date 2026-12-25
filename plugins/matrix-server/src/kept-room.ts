@@ -1,9 +1,10 @@
 import { z } from "@brains/utils/zod";
-import { MatrixRequestError, type BotSession } from "./bot-session";
+import type { BotSession } from "./bot-session";
 import { CLOSED_ROOM_STATE } from "./closed-room";
 
 /** Someone the brain knows, and how they can be brought into a room. */
 export interface TeamMember {
+  name: string;
   /** Whether the room is theirs now. Suspended people lose it, and get it back
    * with their access. */
   active: boolean;
@@ -34,39 +35,81 @@ export interface KeepRoomInput {
   isDoor?: ((matrixUserId: string) => boolean) | undefined;
   /** Whether this brain is the one to make the room, now that there is none. */
   mayMake(): Promise<boolean>;
-  refusals: InviteRefusals;
+  waits: InviteWaits;
   /** Told of what did not work out; the next call tries it again. */
   failed(error: unknown): void;
 }
 
-/** How long before an account the homeserver refused is invited again. */
-const REFUSED_MS = 24 * 60 * 60_000;
+const FIRST_WAIT_MS = 60_000;
+const LONGEST_WAIT_MS = 24 * 60 * 60_000;
+
+interface Wait {
+  until: number;
+  ms: number;
+}
+
+/** Someone whose account the brain keeps failing to invite. */
+export interface StuckInvite {
+  person: string;
+  account: string;
+  error: unknown;
+}
 
 /**
- * The invitations the homeserver refused for what they are: to something that
- * is no Matrix id, or to an account that may not come in. Asking again each
- * round changes nothing.
+ * How long each invitation that failed waits before the next try: a minute,
+ * then twice as long each time, up to a day. What the homeserver answers
+ * does not say whether it would work later: a server whose name is mistyped
+ * looks the same as one that is down.
  */
-export class InviteRefusals {
+export class InviteWaits {
   private readonly now: () => number;
-  private readonly refusedAt = new Map<string, number>();
+  private readonly stuck: (invite: StuckInvite) => void;
+  /** By account, then by room: one can be banned from a single room. */
+  private readonly waits = new Map<string, Map<string, Wait>>();
+  /** The accounts whose trouble has been told. */
+  private readonly told = new Set<string>();
 
-  constructor(now: () => number) {
+  constructor(now: () => number, stuck: (invite: StuckInvite) => void) {
     this.now = now;
+    this.stuck = stuck;
   }
 
   holds(roomId: string, account: string): boolean {
-    const since = this.refusedAt.get(`${roomId} ${account}`);
-    return since !== undefined && this.now() - since < REFUSED_MS;
+    const wait = this.waits.get(account)?.get(roomId);
+    return wait !== undefined && this.now() < wait.until;
   }
 
-  /** Remember an invitation that failed, if it would fail again. */
-  note(roomId: string, account: string, error: unknown): void {
-    if (
-      error instanceof MatrixRequestError &&
-      [400, 403, 404].includes(error.status)
-    )
-      this.refusedAt.set(`${roomId} ${account}`, this.now());
+  /** Whether the failure was told as one that needs someone to look at it. */
+  failed(roomId: string, invite: StuckInvite): boolean {
+    const { account } = invite;
+    const rooms = this.waits.get(account) ?? new Map<string, Wait>();
+    const before = rooms.get(roomId)?.ms;
+    const ms = before ? Math.min(before * 2, LONGEST_WAIT_MS) : FIRST_WAIT_MS;
+    rooms.set(roomId, { until: this.now() + ms, ms });
+    this.waits.set(account, rooms);
+    if (ms < LONGEST_WAIT_MS || this.told.has(account)) return false;
+    this.told.add(account);
+    this.stuck(invite);
+    return true;
+  }
+
+  cameIn(roomId: string, account: string): void {
+    const rooms = this.waits.get(account);
+    rooms?.delete(roomId);
+    if (rooms?.size === 0) this.forget(account);
+  }
+
+  /** Forget the accounts nobody has any more. */
+  keepOnly(accounts: string[]): void {
+    const kept = new Set(accounts);
+    [...this.waits.keys()]
+      .filter((account) => !kept.has(account))
+      .forEach((account) => this.forget(account));
+  }
+
+  private forget(account: string): void {
+    this.waits.delete(account);
+    this.told.delete(account);
   }
 }
 
@@ -221,23 +264,28 @@ function membersOf(state: RoomState): [string, Membership][] {
 }
 
 async function bringIn(
-  { request, refusals, failed }: KeepRoomInput,
+  { request, waits, failed }: KeepRoomInput,
   roomId: string,
-  { accounts, device }: TeamMember,
+  { name, accounts, device }: TeamMember,
   members: ReadonlyMap<string, Membership>,
 ): Promise<void> {
   const wanted = accounts.filter((id) => !members.get(id)?.leftByChoice);
   const invited = new Set<string>();
   for (const id of wanted) {
-    if (members.get(id)?.present) invited.add(id);
-    if (invited.has(id) || refusals.holds(roomId, id)) continue;
+    if (members.get(id)?.present) {
+      waits.cameIn(roomId, id);
+      invited.add(id);
+      continue;
+    }
+    if (waits.holds(roomId, id)) continue;
     // One account that cannot come in does not keep their others out.
     try {
       await request("POST", `${roomPath(roomId)}/invite`, { user_id: id });
+      waits.cameIn(roomId, id);
       invited.add(id);
     } catch (error) {
-      refusals.note(roomId, id, error);
-      failed(error);
+      if (!waits.failed(roomId, { person: name, account: id, error }))
+        failed(error);
     }
   }
   if (!device || !invited.has(device.matrixUserId)) return;
