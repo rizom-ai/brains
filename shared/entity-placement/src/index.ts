@@ -15,3 +15,4 @@ export {
   IMAGE_EXTENSIONS,
   getExtensionForFormat,
 } from "./extensions";
+export { unwrittenFile, type UnwrittenFile } from "./unwritten";
