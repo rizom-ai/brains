@@ -114,7 +114,14 @@ export const askStyles: Record<
     color: "var(--console-accent-text)",
   },
   row: { display: "flex", minWidth: 0, minHeight: 0, height: "100%" },
-  grow: { display: "grid", flexGrow: 1, minWidth: 0, minHeight: 0 },
+  grow: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gridTemplateRows: "minmax(0, 1fr)",
+    flexGrow: 1,
+    minWidth: 0,
+    minHeight: 0,
+  },
   // With Ask closed the row draws no box: the editor lays out on its own.
   closed: { display: "contents" },
   panel: {

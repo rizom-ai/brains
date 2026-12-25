@@ -135,3 +135,58 @@ export function projectProgress(rows: EntitySummary[]): Progress {
   }
   return progress;
 }
+
+/** A step that changes who carries a project, as the server names it. */
+export type CarrierStep =
+  "ask" | "withdraw" | "release" | "assign" | "approve" | "decline";
+
+/** Who carries a project or asked to, and the steps open to the viewer. */
+export type CarrierView =
+  | { state: "carried"; by: string; steps: CarrierStep[] }
+  | { state: "asked"; by: string; steps: CarrierStep[] }
+  | { state: "free"; steps: CarrierStep[] };
+
+function firstMember(brief: EntitySummary, field: string): string | undefined {
+  const values = brief.frontmatter[field];
+  const first: unknown = Array.isArray(values) ? values[0] : undefined;
+  return typeof first === "string" && first ? first : undefined;
+}
+
+/**
+ * A team member asks to carry and an admin decides; the server holds the
+ * same rules. `member` is the viewer's key when they are on the roster.
+ */
+export function carrierView(
+  brief: EntitySummary,
+  viewer: { member?: string | undefined; admin: boolean; canAct: boolean },
+): CarrierView {
+  const { member, admin } = viewer;
+  const able = viewer.canAct && !!member;
+  const carrier = firstMember(brief, "carrier");
+  if (carrier)
+    return {
+      state: "carried",
+      by: carrier,
+      steps: !able
+        ? []
+        : admin
+          ? ["release", "assign"]
+          : carrier === member
+            ? ["release"]
+            : [],
+    };
+  const asked = firstMember(brief, "carrierRequest");
+  if (asked)
+    return {
+      state: "asked",
+      by: asked,
+      steps: !able
+        ? []
+        : admin
+          ? ["approve", "decline"]
+          : asked === member
+            ? ["withdraw"]
+            : [],
+    };
+  return { state: "free", steps: !able ? [] : admin ? ["assign"] : ["ask"] };
+}

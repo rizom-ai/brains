@@ -6,7 +6,10 @@ import type { VersionError } from "./translation-mode";
 
 export type SaveState =
   | { kind: "idle" }
-  | { kind: "saving" }
+  | {
+      kind: "saving";
+      submitted?: Pick<EditorDocument, "body" | "draft" | "versions">;
+    }
   /** noop: the entity service skipped a byte-identical write. */
   | { kind: "saved"; noop?: boolean }
   /** conflictId: the conflict that holds the refused save, when one does. */
@@ -59,6 +62,8 @@ export interface EditorWorkflowState {
   draft: Record<string, unknown>;
   body: string;
   save: SaveState;
+  /** A failed write must not re-enable autosave over a newer revision. */
+  needsReview?: boolean;
   deleteOpen: boolean;
   /** The entry's language versions by language, as edited; absent for a
    * type with nothing to translate and for an entry not yet saved. */
@@ -98,6 +103,7 @@ export type EditorWorkflowAction =
   /** Unsaved edits kept in this browser, brought back over the open entry. */
   | {
       type: "draftRestored";
+      needsReview?: boolean;
       draft: Record<string, unknown>;
       body: string;
       versions?: Record<string, Record<string, unknown>> | undefined;
@@ -199,6 +205,16 @@ export function changedVersions(state: EditorWorkflowState): string[] {
 /** Whether leaving the current route would discard an editor draft. */
 export function hasUnsavedEditorChanges(state: EditorWorkflowState): boolean {
   if (state.mode.kind === "browse") return false;
+  // Undoing the submitted edit is itself new work until its receipt arrives.
+  if (state.save.kind === "saving" && state.save.submitted) {
+    const { body, draft, versions } = state.save.submitted;
+    if (
+      body !== state.body ||
+      !same(draft, state.draft) ||
+      !same(versions, state.versions)
+    )
+      return true;
+  }
   if (
     Object.values(state.compoundFields ?? {}).some(
       (field) => field.pendingChanges,
@@ -228,6 +244,77 @@ export function entryChanged(state: EditorWorkflowState): boolean {
   );
 }
 
+const reviewDraft: SaveState = {
+  kind: "conflict",
+  message:
+    "Your draft is based on an older version. Compare changes before saving. Autosave is paused.",
+};
+
+/** Apply only edits made after submission. The read-back owns the new revision
+ * and any defaults or normalization, but never replaces newer typing. */
+function afterSave(
+  state: EditorWorkflowState,
+  saved: EditorWorkflowState,
+): EditorWorkflowState {
+  const sent = state.save.kind === "saving" && state.save.submitted;
+  if (!sent || saved.mode.kind !== "edit" || state.mode.kind === "browse")
+    return saved;
+  if (
+    state.mode.kind === "edit" &&
+    (state.mode.entity.id !== saved.mode.entity.id ||
+      state.mode.entity.entityType !== saved.mode.entity.entityType)
+  )
+    return saved;
+  let conflict = false;
+  function merge<T>(
+    before: Record<string, T>,
+    edited: Record<string, T>,
+    latest: Record<string, T>,
+  ): Record<string, T> {
+    if (before === edited) return latest;
+    const result = { ...latest };
+    for (const key of new Set([
+      ...Object.keys(before),
+      ...Object.keys(edited),
+    ])) {
+      if (same(edited[key], before[key]) || same(edited[key], latest[key]))
+        continue;
+      if (!same(latest[key], before[key])) conflict = true;
+      const value = edited[key];
+      if (value === undefined) delete result[key];
+      else result[key] = value;
+    }
+    return result;
+  }
+  const next = {
+    ...saved,
+    draft: merge(sent.draft, state.draft, saved.draft),
+    ...(state.versions && {
+      versions: merge(
+        sent.versions ?? {},
+        state.versions,
+        saved.versions ?? {},
+      ),
+    }),
+    ...(state.compoundFields && { compoundFields: state.compoundFields }),
+  };
+  if (state.body !== sent.body && state.body !== saved.body) {
+    if (saved.body !== sent.body) conflict = true;
+    next.body = state.body;
+  }
+  if (!hasUnsavedEditorChanges(next)) return saved;
+  return conflict
+    ? { ...next, needsReview: true, save: reviewDraft }
+    : { ...next, save: { kind: "idle" } };
+}
+
+function same(left: unknown, right: unknown): boolean {
+  return (
+    left === right ||
+    JSON.stringify(canonical(left)) === JSON.stringify(canonical(right))
+  );
+}
+
 export function editorWorkflowReducer(
   state: EditorWorkflowState,
   action: EditorWorkflowAction,
@@ -235,9 +322,9 @@ export function editorWorkflowReducer(
   switch (action.type) {
     case "collectionChanged":
       return initialEditorWorkflowState;
-    case "documentOpened":
+    case "documentOpened": {
       if (action.ifUnchanged && action.ifUnchanged !== state) return state;
-      return {
+      const opened: EditorWorkflowState = {
         mode: { kind: "edit", entity: action.document.entity },
         draft: action.document.draft,
         body: action.document.body,
@@ -247,6 +334,8 @@ export function editorWorkflowReducer(
           versions: action.document.versions,
         }),
       };
+      return action.save?.kind === "saved" ? afterSave(state, opened) : opened;
+    }
     case "creationStarted":
       if (state.mode.kind !== "browse") return state;
       return {
@@ -282,7 +371,7 @@ export function editorWorkflowReducer(
                   : action.segment,
               segmentFollowsTitle: action.segment === "",
             },
-            save: { kind: "idle" },
+            save: state.save.kind === "saving" ? state.save : { kind: "idle" },
           }
         : state;
     case "browseRequested":
@@ -334,7 +423,8 @@ export function editorWorkflowReducer(
               action.versions && {
                 versions: { ...state.versions, ...action.versions },
               }),
-            save: { kind: "idle" },
+            ...(action.needsReview && { needsReview: true }),
+            save: action.needsReview ? reviewDraft : { kind: "idle" },
           };
     case "compoundFieldStateChanged":
       return state.mode.kind === "browse"
@@ -352,7 +442,17 @@ export function editorWorkflowReducer(
     case "saveStarted":
       return state.mode.kind === "browse"
         ? state
-        : { ...state, save: { kind: "saving" } };
+        : {
+            ...state,
+            save: {
+              kind: "saving",
+              submitted: {
+                draft: state.draft,
+                body: state.body,
+                ...(state.versions && { versions: state.versions }),
+              },
+            },
+          };
     case "saveFailed":
       return state.mode.kind === "browse"
         ? state

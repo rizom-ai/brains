@@ -1,3 +1,4 @@
+import type { Tool } from "@brains/mcp-service";
 import {
   buildServiceTool,
   type ServiceInputSchema,
@@ -14,15 +15,17 @@ import {
 
 const firstPartyToolName = /^[a-z][a-z0-9_-]*$/u;
 
-/** The first-party tools registered under their name as written. */
-const bareNamedTools = new WeakSet<object>();
+interface FirstPartyOptions {
+  readonly bareName?: boolean | undefined;
+  /** Checked only when the chat agent proposes this operation. */
+  readonly agentRequest?: Tool["agentRequest"];
+}
 
-/**
- * Whether a first-party tool keeps the bare name its class gave it
- * (`playbook_manage`) rather than one prefixed with its service's id.
- */
-export function isBareNamedTool(tool: object): boolean {
-  return bareNamedTools.has(tool);
+// Keep first-party options off the public service tool declaration.
+const optionsByTool = new WeakMap<object, FirstPartyOptions>();
+
+export function firstPartyOptions(tool: object): FirstPartyOptions | undefined {
+  return optionsByTool.get(tool);
 }
 
 /**
@@ -42,7 +45,7 @@ export function firstPartyTool<
     ServiceToolDefinition<TName, TInputSchema, TOutputSchema>,
     "kind"
   >,
-  options: { readonly bareName?: boolean | undefined } = {},
+  options: FirstPartyOptions = {},
 ): ServiceToolDefinition<TName, TInputSchema, TOutputSchema> {
   if (!firstPartyToolName.test(definition.name)) {
     throw new Error(
@@ -50,6 +53,6 @@ export function firstPartyTool<
     );
   }
   const tool = buildServiceTool(definition);
-  if (options.bareName === true) bareNamedTools.add(tool);
+  optionsByTool.set(tool, { ...options });
   return tool;
 }

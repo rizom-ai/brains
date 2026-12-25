@@ -33,7 +33,7 @@ type TurnToolCallSchema = z.ZodObject<
 /**
  * A tool the turn called and whether it answered: a refused or failed call
  * keeps its public error code. For a successful playbook start or named
- * lookup, keep only the active run reference, never arguments or raw results.
+ * lookup, keep only the targeted run reference, never arguments or raw results.
  */
 const turnToolCallSchema: TurnToolCallSchema = z.strictObject({
   toolName: z.string().min(1),
