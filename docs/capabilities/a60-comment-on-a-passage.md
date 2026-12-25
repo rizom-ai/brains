@@ -16,6 +16,6 @@ maturity:
     tag: Pilot
   - part: Suggested from conversations
     tag: Pilot
-note: Whoever can read an entry can comment on it; comments are never public. An edit made outside Studio that adds words inside a commented passage can leave the thread on the part before them. Nobody is notified of a comment or a reply yet. Suggestions from conversations are off unless a brain turns on captureComments; they come from the room about an entry and from channels the brain picks up when someone links to the entry there, and show in Studio only.
-checkedAt: 0.2.0-alpha.1196
+note: Whoever can read an entry can comment on it; comments are never public. An edit made outside Studio that adds words inside a commented passage can leave the thread on the part before them. Nobody is notified of a comment or a reply yet. The brain reads an entry's comments and comments, replies and resolves for the person who asks, under their name. Suggestions from conversations are off unless a brain turns on captureComments; they come from the room about an entry and from channels the brain picks up when someone links to the entry there, and show in Studio only.
+checkedAt: 0.2.0-alpha.1202
 ---

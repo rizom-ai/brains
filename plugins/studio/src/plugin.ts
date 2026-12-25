@@ -7,6 +7,7 @@ import {
   STUDIO_INTERACTION_ID,
   consoleJumpDestinationsContract,
   studioEntryContextContract,
+  commentOpenThreadsContract,
   studioApprovalRequested,
 } from "@brains/contracts";
 import { StudioPush } from "./studio-push";
@@ -392,6 +393,13 @@ const studioService = defineServicePlugin(
           context,
           request,
           entityDisplay()?.[request.entityType]?.label,
+          async (entry) => {
+            const answer = await runtime.messaging.request(
+              commentOpenThreadsContract,
+              entry,
+            );
+            return answer.status === "answered" ? answer.data.threads : [];
+          },
         ),
       );
       runtime.answer(

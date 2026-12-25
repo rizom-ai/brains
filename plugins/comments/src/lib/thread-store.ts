@@ -92,6 +92,47 @@ export class ThreadStore {
   }
 
   /**
+   * The open threads of an entry, for whoever was already let in to read it:
+   * what the brain is given about an entry someone has open. Never a
+   * proposal, which is for the people it was said among.
+   */
+  async openThreads(
+    entityType: string,
+    entityId: string,
+  ): Promise<CommentThread[]> {
+    return (await this.held(entityType, entityId))
+      .filter(({ fields }) => !isProposal(fields) && !fields.resolved)
+      .map(threadOf);
+  }
+
+  /**
+   * The passage of an entry these words are, in the entry's own words, as
+   * the person may read it. Words named from memory must be in the entry:
+   * a thread on words nobody can find would say nothing.
+   */
+  async quoted(
+    entityType: string,
+    entityId: string,
+    quote: string,
+    person: CommentPerson,
+  ): Promise<CommentPassage> {
+    const entry = await this.entry(entityType, entityId, person);
+    const range = locatePassage(entry.content, {
+      quote,
+      before: "",
+      after: "",
+    });
+    const passage = range && passageAt(entry.content, range);
+    if (!passage) {
+      throw new CommentRefusal(
+        "not_found",
+        "Those words are not in the entry. Quote the passage as the entry has it",
+      );
+    }
+    return passage;
+  }
+
+  /**
    * What the brain proposes as threads on an entry the person can read and
    * this person may accept or dismiss, oldest first.
    */
