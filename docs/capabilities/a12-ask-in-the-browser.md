@@ -1,5 +1,6 @@
 ---
 id: A12
+# Reviewed at alpha.1214: room analysis uses only readable discussion on request.
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
 # Reviewed at alpha.1203: explicit watches and schedules use private room analysis.
 theme: Find answers and ask questions
