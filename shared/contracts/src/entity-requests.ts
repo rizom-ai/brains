@@ -35,6 +35,8 @@ export interface EntityMutationEventContext {
   runId?: string;
   playbookStep?: string;
   toolCallId?: string;
+  /** What everyone who reads the conversation's answer may see. */
+  userPermissionLevel?: "admin" | "trusted" | "public";
   actor?: ActorRef;
   interfaceType?: string;
 }

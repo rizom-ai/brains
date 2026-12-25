@@ -512,15 +512,19 @@ export class StudioPush {
     return result;
   }
 
-  async approval(userId: string): Promise<void> {
+  /** Something in Chat waits for this person, on each browser they turned on. */
+  async remind(
+    userId: string,
+    kind: Extract<PushKind, "approval" | "assignment">,
+  ): Promise<void> {
     const { devices } = await this.read();
     for (const device of devices) {
       if (!device.approvals || device.userId !== userId) continue;
       try {
-        await this.send(device, "approval");
+        await this.send(device, kind);
       } catch {
         // Provider errors can contain a private endpoint. Never log them.
-        this.runtime.logger.warn("Studio approval notification unavailable");
+        this.runtime.logger.warn("Studio Chat notification unavailable");
       }
     }
   }
