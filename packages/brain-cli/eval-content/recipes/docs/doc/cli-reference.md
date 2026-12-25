@@ -188,7 +188,7 @@ brain restore <snapshot-id> --domain example.org --store /private/points --to /p
 
 The supported inventory is `brain.yaml`, `package.json` with a matching exact `@rizom/brain` pin, `bun.lock`, `brain-data/` (including a self-contained `.git/` if present), optional `src/`, `seed-content/` (`seedContentPath` may name only this directory, as `brain init` writes it), `tsconfig.json`, `.env.schema` and the instance's `.gitignore`, plus `data/{brain,brain-jobs,conversations,runtime-state}.db` and `data/auth/auth.db`. The administrator must confirm there is no other durable state. This does not cover custom storage, remote primaries, replicas, linked Git worktrees, symlinks, Matrix, deployment secrets, software artifacts or additional services. The temporary upload store, `data/upload/`, is never archived: the backup leaves it out and prints how many uploaded files it left out, and the restored directory has no upload store. The input of an unfinished job, such as a note import, is not kept either; the recovery plan's exception for those inputs is not built yet. Other unknown storage under `data/` still refuses the backup. A refusal names the setting, variable or path at fault. `embeddings.db` is rebuilt rather than copied.
 
-<a name="backup-migration-record"></a>**After `brain assets:migrate`:** its run record, `data/binary-asset-migration.json` by default, counts as unknown storage. The backup refuses with `Unsupported storage: data/binary-asset-migration.json.` Move the file out of `data/`, for example to where you keep your operator records, before you run `brain backup`. The brain does not need it to run. To avoid the move, pass `assets:migrate` a `--manifest <path>` outside `data/`.
+<a name="backup-migration-record"></a>**After `brain assets:migrate`:** its run record, `data/binary-asset-migration.json` by default, counts as unknown storage. The backup refuses with `Unsupported storage: data/binary-asset-migration.json.` Move the file out of `data/`, for example to where you keep your operator records, before you run `brain backup`. The brain does not need it to run. To avoid the move, have the migration write its record outside `data/`; [the `assets:migrate` section](#brain-assets) names the option.
 
 The printed ID names one encrypted directory. Keep the whole directory together. Restoration requires the original keys, expected domain, exact version and an unused destination outside the store. A brain without a domain in `brain.yaml` is backed up, restored and approved without `--domain`; its `BRAIN_ENCRYPTION_KEY` fingerprint then identifies it, and a snapshot of a brain with a domain still needs that domain. No service, job, Git transfer or automatic cutover is started.
 
@@ -386,7 +386,7 @@ the YAML syntax permits. A `brain.yaml` that already lists canonical bundle IDs 
 `professional`, or `team`) to name the reviewed target. Review the output, then apply it
 deliberately with the matching runtime version.
 
-### `brain assets:migrate`, `brain assets:verify`, `brain assets:reconcile`
+### <a name="brain-assets"></a>`brain assets:migrate`, `brain assets:verify`, `brain assets:reconcile`
 
 Offline maintenance for images and PDFs. Stop the brain first: each command opens the
 local entity database (default `<data dir>/brain.db`, or `--database <path>`) and refuses
