@@ -11,5 +11,5 @@ packages:
 bundles: [media]
 docs: [docs/entity-types-reference]
 maturity: Production
-checkedAt: 0.2.0-alpha.1187
+checkedAt: 0.2.0-alpha.1218 # Successful renders can retire unused earlier versions. Untouched, unused generation placeholders expire 30 days after failure.
 ---

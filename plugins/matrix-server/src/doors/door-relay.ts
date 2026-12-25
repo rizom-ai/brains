@@ -88,8 +88,12 @@ const EVENT_LENGTH = 10_000;
 const LOOKS = 20;
 /** How long a message whose key has not come holds up the ones after it. */
 const KEY_WAIT_MS = 2 * 60_000;
+/** How long one note to a channel stands for all it is missing. */
+const MISSING_NOTE_MS = 60 * 60_000;
 /** How far apart the clocks of the two sides may be. */
 const CLOCK_MS = 10_000;
+
+const UNFOLLOWED = "Could not follow a change in a channel yet";
 
 const STOPPED: Record<DoorStop, string> = {
   closed:
@@ -247,7 +251,7 @@ export class DoorRelay {
     });
     await messages.reduce(async (before, message) => {
       await before;
-      await this.orLeaveOut(round, `in ${message.id}`, () =>
+      await this.orLeaveOut(round, "in", message.id, () =>
         this.takeOne(round, message),
       );
       round.door = { ...round.door, after: message.id };
@@ -259,13 +263,16 @@ export class DoorRelay {
   /**
    * A message that cannot cross waits, with those after it, so they keep
    * their order. When both sides answer and it still does not, it is left
-   * out after a while, and the room is told.
+   * out after a while, and the room is told; so is the channel, of one that
+   * was to go there.
    */
   private async orLeaveOut(
     round: Round,
-    which: string,
+    way: "in" | "out",
+    id: string,
     work: () => Promise<void>,
   ): Promise<void> {
+    const which = `${way} ${id}`;
     const key = `${round.roomId} ${which}`;
     try {
       await work();
@@ -289,8 +296,28 @@ export class DoorRelay {
       });
       this.deps.failed("Left out a message that could not cross", error);
       this.stuck.delete(key);
+      if (way === "out")
+        await this.orLater("Could not tell a channel what it is missing", () =>
+          this.tellMissing(round),
+        );
     }
   }
+
+  /** Once for all that is left out around the same time. */
+  private async tellMissing(round: Round): Promise<void> {
+    const { roomId, place, door } = round;
+    const { app, store, now } = this.deps;
+    if (now() - (door.toldMissing ?? -Infinity) < MISSING_NOTE_MS) return;
+    const { messageIds } = await app.write({
+      ...place,
+      text: "This channel is missing something from the room: one or more messages could not be brought over.",
+      mentions: [],
+    });
+    await store.setNotices(roomId, messageIds);
+    round.door = { ...round.door, toldMissing: now() };
+    await store.setDoor(roomId, round.door);
+  }
+
   private hasWaited(round: Round, which: string, ms: number): boolean {
     const since = this.stuck.get(`${round.roomId} ${which}`);
     return since !== undefined && this.deps.now() - since >= ms;
@@ -462,7 +489,7 @@ export class DoorRelay {
     const { roomId, place } = round;
     await messageIds.reduce(async (before, messageId) => {
       await before;
-      await this.orLater(async () => {
+      await this.orLater(UNFOLLOWED, async () => {
         const row = await this.deps.store.cameIn(roomId, messageId);
         if (!row) return;
         const message = await this.deps.app.find({ ...place, messageId });
@@ -471,13 +498,16 @@ export class DoorRelay {
     }, Promise.resolve());
   }
 
-  /** One change that does not work out holds up nothing else. */
-  private async orLater(work: () => Promise<void>): Promise<void> {
+  /** What does not work out here holds up nothing else. */
+  private async orLater(
+    problem: string,
+    work: () => Promise<void>,
+  ): Promise<void> {
     try {
       await work();
     } catch (error) {
       if (error instanceof DoorClosedError) throw error;
-      this.deps.failed("Could not follow a change in a channel yet", error);
+      this.deps.failed(problem, error);
     }
   }
 
@@ -492,7 +522,9 @@ export class DoorRelay {
       await before;
       const message = here.get(messageId);
       if (message)
-        await this.orLater(() => this.update(round, messageId, row, message));
+        await this.orLater(UNFOLLOWED, () =>
+          this.update(round, messageId, row, message),
+        );
     }, Promise.resolve());
     // The newest of those that are not where they were; each is a request.
     const missing = rows
@@ -628,7 +660,7 @@ export class DoorRelay {
               later.sender === event.sender,
           );
       if (!isOutdone)
-        await this.orLeaveOut(round, `out ${event.eventId}`, () =>
+        await this.orLeaveOut(round, "out", event.eventId, () =>
           this.sendOne(round, event, one),
         );
       round.door = { ...round.door, heard: event.eventId };
@@ -678,12 +710,12 @@ export class DoorRelay {
     const { store, app } = this.deps;
     if (
       news.kind === "nothing" ||
-      news.kind === "unreadable" ||
       isFromDoor(event) ||
       this.deps.accounts.isOurs(event.sender) ||
       (await store.messageOf(roomId, event.eventId)) !== undefined
     )
       return;
+    if (news.kind === "unreadable") return this.tellMissing(round);
     if (news.kind === "removed") {
       const row = await store.wentOut(roomId, news.target);
       if (!row) return;

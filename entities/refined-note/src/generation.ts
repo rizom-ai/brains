@@ -12,7 +12,7 @@ import { z } from "@brains/utils/zod";
 import type { refinedNoteMetadataSchema } from "./schemas/refined-note";
 import { refinedNoteGenerationSchema } from "./templates/refinement-template";
 
-/** The type a refined note is written from, and uses up. */
+/** The type a refined note is written from and supersedes. */
 export const REFINED_FROM = "note";
 
 /**
@@ -82,7 +82,7 @@ export function refinementPrompt(
  * The refined note's `refined-note:generation`: one worked-out note written
  * from the text of one or more notes, read as its requester. It answers
  * with the note alone; the runtime saves it no more visibly than the notes
- * it came from and then removes them, since the type uses them up.
+ * it came from and marks the originals as history.
  */
 export const refinedNoteGeneration: EntityGenerationDeclaration<
   typeof refinedNoteGenerationJobSchema,
@@ -114,6 +114,14 @@ export const refinedNoteGeneration: EntityGenerationDeclaration<
     if (missing) {
       return { success: false, error: `Note not found: ${missing.id}` };
     }
+    const historical = notes.find(
+      ({ note }) => note?.metadata["superseded"] === true,
+    );
+    if (historical)
+      return {
+        success: false,
+        error: `Note already superseded: ${historical.id}`,
+      };
     await progress.report({
       progress: 10,
       message:

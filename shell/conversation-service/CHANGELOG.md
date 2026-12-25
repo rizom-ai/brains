@@ -1,5 +1,126 @@
 # @brains/conversation-service
 
+## 0.2.0-alpha.1232
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1232
+  - @brains/db@0.2.0-alpha.1232
+  - @brains/utils@0.2.0-alpha.1232
+  - @brains/messaging-service@0.2.0-alpha.1232
+
+## 0.2.0-alpha.1231
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1231
+  - @brains/db@0.2.0-alpha.1231
+  - @brains/utils@0.2.0-alpha.1231
+  - @brains/messaging-service@0.2.0-alpha.1231
+
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1230
+  - @brains/db@0.2.0-alpha.1230
+  - @brains/utils@0.2.0-alpha.1230
+  - @brains/messaging-service@0.2.0-alpha.1230
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1229
+  - @brains/db@0.2.0-alpha.1229
+  - @brains/utils@0.2.0-alpha.1229
+  - @brains/messaging-service@0.2.0-alpha.1229
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1228
+  - @brains/db@0.2.0-alpha.1228
+  - @brains/utils@0.2.0-alpha.1228
+  - @brains/messaging-service@0.2.0-alpha.1228
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- [#2011](https://github.com/rizom-ai/brains/pull/2011) [`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce) Thanks [@yeehaa123](https://github.com/yeehaa123)! - What another brain shared with this one no longer reaches a third brain through channel memory. When the brain answers in a chat space from a copy of another brain's entry, that answer and the ones among the next 50 messages of the conversation are left out when decisions, insights and action items are picked up. What people wrote themselves is picked up as before. Answers given before this update are not marked.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1227
+  - @brains/db@0.2.0-alpha.1227
+  - @brains/utils@0.2.0-alpha.1227
+  - @brains/messaging-service@0.2.0-alpha.1227
+
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1226
+  - @brains/db@0.2.0-alpha.1226
+  - @brains/utils@0.2.0-alpha.1226
+  - @brains/messaging-service@0.2.0-alpha.1226
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- Updated dependencies [[`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0), [`a9d457e`](https://github.com/rizom-ai/brains/commit/a9d457e472a1bf1eb62de518983cf9815ac7beaa), [`3ee6d24`](https://github.com/rizom-ai/brains/commit/3ee6d24d506ea81520f6337481157659bde7c903)]:
+  - @brains/contracts@0.2.0-alpha.1225
+  - @brains/messaging-service@0.2.0-alpha.1225
+  - @brains/db@0.2.0-alpha.1225
+  - @brains/utils@0.2.0-alpha.1225
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- [#2014](https://github.com/rizom-ai/brains/pull/2014) [`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can review earlier renders, failed placeholders and superseded records in Studio → Brain → Operations → Cleanup. The list is read-only.
+
+  The brain removes unused generation placeholders 30 days after failure, only when it can verify they were never edited. Older unverified failures, uploads and finished work whose publication failed stay in place.
+
+  Refine keeps the original notes as history. Existing links still work, and Studio links to the refined note when it can. Search and agent listings omit superseded entries and frozen applications unless you ask for history.
+
+  Local notes and refined notes linked as applications are read-only while their opportunity is submitted, won or lost. Make a copy for revisions. References to other brains are unaffected.
+
+  After a successful render, the brain removes unused older versions of the same attachment. Files referenced in saved entries or chat, shared directly, or kept under a fixed name stay in place. Rendering does not change a published post's attachments.
+
+- Updated dependencies [[`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33)]:
+  - @brains/contracts@0.2.0-alpha.1224
+  - @brains/messaging-service@0.2.0-alpha.1224
+  - @brains/db@0.2.0-alpha.1224
+  - @brains/utils@0.2.0-alpha.1224
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1223
+  - @brains/db@0.2.0-alpha.1223
+  - @brains/utils@0.2.0-alpha.1223
+  - @brains/messaging-service@0.2.0-alpha.1223
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1222
+  - @brains/db@0.2.0-alpha.1222
+  - @brains/utils@0.2.0-alpha.1222
+  - @brains/messaging-service@0.2.0-alpha.1222
+
 ## 0.2.0-alpha.1221
 
 ### Patch Changes

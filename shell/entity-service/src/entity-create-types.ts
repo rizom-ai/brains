@@ -1,5 +1,6 @@
 import type {
   ActorRef,
+  AnswerReaders,
   ContentVisibility,
   EntityContentForm,
 } from "@brains/contracts";
@@ -81,6 +82,8 @@ export interface CreateExecutionContext {
   conversationId?: string;
   channelId?: string;
   channelName?: string;
+  /** Who reads the answer there: see ToolContext. */
+  readers?: AnswerReaders;
 }
 
 /**

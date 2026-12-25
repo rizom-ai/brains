@@ -199,6 +199,7 @@ function operationCaller(call: OperationCall): OperatorCaller {
             interfaceType,
             channelId,
             ...(channelName ? { channelName } : {}),
+            ...(call.readers ? { readers: call.readers } : {}),
           }),
         }
       : {}),

@@ -84,8 +84,8 @@ export function registerShellSystemCapabilities(
             )
           : [];
       },
-      keptRecords: (actor, entityType) =>
-        keptRecordsOf(services, actor, entityType),
+      keptRecords: (actor, askedAt, entityType) =>
+        keptRecordsOf(services, actor, askedAt, entityType),
       memberGroupIds: (actor) => memberGroupIds(services, actor),
       memberGroupNames: (actor) => memberGroupNames(services, actor),
       query,

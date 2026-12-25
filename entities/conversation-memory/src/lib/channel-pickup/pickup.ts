@@ -14,6 +14,7 @@ import {
 import {
   conversationMessageMetadataSchema,
   groupHeldMessageIds,
+  isFromSharedCopy,
   type ClassRuntimeState,
   type ClassRuntimeStateStore,
   type ContentVisibility,
@@ -482,13 +483,16 @@ export async function pickUpChannel(
   });
   // An answer made from a group's own records becomes nobody else's memory.
   const held = groupHeldMessageIds(messages, []);
+  // Nor does one made from a copy: a memory is this brain's own to share.
   const read: PositionedMessage[] = messages
     .map((message, index) => ({
       position: firstRead + index,
       message,
       withBrain: isWithBrain(message),
     }))
-    .filter(({ message }) => !held.has(message.id));
+    .filter(
+      ({ message }) => !held.has(message.id) && !isFromSharedCopy(message),
+    );
   // One batch is for one audience: up to where the room changed hands.
   const [first] = read.filter(({ position }) => position >= from);
   const groupId = first && groupOf(first.message);

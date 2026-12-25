@@ -1,5 +1,131 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1232
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1232
+  - @brains/contracts@0.2.0-alpha.1232
+  - @brains/db@0.2.0-alpha.1232
+  - @brains/utils@0.2.0-alpha.1232
+  - @brains/plugins@0.2.0-alpha.1232
+
+## 0.2.0-alpha.1231
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1231
+  - @brains/contracts@0.2.0-alpha.1231
+  - @brains/db@0.2.0-alpha.1231
+  - @brains/utils@0.2.0-alpha.1231
+  - @brains/plugins@0.2.0-alpha.1231
+
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1230
+  - @brains/contracts@0.2.0-alpha.1230
+  - @brains/db@0.2.0-alpha.1230
+  - @brains/utils@0.2.0-alpha.1230
+  - @brains/plugins@0.2.0-alpha.1230
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1229
+  - @brains/contracts@0.2.0-alpha.1229
+  - @brains/db@0.2.0-alpha.1229
+  - @brains/utils@0.2.0-alpha.1229
+  - @brains/plugins@0.2.0-alpha.1229
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1228
+  - @brains/contracts@0.2.0-alpha.1228
+  - @brains/db@0.2.0-alpha.1228
+  - @brains/utils@0.2.0-alpha.1228
+  - @brains/plugins@0.2.0-alpha.1228
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- Updated dependencies [[`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce)]:
+  - @brains/plugins@0.2.0-alpha.1227
+  - @brains/notifications@0.2.0-alpha.1227
+  - @brains/contracts@0.2.0-alpha.1227
+  - @brains/db@0.2.0-alpha.1227
+  - @brains/utils@0.2.0-alpha.1227
+
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- Updated dependencies [[`d673e7f`](https://github.com/rizom-ai/brains/commit/d673e7fe641893df0f50567fd75d3a0dbf92f40a)]:
+  - @brains/plugins@0.2.0-alpha.1226
+  - @brains/notifications@0.2.0-alpha.1226
+  - @brains/contracts@0.2.0-alpha.1226
+  - @brains/db@0.2.0-alpha.1226
+  - @brains/utils@0.2.0-alpha.1226
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- Updated dependencies [[`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0), [`a9d457e`](https://github.com/rizom-ai/brains/commit/a9d457e472a1bf1eb62de518983cf9815ac7beaa), [`3ee6d24`](https://github.com/rizom-ai/brains/commit/3ee6d24d506ea81520f6337481157659bde7c903)]:
+  - @brains/contracts@0.2.0-alpha.1225
+  - @brains/plugins@0.2.0-alpha.1225
+  - @brains/notifications@0.2.0-alpha.1225
+  - @brains/db@0.2.0-alpha.1225
+  - @brains/utils@0.2.0-alpha.1225
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- [#2001](https://github.com/rizom-ai/brains/pull/2001) [`25152f8`](https://github.com/rizom-ai/brains/commit/25152f8c86a394f926e4238e68bba87e20302d9e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Signing in through another brain is bounded. The start needs no account, and every one made this brain ask the other for its configuration and kept ten minutes of state. A network can now start 30 sign-ins in ten minutes and all networks together 1,000, after which the answer is 429 with a message to try again or use a passkey; people signed in or invited here are counted apart from strangers on the login page. The other brain's configuration is read at most once a minute.
+
+  A burst of signed requests to `/a2a` that name the same key now costs one request for that brain's keys in ten seconds, where each could cost two. A key a brain publishes while its old set is still remembered is found within ten seconds.
+
+- Updated dependencies [[`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33)]:
+  - @brains/contracts@0.2.0-alpha.1224
+  - @brains/plugins@0.2.0-alpha.1224
+  - @brains/notifications@0.2.0-alpha.1224
+  - @brains/db@0.2.0-alpha.1224
+  - @brains/utils@0.2.0-alpha.1224
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- [#1954](https://github.com/rizom-ai/brains/pull/1954) [`1d0078a`](https://github.com/rizom-ai/brains/commit/1d0078ab8aacb0c366f51333d8e85559c9eaa18f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Signing in through another brain now matches the exact brain a person linked. Before, a brain on a hostname's default port could sign in as someone who had linked a brain on another port of the same hostname. Existing links keep working; nobody needs to link again.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1223
+  - @brains/contracts@0.2.0-alpha.1223
+  - @brains/db@0.2.0-alpha.1223
+  - @brains/utils@0.2.0-alpha.1223
+  - @brains/plugins@0.2.0-alpha.1223
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1222
+  - @brains/contracts@0.2.0-alpha.1222
+  - @brains/db@0.2.0-alpha.1222
+  - @brains/utils@0.2.0-alpha.1222
+  - @brains/plugins@0.2.0-alpha.1222
+
 ## 0.2.0-alpha.1221
 
 ### Patch Changes

@@ -414,8 +414,8 @@ export default function Personal({
               <strong>Watch a topic while Chat is closed</strong>
               <p>
                 Check new messages in a room with the brain every 15 minutes for
-                one day. Up to 96 AI checks per watch. Matches appear here while
-                the message is still in the recent window.
+                one day. Up to 96 AI checks per watch. The latest match stays
+                here until the watch ends.
               </p>
               <NativeSelect
                 aria-label="Room to watch"
@@ -464,6 +464,8 @@ export default function Personal({
                     </strong>
                     <p>
                       {r.status} · {r.remaining} checks left
+                      {r.skipped &&
+                        " · More was said than one check can read. Open the room for the rest."}
                     </p>
                     {r.match &&
                       link(studioRoomPath(r.roomId, r.match), "Latest match")}

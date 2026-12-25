@@ -1,0 +1,212 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  setSystemTime,
+  test,
+} from "bun:test";
+import type { BaseEntity } from "../src/types";
+import {
+  setupEntityService,
+  type EntityServiceTestContext,
+} from "./helpers/setup-entity-service";
+import { minimalTestAdapter, minimalTestSchema } from "./helpers/test-schemas";
+
+const month = 30 * 24 * 60 * 60 * 1000;
+const now = Date.UTC(2026, 0, 1);
+const noChat = async (): Promise<boolean> => false;
+
+describe("failed generation retention", () => {
+  let ctx: EntityServiceTestContext;
+  beforeEach(async () => {
+    ctx = await setupEntityService(
+      [
+        {
+          name: "test",
+          adapter: minimalTestAdapter,
+          schema: minimalTestSchema,
+        },
+      ],
+      { embeddingsEnabled: false },
+    );
+    setSystemTime(now);
+  });
+  afterEach(async () => {
+    setSystemTime();
+    await ctx.cleanup();
+  });
+  async function read(id: string): Promise<BaseEntity> {
+    const entity = await ctx.entityService.getEntityRaw({
+      entityType: "test",
+      id,
+      visibilityScope: "restricted",
+    });
+    if (!entity) throw new Error(`missing ${id}`);
+    return entity;
+  }
+  async function allocate(
+    id: string,
+    options: {
+      content?: string;
+      tracked?: boolean;
+      status?: string;
+      upload?: boolean;
+      groups?: string[];
+    } = {},
+  ): Promise<void> {
+    await ctx.entityService.createEntity({
+      entity: {
+        entityType: "test",
+        id,
+        content: options.content ?? "",
+        visibility: "restricted",
+        ...(options.groups && { groups: options.groups }),
+        metadata: {
+          title: id,
+          status: options.status ?? "generating",
+          ...(options.upload && { sourceUploadId: "file" }),
+        },
+      },
+      options: options.tracked === false ? {} : { generationStub: true },
+    });
+  }
+  async function fail(id: string, generationFailure = true): Promise<void> {
+    const entity = await read(id);
+    await ctx.entityService.updateEntity({
+      entity: {
+        ...entity,
+        metadata: {
+          ...entity.metadata,
+          status: "failed",
+          error: "generation failed",
+        },
+      },
+      options: generationFailure ? { generationFailure: true } : {},
+    });
+  }
+  test("starts at failure, not allocation, and deletes through the export journal", async () => {
+    const service = ctx.entityService;
+    await allocate("late");
+    setSystemTime(now + month);
+    await fail("late");
+    const failed = await read("late");
+    expect(failed.metadata).toEqual({
+      title: "late",
+      status: "failed",
+      error: "generation failed",
+    });
+    expect(failed).not.toHaveProperty("generationStub");
+    setSystemTime(now + 2 * month - 1);
+    expect(await service.expireGenerationStubs(noChat)).toBe(0);
+    setSystemTime(now + 2 * month);
+    expect(await service.expireGenerationStubs(noChat)).toBe(1);
+    expect(
+      await service.getEntityRaw({
+        id: "late",
+        entityType: "test",
+        visibilityScope: "restricted",
+      }),
+    ).toBeNull();
+    expect(await service.listPendingEntityExports()).toMatchObject([
+      { entityId: "late", operation: "delete" },
+    ]);
+  });
+  test("never infers permission to delete from a status, an error, or empty prose", async () => {
+    await allocate("unfinished");
+    await allocate("imported", { tracked: false });
+    await fail("imported");
+    await allocate("publication", {
+      content: "A finished article",
+      status: "draft",
+    });
+    await fail("publication", false);
+    await allocate("empty-publication");
+    await fail("empty-publication", false);
+    await allocate("upload", { status: "pending", upload: true });
+    await fail("upload");
+    await allocate("authored", { content: "Never discard this text" });
+    await fail("authored");
+    await allocate("group-stub", { groups: ["Board"] });
+    await fail("group-stub");
+    await allocate("render", { status: "pending" });
+    await fail("render");
+    setSystemTime(now + month);
+    const checked: string[] = [];
+    expect(
+      await ctx.entityService.expireGenerationStubs(async (id) => {
+        checked.push(id);
+        return false;
+      }),
+    ).toBe(1);
+    expect(checked).toEqual(["render"]);
+    expect((await read("publication")).content).toContain("finished article");
+  });
+  test("keeps edits made before failure, after failure, or between listing and deletion", async () => {
+    const service = ctx.entityService;
+    const edit = async (id: string, title: string): Promise<void> => {
+      const entity = await read(id);
+      await service.updateEntity({
+        entity: { ...entity, metadata: { ...entity.metadata, title } },
+      });
+    };
+    await allocate("early");
+    await edit("early", "New title");
+    await fail("early");
+    await allocate("late");
+    await fail("late");
+    await edit("late", "Hand edit");
+    await edit("late", "late");
+    await allocate("race");
+    await fail("race");
+    setSystemTime(now + month);
+    const checked: string[] = [];
+    expect(
+      await service.expireGenerationStubs(async (id) => {
+        checked.push(id);
+        await edit(id, "Edited");
+        return false;
+      }),
+    ).toBe(0);
+    expect(checked).toEqual(["race"]);
+    expect((await read("race")).metadata["title"]).toBe("Edited");
+  });
+  test("keeps a queued retry and fails closed when chat cannot be checked", async () => {
+    await allocate("retrying");
+    await fail("retrying");
+    await allocate("unverified");
+    await fail("unverified");
+    await ctx.jobQueueService.enqueue({
+      type: "test:generation",
+      data: { entityId: "retrying" },
+    });
+    setSystemTime(now + month);
+    const checked: string[] = [];
+    await expect(
+      ctx.entityService.expireGenerationStubs(async (id) => {
+        checked.push(id);
+        throw new Error("Chat unavailable");
+      }),
+    ).rejects.toThrow("Chat unavailable");
+    expect(checked).toEqual(["unverified"]);
+    expect(await read("retrying")).toBeDefined();
+    expect(await read("unverified")).toBeDefined();
+  });
+
+  test("preserves shared and referenced stubs, including mentions outside the reader's visibility", async () => {
+    const service = ctx.entityService;
+    for (const id of ["in-chat", "mentioned", "shared"]) {
+      await allocate(id);
+      await fail(id);
+    }
+    await service.sharingTarget(await read("shared"), true);
+    await allocate("private-draft", { content: "See [[test/mentioned]]" });
+    setSystemTime(now + month);
+    expect(
+      await service.expireGenerationStubs(async (id) => id === "in-chat"),
+    ).toBe(0);
+    expect(await read("shared")).toBeDefined();
+    expect(await read("mentioned")).toBeDefined();
+    expect(await read("in-chat")).toBeDefined();
+  });
+});

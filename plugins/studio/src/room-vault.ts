@@ -66,17 +66,33 @@ export class RoomVault {
       }
     return keys;
   }
-  async sweep(): Promise<void> {
+  private opened<T>(
+    { key, value }: { key: string; value: string },
+    schema: z.ZodType<T>,
+  ): T | null {
+    try {
+      return schema.parse(JSON.parse(this.sealer.open(value, key)));
+    } catch {
+      return null; // Sealed with another key, or by an earlier release.
+    }
+  }
+  /** Empty each record that is past; one that no longer opens is told as null. */
+  async clear<T>(
+    keyPrefix: "assignment:",
+    schema: z.ZodType<T>,
+    isPast: (data: T | null, updatedAt: number) => boolean,
+  ): Promise<void> {
     if (!this.store.list) return;
     let afterKey: string | undefined;
     for (;;) {
       const rows = await this.store.list({
-        keyPrefix: "assignment:",
+        keyPrefix,
         afterKey,
         limit: 100,
       });
       for (const row of rows) {
-        if (row.value && row.updatedAt.getTime() <= Date.now() - 3600000)
+        if (!row.value) continue;
+        if (isPast(this.opened(row, schema), row.updatedAt.getTime()))
           await this.replace(row.key, row.value, null);
       }
       if (rows.length < 100) return;

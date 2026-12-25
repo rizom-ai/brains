@@ -26,7 +26,14 @@ import type { SaveHold, SaveHolds } from "./dav-holds";
 import type { LockStore } from "./dav-locks";
 import type { ChangeFeed } from "./dav-changes";
 import type { VaultShapeSource } from "./dav-shapes";
-import type { DavNode, DavReader, DavTree, GroupRecords } from "./dav-tree";
+import {
+  contentTypeOf,
+  type DavFile,
+  type DavNode,
+  type DavReader,
+  type DavTree,
+  type GroupRecords,
+} from "./dav-tree";
 
 export interface DavRoutesOptions {
   /** Where the drive is mounted, without a trailing slash: `/dav`. */
@@ -215,10 +222,37 @@ export async function nodeAt(
   if (!dav.path) return undefined;
   const node = await dav.tree.resolve(dav.path.segments);
   if (node) return node.kind === "file" && dav.path.asFolder ? undefined : node;
+  const awaited = dav.path.asFolder
+    ? undefined
+    : awaitedFile(server, dav, dav.path.segments);
+  if (awaited) return awaited;
   // A folder this person made and has not saved into yet.
   return server.scratch.hasFolder(dav.grant.principal.userId, dav.path.segments)
     ? { kind: "folder", segments: dav.path.segments }
     : undefined;
+}
+
+/**
+ * The new file this request's app password sent empty and has not written
+ * yet, for a path without an entity. It is shown to nobody else.
+ */
+export function awaitedFile(
+  server: DavServer,
+  dav: DavRequest,
+  segments: string[],
+): DavFile | undefined {
+  if (dav.sync) return undefined;
+  const hold = server.holds.get(dav.grant.appPasswordId, segments);
+  if (!hold || hold.storedHash !== undefined) return undefined;
+  return {
+    kind: "file",
+    segments,
+    size: hold.bytes.byteLength,
+    contentType: contentTypeOf(segments[segments.length - 1] ?? ""),
+    etag: hold.etag,
+    modified: hold.savedAt,
+    open: async () => hold.bytes,
+  };
 }
 
 /** Whether a folder is there for this person: real, or one they made. */
@@ -253,7 +287,9 @@ export async function liveHold(
     hold.conflictId === undefined ||
     conflictPending === undefined ||
     (await conflictPending(hold.conflictId));
-  if (pending && node.etag === `"${hold.storedHash}"`) return hold;
+  const kept =
+    hold.storedHash === undefined ? hold.etag : `"${hold.storedHash}"`;
+  if (pending && node.etag === kept) return hold;
   server.holds.release(mount, node.segments);
   return undefined;
 }
@@ -272,7 +308,8 @@ export async function namedVersion(
   if (ifMatch === null) return null;
   if (dav.sync) return ifMatch;
   if (!server.holds.get(dav.grant.appPasswordId, segments)) return ifMatch;
-  const node = await dav.tree.resolve(segments);
+  const node =
+    (await dav.tree.resolve(segments)) ?? awaitedFile(server, dav, segments);
   const hold = node ? await liveHold(server, dav, node) : undefined;
   return hold?.etag === ifMatch ? null : ifMatch;
 }

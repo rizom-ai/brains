@@ -588,10 +588,11 @@ export class EntitySerializer {
       ),
     };
 
-    // Joined after the type's schema, which need not know the field.
+    // Joined after the type's schema, which need not know these fields.
     const parsed: BaseEntity = {
       ...adapter.schema.parse(entity),
       ...(entityData.groups?.length ? { groups: entityData.groups } : {}),
+      ...(entityData.frozen && { frozen: true }),
     };
     // A declared type reads back its decoded body; its source is the stored
     // markdown. Every other type's content is the stored markdown already.

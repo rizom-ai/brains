@@ -1,5 +1,6 @@
 import {
   actorRefSchema,
+  answerReadersSchema,
   OperationProvenanceSchema,
   type ProvenanceEntityReference,
 } from "@brains/contracts";
@@ -35,6 +36,7 @@ type JobContextInputSchema = z.ZodObject<
     interfaceId: z.ZodOptional<z.ZodString>;
     conversationId: z.ZodOptional<z.ZodString>;
     channelId: z.ZodOptional<z.ZodString>;
+    readers: z.ZodOptional<typeof answerReadersSchema>;
     requestedByActor: z.ZodOptional<typeof actorRefSchema>;
     requestedByUserId: z.ZodOptional<z.ZodString>;
     requestedByInterface: z.ZodOptional<z.ZodString>;
@@ -65,6 +67,8 @@ export const JobContextInputSchema: JobContextInputSchema = z.looseObject({
   interfaceId: z.string().optional(),
   conversationId: z.string().optional(), // Durable conversation/session to route progress messages to
   channelId: z.string().optional(), // Transport channel/room to route progress messages to
+  // Who could read along there when the job was asked for
+  readers: answerReadersSchema.optional(),
   requestedByActor: actorRefSchema.optional(),
   requestedByUserId: z.string().optional(),
   requestedByInterface: z.string().optional(),
@@ -92,6 +96,7 @@ export const JobContextSchema: z.ZodObject<
   interfaceId: z.string().optional(),
   conversationId: z.string().optional(),
   channelId: z.string().optional(),
+  readers: answerReadersSchema.optional(),
   requestedByActor: actorRefSchema.optional(),
   requestedByUserId: z.string().optional(),
   requestedByInterface: z.string().optional(),

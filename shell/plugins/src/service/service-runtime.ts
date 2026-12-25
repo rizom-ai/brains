@@ -284,8 +284,9 @@ export interface ServiceRuntime {
   entitySharing(): ServiceEntitySharing;
   /**
    * The records kept for a signed-in person's groups, for the drive, which
-   * authenticates each request itself; any other package is refused. Ask for
-   * the person a request was resolved to, and once per request.
+   * authenticates each request itself, and the Board, whose cards a group may
+   * keep; any other package is refused. Ask for the person a request was
+   * resolved to, and once per request.
    */
   groupRecords(): ServiceGroupRecords;
   /** A people group to keep records for alone: none once it is deleted. */

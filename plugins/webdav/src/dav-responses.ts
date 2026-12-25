@@ -35,7 +35,7 @@ export function written(
   if ("message" in outcome) {
     return new Response(outcome.message, { status: outcome.status });
   }
-  if (outcome.status === 201) {
+  if (outcome.status === 201 && !outcome.awaitsContent) {
     server.scratch.forgetFolders(
       dav.grant.principal.userId,
       segments.slice(0, -1),

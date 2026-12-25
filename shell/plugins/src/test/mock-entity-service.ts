@@ -191,6 +191,14 @@ export function createMockEntityService(
     if (request.options?.publishedOnly) {
       results = results.filter(isPublished);
     }
+    if (request.options?.filter?.currentOnly) {
+      results = results.filter(
+        ({ metadata, frozen }) =>
+          !frozen &&
+          metadata["status"] !== "superseded" &&
+          metadata["superseded"] !== true,
+      );
+    }
     if (request.options?.filter?.metadata) {
       const filterEntries = Object.entries(request.options.filter.metadata);
       results = results.filter((e) =>
@@ -279,7 +287,7 @@ export function createMockEntityService(
       const { content, metadata } = store.serialize(
         entity,
         undefined,
-        request.options?.contentForm,
+        request.options,
       );
       store.entities.set(store.entityKey(entity.entityType, id), {
         ...entity,
@@ -335,7 +343,7 @@ export function createMockEntityService(
         entity,
         store.entities.get(store.entityKey(entity.entityType, entity.id))
           ?.content,
-        request.options?.contentForm,
+        request.options,
       );
       const contentHash = computeContentHash(content);
       // Mirror the real entity service: a byte-identical write is skipped —
@@ -416,7 +424,7 @@ export function createMockEntityService(
       const { content, metadata } = store.serialize(
         entity,
         undefined,
-        request.options?.contentForm,
+        request.options,
       );
       const prepared = {
         ...entity,
@@ -457,14 +465,36 @@ export function createMockEntityService(
       });
       return ids.length;
     },
-    deleteEntity: async (request: {
-      entityType: string;
-      id: string;
-      options?: {
-        persistenceOrigin?: "ordinary" | "directory-sync";
-        expectedContentHash?: string | undefined;
-      };
-    }): Promise<boolean> => {
+    deleteEntity: async (
+      request: Parameters<IEntityService["deleteEntity"]>[0],
+    ): Promise<boolean> => {
+      const guard = request.options?.retireIfUnused;
+      if (guard) {
+        const { entityType, id } = request;
+        const prior = store.entities.get(store.entityKey(entityType, id));
+        const next = store.entities.get(
+          store.entityKey(entityType, guard.replacementId),
+        );
+        if (
+          !prior ||
+          prior.visibility !== next?.visibility ||
+          Date.parse(prior.created) >= Date.parse(next.created) ||
+          entityRevision(prior) !== guard.expectedRevision ||
+          entityRevision(next) !== guard.replacementRevision
+        )
+          return false;
+        const mentions = new Set([id, encodeURIComponent(id)]);
+        for (const row of store.entities.values()) {
+          if (row === prior) continue;
+          for (const value of mentions) {
+            if (
+              row.content.includes(value) ||
+              JSON.stringify(row.metadata).includes(value)
+            )
+              return false;
+          }
+        }
+      }
       const expectedContentHash = request.options?.expectedContentHash;
       if (
         expectedContentHash !== undefined &&
@@ -539,7 +569,7 @@ export function createMockEntityService(
       const { content, metadata } = store.serialize(
         { ...entity, id },
         undefined,
-        request.options?.contentForm,
+        request.options,
       );
       store.entities.set(key, {
         ...entity,
@@ -629,6 +659,7 @@ export function createMockEntityService(
     countEmbeddings: async (): Promise<number> => 0,
     backfillMissingEmbeddings: async () => ({ queued: 0, skipped: 0 }),
     backfillMissingReads: async () => ({ queued: 0 }),
+    expireGenerationStubs: async () => 0,
     fileTextOf: async () => undefined,
     searchTextOf: async (entity: BaseEntity) => entity.content,
     applyFixedVisibility: async () => ({ changed: 0, skipped: 0 }),

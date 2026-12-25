@@ -7,6 +7,6 @@ export const OPPORTUNITY_INSTRUCTIONS: string = [
   "Status changes past watch, and won, lost and passed, are the user's decisions: set them only when the user says so.",
   "Never write suggestion or passedTheme yourself: the brain prepares a watch record's suggested call and groups pass reasons under themes in the background, and a suggestion is never a decision.",
   "Dates are YYYY-MM-DD. Amounts are written as the funder writes them. applicant is who applies or receives; leave it out to use this brain's default.",
-  "applications and sources hold entry addresses: note/x for an entry here, @brain/note/x for one on another brain.",
+  "applications and sources hold entry addresses: note/x for an entry here, @brain/note/x for one on another brain. Local notes and refined notes in applications are frozen while submitted, won or lost. Use a new copy for revisions, never unlink an application to edit it. Other brains' entries are not frozen here.",
   'For "what is due", list entityType "opportunity" and report open records (watch, in, drafting) by deadline within 30 days; for "what are we waiting on", list status submitted by decisionBy. To show one stage, list with that status.',
 ].join(" ");

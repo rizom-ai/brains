@@ -322,6 +322,7 @@ describe("PlaybooksPlugin", () => {
             options.assistantTurn === false
               ? {}
               : {
+                  userPermissionLevel: "admin",
                   assistantTurn: {
                     startedAt: options.startedAt,
                     toolCalls: options.toolCalls,
@@ -556,6 +557,86 @@ describe("PlaybooksPlugin", () => {
       expect((await runState(harness, runId)).status).toBe("active");
     });
 
+    it.each([
+      {
+        before: "assistant",
+        text: `${"x".repeat(3000)} Is the grant still open to you?`,
+        shown: true,
+      },
+      { before: "user", text: "Someone else asked this.", shown: false },
+    ])(
+      "shows the check what a short answer replied to (after $before)",
+      async ({ before, text, shown }) => {
+        const harness = createPluginHarness({
+          dataDir: await tempStorageDir(),
+        });
+        const judge = mock(
+          async (_input: { material: string; instruction: string }) => ({
+            verdict: {
+              requestScope: "deliver_review",
+              met: true,
+              reason: "The reply recommends a first action.",
+            },
+            usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+          }),
+        );
+        const shell = harness.getMockShell();
+        Object.assign(shell, { judge });
+        const conversationId = "reply-evidence";
+        const startedAt = new Date(Date.now() + 1000).toISOString();
+        const message = { conversationId, metadata: null };
+        Object.assign(shell.getConversationService(), {
+          getMessages: async () => [
+            {
+              ...message,
+              id: "previous",
+              role: before,
+              content: text,
+              timestamp: "2020-01-01T00:00:00.000Z",
+            },
+            {
+              ...message,
+              id: "question",
+              role: "user",
+              content: "Yes, two days.",
+              timestamp: startedAt,
+            },
+            {
+              ...message,
+              id: "reply-1",
+              role: "assistant",
+              content: "Ask the funder first.",
+              timestamp: startedAt,
+            },
+          ],
+        });
+        await installPlaybooks(harness);
+        addPlaybookEntity(
+          harness,
+          { ...playbookBody, states: [transformState, completeState] },
+          "board-review",
+        );
+        const runId = await startRun(harness, conversationId, "board-review");
+        await reply(harness, { startedAt, content: "Ask the funder first." });
+        const { material, instruction } = judge.mock.calls[0]?.[0] ?? {};
+        const { review } = z
+          .object({
+            review: z.object({
+              request: z.string(),
+              precedingMessage: z.string().optional(),
+            }),
+          })
+          .parse(JSON.parse(material ?? "{}"));
+        expect(review.request).toBe("Yes, two days.");
+        if (shown) {
+          expect(review.precedingMessage).toEndWith("still open to you?");
+          expect(review.precedingMessage?.length).toBeLessThanOrEqual(2000);
+          expect(instruction).toContain("precedingMessage");
+        } else expect(review.precedingMessage).toBeUndefined();
+        expect((await runState(harness, runId)).status).toBe("completed");
+      },
+    );
+
     it("offers a skip but not the automatic advance on a reply step", async () => {
       const skip = {
         event: "SKIP",
@@ -639,7 +720,12 @@ describe("PlaybooksPlugin", () => {
       const runId = await startRun(harness, conversationId);
       await harness.sendMessage(
         "entity:created",
-        { entityType: "note", entityId: "seed", conversationId },
+        {
+          entityType: "note",
+          entityId: "seed",
+          userPermissionLevel: "admin",
+          conversationId,
+        },
         "entity-service",
         true,
       );
@@ -2039,6 +2125,7 @@ Handoff ready.`),
           entityType,
           entityId: id,
           conversationId,
+          userPermissionLevel: "admin",
           ...(step ? { playbookStep: step } : {}),
           ...(content
             ? {
@@ -2145,6 +2232,7 @@ Handoff ready.`),
       {
         entityType: "note",
         entityId: "seed-note",
+        userPermissionLevel: "admin",
         conversationId,
         entity: {
           id: "seed-note",
@@ -2204,6 +2292,7 @@ Handoff ready.`),
     await harness.getMockShell().getMessageBus().deliverPeer("entity:created", {
       entityType: "note",
       entityId: "seed-note",
+      userPermissionLevel: "admin",
       conversationId,
     });
 
@@ -2272,6 +2361,7 @@ Handoff ready.`),
       {
         entityType: "anchor-profile",
         entityId: "anchor-profile",
+        userPermissionLevel: "admin",
         conversationId,
       },
       "entity-service",
@@ -2633,6 +2723,7 @@ Handoff ready.`),
       {
         entityType: "anchor-profile",
         entityId: "anchor-profile",
+        userPermissionLevel: "admin",
         conversationId,
       },
       "entity-service",
@@ -2853,7 +2944,12 @@ Handoff ready.`),
     await startRun(harness, conversationId);
     await harness.sendMessage(
       "entity:created",
-      { entityType: "note", entityId: "first-idea", conversationId },
+      {
+        entityType: "note",
+        entityId: "first-idea",
+        userPermissionLevel: "admin",
+        conversationId,
+      },
       "entity-service",
       true,
     );

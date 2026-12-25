@@ -9,11 +9,13 @@ import type { AskedBefore, AssistantTurn } from "@brains/contracts";
 import { getGuestDisplayCards } from "@brains/contracts/chat";
 import {
   groupRecordsOf,
+  hasReadCopy,
   type ConversationMessageActor,
   type ConversationMessageSource,
   type IConversationService,
   type Message,
 } from "@brains/conversation-service";
+import { hasReadSharedCopy } from "@brains/entity-service";
 import type { IBrainCharacterService } from "@brains/identity-service";
 import type {
   AgentConfig,
@@ -43,6 +45,9 @@ export type AgentConversationStore = Pick<
   "startConversation" | "addMessage" | "getMessages" | "getConversation"
 >;
 
+/** How many messages of a conversation the model is given again. */
+const HISTORY_LIMIT = 50;
+
 export interface TurnMessageRecorderDeps {
   conversationService: AgentConversationStore;
   identityService: IBrainCharacterService;
@@ -65,13 +70,16 @@ export interface MemberMessageMetadataParams {
   answerLevel?: UserPermissionLevel | undefined;
   /** The groups whose own records the answer was made from. */
   groupRecordsOf?: readonly string[] | undefined;
+  /** The answer may hold what another brain shared with this one. */
+  fromSharedCopy?: boolean | undefined;
+  readSharedCopy?: boolean | undefined;
   actorAlreadyEnriched?: boolean;
 }
 
 /** An assistant reply to a member, before its actor and source are added. */
 export type AssistantMessage = Omit<
   MemberMessageMetadataParams,
-  "actor" | "source" | "attachments" | "actorAlreadyEnriched"
+  "actor" | "source" | "attachments" | "fromSharedCopy" | "actorAlreadyEnriched"
 > & {
   conversationId: string;
   content: string;
@@ -121,7 +129,7 @@ export class TurnMessageRecorder {
   ): Promise<Message[]> {
     const stored = await this.deps.conversationService.getMessages(
       conversationId,
-      { limit: 50 },
+      { limit: HISTORY_LIMIT },
     );
     // Membership is asked now, and only when an answer depends on it.
     const memberGroupIds =
@@ -149,8 +157,31 @@ export class TurnMessageRecorder {
         actor: this.getAssistantActor(),
         source: this.buildAssistantSource(channelId, channelName),
         ...metadata,
+        readSharedCopy: hasReadSharedCopy(),
+        fromSharedCopy: await this.mayHoldSharedCopy(
+          conversationId,
+          metadata.userPermissionLevel,
+        ),
       })),
     });
+  }
+
+  /**
+   * Whether this turn read a copy, or an earlier answer it builds on did
+   * itself: one that only came after such an answer passes nothing on. A
+   * public turn is given no answer from above its level, and no copy is public.
+   */
+  private async mayHoldSharedCopy(
+    conversationId: string,
+    level: UserPermissionLevel,
+  ): Promise<boolean> {
+    if (hasReadSharedCopy()) return true;
+    if (level === "public") return false;
+    const earlier = await this.deps.conversationService.getMessages(
+      conversationId,
+      { limit: HISTORY_LIMIT },
+    );
+    return earlier.some(hasReadCopy);
   }
 
   /** A reply to a visitor: no actor, no source, public sources only. */

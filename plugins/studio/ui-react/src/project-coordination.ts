@@ -1,5 +1,13 @@
 import type { EntitySummary as Row } from "./api";
-import { overturned, projectProgress } from "./project-home-model";
+import { overturned, peopleOf, projectProgress } from "./project-home-model";
+
+/** The Board links a card to an active decision the whole team reads, only. */
+export function linkableDecision({ frontmatter }: Row): boolean {
+  return (
+    frontmatter["status"] === "active" && frontmatter["visibility"] === "shared"
+  );
+}
+
 interface Report {
   load: Map<string, number>;
   unclaimed: number;
@@ -18,13 +26,8 @@ export function coordination(rows: Row[], today: string): Report {
   const day = 86400000;
   const now = Date.parse(today);
   for (const card of open) {
-    const { assignedTo, dueDate, status } = card.frontmatter;
-    const owners = new Set<string>();
-    if (Array.isArray(assignedTo))
-      for (const item of assignedTo) {
-        const id: unknown = typeof item === "string" ? item : item?.id;
-        if (typeof id === "string" && id) owners.add(id);
-      }
+    const { dueDate, status } = card.frontmatter;
+    const owners = new Set(peopleOf(card, "assignedTo"));
     const reasons: string[] = [];
     if (status === "blocked") reasons.push("Blocked");
     if (typeof dueDate === "string") {
