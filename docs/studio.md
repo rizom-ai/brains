@@ -185,7 +185,7 @@ Open **Home → Projects** for the work overview. Each row shows who carries the
 **Chat** (Trusted) is the brain's own chat in Studio, at `/chat`. It needs `web-chat` (the `chat` bundle).
 
 - On a phone, tap the speech bubble with a plus to start a new conversation. Use Back to return to the list. If the conversation is about an entry, open it from **•••**.
-- The phone composer grows as you write. Tap **+** to attach files. Swipe across the attachments to review them, retry a failed upload or remove a file. Scroll up to read earlier messages; **Jump to latest** resumes following replies.
+- The phone composer grows as you write. When you type sideways, the title bars step aside to keep your message and **Send** above the keyboard. Dismiss the keyboard to bring the bars back. Tap **+** to attach files. Swipe across the attachments to review them, retry a failed upload or remove a file. Scroll up to read earlier messages; **Jump to latest** resumes following replies.
 - Drop files on the composer or paste an image into **Message**. Uploaded files stay attached to the draft until you send or remove them. MP4 results have playback controls. **Dictate message** uses browser speech recognition where available. The browser may send audio to its speech service. Choose **Start listening**, then review the transcript and choose **Add to draft**. This does not send the message.
 - Ask from Home or search opens the question in the composer. If you already had an unsent message, choose **Switch draft** to go back to it. Its attachments stay with it.
 - A new conversation offers up to four ways to start, drawn from what the brain has: its inbox, its publishing, its posts and notes. Choosing one fills the composer; nothing is sent until you send it.
@@ -322,7 +322,7 @@ In a room with the brain, **Propose decision** makes an editable private proposa
 
 ## The Inbox
 
-The Inbox (Admin, in Home; from `unified-inbox`, part of `core`) gathers everything that waits for a decision, from every plugin that contributes items, urgent first. It is not a second store: each item stays owned by its source, and acting on it changes the source. Filters for source and urgency stay in the page's address. On phones, tap **High priority** to show urgent items across the current source selection, not just the visible page. Tap it again to remove the priority filter, or **Clear** to remove all filters. An accent line marks urgent rows alongside their written priority. The source count and warnings distinguish an empty inbox from an unavailable source.
+The Inbox (Admin, in Home; from `unified-inbox`, part of `core`) gathers everything that waits for a decision, from every plugin that contributes items, urgent first. It is not a second store: each item stays owned by its source, and acting on it changes the source. Filters for source and urgency stay in the page's address. After opening an item from the list, use browser Back to return to the same filters. On phones, tap **High priority** to show urgent items across the current source selection, not just the visible page. Tap it again to remove the priority filter, or **Clear** to remove all filters. An accent line marks urgent rows alongside their written priority. The source count and warnings distinguish an empty inbox from an unavailable source.
 
 Sources include:
 

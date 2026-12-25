@@ -11,5 +11,5 @@ bundles: [automation]
 docs: [docs/feature-overview]
 maturity: Pilot
 note: "Off by default. When enabled, ask to start onboarding. Existing saved guides are not replaced."
-checkedAt: 0.2.0-alpha.1221 # Guide routing review: onboarding is for admins, so it moves on only in a chat that only admins read; its steps and optional preference are unchanged.
+checkedAt: 0.2.0-alpha.1222 # Guide routing review: onboarding is for admins, so it moves on only in a chat that only admins read; its steps and optional preference are unchanged.
 ---
