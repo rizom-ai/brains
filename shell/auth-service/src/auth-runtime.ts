@@ -579,6 +579,9 @@ export class AuthRuntime {
       audit: this.auditStore,
       sessions: this.sessionStore,
       refreshTokens: this.refreshTokenStore,
+      authCodes: this.authCodeStore,
+      endPendingBrainSignIns: (userId): void =>
+        this.brainSignIn.endPendingFor(userId),
       consumeTargetedSetupTokensForUser: (userId): Promise<number> =>
         this.setupFlow.consumeTargetedSetupTokensForUser(userId),
       ...(this.onAccountDeleted
@@ -594,6 +597,7 @@ export class AuthRuntime {
       users: this.userStore,
       identities: identityStore,
       sessions: this.sessionStore,
+      refreshTokens: this.refreshTokenStore,
       ensureFirstAdminUser: (): Promise<AuthUser> =>
         this.ensureFirstAdminUser(),
       getJwks: (): Promise<JwksResponse> => this.getJwks(),
@@ -605,6 +609,9 @@ export class AuthRuntime {
       credentials: credentialStore,
       sessions: this.sessionStore,
       refreshTokens: this.refreshTokenStore,
+      authCodes: this.authCodeStore,
+      endPendingBrainSignIns: (userId): void =>
+        this.brainSignIn.endPendingFor(userId),
       appPasswords: this.appPasswordStore,
       passkeys: this.passkeyService,
       audit: this.auditStore,

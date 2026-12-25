@@ -14,6 +14,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { nowSeconds } from "@brains/utils/date";
 import type {
   AuthRuntimeDatabase,
@@ -33,6 +34,24 @@ function liveDevice(): SQL | undefined {
   return and(
     isNotNull(authSessions.notificationDevice),
     gt(authSessions.notificationUntil, nowSeconds()),
+  );
+}
+
+/** Whether a session was not revoked, expired or not, as a condition. */
+export function isUnrevokedSession(
+  db: AuthRuntimeDB,
+  sessionId: AnySQLiteColumn,
+): SQL {
+  return exists(
+    db
+      .select({ id: authSessions.tokenHash })
+      .from(authSessions)
+      .where(
+        and(
+          eq(authSessions.tokenHash, sessionId),
+          isNull(authSessions.revokedAt),
+        ),
+      ),
   );
 }
 
