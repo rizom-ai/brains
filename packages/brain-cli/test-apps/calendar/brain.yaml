@@ -1,0 +1,39 @@
+brain: brain
+bundleContract: capability-bundles-v1
+anchor: person
+kind: professional
+# A brain with the calendar: its events show in Studio under Calendar, and
+# the page gives the addresses other calendars subscribe to.
+port: 8090
+bundles:
+  - core
+  - web
+  - chat
+
+add:
+  - calendar
+
+# Local test app: Admin tools available over MCP http transport. The second
+# rule lets a tool called with the static token write events as an Admin too.
+permissions:
+  rules:
+    - pattern: "mcp:http"
+      level: admin
+    - pattern: "service:mcp-static-token"
+      level: admin
+
+plugins:
+  mcp:
+    mode: debug
+  calendar:
+    timezone: Europe/Amsterdam
+  directory-sync:
+    seedContentPath: ../../eval-content/core
+    autoSync: true
+    initialSync: true
+    git:
+      repo: rizom-ai/canonical-calendar-test-content
+      gitUrl: file:///tmp/canonical-calendar-offline-test-content.git
+      bootstrapFromSeed: true
+  onboarding:
+    enabled: false

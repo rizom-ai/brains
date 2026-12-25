@@ -2392,6 +2392,59 @@
       },
       "required": ["title", "book", "order", "source"]
     },
+    "event": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "When it starts, with its offset: 2027-03-15T10:00:00+01:00. An all-day event starts at midnight UTC of its day: 2027-03-15T00:00:00Z."
+        },
+        "end": {
+          "description": "When it ends. For an all-day event, midnight UTC of its last day; leave it out for a single day.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "allDay": {
+          "type": "boolean"
+        },
+        "timezone": {
+          "description": "The IANA time zone the event is planned in, such as Europe/Amsterdam. A repeating event keeps its clock time in this zone.",
+          "type": "string"
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "recurrence": {
+          "description": "How it repeats, as an iCalendar rule: FREQ=WEEKLY;BYDAY=MO. Leave it out for an event that happens once.",
+          "type": "string"
+        },
+        "excludedDates": {
+          "description": "Days (YYYY-MM-DD) a repeating event skips.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "cancelled": {
+          "type": "boolean"
+        }
+      },
+      "required": ["title", "start"]
+    },
     "faq": {
       "type": "object",
       "properties": {
