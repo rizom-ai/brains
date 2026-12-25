@@ -39,7 +39,10 @@ import {
 } from "./recovery-commands";
 import { sourceRunner } from "./lib/runner-type";
 import { holdMessage, onRecoveryHold } from "./lib/recovery-hold";
-import { operateRemote } from "./commands/operate-remote";
+import {
+  operateRemote,
+  type RemoteToolClientFactory,
+} from "./commands/operate-remote";
 import { runEval } from "./commands/eval";
 import { pin } from "./commands/pin";
 import { resolveRemoteUrl, resolveToken } from "./lib/remote-config";
@@ -443,6 +446,17 @@ const internalFlags: Readonly<Record<string, readonly string[]>> = {
   [startCommand.name]: ["child"],
 };
 
+/**
+ * The built-in command a name stands for. With `--remote`, `chat` is the
+ * remote brain's own command: only the interactive terminal chat is built in.
+ */
+function builtInCommand(
+  name: string,
+  remote: boolean,
+): BrainCommand | undefined {
+  return remote && name === chatCommand.name ? undefined : registry.get(name);
+}
+
 /** The flags `brain <command>` accepts, by long name. */
 export interface CommandFlagScope {
   /** The command as registered, e.g. `cert:bootstrap` for `cert bootstrap`. */
@@ -467,10 +481,11 @@ export interface CommandFlagScope {
 export function commandFlagScope(
   command: string,
   args: string[],
+  remote: boolean = false,
 ): CommandFlagScope | undefined {
   const { name } = resolveSubcommand(registry, command, args);
   if (passThroughCommands.has(name)) return undefined;
-  const builtIn = registry.get(name);
+  const builtIn = builtInCommand(name, remote);
   return {
     name,
     builtIn: builtIn !== undefined,
@@ -490,10 +505,11 @@ export function commandFlagScope(
 export async function runCommand(
   parsed: ParsedCliArgs,
   dir: string,
+  createRemoteClient?: RemoteToolClientFactory,
 ): Promise<CommandResult> {
   const resolved = resolveSubcommand(registry, parsed.command, parsed.args);
-  const command = registry.get(resolved.name);
   const remote = getStringFlag(parsed.flags, "remote");
+  const command = builtInCommand(resolved.name, remote !== undefined);
   // Default deny: dynamic tools and even command discovery can boot a brain.
   if (
     onRecoveryHold(dir) &&
@@ -515,7 +531,7 @@ export async function runCommand(
     if (remote) {
       return {
         success: false,
-        message: `\`brain ${resolved.name}\` runs in this process and does not support --remote. Remote mode calls the brain's own commands, e.g. \`brain status --remote ${remote}\`.`,
+        message: `\`brain ${resolved.name}\` runs in this process and does not support --remote. Run \`brain --remote ${remote} help\` for the commands that brain offers.`,
       };
     }
     return command.run({ args: resolved.args, flags: parsed.flags }, dir);
@@ -523,14 +539,22 @@ export async function runCommand(
 
   // Remote mode — query deployed brain via MCP HTTP
   if (remote) {
-    const url = resolveRemoteUrl(remote);
-    const token = resolveToken(getStringFlag(parsed.flags, "token"));
+    const flags = toolFlags(parsed.flags);
+    const chat = parsed.command === chatCommand.name;
+    if (chat && !parsed.args.length && !Object.hasOwn(flags, "message")) {
+      return {
+        success: false,
+        message: `The interactive \`brain chat\` runs a brain in this terminal and does not support --remote. Send a remote brain one message instead: \`brain --remote ${remote} chat "<message>"\`.`,
+      };
+    }
     return operateRemote(
-      url,
+      resolveRemoteUrl(remote),
       parsed.command,
-      parsed.args,
-      toolFlags(parsed.flags),
-      token,
+      // An unquoted message is still one message, not the tool's next fields.
+      chat && parsed.args.length ? [parsed.args.join(" ")] : parsed.args,
+      flags,
+      resolveToken(getStringFlag(parsed.flags, "token")),
+      createRemoteClient,
     );
   }
 
