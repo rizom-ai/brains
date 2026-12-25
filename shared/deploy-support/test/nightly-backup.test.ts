@@ -39,6 +39,11 @@ case "$1" in
     case "$*" in
       *" backup --live "*)
         [ ! -e "$FAKE/capture-fails" ] || exit 1
+        [ ! -e "$FAKE/no-new-point" ] || exit 0
+        if [ -e "$FAKE/reorder" ]; then
+          touch "$BRAIN_BACKUP_VOLUME/points/$(cat "$FAKE/reorder")"
+          exit 0
+        fi
         id="$(printf '%08x-0000-4000-8000-000000000000' "$((RANDOM + 65536))")"
         mkdir "$BRAIN_BACKUP_VOLUME/points/$id" ;;
       *" backup upload "*) [ ! -e "$FAKE/upload-fails" ] || exit 1 ;;
@@ -162,6 +167,102 @@ test("a failed capture deletes nothing and uploads nothing", async () => {
   expect(calls(" backup upload ")).toEqual([]);
 });
 
+test("a capture that left no new recovery point cannot claim yesterday's upload", async () => {
+  point(old(1), 48);
+  point(old(2), 24);
+  mkdirSync(join(root, "state"));
+  writeFileSync(join(root, "state/uploaded"), old(2));
+  flag("no-new-point");
+  const result = await run();
+  expect(result.exitCode).toBe(1);
+  expect(result.output).not.toContain("stored off this server");
+  expect(calls(" backup upload ")).toEqual([]);
+  expect(readdirSync(store).sort()).toEqual([old(1), old(2)]);
+});
+
+test("reordering old points is not a capture and does not trigger retention", async () => {
+  // More than the three points retained after a successful capture.
+  const existing = [old(1), old(2), old(3), old(4)];
+  for (const [index, id] of existing.entries()) point(id, 24 * (4 - index));
+  writeFileSync(join(root, "reorder"), old(1));
+  const result = await run();
+  expect(result.exitCode).toBe(1);
+  expect(result.output).toContain("no new recovery point");
+  const retry = await run();
+  expect(retry.exitCode).toBe(1);
+  expect(retry.output).not.toContain("stored off this server");
+  expect(calls(" backup --live ")).toHaveLength(2);
+  expect(calls(" backup upload ")).toEqual([]);
+  expect(readdirSync(store).sort()).toEqual(existing);
+});
+
+test("recaptures after interruption, then retries only the verified point's upload", async () => {
+  point(old(1), 1);
+  mkdirSync(join(root, "state"));
+  flag("state/capturing");
+  flag("upload-fails");
+  expect((await run()).exitCode).toBe(1);
+  expect(existsSync(join(root, "state/capturing"))).toBe(false);
+  const first = calls(" backup upload ");
+  expect(first).toHaveLength(1);
+  expect(first[0]).not.toContain(old(1));
+  expect((await run()).exitCode).toBe(1);
+  expect(calls(" backup --live ")).toHaveLength(1);
+  expect(calls(" backup upload ")).toEqual([...first, ...first]);
+});
+
+test("cannot rely on a partial pre-capture listing", async () => {
+  point(old(1), 24);
+  writeFileSync(
+    join(root, "bin/ls"),
+    `#!/usr/bin/env bash\necho '${old(1)}'\nexit 2\n`,
+    { mode: 0o755 },
+  );
+  expect((await run()).exitCode).not.toBe(0);
+  expect(calls("run ")).toEqual([]);
+  expect(readdirSync(store)).toEqual([old(1)]);
+});
+
+test("cannot skip a capture if the latest point's age is unknown", async () => {
+  point(old(1), 24);
+  writeFileSync(
+    join(root, "bin/find"),
+    `#!/usr/bin/env bash
+case "$1" in */points/*) exit 1 ;; esac
+`,
+    { mode: 0o755 },
+  );
+  const result = await run();
+  expect(result.exitCode).not.toBe(0);
+  expect(calls("run ")).toEqual([]);
+  expect(readdirSync(store)).toEqual([old(1)]);
+});
+
+test("a lock error fails the job rather than reporting a competing backup", async () => {
+  writeFileSync(join(root, "bin/flock"), "#!/usr/bin/env bash\nexit 74\n");
+  const result = await run();
+  expect(result.exitCode).not.toBe(0);
+  expect(result.output).not.toContain("another one is running");
+  expect(calls("run ")).toEqual([]);
+});
+
+test("a competing backup still skips this run", async () => {
+  writeFileSync(
+    join(root, "bin/flock"),
+    `#!/usr/bin/env bash
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = -E ]; then exit "$2"; fi
+  shift
+done
+exit 1
+`,
+  );
+  const result = await run();
+  expect(result.exitCode).toBe(0);
+  expect(result.output).toContain("another one is running");
+  expect(calls("run ")).toEqual([]);
+});
+
 test("stops when no brain is running", async () => {
   flag("no-brain");
   expect((await run()).output).toContain("no running brain");
@@ -192,6 +293,31 @@ test("installs valid shell and keeps keys out of the units", async () => {
     "chmod 0600 '/etc/brains-nightly-backup/keys.env.new'",
   );
   expect(script).toContain("enable --now brains-nightly-backup.timer");
+});
+
+test("passes the optional S3 region only to the uploader and leaves R2 on its default", () => {
+  const files = (region?: string): string[] => {
+    const script = buildNightlyBackupInstallScript({
+      ...settings,
+      BRAIN_BACKUP_S3_REGION: region,
+    });
+    return Array.from(
+      script.matchAll(/'([A-Za-z0-9+/=]+)' \| base64 --decode/g),
+      (match) => Buffer.from(match[1] ?? "", "base64").toString(),
+    );
+  };
+  expect(files().some((file) => file.includes("BRAIN_BACKUP_S3_REGION="))).toBe(
+    false,
+  );
+  const regional = files("eu-west-1").filter((file) =>
+    file.includes("BRAIN_BACKUP_S3_REGION="),
+  );
+  expect(regional).toHaveLength(1);
+  expect(regional[0]).toContain("BRAIN_BACKUP_S3_REGION=eu-west-1\n");
+  expect(regional[0]).toContain("BRAIN_BACKUP_S3_BUCKET=bucket\n");
+  expect(() => files("eu-west-1\nEXTRA=1")).toThrow(
+    "BRAIN_BACKUP_S3_REGION must be one line",
+  );
 });
 
 test("names a missing or broken setting, never its value", () => {
