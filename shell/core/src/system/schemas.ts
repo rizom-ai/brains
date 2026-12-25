@@ -36,12 +36,20 @@ const searchScopeInputSchema: SearchScopeInputSchema = z.discriminatedUnion(
   ],
 );
 
+const includeHistory: z.ZodOptional<z.ZodBoolean> = z
+  .boolean()
+  .optional()
+  .describe(
+    "Include superseded records and frozen applications when asked about history or what was sent. Label historical results and name the replacement when available.",
+  );
+
 export const searchInputSchema: z.ZodObject<{
   query: z.ZodString;
   scope: typeof searchScopeInputSchema;
   limit: z.ZodOptional<z.ZodNumber>;
   minScore: z.ZodOptional<z.ZodNumber>;
   includeUngenerated: z.ZodOptional<z.ZodBoolean>;
+  includeHistory: typeof includeHistory;
 }> = z.object({
   query: z.string().describe("Search term"),
   scope: searchScopeInputSchema.describe(
@@ -55,6 +63,7 @@ export const searchInputSchema: z.ZodObject<{
     .describe(
       "Minimum relevance score. Default is 0.5; lower it only for exploratory or loose recall when weak candidates are acceptable.",
     ),
+  includeHistory,
   includeUngenerated: z
     .boolean()
     .optional()
@@ -77,10 +86,12 @@ export const getInputSchema: z.ZodObject<{
 });
 
 export const listInputSchema: z.ZodObject<{
+  includeHistory: typeof includeHistory;
   entityType: z.ZodString;
   status: z.ZodOptional<z.ZodString>;
   limit: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
+  includeHistory,
   entityType: z.string().describe("Entity type to list"),
   status: z
     .string()

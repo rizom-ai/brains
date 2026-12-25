@@ -1,5 +1,6 @@
 import type { ImageAspectRatio } from "@brains/contracts";
 import type { JobHandler } from "@brains/job-queue";
+import { entityRevision } from "@brains/entity-service";
 import { parseWithSchema } from "@brains/utils/parse-schema";
 import { definedFields } from "@brains/utils/strip-undefined";
 import {
@@ -92,6 +93,7 @@ export function contractJobHandler(
   writes: EntityJobWrites,
   pluginId: string,
   template: (localName: string) => string,
+  mentionedInChat: (id: string) => Promise<boolean>,
 ): JobHandler<string, unknown, unknown> {
   return {
     ...(declaration.slots !== undefined && { slots: declaration.slots }),
@@ -213,6 +215,31 @@ export function contractJobHandler(
                 ownsType,
                 writes,
               ),
+              retireAsset: async (previous, replacement): Promise<void> => {
+                const { type, config } = writes.declaring;
+                if (
+                  config?.binaryStorage !== "asset" ||
+                  previous.entityType !== type ||
+                  replacement.entityType !== type
+                )
+                  throw new Error(
+                    "A contract job may only retire its own assets",
+                  );
+                if (await mentionedInChat(previous.id)) return;
+                await context.entityService.deleteEntity({
+                  entityType: type,
+                  id: previous.id,
+                  options: {
+                    eventContext: call.eventContext,
+                    expectedContentHash: previous.contentHash,
+                    retireIfUnused: {
+                      expectedRevision: entityRevision(previous),
+                      replacementId: replacement.id,
+                      replacementRevision: entityRevision(replacement),
+                    },
+                  },
+                });
+              },
               linkInto: async (
                 entityId: string,
                 link: EntityGenerationLink,

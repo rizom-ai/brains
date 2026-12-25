@@ -1513,6 +1513,16 @@
         "title": {
           "type": "string"
         },
+        "superseded": {
+          "type": "boolean",
+          "const": true,
+          "studioWidget": "hidden"
+        },
+        "supersededBy": {
+          "type": "string",
+          "pattern": "^[^/\\s]+\\/.+$",
+          "studioWidget": "hidden"
+        },
         "status": {
           "type": "string",
           "enum": ["generating", "failed"],
@@ -2897,6 +2907,16 @@
         "summary": {
           "type": "string",
           "description": "One sentence saying what the note is"
+        },
+        "superseded": {
+          "type": "boolean",
+          "const": true,
+          "studioWidget": "hidden"
+        },
+        "supersededBy": {
+          "type": "string",
+          "pattern": "^[^/\\s]+\\/.+$",
+          "studioWidget": "hidden"
         },
         "status": {
           "studioWidget": "provenance",

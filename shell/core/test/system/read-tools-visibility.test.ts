@@ -89,6 +89,7 @@ describe("read tool model contracts", () => {
       "scope",
       "limit",
       "minScore",
+      "includeHistory",
       "includeUngenerated",
     ]);
     expect(searchInputSchema.shape.scope.description).toContain("kind: 'all'");
@@ -355,7 +356,7 @@ describe("read tools enforce caller visibility scope", () => {
         entityType: "post",
         options: {
           limit: 1,
-          filter: { visibilityScope: "restricted" },
+          filter: { visibilityScope: "restricted", currentOnly: true },
           sortFields: [{ field: "publishedAt", direction: "desc" }],
         },
       });
@@ -371,7 +372,7 @@ describe("read tools enforce caller visibility scope", () => {
         entityType: "doc",
         options: {
           limit: 20,
-          filter: { visibilityScope: "restricted" },
+          filter: { visibilityScope: "restricted", currentOnly: true },
         },
       });
     });

@@ -231,7 +231,7 @@ A method is not a playbook. Reading one does not start a run or publish anything
 
 ### `refined-note` — refined notes
 
-A refined note is one worked-out note written from one or more notes. Saving it removes the notes it was written from, so the root empties over time and `brain-data/refined-note/` holds the organized set.
+A refined note is one worked-out note written from one or more notes. Saving it keeps the original notes as history. Existing links still open the originals. Notes, refined notes and documents can carry `superseded: true` independently of their processing status. `supersededBy` names a replacement as `type/id` (for example `refined-note/push-beats-pull`); Refine omits that address if the new note is more private. `system_search` and `system_list` exclude superseded entries by default. For history, pass `includeHistory: true`.
 
 Example path:
 
@@ -245,7 +245,7 @@ Key frontmatter:
 - `summary` required; one sentence saying what the note is
 - a value in at least one grouping, such as `projects: [Lighthouse]`, where a grouping applies to refined notes; the brain chooses it when it refines
 
-Refine a note with `system_generate`: operation `prompt-from-source`, `entityType: "refined-note"` and the note as `source`; name further notes in `additionalSourceIds` to refine several into one. `prompt` is optional and gives the writing a direction. The confirmation names every note and says they will be removed; a caller who may not delete notes is refused. A refined note keeps no reference to the notes it came from and cannot be refined again.
+Refine a note with `system_generate`: operation `prompt-from-source`, `entityType: "refined-note"` and the note as `source`; name further notes in `additionalSourceIds` to refine several into one. `prompt` is optional and gives the writing a direction. The confirmation names every note that will be kept as history. The caller must be allowed to update those notes and create the refined note. A refined note keeps no reference to the notes it came from and cannot be refined again.
 
 ### `prompt`
 
@@ -866,6 +866,8 @@ Key fields:
 - `suggestedCall`, `suggestedReason`, `suggestedFit`, `suggestionBasis`, `suggestionPreparedAt`: the brain's prepared go or pass for a `watch` record, hidden in Studio and written only by the brain
 - `nextStep`: one line
 - `applications` and `sources`: entry addresses, such as `note/x` or `@brain/note/x`
+
+While an opportunity is `submitted`, `won` or `lost`, each local `note` or `refined-note` in `applications` is frozen, including when the address points to a heading. It cannot be updated, renamed, folded into another note or deleted. Make a new copy for edits. This policy depends on the live links: it ends when no such opportunity references the entry. It does not affect `sources` or addresses on other brains. Use `includeHistory: true` with `system_search` or `system_list` to find frozen entries.
 
 The Dashboard shows admins two lists: open records due within 30 days, and submitted records by expected decision.
 

@@ -8,7 +8,7 @@ import type { EntityDB } from "./db";
 import type { EntityMutationReceiptEntry } from "./entity-mutation-receipt";
 import type { EntityQueries } from "./entity-queries";
 import type { EntitySerializer } from "./entity-serializer";
-import { stableJson } from "./entity-revision";
+import { entityRevision, stableJson } from "./entity-revision";
 import {
   entityWriteConditionSchema,
   EntityWriteConflictError,
@@ -110,6 +110,8 @@ export interface EntityUpdatePlan extends EntityWriteGuard {
   fold: FoldRemoval | undefined;
   receipt: EntityMutationReceiptEntry | undefined;
   previousMetadata: BaseEntity["metadata"];
+  /** Only an explicit generation failure can transition a tracked placeholder. */
+  generationRevision?: string;
   /** Every persisted field already matches the stored row. */
   unchanged: boolean;
 }
@@ -430,6 +432,9 @@ export class EntityWritePlanner {
         contentHash,
         stagedUpload,
         previousMetadata: existingEntity.metadata,
+        ...(options?.generationFailure &&
+          !options.replaceInstance &&
+          !fold && { generationRevision: entityRevision(existingEntity) }),
         unchanged:
           !options?.replaceInstance &&
           !precondition &&

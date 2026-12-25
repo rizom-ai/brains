@@ -774,7 +774,7 @@ export abstract class BaseGenerationJobHandler<
         write: (entity, expectedContentHash) =>
           this.context.entityService.updateEntity({
             entity,
-            options: { expectedContentHash },
+            options: { expectedContentHash, generationFailure: true },
           }),
       });
     } catch (failure) {

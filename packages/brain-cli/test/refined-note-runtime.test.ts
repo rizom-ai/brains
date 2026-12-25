@@ -1,4 +1,11 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import {
+  afterEach,
+  describe,
+  expect,
+  setSystemTime,
+  spyOn,
+  test,
+} from "bun:test";
 import type { EntityGrouping, EntityRegistry } from "@brains/entity-service";
 import notePackage from "@brains/note";
 import refinedNotePackage from "@brains/refined-note";
@@ -46,7 +53,7 @@ async function store(
       entityType === "refined-note"
         ? {
             projectionSourceRole: "primary",
-            consumesSources: ["note"],
+            supersedesSources: ["note"],
             requiresGroupingMembership: true,
           }
         : { projectionSourceRole: "primary", markdownImport: true },
@@ -100,6 +107,7 @@ async function generate(
         permissionCeiling: "public",
       },
       input,
+      source: { entityType: "note", ids: ["dashboard"] },
       byPackage: true,
       ...(entityId !== undefined && { entityId }),
     }),
@@ -277,6 +285,97 @@ describe("the declared refined note generation on the entity store", () => {
     expect(
       (await opened.stored("refined-note", "push-beats-pull"))?.content,
     ).toBe(refined);
+    const original = await opened.stored("note", "dashboard");
+    expect(original?.content).toContain(
+      "supersededBy: refined-note/push-beats-pull",
+    );
+    expect(original?.content).toContain(
+      "Sam stopped using the dashboard after a week.",
+    );
+    expect(JSON.parse(original?.metadata ?? "{}")).toMatchObject({
+      superseded: true,
+    });
+    expect(
+      await opened.service.listEntities({
+        entityType: "note",
+        options: { filter: { currentOnly: true } },
+      }),
+    ).toEqual([]);
+    expect(
+      await opened.service.listEntities({
+        entityType: "note",
+        options: { filter: { metadata: { superseded: true } } },
+      }),
+    ).toHaveLength(1);
+  });
+
+  test("a retry finishes interrupted history updates just once, using the saved source hash", async () => {
+    const opened = await store();
+    await looseNote(opened);
+    reply = written;
+    const input = { sourceEntityType: "note", sourceEntityIds: ["dashboard"] };
+    const apply = opened.service.applyEntityMutationOnce.bind(opened.service);
+    const interrupted = spyOn(
+      opened.service,
+      "applyEntityMutationOnce",
+    ).mockImplementation(async (write) => {
+      if (
+        write.operation === "update" &&
+        write.request.entity.entityType === "note"
+      )
+        throw new Error("interrupted");
+      return apply(write);
+    });
+    try {
+      expect(await generate(opened, input)).toMatchObject({
+        success: false,
+        error: expect.stringContaining("interrupted"),
+      });
+    } finally {
+      interrupted.mockRestore();
+    }
+    const saved = { success: true, entityId: "push-beats-pull" };
+    expect(await generate(opened, input)).toMatchObject(saved);
+    expect((await opened.stored("note", "dashboard"))?.content).toContain(
+      "superseded: true",
+    );
+    await opened.service.deleteEntity({ entityType: "note", id: "dashboard" });
+    await looseNote(opened);
+    expect(await generate(opened, input)).toMatchObject(saved);
+    expect((await opened.stored("note", "dashboard"))?.content).not.toContain(
+      "superseded",
+    );
+  });
+
+  test("keeps authored frontmatter and incoming links when marking history", async () => {
+    const opened = await store();
+    await opened.service.createEntityFromMarkdown({
+      input: {
+        entityType: "note",
+        id: "dashboard",
+        markdown: "---\ntitle: Original\nproject: Launch\n---\nOriginal text",
+      },
+    });
+    await opened.service.createEntityFromMarkdown({
+      input: {
+        entityType: "note",
+        id: "index",
+        markdown: "See [[note/dashboard]] and [[dashboard|original]].",
+      },
+    });
+    const before = await opened.stored("note", "index");
+    reply = written;
+    expect(
+      await generate(opened, {
+        sourceEntityType: "note",
+        sourceEntityIds: ["dashboard"],
+      }),
+    ).toMatchObject({ success: true });
+    const source = await opened.stored("note", "dashboard");
+    expect(source?.content).toContain("title: Original");
+    expect(source?.content).toContain("project: Launch");
+    expect(source?.content).toContain("superseded: true");
+    expect(await opened.stored("note", "index")).toEqual(before);
   });
 
   test("places what it wrote in the grouping the brain chooses", async () => {
@@ -358,6 +457,45 @@ describe("the declared refined note generation on the entity store", () => {
       expect(stored).not.toContain("Harbour");
     },
   );
+
+  test("a failed refinement expires only its untouched allocation", async () => {
+    const opened = await store([projects]);
+    await looseNote(opened);
+    const adapter = opened.shell.getEntityRegistry().getAdapter("refined-note");
+    const stub = adapter.buildStub?.({
+      id: "failed-allocation",
+      title: "Dashboard",
+    });
+    if (!stub) throw new Error("Missing stub");
+    await opened.service.createEntity({
+      entity: { id: "failed-allocation", entityType: "refined-note", ...stub },
+      options: { generationStub: true },
+    });
+    reply = written;
+    choice = { grouping: "projects", value: "Tides" };
+    expect(
+      await generate(
+        opened,
+        { sourceEntityType: "note", sourceEntityIds: ["dashboard"] },
+        "failed-allocation",
+      ),
+    ).toMatchObject({ success: false });
+    expect(
+      (await opened.stored("refined-note", "failed-allocation"))?.content,
+    ).toContain("status: failed");
+    try {
+      setSystemTime(Date.now() + 31 * 86400000);
+      expect(
+        await opened.service.expireGenerationStubs(async () => false),
+      ).toBe(1);
+    } finally {
+      setSystemTime();
+    }
+    expect(await opened.stored("refined-note", "failed-allocation")).toBeNull();
+    expect((await opened.stored("note", "dashboard"))?.content).toContain(
+      "Sam stopped",
+    );
+  });
 
   test("fills system_generate's placeholder and places it", async () => {
     const opened = await store([projects]);

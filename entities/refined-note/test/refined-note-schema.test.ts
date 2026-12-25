@@ -65,7 +65,7 @@ describe("the refined note's registered surface", () => {
       harness.getEntityRegistry().getEntityTypeConfig("refined-note"),
     ).toMatchObject({
       classification: "content",
-      consumesSources: ["note"],
+      supersedesSources: ["note"],
       requiresGroupingMembership: true,
       projectionSourceRole: "primary",
     });
