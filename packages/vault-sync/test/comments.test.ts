@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import type { CommentProposal } from "@brains/contracts";
 import {
   COMMENT_TYPE,
   ChangeFollower,
@@ -25,6 +26,23 @@ const passage: CommentPassage = {
   quote: "three minutes",
   before: "Steep it for ",
   after: ".\n",
+};
+
+/** What the brain took from a conversation about the note. */
+const fromTheRoom: CommentProposal = {
+  entityType: "note",
+  entityId: "tea",
+  quote: "three minutes",
+  remarks: [
+    {
+      by: "usr_colleague",
+      name: "Colleague",
+      at: "2026-12-24T13:40:00.000Z",
+      text: "Three minutes makes it bitter.",
+    },
+  ],
+  conversationId: "room-tea",
+  key: "room-tea:12",
 };
 
 async function withTea(): Promise<Synced> {
@@ -95,7 +113,11 @@ describe("commenting on a note", () => {
         { by: "usr_writer", name: "Writer", text: "Is that long enough?" },
       ],
     });
-    expect(listed).toEqual({ status: "ok", threads: [opened.thread] });
+    expect(listed).toEqual({
+      status: "ok",
+      threads: [opened.thread],
+      proposals: [],
+    });
     expect(answered).toMatchObject({
       status: "ok",
       thread: {
@@ -132,7 +154,11 @@ describe("commenting on a note", () => {
       text: "I steep it for two.",
     });
 
-    expect(seen).toEqual({ status: "ok", threads: [opened.thread] });
+    expect(seen).toEqual({
+      status: "ok",
+      threads: [opened.thread],
+      proposals: [],
+    });
     expect(answered).toMatchObject({
       status: "ok",
       thread: {
@@ -141,6 +167,66 @@ describe("commenting on a note", () => {
           { by: "usr_colleague", name: "Colleague" },
         ],
       },
+    });
+  });
+
+  it("lists what the brain suggests apart from the threads, and adds one to the comments or dismisses it", async () => {
+    synced = await withTea();
+    const { engine, brain } = synced;
+    await brain.propose({ ...fromTheRoom, place: "Tea club" });
+    await brain.propose({
+      ...fromTheRoom,
+      quote: "Steep it",
+      remarks: fromTheRoom.remarks.map((remark) => ({
+        ...remark,
+        at: "2026-12-24T13:50:00.000Z",
+      })),
+      key: "room-tea:13",
+    });
+
+    const listed = await engine.comments("tea.md");
+    if (listed.status !== "ok") {
+      throw new Error(`Not listed: ${JSON.stringify(listed)}`);
+    }
+    const [first, second] = listed.proposals;
+    const accepted = await engine.comment("tea.md", {
+      act: "accept",
+      threadId: first?.id ?? "",
+    });
+    const dismissed = await engine.comment("tea.md", {
+      act: "dismiss",
+      threadId: second?.id ?? "",
+    });
+
+    expect(listed.threads).toEqual([]);
+    expect(first).toMatchObject({
+      passage: { quote: "three minutes" },
+      proposed: { place: "Tea club" },
+      remarks: fromTheRoom.remarks,
+    });
+    // Said somewhere without a name people know it under.
+    expect(second?.proposed).toEqual({});
+    if (accepted.status !== "ok" || !accepted.thread) {
+      throw new Error(`Not accepted: ${JSON.stringify(accepted)}`);
+    }
+    expect(accepted.thread.id).toBe(first?.id ?? "");
+    expect(accepted.thread.proposed).toBeUndefined();
+    expect(dismissed).toEqual({ status: "ok" });
+    expect(await engine.comments("tea.md")).toEqual({
+      status: "ok",
+      threads: [accepted.thread],
+      proposals: [],
+    });
+  });
+
+  it("reads the threads of a brain from before it suggested comments", async () => {
+    synced = await withTea();
+    answering(synced, () => answer(200, { threads: [] }));
+
+    expect(await synced.engine.comments("tea.md")).toEqual({
+      status: "ok",
+      threads: [],
+      proposals: [],
     });
   });
 
@@ -173,6 +259,7 @@ describe("commenting on a note", () => {
     expect(await synced.engine.comments("tea.md")).toEqual({
       status: "ok",
       threads: [],
+      proposals: [],
     });
   });
 
@@ -230,6 +317,7 @@ describe("commenting on a note", () => {
     expect(await synced.engine.comments("tea.md")).toEqual({
       status: "ok",
       threads: [],
+      proposals: [],
     });
   });
 

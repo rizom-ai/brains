@@ -309,6 +309,11 @@ export interface CommentThread {
   created: string;
   /** Who resolved it, while it is resolved. */
   resolved?: CommentMark | undefined;
+  /**
+   * While the brain suggests it and nobody has added it to the comments:
+   * where the remarks were said, by the name people know the place under.
+   */
+  proposed?: { place?: string | undefined } | undefined;
   /** Oldest first; never empty. */
   remarks: CommentRemark[];
 }
@@ -320,11 +325,17 @@ const commentThreadSchema: z.ZodType<CommentThread, CommentThread> = z.object({
   passage: commentPassageSchema,
   created: z.string(),
   resolved: z.object(commentMarkShape).optional(),
+  proposed: z.object({ place: z.string().optional() }).optional(),
   remarks: z.array(z.object({ ...commentMarkShape, text: z.string() })).min(1),
 });
 
-const commentsAnswerSchema: z.ZodType<{ threads: CommentThread[] }> = z.object({
+const commentsAnswerSchema: z.ZodType<
+  { threads: CommentThread[]; proposals: CommentThread[] },
+  { threads: CommentThread[]; proposals?: CommentThread[] | undefined }
+> = z.object({
   threads: z.array(commentThreadSchema),
+  // A brain from before it suggested comments answers without them.
+  proposals: z.array(commentThreadSchema).default([]),
 });
 
 const commentActAnswerSchema: z.ZodType<{
@@ -337,7 +348,9 @@ const commentActAnswerSchema: z.ZodType<{
  * - `answer`: one more remark in a thread;
  * - `resolve` and `reopen`;
  * - `attach`: the thread is about another passage from now on;
- * - `remove`: the thread is gone; for whoever opened it, or an admin.
+ * - `remove`: the thread is gone; for whoever opened it, or an admin;
+ * - `accept`: what the brain suggested is a thread from now on;
+ * - `dismiss`: what the brain suggested is gone.
  */
 export type CommentAction =
   | { act: "open"; passage: CommentPassage; text: string }
@@ -345,11 +358,14 @@ export type CommentAction =
   | { act: "resolve"; threadId: string }
   | { act: "reopen"; threadId: string }
   | { act: "attach"; threadId: string; passage: CommentPassage }
-  | { act: "remove"; threadId: string };
+  | { act: "remove"; threadId: string }
+  | { act: "accept"; threadId: string }
+  | { act: "dismiss"; threadId: string };
 
 /** What the brain answered to "the comments on this file". */
 export type CommentsOutcome =
-  | { status: "ok"; threads: CommentThread[] }
+  /** The threads, and what the brain suggests as threads for this person. */
+  | { status: "ok"; threads: CommentThread[]; proposals: CommentThread[] }
   /** The brain's own sentence on why not. */
   | { status: "refused"; reason: string }
   /** A brain from before it kept comments. */
@@ -359,7 +375,7 @@ export type CommentsOutcome =
 
 /** What the brain answered to one thing done with comments. */
 export type CommentOutcome =
-  /** The thread as it is now; none once it is removed. */
+  /** The thread as it is now; none once it is removed or dismissed. */
   | { status: "ok"; thread?: CommentThread }
   /** The brain's own sentence on why not. */
   | { status: "refused"; reason: string }
@@ -869,7 +885,7 @@ export class DriveClient {
         jsonOf(textOf(response.body)),
       );
       return parsed.success
-        ? { status: "ok", threads: parsed.data.threads }
+        ? { status: "ok", ...parsed.data }
         : { status: "unavailable" };
     }
     return refusalOf(response);
@@ -877,8 +893,8 @@ export class DriveClient {
 
   /**
    * Open a thread on a passage of the entry a file is, or do something with
-   * a thread. Only `open` needs the file: every other action names its
-   * thread.
+   * a thread or with what the brain suggests as one. Only `open` needs the
+   * file: every other action names its thread.
    */
   async commentAct(
     path: string | undefined,
