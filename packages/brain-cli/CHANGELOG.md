@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1200
+
+### Patch Changes
+
+- [#1936](https://github.com/rizom-ai/brains/pull/1936) [`ee60a15`](https://github.com/rizom-ai/brains/commit/ee60a15a570e903e4d0ec80f2c9ed60eb8f08dcd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A review can finish with a reasoned recommendation even when the work is still pending. For example, deciding to pursue a grant doesn't commit you to drafting an application before you've checked eligibility.
+
 ## 0.2.0-alpha.1199
 
 ### Patch Changes
