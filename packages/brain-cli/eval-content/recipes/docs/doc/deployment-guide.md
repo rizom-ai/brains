@@ -467,6 +467,15 @@ The default retention is the five most recent verified snapshots per target, by 
 
 It formats the disk, mounts it at `/opt/brain-volume` and keeps the directories at the `/opt/brain-*` paths a deploy uses. It refuses a disk that holds anything and a server that already has containers or brain data; moving an existing brain is not supported. If the disk is missing at boot, the server stays reachable and Docker stays stopped. Attach the disk and reboot to start again.
 
+### <a name="nightly-backup"></a>Nightly backups off the server
+
+On a server with that volume, `bun deploy/scripts/install-nightly-backup.ts` installs a timer that stores one encrypted recovery point in your bucket every night, between 01:00 and 03:00 UTC, while the brain keeps running. It needs `SERVER_IP` and `BRAIN_SSH_CONFIG` from the deploy job, `BRAIN_DOMAIN`, both keys and the [bucket settings](/docs/cli-reference#brain-backup-upload). It logs in as `root` and keeps the keys on the server in `/etc/brains-nightly-backup`, readable by `root` only. Run it again after changing a key.
+
+- **Set the bucket first:** lock objects for as long as you keep copies, for example 29 days, and expire them after 30. The server's key can delete whatever is not locked.
+- **On the server:** the newest point stays in `/opt/brain-volume/points`.
+- **If a night fails:** it tries again every 30 minutes, four times in all, and uploads the point it already captured. Up to three points stay on the server until an upload succeeds; only the newest is uploaded then.
+- **Check it:** `systemctl list-timers brains-nightly-backup.timer` and `journalctl -u brains-nightly-backup`, or start it now with `systemctl start brains-nightly-backup`. `brain backup list` shows what the bucket holds. Nothing warns you yet when backups stop, so check the list yourself.
+
 The [offline recovery drill](/guides/self-hosting#rehearse-an-encrypted-local-restore) is for a stopped local instance with the standard layout. It does not read these rollback snapshots, cover deployed volumes or change the deployment gate.
 
 A deploy started by Publish Image always takes a snapshot. The one exception is a runtime whose own startup work keeps its job queue busy: it never passes the idle gate, so no deploy can replace it. For that case only, a manually dispatched Deploy can skip the snapshot once the operator has confirmed that the last verified snapshot stands:
