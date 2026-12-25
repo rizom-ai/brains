@@ -706,6 +706,10 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       id: string;
       member: string;
       send(path: string, body?: unknown): Promise<Response>;
+      /** The Board page on the project, with the card open. */
+      board(): Promise<string>;
+      /** What the agent's own Board tool lists for the member. */
+      listed(): Promise<string>;
       leave(): Promise<void>;
       rows(): Promise<Record<string, unknown>[]>;
       card(): Promise<{ assignedTo?: unknown; visibility: string }>;
@@ -740,7 +744,10 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       );
       if (!shell || !auth) throw new Error("No brain");
       const board = createActionBoardPlugins();
-      await registerAll(shell, board);
+      const list = (await registerAll(shell, board))
+        .flatMap(({ tools }) => tools)
+        .find(({ name }) => name === "action-board_list");
+      if (!list) throw new Error("No Board tool");
       for (const plugin of board) await plugin.ready?.();
       const adminId = users.get("admin") ?? "";
       const memberId = users.get("trusted") ?? "";
@@ -804,6 +811,26 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         id,
         member: `user:${memberId}`,
         send: (path, body) => request(body ? "POST" : "GET", path, body),
+        board: async (): Promise<string> => {
+          const page = await request(
+            "GET",
+            "workspace?id=action-board:board&project=Harbor&card=terms",
+          );
+          expect(page.status).toBe(200);
+          return page.text();
+        },
+        // An MCP client: no conversation, and nobody says who reads along.
+        listed: async (): Promise<string> =>
+          JSON.stringify(
+            await list.handler(
+              { card: "terms" },
+              {
+                interfaceType: "mcp",
+                actor: { kind: "user", userId: memberId },
+                userPermissionLevel: "trusted",
+              },
+            ),
+          ),
         leave: async (): Promise<void> => {
           await auth?.peopleGroups.apply(adminId, {
             action: "remove-member",
@@ -874,6 +901,87 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       });
       expect(await rows()).toHaveLength(1);
       expect((await send("workspace", take)).status).toBe(409);
+    });
+
+    const act = (
+      actionId: string,
+      input: Record<string, unknown>,
+    ): Record<string, unknown> => ({
+      id: "action-board:board",
+      action: { actionId, input },
+    });
+    const start = act("start", {
+      entityType: "action-item",
+      entityId: "terms",
+    });
+    const revisionIn = (page: string): string =>
+      /"revision":"([^"]+)"/.exec(page)?.[1] ?? "";
+
+    test("a member finds the card on the Board, opens it there and works it", async () => {
+      const { send, board, card } = await kept(false);
+      const page = await board();
+      expect(page).toContain('"forId":"terms"');
+      expect(page).toContain('{"label":"To do","value":1}');
+      expect(page).toContain('"value":"Harbor","label":"Harbor","count":1');
+      expect(page).toContain('"label":"Take"');
+
+      expect((await send("workspace", start)).status).toBe(200);
+      expect(await card()).toMatchObject({
+        status: "doing",
+        visibility: "restricted",
+      });
+      expect(
+        (
+          await send(
+            "workspace",
+            act("note", { id: "terms", text: "Read half." }),
+          )
+        ).status,
+      ).toBe(200);
+      const noted = await board();
+      expect(noted).toContain("Read half.");
+      expect(noted).toContain('{"label":"Doing","value":1}');
+      expect(
+        (
+          await send(
+            "workspace",
+            act("project", {
+              id: "terms",
+              revision: revisionIn(noted),
+              previousProject: "Harbor",
+              project: "Pier",
+            }),
+          )
+        ).status,
+      ).toBe(200);
+      expect(await board()).toContain('{"label":"Doing","value":0}');
+    });
+
+    test("the Board, its counts and its tool show the card to nobody outside the group", async () => {
+      const { send, board, listed, leave, card } = await kept(false);
+      // A tool's answer may be read by others, so it goes by level alone.
+      expect(await listed()).not.toContain("terms");
+      await leave();
+      const page = await board();
+      expect(page).not.toContain("terms");
+      expect(page).toContain('{"label":"To do","value":0}');
+      expect(page).toContain('"value":"Harbor","label":"Harbor","count":0');
+      expect((await send("workspace", start)).status).not.toBe(200);
+      expect(await card()).toMatchObject({ status: "open" });
+    });
+
+    test("a member who may not update cards reads it on the Board, with nothing to change", async () => {
+      const { send, board, card } = await kept(true);
+      const page = await board();
+      expect(page).toContain('"forId":"terms"');
+      expect(page).not.toContain('"entityId":"terms"');
+      expect(page).not.toContain('"label":"Take"');
+      expect(page).not.toContain('"label":"Add a note"');
+      expect(page).not.toContain('"label":"Change Harbor"');
+      expect(await (await send("workspace", start)).text()).not.toBe(
+        '{"result":{}}',
+      );
+      expect(await card()).toMatchObject({ status: "open" });
     });
 
     test("a card held by someone without an account says so to the page, and is not taken", async () => {

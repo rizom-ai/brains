@@ -26,14 +26,26 @@ export type BoardEntityService = Pick<
 > &
   Pick<ServiceEntityReads, "getEntityTypes">;
 
-/** The cards one person works on, and whether they may change them. */
+/** Which cards a read finds; spread into it. */
+export interface CardView {
+  readonly visibilityScope: ContentVisibility;
+  readonly keptTargets?: readonly EntitySharingTarget[];
+}
+
+/** The cards one person reads and changes on the Board's page. */
 export interface CardReach {
-  /** Spread into a card's read: their level's, and those of their groups. */
-  readonly view: {
-    readonly visibilityScope: ContentVisibility;
-    readonly keptTargets?: readonly EntitySharingTarget[];
-  };
+  /** Their level's, and those of their groups. */
+  readonly view: CardView;
+  /** Those of their groups only while they may update cards. */
+  readonly changes: CardView;
   readonly canUpdate: boolean;
+}
+
+/** What a caller's level alone reads: all there is where others read along. */
+export function levelView(
+  caller: Pick<OperatorCaller, "permission"> | null,
+): CardView {
+  return { visibilityScope: permissionToVisibilityScope(caller?.permission) };
 }
 
 /** What the board, its Inbox source and its tools reach. */
@@ -63,22 +75,22 @@ async function cardReachOf(
     ? await records.keptTargets(person, ACTION_ITEM_ENTITY_TYPE)
     : [];
   const groups = person ? await records.memberGroupNames(person) : [];
-  return {
-    view: {
-      visibilityScope: permissionToVisibilityScope(caller.permission),
-      ...(keptTargets.length > 0 && { keptTargets }),
-    },
-    canUpdate: allowed(() =>
-      runtime.permissions.assertEntityActionAllowed(
-        ACTION_ITEM_ENTITY_TYPE,
-        "update",
-        {
-          userPermissionLevel: caller.actingPermission ?? caller.permission,
-          groups,
-        },
-      ),
+  const canUpdate = allowed(() =>
+    runtime.permissions.assertEntityActionAllowed(
+      ACTION_ITEM_ENTITY_TYPE,
+      "update",
+      {
+        userPermissionLevel: caller.actingPermission ?? caller.permission,
+        groups,
+      },
     ),
+  );
+  const level = levelView(caller);
+  const view = {
+    ...level,
+    ...(keptTargets.length > 0 && { keptTargets }),
   };
+  return { view, changes: canUpdate ? view : level, canUpdate };
 }
 
 /** The policy refuses by throwing; anything unexpected is a refusal too. */

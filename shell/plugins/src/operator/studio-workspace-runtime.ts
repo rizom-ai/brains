@@ -1,4 +1,5 @@
 import type { JsonValue } from "@brains/contracts";
+import type { BaseEntity } from "@brains/entity-service";
 import { z } from "@brains/utils/zod";
 import type { BasePluginContext } from "../base/context";
 import {
@@ -33,6 +34,7 @@ import {
 } from "./entity-lifecycle";
 import type {
   OperatorBaseContext,
+  OperatorCaller,
   OperatorQueryReader,
 } from "./operator-context-contract";
 import {
@@ -98,6 +100,16 @@ const preparedConfirmationSchema = z.object({
 });
 const launchOutputSchema = z.object({ url: z.string() });
 
+/**
+ * The entry a lifecycle step is asked for, as the workspace itself reads it
+ * for the caller: for one that shows more than the caller's level reads, such
+ * as what is kept for their groups. Without it the level decides.
+ */
+export type ReadStepEntry = (
+  caller: OperatorCaller,
+  address: Pick<BaseEntity, "entityType" | "id">,
+) => Promise<BaseEntity | null>;
+
 export function createDeclarativeStudioWorkspaceRegistration<
   TDefinition extends AnyStudioWorkspaceDefinition,
   TConfig,
@@ -137,6 +149,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
     ServiceAccountSettings<NonNullable<TAccountSettings>> | undefined;
   /** Runs each callback as its caller, in the declaring package's context. */
   readonly runAs?: OperatorRunAs | undefined;
+  readonly stepEntry?: ReadStepEntry | undefined;
 }): Omit<StudioWorkspaceRegistration, "pluginId"> {
   const definition = input.binding.definition;
   const executor = getStudioWorkspaceExecutor(input.binding);
@@ -190,16 +203,19 @@ export function createDeclarativeStudioWorkspaceRegistration<
     actor: StudioWorkspaceActor,
   ): Promise<void> {
     if (!lifecycle) return;
+    const caller = operatorCaller(actor);
     const refusal = await lifecycleStepRefusal(
       lifecycle,
       request.binding.definition.name,
       request.input,
       (entityType, id) =>
-        input.context.entityService.getEntity({
-          entityType,
-          id,
-          visibilityScope: callerVisibilityScope(operatorCaller(actor)),
-        }),
+        input.stepEntry
+          ? input.stepEntry(caller, { entityType, id })
+          : input.context.entityService.getEntity({
+              entityType,
+              id,
+              visibilityScope: callerVisibilityScope(caller),
+            }),
     );
     if (!refusal) return;
     throw runtimeError(identity, refusal.detail, undefined, {

@@ -1,4 +1,3 @@
-import { permissionToVisibilityScope } from "@brains/entity-service";
 import {
   createBuiltInStudioWorkspaceRegistration,
   instantiatePluginPackageDefinition,
@@ -6,6 +5,7 @@ import {
 } from "@brains/plugins";
 import type { ServicePluginContext } from "@brains/plugins/test";
 import { actionBoardPackage, type BoardContext } from "../src";
+import { levelView } from "../src/board-context";
 import packageJson from "../package.json";
 
 /**
@@ -30,10 +30,10 @@ export function createActionBoardPlugins(
 export function boardContextFor(context: ServicePluginContext): BoardContext {
   return {
     // No accounts here: everyone reaches what their level reads.
-    cardReach: async (caller) => ({
-      view: { visibilityScope: permissionToVisibilityScope(caller.permission) },
-      canUpdate: true,
-    }),
+    cardReach: async (caller): ReturnType<BoardContext["cardReach"]> => {
+      const view = levelView(caller);
+      return { view, changes: view, canUpdate: true };
+    },
     entityService: context.entityService,
     groupings: {
       ensureGroupingsCurrent: () => context.entities.ensureGroupingsCurrent(),

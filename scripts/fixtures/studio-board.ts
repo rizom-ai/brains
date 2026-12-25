@@ -53,10 +53,12 @@ const CARDS: ReadonlyArray<{
 /** The board's context over a test plugin context, as the runtime builds it. */
 function boardContextFor(context: ServicePluginContext): BoardContext {
   return {
-    cardReach: async ({ permission }) => ({
-      view: { visibilityScope: permissionToVisibilityScope(permission) },
-      canUpdate: true,
-    }),
+    cardReach: async ({
+      permission,
+    }): ReturnType<BoardContext["cardReach"]> => {
+      const view = { visibilityScope: permissionToVisibilityScope(permission) };
+      return { view, changes: view, canUpdate: true };
+    },
     entityService: context.entityService,
     groupings: {
       ensureGroupingsCurrent: () => context.entities.ensureGroupingsCurrent(),

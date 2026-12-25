@@ -6,7 +6,7 @@ import {
   permissionToVisibilityScope,
   type ContentVisibility,
 } from "@brains/sdk/internal/service-runtime";
-import type { BoardContext } from "./board-context";
+import { levelView, type BoardContext, type CardView } from "./board-context";
 import type { z } from "@brains/utils/zod";
 import {
   ACTION_ITEM_ENTITY_TYPE,
@@ -58,6 +58,7 @@ import {
 
 /** A matrix cell holds at most 100 items. */
 const COLUMN_LIMIT = 100;
+const blockedColumn = COLUMNS.findIndex(({ status }) => status === "blocked");
 /** Done shows only the most recently finished cards. */
 const DONE_LIMIT = 20;
 
@@ -76,7 +77,7 @@ function assignedTo(
 async function boardColumn(
   context: BoardContext,
   status: ActionItemStatus,
-  visibilityScope: ContentVisibility,
+  view: CardView,
   assignee: string | undefined,
 ): Promise<ActionItemEntity[]> {
   return context.entityService.listEntities(
@@ -88,7 +89,7 @@ async function boardColumn(
           ...(assignee
             ? { metadataIncludes: { assignedTo: { id: assignee } } }
             : {}),
-          visibilityScope,
+          ...view,
         },
         sortFields: [{ field: "updated", direction: "desc" }],
         limit: status === "done" ? DONE_LIMIT : COLUMN_LIMIT,
@@ -166,9 +167,15 @@ export interface BoardHandlers {
   ): Promise<z.input<typeof readOutput>>;
 }
 
+/**
+ * `cards` says which cards a caller changes. The tools go by level alone, as
+ * others may read what they answer; the page adds those of a person's groups.
+ */
 export function createBoardHandlers(
   context: BoardContext,
   deps: BoardWorkspaceDeps,
+  cards: (caller: OperatorCaller) => Promise<CardView> = async (caller) =>
+    levelView(caller),
 ): BoardHandlers {
   const now = (): Date => deps.now?.() ?? new Date();
   const definition = (): ReturnType<typeof definedProjectGrouping> =>
@@ -245,7 +252,7 @@ export function createBoardHandlers(
     const result = await moveActionItem(
       {
         entityService: context.entityService,
-        visibilityScope: permissionToVisibilityScope(caller.permission),
+        ...(await cards(caller)),
         now,
       },
       request,
@@ -282,7 +289,7 @@ export function createBoardHandlers(
             {
               entityType: ACTION_ITEM_ENTITY_TYPE,
               id: input.entityId,
-              visibilityScope: permissionToVisibilityScope(caller.permission),
+              ...(await cards(caller)),
             },
             actionItemSchema,
           )
@@ -299,7 +306,7 @@ export function createBoardHandlers(
         {
           entityType: ACTION_ITEM_ENTITY_TYPE,
           id: input.id,
-          visibilityScope: permissionToVisibilityScope(caller.permission),
+          ...(await cards(caller)),
         },
         actionItemSchema,
       );
@@ -358,7 +365,7 @@ export function createBoardHandlers(
           {
             entityType: ACTION_ITEM_ENTITY_TYPE,
             id: input.id,
-            visibilityScope: permissionToVisibilityScope(caller.permission),
+            ...(await cards(caller)),
           },
           actionItemSchema,
         );
@@ -371,7 +378,7 @@ export function createBoardHandlers(
       const result = await updateActionItemPlan(
         {
           entityService: context.entityService,
-          visibilityScope: permissionToVisibilityScope(caller.permission),
+          ...(await cards(caller)),
         },
         {
           id: input.id,
@@ -582,7 +589,7 @@ export function createBoardHandlers(
       const result = await addActionItemNote(
         {
           entityService: context.entityService,
-          visibilityScope: permissionToVisibilityScope(caller.permission),
+          ...(await cards(caller)),
           now,
         },
         { id: input.id, text: input.text, actorName: caller.actor.displayName },
@@ -598,7 +605,7 @@ export function createBoardHandlers(
     },
     async read(caller, input): Promise<z.input<typeof readOutput>> {
       if (!caller) throw new Error("The board requires a signed-in member");
-      const visibilityScope = permissionToVisibilityScope(caller.permission);
+      const view = levelView(caller);
       const at = now();
       const grouping = await definition();
       const filtered = input.project
@@ -607,7 +614,7 @@ export function createBoardHandlers(
               ? await projectMembers(context, {
                   grouping: grouping.key,
                   value: input.project,
-                  visibilityScope,
+                  view,
                 })
               : [],
           )
@@ -615,10 +622,10 @@ export function createBoardHandlers(
       const listed = await Promise.all(
         COLUMNS.map(async ({ status }, index) => {
           if (input.status && status !== input.status) return [];
-          const cards =
+          const column =
             filtered?.[index] ??
-            (await boardColumn(context, status, visibilityScope, undefined));
-          return cards.slice(0, status === "done" ? DONE_LIMIT : COLUMN_LIMIT);
+            (await boardColumn(context, status, view, undefined));
+          return column.slice(0, status === "done" ? DONE_LIMIT : COLUMN_LIMIT);
         }),
       );
       const opened = input.card
@@ -626,7 +633,7 @@ export function createBoardHandlers(
             {
               entityType: ACTION_ITEM_ENTITY_TYPE,
               id: input.card,
-              visibilityScope,
+              ...view,
             },
             actionItemSchema,
           )
@@ -650,14 +657,23 @@ export function createBoardHandlers(
 export async function registerBoardWorkspace(
   context: BoardContext,
   deps: BoardWorkspaceDeps,
-  handlers: BoardHandlers = createBoardHandlers(context, deps),
 ): Promise<string | undefined> {
+  const handlers = createBoardHandlers(
+    context,
+    deps,
+    async (caller) => (await context.cardReach(caller)).changes,
+  );
   const { now, members } = handlers;
 
   if (!context.studio.isAvailable()) return undefined;
   return context.studio.register(
     context.studio.source({
       definition: boardWorkspace,
+      stepEntry: async (caller, address) =>
+        context.entityService.getEntity({
+          ...address,
+          ...(await context.cardReach(caller)).changes,
+        }),
       bind: (bindingContext) =>
         boardWorkspace.bind(bindingContext, {
           // A card links to whatever its source is: a summary or an Inbox item's entity.
@@ -665,9 +681,12 @@ export async function registerBoardWorkspace(
           load: async ({ caller, query }) => {
             if (!caller)
               throw new Error("The board requires a signed-in member");
-            const visibilityScope = permissionToVisibilityScope(
-              caller.permission,
-            );
+            const { view, canUpdate } = await context.cardReach(caller);
+            const { visibilityScope } = view;
+            /** Read through a group alone: theirs to change only by right. */
+            const readOnly = (entity: ActionItemEntity): boolean =>
+              !canUpdate &&
+              !isVisibleWithinScope(entity.visibility, visibilityScope);
             const at = now();
             const asked = query.get(boardQuerySchema);
             const definition = await definedProjectGrouping(
@@ -701,12 +720,7 @@ export async function registerBoardWorkspace(
               ).some((brief) => brief.metadata["phase"] !== "archived"),
             );
             const options = grouping
-              ? await projectOptions(
-                  context,
-                  grouping,
-                  visibilityScope,
-                  project,
-                )
+              ? await projectOptions(context, grouping, view, project)
               : [];
             const everyone = await members();
             const you = everyone.find(
@@ -714,22 +728,25 @@ export async function registerBoardWorkspace(
             )?.id;
             const mine = Boolean(you && asked.assigned === "me");
             const assignee = mine ? `user:${you}` : undefined;
-            const columns =
+            const inProject =
               grouping && project
-                ? byStatus(
-                    (
-                      await projectMembers(context, {
-                        grouping,
-                        value: project,
-                        visibilityScope,
-                      })
-                    ).filter((entity) => assignedTo(entity, assignee)),
-                  )
-                : await Promise.all(
-                    COLUMNS.map(({ status }) =>
-                      boardColumn(context, status, visibilityScope, assignee),
-                    ),
-                  );
+                ? await projectMembers(context, {
+                    grouping,
+                    value: project,
+                    view,
+                  })
+                : undefined;
+            // The roll-up is the project's, whosever cards the columns show.
+            const rollup = byStatus(inProject ?? []);
+            const columns = inProject
+              ? byStatus(
+                  inProject.filter((entity) => assignedTo(entity, assignee)),
+                )
+              : await Promise.all(
+                  COLUMNS.map(({ status }) =>
+                    boardColumn(context, status, view, assignee),
+                  ),
+                );
             const [open = [], doing = [], blocked = [], done = []] = columns;
             // Both reads come newest first, so Done keeps the latest finished.
             const finished = done.slice(0, DONE_LIMIT);
@@ -751,7 +768,7 @@ export async function registerBoardWorkspace(
                           entityType: asked.trackType,
                           entityId: asked.trackId,
                         }),
-                        visibilityScope,
+                        ...view,
                       })) !== null,
                   }
                 : undefined;
@@ -760,7 +777,7 @@ export async function registerBoardWorkspace(
                   {
                     entityType: ACTION_ITEM_ENTITY_TYPE,
                     id: selected,
-                    visibilityScope,
+                    ...view,
                   },
                   actionItemSchema,
                 )
@@ -772,10 +789,19 @@ export async function registerBoardWorkspace(
               ...(you ? { you } : {}),
               cards: shown
                 .flatMap((cards) => cards.slice(0, COLUMN_LIMIT))
-                .map((entity) => toCard(entity, at, definition?.field)),
+                .map((entity) => ({
+                  ...toCard(entity, at, definition?.field),
+                  readOnly: readOnly(entity),
+                })),
               ...(opened
-                ? { open: toOpenCard(opened, definition?.field) }
+                ? {
+                    open: {
+                      ...toOpenCard(opened, definition?.field),
+                      readOnly: readOnly(opened),
+                    },
+                  }
                 : {}),
+              canTake: canUpdate,
               ...(track ? { track } : {}),
               ...(grouping
                 ? {
@@ -792,12 +818,14 @@ export async function registerBoardWorkspace(
                                 status: column.status,
                                 label: column.label,
                                 // Every one, though Done shows its latest.
-                                count: columns[index]?.length ?? 0,
+                                count: rollup[index]?.length ?? 0,
                               })),
-                              blocked: blocked.map((entity) => ({
-                                id: entity.id,
-                                title: actionItemTitle(entity),
-                              })),
+                              blocked: (rollup[blockedColumn] ?? []).map(
+                                (entity) => ({
+                                  id: entity.id,
+                                  title: actionItemTitle(entity),
+                                }),
+                              ),
                             },
                           }
                         : {}),
