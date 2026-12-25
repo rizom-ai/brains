@@ -1,5 +1,23 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- [#1987](https://github.com/rizom-ai/brains/pull/1987) [`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain refuses a request whose body is over 1 MB with 413, where it used to hold up to 128 MB of anyone's. A body that names no length is cut off at the limit. Routes that need more say how much: a chat conversation 32 MB, a message from another agent 8 MB, MCP calls and Slack events 4 MB, an open entry synced with a chat 2 MB, A2A requests 2 MB, chat uploads 50 MB, Studio saves 32 MB, uploads 25 MB and room files 24 MB. Studio says so when a file for a chat is too large. The drive and the Matrix homeserver still apply limits of their own.
+
+  What another brain answers is read up to a limit too, during sign-in and when asking it for entries or skills, and Paperstage's record of who asked in the last hour holds at most 2,000 networks.
+
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- [#1997](https://github.com/rizom-ai/brains/pull/1997) [`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sites can enable a second opinion on Ask. An active local account can review the exact message and matching approved specialists, then send once using only public access. Anonymous questions stay local. Reviews and replies are separate from visitor chat, memory and FAQ capture.
+
+- [#1992](https://github.com/rizom-ai/brains/pull/1992) [`68f007b`](https://github.com/rizom-ai/brains/commit/68f007bfd07fc6f972a9475b46652a0450b837a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - With Buttondown, someone who unsubscribed can come back through the newsletter form. Buttondown mails them its confirmation, and they are on the list again once they follow it; before, nothing happened and no mail came. This also holds with `doubleOptIn: false`, since anyone can type in someone else's address. The form answers every address alike, and says that a returning reader should check their email.
+
+  Sign-ups and the subscriber list now also work with a Buttondown API key made for a current version of its API, whose answers name the address and status differently.
+
 ## 0.2.0-alpha.1216
 
 ### Patch Changes

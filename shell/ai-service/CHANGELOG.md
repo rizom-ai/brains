@@ -1,5 +1,36 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- Updated dependencies [[`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c)]:
+  - @brains/utils@0.2.0-alpha.1218
+  - @brains/contracts@0.2.0-alpha.1218
+  - @brains/document@0.2.0-alpha.1218
+  - @brains/conversation-service@0.2.0-alpha.1218
+  - @brains/entity-service@0.2.0-alpha.1218
+  - @brains/identity-service@0.2.0-alpha.1218
+  - @brains/mcp-service@0.2.0-alpha.1218
+  - @brains/messaging-service@0.2.0-alpha.1218
+  - @brains/templates@0.2.0-alpha.1218
+
+## 0.2.0-alpha.1217
+
+### Patch Changes
+
+- [#1997](https://github.com/rizom-ai/brains/pull/1997) [`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sites can enable a second opinion on Ask. An active local account can review the exact message and matching approved specialists, then send once using only public access. Anonymous questions stay local. Reviews and replies are separate from visitor chat, memory and FAQ capture.
+- Updated dependencies [[`11fc963`](https://github.com/rizom-ai/brains/commit/11fc96353b60baad22721fa74f4f55fd82ccfab2)]:
+  - @brains/contracts@0.2.0-alpha.1217
+  - @brains/conversation-service@0.2.0-alpha.1217
+  - @brains/document@0.2.0-alpha.1217
+  - @brains/entity-service@0.2.0-alpha.1217
+  - @brains/identity-service@0.2.0-alpha.1217
+  - @brains/mcp-service@0.2.0-alpha.1217
+  - @brains/messaging-service@0.2.0-alpha.1217
+  - @brains/templates@0.2.0-alpha.1217
+  - @brains/utils@0.2.0-alpha.1217
+
 ## 0.2.0-alpha.1216
 
 ### Patch Changes

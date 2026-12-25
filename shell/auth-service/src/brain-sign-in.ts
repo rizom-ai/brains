@@ -10,6 +10,7 @@ import { MATRIX_USER_ID_CLAIM } from "./openid-claims";
 import {
   checkPublicHttpsUrl,
   connectToChecked,
+  readBoundedJson,
   UnsafePublicResourceError,
   type CheckedPublicUrl,
 } from "@brains/utils/safe-public-fetch";
@@ -613,7 +614,9 @@ export class BrainSignIn {
       `${issuer}/.well-known/openid-configuration`,
       { method: "GET", headers: { accept: "application/json" } },
     );
-    const metadata = discoverySchema.safeParse(await readJson(response));
+    const metadata = discoverySchema.safeParse(
+      await readBoundedJson(response, MAX_RESPONSE_BYTES),
+    );
     if (!response.ok || !metadata.success || metadata.data.issuer !== issuer) {
       throw new BrainSignInError(
         `${new URL(issuer).host} could not be reached as a brain`,
@@ -665,7 +668,9 @@ export class BrainSignIn {
         code_verifier: pending.codeVerifier,
       }).toString(),
     });
-    const tokens = tokenResponseSchema.safeParse(await readJson(tokenResponse));
+    const tokens = tokenResponseSchema.safeParse(
+      await readBoundedJson(tokenResponse, MAX_RESPONSE_BYTES),
+    );
     if (!tokenResponse.ok || !tokens.success) {
       throw new BrainSignInError("No ID token", 400, "token_failed");
     }
@@ -676,7 +681,9 @@ export class BrainSignIn {
       method: "GET",
       headers: { accept: "application/json" },
     });
-    const jwks = jwksSchema.safeParse(await readJson(jwksResponse));
+    const jwks = jwksSchema.safeParse(
+      await readBoundedJson(jwksResponse, MAX_RESPONSE_BYTES),
+    );
     if (!jwksResponse.ok || !jwks.success) {
       throw new BrainSignInError("No signing keys", 400, "jwks_failed");
     }
@@ -837,18 +844,4 @@ function randomToken(): string {
 
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("base64url");
-}
-
-async function readJson(response: Response): Promise<unknown> {
-  const contentLength = Number(response.headers.get("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES) {
-    return undefined;
-  }
-  const text = await response.text().catch(() => "");
-  if (text.length > MAX_RESPONSE_BYTES) return undefined;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
 }

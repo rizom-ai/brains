@@ -545,3 +545,18 @@ it("stages advanced local models atomically and rejects competing changes", asyn
   expect((await resolveOwnerModels(config, true)).ai).toMatchObject(choices);
   expect(requests).toEqual([]);
 });
+
+// The shell adds these routes itself, so the brain's table of request limits
+// (packages/brain-cli/test/helpers/request-body-limits.ts) cannot see them.
+it("holds what an owner sends to the host's default limit", () => {
+  const routes = ownerModelRoutes(config, {
+    runtimeStateService: db,
+    authRegistry: auth,
+    entityService: createMockEntityService(),
+  });
+  const posts = routes.filter(({ method }) => method === "POST");
+
+  // A key of at most 1,024 characters, or the names of a few models.
+  expect(posts.map(({ path }) => path)).toContain(openai);
+  expect(posts.filter(({ maxBodyBytes }) => maxBodyBytes)).toEqual([]);
+});

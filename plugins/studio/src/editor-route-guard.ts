@@ -15,6 +15,8 @@ export interface RouteGuard {
   level: "active" | "trusted" | "admin";
   /** A write must come from Studio's own origin, with a JSON body or any body. */
   sameOrigin?: "json" | "request";
+  /** The largest body it takes, where that is more than the host's default. */
+  maxBodyBytes?: number;
 }
 
 export type RequireAccess = (
@@ -72,6 +74,7 @@ export function studioRouteGuards(
     path: apiPath(suffix),
     method,
     public: true,
+    ...(guard.maxBodyBytes ? { maxBodyBytes: guard.maxBodyBytes } : {}),
     handler: guarded(guard, handler),
   });
   return { api, requireTrustedAccess };
