@@ -15,6 +15,10 @@ Interfaces reach comments over the message bus (`@brains/contracts`), as the per
 
 - `comments:propose`: the brain proposes a thread from what people said about a passage elsewhere. It names no person and is answered in every process.
 
+- `comments:open-threads`: the open threads of an entry, for a reader the asker has already let in. Studio adds them to what the brain is given about an open entry.
+
+The brain reaches comments through the package's operations, as the person who asked: `comments_list` reads an entry's threads; `comments_act` comments on a passage, replies, resolves and reopens.
+
 Studio serves these under `/studio/api/comments`; the drive serves them under `.brain/comments` for the Obsidian and Neovim plugins.
 
 ## Rules
