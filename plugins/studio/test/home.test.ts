@@ -242,11 +242,13 @@ describe("Home", () => {
         input({
           facts: {
             ...healthy,
-            degraded: true,
             backupProblem: "Nightly backups have stopped",
           },
         }),
-      ).status.text,
-    ).toBe("Brain degraded. Nightly backups have stopped.");
+      ).status,
+    ).toMatchObject({
+      tone: "warn",
+      text: "Brain running. Nightly backups have stopped.",
+    });
   });
 });

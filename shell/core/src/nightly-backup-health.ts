@@ -28,10 +28,20 @@ async function readRecord(path: string): Promise<string | undefined> {
   }
 }
 
+function parseRecord(text: string): z.output<typeof record> | undefined {
+  try {
+    return record.parse(JSON.parse(text));
+  } catch {
+    // Reported by the caller as a record that cannot be read.
+    return undefined;
+  }
+}
+
 /**
  * Whether nightly backups still reach the bucket. The backup runs on the
  * server, outside the brain, so its record is all the brain knows. No record:
- * this brain has no nightly backup, and nothing to report.
+ * this brain has no nightly backup, and nothing to report. A problem only
+ * warns: a deploy that repairs the backup must still go out.
  */
 export function nightlyBackupHealth(
   databaseUrl: string,
@@ -44,12 +54,18 @@ export function nightlyBackupHealth(
       join(directory, "backups", "nightly-backup.json"),
     );
     if (text === undefined) return { status: "healthy" };
-    const backup = record.parse(JSON.parse(text));
+    const backup = parseRecord(text);
+    if (backup === undefined)
+      return {
+        status: "warning",
+        message:
+          "The record of the nightly backups cannot be read, so their age is unknown",
+      };
     const since =
       "capturedAt" in backup ? backup.capturedAt : backup.installedAt;
     if (now() - Date.parse(since) <= staleAfterMs) return { status: "healthy" };
     return {
-      status: "degraded",
+      status: "warning",
       message:
         "capturedAt" in backup
           ? `Nightly backups have stopped: the newest one is from ${minute(since)}`

@@ -30,7 +30,7 @@ test("one missed night is not yet a problem", async () => {
 
 test("says when the newest point off the server is too old", async () => {
   expect(await check('{"capturedAt":"2026-12-22T01:30:00Z"}')).toEqual({
-    status: "degraded",
+    status: "warning",
     message:
       "Nightly backups have stopped: the newest one is from 2026-12-22 01:30 UTC",
   });
@@ -41,14 +41,18 @@ test("says when no backup has succeeded since the installation", async () => {
     status: "healthy",
   });
   expect(await check('{"installedAt":"2026-12-22T01:30:00Z"}')).toEqual({
-    status: "degraded",
+    status: "warning",
     message:
       "Nightly backups do not work: none has succeeded since they were installed on 2026-12-22 01:30 UTC",
   });
 });
 
 test("an unreadable record is not taken for a brain without backups", async () => {
-  // The registry reports a check that throws as degraded.
-  await expect(check("{")).rejects.toThrow();
-  await expect(check("{}")).rejects.toThrow();
+  const unreadable = {
+    status: "warning",
+    message:
+      "The record of the nightly backups cannot be read, so their age is unknown",
+  };
+  expect(await check("{")).toEqual(unreadable);
+  expect(await check("{}")).toEqual(unreadable);
 });

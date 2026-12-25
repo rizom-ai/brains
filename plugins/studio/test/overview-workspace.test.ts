@@ -37,6 +37,7 @@ import {
   STUDIO_HISTORY_WORKSPACE_ID,
   STUDIO_OVERVIEW_WORKSPACE_ID,
   StudioOverviewRegistry,
+  brainFacts,
   createStudioHistoryWorkspace,
   createStudioHomeWorkspace,
   overviewActivitySchema,
@@ -161,6 +162,32 @@ function historyTitles(data: unknown): string[] {
 }
 
 describe("Overview composition", () => {
+  it("tells only an admin that nightly backups have stopped", async () => {
+    const context = await studioContextOn(createMockShell());
+    const readiness = await context.readiness();
+    const warned: typeof context = {
+      ...context,
+      readiness: async () => ({
+        ...readiness,
+        checks: [
+          {
+            name: "shell:nightly-backup",
+            status: "warning",
+            message: "Nightly backups have stopped",
+          },
+        ],
+      }),
+    };
+
+    expect((await brainFacts(warned, admin)).backupProblem).toBe(
+      "Nightly backups have stopped",
+    );
+    expect(
+      (await brainFacts(warned, { ...admin, userPermissionLevel: "trusted" }))
+        .backupProblem,
+    ).toBeUndefined();
+  });
+
   it("says in the status line when the brain is degraded or jobs failed", () => {
     const facts = {
       runtime: "degraded",
