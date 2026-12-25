@@ -24,6 +24,7 @@ import type { PickupProject } from "../memory-projects";
 import type { ChannelClaimExtractor } from "./claim-extractor";
 import { chatMessageIdOf, groupOf, sourcePositionOf } from "./messages";
 import { claimEntityType, pickUpClaims } from "./claims";
+import { proposeComments, type CommentPickupDeps } from "./comments";
 import type {
   BrainMember,
   ChannelActionItemExtractor,
@@ -207,6 +208,11 @@ export interface ChannelPickupDeps {
   claims?:
     | { extractor: Pick<ChannelClaimExtractor, "extract">; insights: boolean }
     | undefined;
+  /**
+   * Proposes as comment threads what the messages say about a passage of
+   * the entry they are about; nothing is proposed without it.
+   */
+  comments?: CommentPickupDeps | undefined;
   entityService: Pick<
     MemoryEntityService,
     | "createEntity"
@@ -252,6 +258,8 @@ export type ChannelPickupResult =
       decisions?: string[];
       /** The insights it recorded, when it picks insights up. */
       insights?: string[];
+      /** The comment threads it proposed, by key, when it proposes them. */
+      proposals?: string[];
     }
   | { status: "up-to-date" }
   | { status: "claimed-elsewhere" }
@@ -659,6 +667,18 @@ export async function pickUpChannel(
         )
       : undefined;
   if (decided === null) return { status: "claimed-elsewhere" };
+  // Proposed once per message, so a run that dies after this proposes none twice.
+  const proposals =
+    deps.comments && fresh.length
+      ? await proposeComments(deps.comments, {
+          conversationId,
+          key,
+          ...(channelName ? { place: channelName } : {}),
+          ...(group ? { audience: [...group.userIds] } : {}),
+          context,
+          fresh,
+        })
+      : [];
   const decisionCards = [
     ...(decided?.claims ?? []).map(
       ({ kind, id, title, sourceMessageId }): NoticeCard => ({
@@ -781,6 +801,9 @@ export async function pickUpChannel(
     }),
     ...(deps.claims?.insights && {
       insights: [...createdClaims("insight"), ...(later?.insights ?? [])],
+    }),
+    ...(deps.comments && {
+      proposals: [...proposals, ...(later?.proposals ?? [])],
     }),
   };
 }

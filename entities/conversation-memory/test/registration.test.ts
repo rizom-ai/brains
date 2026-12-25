@@ -175,6 +175,7 @@ describe("the conversation-memory package's registered surface", () => {
       const { shell } = await installed({ executionOnly });
       expect([...shell.getTemplates().keys()].sort()).toEqual([
         "conversation-memory:channel-action-items",
+        "conversation-memory:channel-comments",
         "conversation-memory:channel-decisions",
         "conversation-memory:summary-detail",
         "conversation-memory:summary-list",

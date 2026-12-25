@@ -16,6 +16,7 @@ import { actionItem, decision, insight } from "./memory-entities";
 import { summaryListTemplate } from "./templates/summary-list";
 import { summaryDetailTemplate } from "./templates/summary-detail";
 import { channelActionItemsTemplate } from "./templates/channel-action-items";
+import { channelCommentsTemplate } from "./templates/channel-comments";
 import { channelDecisionsTemplate } from "./templates/channel-decisions";
 import { summaryDataSource } from "./datasources/summary-datasource";
 import { registerActionItemsWidget } from "./lib/widgets/action-items";
@@ -82,6 +83,7 @@ const memoryService = withJobHandlers<
           "summary-detail": summaryDetailTemplate,
           "channel-action-items": channelActionItemsTemplate,
           "channel-decisions": channelDecisionsTemplate,
+          "channel-comments": channelCommentsTemplate,
         })) {
           runtime.template(name, template);
         }
@@ -170,6 +172,7 @@ const memoryService = withJobHandlers<
         enabled: slotContext.state.enabled,
         visibility: slotContext.config.memoryVisibility,
         captureInsights: slotContext.config.captureInsights,
+        captureComments: slotContext.config.captureComments,
       }),
     ];
   },

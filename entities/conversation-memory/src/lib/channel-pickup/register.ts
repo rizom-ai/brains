@@ -9,6 +9,7 @@ import {
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import {
+  commentProposeContract,
   projectNoticesContract,
   inboxChangedChannel,
   spaceNoticeActionContract,
@@ -18,6 +19,8 @@ import { ACTION_ITEM_ENTITY_TYPE } from "@brains/action-items";
 import { z } from "@brains/utils/zod";
 import type { MemoryContext } from "../memory-context";
 import { ChannelClaimExtractor, type ClaimKind } from "./claim-extractor";
+import { ChannelCommentExtractor } from "./comment-extractor";
+import { entryLinkedIn, type CommentPickupDeps } from "./comments";
 import {
   ChannelActionItemExtractor,
   type BrainMember,
@@ -151,7 +154,7 @@ function evalChannelMessages(
 export function channelPickupJobHandler(
   runtime: Pick<
     ChannelRuntime,
-    "classRuntimeState" | "assignableMembers" | "peopleGroup"
+    "classRuntimeState" | "assignableMembers" | "peopleGroup" | "messaging"
   >,
   context: Pick<
     MemoryContext,
@@ -160,10 +163,45 @@ export function channelPickupJobHandler(
   options: {
     visibility: ContentVisibility;
     captureInsights: boolean;
+    captureComments?: boolean | undefined;
     enabled: () => Promise<boolean>;
   },
 ): FirstPartyJobHandler {
+  const comments: CommentPickupDeps = {
+    extractor: new ChannelCommentExtractor(
+      context,
+      context.logger.child("ChannelCommentExtractor"),
+    ),
+    about: entryLinkedIn,
+    // A conversation is no permission to show the model a restricted entry.
+    entry: async ({ entityType, id }) => {
+      const entry = await context.entityService.getEntity({
+        entityType,
+        id,
+        visibilityScope: "shared",
+        source: true,
+      });
+      const title = entry?.metadata["title"];
+      return entry
+        ? {
+            entityType,
+            id,
+            ...(typeof title === "string" ? { title } : {}),
+            content: entry.content,
+          }
+        : undefined;
+    },
+    // A brain that keeps no comments has nobody to answer: nothing is proposed.
+    propose: async (proposal) => {
+      const answer = await runtime.messaging.request(
+        commentProposeContract,
+        proposal,
+      );
+      return answer.status === "answered" ? answer.data.outcome : undefined;
+    },
+  };
   const deps = {
+    ...(options.captureComments && { comments }),
     conversations: context.conversations,
     bookmarks: channelBookmarks(runtime.classRuntimeState),
     project: async (id: string): Promise<PickupProject | undefined> => {
