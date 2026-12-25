@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- [#2011](https://github.com/rizom-ai/brains/pull/2011) [`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce) Thanks [@yeehaa123](https://github.com/yeehaa123)! - What another brain shared with this one no longer reaches a third brain through channel memory. When the brain answers in a chat space from a copy of another brain's entry, that answer and the ones among the next 50 messages of the conversation are left out when decisions, insights and action items are picked up. What people wrote themselves is picked up as before. Answers given before this update are not marked.
+
+- [#2004](https://github.com/rizom-ai/brains/pull/2004) [`38e7cb3`](https://github.com/rizom-ai/brains/commit/38e7cb3193788d31212f6b34033aa837bc6015e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord, Slack and Matrix, a suggested action or approval button now always answers in the thread it is in. Before, a click in a thread that was idle for over an hour ran the action and posted nothing, and so did an approval clicked after a restart. The end of a background job is now also reported in such a thread. After a restart the job's file is still not sent there. When more people can read the thread than when the job was asked for, it now says that the job ended and keeps the result and the file back; before, the file could still be sent.
+
 ## 0.2.0-alpha.1226
 
 ### Patch Changes
