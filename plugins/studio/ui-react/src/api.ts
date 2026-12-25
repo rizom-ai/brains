@@ -173,6 +173,10 @@ export function jsonWrite(
   };
 }
 
+import {
+  preferenceSchema,
+  type RoomPreference,
+} from "../../src/room-preference-contract";
 export class StudioApi {
   private readonly basePath: string;
   /**
@@ -766,9 +770,34 @@ export class StudioApi {
   }
 
   /** The rooms this person talks in; none in a brain that carries none. */
-  async listRooms(): Promise<RoomsView> {
-    return roomsListContract.response.parse(
-      await this.requestJson<unknown>(this.path("rooms")),
+  async listRooms(): Promise<
+    RoomsView & {
+      owner?: string | undefined;
+      preferences?: RoomPreference[] | null | undefined;
+    }
+  > {
+    const raw = await this.requestJson<{
+      owner?: unknown;
+      preferences?: unknown;
+    }>(this.path("rooms"));
+    const rooms = roomsListContract.response.parse(raw);
+    if (typeof raw.owner !== "string") return rooms;
+    return {
+      ...rooms,
+      owner: raw.owner,
+      preferences:
+        preferenceSchema.array().safeParse(raw.preferences).data ?? null,
+    };
+  }
+  async savePreference(
+    expectedUserId: string,
+    preference: RoomPreference,
+  ): Promise<RoomPreference> {
+    return preferenceSchema.parse(
+      await this.sendJson<unknown>(this.path("rooms"), {
+        expectedUserId,
+        preference,
+      }),
     );
   }
 

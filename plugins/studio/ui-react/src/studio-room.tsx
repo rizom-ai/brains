@@ -317,6 +317,7 @@ export function RoomTalk({
   const [lens, view] = useState<RoomLens>({ kind: "room" });
   const thread = lens.kind === "thread" ? lens.root : undefined;
   const changeLens = (next: RoomLens): void => {
+    if (open.scanning) open.stopScan();
     setAnswering(undefined);
     setPicked(undefined);
     view(next);
@@ -384,8 +385,18 @@ export function RoomTalk({
       ref.current
         ?.querySelector("[data-sought]")
         ?.scrollIntoView({ block: "center" });
-    } else if (hasOlder && !readingOlder && !away) readOlder();
-  }, [messages, isSoughtHere, hasOlder, readingOlder, readOlder, away, ref]);
+    } else if (hasOlder && !readingOlder && !away && !open.incomplete)
+      readOlder();
+  }, [
+    messages,
+    isSoughtHere,
+    hasOlder,
+    readingOlder,
+    readOlder,
+    away,
+    ref,
+    open.incomplete,
+  ]);
 
   const note =
     picked &&
@@ -423,6 +434,7 @@ export function RoomTalk({
         lens={lens}
         change={changeLens}
         older={hasOlder}
+        history={open}
         count={shown?.length ?? 0}
       />
       <div
@@ -434,8 +446,13 @@ export function RoomTalk({
         className={chatClass("studio-room-messages", chatLayout.threadScroll)}
       >
         <div className={chatClass("", chatLayout.manuscript)}>
+          {open.incomplete && (
+            <p role="alert">
+              Earlier messages couldn’t be loaded. Results are incomplete.
+            </p>
+          )}
           {!open.hasOlder && brainNotice(room)}
-          {open.hasOlder && (
+          {open.hasOlder && !(lens.kind === "search" && lens.query.trim()) && (
             <div className={chatClass("", chatLayout.turn)}>
               <Button
                 type="button"

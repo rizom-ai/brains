@@ -303,6 +303,7 @@ export function createEditorRoutes(
       getContext,
       routePath,
       assignments: options.assignments,
+      roomPreferences: options.roomPreferences,
     }),
     ...sharingRoutes({
       api,
