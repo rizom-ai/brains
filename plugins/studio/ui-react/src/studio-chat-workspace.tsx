@@ -84,6 +84,7 @@ import { Takeaways } from "./studio-chat-takeaways";
 import { SessionRail } from "./studio-chat-rail";
 import { NewConversation } from "./new-conversation";
 import { readRooms } from "./room-focus";
+import { ForYouButton } from "./for-you-button";
 import { RoomList, RoomAlert } from "./room-list";
 import { RoomWatchProvider } from "./room-watch";
 import { roomStyles } from "./studio-rooms.styles";
@@ -648,6 +649,9 @@ export function StudioChatWorkspace(
                           )}
                         </>
                       )}
+                    {principal && props.apiPath && rooms.length > 0 && (
+                      <ForYouButton apiPath={props.apiPath} />
+                    )}
                     <RoomList
                       rooms={rooms}
                       invitations={roomsQuery.data?.invitations}

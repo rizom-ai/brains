@@ -37,6 +37,8 @@ import {
 } from "@brains/contracts";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { jsonResponse } from "./editor-response";
+import { planAction } from "./room-plan-contract";
+import type { RoomPlan } from "./room-plan";
 import { tellMissed, relatedMessage } from "./room-missed";
 import { RoomAssignments, roomAnalyst } from "./room-assignments";
 import type { RoomPreferences } from "./room-preferences";
@@ -56,9 +58,11 @@ export function roomsRoutes({
   routePath,
   assignments = new RoomAssignments(),
   roomPreferences,
+  roomPlan,
 }: {
   assignments?: RoomAssignments | undefined;
   roomPreferences?: RoomPreferences | undefined;
+  roomPlan?: RoomPlan | undefined;
   api: ApiRoute;
   getContext: () => StudioContext;
   routePath: string;
@@ -172,6 +176,26 @@ export function roomsRoutes({
       async (request, access) => {
         const body: unknown = await request.json().catch(() => null);
         const { userId, personId } = access.principal;
+        if (body && typeof body === "object" && "plan" in body) {
+          const input = z
+            .strictObject({ expectedUserId: z.string(), plan: planAction })
+            .safeParse(body);
+          if (!input.success) return invalid();
+          if (input.data.expectedUserId !== userId)
+            return jsonResponse({ error: "Account changed" }, 403);
+          if (!roomPlan)
+            return jsonResponse({ error: "Private settings unavailable" }, 503);
+          const rooms = await ask().request(roomsListContract, { userId });
+          if (rooms.status !== "answered") return answer(rooms);
+          const result = await roomPlan.change(
+            { userId, personId },
+            rooms.data.rooms,
+            input.data.plan,
+          );
+          return result
+            ? jsonResponse(result)
+            : jsonResponse({ error: "Refresh to check settings" }, 409);
+        }
         if (body && typeof body === "object" && "watch" in body) {
           const input = z
             .strictObject({

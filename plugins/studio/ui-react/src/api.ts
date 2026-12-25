@@ -202,7 +202,20 @@ const entryCommentsSchema: z.ZodType<EntryComments> = z.object({
   admin: z.boolean(),
 });
 
+import {
+  planView,
+  type PlanView,
+  type PlanAction,
+} from "../../src/room-plan-contract";
 export class StudioApi {
+  async roomPlan(expectedUserId: string, plan: PlanAction): Promise<PlanView> {
+    return planView.parse(
+      await this.sendJson<unknown>(this.path("room-missed"), {
+        expectedUserId,
+        plan,
+      }),
+    );
+  }
   private readonly basePath: string;
   /**
    * The transport this client was built on. The lazily loaded account

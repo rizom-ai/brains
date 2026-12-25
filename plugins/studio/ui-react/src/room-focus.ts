@@ -70,6 +70,9 @@ function stored(room: Room): string | null {
     return null; /* Storage may be blocked. */
   }
 }
+export function focusOf(room: Room): RoomFocus {
+  return readFocus(stored(room));
+}
 export function useRoomFocus(room: Room): RoomFocus {
   return readFocus(useSyncExternalStore(subscribe, () => stored(room)));
 }
