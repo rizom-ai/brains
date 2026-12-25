@@ -582,6 +582,7 @@ const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
   "predeploy-backup-remote-steps.ts",
   "predeploy-backup-report.ts",
   "prepare-brain-volume.ts",
+  "move-brain-volume.ts",
   "cloudflare-api.ts",
   "hetzner-api.ts",
   "install-health-watchdog.ts",

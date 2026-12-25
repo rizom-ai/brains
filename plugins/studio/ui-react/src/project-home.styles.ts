@@ -20,6 +20,7 @@ export const home: Record<
   | "line"
   | "proposal"
   | "pick"
+  | "assign"
   | "person"
   | "avatar"
   | "spread"
@@ -134,6 +135,7 @@ export const home: Record<
     margin: 0,
     accentColor: "var(--console-accent)",
   },
+  assign: { width: "auto", maxWidth: "100%" },
   person: {
     display: "inline-flex",
     alignItems: "center",
