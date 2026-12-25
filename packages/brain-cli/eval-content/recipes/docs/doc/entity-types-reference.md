@@ -386,7 +386,7 @@ Each SWOT item has a `title` and optional `detail`. The file states `derivedAt` 
 
 `decision`, `insight`, `action-item`, and `summary` belong to `@brains/conversation-memory`. Their files state a time range as `startedAt` and `endedAt`, and list each person in full in a People section that closes the body.
 
-The brain picks up memory in the chat spaces listed under `spaces` in `brain.yaml`. As messages arrive there, it records action items and decisions, and insights when the plugin's `captureInsights` option is on (it is off by default). With `captureComments` on (also off by default), what people say there about a passage of an entry they linked to is proposed as a [comment](#comment) on it, for a person to accept or dismiss. The same is proposed from a room about an entry, which is read for that and nothing else. It announces each batch in the channel, each line with an Undo; a notice it could not post becomes an Inbox item. What it records takes the plugin's `memoryVisibility`: `restricted` unless set, `shared` with the `team` bundle.
+The brain picks up memory in the chat spaces listed under `spaces` in `brain.yaml`. As messages arrive there, it records action items and decisions, and insights when the plugin's `captureInsights` option is on (it is off by default). With `captureComments` on (also off by default), what people say there about a passage of an entry they linked to is proposed as a [comment](#comment) on it, for a person to accept or dismiss. The same is proposed from a room about an entry, which is read for that and nothing else. It announces each batch in the channel, on Discord and Slack each line with an Undo, in Matrix rooms as plain text (a project's room shows its Undo in Studio); a notice it could not post becomes an Inbox item. What it records takes the plugin's `memoryVisibility`: `restricted` unless set, `shared` with the `team` bundle.
 
 People see it in Studio, under Home: action items on the **Board** (with the `action-board` add-on), blocked ones also in the **Inbox**; decisions and insights on the **Memory** page, open to trusted members, with who decided or stated each, where it came from, whether it still holds, and what it replaced or was replaced by.
 
@@ -677,7 +677,7 @@ When creating a deck from text without `---` separators, `slides: headings` or `
 
 ### `project`
 
-Create work briefs in **Chat → Projects**. Each file in `project/` has `title`, `goal`, `grouping`, `value` and `phase` (`planned`, `active`, `completed`, `archived`). The body contains working instructions. Its stable `work-` ID comes from the exact grouping key and value, not the display title. Briefs can be shared or restricted, never public. Cards and documents carry membership; private conversation links are not stored in this file. Before upgrading a legacy portfolio, move its files to `case-study/` and migrate typed references.
+Create work briefs in **Chat → Projects**. Each file in `project/` has `title`, `goal`, `grouping`, `value` and `phase` (`planned`, `active`, `completed`, `archived`). The body contains working instructions. Its stable `work-` ID comes from the exact grouping key and value, not the display title. Briefs can be shared or restricted, never public. Cards and documents carry membership; private conversation links are not stored in this file. Before upgrading a legacy portfolio, [move its files to `case-study/`](/guides/self-hosting#portfolio-to-case-study) and migrate typed references.
 
 ### `case-study`
 

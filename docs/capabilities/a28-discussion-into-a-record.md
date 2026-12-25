@@ -2,7 +2,7 @@
 id: A28
 theme: Shared team memory
 title: Turn discussion into a record
-canDo: Have the brain pick up action items and decisions (and, if switched on, insights) from a team channel, with who said them, a notice with Undo, and later decisions marked as replacing earlier ones
+canDo: Have the brain pick up action items and decisions (and, if switched on, insights) from a team channel, with who said them, a notice in the channel (with Undo on Discord and Slack; in Matrix rooms the notice is plain text and a record is deleted in Studio), and later decisions marked as replacing earlier ones
 feature: "`conversation-memory` channel pickup (`action-item`, `decision`, `insight`), optionally paused from Studio"
 packages:
   - "@brains/conversation-memory"

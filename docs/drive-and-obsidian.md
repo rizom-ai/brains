@@ -137,7 +137,9 @@ Earlier versions wrote `_obsidian/` from the brain itself, through an `obsidian-
 
 When the drive is opened directly as a vault, Obsidian keeps its settings, open tabs and plugins in `.obsidian` at the root. The drive keeps that folder for each person, never as an entry, stored with the brain's runtime state, so it survives restarts and is there from that person's other devices. Each person's `.obsidian` holds up to 32 MiB.
 
-With the plugin, `.obsidian` is the local vault's own folder and is not synced. The plugin stores its app password and sync record in its `data.json` there, unencrypted like any plugin's settings; revoke the app password in **Account → Apps & devices → Drive** if a device is lost.
+With the plugin, `.obsidian` is the local vault's own folder and is not synced. The plugin keeps its app password in Obsidian's secret store on that device, not in a file in the vault. Revoke it in **Account → Apps & devices → Drive** if the device is lost. Its other settings and its sync record are in its `data.json`, in `.obsidian/plugins/rizom-brain/`.
+
+**Do not let iCloud, Syncthing, Obsidian Sync or any other tool copy that `data.json` between devices.** The sync record says which version of each file this device and the brain last had in common. With another device's record, a note that is still old here looks like one you edited here, and the plugin uploads it over the newer version in the brain. Exclude the file from any such tool, and connect the plugin on each device by itself.
 
 ## <a name="brain-vault"></a>A folder on disk: `brain vault`
 

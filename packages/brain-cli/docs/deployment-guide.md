@@ -97,6 +97,8 @@ brain init . --deploy --regen
 
 **Existing server:** keep it in place. Do not run Provision. Before upgrading, check that you have a recovery path. Upgrade the exact `@rizom/brain` dependency and lockfile alongside the generated files. In a clean branch run `brain init . --deploy --regen`, then review the whole diff and reapply any operator customizations. In particular, retain existing fingerprint checks, environment entries, domains and mounts. Review every custom maintenance job. A plain `--deploy` preserves customized files and is not a complete migration.
 
+**Portfolio projects from before 0.2.0-alpha.1171:** move them from `project/` to `case-study/` before the deploy, as the [upgrade steps](../../../docs/guides/self-hosting.md#portfolio-to-case-study) describe. With a content repository, make the move there and push it right before you deploy: the running version does not know `case-study/`, so these entries are missing from it between its next pull and the start of the new version.
+
 **New server only:** review costs and provider settings. Once the scaffold is on `main`, dispatch **Provision new server** on `main` with `create:<repository-name>` replacing the placeholder. It refuses an existing label or enrollment record. It does not deploy, enroll or change DNS. If provisioning fails, check for newly created resources before retrying; never assume creation failed or delete an unknown machine.
 
 1. Set the GitHub Actions repository variable `HCLOUD_PROJECT` to the operator's stable project identifier. Check that `HCLOUD_TOKEN` is scoped to that project. The variable is a configuration check, not independent proof of the token's scope.
