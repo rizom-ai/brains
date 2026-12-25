@@ -318,8 +318,22 @@ export async function readBody(
   if (Number(request.headers.get("content-length") ?? 0) > max) {
     return undefined;
   }
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  return bytes.byteLength > max ? undefined : bytes;
+  if (!request.body) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  // Leaving the loop early cancels the stream: nothing more is pulled.
+  for await (const chunk of request.body) {
+    total += chunk.byteLength;
+    if (total > max) return undefined;
+    chunks.push(chunk);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
 }
 
 /** The decoded names a URL path holds below the mount. */

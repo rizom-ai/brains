@@ -123,6 +123,15 @@ function normalizeHandlerRoute(
   const match = definition.match ?? "exact";
   assertValidMatch(match, definition.claims, contributor.pluginId);
   const claims = definition.claims;
+  const { maxBodyBytes } = definition;
+  if (
+    maxBodyBytes !== undefined &&
+    !(Number.isSafeInteger(maxBodyBytes) && maxBodyBytes > 0)
+  ) {
+    throw new Error(
+      `Invalid HTTP route body allowance for "${definition.path}" declared by plugin "${contributor.pluginId}"`,
+    );
+  }
   if (typeof definition.handler !== "function") {
     throw new Error(
       `Invalid HTTP route handler for "${definition.path}" declared by plugin "${contributor.pluginId}"`,
@@ -136,6 +145,7 @@ function normalizeHandlerRoute(
     match,
     sharedHostAdmission: definition.public === true ? "admit" : "deny",
     ...(definition.preview === true ? { preview: true } : {}),
+    ...(maxBodyBytes !== undefined ? { maxBodyBytes } : {}),
     ...(claims
       ? {
           claims: (path: string): boolean =>
