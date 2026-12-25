@@ -80,5 +80,7 @@ export function roomNote(
       href: studioRoomPath(room.id, first.id),
     },
     visibility: room.kind === "team" ? "shared" : "restricted",
+    // A group's room carries the group's name: the note is the group's.
+    ...(room.kind === "group" && { forGroup: oneLine(room.name).slice(0, 80) }),
   };
 }

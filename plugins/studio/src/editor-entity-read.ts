@@ -31,6 +31,12 @@ import {
 import type { StudioContext } from "./studio-context";
 import { postSourceId } from "./post-draft";
 import { entityDisplayTitle } from "./entity-display-title";
+import {
+  GROUP_FIELD,
+  groupOf,
+  keepingGroups,
+  readWorkEntity,
+} from "./group-notes";
 
 /**
  * Authoring reads preserve source; rendering must never change a save draft.
@@ -150,14 +156,15 @@ export async function handleGetEntities(
 
   const id = params.get("id");
   if (id) {
-    const entity = await readEditorEntity(context, {
-      entityType,
-      id,
-      visibilityScope: access.visibilityScope,
-    });
-    if (!entity) {
+    const work = await readWorkEntity(context, access, { entityType, id });
+    if (!work) {
       return jsonResponse({ error: `Entity not found: ${id}` }, 404);
     }
+    const { entity } = work;
+    const group = groupOf(work);
+    const offersGroup =
+      work.viaGroup ||
+      (await keepingGroups(context, access, entityType)).length > 0;
     const { frontmatter, body } = splitEntityContent(
       entityType,
       entity.content,
@@ -186,6 +193,8 @@ export async function handleGetEntities(
           ...frontmatter,
           ...bodyFields?.read(entity.content),
           visibility: entity.visibility,
+          // Only where the editor offers a group; see groupOf.
+          ...(offersGroup && group !== undefined && { [GROUP_FIELD]: group }),
         },
         displayTitle: entityDisplayTitle(context, entity),
         body,
