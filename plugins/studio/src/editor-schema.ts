@@ -4,6 +4,7 @@ import {
   type EntityStarter,
 } from "@brains/contracts";
 import { canWriteVisibility } from "@brains/sdk/internal/entity-runtime";
+import { GROUP_FIELD, keepingGroups, readWorkEntity } from "./group-notes";
 import {
   entityTypeLabels,
   isRawEntityType,
@@ -48,14 +49,10 @@ export async function handleGetSchema(
   const raw = isRawEntityType(entityType, context.entities);
   // A site text named by its id is edited as its section's fields.
   const id = params.get("id");
-  const entry = id
-    ? await context.entityService.getEntityRaw({
-        entityType,
-        id,
-        visibilityScope: access.visibilityScope,
-        source: true,
-      })
+  const work = id
+    ? await readWorkEntity(context, access, { entityType, id })
     : null;
+  const entry = work?.entity ?? null;
   const section = entry ? await sectionFields(context, entry) : undefined;
   // Fields the type keeps in its body are edited after its header's.
   const bodyShape = raw
@@ -126,11 +123,31 @@ export async function handleGetSchema(
       canWriteVisibility(access.permissionLevel, visibility),
     ),
   };
+  // Who reads it is one question: one of the person's own groups, or else a
+  // level. The editor asks for these fields by type, so they are the same for
+  // a new entry and an existing one; the entry says which group it is kept
+  // for, and a save cannot change that.
+  const groups = await keepingGroups(context, access, entityType);
+  const accessFields =
+    groups.length > 0
+      ? [
+          {
+            name: GROUP_FIELD,
+            label: "Group",
+            widget: "select",
+            required: false,
+            default: "",
+            description: "Only the people in this group read and edit it.",
+            options: groups.map(({ name }) => name),
+          },
+          { ...visibilityField, condition: { field: GROUP_FIELD, value: "" } },
+        ]
+      : [visibilityField];
   // A type with a fixed visibility has exactly one workable value. Offering
   // a choice invites saves that are refused for a reason nobody can see.
   const fields =
     typeConfig.fixedVisibility === undefined
-      ? [...draftedFields, visibilityField]
+      ? [...draftedFields, ...accessFields]
       : draftedFields;
 
   const contributorTypes: Array<{ entityType: string; label: string }> = [];

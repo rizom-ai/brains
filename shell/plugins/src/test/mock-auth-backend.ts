@@ -24,6 +24,7 @@ export function createMockAuthBackend(
       forPerson: unstubbed("forPerson"),
       forGroup: unstubbed("forGroup"),
       shareWithGroup: unstubbed("shareWithGroup"),
+      keepForGroup: unstubbed("keepForGroup"),
       readers: unstubbed("readers"),
       audience: unstubbed("audience"),
       apply: unstubbed("apply"),
