@@ -100,17 +100,30 @@ export class AgentService implements IAgentService {
     actors: {
       processMessage: fromPromise<AgentResponse, ProcessMessageInput>(
         async ({ input, signal }) =>
-          this.activeTurns.run(
+          this.runTurn(
             (turnSignal) => this.turns.processMessage(input, turnSignal),
             combineAbortSignals(signal, input.signal),
+            "Agent turn failed",
+            {
+              conversationId: input.conversationId,
+              interfaceType: input.interfaceType,
+              messageId: input.source?.messageId,
+            },
           ),
       ),
       executeConfirmedAction: fromPromise<AgentResponse, ExecuteActionInput>(
         async ({ input, signal }) =>
-          this.activeTurns.run(
+          this.runTurn(
             (turnSignal) =>
               this.turns.executeConfirmedAction(input, turnSignal),
             combineAbortSignals(signal, input.signal),
+            "Approved action failed",
+            {
+              conversationId: input.conversationId,
+              interfaceType: input.interfaceType,
+              approvalId: input.pendingConfirmation.id,
+              toolName: input.pendingConfirmation.toolName,
+            },
           ),
       ),
     },
@@ -228,6 +241,25 @@ export class AgentService implements IAgentService {
         ),
       config.pendingApprovalTtlMs,
     );
+  }
+
+  /**
+   * Run a turn's work and log why it failed. The asker is told only that it
+   * did, so this is the one place the error itself is kept. Work its caller
+   * stopped has not failed.
+   */
+  private async runTurn(
+    work: (signal: AbortSignal) => Promise<AgentResponse>,
+    signal: AbortSignal,
+    failure: string,
+    turn: Record<string, unknown>,
+  ): Promise<AgentResponse> {
+    try {
+      return await this.activeTurns.run(work, signal);
+    } catch (error) {
+      if (!signal.aborted) this.logger.error(failure, { ...turn, error });
+      throw error;
+    }
   }
 
   /**
@@ -508,31 +540,12 @@ export class AgentService implements IAgentService {
           // The visitor is told only that the answer failed, or that the
           // provider declined it and they can rephrase; the owner's log keeps
           // the reason.
-          this.logger.error("Guest turn failed", {
-            conversationId,
-            error: snapshot.context.error,
-          });
           if (!snapshot.context.providerDeclined)
             throw new Error("Guest execution unavailable");
           return {
             text: aiProviderDeclinedMessage,
             error: aiProviderDeclinedMessage,
             usage: emptyUsage,
-          };
-        }
-        if (context?.interfaceType === "a2a" && snapshot.context.error) {
-          // Machine errors may include private diagnostic text in both fields.
-          this.logger.error("Peer turn failed", {
-            conversationId,
-            error: snapshot.context.error,
-          });
-          const text = snapshot.context.providerDeclined
-            ? aiProviderDeclinedMessage
-            : "This Brain could not answer. Please try again later.";
-          return {
-            text,
-            error: text,
-            usage: snapshot.context.response?.usage ?? emptyUsage,
           };
         }
         if (guestExecution && !snapshot.context.response?.text.trim())

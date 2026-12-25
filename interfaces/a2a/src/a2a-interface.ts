@@ -522,6 +522,7 @@ function createApp(
           callerIsAnchor: caller.isAnchor,
           callerDomain: caller.callerDomain,
           publicAsks: state.publicAsks,
+          logger: runtime.logger,
         },
       );
 
@@ -548,6 +549,7 @@ function createApp(
       callerIsAnchor: caller.isAnchor,
       callerDomain: caller.callerDomain,
       publicAsks: state.publicAsks,
+      logger: runtime.logger,
     });
 
     return withCors(c.json(response));
