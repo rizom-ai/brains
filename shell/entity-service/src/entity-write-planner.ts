@@ -4,7 +4,7 @@ import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
 import { computeContentHash } from "@brains/utils/hash";
 import type { EntityDB } from "./db";
-import type { EntityMutationReceiptKey } from "./entity-mutation-receipt";
+import type { EntityMutationReceiptEntry } from "./entity-mutation-receipt";
 import type { EntityQueries } from "./entity-queries";
 import type { EntitySerializer } from "./entity-serializer";
 import { stableJson } from "./entity-revision";
@@ -89,7 +89,7 @@ export interface EntityWriteGuard {
 export interface EntityCreatePlan extends EntityWriteGuard {
   options: CreateEntityOptions | undefined;
   precondition: EntityWritePrecondition | undefined;
-  receipt: EntityMutationReceiptKey | undefined;
+  receipt: EntityMutationReceiptEntry | undefined;
 }
 
 /** A validated, serialized update and the stored row it replaces. */
@@ -97,7 +97,7 @@ export interface EntityUpdatePlan extends EntityWriteGuard {
   options: UpdateEntityOptions | undefined;
   precondition: EntityWritePrecondition | undefined;
   fold: FoldRemoval | undefined;
-  receipt: EntityMutationReceiptKey | undefined;
+  receipt: EntityMutationReceiptEntry | undefined;
   previousMetadata: BaseEntity["metadata"];
   /** Every persisted field already matches the stored row. */
   unchanged: boolean;
@@ -140,7 +140,7 @@ export class EntityWritePlanner {
   /** Fill, validate and serialize a create, and resolve its final ID. */
   public async prepareCreate<T extends BaseEntity>(
     request: CreateEntityRequest<T>,
-    receipt: EntityMutationReceiptKey | undefined,
+    receipt: EntityMutationReceiptEntry | undefined,
   ): Promise<EntityCreatePlan> {
     const { entity, options, stagedAsset } = request;
     options?.signal?.throwIfAborted();
@@ -248,7 +248,7 @@ export class EntityWritePlanner {
   public async prepareUpdate<T extends BaseEntity>(
     request: UpdateEntityRequest<T>,
     fold: FoldRemoval | undefined,
-    receipt: EntityMutationReceiptKey | undefined,
+    receipt: EntityMutationReceiptEntry | undefined,
   ): Promise<PreparedEntityUpdate> {
     const { entity, options, stagedAsset } = request;
     options?.signal?.throwIfAborted();

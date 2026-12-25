@@ -44,8 +44,13 @@ export type ApplyEntityMutationOnceRequest = {
   receipt: EntityMutationReceiptKey;
 } & (
   | { operation: "none" }
-  | { operation: "create"; request: CreateEntityRequest<BaseEntity> }
-  | { operation: "update"; request: UpdateEntityRequest<BaseEntity> }
+  | ({
+      /** Recorded with the write and handed back by its receipt. */
+      followUps?: Record<string, unknown> | undefined;
+    } & (
+      | { operation: "create"; request: CreateEntityRequest<BaseEntity> }
+      | { operation: "update"; request: UpdateEntityRequest<BaseEntity> }
+    ))
 );
 
 export interface EntityWriteSnapshot {

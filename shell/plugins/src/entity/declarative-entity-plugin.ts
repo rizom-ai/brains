@@ -52,6 +52,7 @@ import {
   packageSelfCall,
   toolCaller,
 } from "../service/job-authority";
+import { readPlaceholder } from "../service/generation-placeholder";
 import {
   DeclarativeGenerationHandler,
   generationSource,
@@ -535,7 +536,17 @@ class DeclarativeEntityPlugin extends PluginCore<
           data: {
             ...queued,
             ...(typeof entityId === "string" && { entityId }),
-            ...definedFields({ source: generationSource(data) }),
+            ...definedFields({
+              placeholder:
+                typeof entityId === "string"
+                  ? await readPlaceholder(
+                      context.entityService,
+                      this.entityType,
+                      entityId,
+                    )
+                  : undefined,
+              source: generationSource(data),
+            }),
           },
           toolContext,
         });

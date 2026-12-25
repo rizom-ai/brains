@@ -120,7 +120,8 @@ describe("the note generation", () => {
       reply = { title: "Launch Decisions", body };
       const service = harness.getEntityService();
       const create = spyOn(service, "createEntity");
-      const update = spyOn(service, "updateEntity");
+      // Filled once per job, under the job's receipt.
+      const fill = spyOn(service, "applyEntityMutationOnce");
 
       const result = await run(
         asPackage({ prompt }, "revised-community-launch"),
@@ -138,8 +139,11 @@ describe("the note generation", () => {
         },
       ]);
       expect(create).not.toHaveBeenCalled();
-      expect(update).toHaveBeenCalledTimes(1);
-      const saved = update.mock.calls[0]?.[0].entity;
+      const updates = fill.mock.calls.flatMap(([mutation]) =>
+        mutation.operation === "update" ? [mutation.request.entity] : [],
+      );
+      expect(updates).toHaveLength(1);
+      const [saved] = updates;
       expect(saved?.id).toBe("revised-community-launch");
       expect(saved?.content).toContain(body);
       expect(saved?.content).not.toContain("Monday");
