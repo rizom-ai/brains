@@ -12,8 +12,8 @@ type EventDefinition = EntityDefinition<"event", typeof eventMetadataSchema>;
 type Resolution = EntityCreateResolution<typeof eventMetadataSchema>;
 
 /**
- * What a create request means: one record per event, restricted or shared,
- * with the fields the caller states. The same title on the same day is the
+ * What a create request means: one record per event, seen by whom the
+ * request says, with the fields the caller states. The same title on the same day is the
  * same event.
  */
 async function resolveEvent(
@@ -21,10 +21,11 @@ async function resolveEvent(
   definition: EventDefinition,
 ): Promise<Resolution> {
   const { input } = context;
-  if (input.visibility !== "restricted" && input.visibility !== "shared") {
+  // An event is public only when asked for, never by default.
+  if (input.visibility === undefined) {
     return {
       refuse:
-        'Events are never public: create it again with visibility "restricted", or "shared" for one the whole team sees.',
+        'Say who sees the event: create it again with visibility "restricted", "shared" for one the whole team sees, or "public" for one anyone may see.',
     };
   }
   // A prompt stands in for notes the event does not have; it is no title.
