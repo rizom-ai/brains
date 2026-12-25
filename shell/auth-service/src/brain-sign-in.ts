@@ -15,7 +15,9 @@ import {
   type CheckedPublicUrl,
 } from "@brains/utils/safe-public-fetch";
 import type { ResolvedAddress } from "./public-destination";
+import { peerNetwork } from "@brains/utils/network";
 import { getCookie, hostCookieName } from "./host-cookies";
+import { AttemptLimiter, type AttemptLimits } from "./attempt-limiter";
 
 export const BRAIN_SIGN_IN_CLIENT_PATH = "/auth/brain-sign-in/client.json";
 export const BRAIN_SIGN_IN_START_PATH = "/auth/brain-sign-in/start";
@@ -24,7 +26,25 @@ export const BRAIN_SIGN_IN_CALLBACK_PATH = "/auth/brain-sign-in/callback";
 const MATRIX_USER_ID = /^@([a-z0-9._=/+-]{1,200}):([a-z0-9.-]+(?::[0-9]+)?)$/;
 
 const BINDING_COOKIE = "brains_brain_sign_in";
-const PENDING_TTL_MS = 10 * 60 * 1000;
+const PENDING_TTL_SECONDS = 10 * 60;
+/**
+ * Counted over the time a started sign-in waits for its answer, so the
+ * overall limit is also how many wait at once.
+ */
+const START_LIMITS: AttemptLimits = {
+  perSource: 30,
+  overall: 1_000,
+  windowSeconds: PENDING_TTL_SECONDS,
+};
+/** What a refused start is told to wait. */
+export const BRAIN_SIGN_IN_RETRY_AFTER_SECONDS: number =
+  START_LIMITS.windowSeconds;
+const UNKNOWN_NETWORK = "unknown";
+/** How long a brain's configuration serves the next starts. */
+const DISCOVERY_TTL_MS = 60_000;
+/** How long a brain that could not be read is not asked again. */
+const DISCOVERY_FAILURE_TTL_MS = 10_000;
+const DISCOVERY_MAX_ENTRIES = 256;
 const REQUEST_TIMEOUT_MS = 5_000;
 const MAX_RESPONSE_BYTES = 64 * 1024;
 const SIGN_IN_SCOPE = "openid profile";
@@ -153,6 +173,9 @@ interface PendingSignIn {
   expiresAt: number;
 }
 
+/** What a brain says of itself, as its sign-ins need it. */
+type Discovery = Pick<PendingSignIn, "endpoints" | "saysWho">;
+
 interface BrainEndpoints {
   authorization: string;
   token: string;
@@ -162,10 +185,10 @@ interface BrainEndpoints {
 
 /** A refusal the person sees, with where to go next. */
 export class BrainSignInError extends Error {
-  readonly status: 400 | 401;
+  readonly status: 400 | 401 | 429;
   readonly reason: string;
 
-  constructor(message: string, status: 400 | 401, reason: string) {
+  constructor(message: string, status: 400 | 401 | 429, reason: string) {
     super(message);
     this.name = "BrainSignInError";
     this.status = status;
@@ -239,6 +262,15 @@ export class BrainSignIn {
   private readonly network: BrainSignInNetwork;
   private readonly now: () => number;
   private readonly pending = new Map<string, PendingSignIn>();
+  /**
+   * Counted apart, so strangers on the login page cannot use up the starts
+   * of people signed in or invited here.
+   */
+  private readonly starts: { strangers: AttemptLimiter; known: AttemptLimiter };
+  private readonly discovered = new Map<
+    string,
+    { expiresAt: number; answer: Promise<Discovery> }
+  >();
 
   constructor(options: BrainSignInOptions) {
     this.options = options;
@@ -248,6 +280,10 @@ export class BrainSignIn {
         lookup(hostname, { all: true, verbatim: true }),
     };
     this.now = options.now ?? Date.now;
+    this.starts = {
+      strangers: new AttemptLimiter(START_LIMITS, this.now),
+      known: new AttemptLimiter(START_LIMITS, this.now),
+    };
   }
 
   /** This brain as a client: the document another brain resolves. */
@@ -268,11 +304,14 @@ export class BrainSignIn {
   /**
    * Starts a round trip to the brain the person named. Answers where to send
    * the browser, and the cookie that ties the answer to this browser.
+   * `visitorAddress` is the visitor the host resolved; starts are counted
+   * per network.
    */
   async start(
     request: Request,
     issuer: string,
     body: unknown,
+    visitorAddress?: string,
   ): Promise<{ location: string; cookie: string }> {
     const parsed = startRequestSchema.safeParse(body);
     if (!parsed.success) {
@@ -304,6 +343,10 @@ export class BrainSignIn {
       );
     }
     try {
+      this.admit(
+        userId ? this.starts.known : this.starts.strangers,
+        visitorAddress,
+      );
       return await this.sendTo(request, issuer, input.domain, {
         mode,
         returnTo,
@@ -318,6 +361,19 @@ export class BrainSignIn {
         error.reason,
       );
     }
+  }
+
+  /** Before any lookup, request or audit entry a start would cause. */
+  private admit(
+    starts: AttemptLimiter,
+    visitorAddress: string | undefined,
+  ): void {
+    if (starts.admit(peerNetwork(visitorAddress) ?? UNKNOWN_NETWORK)) return;
+    throw new BrainSignInError(
+      "Too many sign-ins were started. Try again in a few minutes",
+      429,
+      "rate_limited",
+    );
   }
 
   private async openInvitation(
@@ -362,7 +418,7 @@ export class BrainSignIn {
       );
     }
 
-    const { endpoints, saysWho } = await this.discover(otherIssuer);
+    const { endpoints, saysWho } = await this.discovery(otherIssuer);
     const binding = randomToken();
     const state = randomToken();
     const nonce = randomToken();
@@ -378,7 +434,7 @@ export class BrainSignIn {
       redirectUri: redirectUri(issuer),
       endpoints,
       saysWho,
-      expiresAt: this.now() + PENDING_TTL_MS,
+      expiresAt: this.now() + PENDING_TTL_SECONDS * 1000,
     });
 
     const location = new URL(endpoints.authorization);
@@ -607,9 +663,31 @@ export class BrainSignIn {
     await this.options.linkMatrixAccount(userId, account, matrix.matrixUserId);
   }
 
-  private async discover(
-    issuer: string,
-  ): Promise<Pick<PendingSignIn, "endpoints" | "saysWho">> {
+  /**
+   * A brain's configuration, read once for the starts that come close
+   * together. One that could not be read is not asked again at once either.
+   */
+  private discovery(issuer: string): Promise<Discovery> {
+    const now = this.now();
+    const known = this.discovered.get(issuer);
+    if (known && known.expiresAt > now) return known.answer;
+    const entry = {
+      expiresAt: now + DISCOVERY_TTL_MS,
+      answer: this.discover(issuer).catch((error: unknown) => {
+        entry.expiresAt = this.now() + DISCOVERY_FAILURE_TTL_MS;
+        throw error;
+      }),
+    };
+    this.discovered.delete(issuer);
+    this.discovered.set(issuer, entry);
+    const oldest = this.discovered.keys().next();
+    if (this.discovered.size > DISCOVERY_MAX_ENTRIES && !oldest.done) {
+      this.discovered.delete(oldest.value);
+    }
+    return entry.answer;
+  }
+
+  private async discover(issuer: string): Promise<Discovery> {
     const response = await this.request(
       `${issuer}/.well-known/openid-configuration`,
       { method: "GET", headers: { accept: "application/json" } },
