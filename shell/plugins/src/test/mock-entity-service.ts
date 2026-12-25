@@ -287,7 +287,7 @@ export function createMockEntityService(
       const { content, metadata } = store.serialize(
         entity,
         undefined,
-        request.options?.contentForm,
+        request.options,
       );
       store.entities.set(store.entityKey(entity.entityType, id), {
         ...entity,
@@ -343,7 +343,7 @@ export function createMockEntityService(
         entity,
         store.entities.get(store.entityKey(entity.entityType, entity.id))
           ?.content,
-        request.options?.contentForm,
+        request.options,
       );
       const contentHash = computeContentHash(content);
       // Mirror the real entity service: a byte-identical write is skipped —
@@ -424,7 +424,7 @@ export function createMockEntityService(
       const { content, metadata } = store.serialize(
         entity,
         undefined,
-        request.options?.contentForm,
+        request.options,
       );
       const prepared = {
         ...entity,
@@ -569,7 +569,7 @@ export function createMockEntityService(
       const { content, metadata } = store.serialize(
         { ...entity, id },
         undefined,
-        request.options?.contentForm,
+        request.options,
       );
       store.entities.set(key, {
         ...entity,

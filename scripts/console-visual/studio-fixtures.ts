@@ -12,6 +12,18 @@ const editCapabilities = {
   canAssist: true,
 };
 
+/** The Board cards a project page offers to take; listed only beside one. */
+export const cardType = {
+  entityType: "action-item",
+  classification: "content",
+  label: "Action items",
+  singularLabel: "Action item",
+  isSingleton: false,
+  hasBody: true,
+  count: 8,
+  capabilities: editCapabilities,
+};
+
 export const types = [
   {
     entityType: "posts",

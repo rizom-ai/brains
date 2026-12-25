@@ -46,7 +46,7 @@ export const pushSubscriptionSchema: z.ZodType<StudioPushSubscription> =
     }),
   });
 
-export type PushKind = "inbox" | "approval" | "test";
+export type PushKind = "inbox" | "approval" | "assignment" | "test";
 /**
  * How the push service answered (RFC 8030): `expired` for a subscription it
  * no longer has (404, 410); `refused` for another 4xx, which may be this

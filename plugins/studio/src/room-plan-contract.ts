@@ -59,6 +59,8 @@ export interface Rule {
     | "started"
     | "busy";
   match?: string | undefined;
+  /** Whether more was said between two checks than it could look at. */
+  skipped?: boolean | undefined;
 }
 export const ruleSchema: z.ZodType<Rule> = z.object({
   id: z.uuid(),
@@ -77,6 +79,7 @@ export const ruleSchema: z.ZodType<Rule> = z.object({
     "busy",
   ]),
   match: z.string().optional(),
+  skipped: z.boolean().optional(),
 });
 export interface PlanView {
   revision: number;

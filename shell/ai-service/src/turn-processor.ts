@@ -17,6 +17,7 @@ import {
 } from "./openai-guest-pricing";
 import {
   consultationInterfaceType,
+  precedingAssistantMessage,
   type AgentContextItem,
 } from "@brains/contracts";
 import {
@@ -159,22 +160,24 @@ function offerPlaybookSave(
   cards: StructuredChatCard[],
   items: AgentContextItem[] | undefined,
 ): void {
-  const offer = items?.find(
-    (item) => item.source === "active-playbook",
-  )?.writeApproval;
-  if (!offer) return;
+  const offers = (items ?? []).flatMap((item) =>
+    item.source === "active-playbook" && item.writeApproval
+      ? [item.writeApproval]
+      : [],
+  );
   for (const action of pending) {
     const args = action.args;
-    if (
-      !isRecord(args) ||
-      !offer.targets.some(
+    if (!isRecord(args)) continue;
+    const [offer, another] = offers.filter(({ targets }) =>
+      targets.some(
         (target) =>
           target.toolName === action.toolName &&
           target.entityType === args["entityType"] &&
           (!target.id || target.id === args["id"]),
-      )
-    )
-      continue;
+      ),
+    );
+    // One button cannot stand for two guides: then the save is only a save.
+    if (!offer || another) continue;
     const card = cards.find(
       (item) => item.kind === "tool-approval" && item.id === action.id,
     );
@@ -692,7 +695,10 @@ export class TurnProcessor {
       (attachment) => attachment.source !== undefined,
     );
     return buildBrainCallOptions({
-      ...(!turn.guest && { userText: turn.input.message }),
+      ...(!turn.guest && {
+        userText: turn.input.message,
+        precedingMessage: precedingAssistantMessage(prepared.history.at(-1)),
+      }),
       hasAccessibleUploads:
         hasCurrentUploadAttachments || prepared.uploadRefs.length > 0,
       guestExecution: turn.guestExecution,

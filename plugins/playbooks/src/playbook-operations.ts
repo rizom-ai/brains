@@ -19,8 +19,20 @@ import {
   playbookStepKey,
 } from "./lib/run-machine";
 import { runProgress } from "./lib/progress";
+import {
+  RunResolver,
+  type CallerLevel,
+  type ResolvedRun,
+  type RunRequest,
+  type RunResolution,
+} from "./lib/run-resolver";
 import type { ReviewComparisonReader } from "./lib/review-comparison";
-import { renderAgentContextItem, stateForAgent } from "./lib/render";
+import {
+  changedGuideGuidance,
+  renderAgentContextItem,
+  renderChangedGuide,
+  stateForAgent,
+} from "./lib/render";
 import { LifecycleStarterRegistry } from "./lib/lifecycle-starters";
 import {
   playbookStatusResponseSchema,
@@ -95,7 +107,23 @@ export const playbookManageInputSchema: z.ZodDiscriminatedUnion<
 /** A playbook_manage call's outcome, as the class's handlers answered it. */
 export type ManageResult =
   | { success: true; data: PlaybookStatusResponse }
-  | { success: false; error: string; code?: "invalid_input" };
+  | {
+      success: false;
+      error: string;
+      code?: "invalid_input" | "permission_denied";
+    };
+
+/** The call as the host vouches for it: where it was made, and who reads the answer. */
+export interface ManageCaller {
+  conversationId?: string | undefined;
+  level: CallerLevel;
+}
+
+/** A guide's own reads and answers are for its audience, wherever it is asked for. */
+const PRIVATE_GUIDE =
+  "Nothing was done. This guide isn't for everyone who can read this conversation. Ask for it in a private chat with this brain instead.";
+const NO_CONVERSATION =
+  "Nothing started. A review gives its answer in a conversation, and this request came without one. Ask for it in a private chat with this brain instead.";
 
 /** What the operations read playbooks with, and where they keep runs. */
 interface PlaybookOperationsDeps {
@@ -125,6 +153,7 @@ export class PlaybookOperations {
   private readonly readPlaybooks: PlaybookOperationsDeps["listPlaybooks"];
   readonly goalCheck: GoalCheck;
   readonly runs: RunEngine;
+  private readonly resolver: RunResolver<ParsedPlaybook>;
   readonly lifecycleStarters: LifecycleStarterRegistry;
   private readonly reviews: ReviewComparisonReader;
   private readonly runLocks = new Map<string, Promise<void>>();
@@ -136,8 +165,16 @@ export class PlaybookOperations {
     this.goalCheck = deps.goalCheck;
     this.readPlaybook = deps.readPlaybook;
     this.readPlaybooks = deps.listPlaybooks;
+    this.resolver = new RunResolver<ParsedPlaybook>({
+      store: deps.store,
+      getPlaybook: (playbookId): Promise<ParsedPlaybook | undefined> =>
+        this.getPlaybook(playbookId),
+      isReview: (playbookId): boolean =>
+        deps.reviews.definitions.has(playbookId),
+    });
     this.runs = new RunEngine({
       store: deps.store,
+      resolver: this.resolver,
       reviews: deps.reviews,
       goalCheck: deps.goalCheck,
       getPlaybook: (playbookId): Promise<ParsedPlaybook | undefined> =>
@@ -162,43 +199,44 @@ export class PlaybookOperations {
   /** A parsed playbook_manage call, as the class's tool handler ran it. */
   async manage(
     input: z.output<typeof playbookManageInputSchema>,
-    conversationId: string | undefined,
+    caller: ManageCaller,
   ): Promise<ManageResult> {
     if (input.action === "status") {
-      return this.handleStatus(input, conversationId);
+      return this.handleStatus(input, caller);
     }
     if (input.action === "start") {
-      return this.handleStart(input, conversationId);
+      return this.handleStart(input, caller);
     }
-    return this.handleSendEvent(input, conversationId);
+    return this.handleSendEvent(input, caller);
   }
 
-  async progress(conversationId: string): Promise<PlaybookProgress | null> {
-    const runs = (await this.store.list()).filter(
-      (run) => run.conversationId === conversationId,
-    );
-    const active = runs.filter((run) => run.status === "active");
-    if (active.length > 1) return null;
-    const run = active[0] ?? latestRun(runs);
-    if (!run || (run.status !== "active" && run.status !== "completed"))
-      return null;
-    const book = await this.getPlaybook(run.playbookId);
-    if (book?.version !== run.playbookVersion) return null;
-    return runProgress(run, book.body, book.entity.metadata.title);
+  async progress(
+    conversationId: string,
+    level: CallerLevel,
+  ): Promise<PlaybookProgress | null> {
+    const resolved = await this.resolver.resolve({
+      kind: "progress",
+      conversationId,
+      level,
+    });
+    if (resolved.kind !== "one" || !resolved.found.guide) return null;
+    const { run, guide } = resolved.found;
+    return runProgress(run, guide.body, guide.entity.metadata.title);
   }
 
-  /** Active guidance takes precedence over the last completed review. */
+  /** Open guides take precedence over the last completed review. */
   async agentContext(
     conversationId: string,
+    level: CallerLevel,
     phase?: "confirmation",
-    includeReview = false,
   ): Promise<AgentContextItem[]> {
-    const item = await this.buildAgentContextItem(
-      conversationId,
-      phase,
-      includeReview,
+    const open = runsOf(
+      await this.resolver.resolve({ kind: "context", conversationId, level }),
     );
-    return item ? [item] : [];
+    if (phase === "confirmation") return confirmationItems(open);
+    if (open.length)
+      return open.flatMap((entry) => this.contextItem(entry) ?? []);
+    return this.completedReviewItems(conversationId, level);
   }
 
   /** An operator's action on a conversation's run, when it is an admin's. */
@@ -214,17 +252,25 @@ export class PlaybookOperations {
       playbookId?: string | undefined;
       lifecycle?: string | undefined;
     },
-    conversationId: string | undefined,
+    { conversationId, level }: ManageCaller,
   ): Promise<ManageResult> {
     try {
-      const data = await this.getStatus({
+      if (
+        input.playbookId &&
+        !this.resolver.allows(level, await this.getPlaybook(input.playbookId))
+      )
+        return denied(PRIVATE_GUIDE);
+      const { data, outdated } = await this.getStatus({
         ...input,
         conversationId,
+        level,
       });
       const run = data.activeRun;
       const id = run?.playbookId ?? data.playbook?.id;
       const review = id && this.reviews.definitions.get(id);
-      if (review) {
+      if (outdated) {
+        data.guidance = changedGuideGuidance;
+      } else if (review) {
         if (run?.status === "completed") {
           data.guidance =
             "If asked only whether the review is complete, say yes and name the review. Stop there. If asked to finish it or advise on outstanding work, answer from live records without starting another review. Give technical details only on explicit request.";
@@ -246,88 +292,103 @@ export class PlaybookOperations {
       z.output<typeof playbookManageInputSchema>,
       { action: "start" }
     >,
-    conversationId: string | undefined,
+    { conversationId, level }: ManageCaller,
   ): Promise<ManageResult> {
+    const isReview = this.reviews.definitions.has(input.playbookId);
+    if (isReview && !conversationId)
+      return { success: false, code: "invalid_input", error: NO_CONVERSATION };
     // Serialize rather than sharing a pending result: a repeat and a plain
     // start for the same conversation carry different intent.
     const lockKey = JSON.stringify(["start", conversationId, input.playbookId]);
     return this.withRunLock(lockKey, async (): Promise<ManageResult> => {
-      const playbook = await this.requirePlaybook(input.playbookId);
+      const playbook = await this.getPlaybook(input.playbookId);
+      if (!this.resolver.allows(level, playbook)) return denied(PRIVATE_GUIDE);
+      if (!playbook) throw new Error(`Playbook not found: ${input.playbookId}`);
       assertValidPlaybookBody(playbook.body);
-      const lifecycle = playbook.entity.metadata.lifecycle ?? input.lifecycle;
-      const prior = conversationId
-        ? preferActiveRun(
-            await this.store.list(),
-            (run) =>
-              run.conversationId === conversationId &&
-              run.playbookId === input.playbookId,
-          )
-        : await this.store.findActiveByPlaybook(input.playbookId);
-      const completed =
-        conversationId &&
-        this.reviews.definitions.has(input.playbookId) &&
-        prior?.status === "completed"
-          ? prior
-          : undefined;
-      if (input.repeatAfter && input.repeatAfter !== completed?.id) {
+      const { open, completed, abandonedSince } = await this.resolver.earlier(
+        input.playbookId,
+        conversationId,
+        level,
+      );
+      const resumed = open?.outdated ? undefined : open?.run;
+      const last = isReview && !resumed ? completed : undefined;
+      if (input.repeatAfter && input.repeatAfter !== last?.id) {
         return {
           success: false,
           code: "invalid_input",
-          error:
-            "Nothing started. Check status for this review, then copy the latest completed activeRun.id exactly as repeatAfter if a fresh review was requested.",
+          error: last
+            ? `Nothing started. The last completed run of this review here is ${last.id}. Pass exactly that as repeatAfter if a fresh review was requested.`
+            : "Nothing started. There is no completed run to repeat here. Leave out repeatAfter to start or continue this one.",
         };
       }
-      if (completed && !input.repeatAfter) {
+      if (last && !input.repeatAfter && !open && !abandonedSince) {
         // No currentState: its closing prompt would stop the tool loop and
         // replay the old ending instead of answering the new question.
         return {
           success: true,
           data: {
-            completedReview: summarizeRun(completed),
+            completedReview: summarizeRun(last),
             guidance:
               "No new review was started. For “again”, “another” or a fresh review, call start now with repeatAfter set to completedReview.id, then read the live records and answer in chat. To finish the existing review or answer a follow-up, use the record tools directly without repeatAfter.",
           },
         };
       }
-      const existing =
-        prior?.status === "active" || prior?.status === "offered"
-          ? prior
-          : undefined;
-      const run = existing
-        ? await this.withRunLock(existing.id, async () => {
-            const current =
-              (await this.store.findById(existing.id)) ?? existing;
-            if (current.status !== "offered") return current;
-            return this.store.upsert({
-              ...current,
-              status: "active",
-              ...(conversationId ? { conversationId } : {}),
-              ...(current.startedAt
-                ? {}
-                : { startedAt: new Date().toISOString() }),
-            });
-          })
+      // Its evidence belongs to steps the guide may no longer have.
+      if (open?.outdated) await this.dismissOpenRun(open.run.id);
+      const run = resumed
+        ? await this.activateRun(resumed, conversationId)
         : await this.runs.createStartedRun({
             playbookId: input.playbookId,
             playbookVersion: playbook.version,
             body: playbook.body,
-            lifecycle,
+            lifecycle: playbook.entity.metadata.lifecycle ?? input.lifecycle,
             conversationId,
           });
       // Other runs are this conversation's own, as status reports them.
-      const data = await this.getStatus({ runId: run.id, conversationId });
-      if (this.reviews.definitions.has(run.playbookId)) {
-        data.guidance =
-          "Answer in chat, not with an event. Never send an event to record a read or a recommendation. If asked for only a count, list or fact, give just that and wait. For a recommendation, name the item and distinguish your advice from any decision already made.";
-      }
-      if (completed) {
-        const comparison = await this.reviews.compare(completed);
-        if (comparison) {
-          data.sinceLastReview = comparison;
-          data.guidance = this.reviews.guidance(comparison);
-        }
-      }
+      const { data } = await this.getStatus({
+        runId: run.id,
+        conversationId,
+        level,
+      });
+      const comparison = last && (await this.reviews.compare(last));
+      if (comparison) data.sinceLastReview = comparison;
+      const guidance = [
+        open?.outdated &&
+          "The guide changed since the last run began, so this is a fresh start with the guide as it is now. Mention that briefly.",
+        comparison
+          ? this.reviews.guidance(comparison)
+          : isReview &&
+            "Answer in chat, not with an event. Never send an event to record a read or a recommendation. If asked for only a count, list or fact, give just that and wait. For a recommendation, name the item and distinguish your advice from any decision already made.",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      if (guidance) data.guidance = guidance;
       return { success: true, data };
+    });
+  }
+
+  /** Pick an open run back up; one that was only offered starts now. */
+  private async activateRun(
+    run: PlaybookRun,
+    conversationId: string | undefined,
+  ): Promise<PlaybookRun> {
+    return this.withRunLock(run.id, async () => {
+      const current = (await this.store.findById(run.id)) ?? run;
+      if (current.status !== "offered") return current;
+      return this.store.upsert({
+        ...current,
+        status: "active",
+        ...(conversationId ? { conversationId } : {}),
+        ...(current.startedAt ? {} : { startedAt: new Date().toISOString() }),
+      });
+    });
+  }
+
+  private async dismissOpenRun(runId: string): Promise<void> {
+    await this.withRunLock(runId, async () => {
+      const run = await this.store.findById(runId);
+      if (run?.status === "active" || run?.status === "offered")
+        await this.store.upsert({ ...run, status: "dismissed" });
     });
   }
 
@@ -338,11 +399,13 @@ export class PlaybookOperations {
       fromState?: string | undefined;
       context?: Record<string, unknown> | undefined;
     },
-    conversationId: string | undefined,
+    { conversationId, level }: ManageCaller,
   ): Promise<ManageResult> {
-    const run = await this.resolveScopedRunResponse({
+    const run = await this.eventRun({
       runId: input.runId,
+      fromState: input.fromState,
       conversationId,
+      level,
     });
     if (!run.success) return run;
     if (
@@ -356,6 +419,7 @@ export class PlaybookOperations {
     const result = await this.sendEventForRun(run.data.id, input.event, {
       context: input.context,
       fromState: input.fromState,
+      level,
     });
     return result.success
       ? { success: true, data: result.data }
@@ -390,14 +454,18 @@ export class PlaybookOperations {
   private async handleAgentAction(
     request: AgentActionRequest,
   ): Promise<AgentResponse | undefined> {
-    if (request.userPermissionLevel !== "admin") return undefined;
+    const level = request.userPermissionLevel;
+    if (level !== "admin") return undefined;
 
-    const scopedRun = await this.resolveScopedRunResponse({
+    const scopedRun = await this.eventRun({
+      runId: request.action.runId,
+      fromState: request.action.fromState,
       conversationId: request.conversationId,
+      level,
     });
     if (
       !scopedRun.success ||
-      (request.action.runId && request.action.runId !== scopedRun.data.id)
+      scopedRun.data.conversationId !== request.conversationId
     )
       return undefined;
 
@@ -412,7 +480,7 @@ export class PlaybookOperations {
     const result = await this.sendEventForRun(
       scopedRun.data.id,
       request.action.event,
-      { fromState: request.action.fromState },
+      { fromState: request.action.fromState, level },
     );
     if (!result.success) {
       return {
@@ -446,7 +514,8 @@ export class PlaybookOperations {
     options: {
       context?: Record<string, unknown> | undefined;
       fromState?: string | undefined;
-    } = {},
+      level: CallerLevel;
+    },
   ): Promise<
     | { success: true; data: PlaybookStatusResponse }
     | { success: false; error: string }
@@ -462,6 +531,7 @@ export class PlaybookOperations {
     options: {
       context?: Record<string, unknown> | undefined;
       fromState?: string | undefined;
+      level: CallerLevel;
     },
   ): Promise<
     | { success: true; data: PlaybookStatusResponse }
@@ -490,7 +560,7 @@ export class PlaybookOperations {
     if (run.playbookVersion !== playbook.version) {
       return {
         success: false,
-        error: `Playbook definition changed for '${run.playbookId}'. Run version ${run.playbookVersion} does not match current version ${playbook.version}.`,
+        error: `Playbook definition changed for '${run.playbookId}'. Run version ${run.playbookVersion} does not match current version ${playbook.version}. Start the guide again to use it as it is now.`,
       };
     }
     const sourceState = getState(playbook.body, run.currentState);
@@ -533,9 +603,10 @@ export class PlaybookOperations {
         : {}),
     });
     // Other runs are those of the run's own conversation.
-    const data = await this.getStatus({
+    const { data } = await this.getStatus({
       runId: nextRun.id,
       conversationId: nextRun.conversationId,
+      level: options.level,
     });
     return {
       success: true,
@@ -550,22 +621,14 @@ export class PlaybookOperations {
     return this.readPlaybooks();
   }
 
-  private async getStatus(input: {
-    runId?: string | undefined;
-    playbookId?: string | undefined;
-    lifecycle?: string | undefined;
-    conversationId?: string | undefined;
-  }): Promise<PlaybookStatusResponse> {
-    const runs = await this.store.list();
-    const conversationRuns = input.conversationId
-      ? runs.filter((run) => run.conversationId === input.conversationId)
-      : [];
-    const activeRun = await this.resolveStatusRun(
-      input,
-      runs,
-      conversationRuns,
-    );
-
+  private async getStatus(
+    input: Omit<Extract<RunRequest, { kind: "status" }>, "kind">,
+  ): Promise<{ data: PlaybookStatusResponse; outdated: boolean }> {
+    const resolved = await this.resolver.resolve({ kind: "status", ...input });
+    if (resolved.kind === "several")
+      throw new Error(severalOpenRuns(resolved.found));
+    const found = resolved.kind === "one" ? resolved.found : undefined;
+    const activeRun = found?.run;
     if (
       input.conversationId &&
       !activeRun &&
@@ -584,11 +647,17 @@ export class PlaybookOperations {
       (input.lifecycle
         ? this.config.lifecycle[input.lifecycle]?.playbookId
         : undefined);
-    const parsedPlaybook = playbookId
-      ? await this.getPlaybook(playbookId)
-      : undefined;
+    const parsedPlaybook =
+      found?.guide ??
+      (playbookId ? await this.getPlaybook(playbookId) : undefined);
+    // A closed run keeps its last step for the record. An open one whose guide
+    // changed has none: the new steps are not the ones it was following.
+    const outdated =
+      found?.guide !== undefined &&
+      found.outdated &&
+      (found.run.status === "active" || found.run.status === "offered");
     const state =
-      parsedPlaybook && activeRun
+      parsedPlaybook && activeRun && !outdated
         ? getState(parsedPlaybook.body, activeRun.currentState)
         : undefined;
     const currentState = state && stateForAgent(state);
@@ -606,9 +675,13 @@ export class PlaybookOperations {
       currentState && activeRun && parsedPlaybook
         ? getBlockedTransitions(activeRun, parsedPlaybook.body, currentState)
         : [];
-    const otherRuns = (input.conversationId ? conversationRuns : runs)
-      .filter((run) => run.id !== activeRun?.id)
-      .map(summarizeRun);
+    const otherRuns = (
+      await this.resolver.others(
+        input.conversationId,
+        input.level,
+        activeRun?.id,
+      )
+    ).map(summarizeRun);
 
     const actionsCard =
       activeRun && parsedPlaybook && operatorActions.length > 0
@@ -619,7 +692,7 @@ export class PlaybookOperations {
           })
         : undefined;
 
-    return playbookStatusResponseSchema.parse({
+    const data = playbookStatusResponseSchema.parse({
       ...(otherRuns.length > 0 ? { otherRuns } : {}),
       ...(activeRun ? { activeRun: sanitizeRunForModelOutput(activeRun) } : {}),
       ...(parsedPlaybook
@@ -637,70 +710,7 @@ export class PlaybookOperations {
         : {}),
       ...(actionsCard ? { cards: [actionsCard] } : {}),
     });
-  }
-
-  /**
-   * Resolution precedence: explicit runId, then conversation-scoped lookups
-   * (falling back to the latest matching run in the conversation), then
-   * global lifecycle/playbookId lookups, which prefer the latest active or
-   * offered run over completed ones.
-   */
-  private async resolveStatusRun(
-    input: {
-      runId?: string | undefined;
-      playbookId?: string | undefined;
-      lifecycle?: string | undefined;
-      conversationId?: string | undefined;
-    },
-    runs: PlaybookRun[],
-    conversationRuns: PlaybookRun[],
-  ): Promise<PlaybookRun | undefined> {
-    const activeConversationRuns = conversationRuns.filter(
-      (run) => run.status === "active" || run.status === "offered",
-    );
-    const latestConversationRun = latestRun(
-      conversationRuns.filter(
-        (run) =>
-          (!input.playbookId || run.playbookId === input.playbookId) &&
-          (!input.lifecycle || run.lifecycle === input.lifecycle),
-      ),
-    );
-
-    if (input.runId) {
-      return (
-        runs.find((run) => run.id === input.runId) ?? latestConversationRun
-      );
-    }
-    if (input.conversationId) {
-      if (input.lifecycle) {
-        return (
-          activeConversationRuns.find(
-            (run) => run.lifecycle === input.lifecycle,
-          ) ?? latestConversationRun
-        );
-      }
-      if (input.playbookId) {
-        return (
-          activeConversationRuns.find(
-            (run) => run.playbookId === input.playbookId,
-          ) ?? latestConversationRun
-        );
-      }
-      if (activeConversationRuns.length > 0) {
-        return this.requireScopedRun({ conversationId: input.conversationId });
-      }
-      return latestConversationRun;
-    }
-    if (input.lifecycle) {
-      return preferActiveRun(runs, (run) => run.lifecycle === input.lifecycle);
-    }
-    if (input.playbookId) {
-      return preferActiveRun(
-        runs,
-        (run) => run.playbookId === input.playbookId,
-      );
-    }
-    return undefined;
+    return { data, outdated };
   }
 
   private async getPlaybook(
@@ -715,123 +725,131 @@ export class PlaybookOperations {
     return playbook;
   }
 
-  private async requireRun(runId: string): Promise<PlaybookRun> {
-    const run = await this.store.findById(runId);
-    if (!run) throw new Error(`Playbook run not found: ${runId}`);
-    return run;
-  }
-
-  private async resolveScopedRunResponse(input: {
-    runId?: string | undefined;
-    conversationId?: string | undefined;
-  }): Promise<
+  private async eventRun(
+    input: Omit<Extract<RunRequest, { kind: "event" }>, "kind">,
+  ): Promise<
     { success: true; data: PlaybookRun } | { success: false; error: string }
   > {
-    try {
-      return { success: true, data: await this.requireScopedRun(input) };
-    } catch (error) {
-      return { success: false, error: errorMessage(error) };
-    }
+    const resolved = await this.resolver.resolve({ kind: "event", ...input });
+    if (resolved.kind === "one")
+      return { success: true, data: resolved.found.run };
+    if (resolved.kind === "several")
+      return { success: false, error: severalOpenRuns(resolved.found) };
+    return {
+      success: false,
+      error: input.runId
+        ? `Playbook run not found: ${input.runId}`
+        : input.conversationId
+          ? `No active playbook run for conversation '${input.conversationId}'.`
+          : "Missing runId and no active conversation id.",
+    };
   }
 
-  private async requireScopedRun(input: {
-    runId?: string | undefined;
-    conversationId?: string | undefined;
-  }): Promise<PlaybookRun> {
-    if (input.runId) return this.requireRun(input.runId);
-    const conversationId = input.conversationId;
-    if (!conversationId) {
-      throw new Error("Missing runId and no active conversation id.");
-    }
-    const runs = await this.store.listActiveByConversation(conversationId);
-    if (runs.length === 0) {
-      throw new Error(
-        `No active playbook run for conversation '${conversationId}'.`,
-      );
-    }
-    if (runs.length > 1) {
-      throw new Error(
-        `Multiple active playbook runs for conversation '${conversationId}'. Provide runId explicitly.`,
-      );
-    }
-    const run = runs[0];
-    if (!run) {
-      throw new Error(
-        `No active playbook run for conversation '${conversationId}'.`,
-      );
-    }
-    return run;
-  }
-
-  private async buildAgentContextItem(
-    conversationId: string,
-    phase?: "confirmation",
-    includeReview = false,
-  ): Promise<AgentContextItem | undefined> {
-    const runs = (await this.store.list()).filter(
-      (run) => run.conversationId === conversationId,
-    );
-    const run = runs.find(
-      (entry) => entry.status === "active" || entry.status === "offered",
-    );
-    if (!run) {
-      if (phase || !includeReview) return undefined;
-      const last = latestRun(runs);
-      if (
-        last?.status !== "completed" ||
-        !this.reviews.definitions.has(last.playbookId)
-      )
-        return undefined;
-      // Only the kind of review, never the old answer or its evidence. This
-      // remains useful when a fresh request comes after several follow-ups.
-      return {
-        id: last.playbookId,
-        source: "active-playbook",
-        title: "Completed review (not active)",
-        content: `Last review in this conversation: ${last.playbookId}, finished. Answer follow-ups directly. For a lookup, use the exact record or list without guessed filters. A channel isn't a project; an empty filtered list doesn't mean the record is missing. Discuss hypothetical changes without acting; use the record's own tools for decisions and edits. Only start a review for a fresh request. If asked to repeat the review, use ${last.playbookId} unless they name another.`,
-      };
-    }
-    const playbook = await this.getPlaybook(run.playbookId);
-    if (!playbook) return undefined;
-    const state = getState(playbook.body, run.currentState);
+  private contextItem({
+    run,
+    guide,
+    state,
+    outdated,
+  }: ResolvedRun<ParsedPlaybook>): AgentContextItem | undefined {
+    if (!guide) return undefined;
+    const playbookTitle = guide.entity.metadata.title;
+    if (outdated) return renderChangedGuide(run, playbookTitle);
     if (!state) return undefined;
-
-    if (phase === "confirmation") {
-      // A write that left the same task open is not a handoff. In particular,
-      // saving something on a detour must not restart the guide's question.
-      const last = run.evidence.at(-1);
-      if (
-        state.verifyWrite &&
-        last?.stateId === state.id &&
-        last.data["forPlaybook"] === true
-      ) {
-        return {
-          id: playbookStepKey(run),
-          source: "playbook-receipt",
-          content: `“${playbook.entity.metadata.title}” is still open. This save didn't pass the guide's checks.`,
-        };
-      }
-      if (last?.kind !== "entity_event" || last.stateId === state.id)
-        return undefined;
-
-      // The receipt cannot run tools or prove a reply goal. Give it just the
-      // opening question, not the later retrieval, transformation or wrap-up.
-      return {
-        id: run.id,
-        source: "active-playbook",
-        title: playbook.entity.metadata.title,
-        content: state.prompt ?? state.instructions[0] ?? state.title,
-      };
-    }
     return renderAgentContextItem({
       run,
-      body: playbook.body,
+      body: guide.body,
       state,
-      playbookTitle: playbook.entity.metadata.title,
+      playbookTitle,
       reviewProgressExample: this.reviews.definitions.get(run.playbookId)
         ?.progressExample,
     });
   }
+
+  private async completedReviewItems(
+    conversationId: string,
+    level: CallerLevel,
+  ): Promise<AgentContextItem[]> {
+    const resolved = await this.resolver.resolve({
+      kind: "status",
+      conversationId,
+      level,
+    });
+    if (resolved.kind !== "one") return [];
+    const { run: last } = resolved.found;
+    if (
+      last.status !== "completed" ||
+      !this.reviews.definitions.has(last.playbookId)
+    )
+      return [];
+    // Only the kind of review, never the old answer or its evidence. This
+    // remains useful when a fresh request comes after several follow-ups.
+    return [
+      {
+        id: last.playbookId,
+        source: "active-playbook",
+        title: "Completed review (not active)",
+        content: `Last review in this conversation: ${last.playbookId}, finished. Answer follow-ups directly. For a lookup, use the exact record or list without guessed filters. A channel isn't a project; an empty filtered list doesn't mean the record is missing. Discuss hypothetical changes without acting; use the record's own tools for decisions and edits. Only start a review for a fresh request. If asked to repeat the review, use ${last.playbookId} unless they name another.`,
+      },
+    ];
+  }
+}
+
+function denied(error: string): ManageResult {
+  return { success: false, code: "permission_denied", error };
+}
+
+function runsOf(
+  resolved: RunResolution<ParsedPlaybook>,
+): ResolvedRun<ParsedPlaybook>[] {
+  if (resolved.kind === "none") return [];
+  return resolved.kind === "one" ? [resolved.found] : resolved.found;
+}
+
+function severalOpenRuns(found: ResolvedRun<ParsedPlaybook>[]): string {
+  const guides = found.map(({ run }) => run.playbookId).join(", ");
+  return `Several guides are open in this conversation: ${guides}. Name the one meant by its playbookId, or by its runId for an event.`;
+}
+
+/** What the approval just saved leads to: the run its write reached last. */
+function confirmationItems(
+  open: ResolvedRun<ParsedPlaybook>[],
+): AgentContextItem[] {
+  const [entry] = open
+    .filter(({ run }) => run.evidence.length > 0)
+    .sort((a, b) =>
+      (b.run.evidence.at(-1)?.observedAt ?? "").localeCompare(
+        a.run.evidence.at(-1)?.observedAt ?? "",
+      ),
+    );
+  if (!entry?.guide || !entry.state) return [];
+  const { run, guide, state } = entry;
+  // A write that left the same task open is not a handoff. In particular,
+  // saving something on a detour must not restart the guide's question.
+  const last = run.evidence.at(-1);
+  if (
+    state.verifyWrite &&
+    last?.stateId === state.id &&
+    last.data["forPlaybook"] === true
+  )
+    return [
+      {
+        id: playbookStepKey(run),
+        source: "playbook-receipt",
+        content: `“${guide.entity.metadata.title}” is still open. This save didn't pass the guide's checks.`,
+      },
+    ];
+  if (last?.kind !== "entity_event" || last.stateId === state.id) return [];
+
+  // The receipt cannot run tools or prove a reply goal. Give it just the
+  // opening question, not the later retrieval, transformation or wrap-up.
+  return [
+    {
+      id: run.id,
+      source: "active-playbook",
+      title: guide.entity.metadata.title,
+      content: state.prompt ?? state.instructions[0] ?? state.title,
+    },
+  ];
 }
 
 /** A reference to the definition; the engine keeps the full source. */
@@ -951,21 +969,4 @@ function formatActionResponseText(state: PlaybookState | undefined): string {
 
 function zeroUsage(): AgentResponse["usage"] {
   return { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
-}
-
-function preferActiveRun(
-  runs: PlaybookRun[],
-  predicate: (run: PlaybookRun) => boolean,
-): PlaybookRun | undefined {
-  const matching = runs.filter(predicate);
-  const active = matching.filter(
-    (run) => run.status === "active" || run.status === "offered",
-  );
-  return latestRun(active) ?? latestRun(matching);
-}
-
-function latestRun(runs: PlaybookRun[]): PlaybookRun | undefined {
-  return [...runs].sort((a, b) =>
-    (b.completedAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.updatedAt),
-  )[0];
 }

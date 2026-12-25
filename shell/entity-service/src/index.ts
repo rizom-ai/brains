@@ -294,7 +294,11 @@ export {
   type PublishBoundaryState,
 } from "./publish-policy";
 
-export { preserveSourceFrontmatter } from "./frontmatter-extensions";
+export {
+  preserveSourceFrontmatter,
+  withheldFields,
+  withStoredFields,
+} from "./frontmatter-extensions";
 export {
   contentOfYamlFile,
   storedFileExtension,
