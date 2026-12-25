@@ -1,10 +1,11 @@
 import type {
+  RoomEditView,
   RoomMarkEvent,
   RoomMessageView,
   RoomPageView,
   RoomSendInput,
 } from "@brains/contracts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StudioApi } from "./api";
 import { searchHistory } from "./room-history";
 
@@ -55,6 +56,35 @@ export function currentMarks(events: RoomMarkEvent[]): RoomMarkEvent[] {
     return true;
   });
 }
+
+/** Newest first; only the newest edit of a message counts. */
+function currentEdits(edits: RoomEditView[]): RoomEditView[] {
+  const seen = new Set<string>();
+  return edits.filter(({ from, target }) => {
+    const key = `${from} ${target}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** An edit from a later page is newer than what a message's own page says. */
+function withEdits(
+  messages: RoomMessageView[] | undefined,
+  edits: RoomEditView[],
+): RoomMessageView[] | undefined {
+  if (edits.length === 0) return messages;
+  return messages?.map((message) => {
+    const edit =
+      message.body.kind === "text" &&
+      edits.find(
+        ({ target, from }) => target === message.id && from === message.from,
+      );
+    return edit
+      ? { ...message, body: { kind: "text", text: edit.text, edited: true } }
+      : message;
+  });
+}
 const RETRY_MS = 3_000;
 
 type RoomApi = Pick<
@@ -71,6 +101,7 @@ export function useRoom(
   const [messages, setMessages] = useState<RoomMessageView[]>();
   const [before, setBefore] = useState<string>();
   const [marks, setMarks] = useState<RoomMarkEvent[]>([]);
+  const [edits, setEdits] = useState<RoomEditView[]>([]);
   const [outgoing, setOutgoing] = useState<OutgoingMessage[]>([]);
   const [readingOlder, setReadingOlder] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -104,6 +135,9 @@ export function useRoom(
       }
       setMarks((previous) =>
         currentMarks([...(page.marks ?? []), ...(isNext ? previous : [])]),
+      );
+      setEdits((previous) =>
+        currentEdits([...(page.edits ?? []), ...(isNext ? previous : [])]),
       );
       setMessages((shown) =>
         merged(
@@ -196,6 +230,9 @@ export function useRoom(
       setMarks((previous) =>
         currentMarks([...previous, ...(page.marks ?? [])]),
       );
+      setEdits((previous) =>
+        currentEdits([...previous, ...(page.edits ?? [])]),
+      );
       setBefore(page.before);
     };
     const loading = scan
@@ -214,7 +251,7 @@ export function useRoom(
       });
   };
   return {
-    messages,
+    messages: useMemo(() => withEdits(messages, edits), [messages, edits]),
     marks,
     acceptedMark: (mark) =>
       setMarks((previous) => currentMarks([mark, ...previous])),

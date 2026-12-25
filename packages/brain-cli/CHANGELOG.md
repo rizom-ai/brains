@@ -1,5 +1,31 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- [#2003](https://github.com/rizom-ai/brains/pull/2003) [`61a511b`](https://github.com/rizom-ai/brains/commit/61a511bb57dbbf073d19ade81d8b1cd648b734eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A room in Studio shows an edited message as edited however much was said in between. Before, a message showed its first wording when its edit came more than 50 events later, or came while the message was already on screen among the earlier messages.
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- [#2000](https://github.com/rizom-ai/brains/pull/2000) [`ab5f91c`](https://github.com/rizom-ai/brains/commit/ab5f91cea648557ea29fea077a744c037d63ffd3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Slack or Discord channel connected to a room is told when a message from the room could not be brought over, for example one the brain could not decrypt. Before, the message was left out without a word there. One note covers everything missed within an hour.
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- [#2002](https://github.com/rizom-ai/brains/pull/2002) [`c5d2f03`](https://github.com/rizom-ai/brains/commit/c5d2f03a86472e46aa705b6022783c81b665ddb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Matrix apps no longer show a password field for a brain's homeserver. It never worked: people sign in through their brain and have no Matrix password. The brain also stops answering `/_tuwunel/local_user_count`, which told anyone how many accounts the homeserver has, and the homeserver's other operator pages. The sign-in pages people's apps use still work.
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- [#2011](https://github.com/rizom-ai/brains/pull/2011) [`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce) Thanks [@yeehaa123](https://github.com/yeehaa123)! - What another brain shared with this one no longer reaches a third brain through channel memory. When the brain answers in a chat space from a copy of another brain's entry, that answer and the ones among the next 50 messages of the conversation are left out when decisions, insights and action items are picked up. What people wrote themselves is picked up as before. Answers given before this update are not marked.
+
+- [#2004](https://github.com/rizom-ai/brains/pull/2004) [`38e7cb3`](https://github.com/rizom-ai/brains/commit/38e7cb3193788d31212f6b34033aa837bc6015e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Discord, Slack and Matrix, a suggested action or approval button now always answers in the thread it is in. Before, a click in a thread that was idle for over an hour ran the action and posted nothing, and so did an approval clicked after a restart. The end of a background job is now also reported in such a thread. After a restart the job's file is still not sent there. When more people can read the thread than when the job was asked for, it now says that the job ended and keeps the result and the file back; before, the file could still be sent.
+
 ## 0.2.0-alpha.1226
 
 ### Patch Changes

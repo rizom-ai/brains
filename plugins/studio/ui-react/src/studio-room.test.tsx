@@ -3,6 +3,7 @@ import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import {
   ROOM_FILE_MAX_BYTES,
   type Room,
+  type RoomEditView,
   type RoomMessageView,
   type RoomOpenInput,
 } from "@brains/contracts";
@@ -37,6 +38,7 @@ let root: Root;
 /** The room as the server has it, oldest first. */
 let messages: RoomMessageView[];
 let older: RoomMessageView[];
+let edits: RoomEditView[];
 let version: number;
 let wake: () => void;
 let queries: QueryClient;
@@ -162,7 +164,7 @@ const api = new StudioApi({
     return Response.json(
       url.searchParams.get("before")
         ? { messages: older }
-        : { messages, ...(older.length > 0 && { before: "older" }) },
+        : { messages, edits, ...(older.length > 0 && { before: "older" }) },
     );
   },
 });
@@ -246,6 +248,7 @@ beforeEach(() => {
   });
   messages = [said("$1", "@bob:brain", "Morning")];
   older = [];
+  edits = [];
   version = 1;
   queries = createStudioQueryClient();
   wake = (): void => {};
@@ -487,6 +490,37 @@ describe("a room in Studio", () => {
     );
     expect(shown()).toContain("Long ago");
     expect(shown()).not.toContain("Earlier messages");
+  });
+
+  it("shows an edit on a message from before the newest page", async () => {
+    older = [
+      said("$0", "@bob:brain", "Long ago"),
+      said("$0a", "@bob:brain", "Mine"),
+    ];
+    edits = [
+      { target: "$0", from: "@bob:brain", text: "At noon" },
+      { target: "$0", from: "@bob:brain", text: "At ten" },
+      { target: "$0a", from: "@cy:brain", text: "Forged" },
+    ];
+    await show();
+    await act(async () => button("Earlier messages").click());
+    await settle();
+    expect(shown()).toContain("At noon (edited)");
+    expect(shown()).not.toContain("Long ago");
+    expect(shown()).not.toContain("At ten");
+    expect(shown()).toContain("Mine");
+    expect(shown()).not.toContain("Forged");
+
+    // And one that comes while the message is on screen.
+    edits = [{ target: "$0", from: "@bob:brain", text: "At one" }];
+    await act(async () => happens(said("$2", "@bob:brain", "Changed it")));
+    await settle();
+    expect(shown()).toContain("At one (edited)");
+    // Which stays once the edit has left the newest page too.
+    edits = [];
+    await act(async () => happens(said("$3", "@bob:brain", "See above")));
+    await settle();
+    expect(shown()).toContain("At one (edited)");
   });
 
   it("lets go of what was removed, also from before the newest page", async () => {

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { Window, type HTMLElement } from "happy-dom";
+import type { Window, HTMLElement } from "happy-dom";
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "@rizom/site";
 import site from "../src";
 import { homeCopy } from "../src/foundation/home-copy";
 import { hubsSections } from "../src/hubs/sections";
+import { pageWindow } from "./page-window";
 
 const component = z.custom<ComponentType<Record<string, unknown>>>(
   (value) => typeof value === "function",
@@ -47,7 +48,7 @@ const click = (selector: string): void => element(selector).click();
 const requests: URLSearchParams[] = [];
 
 function open(path: keyof typeof pages): void {
-  window = new Window({ url: `https://rizom.test${path}` });
+  window = pageWindow(path);
   window.document.body.innerHTML = pages[path];
 }
 

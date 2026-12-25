@@ -1,5 +1,77 @@
 # @brains/core
 
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1230
+  - @brains/contracts@0.2.0-alpha.1230
+  - @brains/image@0.2.0-alpha.1230
+  - @brains/operation-context@0.2.0-alpha.1230
+  - @brains/site-composition@0.2.0-alpha.1230
+  - @brains/utils@0.2.0-alpha.1230
+  - @brains/http-host@0.2.0-alpha.1230
+  - @brains/plugins@0.2.0-alpha.1230
+  - @brains/recurring-checks@0.2.0-alpha.1230
+  - @brains/runtime-state@0.2.0-alpha.1230
+  - @brains/scheduler@0.2.0-alpha.1230
+  - @brains/templates@0.2.0-alpha.1230
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1229
+  - @brains/contracts@0.2.0-alpha.1229
+  - @brains/image@0.2.0-alpha.1229
+  - @brains/operation-context@0.2.0-alpha.1229
+  - @brains/site-composition@0.2.0-alpha.1229
+  - @brains/utils@0.2.0-alpha.1229
+  - @brains/http-host@0.2.0-alpha.1229
+  - @brains/plugins@0.2.0-alpha.1229
+  - @brains/recurring-checks@0.2.0-alpha.1229
+  - @brains/runtime-state@0.2.0-alpha.1229
+  - @brains/scheduler@0.2.0-alpha.1229
+  - @brains/templates@0.2.0-alpha.1229
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1228
+  - @brains/contracts@0.2.0-alpha.1228
+  - @brains/image@0.2.0-alpha.1228
+  - @brains/operation-context@0.2.0-alpha.1228
+  - @brains/site-composition@0.2.0-alpha.1228
+  - @brains/utils@0.2.0-alpha.1228
+  - @brains/http-host@0.2.0-alpha.1228
+  - @brains/plugins@0.2.0-alpha.1228
+  - @brains/recurring-checks@0.2.0-alpha.1228
+  - @brains/runtime-state@0.2.0-alpha.1228
+  - @brains/scheduler@0.2.0-alpha.1228
+  - @brains/templates@0.2.0-alpha.1228
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- Updated dependencies [[`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce)]:
+  - @brains/plugins@0.2.0-alpha.1227
+  - @brains/image@0.2.0-alpha.1227
+  - @brains/http-host@0.2.0-alpha.1227
+  - @brains/atproto-contracts@0.2.0-alpha.1227
+  - @brains/contracts@0.2.0-alpha.1227
+  - @brains/operation-context@0.2.0-alpha.1227
+  - @brains/site-composition@0.2.0-alpha.1227
+  - @brains/utils@0.2.0-alpha.1227
+  - @brains/recurring-checks@0.2.0-alpha.1227
+  - @brains/runtime-state@0.2.0-alpha.1227
+  - @brains/scheduler@0.2.0-alpha.1227
+  - @brains/templates@0.2.0-alpha.1227
+
 ## 0.2.0-alpha.1226
 
 ### Patch Changes

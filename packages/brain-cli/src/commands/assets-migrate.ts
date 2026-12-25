@@ -12,6 +12,7 @@ import {
   resolveOfflineDatabase,
   type OfflineDatabaseDeps,
 } from "../lib/offline-database";
+import { migrationRecord } from "../lib/backup-manifest";
 import { BINARY_ASSET_KINDS } from "../lib/binary-asset-kinds";
 import {
   planBinaryAssetMigration,
@@ -84,7 +85,7 @@ export async function runAssetsMigrate(
     const startedAt = new Date().toISOString();
     const manifestPath = options.manifest
       ? resolveLocalPath(cwd, options.manifest)
-      : join(dirname(path), "binary-asset-migration.json");
+      : join(dirname(path), migrationRecord);
     // Rows commit one at a time, so a run that throws has still changed some:
     // the manifest records them, and the error, either way.
     const entries: MigrationManifestEntry[] = [];

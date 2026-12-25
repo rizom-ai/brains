@@ -1,5 +1,66 @@
 # @brains/studio
 
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- [#2003](https://github.com/rizom-ai/brains/pull/2003) [`61a511b`](https://github.com/rizom-ai/brains/commit/61a511bb57dbbf073d19ade81d8b1cd648b734eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A room in Studio shows an edited message as edited however much was said in between. Before, a message showed its first wording when its edit came more than 50 events later, or came while the message was already on screen among the earlier messages.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1230
+  - @brains/app-ui-react@0.2.0-alpha.1230
+  - @brains/brand-rizom@0.2.0-alpha.1230
+  - @brains/console-theme@0.2.0-alpha.1230
+  - @brains/contracts@0.2.0-alpha.1230
+  - @brains/document@0.2.0-alpha.1230
+  - @brains/installable@0.2.0-alpha.1230
+  - @brains/operator-view-react@0.2.0-alpha.1230
+  - @brains/utils@0.2.0-alpha.1230
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1229
+  - @brains/app-ui-react@0.2.0-alpha.1229
+  - @brains/brand-rizom@0.2.0-alpha.1229
+  - @brains/console-theme@0.2.0-alpha.1229
+  - @brains/contracts@0.2.0-alpha.1229
+  - @brains/document@0.2.0-alpha.1229
+  - @brains/installable@0.2.0-alpha.1229
+  - @brains/operator-view-react@0.2.0-alpha.1229
+  - @brains/utils@0.2.0-alpha.1229
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1228
+  - @brains/app-ui-react@0.2.0-alpha.1228
+  - @brains/brand-rizom@0.2.0-alpha.1228
+  - @brains/console-theme@0.2.0-alpha.1228
+  - @brains/contracts@0.2.0-alpha.1228
+  - @brains/document@0.2.0-alpha.1228
+  - @brains/installable@0.2.0-alpha.1228
+  - @brains/operator-view-react@0.2.0-alpha.1228
+  - @brains/utils@0.2.0-alpha.1228
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- Updated dependencies [[`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce)]:
+  - @brains/sdk@0.2.0-alpha.1227
+  - @brains/operator-view-react@0.2.0-alpha.1227
+  - @brains/document@0.2.0-alpha.1227
+  - @brains/app-ui-react@0.2.0-alpha.1227
+  - @brains/brand-rizom@0.2.0-alpha.1227
+  - @brains/console-theme@0.2.0-alpha.1227
+  - @brains/contracts@0.2.0-alpha.1227
+  - @brains/installable@0.2.0-alpha.1227
+  - @brains/utils@0.2.0-alpha.1227
+
 ## 0.2.0-alpha.1226
 
 ### Patch Changes

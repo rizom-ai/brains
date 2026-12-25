@@ -256,7 +256,15 @@ const markFields = {
 };
 export const roomMarkSchema: z.ZodType<RoomMark, RoomMark> =
   z.object(markFields);
+/** New words for a message on an earlier page. Only its writer can edit one. */
+export interface RoomEditView {
+  target: string;
+  from: string;
+  text: string;
+}
 export interface RoomPageView {
+  /** Edits on messages that are not on this page, newest first. */
+  edits?: RoomEditView[] | undefined;
   /** Studio reaction and pin changes, newest first. */
   marks?: RoomMarkEvent[] | undefined;
   /** Oldest first. */
@@ -265,6 +273,15 @@ export interface RoomPageView {
   before?: string | undefined;
 }
 export const roomPageSchema: z.ZodType<RoomPageView, RoomPageView> = z.object({
+  edits: z
+    .array(
+      z.object({
+        target: z.string().min(1),
+        from: z.string().min(1),
+        text: z.string(),
+      }),
+    )
+    .optional(),
   marks: z
     .array(
       z.object({

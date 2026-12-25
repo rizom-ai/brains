@@ -3,11 +3,17 @@ import { z } from "@brains/utils/zod";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { MatrixFetch } from "./bot-account";
 
-/** Paths the homeserver answers, all of them forwarded to it. */
+/**
+ * The homeserver's paths that people's apps and other servers use, and the
+ * only ones forwarded to it. Tuwunel answers more under `/_tuwunel` that is
+ * for whoever runs it, such as how many accounts there are.
+ */
 export const HOMESERVER_PATH_PREFIXES: readonly string[] = [
   "/_matrix",
-  // Tuwunel's own pages for the sign-in flow and their stylesheet.
-  "/_tuwunel",
+  // Its OAuth server, which newer apps sign in and manage sessions through.
+  "/_tuwunel/oidc",
+  // The script and stylesheet of its sign-in pages.
+  "/_tuwunel/sso",
 ];
 
 /**
@@ -46,6 +52,11 @@ const LOGIN_MAX_BYTES = 64 * 1024;
 const loginSchema = z.looseObject({
   type: z.string(),
   password: z.unknown().optional(),
+});
+
+/** What the homeserver says apps can sign in with. */
+const loginFlowsSchema = z.looseObject({
+  flows: z.array(z.looseObject({ type: z.string() })),
 });
 
 export interface ForwardOptions {
@@ -99,6 +110,31 @@ async function readLogin(
   return JSON.stringify(login.data);
 }
 
+/**
+ * The ways to sign in, without the password: only the brain's bot has one,
+ * and it does not ask. An app told of it shows people a password field.
+ */
+async function withoutPasswordFlow(answer: Response): Promise<Response> {
+  const text = await answer.text();
+  const offered = loginFlowsSchema.safeParse(parseJson(text));
+  const body = offered.success
+    ? JSON.stringify({
+        ...offered.data,
+        flows: offered.data.flows.filter(
+          ({ type }) => type !== "m.login.password",
+        ),
+      })
+    : text;
+  // The body was decoded as it was read.
+  const headers = new Headers(answer.headers);
+  headers.delete("content-encoding");
+  return new Response(body, {
+    status: answer.status,
+    statusText: answer.statusText,
+    headers,
+  });
+}
+
 /** A request's text, or nothing once it is larger than `maxBytes`: a body
  * need not name its length, and anyone can send a sign-in. */
 async function readTextUpTo(
@@ -120,7 +156,7 @@ function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    // Not JSON is no sign-in; the schema refuses it.
+    // Not JSON matches no schema it is read with.
     return undefined;
   }
 }
@@ -148,8 +184,9 @@ export async function forwardToHomeserver(
   headers.set("x-forwarded-host", incoming.host);
   headers.set("x-forwarded-proto", incoming.protocol.replace(/:$/, ""));
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  const isLogin = LOGIN_PATH.test(incoming.pathname);
   const login =
-    request.method === "POST" && LOGIN_PATH.test(incoming.pathname)
+    request.method === "POST" && isLogin
       ? await readLogin(request, options.botPassword)
       : undefined;
   if (login instanceof Response) return login;
@@ -163,13 +200,16 @@ export async function forwardToHomeserver(
         ...(hasBody ? { body: login ?? request.body, duplex: "half" } : {}),
       }),
     );
-    return new Response(response.body, {
+    const answer = new Response(response.body, {
       status: response.status,
       statusText: response.statusText,
       headers: new Headers(
         [...response.headers].filter(([name]) => !HOP_HEADERS.has(name)),
       ),
     });
+    return request.method === "GET" && isLogin
+      ? await withoutPasswordFlow(answer)
+      : answer;
   } catch (error) {
     options.onUnreachable?.(error, incoming.pathname);
     // An unreachable homeserver is a gateway failure, in Matrix's error shape.
