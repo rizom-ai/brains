@@ -530,7 +530,8 @@ export function createFixtureRoutes(
     url.pathname === "/studio/api/refine" && request.method === "POST"
       ? json({
           status: "confirm",
-          summary: "Generate one refined note? They will be removed.",
+          summary:
+            "Generate one refined note? The originals will be kept as history.",
           approval: { confirmed: true, confirmationToken: "fixture" },
         })
       : undefined;

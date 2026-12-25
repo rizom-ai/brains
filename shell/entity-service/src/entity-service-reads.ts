@@ -128,7 +128,12 @@ export class EntityServiceReads {
   ): Promise<BaseEntity | null> {
     await this.initialize();
     await this.entityRegistry.ensureGroupingsCurrent(grant.entityType);
-    const data = await readGrantedEntityData(this.db, grant);
+    const data = await readGrantedEntityData(
+      this.db,
+      grant,
+      undefined,
+      this.entityRegistry,
+    );
     return data ? this.entitySerializer.convertToEntity(data, true) : null;
   }
 

@@ -152,6 +152,8 @@ export interface EntityRuntime {
    * Contract jobs only.
    */
   readonly assets: EntityRuntimeAssets;
+  /** Retire an earlier, unused asset of the declaring type. Contract jobs only. */
+  readonly retireAsset: ContractJobRuntimeBinding["retireAsset"];
   /** The package's logger, as its entity plugin class logged. */
   readonly logger: Logger;
   /**
@@ -365,6 +367,7 @@ export interface ContractJobRuntimeBinding {
   readonly uploads: EntityCreateUploadReader;
   readonly assets: EntityRuntimeAssets;
   readonly logger: Logger;
+  retireAsset(previous: BaseEntity, replacement: BaseEntity): Promise<void>;
   linkInto(entityId: string, link: EntityGenerationLink): Promise<void>;
 }
 
@@ -511,6 +514,7 @@ function unavailableJob(where: string): ContractJobRuntimeBinding {
       read: unavailable("assets", where),
       text: unavailable("assets", where),
     }),
+    retireAsset: unavailable("retireAsset", where),
     linkInto: unavailable("linkInto", where),
     logger: unavailableLogger(where),
   };
@@ -674,6 +678,7 @@ function bindEntityRuntime(binding: EntityRuntimeBinding): EntityRuntime {
     attachments: job.attachments,
     uploads: job.uploads,
     assets: binding.assets ?? job.assets,
+    retireAsset: job.retireAsset,
     logger: binding.logger ?? job.logger,
     get caller(): EntityCreateCaller {
       if (!binding.caller) {

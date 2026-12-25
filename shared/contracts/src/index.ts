@@ -19,6 +19,7 @@ export {
 export {
   baseEntityParserSchema,
   baseEntitySchema,
+  supersessionFields,
   type BaseEntity,
 } from "./base-entity";
 export {

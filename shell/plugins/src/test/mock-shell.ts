@@ -261,6 +261,7 @@ function createDefaultMockConversationService(): IConversationService {
     getConversation: async () => null,
     listConversations: async () => [],
     searchConversations: async () => [],
+    mentionsArtifact: async () => false,
     updateConversationMetadata: async () => false,
     deleteConversation: async () => false,
     forgetMessages: async () => 0,

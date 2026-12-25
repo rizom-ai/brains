@@ -46,6 +46,7 @@ const documentGenerationJobSchemaShape: {
   filename: z.ZodOptional<z.ZodString>;
   dedupKey: z.ZodOptional<z.ZodString>;
   replace: z.ZodOptional<z.ZodBoolean>;
+  versionedRender: z.ZodOptional<z.ZodBoolean>;
   visibility: z.ZodOptional<
     z.ZodEnum<{ public: "public"; shared: "shared"; restricted: "restricted" }>
   >;
@@ -68,6 +69,8 @@ const documentGenerationJobSchemaShape: {
   filename: z.string().min(1).optional(),
   dedupKey: z.string().min(1).optional(),
   replace: z.boolean().optional(),
+  // The attachment route allocates its version's id before enqueueing.
+  versionedRender: z.boolean().optional(),
   // Who may read the document; the type's default when a request names none.
   visibility: z.enum(["public", "shared", "restricted"]).optional(),
   pageCount: z.number().int().min(0).optional(),
@@ -279,6 +282,12 @@ async function attachDocumentToTarget(
     runtime.anyEntities.getEntityReadForm(entityType) === "document"
       ? parseMarkdown(target.content).frontmatter
       : {};
+  // Never rewrite the attachment list of a post that has already gone out.
+  if (
+    header["status"] === "published" ||
+    target.metadata["status"] === "published"
+  )
+    return;
   const listed: unknown = header["documents"] ?? target.metadata["documents"];
   const existingDocuments = Array.isArray(listed)
     ? listed.filter(isDocumentReference)
@@ -366,6 +375,51 @@ async function failPendingDocument(
   });
 }
 
+/** Only renderer-allocated versions compete. A named file, such as a book's
+ * permanent EPUB, is kept in place by a different contract. The store checks
+ * both revisions and all inbound references again at the point of deletion. */
+async function retireEarlierRenders(
+  runtime: EntityRuntime,
+  document: DocumentDefinition,
+  documentId: string,
+  data: DocumentGenerationJobData,
+): Promise<void> {
+  const replacement = await runtime.assets.getStored(document, documentId);
+  if (
+    !replacement?.content ||
+    replacement.metadata.status !== "draft" ||
+    replacement.metadata.superseded ||
+    !replacement.metadata.versionedRender ||
+    !isSameSourceAttachment(replacement.metadata, data)
+  )
+    return;
+  const records = await runtime.packageEntities.list(document);
+  for (const previous of records) {
+    const { metadata } = previous;
+    if (
+      previous.id === documentId ||
+      !previous.content ||
+      previous.visibility !== replacement.visibility ||
+      Date.parse(previous.created) >= Date.parse(replacement.created) ||
+      metadata.origin !== "rendered" ||
+      metadata.status !== "draft" ||
+      metadata.sourceUploadId ||
+      metadata.superseded ||
+      metadata.descriptionSource === "owner" ||
+      !metadata.dedupKey ||
+      !isSameSourceAttachment(metadata, data)
+    )
+      continue;
+    // Before the marker existed, only the exact content-key id proves that
+    // this was an automatically named version. Keep ambiguous older files.
+    const versioned =
+      metadata.versionedRender ??
+      previous.id === normalizeDocumentId(metadata.dedupKey);
+    if (!versioned) continue;
+    await runtime.retireAsset(previous, replacement);
+  }
+}
+
 /**
  * `document:generate`: a PDF rendered from a URL or resolved from a source
  * attachment, stored as a document, reused when one with the same source
@@ -401,6 +455,8 @@ export function generateDocumentJob(
       const documentId = getDocumentId(data, dedupKey);
       const hasRequestedDocumentIdentity =
         data.documentId !== undefined || data.filename !== undefined;
+      const versionedRender =
+        data.versionedRender ?? !hasRequestedDocumentIdentity;
       if (data.replace !== true) {
         const existing = await findDocumentByDedupKey(
           runtime,
@@ -490,6 +546,7 @@ export function generateDocumentJob(
             sourceEntityId: data.sourceEntityId,
             attachmentType: data.attachmentType,
             dedupKey,
+            ...(versionedRender && { versionedRender }),
           },
         );
         await saveStagedDocument(
@@ -515,6 +572,17 @@ export function generateDocumentJob(
           message: "PDF document generation complete",
         });
 
+        // Cleanup is a follow-up, never a reason to mark a good file failed.
+        if (versionedRender) {
+          try {
+            await retireEarlierRenders(runtime, document(), documentId, data);
+          } catch (error) {
+            runtime.logger.warn("Could not retire earlier renders", {
+              documentId,
+              error: getErrorMessage(error),
+            });
+          }
+        }
         return { success: true, documentId, reused: false };
       } catch (error) {
         const errorMessage = getErrorMessage(error);

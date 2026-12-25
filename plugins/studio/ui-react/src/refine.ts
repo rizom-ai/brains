@@ -3,7 +3,7 @@ import { entityPublicationState, entityTitle, sentenceLabel } from "./ui-utils";
 
 /**
  * Refining from the library: picking entries in a collection whose entries
- * another type's generation uses up, and what Studio says once the refine
+ * another type's generation supersedes, and what Studio says once the refine
  * was confirmed. The words are the ones chat uses for the same thing.
  */
 
@@ -78,7 +78,7 @@ export function refineQuestion(
 
 /**
  * What Studio says in the collection a refine lands in: that the brain is
- * writing, what it wrote and that the picked entries are gone, or that it
+ * writing, what it wrote and where the originals remain, or that it
  * could not write and they are kept. Nothing in any other collection.
  */
 export function refineNotice(
@@ -99,8 +99,8 @@ export function refineNotice(
       state: "writing",
       tone: "info",
       text: one
-        ? `Refining the ${entry}. It is removed once the ${sentenceLabel(outcome.targetLabel)} is saved.`
-        : `Refining ${numbered} into one. They are removed once it is saved.`,
+        ? `Refining the ${entry}. The original will stay in ${sourceLabel}.`
+        : `Refining ${numbered} into one. The originals will stay in ${sourceLabel}.`,
     };
   }
   if (status === "failed") {
@@ -117,15 +117,12 @@ export function refineNotice(
   return {
     state: "done",
     tone: "success",
-    text: `Refined ${one ? `the ${entry}` : numbered} into “${entityTitle(written)}”. The ${entry} ${
-      one ? "was" : "were"
-    } removed.`,
+    text: `Refined ${one ? `the ${entry}` : numbered} into “${entityTitle(written)}”. The ${one ? "original is" : "originals are"} still in ${sourceLabel}.`,
   };
 }
 
 /**
- * What refining does to picked entries that are on the site: they are
- * removed with the rest, so they come off it. Null when none is published.
+ * Keeping history does not withdraw published entries.
  */
 export function refineSiteWarning(
   picked: readonly EntitySummary[],
@@ -134,9 +131,8 @@ export function refineSiteWarning(
     (entity) => entityPublicationState(entity) === "published",
   ).length;
   if (live === 0) return null;
-  if (picked.length === 1)
-    return "It is on the site: refining takes it off the site.";
+  if (picked.length === 1) return "The original will stay on the site.";
   return live === 1
-    ? "1 of them is on the site: refining takes it off the site."
-    : `${live} of them are on the site: refining takes them off the site.`;
+    ? "1 original will stay on the site."
+    : `${live} originals will stay on the site.`;
 }

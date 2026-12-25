@@ -1,4 +1,8 @@
 import {
+  createStudioCleanupWorkspace,
+  STUDIO_CLEANUP_WORKSPACE_ID,
+} from "./cleanup-workspace";
+import {
   createStudioCapacityWorkspace,
   STUDIO_CAPACITY_WORKSPACE_ID,
 } from "./capacity-workspace";
@@ -286,6 +290,7 @@ const studioService = defineServicePlugin(
           STUDIO_OVERVIEW_WORKSPACE_ID,
           STUDIO_HISTORY_WORKSPACE_ID,
           STUDIO_CAPACITY_WORKSPACE_ID,
+          STUDIO_CLEANUP_WORKSPACE_ID,
         ],
       });
       // The feed outlives a restart: kept in runtime state, a day at a time.
@@ -390,6 +395,7 @@ const studioService = defineServicePlugin(
       workspaceRegistry.register(createStudioHomeWorkspace(homeSources));
       workspaceRegistry.register(createStudioHistoryWorkspace(homeSources));
       workspaceRegistry.register(createStudioCapacityWorkspace(context));
+      workspaceRegistry.register(createStudioCleanupWorkspace(context));
       registerStudioOverviewActivity(
         context,
         runtime.listen,

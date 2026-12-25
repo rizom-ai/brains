@@ -69,6 +69,8 @@ export interface EntityJobOptions {
 
 /** Options for updating an existing entity. */
 export interface UpdateEntityOptions extends EntityJobOptions {
+  /** A generation handler is recording a failure, not an ordinary edit or publication. */
+  generationFailure?: true;
   /** An import replaced the record at this address, not an in-place edit. */
   replaceInstance?: boolean;
   /** Cancel before the atomic write boundary, not after a mutation commits. */

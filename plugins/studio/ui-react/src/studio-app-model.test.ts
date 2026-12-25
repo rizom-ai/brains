@@ -351,7 +351,7 @@ describe("deriveStudioAppModel", () => {
   });
 });
 
-const editingNote: EditorMode = {
+const editingNote: Extract<EditorMode, { kind: "edit" }> = {
   kind: "edit",
   entity: {
     id: "hello",
@@ -385,6 +385,23 @@ describe("deriveEditorCapabilities", () => {
       namedCreate: false,
       fieldIssues: undefined,
       destinationBlocked: false,
+    });
+  });
+
+  it("allows reading but not mutating a frozen note, even for an editor", () => {
+    const props = {
+      ...viewProps(),
+      ...withMode({
+        ...editingNote,
+        entity: { ...editingNote.entity, frozen: true },
+      }),
+    };
+    expect(deriveEditorCapabilities(props, typeInfo())).toMatchObject({
+      canEdit: false,
+      canDelete: false,
+      canPublish: false,
+      canAssist: false,
+      canAsk: true,
     });
   });
 

@@ -612,6 +612,8 @@ export class EntityCreateRouter {
       },
       options: {
         deduplicateId: true,
+        ...(allocation.delegate.job === "generation" &&
+          input.from?.kind !== "upload" && { generationStub: true }),
         eventContext: eventContextOf(executionContext),
       },
     });
@@ -654,9 +656,10 @@ export class EntityCreateRouter {
           created: now,
           updated: now,
         },
-        ...(attributed && {
-          options: { eventContext: eventContextOf(executionContext) },
-        }),
+        options: {
+          ...(placeholder.generationStub && { generationStub: true }),
+          ...(attributed && { eventContext: eventContextOf(executionContext) }),
+        },
       });
       if (
         placeholder.visibility !== undefined &&
@@ -700,6 +703,7 @@ export class EntityCreateRouter {
       },
       options: {
         deduplicateId: true,
+        ...(placeholder.generationStub && { generationStub: true }),
         ...(isAttributed(queued) && {
           eventContext: eventContextOf(executionContext),
         }),
