@@ -20,6 +20,7 @@ import type {
   GroupingDefinitionsFrontmatter,
   StudioGrouping,
 } from "./grouping-definitions-contract";
+import { ownView } from "./group-notes";
 import { isGroupingContributorType } from "./studio-context";
 import { studioGroupingUsageQuerySchema } from "./grouping-query";
 import type { StudioContext } from "./studio-context";
@@ -99,7 +100,7 @@ export async function handleGroupingRead(
     entityTypes: descriptor.types.filter(
       (type) => !query.data.type || query.data.type === type,
     ),
-    visibilityScope: access.visibilityScope,
+    ...(await ownView(context, access)),
     signal: request.signal,
   };
   if (mode === "usage") {

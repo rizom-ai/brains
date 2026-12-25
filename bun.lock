@@ -906,6 +906,7 @@
         "@brains/guide": "workspace:*",
         "@brains/hacker-news": "workspace:*",
         "@brains/http-host": "workspace:*",
+        "@brains/http-signatures": "workspace:*",
         "@brains/identity-service": "workspace:*",
         "@brains/image": "workspace:*",
         "@brains/image-plugin": "workspace:*",
@@ -1924,6 +1925,8 @@
         "@brains/utils": "workspace:*",
       },
       "devDependencies": {
+        "@brains/auth-service": "workspace:*",
+        "@brains/entity-service": "workspace:*",
         "@brains/plugins": "workspace:*",
         "@brains/test-utils": "workspace:*",
         "@brains/typescript-config": "workspace:*",

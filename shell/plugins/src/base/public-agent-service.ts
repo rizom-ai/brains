@@ -23,6 +23,7 @@ function toRuntimeChatContext(
       userPermissionLevel: context.userPermissionLevel,
     }),
     ...(context.audience && { audience: context.audience }),
+    ...(context.onlyAskerReads && { onlyAskerReads: true }),
     ...(context.isAnchor !== undefined && { isAnchor: context.isAnchor }),
     ...(context.interfaceType && { interfaceType: context.interfaceType }),
     ...(context.interfaceId && { interfaceId: context.interfaceId }),

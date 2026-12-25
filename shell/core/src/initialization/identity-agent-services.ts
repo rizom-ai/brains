@@ -1,4 +1,5 @@
 import { resolvePrincipalViaBus } from "./principal-resolution";
+import { memberGroupIds } from "./member-groups";
 import {
   AgentService,
   createBrainAgentId,
@@ -38,6 +39,7 @@ import {
   chatAttachmentFromUpload,
   identityChangedChannel,
   sharedUploadScope,
+  type AuthRegistry,
   type RuntimeUploadRegistry,
 } from "@brains/plugins";
 import {
@@ -74,6 +76,7 @@ export interface IdentityAndAgentServiceOptions {
   mcpService: IMCPService;
   conversationService: IConversationService;
   runtimeUploadRegistry: RuntimeUploadRegistry;
+  authRegistry: AuthRegistry;
   disposables: Array<() => void>;
   executionOnly?: boolean;
 }
@@ -184,6 +187,7 @@ export function initializeIdentityAndAgentServices(
     mcpService,
     conversationService,
     runtimeUploadRegistry,
+    authRegistry,
     disposables,
     executionOnly = false,
   } = options;
@@ -269,6 +273,8 @@ export function initializeIdentityAndAgentServices(
       agentFactory,
       turnEvents: createMessageBusEmitter(messageBus),
       canonicalIdentityResolver: canonicalIdentityService,
+      memberGroupIds: (actor) =>
+        memberGroupIds({ authRegistry, messageBus }, actor),
       // A turn's sources link to the pages the site shows them on.
       entityLinks,
       // and quote a found entity's text in the form its reads hand it back.

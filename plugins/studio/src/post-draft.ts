@@ -11,6 +11,7 @@ import type {
   StudioTypeCapabilities,
 } from "./editor-contracts";
 import { getTypeCapabilities, toStudioWorkspaceActor } from "./editor-access";
+import { ownView } from "./group-notes";
 import { entityDisplayTitle } from "./entity-display-title";
 import type { PostOrigin, StudioContext } from "./studio-context";
 import { jsonResponse } from "./editor-response";
@@ -75,7 +76,7 @@ async function readSourceNote(
   return context.entityService.getEntityRaw({
     entityType: "note",
     id,
-    visibilityScope: access.visibilityScope,
+    ...(await ownView(context, access)),
     source: true,
   });
 }

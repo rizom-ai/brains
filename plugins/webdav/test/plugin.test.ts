@@ -42,6 +42,17 @@ class PlainAdapter extends BaseEntityAdapter<BaseEntity> {
   }
 }
 
+/** An auth backend of a brain without people groups, as the drive asks it. */
+function driveAuth(
+  overrides: Parameters<typeof createMockAuthBackend>[0],
+): ReturnType<typeof createMockAuthBackend> {
+  const backend = createMockAuthBackend(overrides);
+  return {
+    ...backend,
+    peopleGroups: { ...backend.peopleGroups, list: async () => [] },
+  };
+}
+
 function plugins(): Plugin[] {
   return instantiatePluginPackageDefinition(
     webdavPackage,
@@ -129,7 +140,7 @@ describe("the WebDAV plugin's registered surface", () => {
     const { shell, routes } = await installed();
     const seen: Request[] = [];
     shell.getAuthRegistry().bindBackend(
-      createMockAuthBackend({
+      driveAuth({
         resolveAppPassword: async (request) => {
           seen.push(request);
           return {
@@ -231,7 +242,7 @@ describe("the WebDAV plugin and a held losing save", () => {
       return { success: true, data: { conflictId, created: true } };
     });
     shell.getAuthRegistry().bindBackend(
-      createMockAuthBackend({
+      driveAuth({
         resolveAppPassword: async () => ({
           principal: {
             userId: "usr_1",
@@ -307,7 +318,7 @@ describe("the WebDAV plugin and a person's Obsidian folder", () => {
         new PlainAdapter("conflict"),
       );
     shell.getAuthRegistry().bindBackend(
-      createMockAuthBackend({
+      driveAuth({
         resolveAppPassword: async () => ({
           principal: {
             userId: "usr_1",
@@ -357,7 +368,7 @@ describe("the WebDAV plugin and a sync client waiting for changes", () => {
   it("tells it which type changed when the brain says an entity did", async () => {
     const { shell, routes } = await installed();
     shell.getAuthRegistry().bindBackend(
-      createMockAuthBackend({
+      driveAuth({
         resolveAppPassword: async () => ({
           principal: {
             userId: "usr_1",
@@ -445,7 +456,7 @@ describe("the WebDAV plugin and other brains", () => {
         };
       });
     shell.getAuthRegistry().bindBackend(
-      createMockAuthBackend({
+      driveAuth({
         resolveAppPassword: async () => ({
           principal: {
             userId: "usr_1",
@@ -535,7 +546,7 @@ describe("the WebDAV plugin and comments", () => {
       },
     });
     shell.getAuthRegistry().bindBackend(
-      createMockAuthBackend({
+      driveAuth({
         resolveAppPassword: async () => ({
           principal: {
             userId: "usr_1",

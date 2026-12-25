@@ -13,6 +13,7 @@ import {
 } from "@brains/action-items";
 import {
   conversationMessageMetadataSchema,
+  groupHeldMessageIds,
   type ClassRuntimeState,
   type ClassRuntimeStateStore,
   type ContentVisibility,
@@ -464,11 +465,15 @@ export async function pickUpChannel(
   const messages = await teamDeps.conversations.getMessages(conversationId, {
     range: { start: firstRead, end: count },
   });
-  const read: PositionedMessage[] = messages.map((message, index) => ({
-    position: firstRead + index,
-    message,
-    withBrain: isWithBrain(message),
-  }));
+  // An answer made from a group's own records becomes nobody else's memory.
+  const held = groupHeldMessageIds(messages, []);
+  const read: PositionedMessage[] = messages
+    .map((message, index) => ({
+      position: firstRead + index,
+      message,
+      withBrain: isWithBrain(message),
+    }))
+    .filter(({ message }) => !held.has(message.id));
   // One batch is for one audience: up to where the room changed hands.
   const [first] = read.filter(({ position }) => position >= from);
   const groupId = first && groupOf(first.message);
