@@ -1,5 +1,15 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1201
+
+### Patch Changes
+
+- [#1940](https://github.com/rizom-ai/brains/pull/1940) [`5f36ffb`](https://github.com/rizom-ai/brains/commit/5f36ffb2d5777da2453206ac56d23f6dad0c134e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio refreshes recent mentions when messages become readable or linked accounts change. Room summaries and assignments say when they cover only part of the conversation. If no new messages could be read, you can retry the summary.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1201
+  - @brains/contracts@0.2.0-alpha.1201
+  - @brains/utils@0.2.0-alpha.1201
+
 ## 0.2.0-alpha.1200
 
 ### Patch Changes

@@ -1,5 +1,23 @@
 # @brains/studio
 
+## 0.2.0-alpha.1201
+
+### Patch Changes
+
+- [#1939](https://github.com/rizom-ai/brains/pull/1939) [`65deb5c`](https://github.com/rizom-ai/brains/commit/65deb5c2554c8a43dc266dea598cb4c04fdcdea0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Search earlier room history in cancellable batches. On brains with server encryption, sync room notification settings across devices and recover private assignment results after a restart without replaying work.
+
+- [#1940](https://github.com/rizom-ai/brains/pull/1940) [`5f36ffb`](https://github.com/rizom-ai/brains/commit/5f36ffb2d5777da2453206ac56d23f6dad0c134e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio refreshes recent mentions when messages become readable or linked accounts change. Room summaries and assignments say when they cover only part of the conversation. If no new messages could be read, you can retry the summary.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1201
+  - @brains/app-ui-react@0.2.0-alpha.1201
+  - @brains/brand-rizom@0.2.0-alpha.1201
+  - @brains/console-theme@0.2.0-alpha.1201
+  - @brains/contracts@0.2.0-alpha.1201
+  - @brains/document@0.2.0-alpha.1201
+  - @brains/installable@0.2.0-alpha.1201
+  - @brains/operator-view-react@0.2.0-alpha.1201
+  - @brains/utils@0.2.0-alpha.1201
+
 ## 0.2.0-alpha.1200
 
 ### Patch Changes
