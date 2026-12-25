@@ -501,6 +501,19 @@ describe("MCPInterface", () => {
       expect(routesOf(plugin)).toEqual([]);
     });
 
+    it("takes a tool call of up to 4 MB, past the host's default", async () => {
+      installMockHttpTransport();
+      serveHttp();
+      harness.getMockShell().servesHttpOnLoopbackOnly = (): boolean => true;
+      const plugin = createMcpPlugin({ transport: "http" });
+      await harness.installPlugin(plugin);
+      expect(
+        routesOf(plugin).flatMap(({ path, method, maxBodyBytes }) =>
+          maxBodyBytes ? [[method, path, maxBodyBytes]] : [],
+        ),
+      ).toEqual([["POST", "/mcp", 4 * 1024 * 1024]]);
+    });
+
     it("accepts only direct loopback calls on an explicitly loopback-only listener", async () => {
       installMockHttpTransport();
       serveHttp();

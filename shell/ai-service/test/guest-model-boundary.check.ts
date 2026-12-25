@@ -906,6 +906,29 @@ describe("guest question screening (real SDK, mocked provider)", () => {
     );
   });
 
+  it("only suggests specialist input through an opted-in, successful screen without another model call", async () => {
+    for (const suggestConsultation of [true, false]) {
+      const model = sequence([
+        answer(JSON.stringify({ category: "in-scope", suggestConsultation })),
+        answer("Public answer"),
+      ]);
+      const result = await createAgent(model, [], pricing).generate({
+        messages: [{ role: "user", content: "How can we share expertise?" }],
+        options: {
+          ...options,
+          guestScreening: { topics: [], assessConsultation: true },
+        },
+      });
+      expect(result.guestScreening).toEqual(
+        suggestConsultation
+          ? { outcome: "answered", suggestConsultation: true }
+          : { outcome: "answered" },
+      );
+      expect(model.doGenerateCalls).toHaveLength(2);
+      expect(result.guestSettlement?.usage.modelCalls).toBe(2);
+    }
+  });
+
   it("answers an in-scope question as before", async () => {
     const model = sequence([verdict("in-scope"), answer("Public answer")]);
     const result = await createAgent(model, []).generate({

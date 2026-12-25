@@ -192,6 +192,12 @@ The `guest: local-test` preset is for loopback testing only, never a deployed si
 - **Provider refusals**: when the AI provider declines a question on content policy, the guest sees "The AI provider declined this request. Try rephrasing your message." as an error, never as an answer.
 - **Local answers**: guest turns cannot approve outgoing messages. They can search this brain's public content, but cannot forward a visitor's question to peers.
 
+### Optional account review on Ask
+
+With `plugins.web-chat.networkConsultation: true`, a site's embedded Ask box can suggest a second opinion after a screened local answer. This needs browser sign-in, A2A and matching public contacts approved by the operator. An existing active account can review every selected domain and the complete outgoing message, cancel, revise the question locally or send once. Signing in alone sends nothing and does not grant Studio access. Even an Admin consults as a public caller, without the sending Brain's trusted credentials.
+
+Offers last up to ten minutes and reviews up to two. Review and replies are recorded separately under the account until the guest idle interval has elapsed from review creation. They are not added to guest history or captured as FAQs. Deleting guest history does not erase the account record or any copies held by recipients.
+
 ### The guest monitor
 
 **Brain → Access & visitors → Visitor questions** in Studio is also the monitor: whether guest chat is on, the brain's budget and what it has spent this month, questions and measured cost today, questions screened out by reason, answers given unscreened because screening failed, and the recent questions. An Admin can save a recent question as a note.

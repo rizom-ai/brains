@@ -111,7 +111,9 @@ export function GuestTranscript({
   messages,
   assistantLabel = "Brain",
   sourceLinks = false,
+  afterAnswer,
 }: {
+  afterAnswer?: (index: number) => ReactElement | null;
   messages: ChatHistoryMessage[];
   /** Who answers, e.g. the site owner's name. */
   assistantLabel?: string;
@@ -120,7 +122,7 @@ export function GuestTranscript({
 }): ReactElement {
   return (
     <section className="guest-messages" aria-label="Conversation">
-      {messages.map((message) => (
+      {messages.map((message, index) => (
         <article
           key={message.id}
           className={`guest-message guest-${message.role}`}
@@ -164,6 +166,7 @@ export function GuestTranscript({
                 <SourcesPart key={card.id} data={card} openInNewTab />
               ),
             )}
+          {message.role === "assistant" && afterAnswer?.(index)}
         </article>
       ))}
     </section>

@@ -1,7 +1,7 @@
 {
   "name": "@brains/atproto-contracts",
   "license": "Apache-2.0",
-  "version": "0.2.0-alpha.1214",
+  "version": "0.2.0-alpha.1217",
   "dependencies": {
     "@brains/contracts": "workspace:*",
     "@brains/utils": "workspace:*"

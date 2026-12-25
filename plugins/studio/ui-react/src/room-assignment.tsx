@@ -1,5 +1,7 @@
 /** @jsxImportSource react */
-import { Button } from "@brains/app-ui-react";
+import { Button, Textarea } from "@brains/app-ui-react";
+import type { Room } from "@brains/contracts";
+import { studioRoomPath } from "../../src/chat-workspace";
 import {
   useCallback,
   useEffect,
@@ -16,10 +18,111 @@ import { studioPrincipalId } from "./ui-utils";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 
+function ShareUpdate({
+  room,
+  id,
+  view,
+  root,
+  posted,
+}: {
+  room: Room;
+  id: string;
+  view: RoomAssignmentView;
+  root: string | undefined;
+  posted: (root: string) => void;
+}): ReactElement {
+  const api = useStudioApi();
+  const owner = studioPrincipalId();
+  const [text, edit] = useState<string>();
+  const [status, set] = useState<"idle" | "sending" | "sent" | "unknown">(
+    "idle",
+  );
+  const sending = useRef(false);
+  async function send(): Promise<void> {
+    if (
+      !owner ||
+      owner !== studioPrincipalId() ||
+      !text?.trim() ||
+      sending.current
+    )
+      return;
+    sending.current = true;
+    set("sending");
+    try {
+      const message = await api.shareAssignment(room.id, owner, {
+        id,
+        state: view.state,
+        text: text.trim(),
+        sendId: crypto.randomUUID(),
+        confirmed: true,
+        ...(root ? { thread: root } : {}),
+      });
+      posted(root ?? message);
+      set("sent");
+    } catch {
+      // The room may already contain this update. Do not resend it.
+      set("unknown");
+    }
+  }
+  if (status !== "idle")
+    return (
+      <p role="status">
+        {status === "unknown" ? (
+          "Check the room before sharing again."
+        ) : status === "sending" ? (
+          "Posting…"
+        ) : root ? (
+          <a href={studioRoomPath(room.id, root)}>Open shared assignment</a>
+        ) : (
+          "Posted."
+        )}
+      </p>
+    );
+  if (text === undefined)
+    return (
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() =>
+          edit(
+            `Brain assignment · ${view.state}\n${view.instruction ?? ""}${view.result ? `\n\n${view.result}` : ""}`,
+          )
+        }
+      >
+        Review room update
+      </Button>
+    );
+  return (
+    <div>
+      <p>
+        Everyone in {room.name} can read and discuss this{" "}
+        {root ? "thread reply" : "message"}. Remove private details. Further
+        progress stays private until you share again.
+      </p>
+      <Textarea
+        aria-label="Room update"
+        value={text}
+        onChange={(e) => edit(e.target.value)}
+      />
+      <Button
+        size="sm"
+        disabled={!text.trim() || text.trim().length > 12000}
+        onClick={() => void send()}
+      >
+        Post update to {room.name}
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => edit(undefined)}>
+        Keep private
+      </Button>
+    </div>
+  );
+}
 export function RoomAssignment({
   roomId,
+  room,
   close,
 }: {
+  room?: Room;
   roomId: string;
   close: () => void;
 }): ReactElement {
@@ -27,6 +130,7 @@ export function RoomAssignment({
   const owner = studioPrincipalId();
   const [view, set] = useState<RoomAssignmentView>();
   const [instruction, edit] = useState("");
+  const [thread, connect] = useState<{ assignment: string; root: string }>();
   const [saving, save] = useState(false);
   const [failed, fail] = useState(false);
   const version = useRef(0);
@@ -75,7 +179,7 @@ export function RoomAssignment({
       <div className={chatClass("", roomStyles.missedText)}>
         <strong>Private assignment</strong>
         <p>
-          Analyze recent messages with the brain. No posting or other actions.
+          Analyze recent messages with the brain. Nothing posts automatically.
           You can leave and return for up to an hour. With server encryption,
           instructions and results survive restarts. Interrupted work never
           restarts automatically.
@@ -152,6 +256,21 @@ export function RoomAssignment({
             {view.result?.split("\n").map((line, i) => (
               <p key={i}>{line}</p>
             ))}
+            {room &&
+              id &&
+              !room.door &&
+              !room.teams?.length &&
+              room.kind !== "person" &&
+              room.kind !== "brain" && (
+                <ShareUpdate
+                  key={`${id}:${view.state}`}
+                  room={room}
+                  id={id}
+                  view={view}
+                  root={thread?.assignment === id ? thread.root : undefined}
+                  posted={(root) => connect({ assignment: id, root })}
+                />
+              )}
             {id && (
               <Button
                 type="button"

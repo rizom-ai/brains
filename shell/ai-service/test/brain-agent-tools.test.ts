@@ -392,6 +392,21 @@ describe("tools offered to the agent", () => {
     ]);
   });
 
+  it("asks a tool whether it can serve the caller at hand", async () => {
+    const asked: string[] = [];
+    const available: Tool = {
+      ...tool("network_ask"),
+      isAvailable: async (level) => {
+        asked.push(level);
+        return false;
+      },
+    };
+
+    await offeredTools([available]);
+
+    expect(asked).toEqual(["admin"]);
+  });
+
   it("offers a tool once it can serve a call", async () => {
     const available: Tool = {
       ...tool("network_ask"),

@@ -16,6 +16,7 @@ import {
 import { JwksResolver, verifyStatement } from "@brains/http-signatures";
 import { computeContentHash } from "@brains/utils/hash";
 import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
+import { readBoundedJson } from "@brains/utils/safe-public-fetch";
 import { z } from "@brains/utils/zod";
 import type { A2AClientDeps } from "./client";
 import { httpRefusal, postToPeer, refused, type Refused } from "./peer-request";
@@ -93,6 +94,10 @@ export async function askablePeer(
   return { agentId };
 }
 
+/** An answer may carry a whole entry, which is at most 5 MB as a file. */
+const MAX_ANSWER_BYTES = 8 * 1024 * 1024;
+const MAX_BUSY_BYTES = 64 * 1024;
+
 async function exchange(
   agent: string,
   request: EntitySharingRequest,
@@ -139,7 +144,9 @@ async function send(
   const { response, fetchFn, timeoutMs } = posted;
   if (response.status === 404) return { status: "not-found" };
   if (response.status === 429) {
-    const busy = busySchema.safeParse(await response.json().catch(() => null));
+    const busy = busySchema.safeParse(
+      await readBoundedJson(response, MAX_BUSY_BYTES),
+    );
     return {
       ...refused("busy", `${agentId} is busy; search it again later.`),
       ...(busy.success && { retryAfterSeconds: busy.data.retryAfterSeconds }),
@@ -148,7 +155,7 @@ async function send(
   if (!response.ok) return httpRefusal(agentId, response);
 
   const answer = answerSchema.safeParse(
-    await response.json().catch(() => null),
+    await readBoundedJson(response, MAX_ANSWER_BYTES),
   );
   return {
     status: "answered",

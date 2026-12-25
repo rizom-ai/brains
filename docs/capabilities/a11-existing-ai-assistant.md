@@ -1,5 +1,6 @@
 ---
 id: A11
+# Reviewed at alpha.1214: no new agent tools for team reviews.
 # Local preview review at alpha.1203: the preview framed in Studio on localhost signs in with a frame-bound cookie; who may open it is unchanged.
 # Reviewed at alpha.1203: no new MCP actions or delegated tool authority.
 theme: Find answers and ask questions
