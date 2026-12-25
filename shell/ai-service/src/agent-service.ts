@@ -20,7 +20,7 @@ import type {
 } from "@brains/identity-service";
 import type {
   AgentConfig,
-  AgentResponse,
+  AgentTurnResponse,
   BrainAgent,
   ChatContext,
   IAgentService,
@@ -100,7 +100,7 @@ export class AgentService implements IAgentService {
   // Provided machine with injected actors (created once, reused per conversation)
   private providedMachine = agentMachine.provide({
     actors: {
-      processMessage: fromPromise<AgentResponse, ProcessMessageInput>(
+      processMessage: fromPromise<AgentTurnResponse, ProcessMessageInput>(
         async ({ input, signal }) =>
           this.runTurn(
             (turnSignal) => this.turns.processMessage(input, turnSignal),
@@ -113,20 +113,21 @@ export class AgentService implements IAgentService {
             },
           ),
       ),
-      executeConfirmedAction: fromPromise<AgentResponse, ExecuteActionInput>(
-        async ({ input, signal }) =>
-          this.runTurn(
-            (turnSignal) =>
-              this.turns.executeConfirmedAction(input, turnSignal),
-            combineAbortSignals(signal, input.signal),
-            "Approved action failed",
-            {
-              conversationId: input.conversationId,
-              interfaceType: input.interfaceType,
-              approvalId: input.pendingConfirmation.id,
-              toolName: input.pendingConfirmation.toolName,
-            },
-          ),
+      executeConfirmedAction: fromPromise<
+        AgentTurnResponse,
+        ExecuteActionInput
+      >(async ({ input, signal }) =>
+        this.runTurn(
+          (turnSignal) => this.turns.executeConfirmedAction(input, turnSignal),
+          combineAbortSignals(signal, input.signal),
+          "Approved action failed",
+          {
+            conversationId: input.conversationId,
+            interfaceType: input.interfaceType,
+            approvalId: input.pendingConfirmation.id,
+            toolName: input.pendingConfirmation.toolName,
+          },
+        ),
       ),
     },
   });
@@ -251,11 +252,11 @@ export class AgentService implements IAgentService {
    * stopped has not failed.
    */
   private async runTurn(
-    work: (signal: AbortSignal) => Promise<AgentResponse>,
+    work: (signal: AbortSignal) => Promise<AgentTurnResponse>,
     signal: AbortSignal,
     failure: string,
     turn: Record<string, unknown>,
-  ): Promise<AgentResponse> {
+  ): Promise<AgentTurnResponse> {
     try {
       return await this.activeTurns.run(work, signal);
     } catch (error) {
@@ -358,7 +359,7 @@ export class AgentService implements IAgentService {
     conversationId: string,
     context?: ChatContext,
     signal?: AbortSignal,
-  ): Promise<AgentResponse> {
+  ): Promise<AgentTurnResponse> {
     signal?.throwIfAborted();
     if (this.indexReadiness && !this.indexReadiness.isIndexReady()) {
       const text =
@@ -601,7 +602,7 @@ export class AgentService implements IAgentService {
     approvalId: string,
     context: ChatContext,
     signal?: AbortSignal,
-  ): Promise<AgentResponse> {
+  ): Promise<AgentTurnResponse> {
     signal?.throwIfAborted();
     if (isRecord(context) && context["interfaceType"] === guestInterfaceType)
       throw new Error("Guest execution denied");
@@ -635,9 +636,9 @@ export class AgentService implements IAgentService {
   /** Tell in-process observers what a finished turn did, then hand it back. */
   private async announceTurn(
     conversationId: string,
-    response: AgentResponse,
+    response: AgentTurnResponse,
     interfaceType: string | undefined,
-  ): Promise<AgentResponse> {
+  ): Promise<AgentTurnResponse> {
     if (interfaceType !== consultationInterfaceType)
       await this.turnEvents?.emit(agentTurnCompletedChannel, {
         conversationId,

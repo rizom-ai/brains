@@ -286,6 +286,16 @@ import type {
 /**
  * Agent service interface
  */
+/**
+ * What the agent service hands its caller in this process. Beside the answer
+ * it says why a turn or an approved action failed, for operator tools such as
+ * the evaluations. The published response has no such field, and interfaces
+ * get only that one, so the cause is never shown, sent or stored.
+ */
+export interface AgentTurnResponse extends AgentResponse {
+  failureCause?: string;
+}
+
 export interface IAgentService {
   /** Guest turns can run: the search index they read is ready. */
   readonly guestReady?: boolean;
@@ -300,7 +310,7 @@ export interface IAgentService {
     conversationId: string,
     context?: ChatContext,
     signal?: AbortSignal,
-  ): Promise<AgentResponse>;
+  ): Promise<AgentTurnResponse>;
 
   /**
    * Confirm a pending approval-gated action
@@ -314,7 +324,7 @@ export interface IAgentService {
     approvalId: string,
     context: ChatContext,
     signal?: AbortSignal,
-  ): Promise<AgentResponse>;
+  ): Promise<AgentTurnResponse>;
 
   /** Stop active turns and release conversation actors. */
   shutdown?(): Promise<void>;

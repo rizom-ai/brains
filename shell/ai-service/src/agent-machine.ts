@@ -22,13 +22,17 @@ import type {
 } from "@brains/conversation-service";
 import type {
   AgentResponse,
+  AgentTurnResponse,
   ChatAttachment,
   PendingConfirmation,
 } from "./agent-types";
 import { getErrorMessage } from "@brains/utils/error";
 import { AIProviderDeclinedError } from "./errors";
 import { toApprovalCardInput } from "./confirmed-action";
-import { agentTurnFailedMessage } from "@brains/contracts";
+import {
+  agentTurnFailedMessage,
+  approvedActionFailedMessage,
+} from "@brains/contracts";
 import { isPeerMessageTool } from "@brains/contracts/chat";
 import { actingLevelOf, type SharedPlace } from "./shared-place";
 
@@ -79,7 +83,7 @@ export interface AgentMachineContext {
   source: ConversationMessageSource | null;
   attachments: ChatAttachment[];
   signal: AbortSignal | undefined;
-  response: AgentResponse | null;
+  response: AgentTurnResponse | null;
   pendingConfirmations: RuntimePendingConfirmation[];
   /** Retain only the identifiers until a new message starts a fresh turn. */
   expiredApprovalIds: string[];
@@ -194,16 +198,14 @@ export const emptyUsage = {
   totalTokens: 0,
 };
 
-/**
- * An approved action's own failure is its result. Only what surrounds it
- * fails here, before the action or after it.
- */
-const ACTION_FAILED =
-  "Something went wrong while I was doing this, so I cannot say whether it was done. Check before you ask for it again.";
-
-/** What the asker is told, never the error itself: the service logs that. */
-function failedResponse(text: string): AgentResponse {
-  return { text, error: text, usage: emptyUsage };
+/** What the asker is told; the error itself is kept beside it, not in it. */
+function failedResponse(text: string, error: unknown): AgentTurnResponse {
+  return {
+    text,
+    error: text,
+    failureCause: getErrorMessage(error, "Unknown error"),
+    usage: emptyUsage,
+  };
 }
 
 export function actorKey(
@@ -344,12 +346,12 @@ export const agentMachine: AgentMachine = setup({
     events: {} as AgentMachineEvent,
   },
   actors: {
-    processMessage: fromPromise<AgentResponse, ProcessMessageInput>(
+    processMessage: fromPromise<AgentTurnResponse, ProcessMessageInput>(
       async () => {
         throw new Error("processMessage actor not provided");
       },
     ),
-    executeConfirmedAction: fromPromise<AgentResponse, ExecuteActionInput>(
+    executeConfirmedAction: fromPromise<AgentTurnResponse, ExecuteActionInput>(
       async () => {
         throw new Error("executeConfirmedAction actor not provided");
       },
@@ -475,6 +477,7 @@ export const agentMachine: AgentMachine = setup({
               event.error instanceof AIProviderDeclinedError
                 ? event.error.message
                 : agentTurnFailedMessage,
+              event.error,
             ),
             attachments: [],
             signal: undefined,
@@ -644,7 +647,10 @@ export const agentMachine: AgentMachine = setup({
             target: "awaitingConfirmation",
             actions: assign(({ event }) => ({
               error: getErrorMessage(event.error, "Unknown error"),
-              response: failedResponse(ACTION_FAILED),
+              response: failedResponse(
+                approvedActionFailedMessage,
+                event.error,
+              ),
               activeConfirmation: null,
               signal: undefined,
             })),
@@ -653,7 +659,10 @@ export const agentMachine: AgentMachine = setup({
             target: "idle",
             actions: assign(({ event }) => ({
               error: getErrorMessage(event.error, "Unknown error"),
-              response: failedResponse(ACTION_FAILED),
+              response: failedResponse(
+                approvedActionFailedMessage,
+                event.error,
+              ),
               pendingConfirmations: [],
               activeConfirmation: null,
               signal: undefined,

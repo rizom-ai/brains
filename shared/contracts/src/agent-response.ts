@@ -19,6 +19,10 @@ import {
 export const agentTurnFailedMessage =
   "I could not answer this one because something went wrong. Send it again if it still matters.";
 
+/** The same of an approved action that broke off: it may have run already. */
+export const approvedActionFailedMessage =
+  "Something went wrong while I was doing this, so I cannot say whether it was done. Check before you ask for it again.";
+
 type PendingConfirmationSchema = z.ZodObject<{
   playbookStep: z.ZodOptional<z.ZodString>;
   playbookLabel: z.ZodOptional<z.ZodString>;

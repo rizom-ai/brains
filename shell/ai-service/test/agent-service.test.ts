@@ -12,7 +12,11 @@ import {
   createSilentLogger,
   waitUntil,
 } from "@brains/test-utils";
-import { agentTurnFailedMessage } from "@brains/contracts";
+import {
+  agentTurnFailedMessage,
+  approvedActionFailedMessage,
+  parseAgentResponse,
+} from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { MCPService, type IMCPService, type Tool } from "@brains/mcp-service";
 import { createMockMessageBus } from "@brains/messaging-service/test";
@@ -2264,7 +2268,12 @@ describe("AgentService", () => {
         });
 
         expect(response.text).toBe(agentTurnFailedMessage);
-        expect(JSON.stringify(response)).not.toMatch(/org-SECRET|gpt-x|Rate/);
+        // The cause is beside the answer for operator tools such as the
+        // evaluations; what every interface reads of it has no such field.
+        expect(response.failureCause).toBe(failure.message);
+        expect(JSON.stringify(parseAgentResponse(response))).not.toMatch(
+          /org-SECRET|gpt-x|Rate/,
+        );
         expect(logged.error).toHaveBeenCalledTimes(1);
         expect(logged.error).toHaveBeenCalledWith("Agent turn failed", {
           conversationId: "matrix:room1",
@@ -2369,7 +2378,9 @@ describe("AgentService", () => {
       });
       expect(response.text).toContain("could not answer");
       expect(response.error).toBe(response.text);
-      expect(JSON.stringify(response)).not.toContain("private runtime details");
+      expect(JSON.stringify(parseAgentResponse(response))).not.toContain(
+        "private runtime details",
+      );
     });
 
     it("tells the user plainly when the AI provider declined the turn", async () => {
@@ -4782,7 +4793,7 @@ describe("AgentService", () => {
             role: "assistant",
             content: expect.stringContaining(
               state === "output-error"
-                ? "Storage is full"
+                ? approvedActionFailedMessage
                 : 'Saved note "Roadmap".',
             ),
             metadata: expect.objectContaining({
@@ -4908,8 +4919,12 @@ describe("AgentService", () => {
       );
     });
 
-    it("saves a terminal approval card when the confirmed tool throws", async () => {
+    it("saves a terminal approval card when the confirmed tool throws, and logs why once", async () => {
       setupConfirmationResponse("Deleted.");
+      const failure = new Error("Database unavailable at /srv/private.db");
+      const logged = createMockLogger();
+      const addMessage = mock(mockConversationService.addMessage);
+      mockConversationService.addMessage = addMessage;
 
       const deleteTool: Tool = {
         name: "delete_note",
@@ -4917,7 +4932,7 @@ describe("AgentService", () => {
         inputSchema: { noteId: z.string() },
         visibility: "trusted",
         handler: mock(async () => {
-          throw new Error("Database unavailable");
+          throw failure;
         }),
       };
       mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
@@ -4929,7 +4944,7 @@ describe("AgentService", () => {
         mockConversationService,
         mockCharacterService,
         mockProfileService,
-        logger,
+        logged,
         { agentFactory: mockAgentFactory },
       );
 
@@ -4948,9 +4963,22 @@ describe("AgentService", () => {
           kind: "tool-approval",
           id,
           state: "output-error",
-          error: "Database unavailable",
+          error: approvedActionFailedMessage,
         }),
       );
+      expect(response.failureCause).toBe(failure.message);
+      expect(JSON.stringify(parseAgentResponse(response))).not.toContain(
+        "Database",
+      );
+      expect(JSON.stringify(addMessage.mock.calls)).not.toContain("Database");
+      expect(logged.error).toHaveBeenCalledTimes(1);
+      expect(logged.error).toHaveBeenCalledWith("Approved action failed", {
+        conversationId: "test-conversation",
+        interfaceType: adminConfirmationContext.interfaceType,
+        approvalId: id,
+        toolName: "delete_note",
+        error: failure,
+      });
       expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
         expect.objectContaining({
           conversationId: "test-conversation",
@@ -4964,6 +4992,60 @@ describe("AgentService", () => {
             ],
           }),
         }),
+      );
+    });
+
+    it("logs why an approved action failed where the place may not hear it", async () => {
+      setupConfirmationResponse("Deleted.");
+      const failure = new Error("Database unavailable at /srv/private.db");
+      const logged = createMockLogger();
+      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+        {
+          pluginId: "test",
+          tool: {
+            name: "delete_note",
+            description: "Delete note",
+            inputSchema: { noteId: z.string() },
+            visibility: "admin" as const,
+            handler: mock(async () => {
+              throw failure;
+            }),
+          },
+        },
+      ]);
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logged,
+        { agentFactory: mockAgentFactory },
+      );
+      const inTeamRoom = {
+        ...adminConfirmationContext,
+        audience: {
+          permissionLevel: "trusted" as const,
+          directMessages: true,
+        },
+      };
+      const id = approvalIdOf(
+        await service.chat("delete my note", "test-conversation", inTeamRoom),
+      );
+
+      const response = await service.confirmPendingAction(
+        "test-conversation",
+        true,
+        id,
+        inTeamRoom,
+      );
+
+      expect(JSON.stringify(parseAgentResponse(response))).not.toContain(
+        "Database",
+      );
+      expect(logged.error).toHaveBeenCalledTimes(1);
+      expect(logged.error).toHaveBeenCalledWith(
+        "Approved action failed",
+        expect.objectContaining({ error: failure }),
       );
     });
 

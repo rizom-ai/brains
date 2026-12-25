@@ -184,6 +184,7 @@ export {
   type AttachmentCardData,
   type AttachmentCard,
   agentTurnFailedMessage,
+  approvedActionFailedMessage,
   askedBeforeSchema,
   type AskedBefore,
   type SourceCitation,
