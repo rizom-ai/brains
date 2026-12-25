@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1203
+
+### Patch Changes
+
+- [#1943](https://github.com/rizom-ai/brains/pull/1943) [`ae877dc`](https://github.com/rizom-ai/brains/commit/ae877dc1edc8b3982a54b7c5383d11f9c536124b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio keeps edits made while a save is in progress. Restoring a browser draft based on an older version pauses autosave and asks before replacing newer work.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1203
+  - @brains/operator-view-react@0.2.0-alpha.1203
+  - @brains/app-ui-react@0.2.0-alpha.1203
+  - @brains/brand-rizom@0.2.0-alpha.1203
+  - @brains/console-theme@0.2.0-alpha.1203
+  - @brains/contracts@0.2.0-alpha.1203
+  - @brains/document@0.2.0-alpha.1203
+  - @brains/installable@0.2.0-alpha.1203
+  - @brains/utils@0.2.0-alpha.1203
+
 ## 0.2.0-alpha.1202
 
 ### Patch Changes
