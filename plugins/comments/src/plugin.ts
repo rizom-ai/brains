@@ -29,6 +29,10 @@ import {
 import { getErrorMessage } from "@brains/utils/error";
 import { comment } from "./entity/comment-entity";
 import { commentFieldsSchema } from "./entity/schema";
+import {
+  COMMENTS_WORKSPACE_ID,
+  registerCommentsWorkspace,
+} from "./lib/comments-workspace";
 import { ThreadFeed } from "./lib/thread-feed";
 import {
   COMMENTS_INSTRUCTIONS,
@@ -164,6 +168,19 @@ export const commentsPackage: ServicePackageDefinition<
         }),
       };
       if (runtime.executionOnly) return state;
+
+      // Studio runs in the web process, which alone has a ready phase.
+      runtime.ready(async () => {
+        await registerCommentsWorkspace(runtime, {
+          store,
+          titleOf: (entry) => runtime.entityShapes.displayTitle(entry),
+          entityTypes: () => runtime.entityReads.getEntityTypes(),
+        });
+      });
+      // Registered with or without Studio, so withdrawn either way.
+      context.lifecycle.onCleanup(async () => {
+        await runtime.studio.unregister(COMMENTS_WORKSPACE_ID);
+      });
 
       // Whoever has an entry open hears of a thread changed in any process.
       const feed = new ThreadFeed();
