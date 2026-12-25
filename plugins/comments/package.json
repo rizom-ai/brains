@@ -1,7 +1,7 @@
 {
   "name": "@brains/comments",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1231",
+  "version": "0.2.0-alpha.1232",
   "description": "Comments on a passage of an entry, kept as threads that stay with their passage",
   "dependencies": {
     "@brains/contracts": "workspace:*",

@@ -1,5 +1,26 @@
 # @brains/studio
 
+## 0.2.0-alpha.1232
+
+### Patch Changes
+
+- [#2006](https://github.com/rizom-ai/brains/pull/2006) [`44fdb8c`](https://github.com/rizom-ai/brains/commit/44fdb8c9616c1566021d407d11414f7c0501d465) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The generated Deploy workflow now sets up live and nightly backups, which before needed scripts that nothing could run. With the repository variable `BRAIN_VOLUME_DEVICE` the first deploy puts a new server's data on a backup volume; `move_to_backup_volume` on a dispatched Deploy does it for a brain that already runs; `BRAIN_NIGHTLY_BACKUP` installs the nightly backup. New instances' `.env.schema` names the settings it needs. Run `brain init . --deploy` to update the workflow of an existing instance.
+
+  A brain with nightly backups warns when the newest stored backup is more than 50 hours old. Studio Home tells an admin from when it is, and so does the log. `/health/operate` lists the check as `warning`, a new status that leaves the brain operational and the answer 200, so a deploy still goes out; `brains-ops verify-user` prints it. The nightly backup is not installed for a brain with Matrix, which no backup covers yet.
+
+  A second deploy waits for the one that is running, instead of failing on its locks.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1232
+  - @brains/app-ui-react@0.2.0-alpha.1232
+  - @brains/brand-rizom@0.2.0-alpha.1232
+  - @brains/console-theme@0.2.0-alpha.1232
+  - @brains/contracts@0.2.0-alpha.1232
+  - @brains/document@0.2.0-alpha.1232
+  - @brains/installable@0.2.0-alpha.1232
+  - @brains/operator-view-react@0.2.0-alpha.1232
+  - @brains/utils@0.2.0-alpha.1232
+
 ## 0.2.0-alpha.1231
 
 ### Patch Changes

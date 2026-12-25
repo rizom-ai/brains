@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1232
+
+### Minor Changes
+
+- [#2010](https://github.com/rizom-ai/brains/pull/2010) [`aeb09dc`](https://github.com/rizom-ai/brains/commit/aeb09dcdacc9e5cca856ff7799aaad628ebdba50) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deployed brain can be restored on a new server from a nightly backup. `deploy/scripts/place-restored-brain.ts` puts a restored and approved brain into the directories a deploy mounts, checks every file, and refuses a server that already holds a brain. The first deploy after it needs no exception: the predeploy backup recognizes data that is still exactly what was placed, names the recovery point and lets the deploy go on. `brain restore` writes `recovery-point.json` for this. The deployment guide has the whole procedure. Run `brain init . --deploy` to add the script to an existing instance.
+
+- [#2006](https://github.com/rizom-ai/brains/pull/2006) [`44fdb8c`](https://github.com/rizom-ai/brains/commit/44fdb8c9616c1566021d407d11414f7c0501d465) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The generated Deploy workflow now sets up live and nightly backups, which before needed scripts that nothing could run. With the repository variable `BRAIN_VOLUME_DEVICE` the first deploy puts a new server's data on a backup volume; `move_to_backup_volume` on a dispatched Deploy does it for a brain that already runs; `BRAIN_NIGHTLY_BACKUP` installs the nightly backup. New instances' `.env.schema` names the settings it needs. Run `brain init . --deploy` to update the workflow of an existing instance.
+
+  A brain with nightly backups warns when the newest stored backup is more than 50 hours old. Studio Home tells an admin from when it is, and so does the log. `/health/operate` lists the check as `warning`, a new status that leaves the brain operational and the answer 200, so a deploy still goes out; `brains-ops verify-user` prints it. The nightly backup is not installed for a brain with Matrix, which no backup covers yet.
+
+  A second deploy waits for the one that is running, instead of failing on its locks.
+
 ## 0.2.0-alpha.1231
 
 ### Patch Changes
