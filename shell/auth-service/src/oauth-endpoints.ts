@@ -36,6 +36,7 @@ import {
   stringEntries,
 } from "./http-responses";
 import { htmlResponse, redirectTargetSource } from "./http-responses";
+import { AttemptLimiter, type AttemptLimits } from "./attempt-limiter";
 import { OAuthClientMaintenanceSupervisor } from "./oauth-client-maintenance-supervisor";
 import { normalizeIssuer } from "@brains/plugins";
 import { renderAuthorizePage, unauthorizedHtmlResponse } from "./pages";
@@ -43,9 +44,11 @@ import type { ValidAuthorizationRequest } from "./types";
 import type { SignInApprovalStore } from "./sign-in-approval-store";
 
 const AUTHORIZATION_APPROVAL_TOKEN_TTL_SECONDS = 10 * 60;
-const CLIENT_REGISTRATION_RATE_LIMIT = 30;
-const CLIENT_REGISTRATION_GLOBAL_RATE_LIMIT = 300;
-const CLIENT_REGISTRATION_RATE_WINDOW_SECONDS = 60;
+const CLIENT_REGISTRATION_LIMITS: AttemptLimits = {
+  perSource: 30,
+  overall: 300,
+  windowSeconds: 60,
+};
 const UNKNOWN_CLIENT_REGISTRATION_SOURCE = "unknown";
 const UNCONSENTED_CLIENT_RETENTION_SECONDS = 7 * 24 * 60 * 60;
 const DEFAULT_CLIENT_PRUNE_INTERVAL_MS = 60 * 60 * 1000;
@@ -190,8 +193,9 @@ export class OAuthEndpoints {
     string,
     AuthorizationApprovalTokenState
   >();
-  private readonly clientRegistrationAttempts = new Map<string, number[]>();
-  private globalClientRegistrationAttempts: number[] = [];
+  private readonly clientRegistrations = new AttemptLimiter(
+    CLIENT_REGISTRATION_LIMITS,
+  );
   private clientMaintenanceSupervisor:
     OAuthClientMaintenanceSupervisor | undefined;
   private clientMaintenanceStopPromise: Promise<void> | undefined;
@@ -530,14 +534,16 @@ export class OAuthEndpoints {
     issuer: string,
     visitorAddress?: string,
   ): Promise<Response> {
-    if (!this.consumeClientRegistrationAttempt(visitorAddress)) {
+    if (
+      !this.clientRegistrations.admit(clientRegistrationSource(visitorAddress))
+    ) {
       return jsonResponse(
         {
           error: "temporarily_unavailable",
           error_description: "Client registration rate limit exceeded",
         },
         429,
-        { "Retry-After": String(CLIENT_REGISTRATION_RATE_WINDOW_SECONDS) },
+        { "Retry-After": String(CLIENT_REGISTRATION_LIMITS.windowSeconds) },
       );
     }
 
@@ -560,45 +566,6 @@ export class OAuthEndpoints {
       }
       throw error;
     }
-  }
-
-  private consumeClientRegistrationAttempt(
-    visitorAddress: string | undefined,
-  ): boolean {
-    const now = Math.floor(Date.now() / 1000);
-    const windowStart = now - CLIENT_REGISTRATION_RATE_WINDOW_SECONDS;
-    this.globalClientRegistrationAttempts =
-      this.globalClientRegistrationAttempts.filter(
-        (attemptedAt) => attemptedAt > windowStart,
-      );
-    if (
-      this.globalClientRegistrationAttempts.length >=
-      CLIENT_REGISTRATION_GLOBAL_RATE_LIMIT
-    ) {
-      return false;
-    }
-
-    for (const [source, attempts] of this.clientRegistrationAttempts) {
-      const activeAttempts = attempts.filter(
-        (attemptedAt) => attemptedAt > windowStart,
-      );
-      if (activeAttempts.length === 0) {
-        this.clientRegistrationAttempts.delete(source);
-      } else if (activeAttempts.length !== attempts.length) {
-        this.clientRegistrationAttempts.set(source, activeAttempts);
-      }
-    }
-
-    const source = clientRegistrationSource(visitorAddress);
-    const attempts = this.clientRegistrationAttempts.get(source) ?? [];
-    if (attempts.length >= CLIENT_REGISTRATION_RATE_LIMIT) {
-      return false;
-    }
-
-    attempts.push(now);
-    this.clientRegistrationAttempts.set(source, attempts);
-    this.globalClientRegistrationAttempts.push(now);
-    return true;
   }
 
   async startClientMaintenance(): Promise<void> {
