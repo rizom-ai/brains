@@ -4,6 +4,7 @@ import {
   type UserPermissionLevel,
 } from "@brains/templates";
 import { z } from "@brains/utils/zod";
+import type { AnswerReaders } from "@brains/contracts";
 import type { ToolContext } from "@brains/mcp-service";
 import type { ChatContext } from "./chat-context";
 
@@ -95,6 +96,22 @@ export function groupReadContext(
           groupIds.forEach((id) => groupReads.add(id)),
       }
     : {};
+}
+
+/** Who reads what a turn says, for the jobs it starts; unset when unknown. */
+export function readersContext(turn: {
+  userPermissionLevel?: UserPermissionLevel | undefined;
+  shared: boolean;
+  groupId: string | undefined;
+  groupReads: Set<string> | undefined;
+}): Pick<ToolContext, "readers"> {
+  const { userPermissionLevel: permissionLevel, shared, groupId } = turn;
+  const readers: AnswerReaders | undefined = shared
+    ? permissionLevel && permissionLevel !== "admin"
+      ? { kind: "place", permissionLevel, ...(groupId && { groupId }) }
+      : undefined
+    : turn.groupReads && { kind: "asker" };
+  return readers ? { readers } : {};
 }
 
 /** The level a turn's caller acts at: their own, wherever they ask. */

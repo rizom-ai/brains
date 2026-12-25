@@ -66,7 +66,7 @@ describe("what Studio says after a refine was confirmed", () => {
     ).toEqual({
       state: "writing",
       tone: "info",
-      text: "Refining 3 notes into one. They are removed once it is saved.",
+      text: "Refining 3 notes into one. The originals will stay in Notes.",
     });
   });
 
@@ -87,7 +87,7 @@ describe("what Studio says after a refine was confirmed", () => {
     ).toEqual({
       state: "done",
       tone: "success",
-      text: "Refined 3 notes into “Push beats pull”. The notes were removed.",
+      text: "Refined 3 notes into “Push beats pull”. The originals are still in Notes.",
     });
   });
 
@@ -110,13 +110,15 @@ describe("what Studio says after a refine was confirmed", () => {
     const one = { ...outcome, count: 1 };
 
     expect(refineNotice(one, "refined-note", [])?.text).toBe(
-      "Refining the note. It is removed once the refined note is saved.",
+      "Refining the note. The original will stay in Notes.",
     );
     expect(
       refineNotice(one, "refined-note", [
         entry("dashboard-drop-off", { title: "Push beats pull" }),
       ])?.text,
-    ).toBe("Refined the note into “Push beats pull”. The note was removed.");
+    ).toBe(
+      "Refined the note into “Push beats pull”. The original is still in Notes.",
+    );
     expect(
       refineNotice(one, "refined-note", [
         entry("dashboard-drop-off", { status: "failed" }),
@@ -141,15 +143,15 @@ describe("refining entries that are on the site", () => {
     expect(refineSiteWarning([draft])).toBeNull();
   });
 
-  it("names how many are on the site and that they come off it", () => {
+  it("names how many are on the site and that they stay there", () => {
     expect(refineSiteWarning([live])).toBe(
-      "It is on the site: refining takes it off the site.",
+      "The original will stay on the site.",
     );
     expect(refineSiteWarning([draft, live, switched])).toBe(
-      "2 of them are on the site: refining takes them off the site.",
+      "2 originals will stay on the site.",
     );
     expect(refineSiteWarning([draft, live])).toBe(
-      "1 of them is on the site: refining takes it off the site.",
+      "1 original will stay on the site.",
     );
   });
 });

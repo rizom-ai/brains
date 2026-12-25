@@ -61,6 +61,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     >;
     retiredFields: FieldNamesSchema;
     translatedFields: FieldNamesSchema;
+    guardedFields: FieldNamesSchema;
     actionPolicy: z.ZodOptional<typeof entityActionPolicyRuleSchema>;
     projectionSource: z.ZodOptional<z.ZodBoolean>;
     projectionSourceRole: z.ZodOptional<
@@ -81,6 +82,17 @@ export const entityDefinitionConfigSchema: z.ZodObject<
       >
     >;
     consumesSources: FieldNamesSchema;
+    supersedesSources: FieldNamesSchema;
+    freezesReferences: z.ZodOptional<
+      z.ZodObject<
+        {
+          field: z.ZodString;
+          statuses: z.ZodArray<z.ZodString>;
+          types: z.ZodArray<z.ZodString>;
+        },
+        z.core.$strict
+      >
+    >;
     requiresGroupingMembership: z.ZodOptional<z.ZodBoolean>;
     fixedVisibility: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
     publish: z.ZodOptional<
@@ -108,6 +120,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
   deletedHistory: z.enum(["kept", "purged"]).optional(),
   retiredFields: fieldNamesSchema,
   translatedFields: fieldNamesSchema,
+  guardedFields: fieldNamesSchema,
   actionPolicy: entityActionPolicyRuleSchema.optional(),
   projectionSource: z.boolean().optional(),
   projectionSourceRole: z
@@ -125,6 +138,14 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     .strictObject({ label: z.string().min(1), multiple: z.boolean() })
     .optional(),
   consumesSources: fieldNamesSchema,
+  supersedesSources: fieldNamesSchema,
+  freezesReferences: z
+    .strictObject({
+      field: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/),
+      statuses: z.array(z.string().min(1)).min(1),
+      types: z.array(z.string().min(1)).min(1),
+    })
+    .optional(),
   requiresGroupingMembership: z.boolean().optional(),
   fixedVisibility: canonicalContentVisibilitySchema.optional(),
   publish: z

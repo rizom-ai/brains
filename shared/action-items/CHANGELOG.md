@@ -1,5 +1,131 @@
 # @brains/action-items
 
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1230
+  - @brains/contracts@0.2.0-alpha.1230
+  - @brains/utils@0.2.0-alpha.1230
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1229
+  - @brains/contracts@0.2.0-alpha.1229
+  - @brains/utils@0.2.0-alpha.1229
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1228
+  - @brains/contracts@0.2.0-alpha.1228
+  - @brains/utils@0.2.0-alpha.1228
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- Updated dependencies [[`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce)]:
+  - @brains/sdk@0.2.0-alpha.1227
+  - @brains/contracts@0.2.0-alpha.1227
+  - @brains/utils@0.2.0-alpha.1227
+
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1226
+  - @brains/contracts@0.2.0-alpha.1226
+  - @brains/utils@0.2.0-alpha.1226
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- [#2020](https://github.com/rizom-ai/brains/pull/2020) [`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Who carries a project, and who asked to, now changes only through the carrier actions: asking, and an Admin's decision. Before, a Trusted member could name themselves by saving the brief on the drive. Any other save keeps the carrier as it was, and a new brief made on the drive has none. The brief's file in the content folder still holds the carrier, so a brain restored from its files keeps it, and an operator who edits that file still changes it.
+
+  A member of a group can take a Board card that is kept for their group, from the project's page. The Board now lists, opens and counts such a card for them too, and lets them move it, plan it, write a note on it and change its project if they may edit cards. Nobody outside the group sees or counts it, and the assistant's Board tools leave it out. Take, and asking to carry a project, now need the right to edit cards or projects, by role or through a group, and are shown only to people who have it.
+
+  On a project's page, a card added with **Review as card** appears at once. **Review as card** is offered only where the card can be linked: for an active decision shared with the team, on a Board whose cards are shared. A card assigned to someone without an account counts as theirs, not as unclaimed or to take.
+
+  On the Board, a project's Done count is every finished card rather than at most 20, the project's counts and blocked cards stay those of the whole project while **Assigned to me** is on, and an empty Done column no longer speaks of the last 14 days. A card whose title is too long for its heading keeps the whole title in its text.
+
+- Updated dependencies [[`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0), [`a9d457e`](https://github.com/rizom-ai/brains/commit/a9d457e472a1bf1eb62de518983cf9815ac7beaa), [`3ee6d24`](https://github.com/rizom-ai/brains/commit/3ee6d24d506ea81520f6337481157659bde7c903)]:
+  - @brains/contracts@0.2.0-alpha.1225
+  - @brains/sdk@0.2.0-alpha.1225
+  - @brains/utils@0.2.0-alpha.1225
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- Updated dependencies [[`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33)]:
+  - @brains/contracts@0.2.0-alpha.1224
+  - @brains/sdk@0.2.0-alpha.1224
+  - @brains/utils@0.2.0-alpha.1224
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1223
+  - @brains/contracts@0.2.0-alpha.1223
+  - @brains/utils@0.2.0-alpha.1223
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1222
+  - @brains/contracts@0.2.0-alpha.1222
+  - @brains/utils@0.2.0-alpha.1222
+
+## 0.2.0-alpha.1221
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1221
+  - @brains/contracts@0.2.0-alpha.1221
+  - @brains/utils@0.2.0-alpha.1221
+
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- [#2015](https://github.com/rizom-ai/brains/pull/2015) [`524f7bf`](https://github.com/rizom-ai/brains/commit/524f7bf0a6817014a9ec1149ebbbb22ecce8febd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Track commitments, dependencies and milestones in Projects. Store reviews and brain assignments as shared or restricted Markdown records, check personal follow-ups in For you, review cross-project work and turn a weekly pulse into a draft playbook.
+- Updated dependencies [[`6597fdd`](https://github.com/rizom-ai/brains/commit/6597fdd9c58684dd53fe208aaa666aea85f81656), [`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3)]:
+  - @brains/contracts@0.2.0-alpha.1220
+  - @brains/utils@0.2.0-alpha.1220
+  - @brains/sdk@0.2.0-alpha.1220
+
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1219
+  - @brains/contracts@0.2.0-alpha.1219
+  - @brains/utils@0.2.0-alpha.1219
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- Updated dependencies [[`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c)]:
+  - @brains/utils@0.2.0-alpha.1218
+  - @brains/sdk@0.2.0-alpha.1218
+  - @brains/contracts@0.2.0-alpha.1218
+
 ## 0.2.0-alpha.1217
 
 ### Patch Changes

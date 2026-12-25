@@ -237,6 +237,79 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       await (await request(member, `groups/members?${query}`)).json(),
     );
     expect(after.total).toBe(3);
+    for (const [entityType, fields] of [
+      ["review", { kind: "meeting", status: "draft" }],
+      ["milestone", { target: "2027-07-01", status: "active" }],
+      ["assignment", { status: "working" }],
+    ] as const) {
+      const frontmatter = {
+        title: `Team ${entityType}`,
+        initiatives: [value],
+        ...fields,
+      };
+      const body = {
+        entityType,
+        frontmatter: { ...frontmatter, visibility: "shared" },
+        body: "Reviewed with the team.",
+      };
+      expect((await request(member, "entities", body)).status).toBe(403);
+      const result = await request(admin, "entities", body);
+      expect(result.status, await result.clone().text()).toBe(201);
+      const denied = await request(admin, "entities", {
+        entityType,
+        frontmatter: {
+          ...frontmatter,
+          title: `Public ${entityType}`,
+          visibility: "public",
+        },
+        body: "Must not publish.",
+      });
+      expect(denied.ok).toBe(false);
+    }
+    const complete = page.parse(
+      await (await request(member, `groups/members?${query}`)).json(),
+    );
+    expect(complete.total).toBe(6);
+    const winner = claims[0].ok ? admin : member;
+    const openedCard = z
+      .object({ entity: z.object({ contentHash: z.string() }) })
+      .parse(
+        await (
+          await request(winner, `entities?type=action-item&id=${id}`)
+        ).json(),
+      );
+    const milestone = complete.entities.find(
+      (r) => r.entityType === "milestone",
+    )?.id;
+    const planned = await request(winner, "workspace", {
+      id: board,
+      action: {
+        actionId: "plan",
+        input: {
+          id,
+          revision: openedCard.entity.contentHash,
+          commitment: true,
+          project: value,
+          dependsOn: [],
+          milestone,
+        },
+      },
+    });
+    expect(planned.status, await planned.clone().text()).toBe(200);
+    const plannedPage = page.parse(
+      await (await request(member, `groups/members?${query}`)).json(),
+    );
+    expect(
+      plannedPage.entities.find((row) => row.id === id)?.frontmatter,
+    ).toMatchObject({ commitment: true, milestone });
+    expect(complete.entities.map((row) => row.entityType).sort()).toEqual([
+      "action-item",
+      "action-item",
+      "assignment",
+      "decision",
+      "milestone",
+      "review",
+    ]);
     expect(
       after.entities.find(
         (row) => row.entityType === "action-item" && row.id !== id,

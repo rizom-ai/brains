@@ -29,9 +29,9 @@ type Card = z.infer<typeof cardSchema>;
 /** A type whose metadata is its frontmatter and whose content is its body. */
 class CardAdapter extends BaseEntityAdapter<Card, Card["metadata"]> {
   public readonly metadataFromFrontmatter = true;
-  constructor() {
+  constructor(entityType = "card") {
     super({
-      entityType: "card",
+      entityType,
       purpose: "Whole-document import fixture",
       schema: cardSchema,
       frontmatterSchema: cardFields,
@@ -64,6 +64,12 @@ describe("a file imported by directory-sync", () => {
     await migrateEntities(dbConfig, logger);
     const registry = EntityRegistry.createFresh(logger);
     registry.registerEntityType("card", cardSchema, new CardAdapter());
+    registry.registerEntityType(
+      "form",
+      cardSchema.extend({ entityType: z.literal("form") }),
+      new CardAdapter("form"),
+      { storage: "yaml" },
+    );
     service = EntityService.createFresh({
       dbConfig,
       embeddingDbConfig: { url: `file:${root}/embeddings.db` },
@@ -88,8 +94,8 @@ describe("a file imported by directory-sync", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  const write = (text: string): void => {
-    const path = join(root, "brain-data", "card", "a.md");
+  const write = (text: string, file = "card/a.md"): void => {
+    const path = join(root, "brain-data", file);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, text);
   };
@@ -123,6 +129,21 @@ describe("a file imported by directory-sync", () => {
       title: "Two",
       status: "published",
     });
+  });
+
+  it("leaves an emptied YAML file for the write that follows", async () => {
+    const file = "form/a.yaml";
+    write("title: One\nstatus: draft\n", file);
+    expect((await sync.importEntities([file])).imported).toBe(1);
+
+    write("", file);
+    expect(await sync.importEntities([file])).toMatchObject({
+      skipped: 1,
+      quarantined: 0,
+      failed: 0,
+    });
+    write("title: Two\nstatus: draft\n", file);
+    expect((await sync.importEntities([file])).imported).toBe(1);
   });
 
   it("keeps a body that opens with a block of fields under the header", async () => {

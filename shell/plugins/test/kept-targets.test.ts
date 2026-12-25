@@ -143,14 +143,29 @@ describe("the kept records a person's reads may admit", () => {
     expect(await sharing.keptTargets(alice, "prompt")).toEqual([]);
   });
 
-  it("are none for anyone but an active Trusted member", async () => {
+  it("are the same for a guest: a Public account in the group", async () => {
+    expect(await sharing.keptTargets(person("bob", "public"))).toEqual([
+      minutes,
+      plan,
+    ]);
+    expect(await sharing.groups(person("bob", "public"))).toEqual([
+      { groupId: "board", name: "board" },
+    ]);
+    groups = [group("board", ["alice"])];
+    expect(await sharing.keptTargets(person("bob", "public"))).toEqual([]);
+    expect(await sharing.groups(person("bob", "public"))).toEqual([]);
+  });
+
+  it("are none for anyone but an active member who reads below an Admin", async () => {
     expect(await sharing.keptTargets(person("carol"))).toEqual([]);
+    expect(await sharing.keptTargets(person("carol", "public"))).toEqual([]);
     // In the group, but read by role, or not reading at all.
     expect(await sharing.keptTargets(person("bob", "admin"))).toEqual([]);
-    expect(await sharing.keptTargets(person("bob", "public"))).toEqual([]);
-    expect(
-      await sharing.keptTargets(person("bob", "trusted", "suspended")),
-    ).toEqual([]);
+    for (const level of ["trusted", "public"] as const) {
+      const inactive = person("bob", level, "suspended");
+      expect(await sharing.keptTargets(inactive)).toEqual([]);
+      expect(await sharing.groups(inactive)).toEqual([]);
+    }
   });
 
   it("are apart from the groups a right to act is asked of", async () => {
@@ -170,10 +185,15 @@ describe("the kept records a person's reads may admit", () => {
     expect(await sharing.memberGroupNames(person("bob", "admin"))).toEqual([
       "board",
     ]);
+    // What a group may do holds for a guest in it.
+    expect(await sharing.memberGroupNames(person("bob", "public"))).toEqual([
+      "board",
+    ]);
     for (const other of [
       person("carol"),
-      person("bob", "public"),
+      person("carol", "public"),
       person("bob", "trusted", "suspended"),
+      person("bob", "public", "suspended"),
     ])
       expect(await sharing.memberGroupNames(other)).toEqual([]);
     // Read at each call.

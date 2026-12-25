@@ -62,9 +62,20 @@ const SYSTEM_SCOPE = internalFullScope(
   "threads are kept by the brain; who may read one is decided by its entry",
 );
 
+/** The most threads read to find the ones that concern one person. */
+const CONCERNING_READ = 500;
+
 interface Held {
   entity: BaseEntity;
   fields: CommentFields;
+}
+
+/** A thread that is still open to one person, with the entry it is on. */
+export interface ConcerningThread {
+  thread: CommentThread;
+  entry: BaseEntity;
+  /** The person opened it or said something in it. */
+  theirs: boolean;
 }
 
 /**
@@ -89,6 +100,124 @@ export class ThreadStore {
     return (await this.held(entityType, entityId))
       .filter(({ fields }) => !isProposal(fields))
       .map(threadOf);
+  }
+
+  /**
+   * The open threads of an entry, for whoever was already let in to read it:
+   * what the brain is given about an entry someone has open. Never a
+   * proposal, which is for the people it was said among.
+   */
+  async openThreads(
+    entityType: string,
+    entityId: string,
+  ): Promise<CommentThread[]> {
+    return (await this.held(entityType, entityId))
+      .filter(({ fields }) => !isProposal(fields) && !fields.resolved)
+      .map(threadOf);
+  }
+
+  /**
+   * What is still open to one person across the brain, last said first:
+   * the open threads on entries they can read, and what the brain proposes
+   * to them. A resolved thread needs nobody.
+   */
+  async concerning(
+    person: CommentPerson,
+    limit: number,
+  ): Promise<ConcerningThread[]> {
+    if (person.permissionLevel === "public") {
+      throw new CommentRefusal(
+        "permission_denied",
+        "Only people of this brain comment",
+      );
+    }
+    const visibilityScope = permissionToVisibilityScope(person.permissionLevel);
+    const entities = await this.deps.reads.listEntities({
+      entityType: COMMENT_ENTITY_TYPE,
+      options: {
+        // A proposal for some people is restricted whatever its entry is:
+        // who reads a thread is decided below, by its entry and its people.
+        filter: { visibilityScope: SYSTEM_SCOPE },
+        sortFields: [{ field: "updated", direction: "desc" }],
+        limit: CONCERNING_READ,
+      },
+    });
+    const open = entities
+      .map((entity) => ({
+        entity,
+        fields: commentFieldsSchema.parse(entity.metadata),
+      }))
+      .filter(({ fields }) =>
+        isProposal(fields) ? isFor(fields, person) : !fields.resolved,
+      )
+      .map((held) => ({
+        thread: threadOf(held),
+        theirs:
+          held.fields.author === person.userId ||
+          decodeRemarks(held.entity.content).some(
+            ({ by }) => by === person.userId,
+          ),
+      }))
+      .sort(
+        (left, right) =>
+          Date.parse(lastSaid(right.thread)) -
+          Date.parse(lastSaid(left.thread)),
+      );
+    // A thread is read with its entry: one the person cannot read is left out.
+    const keys = new Map(
+      open.map(({ thread }) => [
+        entryKey(thread),
+        { entityType: thread.entityType, id: thread.entityId },
+      ]),
+    );
+    const entries = new Map(
+      await Promise.all(
+        Array.from(keys, async ([key, { entityType, id }]) => {
+          const entry =
+            entityType === COMMENT_ENTITY_TYPE
+              ? null
+              : await this.deps.reads.getEntity({
+                  entityType,
+                  id,
+                  visibilityScope,
+                });
+          return [key, entry] as const;
+        }),
+      ),
+    );
+    return open
+      .flatMap(({ thread, theirs }) => {
+        const entry = entries.get(entryKey(thread));
+        return entry ? [{ thread, entry, theirs }] : [];
+      })
+      .slice(0, limit);
+  }
+
+  /**
+   * The passage of an entry these words are, in the entry's own words, as
+   * the person may read it. Words named from memory must be in the entry:
+   * a thread on words nobody can find would say nothing.
+   */
+  async quoted(
+    entityType: string,
+    entityId: string,
+    quote: string,
+    person: CommentPerson,
+  ): Promise<CommentPassage> {
+    const entry = await this.entry(entityType, entityId, person);
+    const range = locatePassage(entry.content, {
+      quote,
+      before: "",
+      after: "",
+    });
+    const passage = range && passageAt(entry.content, range);
+    if (!passage) {
+      throw new CommentRefusal(
+        "not_found",
+        "Those words are not in the entry. Quote the passage as the entry has it",
+      );
+    }
+    return passage;
   }
 
   /**
@@ -605,6 +734,15 @@ export class ThreadStore {
       fields: commentFieldsSchema.parse(entity.metadata),
     }));
   }
+}
+
+function entryKey(thread: CommentThread): string {
+  return JSON.stringify([thread.entityType, thread.entityId]);
+}
+
+/** When something was last said in a thread. */
+function lastSaid(thread: CommentThread): string {
+  return thread.remarks.at(-1)?.at ?? thread.created;
 }
 
 function noSuchThread(): CommentRefusal {

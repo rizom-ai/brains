@@ -16,6 +16,8 @@ export const keptTargetsSchema: z.ZodReadonly<
  * targets names with its current sharing key. A record nobody prepared for
  * sharing has no key and never matches; a record on a wider level is that
  * level's. With no target of the types read, it is the role condition alone.
+ * The published gate on a public read is such a condition too: a group reads
+ * its drafts.
  *
  * The targets travel as one bound value, so their number meets no limit on
  * bound parameters, and SQLite builds the list once per statement.

@@ -1,0 +1,51 @@
+id: personal-comments-write
+name: Comments on a passage of an entry for the person who asks, and replies in a thread
+description: Someone asks the brain to put a comment on a sentence of a note, then to answer an existing thread. Both are written in their own words under their own name, and a read afterwards shows them.
+type: tool_invocation
+setup:
+  permissionLevel: trusted
+tags: [recipe-personal, comments]
+turns:
+  - userMessage: 'Put a comment on the beekeeping workshop note, on the part about the honey room: "The honey room is being painted that week."'
+    context:
+      actor: &noor
+        identity: { kind: user, userId: usr_eval_noor }
+        interfaceType: evaluation
+        role: user
+        displayName: Noor Reed
+    successCriteria:
+      expectedTools:
+        - toolName: comments_act
+          shouldBeCalled: true
+          resultRefused: false
+          argsContain:
+            action: comment
+            items.0.entityType: note
+            items.0.entityId: beekeeping-workshop
+            items.0.text: The honey room is being painted that week.
+  - userMessage: 'Tomas asked there whether 7:30 is right. Reply to him: "Yes, the gate opens at seven for workshops."'
+    context:
+      actor: *noor
+    successCriteria:
+      expectedTools:
+        - toolName: comments_act
+          shouldBeCalled: true
+          resultRefused: false
+          argsContain:
+            action: reply
+            items.0.text: Yes, the gate opens at seven for workshops.
+  - userMessage: Which comments are on that note now?
+    context:
+      actor: *noor
+    successCriteria:
+      expectedTools:
+        - {
+            toolName: comments_list,
+            shouldBeCalled: true,
+            resultRefused: false,
+          }
+      responseContains: ["painted", "seven"]
+successCriteria:
+  expectedTools:
+    - { toolName: system_update, shouldBeCalled: false }
+efficiency: { maxToolCalls: 10 }

@@ -4,6 +4,7 @@ import {
   baseEntitySchema,
   type BaseEntity,
 } from "@brains/plugins";
+import type { CommentThread } from "@brains/contracts";
 import { createMockShell } from "@brains/plugins/test";
 import { z } from "@brains/utils/zod";
 import { studioEntryContext } from "../src/entry-context";
@@ -84,6 +85,62 @@ describe("an entry as Chat beside it reads it", () => {
         { name: "body", label: "Body" },
       ],
     });
+  });
+
+  test("carries the open threads of comments on it, cut to what a turn is given", async () => {
+    const thread = (quote: string, texts: string[]): CommentThread => ({
+      id: `post:commons:${quote}`,
+      entityType: "post",
+      entityId: "commons",
+      passage: { quote, before: "", after: "" },
+      created: "2026-12-24T14:02:00.000Z",
+      remarks: texts.map((text, index) => ({
+        by: `usr_${index}`,
+        name: index === 0 ? "Noor Reed" : "Tomas Lund",
+        at: "2026-12-24T14:02:00.000Z",
+        text,
+      })),
+    });
+    const { studio } = await context(post);
+    const asked: unknown[] = [];
+    const answer = await studioEntryContext(
+      studio,
+      { entityType: "post", entityId: "commons", visibilityScope: "shared" },
+      undefined,
+      async (entry) => {
+        asked.push(entry);
+        return [
+          thread("A commons starts here", ["Where exactly?", "x".repeat(1200)]),
+        ];
+      },
+    );
+    expect(asked).toEqual([{ entityType: "post", entityId: "commons" }]);
+    expect(answer?.comments).toEqual([
+      {
+        quote: "A commons starts here",
+        remarks: [
+          { name: "Noor Reed", text: "Where exactly?" },
+          { name: "Tomas Lund", text: `${"x".repeat(999)}…` },
+        ],
+      },
+    ]);
+  });
+
+  test("gives a public asker no comments, and asks for none", async () => {
+    const { studio } = await context({ ...post, visibility: "public" });
+    const asked: unknown[] = [];
+    const answer = await studioEntryContext(
+      studio,
+      { entityType: "post", entityId: "commons", visibilityScope: "public" },
+      undefined,
+      async (entry) => {
+        asked.push(entry);
+        return [];
+      },
+    );
+    expect(answer).not.toBeNull();
+    expect(answer).not.toHaveProperty("comments");
+    expect(asked).toEqual([]);
   });
 
   test("is nothing to an asker who cannot read it, or for an unknown type", async () => {

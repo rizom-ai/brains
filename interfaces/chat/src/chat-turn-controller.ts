@@ -335,15 +335,31 @@ export class ChatTurnController {
     return isMention || !platformConfig.requireMention;
   }
 
-  private async handlePromptAction(event: ActionEvent): Promise<void> {
-    if (!event.thread || !event.value) return;
+  /**
+   * Where a clicked button is, and what it carries, when the bot may act
+   * there. What the click runs answers through the thread registry, which has
+   * forgotten a thread idle for an hour and every thread at a restart, so the
+   * click's own thread is remembered before anything runs.
+   */
+  private clicked(
+    event: ActionEvent,
+  ): { platform: ChatPlatform; thread: ChatThread; value: string } | undefined {
+    const { thread, value } = event;
+    if (!thread || !value) return undefined;
     const platform = event.adapter.name;
-    if (!isEnabledChatPlatform(this.deps.config, platform)) return;
+    if (!isEnabledChatPlatform(this.deps.config, platform)) return undefined;
+    if (!shouldHandleChatAction(thread, this.getPlatformConfig(thread)))
+      return undefined;
+    this.deps.threadRegistry.set(thread, this.deps.owner);
+    return { platform, thread, value };
+  }
 
-    const thread = event.thread;
-    if (!shouldHandleChatAction(thread, this.getPlatformConfig(thread))) return;
+  private async handlePromptAction(event: ActionEvent): Promise<void> {
+    const click = this.clicked(event);
+    if (!click) return;
+    const { platform, thread, value } = click;
 
-    const action = this.deps.promptActions.get(event.value);
+    const action = this.deps.promptActions.get(value);
     if (action?.threadId !== thread.id) {
       await thread.post(
         formatChatNoticePayload(
@@ -353,7 +369,7 @@ export class ChatTurnController {
       );
       return;
     }
-    this.deps.promptActions.consume(event.value);
+    this.deps.promptActions.consume(value);
 
     const identity = await this.identityOf(platform, thread, event.user);
     const { permissionLevel: userPermissionLevel, isAnchor } = identity;
@@ -433,17 +449,14 @@ export class ChatTurnController {
   }
 
   private async handleApprovalAction(event: ActionEvent): Promise<void> {
-    if (!event.thread || !event.value) return;
-    const platform = event.adapter.name;
-    if (!isEnabledChatPlatform(this.deps.config, platform)) return;
-
-    const thread = event.thread;
-    if (!shouldHandleChatAction(thread, this.getPlatformConfig(thread))) return;
+    const click = this.clicked(event);
+    if (!click) return;
+    const { platform, thread, value } = click;
 
     const conversationId = getChatConversationId(platform, thread.id);
     const approvalIds =
       await this.deps.responseCoordinator.getPendingApprovalIds(conversationId);
-    if (!approvalIds.has(event.value)) {
+    if (!approvalIds.has(value)) {
       await thread.post(
         formatChatNoticePayload("That approval is no longer pending."),
       );
@@ -455,7 +468,7 @@ export class ChatTurnController {
     await this.deps.responseCoordinator.confirmApproval({
       thread,
       conversationId,
-      approvalId: event.value,
+      approvalId: value,
       confirmed:
         event.actionId === APPROVAL_CONFIRM_ACTION ||
         event.actionId === APPROVAL_PLAYBOOK_ACTION,
