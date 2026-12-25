@@ -21,6 +21,10 @@ The brain reaches comments through the package's operations, as the person who a
 
 Studio serves these under `/studio/api/comments`; the drive serves them under `.brain/comments` for the Obsidian and Neovim plugins.
 
+## The Comments page
+
+In Studio, under Home: the open threads on entries the reader can read and what the brain suggests to them, last said first. Its badge counts what others said since the reader last opened the page, and every suggestion still waiting. Home's "Needs you" lists a suggestion, and an answer in a thread the reader takes part in.
+
 ## Rules
 
 - Whoever can read an entry can read, open, answer, resolve and reopen its threads. Who opened a thread, and an admin, can remove it. Someone without an account cannot comment.

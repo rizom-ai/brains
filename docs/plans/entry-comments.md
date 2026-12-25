@@ -2,7 +2,7 @@
 
 ## Status
 
-Phases 1 to 8 are built: the thread and its store, Studio, the drive, the Obsidian plugin, Neovim, and the brain reading and writing comments for whoever asks. Phase 9, comments proposed from conversations, is built for rooms about an entry and for channels that link to one. Studio was tried on a running brain; the Obsidian panel was not tried in Obsidian, and Neovim only headless. Proposing was tried against a real model through the plugin's evals, and accepting and dismissing in Studio on a running brain; no live message, from a channel or a room, has gone through it. Mockup: [entry-comments-mockup.html](./entry-comments-mockup.html).
+Phases 1 to 8 are built: the thread and its store, Studio, the drive, the Obsidian plugin, Neovim, and the brain reading and writing comments for whoever asks. Phase 9, comments proposed from conversations, is built for rooms about an entry and for channels that link to one; Studio, the Obsidian plugin and Neovim show the proposals, with accept and dismiss. Studio was tried on a running brain; the Obsidian panel was not tried in Obsidian, and Neovim only headless. The proposals in the two editors were tried in neither real application: the Obsidian panel only through its model's tests, Neovim's list only headless. Proposing was tried against a real model through the plugin's evals, and accepting and dismissing in Studio on a running brain; no live message, from a channel or a room, has gone through it. Mockup: [entry-comments-mockup.html](./entry-comments-mockup.html).
 
 People who read the same entry have no way to remark on a passage of it. A room about an entry ([team-rooms.md](./team-rooms.md), phase 4) is a conversation beside the entry: it quotes a passage as text, but nothing marks the passage, nothing is resolved, and someone who joins later reads only from their invitation on. A comment is an annotation on the content, as in a shared document: on these words, for everyone who can read them, until it is resolved.
 
@@ -40,6 +40,7 @@ Someone who can read an entry selects a passage and comments on it. Everyone els
 - **Whoever can read the entry can comment.** The service reads the entry at the person's own scope before every list and every action; an entry they cannot read is the same as none. Public level never comments. Resolving and reopening is for every reader; removing a thread for its opener or an admin.
 - **A thread is never more open than its entry.** It takes the stricter of its entry's visibility and `shared`, and follows the entry when that changes. It moves with a renamed entry and goes with a removed one.
 - **The brain acts as the person who asks.** What it reads is what that person may read in the place they asked; what it writes is kept under their name, in their words. Someone the brain has no account for, such as a guest in a channel, reads and writes no comments through it. A comment the brain opens must be on words the entry has: it is refused otherwise, since a thread on words nobody can find says nothing. It removes no thread, and neither accepts nor dismisses a suggestion.
+- **People hear of comments on one page.** Studio's Comments page, under Home, lists every open thread on an entry the reader can read, last said first, and what the brain suggests to them. The navigation counts what is new to them since they last opened the page, and every suggestion still waiting. Home's "Needs you" names only what waits for the reader: a suggestion, and an answer in a thread they take part in. An entry has no recorded writer, so the page tells everyone who can read the entry instead of its writer alone. A resolved thread is not listed.
 - **One list, one act.** `comments:list` gives the threads of an entry; `comments:act` opens a thread, answers, resolves, reopens, attaches again or removes. Each names the person: their id, name and level. `comments:wait` answers when the threads of an entry change. Studio's routes and the drive's `.brain/comments` call are doors to the same three.
 - **Two replies at once both land.** A thread is written only over the version that was read, and tried again over the newer one when it lost.
 - **Every brain with Studio has comments.** The package is in the `web` bundle.
@@ -91,7 +92,7 @@ Someone who can read an entry selects a passage and comments on it. Everyone els
 4. Each is proposed under a key made of the conversation and the message's position.
    - Proposed before, accepted or not → nothing happens.
    - Nothing keeps comments in this brain → nothing happens.
-5. The proposal shows beside the entry in Studio, under **Suggested from conversations**, to the people it was said among.
+5. The proposal shows beside the entry in Studio, in the Obsidian plugin's Comments panel and in Neovim's `:Brain comments` list, under **Suggested from conversations**, to the people it was said among.
    - **Add to comments** → it is a thread, for everyone who can read the entry.
    - **Dismiss** → it is deleted.
 
@@ -105,15 +106,15 @@ Someone who can read an entry selects a passage and comments on it. Everyone els
 6. **The drive and Obsidian.** `.brain/comments`; the type off the drive and out of vaults; a Comments panel in the Rizom Brain plugin, with the passages marked in the note.
 7. **Neovim.** `brain vault --json` passes comments on; `:Brain comments` lists the threads of the buffer, with comment, answer and resolve.
 8. **The brain knows.** Open threads are part of what the brain is given about an entry someone has open in Studio or talks about in the entry's room (`comments:open-threads`, on the entry context Studio answers). The brain lists an entry's threads, and comments, replies, resolves and reopens for the person who asks, through the plugin's operations (`comments_list`, `comments_act`).
-9. **Proposed from conversations.** `comments:propose`, accept and dismiss; the suggestions beside the entry in Studio; the comment extractor in the channel pickup, for a channel that links to an entry.
+9. **Proposed from conversations.** `comments:propose`, accept and dismiss; the suggestions beside the entry in Studio; the comment extractor in the channel pickup, for a channel that links to an entry; the suggestions in the Obsidian plugin's panel and in Neovim's list, through the drive and `brain vault --json`.
 
 ## Open questions
 
 - **One entry per batch.** Outside a room about an entry, a batch of messages is read against the entry linked last. A channel that talks about two entries at once has the other one's remarks judged against the wrong text, and dropped there, since their words are not in it.
-- **Proposals in Obsidian and Neovim.** The drive passes them on and takes accept and dismiss; neither editor shows them yet.
 - **Proposals nobody looks at.** They wait beside the entry and are announced nowhere: no notice in the channel, no Inbox item. A proposal on an entry nobody opens stays.
 
-- **Who hears about a comment.** Today someone finds a new thread by opening the entry. Telling the people in a thread, and the entry's writer, belongs to notifications, and is not designed here.
+- **Hearing of a comment outside Studio.** The Comments page tells people inside Studio. No push notification, email or chat message is sent for a comment; a push needs its own kind and a setting per device.
+- **Seen is a visit to the Comments page.** A thread read in its entry's panel stays marked new on the Comments page until the page is opened.
 - **The brain in a thread.** Mentioning the brain in a remark could have it answer there, as it does in a room. Not built. The brain writes a remark only for a person who asks, under that person's name; it has no voice of its own in a thread.
 - **Comments in an editor's Ask.** Ask in Obsidian and Neovim reads the file itself, not Studio's entry context, so the brain is not given the open threads there. It can still list them.
 - **Both versions from every writer.** Only Studio hands over the old text. The drive could too (it knows the version a save was based on); an import from git cannot. Until it does, words added inside a commented passage from Obsidian, Neovim or git can leave the thread on the part before them: the nearest stretch to the old words is the shorter one.
