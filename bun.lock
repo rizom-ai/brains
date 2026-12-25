@@ -3119,7 +3119,7 @@
     },
     "sites/rizom-ai": {
       "name": "@rizom/site-rizom-ai",
-      "version": "0.2.0-alpha.342",
+      "version": "0.2.0-alpha.343",
       "dependencies": {
         "@rizom/site": "0.2.0-alpha.267",
         "clsx": "^2.1.0",
@@ -3155,10 +3155,10 @@
     },
     "sites/rizom-work": {
       "name": "@rizom/site-rizom-work",
-      "version": "0.2.0-alpha.285",
+      "version": "0.2.0-alpha.286",
       "dependencies": {
         "@rizom/site": "0.2.0-alpha.267",
-        "@rizom/site-rizom-ai": "0.2.0-alpha.342",
+        "@rizom/site-rizom-ai": "0.2.0-alpha.343",
       },
       "devDependencies": {
         "@brains/build-tools": "workspace:*",
