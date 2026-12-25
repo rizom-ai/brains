@@ -15,6 +15,7 @@ import {
   peopleChangedChannel,
   matrixBotCredentialsContract,
   roomsListContract,
+  type AuthIdentityDetail,
   type AuthPrincipal,
   type ProvisionOAuthClientInput,
 } from "@brains/contracts";
@@ -381,6 +382,23 @@ describe("the brain's device on each person's account", () => {
   });
 });
 
+/** A Matrix account of Ada's, as sign-in keeps it. */
+const attached = (
+  id: string,
+  label: string,
+  subject?: string,
+): AuthIdentityDetail => ({
+  id,
+  personId: "prs_usr_ada",
+  userId: "usr_ada",
+  type: "matrix",
+  visibility: "private",
+  evidence: [],
+  label,
+  ...(subject && { subject }),
+  createdAt: 0,
+});
+
 describe("the team's room", () => {
   it("is made once the devices run, and the person's device joins it", async () => {
     const callback = "https://brain.example.com/callback";
@@ -441,20 +459,28 @@ describe("the team's room", () => {
           { ...person("usr_cy", "active"), role: "public" },
         ],
         listUserIdentities: async (userId) =>
-          userId === "usr_cy"
+          userId === "usr_ada"
             ? [
-                {
-                  id: "idn_cy",
-                  personId: "prs_usr_cy",
-                  userId,
-                  type: "matrix",
-                  visibility: "private",
-                  evidence: [],
-                  label: "@cy:matrix.org",
-                  createdAt: 0,
-                },
+                // As an admin attached them under People: one with a name of
+                // their choosing, and one kept from before ids were shown.
+                attached("idn_1", "Ada at work", "@ada:work.example"),
+                attached("idn_2", "@ada:matrix.org"),
+                attached("idn_3", "Ada's phone"),
               ]
-            : [],
+            : userId === "usr_cy"
+              ? [
+                  {
+                    id: "idn_cy",
+                    personId: "prs_usr_cy",
+                    userId,
+                    type: "matrix",
+                    visibility: "private",
+                    evidence: [],
+                    label: "@cy:matrix.org",
+                    createdAt: 0,
+                  },
+                ]
+              : [],
         authorizeForUser: async () => callback,
       },
       devices,
@@ -465,7 +491,11 @@ describe("the team's room", () => {
     await until(() => asked.some((what) => what.startsWith("join")));
     expect(asked).toContain("create as Bearer bot");
     expect(asked).toContain("join as Bearer ADA");
-    expect([...members.keys()]).toEqual([ada]);
+    expect([...members.keys()]).toEqual([
+      ada,
+      "@ada:work.example",
+      "@ada:matrix.org",
+    ]);
     const roomsOf = async (userId: string): Promise<unknown> =>
       shell.getMessageBus().send({
         type: roomsListContract.name,

@@ -1,6 +1,7 @@
-import type {
-  MatrixEncryptAnswer,
-  MatrixEncryptRequest,
+import {
+  MATRIX_USER_ID_PATTERN,
+  type MatrixEncryptAnswer,
+  type MatrixEncryptRequest,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { readMatrixRoom } from "./matrix-room";
@@ -8,10 +9,6 @@ import type {
   ChannelDeliveryInput,
   ChannelDeliveryResult,
 } from "@brains/sdk/internal/interface-runtime";
-
-/** A full Matrix user id: `@localpart:server`, with an optional port. */
-export const MATRIX_USER_ID_PATTERN: RegExp =
-  /^@[a-z0-9._=/+-]+:[A-Za-z0-9.-]+(:[0-9]+)?$/;
 
 /**
  * The device delivery logs in on. A fixed id keeps one device for delivery

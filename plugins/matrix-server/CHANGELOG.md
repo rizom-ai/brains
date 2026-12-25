@@ -1,5 +1,24 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1232
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1232
+  - @brains/contracts@0.2.0-alpha.1232
+  - @brains/utils@0.2.0-alpha.1232
+
+## 0.2.0-alpha.1231
+
+### Patch Changes
+
+- [#2012](https://github.com/rizom-ai/brains/pull/2012) [`056580c`](https://github.com/rizom-ai/brains/commit/056580cf2c3fe6fc47cf3e7718d2952d5fac4772) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Removing what someone wrote from a connected Discord or Slack channel now says what stays. The dialog in Studio says that decisions, insights and action items made from the messages stay, and where to delete them. The note in a newly connected channel tells its people the same.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1231
+  - @brains/contracts@0.2.0-alpha.1231
+  - @brains/utils@0.2.0-alpha.1231
+
 ## 0.2.0-alpha.1230
 
 ### Patch Changes

@@ -1,6 +1,9 @@
-import type { AuthIdentitySummary } from "@brains/contracts";
+import type {
+  AuthIdentityDetail,
+  AuthIdentitySummary,
+} from "@brains/contracts";
 import type { ChannelDescriptor } from "@brains/plugins";
-import type { AuthIdentityRecord } from "./identity-store";
+import { ownsDeliveryAddress, type AuthIdentityRecord } from "./identity-store";
 
 export interface IdentitySummaryOptions {
   /**
@@ -39,6 +42,22 @@ export function identitySummary(
       : {}),
     ...(identity.revokedAt !== null ? { revokedAt: identity.revokedAt } : {}),
     createdAt: identity.createdAt,
+  };
+}
+
+/** With the account itself, where it is kept beside its hash. */
+export function identityDetail(
+  identity: AuthIdentityRecord,
+  userId: string,
+  options: IdentitySummaryOptions,
+): AuthIdentityDetail {
+  const subject = identity.deliverySubject?.trim();
+  return {
+    ...identitySummary(identity, userId, options),
+    ...(subject &&
+    ownsDeliveryAddress({ ...identity, deliverySubject: subject })
+      ? { subject }
+      : {}),
   };
 }
 

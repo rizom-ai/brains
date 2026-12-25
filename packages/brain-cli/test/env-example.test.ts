@@ -15,6 +15,9 @@ const CI_ONLY: Record<string, string> = {
   GITHUB_TOKEN: "",
   // A GitHub Actions repository variable, checked against the Hetzner token.
   HCLOUD_PROJECT: "repository variable `HCLOUD_PROJECT`",
+  // Repository variables that set up the volume for live backups.
+  BRAIN_VOLUME_DEVICE: "repository variable `BRAIN_VOLUME_DEVICE`",
+  BRAIN_VOLUME_SIZE_GB: "repository variable `BRAIN_VOLUME_SIZE_GB`",
 };
 
 let dir: string;
