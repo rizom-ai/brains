@@ -223,6 +223,20 @@ function apiRouteRequests(): RouteRequest[] {
         }),
     },
     {
+      routePath: "/studio/api/comments",
+      request: (cookie) => request("/studio/api/comments", { cookie }),
+    },
+    {
+      routePath: "/studio/api/comment-news",
+      request: (cookie) => request("/studio/api/comment-news", { cookie }),
+    },
+    {
+      routePath: "/studio/api/comments",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/comments", { cookie, method: "POST", body: {} }),
+    },
+    {
       routePath: "/studio/api/shared-records",
       request: (cookie) => request("/studio/api/shared-records", { cookie }),
     },

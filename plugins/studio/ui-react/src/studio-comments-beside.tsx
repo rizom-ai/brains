@@ -1,0 +1,411 @@
+/** @jsxImportSource react */
+import { Button } from "@brains/app-ui-react";
+import {
+  COMMENT_TEXT_LENGTH,
+  type CommentAction,
+  type CommentPassage,
+  type CommentThread,
+} from "@brains/contracts";
+import * as stylex from "@stylexjs/stylex";
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
+import {
+  canRemoveThread,
+  passageLine,
+  placeComments,
+  remarkTime,
+} from "./comment-model";
+import { askStyles as panel } from "./studio-ask-panel.styles";
+import { commentStyles as s } from "./studio-comments.styles";
+import type { CommentedEntry, StudioCommentsState } from "./use-entry-comments";
+import { usePanelFocus } from "./use-panel-focus";
+
+/**
+ * Comments, docked beside the editor: one thread per passage, in the order
+ * the passages come in the entry. A thread whose passage is no longer in
+ * the entry stays, and can be attached to other words.
+ */
+export function StudioCommentsBeside(props: {
+  comments: StudioCommentsState;
+  entry: CommentedEntry;
+  /** The entry's text as it is shown now, to find the passages in. */
+  text: string;
+  onClose: () => void;
+}): ReactElement {
+  const { comments, entry } = props;
+  const panelRef = useRef<HTMLElement>(null);
+  usePanelFocus(
+    panelRef,
+    "textarea[data-comment-new]",
+    "[data-studio-comments-toggle], [data-studio-editor] *",
+  );
+  // Finding a changed passage again is work: typing does not wait for it.
+  const text = useDeferredValue(props.text);
+  const placed = useMemo(
+    () => placeComments(text, comments.threads),
+    [text, comments.threads],
+  );
+  const { draft, active } = comments;
+  // The thread in view is in view here too.
+  useEffect(() => {
+    if (!active) return;
+    panelRef.current
+      ?.querySelector(`[data-comment-thread="${CSS.escape(active)}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [active]);
+  return (
+    <aside
+      ref={panelRef}
+      {...stylex.props(panel.panel)}
+      aria-label="Comments"
+      data-studio-comments=""
+    >
+      <header {...stylex.props(panel.head)}>
+        <h2 {...stylex.props(panel.title)}>Comments</h2>
+        {placed.open.length > 0 && (
+          <span
+            {...stylex.props(s.count)}
+            aria-label={`${placed.open.length} open`}
+          >
+            {placed.open.length}
+          </span>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          xstyle={panel.close}
+          aria-label="Close comments"
+          onClick={props.onClose}
+        >
+          ×
+        </Button>
+      </header>
+      {comments.away && (
+        <p role="status" {...stylex.props(s.notice)}>
+          Comments cannot be reached right now. What is shown may be old.
+        </p>
+      )}
+      <div {...stylex.props(s.list)}>
+        {draft && (
+          <NewThread
+            key={`${draft.before}\n${draft.quote}`}
+            passage={draft}
+            onCancel={comments.cancel}
+            onSay={(said) =>
+              comments.act({
+                act: "open",
+                ...entry,
+                passage: draft,
+                text: said,
+              })
+            }
+          />
+        )}
+        {!draft && comments.threads.length === 0 && (
+          <p {...stylex.props(s.empty)}>
+            No comments yet. Select words in the entry and choose Comment to say
+            something about them.
+          </p>
+        )}
+        {placed.open.map(({ thread, range }) => (
+          <Thread
+            key={thread.id}
+            thread={thread}
+            lost={!range}
+            active={active === thread.id}
+            comments={comments}
+          />
+        ))}
+        {placed.resolved.length > 0 && (
+          <details {...stylex.props(s.resolved)}>
+            <summary {...stylex.props(s.resolvedHead)}>
+              Resolved ({placed.resolved.length})
+            </summary>
+            {placed.resolved.map((thread) => (
+              <Thread
+                key={thread.id}
+                thread={thread}
+                lost={false}
+                active={active === thread.id}
+                comments={comments}
+              />
+            ))}
+          </details>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+/** What is being done to a thread, and why the last try did not work. */
+function useDoing(
+  act: StudioCommentsState["act"],
+): [boolean, string | null, (action: CommentAction) => Promise<boolean>] {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (action: CommentAction): Promise<boolean> => {
+    setBusy(true);
+    const failure = await act(action);
+    setBusy(false);
+    setError(failure);
+    return failure === null;
+  };
+  return [busy, error, run];
+}
+
+/** ⌘↵ or Ctrl+↵ says it, as in every other place Studio is written in. */
+function saysIt(event: {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+}): boolean {
+  return event.key === "Enter" && (event.metaKey || event.ctrlKey);
+}
+
+function NewThread(props: {
+  passage: CommentPassage;
+  onSay: (text: string) => Promise<string | null>;
+  onCancel: () => void;
+}): ReactElement {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const say = async (): Promise<void> => {
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    // Said, this draft is gone and its thread stands in its place.
+    const failure = await props.onSay(text.trim());
+    if (failure === null) return;
+    setBusy(false);
+    setError(failure);
+  };
+  return (
+    <article {...stylex.props(s.card, s.cardActive)} data-comment-draft="">
+      <blockquote {...stylex.props(s.quote)}>
+        {passageLine(props.passage)}
+      </blockquote>
+      <div {...stylex.props(s.write)}>
+        <textarea
+          {...stylex.props(s.input)}
+          data-comment-new=""
+          aria-label="Comment"
+          placeholder="Comment on these words…"
+          rows={3}
+          maxLength={COMMENT_TEXT_LENGTH}
+          value={text}
+          autoFocus
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (saysIt(event)) {
+              event.preventDefault();
+              void say();
+            } else if (event.key === "Escape" && !text.trim()) props.onCancel();
+          }}
+        />
+        {error && (
+          <p role="alert" {...stylex.props(s.error)}>
+            {error}
+          </p>
+        )}
+        <div {...stylex.props(s.actions)}>
+          <Button
+            type="button"
+            size="sm"
+            disabled={!text.trim() || busy}
+            onClick={() => void say()}
+          >
+            Comment
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={props.onCancel}
+          >
+            Cancel
+          </Button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function Thread(props: {
+  thread: CommentThread;
+  /** Its passage is no longer in the entry. */
+  lost: boolean;
+  active: boolean;
+  comments: StudioCommentsState;
+}): ReactElement {
+  const { thread, lost, active, comments } = props;
+  const threadId = thread.id;
+  const [reply, setReply] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const [busy, error, run] = useDoing(comments.act);
+  const answer = async (): Promise<void> => {
+    if (!reply.trim() || busy) return;
+    if (await run({ act: "answer", threadId, text: reply.trim() }))
+      setReply("");
+  };
+  const { selected } = comments;
+  return (
+    <article
+      {...stylex.props(s.card, active && s.cardActive, lost && s.cardLost)}
+      data-comment-thread={threadId}
+      aria-current={active ? "true" : undefined}
+    >
+      <button
+        type="button"
+        {...stylex.props(s.quote)}
+        title={lost ? undefined : "Show this passage in the entry"}
+        onClick={() => comments.setActive(threadId)}
+      >
+        {passageLine(thread.passage)}
+      </button>
+      {lost && (
+        <>
+          <p {...stylex.props(s.lost)}>
+            These words are no longer in the entry. Select the words this is
+            about now, then attach it to them.
+          </p>
+          <div {...stylex.props(s.actions)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={!selected || busy}
+              // The selection in the entry stays while this is pressed.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                if (selected)
+                  void run({ act: "attach", threadId, passage: selected });
+              }}
+            >
+              Attach to the selected words
+            </Button>
+          </div>
+        </>
+      )}
+      <ol {...stylex.props(s.remarks)}>
+        {thread.remarks.map((remark, index) => (
+          <li key={`${remark.at}:${index}`} {...stylex.props(s.remark)}>
+            <span {...stylex.props(s.who)}>
+              {remark.name}
+              <time dateTime={remark.at} {...stylex.props(s.when)}>
+                {remarkTime(remark.at)}
+              </time>
+            </span>
+            <p {...stylex.props(s.said)}>{remark.text}</p>
+          </li>
+        ))}
+      </ol>
+      {thread.resolved ? (
+        <>
+          <p {...stylex.props(s.resolvedBy)}>
+            Resolved by {thread.resolved.name} ·{" "}
+            {remarkTime(thread.resolved.at)}
+          </p>
+          <div {...stylex.props(s.actions)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={() => void run({ act: "reopen", threadId })}
+            >
+              Reopen
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div {...stylex.props(s.write)}>
+          <textarea
+            {...stylex.props(s.input)}
+            aria-label="Reply"
+            placeholder="Reply…"
+            rows={1}
+            maxLength={COMMENT_TEXT_LENGTH}
+            value={reply}
+            onFocus={() => comments.setActive(threadId)}
+            onChange={(event) => setReply(event.target.value)}
+            onKeyDown={(event) => {
+              if (saysIt(event)) {
+                event.preventDefault();
+                void answer();
+              }
+            }}
+          />
+          <div {...stylex.props(s.actions)}>
+            {reply.trim() && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => void answer()}
+              >
+                Reply
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={() => void run({ act: "resolve", threadId })}
+            >
+              Resolve
+            </Button>
+          </div>
+        </div>
+      )}
+      {canRemoveThread(thread, comments.reader) && (
+        <div {...stylex.props(s.actions)}>
+          {removing ? (
+            <>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                disabled={busy}
+                onClick={() => void run({ act: "remove", threadId })}
+              >
+                Remove for everyone
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setRemoving(false)}
+              >
+                Keep
+              </Button>
+            </>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              xstyle={s.spacer}
+              aria-label="Remove this thread"
+              onClick={() => setRemoving(true)}
+            >
+              Remove
+            </Button>
+          )}
+        </div>
+      )}
+      {error && (
+        <p role="alert" {...stylex.props(s.error)}>
+          {error}
+        </p>
+      )}
+    </article>
+  );
+}

@@ -28,7 +28,7 @@ const cli = join(root, "..", "brain-cli", "src", "index.ts");
  * port: the walking skeleton, front to end.
  */
 describe("Rizom Brain in Neovim, with brain vault and a brain", () => {
-  it("brings the brain's note into a buffer and sends a save back", async () => {
+  it("brings the brain's note into a buffer, sends a save back and comments on its words", async () => {
     brain = await openBrain();
     served = serveBrain(brain);
     await brain.write("note", "tea", "# Tea\n");

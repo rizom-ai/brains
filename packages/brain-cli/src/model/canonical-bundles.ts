@@ -60,6 +60,7 @@ export const webBundle: CapabilityBundleDefinition = defineBundle({
     "admin",
     "dashboard",
     "studio",
+    "comment",
     "webdav",
     "public-spend",
   ],

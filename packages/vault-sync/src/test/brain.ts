@@ -2,6 +2,7 @@ import { spyOn } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import commentsPackage from "@brains/comments";
 import conflictPackage from "@brains/conflict";
 import {
   EntityRegistry,
@@ -61,6 +62,8 @@ const sharedCopies = defineEntityPackage({
 export const PASSWORD = "write-password";
 export const READ_ONLY_PASSWORD = "read-password";
 export const USERNAME = "dav-test";
+/** A second person of the brain, with the same passwords. */
+export const COLLEAGUE_USERNAME = "dav-colleague";
 
 export interface TestBrain {
   service: EntityService;
@@ -103,9 +106,9 @@ function plugins(
 }
 
 /**
- * A brain as the plugin meets it: the real note, image and conflict
- * packages and the real drive, wired by the shell over an entity store on
- * disk. Requests reach the drive's routes in process.
+ * A brain as the plugin meets it: the real note, image, conflict and
+ * comments packages and the real drive, wired by the shell over an entity
+ * store on disk. Requests reach the drive's routes in process.
  */
 export async function openBrain(): Promise<TestBrain> {
   const directory = mkdtempSync(join(tmpdir(), "obsidian-plugin-brain-"));
@@ -141,22 +144,23 @@ export async function openBrain(): Promise<TestBrain> {
       resolveAppPassword: async (request) => {
         const header = request.headers.get("authorization") ?? "";
         const [user, password] = atob(header.replace(/^Basic /, "")).split(":");
-        if (user !== USERNAME) return undefined;
+        if (user !== USERNAME && user !== COLLEAGUE_USERNAME) return undefined;
         if (password !== PASSWORD && password !== READ_ONLY_PASSWORD) {
           return undefined;
         }
+        const colleague = user === COLLEAGUE_USERNAME;
         return {
           principal: {
-            userId: "usr_writer",
-            personId: "prsn_writer",
-            displayName: "Writer",
+            userId: colleague ? "usr_colleague" : "usr_writer",
+            personId: colleague ? "prsn_colleague" : "prsn_writer",
+            displayName: colleague ? "Colleague" : "Writer",
             role: "admin",
             status: "active",
             permissionLevel: "admin",
             isAnchor: false,
           },
           access: password === PASSWORD ? "write" : "read",
-          appPasswordId: "pw_obsidian",
+          appPasswordId: colleague ? "pw_colleague" : "pw_obsidian",
         };
       },
     }),
@@ -177,6 +181,7 @@ export async function openBrain(): Promise<TestBrain> {
       isDeclaredEntityType,
     ),
     ...plugins(conflictPackage, "@brains/conflict", "conflicts"),
+    ...plugins(commentsPackage, "@brains/comments", "comments"),
     ...plugins(sharedCopies, "@brains/agent-discovery", "shared-copies"),
     ...plugins(webdavPackage, "@brains/webdav", "webdav"),
   ];

@@ -1,5 +1,60 @@
 {
   "schemas": {
+    "comment": {
+      "type": "object",
+      "properties": {
+        "targetType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "before": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "after": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolved": {
+          "type": "boolean"
+        },
+        "resolvedBy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolvedName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+        }
+      },
+      "required": [
+        "targetType",
+        "targetId",
+        "quote",
+        "before",
+        "after",
+        "author",
+        "resolved"
+      ]
+    },
     "conflict": {
       "type": "object",
       "properties": {
@@ -1386,7 +1441,10 @@
     "method": {
       "type": "object",
       "properties": {
-        "title": { "type": "string", "minLength": 1 },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
         "purpose": {
           "type": "string",
           "minLength": 1,
@@ -1402,17 +1460,29 @@
           "enum": ["draft", "pilot", "ready", "retired"],
           "description": "Stage of development, separate from visibility."
         },
-        "steward": { "type": "string", "minLength": 1 },
+        "steward": {
+          "type": "string",
+          "minLength": 1
+        },
         "audience": {
           "minItems": 1,
           "type": "array",
-          "items": { "type": "string", "minLength": 1 }
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         },
-        "timeRequired": { "type": "string", "minLength": 1 },
+        "timeRequired": {
+          "type": "string",
+          "minLength": 1
+        },
         "outputs": {
           "minItems": 1,
           "type": "array",
-          "items": { "type": "string", "minLength": 1 }
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       },
       "required": ["title", "purpose", "version", "maturity"]
@@ -1476,22 +1546,40 @@
     "project": {
       "type": "object",
       "properties": {
-        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
-        "goal": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "goal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
         "carrier": {
           "type": "array",
           "maxItems": 1,
-          "items": { "type": "string", "pattern": "^user:.+$" },
+          "items": {
+            "type": "string",
+            "pattern": "^user:.+$"
+          },
           "studioWidget": "members"
         },
-        "nextStep": { "type": "string", "maxLength": 500 },
+        "nextStep": {
+          "type": "string",
+          "maxLength": 500
+        },
         "grouping": {
           "type": "string",
           "minLength": 1,
           "maxLength": 80,
           "pattern": "^[a-z][a-z0-9-]*$"
         },
-        "value": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
         "phase": {
           "type": "string",
           "enum": ["planned", "active", "completed", "archived"]

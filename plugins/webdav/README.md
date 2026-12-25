@@ -35,6 +35,8 @@ Mount clients send a username and password. A person creates an app password in 
 
 Paths come from `@brains/entity-placement`, the same placement directory-sync writes `brain-data/` with. One name can differ: an image that `brain-data/` still keeps as a markdown file holding its data URL (`image/cover.md`) is on the drive as the image itself (`image/cover.png`).
 
+Three types have no folder: `agent`, the brain's records of the brains it is connected with; `shared-copy`, copies of other brains' entries, which are laid out by their addresses under `@<brain>/<type>/<id>.md`; and `comment`, the threads of comments on entries, which are read and written through `.brain/comments`. Nothing is saved into them, and a search or a list of related entries never names a comment.
+
 Every request runs at the visibility scope of the app password's owner: a trusted person sees public and shared entities, an admin restricted ones too. Anything outside the scope is not listed and answers 404, as a path that does not exist. A folder exists while something the caller may see is inside it.
 
 ## Saving
@@ -82,6 +84,14 @@ Renaming a note's file renames the note: a notes app shows a file's name as the 
 A sync client, such as the Rizom Brain plugin for Obsidian (`packages/obsidian-plugin`), keeps its own copy and its own record of versions, and names itself with `X-Brain-Sync: 1`. The drive then answers it with what it stores: every entity type's folder is listed, empty or not, and a save into an empty one is taken; no save is held back for it; a save is answered with the stored version's ETag and `X-Brain-Stored: as-sent` or `other-form`. With `X-Brain-Keep: conflict`, a save that loses to a newer version, or a new file whose name is taken, is kept as a conflict instead of refused, and named in `X-Brain-Conflict`.
 
 A sync client learns of changes without listing: `GET .brain/changes?since=<cursor>&wait=<seconds>` is held until an entity is created, changed, renamed or deleted, or the wait (25 seconds unless asked, 50 at most) is over, and answers `{ cursor, types }` with the types that changed as the drive's folders (`note` for the root). Asked without a cursor it answers one to ask from. A cursor from another run of the brain, or from before the 500 changes it keeps, answers `{ cursor, reset: true }`: the client compares everything. When the brain says it is stopping (`system:shutting-down`), every waiting client is answered at once and none is held after, so the host has nothing of the feed's to drain. `GET .brain/vault-shapes.json` describes the types that have a place of their own in a vault, for the templates, fileClasses and bases a client writes.
+
+A sync client's person reads and writes the comments on the entry a file is through `.brain/comments`, as the app password's person. Whatever keeps comments (`plugins/comments`) decides who may: whoever can read the entry.
+
+- `GET .brain/comments?path=<file>` answers `{ threads }`: every thread of that entry, resolved ones too, oldest first. A path that names no entry the person may see answers `{ threads: [] }`, never 404: a client takes 404 and 405 as a brain from before the call.
+- `POST .brain/comments` takes `{ path, action }` as JSON, 64 KiB at most, and answers `{ thread }` with the thread as it is now, or `{}` once it is removed. The action is one of `{ act: "open", passage: { quote, before, after }, text }`, `{ act: "answer", threadId, text }`, `{ act: "resolve", threadId }`, `{ act: "reopen", threadId }`, `{ act: "attach", threadId, passage }` and `{ act: "remove", threadId }`. Only `open` needs `path`: the drive names the entry the file is. A passage is its words and what stands directly before and after them, never a position, so it is found in whichever form of the text a client holds.
+- A body that is none of these, or a missing or overlong path, answers 400; a body over the limit 413; a read-only app password 403 on the POST. A path to open a thread at that names no entry the person may see answers 409, and so does a refusal from the keeper of comments, with its reason as the body. A brain where nothing keeps comments answers 503.
+
+A change to a thread is in the change feed as the type `comment`, so a client that shows comments reads them again.
 
 Renaming any other type's file and copying entity files answer 403, with one exception: renaming an entity's file onto a temporary name (`note.md` → `note.md~`) is an editor making its backup before it saves. The file's bytes are copied to the person's temporary files and the entity stays, for the save that follows to replace. Refusing that rename makes neovim copy the file and delete the original, which would delete the entity.
 

@@ -60,6 +60,121 @@ else
   send({ type = "plan", download = { "tea.md" }, upload = {}, replace = {}, agreed = {}, localOnly = {} })
   send({ type = "ask", id = 1, question = "Make the first sync?" })
 end
+-- The threads of comments the test set up or made, in .rizom-brain/threads.json.
+local threads_file = folder .. "/.rizom-brain/threads.json"
+
+local function kept_threads()
+  local kept = io.open(threads_file)
+  if not kept then
+    return {}
+  end
+  local threads = vim.json.decode(kept:read("*a"))
+  kept:close()
+  return threads
+end
+
+local function keep_threads(threads)
+  local out = assert(io.open(threads_file, "w"))
+  out:write(vim.json.encode(threads))
+  out:close()
+end
+
+--- Where a byte of a buffer's text is: its line from 1, its byte there from 0.
+local function place_of(text, offset)
+  local before = text:sub(1, offset)
+  local _, breaks = before:gsub("\n", "")
+  return breaks + 1, #(before:match("[^\n]*$"))
+end
+
+--- The byte of a buffer's text a line and a byte of it are at.
+local function offset_of(text, line, col)
+  local lines = vim.split(text, "\n", { plain = true })
+  local offset = 0
+  for number = 1, line - 1 do
+    offset = offset + #(lines[number] or "") + 1
+  end
+  return offset + math.min(col, #(lines[line] or ""))
+end
+
+--- The words a selection of a buffer holds, without white space around them.
+local function selected(action)
+  local from = offset_of(action.buffer, action.selection.line, action.selection.col)
+  local to = offset_of(action.buffer, action.selection.endLine, action.selection.endCol)
+  return vim.trim(action.buffer:sub(from + 1, to))
+end
+
+--- The threads as brain vault lists them: each with where its words are in
+--- the buffer, word for word; the open ones in that order, those whose words
+--- are gone after them, the resolved ones last.
+local function placed(threads, buffer)
+  local found, lost, resolved = {}, {}, {}
+  for _, thread in ipairs(threads) do
+    local from, to = buffer:find(thread.passage.quote, 1, true)
+    if from then
+      local line, col = place_of(buffer, from - 1)
+      local end_line, end_col = place_of(buffer, to)
+      thread.at = { line = line, col = col, endLine = end_line, endCol = end_col }
+      thread.from = from
+    end
+    table.insert(thread.resolved and resolved or (from and found or lost), thread)
+  end
+  table.sort(found, function(a, b)
+    return a.from < b.from
+  end)
+  local all = vim.list_extend(vim.list_extend(found, lost), resolved)
+  for _, thread in ipairs(all) do
+    thread.from = nil
+  end
+  return all
+end
+
+--- Do what a comment command asks with the threads kept; what is answered.
+local function commented(command)
+  local action = command.action
+  local threads = kept_threads()
+  local now = os.date("!%Y-%m-%dT%H:%M:%S.000Z")
+  if action.act == "open" then
+    local quote = selected(action)
+    if quote == "" then
+      return { status = "no-passage", reason = "The passage holds no words" }
+    end
+    table.insert(threads, {
+      id = "t" .. (#threads + 1),
+      entityType = "note",
+      entityId = "tea",
+      passage = { quote = quote, before = "", after = "" },
+      created = now,
+      remarks = { { by = "usr_writer", name = "Writer", at = now, text = action.text } },
+    })
+    keep_threads(threads)
+    return { status = "ok", thread = threads[#threads] }
+  end
+  for index, thread in ipairs(threads) do
+    if thread.id == action.threadId then
+      if action.act == "remove" then
+        -- Only whoever opened a thread removes it: this brain says so.
+        if thread.remarks[1].by ~= "usr_writer" then
+          return { status = "refused", reason = "Only who opened this thread, or an admin, removes it." }
+        end
+        table.remove(threads, index)
+        keep_threads(threads)
+        return { status = "ok" }
+      elseif action.act == "answer" then
+        table.insert(thread.remarks, { by = "usr_writer", name = "Writer", at = now, text = action.text })
+      elseif action.act == "resolve" then
+        thread.resolved = { by = "usr_writer", name = "Writer", at = now }
+      elseif action.act == "reopen" then
+        thread.resolved = nil
+      elseif action.act == "attach" then
+        thread.passage.quote = selected(action)
+      end
+      keep_threads(threads)
+      return { status = "ok", thread = thread }
+    end
+  end
+  return { status = "refused", reason = "There is no such thread." }
+end
+
 -- In a folder named stubborn, it does not stop when asked, nor when its
 -- input closes: it is still there ten seconds later.
 local stubborn = vim.fs.basename(folder) == "stubborn"
@@ -112,6 +227,10 @@ for line in io.stdin:lines() do
         issues = {},
         localOnly = {},
       }, plan.report or {}))
+      -- What else the brain tells of then, such as that comments changed.
+      for _, event in ipairs(plan.events or {}) do
+        send(event)
+      end
     end
   elseif command.type == "conflicts" or command.type == "settle" then
     -- The conflicts the test set up, in .rizom-brain/conflicts.json.
@@ -307,6 +426,15 @@ for line in io.stdin:lines() do
     else
       send({ type = "related", id = command.id, status = "not-in-brain" })
     end
+  elseif (command.type == "comments" or command.type == "comment") and vim.fs.basename(folder) == "old" then
+    send({ type = "refused", line = line })
+  elseif (command.type == "comments" or command.type == "comment") and command.path ~= "tea.md" then
+    -- Only tea.md is in the brain; any other file is the folder's only.
+    send({ type = command.type == "comments" and "comments" or "commented", id = command.id, status = "not-in-brain" })
+  elseif command.type == "comments" then
+    send({ type = "comments", id = command.id, status = "ok", threads = placed(kept_threads(), command.buffer) })
+  elseif command.type == "comment" then
+    send(vim.tbl_extend("force", { type = "commented", id = command.id }, commented(command)))
   elseif command.type == "stop" and not stubborn then
     break
   end

@@ -1,0 +1,143 @@
+import { describe, expect, it } from "bun:test";
+import {
+  commentActContract,
+  commentListContract,
+  commentWaitContract,
+} from "@brains/contracts";
+import type { Plugin } from "@brains/plugins";
+import {
+  createMockShell,
+  createPluginHarness,
+  registerAll,
+} from "@brains/plugins/test";
+import { createCommentPlugins } from "./comment-plugins";
+import { noor, rejection } from "./helpers/store";
+
+const never = {
+  create: "never",
+  update: "never",
+  delete: "never",
+  extract: "never",
+  publish: "never",
+};
+
+async function installed(options: { executionOnly?: boolean } = {}): Promise<{
+  shell: ReturnType<typeof createMockShell>;
+  plugins: Plugin[];
+}> {
+  const shell = createMockShell();
+  const plugins = createCommentPlugins();
+  await registerAll(shell, plugins, options);
+  return { shell, plugins };
+}
+
+async function running(): Promise<
+  ReturnType<typeof createPluginHarness<Plugin>>
+> {
+  const harness = createPluginHarness<Plugin>();
+  for (const plugin of createCommentPlugins()) {
+    await harness.installPlugin(plugin);
+  }
+  await harness.finalizeRegistration();
+  return harness;
+}
+
+describe("the comments package's registered surface", () => {
+  it("is the comment type beside the service that keeps threads, with no tools, routes or jobs", async () => {
+    const { shell, plugins } = await installed();
+    expect(
+      plugins.map(({ id, type, packageName }) => [id, type, packageName]),
+    ).toEqual([
+      ["comment", "entity", "@brains/comments"],
+      ["comments", "service", "@brains/comments"],
+    ]);
+    for (const plugin of plugins) {
+      expect(plugin.getWebRoutes?.() ?? []).toEqual([]);
+      expect(plugin.getApiRoutes?.() ?? []).toEqual([]);
+    }
+    expect(shell.getJobQueueService().getRegisteredTypes()).toEqual([]);
+  });
+
+  it("registers the comment type: system, written only by the brain, and out of search, embeddings and projections", async () => {
+    const { shell } = await installed();
+    const registry = shell.getEntityRegistry();
+    expect(registry.getAllEntityTypes()).toEqual(["comment"]);
+    expect(registry.getEntityTypeConfig("comment")).toMatchObject({
+      classification: "system",
+      actionPolicy: never,
+      embeddable: false,
+      fullTextSearchable: false,
+      includeInBroadSearch: false,
+      projectionSource: false,
+      projectionSourceRole: "excluded",
+    });
+  });
+
+  it("never stores a public thread", async () => {
+    const { shell } = await installed();
+    const validate = shell.getEntityRegistry().getPersistValidator("comment");
+    expect(validate).toBeFunction();
+    const persisted = async (
+      visibility: "public" | "shared" | "restricted",
+    ): Promise<void> => {
+      await validate?.(
+        {
+          id: "note:lantern-night:20261224T140200Z",
+          entityType: "comment",
+          content: "x",
+          metadata: {},
+          visibility,
+          contentHash: "h",
+          created: "2026-12-24T14:02:00.000Z",
+          updated: "2026-12-24T14:02:00.000Z",
+        },
+        { operation: "create" },
+      );
+    };
+    expect(await rejection(persisted("public"))).toContain("never public");
+    await persisted("shared");
+    await persisted("restricted");
+  });
+});
+
+describe("the comments service", () => {
+  it("answers people where the brain is served, in words they can be shown", async () => {
+    const harness = await running();
+    const { messaging } = harness.getServiceContext("comments");
+    expect(
+      await messaging.request(commentListContract, {
+        entityType: "note",
+        entityId: "no-such-note",
+        person: noor,
+      }),
+    ).toEqual({
+      status: "failed",
+      error: { code: "not_found", message: "There is no such entry" },
+    });
+    expect(
+      await messaging.request(commentActContract, {
+        action: { act: "resolve", threadId: "note:x:1" },
+        person: noor,
+      }),
+    ).toEqual({
+      status: "failed",
+      error: { code: "not_found", message: "There is no such thread" },
+    });
+  });
+
+  it("says at once what is current to whoever has seen nothing yet", async () => {
+    const harness = await running();
+    const { messaging } = harness.getServiceContext("comments");
+    const first = await messaging.request(commentWaitContract, {
+      entityType: "note",
+      entityId: "lantern-night",
+    });
+    expect(first.status).toBe("answered");
+    const again = await messaging.request(commentWaitContract, {
+      entityType: "note",
+      entityId: "lantern-night",
+      seen: "another-feed:3",
+    });
+    expect(again).toEqual(first);
+  });
+});

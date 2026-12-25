@@ -1,6 +1,39 @@
 import { z } from "@brains/utils/zod";
 import type { VaultCommands, VaultIo } from "../commands/vault-io";
 
+/**
+ * A stretch of the editor's buffer, as Neovim counts it: lines from 1,
+ * columns in bytes of the line from 0, up to and not including its end.
+ */
+const bufferRangeSchema = z.object({
+  line: z.number().int().positive(),
+  col: z.number().int().nonnegative(),
+  endLine: z.number().int().positive(),
+  endCol: z.number().int().nonnegative(),
+});
+
+const threadId = z.string().min(1);
+
+/** What is done with a comment; a passage is a selection of `buffer`, the file's text as the editor holds it. */
+const commentAskSchema = z.discriminatedUnion("act", [
+  z.object({
+    act: z.literal("open"),
+    buffer: z.string(),
+    selection: bufferRangeSchema,
+    text: z.string().min(1),
+  }),
+  z.object({ act: z.literal("answer"), threadId, text: z.string().min(1) }),
+  z.object({ act: z.literal("resolve"), threadId }),
+  z.object({ act: z.literal("reopen"), threadId }),
+  z.object({
+    act: z.literal("attach"),
+    threadId,
+    buffer: z.string(),
+    selection: bufferRangeSchema,
+  }),
+  z.object({ act: z.literal("remove"), threadId }),
+]);
+
 /** What an editor sends a running `brain vault --json`, one JSON object a line. */
 const vaultCommandSchema = z.discriminatedUnion("type", [
   /** The answer to a question asked by id. */
@@ -86,6 +119,24 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
     title: z.string(),
     date: z.string().optional(),
   }),
+  /**
+   * Tell the threads of comments on the entry a file is, each with where its
+   * passage is in `buffer`, the file's text as the editor holds it; answered
+   * by `id`.
+   */
+  z.object({
+    type: z.literal("comments"),
+    id: z.number(),
+    path: z.string(),
+    buffer: z.string(),
+  }),
+  /** Open a thread on a selection of a file, or do something with one; answered by `id`. */
+  z.object({
+    type: z.literal("comment"),
+    id: z.number(),
+    path: z.string(),
+    action: commentAskSchema,
+  }),
   z.object({ type: z.literal("stop") }),
 ]);
 
@@ -160,6 +211,12 @@ export function jsonVaultIo(
         { entityType, title, ...(date !== undefined && { date }) },
         id,
       );
+    } else if (command.type === "comments") {
+      const { path, buffer } = command;
+      commands.comments({ path, buffer }, command.id);
+    } else if (command.type === "comment") {
+      const { path, action } = command;
+      commands.comment({ path, action }, command.id);
     } else if (command.type === "settle") {
       commands.settle(command.copy, command.keep, command.seen);
     } else commands.sync();
@@ -224,6 +281,10 @@ export function jsonVaultIo(
         send({ type: "published", id, ...answer }),
       shapes: (answer, id): void => send({ type: "shapes", id, ...answer }),
       template: (answer, id): void => send({ type: "template", id, ...answer }),
+      comments: (answer, id): void => send({ type: "comments", id, ...answer }),
+      commented: (answer, id): void =>
+        send({ type: "commented", id, ...answer }),
+      commentsChanged: (): void => send({ type: "comments-changed" }),
     },
     listen: (listening): (() => void) => {
       commands = listening;

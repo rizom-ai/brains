@@ -2,6 +2,8 @@ import {
   CONFLICT_ENTITY_TYPE,
   agentAskConfirmContract,
   agentAskContract,
+  commentActContract,
+  commentListContract,
   connectedBrainsContract,
   entryLinkResolveContract,
   entrySearchAcrossBrainsContract,
@@ -202,6 +204,27 @@ const service = defineServicePlugin({
         publish: async (request) => {
           const answer = await runtime.messaging.request(
             publishRequestContract,
+            request,
+          );
+          if (answer.status === "answered") return answer.data;
+          return answer.status === "failed"
+            ? { message: answer.error.message }
+            : undefined;
+        },
+        // Unanswered when nothing here keeps comments.
+        comments: async (request) => {
+          const answer = await runtime.messaging.request(
+            commentListContract,
+            request,
+          );
+          if (answer.status === "answered") return answer.data;
+          return answer.status === "failed"
+            ? { message: answer.error.message }
+            : undefined;
+        },
+        commentAct: async (request) => {
+          const answer = await runtime.messaging.request(
+            commentActContract,
             request,
           );
           if (answer.status === "answered") return answer.data;
