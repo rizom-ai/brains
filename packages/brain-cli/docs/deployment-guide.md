@@ -95,7 +95,7 @@ brain init . --deploy --regen
 
 ## Enroll the server
 
-**Existing server:** keep it in place. Do not run Provision. Before upgrading, check that you have a recovery path. Upgrade the exact `@rizom/brain` dependency and lockfile alongside the generated files. In a clean branch run `brain init . --deploy --regen`, then review the whole diff and reapply any operator customizations. In particular, retain existing fingerprint checks, environment entries, domains and mounts. Review every custom maintenance job. A plain `--deploy` preserves customized files and is not a complete migration.
+**Existing server:** keep it in place. Do not run Provision. Before upgrading, check that you have a recovery path. Upgrade the exact `@rizom/brain` dependency and lockfile alongside the generated files. In a clean branch run `brain init . --deploy --regen`, then review the whole diff and reapply any operator customizations. In particular, retain existing fingerprint checks, environment entries, domains and mounts. Review every custom maintenance job. A plain `--deploy` replaces only files that are exactly as an earlier version generated them. It keeps every file you changed, prints one line for each, and is not a complete migration.
 
 **New server only:** review costs and provider settings. Once the scaffold is on `main`, dispatch **Provision new server** on `main` with `create:<repository-name>` replacing the placeholder. It refuses an existing label or enrollment record. It does not deploy, enroll or change DNS. If provisioning fails, check for newly created resources before retrying; never assume creation failed or delete an unknown machine.
 
@@ -281,7 +281,7 @@ volumes:
 
 Keep the `proxy.hosts` entries as bare hostnames. Do not append `:80` or `:81`.
 
-Only the variables under `env.secret` reach the container; the deploy job writes exactly those (plus the registry password and TLS PEMs) into `.kamal/secrets`. To switch on another integration in a deployed brain, such as LinkedIn publishing or Cloudflare analytics, add its variables to `env.secret`, reference them in `brain.yaml`, and push them with `brain secrets:push`. The [brain.yaml Reference](./brain-yaml-reference.md#integrations) lists every integration and its variables. `brain init . --deploy --regen` rewrites `config/deploy.yml` from the template, so add such entries again after a regen.
+Only the variables under `env.secret` reach the container; the deploy job writes exactly those (plus the registry password and TLS PEMs) into `.kamal/secrets`. To switch on another integration in a deployed brain, such as LinkedIn publishing or Cloudflare analytics, add its variables to `env.secret`, reference them in `brain.yaml`, and push them with `brain secrets:push`. The [brain.yaml Reference](./brain-yaml-reference.md#integrations) lists every integration and its variables. A plain `brain init . --deploy` keeps a `config/deploy.yml` you changed. `brain init . --deploy --regen` rewrites it from the template, so add such entries again after a regen.
 
 `/app/data` is runtime app state. The built-in OAuth/passkey provider stores its default auth state under `/app/data/auth`; keep this volume persistent across redeploys. Do not put auth state under `/app/brain-data`, because `brain-data` is durable content that may be synced/exported separately.
 

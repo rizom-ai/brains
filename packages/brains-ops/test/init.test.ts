@@ -82,47 +82,6 @@ volumes:
   - /opt/brain.yaml:/app/brain.yaml
 `;
 
-const staleDeployYml = `service: rover
-image: <%= ENV['IMAGE_REPOSITORY'] %>
-
-servers:
-  web:
-    hosts:
-      - <%= ENV['SERVER_IP'] %>
-
-proxy:
-  ssl:
-    certificate_pem: CERTIFICATE_PEM
-    private_key_pem: PRIVATE_KEY_PEM
-  hosts:
-    - <%= ENV['BRAIN_DOMAIN'] %>
-    - <%= ENV['PREVIEW_DOMAIN'] %>
-  app_port: 8080
-  healthcheck:
-    path: /health
-
-registry:
-  server: ghcr.io
-  username: <%= ENV['REGISTRY_USERNAME'] %>
-  password:
-    - KAMAL_REGISTRY_PASSWORD
-
-builder:
-  arch: amd64
-
-env:
-  clear:
-    NODE_ENV: production
-  secret:
-    - OPENAI_API_KEY
-    - GIT_SYNC_TOKEN
-    - DISCORD_BOT_TOKEN
-
-volumes:
-  - /opt/brain-data:/app/brain-data
-  - /opt/brain.yaml:/app/brain.yaml
-`;
-
 async function ensureOpsPackageBuilt(): Promise<void> {
   if (existsSync(join(opsPackageDir, "dist", "deploy.js"))) {
     return;
@@ -901,7 +860,7 @@ describe("initPilotRepo", () => {
     expect(readme).toContain("single operator-owned repo");
   });
 
-  it("reconciles known stale generated deploy artifacts on rerun, but not a first-version deploy.yml", async () => {
+  it("leaves a deploy.yml from the first pilot version as it is", async () => {
     const root = await createTempDir("brains-ops-init-");
     const repo = join(root, "rover-pilot");
 
@@ -910,18 +869,6 @@ describe("initPilotRepo", () => {
       join(repo, "deploy", "kamal", "deploy.yml"),
       firstDeployYml,
     );
-    const dockerfilePath = join(repo, "deploy", "Dockerfile");
-    await writeFile(
-      dockerfilePath,
-      (await readFile(dockerfilePath, "utf8"))
-        .replace("curl ca-certificates git tini", "curl ca-certificates git")
-        .replace('ENTRYPOINT ["/usr/bin/tini", "--"]\n', "")
-        .replace(
-          'CMD ["bun", "--no-orphans", "./node_modules/@rizom/brain/dist/brain.js", "start"]',
-          'CMD ["./node_modules/.bin/brain", "start"]',
-        ),
-    );
-
     await initPilotRepo(repo);
 
     const deployConfig = await readFile(
@@ -930,51 +877,6 @@ describe("initPilotRepo", () => {
     );
     // A deploy.yml from the first pilot version is no longer recognized.
     expect(deployConfig).toBe(firstDeployYml);
-    expect(await readFile(dockerfilePath, "utf8")).toContain(
-      'ENTRYPOINT ["/usr/bin/tini", "--"]',
-    );
-  });
-
-  it("reconciles prior generated deploy scripts on rerun", async () => {
-    const root = await createTempDir("brains-ops-init-");
-    const repo = join(root, "rover-pilot");
-
-    await initPilotRepo(repo);
-
-    const watchdogPath = join(
-      repo,
-      "deploy",
-      "scripts",
-      "install-health-watchdog.ts",
-    );
-    const syncScriptPath = join(
-      repo,
-      "deploy",
-      "scripts",
-      "sync-content-repo.ts",
-    );
-    const canonicalWatchdog = await readFile(watchdogPath, "utf8");
-    const canonicalSyncScript = await readFile(syncScriptPath, "utf8");
-
-    // The pre-alpha.260 installer: no ownership-label constants, generic
-    // service-label selection.
-    const preLabelWatchdog = canonicalWatchdog
-      .replace(/export const BRAIN_WATCHDOG_LABEL[^]*?\n\n/, "")
-      .replace(
-        "--filter label=${BRAIN_WATCHDOG_LABEL_FILTER}",
-        "--filter label=service",
-      );
-    expect(preLabelWatchdog).toContain("--filter label=service");
-    await writeFile(watchdogPath, preLabelWatchdog);
-    await writeFile(
-      syncScriptPath,
-      `${canonicalSyncScript}\n// prior generated vintage\n`,
-    );
-
-    await initPilotRepo(repo);
-
-    expect(await readFile(watchdogPath, "utf8")).toBe(canonicalWatchdog);
-    expect(await readFile(syncScriptPath, "utf8")).toBe(canonicalSyncScript);
   });
 
   it("upgrades every stock decrypt script that predates TLS pair validation", async () => {
@@ -1014,57 +916,6 @@ describe("initPilotRepo", () => {
     }
   });
 
-  it("reconciles the single-AI-key vintage of its generated files on rerun", async () => {
-    const root = await createTempDir("brains-ops-init-");
-    const repo = join(root, "rover-pilot");
-
-    await initPilotRepo(repo);
-
-    const decryptPath = join(
-      repo,
-      "deploy",
-      "scripts",
-      "decrypt-user-secrets.ts",
-    );
-    const envSchemaPath = join(repo, ".env.schema");
-    const canonicalDecrypt = await readFile(decryptPath, "utf8");
-    const canonicalEnvSchema = await readFile(envSchemaPath, "utf8");
-
-    await writeFile(
-      decryptPath,
-      canonicalDecrypt
-        .replace(
-          'writeSecretGitHubEnv("OPENAI_API_KEY", secrets["openaiApiKey"]);',
-          'writeSecretGitHubEnv("AI_API_KEY", secrets["aiApiKey"]);',
-        )
-        .replace(
-          '"shared_openai_api_key_secret_name",\n  requireFlatValue(pilot, "openaiApiKey", "pilot.yaml"),',
-          '"shared_ai_api_key_secret_name",\n  requireFlatValue(pilot, "aiApiKey", "pilot.yaml"),',
-        ),
-    );
-    await writeFile(
-      envSchemaPath,
-      [
-        "# Rover pilot instance env schema",
-        "# This file is the single source of truth for required and sensitive deploy vars.",
-        "# @defaultRequired=false @defaultSensitive=false",
-        "# ----------",
-        "",
-        "# AI provider",
-        "# Shared GitHub secret by default; a per-user override may come from the decrypted",
-        "# users/<handle>.secrets.yaml.age file at deploy time.",
-        "# @required @sensitive",
-        "AI_API_KEY=",
-        canonicalEnvSchema.slice(canonicalEnvSchema.indexOf("\n# Git sync\n")),
-      ].join("\n"),
-    );
-
-    await initPilotRepo(repo);
-
-    expect(await readFile(decryptPath, "utf8")).toBe(canonicalDecrypt);
-    expect(await readFile(envSchemaPath, "utf8")).toBe(canonicalEnvSchema);
-  });
-
   it("keeps operator-owned deploy script content on rerun", async () => {
     const root = await createTempDir("brains-ops-init-");
     const repo = join(root, "rover-pilot");
@@ -1085,26 +936,13 @@ describe("initPilotRepo", () => {
     expect(await readFile(watchdogPath, "utf8")).toBe(operatorOwned);
   });
 
-  it("reconciles prior generated tooling workflows on rerun", async () => {
+  it("never re-enables a workflow the operator disabled, nor reverts a tuned one", async () => {
     const root = await createTempDir("brains-ops-init-");
     const repo = join(root, "rover-pilot");
 
     await initPilotRepo(repo);
 
     const workflowsDir = join(repo, ".github", "workflows");
-    const toolingWorkflows = [
-      "build.yml",
-      "deploy.yml",
-      "reconcile.yml",
-      "upgrade.yml",
-    ];
-    const canonical = new Map<string, string>();
-    for (const name of toolingWorkflows) {
-      const path = join(workflowsDir, name);
-      const content = await readFile(path, "utf8");
-      canonical.set(name, content);
-      await writeFile(path, `${content}\n# prior generated vintage\n`);
-    }
     // The stress workflow is operator-tunable; a diverged copy stays theirs.
     const stressPath = join(workflowsDir, "directory-sync-stress.yml");
     const divergedStress = `${await readFile(stressPath, "utf8")}\n# operator tuning\n`;
@@ -1130,19 +968,10 @@ describe("initPilotRepo", () => {
     await initPilotRepo(repo);
     expect(await readFile(offboardPath, "utf8")).toBe(disabled);
     expect(await readFile(provisionPath, "utf8")).toBe(held);
-    await writeFile(offboardPath, offboard.replace(`${guard}\n`, ""));
-    await initPilotRepo(repo);
-    expect(await readFile(offboardPath, "utf8")).toBe(offboard);
-
-    for (const name of toolingWorkflows) {
-      expect(await readFile(join(workflowsDir, name), "utf8")).toBe(
-        canonical.get(name) ?? "",
-      );
-    }
     expect(await readFile(stressPath, "utf8")).toBe(divergedStress);
   });
 
-  it("gives Deploy an operator-confirmed skip of the predeploy backup, which a rerun keeps", async () => {
+  it("gives Deploy an operator-confirmed skip of the predeploy backup", async () => {
     const root = await createTempDir("brains-ops-init-");
     const repo = join(root, "rover-pilot");
 
@@ -1196,17 +1025,6 @@ describe("initPilotRepo", () => {
       "utf8",
     );
     expect(operatorPlaybook).toContain("-f skip_predeploy_backup=true");
-
-    // A prior vintage without the input is refreshed to one that has it.
-    const withoutSkip = canonical
-      .replace(/\n {6}skip_predeploy_backup:\n(?: {8}.*\n)+/, "\n")
-      .replace("        if: ${{ !inputs.skip_predeploy_backup }}\n", "");
-    expect(withoutSkip).not.toContain("skip_predeploy_backup");
-    await writeFile(deployPath, withoutSkip);
-
-    await initPilotRepo(repo);
-
-    expect(await readFile(deployPath, "utf8")).toBe(canonical);
   });
 
   it("keeps first-run example content deleted by the operator on rerun", async () => {
@@ -1378,252 +1196,123 @@ describe("initPilotRepo", () => {
     expect(upgradeWorkflow).toContain("git status --porcelain");
   });
 
-  it("upgrades the prior fleet SSH paths without rewriting operator enrollment", async () => {
+  it("keeps every generated file the operator edited, and names it", async () => {
+    const root = await createTempDir("brains-ops-init-");
+    const repo = join(root, "rover-pilot");
+    await initPilotRepo(repo);
+    const edits: Record<string, (content: string) => string> = {
+      ".env.schema": (content) => `${content}\nNOTION_TOKEN=\n`,
+      ".github/workflows/build.yml": (content) => `${content}# operator edit\n`,
+      ".github/workflows/deploy.yml": (content) =>
+        `${content}# operator edit\n`,
+      ".github/workflows/reconcile.yml": (content) =>
+        `${content}# operator edit\n`,
+      ".github/workflows/upgrade.yml": (content) =>
+        `${content}# operator edit\n`,
+      "deploy/Dockerfile": (content) => `${content}RUN echo custom\n`,
+      "deploy/kamal/deploy.yml": (content) =>
+        content.replace(
+          "    - OPENAI_API_KEY\n",
+          "    - OPENAI_API_KEY\n    - LINKEDIN_ACCESS_TOKEN\n",
+        ),
+      "deploy/scripts/helpers.ts": (content) =>
+        `${content}export const region = "eu";\n`,
+      "deploy/scripts/resolve-user-config.ts": (content) =>
+        `${content}// operator edit\n`,
+      "deploy/scripts/update-dns.ts": (content) =>
+        `${content}// operator edit\n`,
+    };
+    const edited = await Promise.all(
+      Object.entries(edits).map(async ([path, edit]) => {
+        const before = await readFile(join(repo, path), "utf8");
+        const content = edit(before);
+        expect(content).not.toBe(before);
+        await writeFile(join(repo, path), content);
+        return { path, content };
+      }),
+    );
+
+    const { keptFiles } = await initPilotRepo(repo);
+
+    expect(
+      await Promise.all(
+        edited.map(async ({ path }) => ({
+          path,
+          content: await readFile(join(repo, path), "utf8"),
+        })),
+      ),
+    ).toEqual(edited);
+    expect(keptFiles).toEqual(Object.keys(edits).sort());
+  });
+
+  it("upgrades a file exactly as an earlier version generated it, and keeps it once edited", async () => {
+    const vintages = join(import.meta.dir, "fixtures", "scaffold-vintages");
+    // Real copies of earlier versions' files, by what they predate.
+    const targets: Record<string, string> = {
+      "dockerfile.earlier.txt": "deploy/Dockerfile",
+      "env-schema.single-ai-key.txt": ".env.schema",
+      "env-schema.with-linkedin-secret.txt": ".env.schema",
+      "install-health-watchdog.before-labels.txt":
+        "deploy/scripts/install-health-watchdog.ts",
+      "kamal-deploy.before-state-mounts.txt": "deploy/kamal/deploy.yml",
+      "kamal-deploy.before-verified-ssh.txt": "deploy/kamal/deploy.yml",
+      "kamal-deploy.with-linkedin-secret.txt": "deploy/kamal/deploy.yml",
+      "sync-content-repo.earlier.txt": "deploy/scripts/sync-content-repo.ts",
+      "workflow-build.earlier.txt": ".github/workflows/build.yml",
+      "workflow-deploy.before-verified-ssh.txt": ".github/workflows/deploy.yml",
+      "workflow-offboard.earlier.txt": ".github/workflows/offboard.yml",
+      "workflow-reconcile.earlier.txt": ".github/workflows/reconcile.yml",
+      "workflow-upgrade.earlier.txt": ".github/workflows/upgrade.yml",
+    };
+    expect((await readdir(vintages)).sort()).toEqual(Object.keys(targets));
+    const root = await createTempDir("brains-ops-init-");
+    const repo = join(root, "rover-pilot");
+    await initPilotRepo(repo);
+
+    for (const [name, path] of Object.entries(targets)) {
+      const file = join(repo, path);
+      const canonical = await readFile(file, "utf8");
+      const vintage = await readFile(join(vintages, name), "utf8");
+      expect(vintage).not.toBe(canonical);
+
+      await writeFile(file, vintage);
+      expect({ name, ...(await initPilotRepo(repo)) }).toEqual({
+        name,
+        keptFiles: [],
+      });
+      expect(await readFile(file, "utf8")).toBe(canonical);
+
+      const customized = `${vintage}\n# operator edit\n`;
+      await writeFile(file, customized);
+      expect({ name, ...(await initPilotRepo(repo)) }).toEqual({
+        name,
+        keptFiles: [path],
+      });
+      expect(await readFile(file, "utf8")).toContain("# operator edit");
+      await writeFile(file, canonical);
+    }
+  });
+
+  it("adds the verified SSH configuration to a customized deploy.yml, keeping its edits", async () => {
     const root = await createTempDir("brains-ops-init-");
     const repo = join(root, "rover-pilot");
     await initPilotRepo(repo);
     const pin = join(repo, "deploy/hosts/test.json");
     await mkdir(dirname(pin), { recursive: true });
     await writeFile(pin, "operator-owned");
-    const paths = [
-      ".github/workflows/deploy.yml",
-      ".kamal/hooks/pre-deploy",
-      "deploy/kamal/deploy.yml",
-      "deploy/scripts/create-predeploy-backup.ts",
-    ];
-    for (const path of paths) {
-      const file = join(repo, path);
-      const current = await readFile(file, "utf8");
-      const old = current
-        .replace(/\nssh:\n {2}config: .*\n {2}forward_agent: false\n/, "")
-        .replace("\nservers:\n", "\nservers:\n  # custom rollout\n")
-        .replace(
-          /scp -F "[^"\n]+" /,
-          "scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ",
-        )
-        .replaceAll("BRAIN_SSH_CONFIG", "OLD_SSH_CONFIG");
-      expect(old).not.toEqual(current);
-      await writeFile(file, old);
-    }
+    const deployConfig = join(repo, "deploy/kamal/deploy.yml");
+    const customized = (await readFile(deployConfig, "utf8"))
+      .replace(/\nssh:\n {2}config: .*\n {2}forward_agent: false\n/, "")
+      .replace("\nservers:\n", "\nservers:\n  # custom rollout\n");
+    expect(customized).not.toContain("BRAIN_SSH_CONFIG");
+    await writeFile(deployConfig, customized);
+
     await initPilotRepo(repo);
-    for (const path of paths) {
-      const source = await readFile(join(repo, path), "utf8");
-      expect(source).toContain("BRAIN_SSH_CONFIG");
-      expect(source).not.toMatch(
-        /StrictHostKeyChecking[= ]no|ssh-keyscan|KnownHostsFile[= ]\/dev\/null/,
-      );
-    }
-    expect(
-      await readFile(join(repo, "deploy/kamal/deploy.yml"), "utf8"),
-    ).toContain("# custom rollout");
+
+    const upgraded = await readFile(deployConfig, "utf8");
+    expect(upgraded).toContain("BRAIN_SSH_CONFIG");
+    expect(upgraded).toContain("# custom rollout");
     expect(await readFile(pin, "utf8")).toBe("operator-owned");
-  });
-
-  it("reconciles generated ATProto deploy env artifacts on rerun", async () => {
-    const root = await createTempDir("brains-ops-init-");
-    const repo = join(root, "rover-pilot");
-
-    await initPilotRepo(repo);
-
-    const envSchemaPath = join(repo, ".env.schema");
-    const deployConfigPath = join(repo, "deploy", "kamal", "deploy.yml");
-    const decryptScriptPath = join(
-      repo,
-      "deploy",
-      "scripts",
-      "decrypt-user-secrets.ts",
-    );
-
-    await writeFile(
-      envSchemaPath,
-      (await readFile(envSchemaPath, "utf8")).replace(
-        "\n# AT Protocol publishing/discovery (optional, per-user)\n# Comes from the decrypted users/<handle>.secrets.yaml.age file when configured.\n# @sensitive\nATPROTO_APP_PASSWORD=\n",
-        "\n",
-      ),
-    );
-    await writeFile(
-      deployConfigPath,
-      (await readFile(deployConfigPath, "utf8")).replace(
-        "    - ATPROTO_APP_PASSWORD\n",
-        "",
-      ),
-    );
-    await writeFile(
-      decryptScriptPath,
-      (await readFile(decryptScriptPath, "utf8")).replace(
-        'writeSecretGitHubEnv("ATPROTO_APP_PASSWORD", secrets["atprotoAppPassword"]);\n',
-        "",
-      ),
-    );
-
-    await initPilotRepo(repo);
-
-    expect(await readFile(envSchemaPath, "utf8")).toContain(
-      "ATPROTO_APP_PASSWORD=",
-    );
-    expect(await readFile(deployConfigPath, "utf8")).toContain(
-      "- ATPROTO_APP_PASSWORD",
-    );
-    expect(await readFile(decryptScriptPath, "utf8")).toContain(
-      'writeSecretGitHubEnv("ATPROTO_APP_PASSWORD"',
-    );
-  });
-
-  it("adds the per-user Resend key to a fleet generated before it existed", async () => {
-    const root = await createTempDir("brains-ops-init-");
-    const repo = join(root, "rover-pilot");
-
-    await initPilotRepo(repo);
-
-    const envSchemaPath = join(repo, ".env.schema");
-    const deployConfigPath = join(repo, "deploy", "kamal", "deploy.yml");
-    const decryptScriptPath = join(
-      repo,
-      "deploy",
-      "scripts",
-      "decrypt-user-secrets.ts",
-    );
-    const withoutResend = async (
-      path: string,
-      snippet: string,
-    ): Promise<void> => {
-      const current = await readFile(path, "utf8");
-      expect(current).toContain(snippet);
-      await writeFile(path, current.replace(snippet, ""));
-    };
-
-    await withoutResend(
-      envSchemaPath,
-      "\n# Resend newsletter delivery (optional, per-user)\n# Comes from the decrypted users/<handle>.secrets.yaml.age file when configured.\n# @sensitive\nRESEND_API_KEY=\n",
-    );
-    await withoutResend(deployConfigPath, "    - RESEND_API_KEY\n");
-    await withoutResend(
-      decryptScriptPath,
-      '// Per-user Resend key for the newsletter (optional; from the user\'s encrypted\n// secrets file). It grants its whole Resend account, so it is never shared.\nwriteSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);\n',
-    );
-
-    await initPilotRepo(repo);
-
-    expect(await readFile(envSchemaPath, "utf8")).toContain("RESEND_API_KEY=");
-    expect(await readFile(deployConfigPath, "utf8")).toContain(
-      "- RESEND_API_KEY",
-    );
-    expect(await readFile(decryptScriptPath, "utf8")).toContain(
-      'writeSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);',
-    );
-  });
-
-  it("drops the LinkedIn app's secret from a fleet generated while it was a deploy secret", async () => {
-    const root = await createTempDir("brains-ops-init-");
-    const repo = join(root, "rover-pilot");
-    await initPilotRepo(repo);
-
-    const added: Array<[string, string, string]> = [
-      [
-        join(repo, ".env.schema"),
-        "\nRESEND_API_KEY=\n",
-        "\n# LinkedIn publishing app (optional, per-user)\n# Comes from the decrypted users/<handle>.secrets.yaml.age file when configured.\n# @sensitive\nLINKEDIN_PUBLISHING_CLIENT_SECRET=\n",
-      ],
-      [
-        join(repo, "deploy", "kamal", "deploy.yml"),
-        "    - RESEND_API_KEY\n",
-        "    - LINKEDIN_PUBLISHING_CLIENT_SECRET\n",
-      ],
-      [
-        join(repo, "deploy", "scripts", "decrypt-user-secrets.ts"),
-        'writeSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);\n',
-        '// Secret of the LinkedIn app the user\'s brain publishes with (optional; from\n// the user\'s encrypted secrets file).\nwriteSecretGitHubEnv(\n  "LINKEDIN_PUBLISHING_CLIENT_SECRET",\n  secrets["linkedinPublishingClientSecret"],\n);\n',
-      ],
-    ];
-    const canonical = await Promise.all(
-      added.map(([path]) => readFile(path, "utf8")),
-    );
-    for (const [path, after, snippet] of added) {
-      const current = await readFile(path, "utf8");
-      expect(current).toContain(after);
-      await writeFile(
-        path,
-        current.replace(after, () => after + snippet),
-      );
-    }
-
-    await initPilotRepo(repo);
-
-    expect(
-      await Promise.all(added.map(([path]) => readFile(path, "utf8"))),
-    ).toEqual(canonical);
-  });
-
-  it("adds each brain's encryption key to a fleet generated before it existed", async () => {
-    const root = await createTempDir("brains-ops-init-");
-    const repo = join(root, "rover-pilot");
-
-    await initPilotRepo(repo);
-
-    const envSchemaPath = join(repo, ".env.schema");
-    const deployConfigPath = join(repo, "deploy", "kamal", "deploy.yml");
-    const decryptScriptPath = join(
-      repo,
-      "deploy",
-      "scripts",
-      "decrypt-user-secrets.ts",
-    );
-    const reconcilePath = join(repo, ".github", "workflows", "reconcile.yml");
-    const without = async (path: string, snippet: string): Promise<void> => {
-      const current = await readFile(path, "utf8");
-      expect(current).toContain(snippet);
-      await writeFile(path, current.replace(snippet, ""));
-    };
-
-    await without(
-      envSchemaPath,
-      "\n# The brain's own encryption key, for account settings and the Matrix keys it holds\n# brains-ops secrets:ensure-keys keeps it in users/<handle>.secrets.yaml.age.\n# @sensitive\nBRAIN_ENCRYPTION_KEY=\n",
-    );
-    await without(deployConfigPath, "    - BRAIN_ENCRYPTION_KEY\n");
-    await without(
-      decryptScriptPath,
-      '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv("BRAIN_ENCRYPTION_KEY", secrets["brainEncryptionKey"]);\n',
-    );
-
-    await initPilotRepo(repo);
-
-    expect(await readFile(envSchemaPath, "utf8")).toContain(
-      "BRAIN_ENCRYPTION_KEY=",
-    );
-    expect(await readFile(deployConfigPath, "utf8")).toContain(
-      "- BRAIN_ENCRYPTION_KEY",
-    );
-    expect(await readFile(decryptScriptPath, "utf8")).toContain(
-      'secrets["brainEncryptionKey"]',
-    );
-    const reconcile = await readFile(reconcilePath, "utf8");
-    expect(reconcile).toContain("brains-ops secrets:ensure-keys");
-    expect(reconcile).toContain(
-      "AGE_SECRET_KEY: ${{ secrets.AGE_SECRET_KEY }}",
-    );
-  });
-
-  it("reconciles stale deploy volume mounts on rerun", async () => {
-    const root = await createTempDir("brains-ops-init-");
-    const repo = join(root, "rover-pilot");
-
-    await initPilotRepo(repo);
-    await writeFile(
-      join(repo, "deploy", "kamal", "deploy.yml"),
-      staleDeployYml,
-    );
-
-    await initPilotRepo(repo);
-
-    const deployConfig = await readFile(
-      join(repo, "deploy", "kamal", "deploy.yml"),
-      "utf8",
-    );
-    expect(deployConfig).toContain("/opt/brain-state:/data");
-    expect(deployConfig).toContain("/opt/brain-config:/config");
-    expect(deployConfig).toContain("/opt/brain-dist:/app/dist");
-    expect(deployConfig).toContain("/opt/brain-data:/app/brain-data");
-    expect(deployConfig).toContain("/opt/brain.yaml:/app/brain.yaml");
   });
 
   it("preserves custom deploy artifacts on rerun", async () => {

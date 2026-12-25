@@ -10,11 +10,31 @@
  * rewritten from the canonical file.
  *
  * This is the same shape as `sync-env-templates.ts`, for the same reason.
+ *
+ * It also records each version of the files `brain init --deploy` and
+ * `brains-ops init` generate. Both upgrade only a file that is exactly a
+ * recorded version, so a version missing here would never be upgraded.
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "fs";
+import { tmpdir } from "os";
 import { join } from "path";
+import { scaffold } from "../packages/brain-cli/src/commands/init";
+import { initPilotRepo } from "../packages/brains-ops/src/init";
+import {
+  generatedFileHistory,
+  hashGeneratedFile,
+  type GeneratedFileHistory,
+} from "../shared/deploy-support/src/generated-files";
 
 const CANONICAL_DIR = "shared/deploy-support/src/deploy-scripts";
+const HISTORY_FILE = "shared/deploy-support/src/generated-files.json";
 
 export const DEPLOY_SCRIPT_TEMPLATES = [
   "packages/brain-cli/templates/deploy/scripts",
@@ -96,6 +116,68 @@ export function compareDeployScripts(
   return { stale, compared };
 }
 
+export interface GeneratedFile {
+  /** Relative to the generated repo. */
+  path: string;
+  content: string;
+}
+
+/** Every file a fresh standalone brain and a fresh pilot repo are given. */
+export async function renderGeneratedFiles(): Promise<GeneratedFile[]> {
+  const root = mkdtempSync(join(tmpdir(), "generated-files-"));
+  try {
+    const standalone = join(root, "standalone");
+    const pilot = join(root, "pilot");
+    scaffold(standalone, { recipe: "personal", deploy: true });
+    await initPilotRepo(pilot);
+    const read = (dir: string): GeneratedFile[] =>
+      readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name))
+        .map((path) => ({
+          path: path.slice(dir.length + 1),
+          content: readFileSync(path, "utf8"),
+        }));
+    const deployFiles = read(standalone).filter(
+      ({ path }) => path === "config/deploy.yml" || path.startsWith("deploy/"),
+    );
+    return [...deployFiles, ...read(pilot)];
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The generated versions the history lacks. It covers every file under
+ * `deploy/`, and whichever other files it already lists.
+ */
+export function findUnrecordedVersions(
+  history: GeneratedFileHistory,
+  files: GeneratedFile[],
+): GeneratedFile[] {
+  return files.filter(
+    ({ path, content }) =>
+      (path in history || path.startsWith("deploy/")) &&
+      !history[path]?.includes(hashGeneratedFile(content)),
+  );
+}
+
+export function recordVersions(
+  history: GeneratedFileHistory,
+  files: GeneratedFile[],
+): GeneratedFileHistory {
+  const recorded = files.reduce<GeneratedFileHistory>(
+    (all, { path, content }) => ({
+      ...all,
+      [path]: [...new Set([...(all[path] ?? []), hashGeneratedFile(content)])],
+    }),
+    history,
+  );
+  return Object.fromEntries(
+    Object.entries(recorded).sort(([a], [b]) => (a < b ? -1 : 1)),
+  );
+}
+
 if (import.meta.main) {
   const check = process.argv.includes("--check");
   const { stale, compared } = compareDeployScripts(
@@ -117,5 +199,26 @@ if (import.meta.main) {
       writeFileSync(join(entry.template, entry.name), entry.content);
       console.log(`✓ wrote ${join(entry.template, entry.name)}`);
     }
+  }
+
+  // After the copies are written, so the scaffolds render the synced scripts.
+  const unrecorded = findUnrecordedVersions(
+    generatedFileHistory,
+    await renderGeneratedFiles(),
+  );
+  if (unrecorded.length === 0) {
+    console.log("✓ every generated deploy file's version is recorded");
+  } else if (check) {
+    for (const { path } of unrecorded)
+      console.error(`✗ this version of ${path} is missing in ${HISTORY_FILE}`);
+    console.error("Run: bun run deploy-scripts:sync");
+    process.exit(1);
+  } else {
+    writeFileSync(
+      HISTORY_FILE,
+      `${JSON.stringify(recordVersions(generatedFileHistory, unrecorded), null, 2)}\n`,
+    );
+    for (const { path } of unrecorded)
+      console.log(`✓ recorded this version of ${path}`);
   }
 }
