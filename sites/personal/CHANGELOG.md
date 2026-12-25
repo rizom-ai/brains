@@ -1,5 +1,19 @@
 # @brains/site-personal
 
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- Updated dependencies [[`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3)]:
+  - @brains/utils@0.2.0-alpha.1220
+  - @brains/blog@0.2.0-alpha.1220
+  - @brains/sdk@0.2.0-alpha.1220
+  - @rizom/brain-ui@0.2.0-alpha.1220
+  - @brains/profile@0.2.0-alpha.1220
+  - @brains/site-composition@0.2.0-alpha.1220
+  - @brains/site-engine@0.2.0-alpha.1220
+  - @brains/site-info@0.2.0-alpha.1220
+
 ## 0.2.0-alpha.1219
 
 ### Patch Changes
