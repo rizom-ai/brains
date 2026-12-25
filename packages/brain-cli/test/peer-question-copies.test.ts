@@ -861,8 +861,12 @@ it("holds a seminar as before until its owner decides, and redoes a marked one",
   const [head = "", turns = ""] = seminar.content.split("### Turn 1");
   const second = turns.replaceAll(ASKED_BRAIN.host, "fifth.example");
   await entityService.updateEntity({
+    entity: { ...seminar, visibility: "shared" },
+  });
+  await entityService.updateEntity({
     entity: {
       ...seminar,
+      visibility: "shared",
       content: `${head}### Turn 1${turns.trimEnd()}\n\n### Turn 2${second}`,
       fromBrains: [ASKED_BRAIN.host],
     },

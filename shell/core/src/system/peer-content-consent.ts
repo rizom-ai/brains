@@ -1,15 +1,18 @@
 import {
   keptHereNotice,
+  leavesTheSite,
   namedBrains,
   UNNAMED_BRAIN,
   WRITE_APART_REMEDY,
   type ContentVisibility,
+  type EntityJobOptions,
 } from "@brains/contracts";
 import {
   internalFullScope,
   ownWordsRefusal,
   type BaseEntity,
 } from "@brains/entity-service";
+import { withKeptHereConsent } from "@brains/entity-service/kept-here-consent";
 import type { actingPermissionLevel, ToolResponse } from "@brains/mcp-service";
 import {
   inheritPeerContent,
@@ -108,7 +111,7 @@ export function statedOnPublicRefusal(
 export function peerContentConsent(
   { entityRegistry }: Pick<SystemServices, "entityRegistry">,
   entry: { entityType: string; visibility: ContentVisibility | undefined },
-  stored?: Pick<BaseEntity, "fromBrains">,
+  stored?: Pick<BaseEntity, "visibility" | "fromBrains">,
 ): PeerContentConsent {
   const brains = peerContentRead();
   const refused = ownWordsRefusal(entityRegistry, entry, brains);
@@ -117,9 +120,13 @@ export function peerContentConsent(
     entry.entityType,
   );
   const visibility = fixedVisibility ?? entry.visibility ?? "public";
-  return brains.length > 0 &&
-    visibility === "public" &&
-    !stored?.fromBrains?.length
+  // Told of an entry on the site now, whoever reads it after, and of one
+  // that was to go there.
+  return leavesTheSite(
+    { visibility, fromBrains: stored?.fromBrains },
+    brains,
+  ) ||
+    (stored && leavesTheSite(stored, brains))
     ? { notice: keptHereNotice(brains) }
     : {};
 }
@@ -162,6 +169,22 @@ export function withConsentAsked<
     preview: `${request.preview}\nStays in this brain: ${notice} ${WRITE_APART_REMEDY}`,
     args,
   };
+}
+
+/**
+ * The options of an update the person agreed to: they were told of the entry
+ * in the request they approved, or the call says keepHere for them. Without
+ * a notice there was nothing to agree to, and the options stay as they are.
+ */
+export function agreedOptions<T extends EntityJobOptions>(
+  { notice }: PeerContentConsent,
+  input: PeerContentInput,
+  entry: { entityType: string; id: string },
+  options: T,
+): T {
+  return notice && input.keepHere
+    ? withKeptHereConsent(entry, options)
+    : options;
 }
 
 /** Write what the person agreed to. */

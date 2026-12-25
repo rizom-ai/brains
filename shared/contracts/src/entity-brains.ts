@@ -1,4 +1,5 @@
 import { z } from "@brains/utils/zod";
+import { clipPublicMessage, SdkError, toSdkError } from "./sdk-error";
 
 /** A brain that shared something, where its name was not kept. */
 export const UNNAMED_BRAIN = "another brain";
@@ -80,6 +81,69 @@ export function keptHereNotice(brains: readonly string[]): string {
 /** How such an entry is written without staying here. */
 export const WRITE_APART_REMEDY =
   "To keep it public, make the change in Studio, or in a conversation that did not use their content.";
+
+/**
+ * Whether writing an entry from these brains' words takes it off the site:
+ * it is there for everyone now, and would be kept here from then on.
+ */
+export function leavesTheSite(
+  stored: {
+    visibility?: string | undefined;
+    fromBrains?: readonly string[] | undefined;
+  },
+  brains: readonly string[],
+): boolean {
+  return (
+    brains.length > 0 &&
+    stored.visibility === "public" &&
+    !stored.fromBrains?.length
+  );
+}
+
+/** Why someone who is no Admin may not take a public entry off the site. */
+export function onlyAdminKeepsHere(brains: readonly string[]): string {
+  return `This holds what ${namedBrains(brains)} shared with this brain only, so saving it takes a public entry off the site. Only an Admin can do that. Taking their answer out of the draft does not change this, as words of it can remain. To save without it, leave the entry, discard the changes, open it again and make your own change. Or put this in a new entry.`;
+}
+
+/** What an Admin is asked before a public entry is taken off the site. */
+export function keptHereQuestion(brains: readonly string[]): string {
+  return `${keptHereNotice(brains)} Save anyway?`;
+}
+
+const STAYS_HERE_REFUSAL = "StaysHereRefusal";
+
+/**
+ * A write that would take a public entry off the site, which nobody agreed
+ * to. Nothing was written, and trying again changes nothing.
+ */
+export class StaysHereRefusal extends SdkError {
+  constructor(publicMessage: string) {
+    super("invalid_input", { publicMessage: clipPublicMessage(publicMessage) });
+    this.name = STAYS_HERE_REFUSAL;
+  }
+
+  static of(
+    entry: { entityType: string; id: string },
+    brains: readonly string[],
+  ): StaysHereRefusal {
+    return new StaysHereRefusal(
+      `Nothing was saved. ${keptHereNotice(brains)} ${WRITE_APART_REMEDY} The entry is ${entry.entityType}/${entry.id}.`,
+    );
+  }
+}
+
+/**
+ * The refusal an error is, or was raised for. Found by its name: a plugin can
+ * carry a copy of the class of its own.
+ */
+export function staysHereRefusalIn(
+  error: unknown,
+): StaysHereRefusal | undefined {
+  if (!(error instanceof Error)) return undefined;
+  return error.name === STAYS_HERE_REFUSAL
+    ? new StaysHereRefusal(toSdkError(error).publicMessage)
+    : staysHereRefusalIn(error.cause);
+}
 
 /** Whether two entries were written from the same brains. */
 export function sameBrains(

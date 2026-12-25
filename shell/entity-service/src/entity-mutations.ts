@@ -73,6 +73,8 @@ import { EntityWriteRecorder } from "./entity-write-recorder";
 import { quotingOf, TRANSLATION_TYPE, versionsOf } from "./entity-dependents";
 import { EntityDeletion } from "./entity-deletion";
 import { EntityRenamer } from "./entity-renamer";
+import { withKeptHereConsent } from "./kept-here-consent";
+import { assertStaysOnTheSite } from "./public-entry-guard";
 
 function isUniqueConstraintError(error: unknown): boolean {
   // Drizzle wraps the LibsqlError, so walk the cause chain
@@ -337,6 +339,7 @@ export class EntityMutations {
           visibility: entity.visibility,
           groups: entity.groups ?? null,
           fromBrains: entity.fromBrains ?? null,
+          quotedBrains: plan.quotedBrains.length ? plan.quotedBrains : null,
           generationStub: options?.generationStub ? allocatedStub(plan) : null,
           metadata,
           created: new Date(entity.created).getTime(),
@@ -579,6 +582,7 @@ export class EntityMutations {
           await assertNotFrozen(transaction, this.entityRegistry, entity);
           if (fold)
             await assertNotFrozen(transaction, this.entityRegistry, fold.prior);
+          await assertStaysOnTheSite(transaction, this.entityRegistry, plan);
           await this.recorder.guardEntityWrite(transaction, plan);
           // Cancellation after this boundary must not split the entity from its journals.
           const updateResult = await transaction
@@ -599,6 +603,7 @@ export class EntityMutations {
               visibility: entity.visibility,
               groups: entity.groups ?? null,
               fromBrains: entity.fromBrains ?? null,
+              quotedBrains: plan.quotedBrains.length ? plan.quotedBrains : null,
               metadata,
               updated: new Date(entity.updated).getTime(),
             })
@@ -757,7 +762,8 @@ export class EntityMutations {
               ...brains,
             ],
           },
-          options: { statesFromBrains: true },
+          // Settled with the entry it follows, before that was written.
+          options: withKeptHereConsent(version, { statesFromBrains: true }),
         });
     }, Promise.resolve());
   }
@@ -792,13 +798,10 @@ export class EntityMutations {
           : null;
         if (held)
           await this.updateEntity({
-            entity: {
-              ...held,
-              fromBrains: (held.fromBrains ?? []).filter(
-                (brain) => !previously.includes(brain),
-              ),
-            },
-            options: { statesFromBrains: true },
+            // What it holds for this entry is taken anew, and nothing else.
+            entity: held,
+            // Settled with the entry it quotes, before that was written.
+            options: withKeptHereConsent(held, { statesFromBrains: true }),
           });
       },
       Promise.resolve(),

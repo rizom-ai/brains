@@ -15,6 +15,7 @@ import { peerContentRead } from "@brains/operation-context";
 import { z } from "@brains/utils/zod";
 import { getErrorMessage } from "@brains/utils/error";
 import {
+  agreedOptions,
   consentMissing,
   noteWrittenFrom,
   peerContentConsent,
@@ -23,6 +24,7 @@ import {
   writeAgreed,
   type PeerContentConsent,
 } from "./peer-content-consent";
+import { setsFlagsOnly } from "./flag-fields";
 import { updateInputSchema, exactlyOneUpdateOperation } from "./schemas";
 import { uneditableFieldsError, updateModelInput } from "./field-changes";
 import { applyContentEdits } from "./content-edits";
@@ -66,25 +68,6 @@ type UpdateInput = z.output<typeof updateInputSchema>;
 interface ToolFailure {
   success: false;
   error: string;
-}
-
-/** Fields that say who reads an entry, where it stands or what it links to. */
-const FLAG_FIELDS: ReadonlySet<string> = new Set([
-  "visibility",
-  "groups",
-  "status",
-  "coverImageId",
-  "ogImageId",
-]);
-
-/** Whether an operation sets flags and links alone, so no text can be in it. */
-function setsFlagsOnly(operation: UpdateOperation): boolean {
-  return (
-    operation.kind === "fields" &&
-    Object.entries(operation.fields).every(
-      ([field, value]) => FLAG_FIELDS.has(field) || typeof value === "boolean",
-    )
-  );
 }
 
 function failure(error: string): ToolFailure {
@@ -204,6 +187,14 @@ interface UpdateTarget {
   form: EntityContentForm;
 }
 
+/** An operation, and what the person was told of the words it is made from. */
+interface AgreedUpdate {
+  operation: UpdateOperation;
+  /** It sets flags and links alone, so nothing that was read is in it. */
+  flagsOnly: boolean;
+  consent: PeerContentConsent;
+}
+
 export function createEntityUpdateTool(services: SystemServices): Tool {
   const { entityService, logger, entityRegistry } = services;
   const confirmationGate = createConfirmationGate({
@@ -214,7 +205,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
   const commitUpdate = async (
     input: UpdateInput,
     { entity, form }: UpdateTarget,
-    operation: UpdateOperation,
+    { operation, flagsOnly, consent }: AgreedUpdate,
     context: ToolContext,
     scope: UpdateScope,
   ): Promise<ToolResponse> => {
@@ -242,12 +233,12 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       const eventContext = buildEntityMutationEventContext(context);
       const result = await entityService.updateEntity({
         entity: updated,
-        options: {
+        options: agreedOptions(consent, input, entity, {
           expectedContentHash: entity.contentHash,
           contentForm: operation.kind === "content" ? operation.form : form,
-          ...(setsFlagsOnly(operation) && { carriesNoReadContent: true }),
+          ...(flagsOnly && { carriesNoReadContent: true }),
           ...(eventContext ? { eventContext } : {}),
-        },
+        }),
       });
       if (result.skipReason === "content-conflict")
         return failure(
@@ -491,7 +482,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       const brainOwned = await brainOwnedChange(target, operation, scope);
       if (brainOwned) return brainOwned;
 
-      const flagsOnly = setsFlagsOnly(operation);
+      const flagsOnly = await setsFlagsOnly(services, entity, operation);
       const stated = flagsOnly
         ? undefined
         : statedOnPublicRefusal(
@@ -512,7 +503,13 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       if (missing) return missing;
       return input.confirmed
         ? writeAgreed(() =>
-            commitUpdate(input, target, operation, context, scope),
+            commitUpdate(
+              input,
+              target,
+              { operation, flagsOnly, consent },
+              context,
+              scope,
+            ),
           )
         : proposeUpdate(input, entity, normalized, consent);
     },

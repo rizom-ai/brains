@@ -16,7 +16,7 @@ import {
 import { jobQueue, jobWorkerSessions } from "./schema/job-queue";
 import type { InsertJobQueue, JobQueue } from "./schema/job-queue";
 import { ReportedError } from "@brains/utils/error";
-import { SdkError, toSdkError } from "@brains/contracts";
+import { SdkError, staysHereRefusalIn, toSdkError } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
 import { JOB_STATUS } from "./schemas";
@@ -384,7 +384,9 @@ export class JobQueueRepository {
     const job = current[0];
     if (!job) return false;
 
-    const canRetry = job.retryCount < job.maxRetries;
+    // A write refused to keep a public entry on the site stays refused.
+    const refused = staysHereRefusalIn(error) !== undefined;
+    const canRetry = !refused && job.retryCount < job.maxRetries;
     const nextRetryCount = canRetry ? job.retryCount + 1 : job.retryCount;
     const backoffMs = Math.min(1000 * 2 ** job.retryCount, 60_000);
     const scheduledFor = canRetry ? now + backoffMs : job.scheduledFor;
@@ -426,6 +428,12 @@ export class JobQueueRepository {
         retryCount: nextRetryCount,
         backoffMs,
         scheduledFor: new Date(scheduledFor).toISOString(),
+      });
+    } else if (refused) {
+      this.logger.info("Job wrote nothing", {
+        jobId,
+        type: job.type,
+        reason: error.message,
       });
     } else if (!(error instanceof ReportedError)) {
       this.logger.error("Job failed after max retries", {

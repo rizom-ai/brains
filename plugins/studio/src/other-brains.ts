@@ -1,11 +1,14 @@
 import {
   brainNameSchema,
-  keptHereNotice,
-  namedBrains,
+  keptHereQuestion,
+  leavesTheSite,
+  onlyAdminKeepsHere,
   sameBrains,
   UNNAMED_BRAIN,
+  type EntityJobOptions,
 } from "@brains/contracts";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import { withKeptHereConsent } from "@brains/sdk/internal/kept-here-consent";
 import { internalFullScope } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import {
@@ -80,34 +83,33 @@ export async function statedBrains(
  */
 export function keptHereReview(
   access: StudioRequestAccess,
-  existing: Pick<BaseEntity, "visibility" | "fromBrains">,
-  next: BaseEntity["visibility"],
+  stored: Pick<BaseEntity, "visibility" | "fromBrains">,
   brains: readonly string[],
   agreed: boolean,
 ): Response | undefined {
-  if (
-    brains.length === 0 ||
-    existing.visibility !== "public" ||
-    next !== "public" ||
-    existing.fromBrains?.length
-  )
-    return undefined;
+  if (!leavesTheSite(stored, brains)) return undefined;
   if (access.permissionLevel !== "admin")
-    return jsonResponse(
-      {
-        error: `This holds what ${namedBrains(brains)} shared with this brain only, so saving it takes a public entry off the site. Only an Admin can do that. Leave their answer out, or save it in a new entry.`,
-      },
-      403,
-    );
+    return jsonResponse({ error: onlyAdminKeepsHere(brains) }, 403);
   if (agreed) return undefined;
   return jsonResponse(
     {
-      error: `${keptHereNotice(brains)} Save anyway?`,
+      error: keptHereQuestion(brains),
       code: "kept-here",
       acknowledgement: "kept-here",
     },
     412,
   );
+}
+
+/** The options of a save `keptHereReview` let through, with what it settled. */
+export function reviewedOptions<T extends EntityJobOptions>(
+  stored: BaseEntity,
+  brains: readonly string[],
+  options: T,
+): T {
+  return leavesTheSite(stored, brains)
+    ? withKeptHereConsent(stored, options)
+    : options;
 }
 
 export interface ClearFromBrainsRequest {

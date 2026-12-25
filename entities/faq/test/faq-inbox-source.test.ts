@@ -106,6 +106,25 @@ describe("FAQ inbox", () => {
     expect(items.map((item) => item.id)).not.toContain("settled");
   });
 
+  it("says why a question kept here is not merged with a public one", async () => {
+    await context.entityService.createEntity({
+      entity: {
+        id: "kept-here",
+        entityType: "faq",
+        content: "Theirs.",
+        visibility: "public",
+        metadata: { question: "Kept here?", status: "draft", asked: 1 },
+        fromBrains: ["third.example"],
+      },
+    });
+    const items = await source.list();
+    const summaryOf = (id: string): string =>
+      items.find((item) => item.id === id)?.summary ?? "";
+    expect(summaryOf("kept-here")).toContain("third.example");
+    expect(summaryOf("kept-here")).toContain("not merged into a public FAQ");
+    expect(summaryOf("visitor-draft")).toBe("New question. Asked 1 time.");
+  });
+
   it("brings a FAQ answered differently, to settle on one answer", async () => {
     const items = await source.list();
     expect(items.find((item) => item.id === "answered-twice")).toMatchObject({

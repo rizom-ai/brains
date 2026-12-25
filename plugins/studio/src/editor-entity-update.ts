@@ -46,6 +46,7 @@ import { entryBodyFields } from "./section-fields";
 import type { StudioContext } from "./studio-context";
 import {
   keptHereReview,
+  reviewedOptions,
   statedBrains,
   writtenFromPayload,
 } from "./other-brains";
@@ -362,6 +363,8 @@ async function saveStudioEntity(
       : await statedBrains(context, payload.writtenFrom ?? []);
   if (brains.length > 0)
     entity.fromBrains = [...(existing.fromBrains ?? []), ...brains];
+  const reviewKeptHere = (): Response | undefined =>
+    keptHereReview(access, existing, brains, payload.keepHere === true);
 
   // Another writer (an agent, a drive, a file import) may have changed this
   // entity since it was opened. The edit is then kept as a conflict before
@@ -376,22 +379,21 @@ async function saveStudioEntity(
     ) {
       return jsonResponse({ entityId: id, jobId: "", skipped: true });
     }
-    return staleStudioSave(context, access, {
-      existing,
-      base: payload.baseContentHash,
-      text: content,
-      declared: entity.visibility,
-      brains,
-    });
+    // Told before the version is kept for later, as before it is saved:
+    // applying it is no way round what saving it needs.
+    return (
+      reviewKeptHere() ??
+      staleStudioSave(context, access, {
+        existing,
+        base: payload.baseContentHash,
+        text: content,
+        declared: entity.visibility,
+        brains,
+      })
+    );
   }
 
-  const keptHere = keptHereReview(
-    access,
-    existing,
-    entity.visibility,
-    brains,
-    payload.keepHere === true,
-  );
+  const keptHere = reviewKeptHere();
   if (keptHere) return keptHere;
 
   const disclosure = await checkAudience(
@@ -421,14 +423,14 @@ async function saveStudioEntity(
   try {
     result = await context.entityService.updateEntity({
       entity,
-      options: {
+      options: reviewedOptions(existing, brains, {
         ...studioMutationOptions(access),
         // The check above and this write are one: a change made between
         // them is not overwritten.
         expectedContentHash: payload.baseContentHash,
         // The editor saves the whole document: its fields above its body.
-        contentForm: "document",
-      },
+        contentForm: "document" as const,
+      }),
     });
   } catch (error) {
     const invalid = editorValidationResponse(error);

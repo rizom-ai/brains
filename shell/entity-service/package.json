@@ -27,6 +27,7 @@
       "default": "./src/index.ts"
     },
     "./effect": "./src/effect.ts",
+    "./kept-here-consent": "./src/kept-here-consent.ts",
     "./migrate": "./src/migrate.ts",
     "./test": "./src/test/index.ts"
   },

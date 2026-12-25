@@ -1,3 +1,4 @@
+import { StaysHereRefusal, staysHereRefusalIn } from "@brains/contracts";
 import { ReportedError, toError } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import type {
@@ -335,8 +336,11 @@ export class JobAttemptRunner {
 
     // Unlike a thrown error, a returned failure does not run onError.
     const errorMessage = failure.data.error ?? "Handler returned failure";
-    await this.settleFailure(job, new Error(errorMessage), handler, attemptId);
-    return this.failed(job, errorMessage);
+    const error = failure.data.refused
+      ? new StaysHereRefusal(errorMessage)
+      : new Error(errorMessage);
+    await this.settleFailure(job, error, handler, attemptId);
+    return this.failed(job, errorMessage, error);
   }
 
   /** Persist the completion, then run the success callback and report it. */
@@ -375,8 +379,10 @@ export class JobAttemptRunner {
     handler: JobHandler,
     attemptId: string,
     controller: AbortController,
-    error: Error,
+    thrown: Error,
   ): Promise<ProcessOutcome> {
+    // Told in its own words, whatever raised it again.
+    const error = staysHereRefusalIn(thrown) ?? thrown;
     // Interrupted by the stopping worker.
     if (this.interruptedAtShutdown(job, controller)) {
       return this.releaseInterrupted(job, attemptId);
@@ -390,10 +396,7 @@ export class JobAttemptRunner {
       attemptId,
     );
     await this.settleFailure(job, error, handler, attemptId);
-    return {
-      ...this.failed(job, error.message),
-      alreadyReported: error instanceof ReportedError,
-    };
+    return this.failed(job, error.message, error);
   }
 
   /** Fail the attempt; when the write applies, emit any terminal failure. */
@@ -409,8 +412,19 @@ export class JobAttemptRunner {
     }
   }
 
-  private failed(job: JobInfo, error: string): JobResult {
-    return { jobId: job.id, type: job.type, status: JOB_STATUS.FAILED, error };
+  private failed(
+    job: JobInfo,
+    error: string,
+    cause?: Error,
+  ): JobResult & { alreadyReported: boolean } {
+    return {
+      jobId: job.id,
+      type: job.type,
+      status: JOB_STATUS.FAILED,
+      error,
+      alreadyReported:
+        cause instanceof ReportedError || cause instanceof StaysHereRefusal,
+    };
   }
 
   /**

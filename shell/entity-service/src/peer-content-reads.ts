@@ -29,24 +29,63 @@ export function brainsBehind(entry: EntryOrigin): string[] {
   return distinctBrains([...written, brain ?? UNNAMED_BRAIN]);
 }
 
-/** A title stands for its entry wherever one is named. */
-const NAMES: ReadonlySet<string> = new Set(["title", "name"]);
+/**
+ * The fields that hold an entry's own prose: what it says, or what was drawn
+ * from its body. Every other field is a name, a date, a status, a tag, a
+ * person or a link, however many words it has. A type that keeps prose in a
+ * field of another name adds it here, and to docs/agent-discovery.md.
+ */
+export const PROSE_FIELDS: ReadonlySet<string> = new Set([
+  "description",
+  "excerpt",
+  "subtitle",
+  "summary",
+  // An image's description.
+  "alt",
+  // The passage a comment is on.
+  "after",
+  "before",
+  "quote",
+  // A project's.
+  "goal",
+  "nextStep",
+  "value",
+  // The brain's own page, profile and style guide.
+  "contactNote",
+  "cta",
+  "currentFocus",
+  "intro",
+  "mapCaption",
+  "messaging",
+  "refusal",
+  "sections",
+  "tagline",
+  "visual",
+  "voice",
+  // What a skill says it does.
+  "examples",
+  // A copy's own header, prose fields among it.
+  "sourceHeader",
+]);
 
-const isProse = (value: unknown): boolean =>
+const holdsText = (value: unknown): boolean =>
   typeof value === "string"
-    ? /\S\s+\S/.test(value)
+    ? value.trim() !== ""
     : typeof value === "object" &&
       value !== null &&
-      Object.values(value).some(isProse);
+      Object.values(value).some(holdsText);
 
 /**
  * Whether an entry's fields hold words written in it, as an excerpt or a
  * description does, so that handing over the fields alone hands them over.
- * A title, a date, a status or an address is none.
  */
 export function carriesProse({ metadata }: { metadata: object }): boolean {
-  return Object.entries(metadata).some(
-    ([field, value]) => !NAMES.has(field) && isProse(value),
+  return Object.entries(metadata).some(([field, value]) =>
+    PROSE_FIELDS.has(field)
+      ? holdsText(value)
+      : typeof value === "object" &&
+        value !== null &&
+        carriesProse({ metadata: value }),
   );
 }
 

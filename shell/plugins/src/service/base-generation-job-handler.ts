@@ -25,6 +25,7 @@ import { FRONTMATTER_BLOCK } from "@brains/utils/markdown-frontmatter";
 import {
   PROGRESS_STEPS,
   imageGenerateJobContract,
+  staysHereRefusalIn,
   type GenerationResult,
 } from "@brains/contracts";
 import type { EntityPluginContext } from "../entity/context";
@@ -383,7 +384,9 @@ export abstract class BaseGenerationJobHandler<
         ...generated?.resultExtras,
       });
     } catch (error) {
-      if (!(error instanceof GenerationFailure)) {
+      // A refusal is the job's answer, not a fault of it.
+      const refusal = staysHereRefusalIn(error);
+      if (!refusal && !(error instanceof GenerationFailure)) {
         this.logger.error(`${this.jobTypeName} job failed`, {
           error,
           jobId,
@@ -394,7 +397,7 @@ export abstract class BaseGenerationJobHandler<
       // Once the text is saved, a failure is the step's after it: the job
       // reports it, and the entity stays as it was written.
       const entityId = saved?.entityId ?? (await this.savedEntityId(jobId));
-      const reason = getErrorMessage(error);
+      const reason = refusal?.publicMessage ?? getErrorMessage(error);
       const errorMessage =
         entityId === undefined
           ? reason
@@ -407,6 +410,7 @@ export abstract class BaseGenerationJobHandler<
         success: false,
         ...(entityId !== undefined && { entityId }),
         error: errorMessage,
+        ...(refusal && { refused: true }),
       });
     }
   }

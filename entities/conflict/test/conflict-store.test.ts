@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { createTestDirectory } from "@brains/test-utils";
 import { computeContentHash } from "@brains/utils/hash";
+import { ConflictInboxSource } from "../src/inbox-source";
 import { conflictId, conflictStamp } from "../src/lib/conflict-id";
 import { conflictVisibility } from "../src/lib/conflict-visibility";
 import { decodeLosingText, encodeLosingText } from "../src/lib/losing-text";
@@ -171,11 +172,92 @@ describe("the conflict store", () => {
     // Oldest first.
     const [item] = await brain.store.list();
     if (!item) throw new Error("No conflict listed");
-    await brain.store.apply(item.itemId, admin);
+    expect(item.keptHereFor).toEqual(["ask.example", "file.example"]);
+    await brain.store.apply(item.itemId, admin, true);
     expect(await brainsOf("post", "first")).toEqual([
       "ask.example",
       "file.example",
     ]);
+    // Kept here now, so another takes nothing off the site.
+    expect((await brain.store.list())[0]?.keptHereFor).toEqual([]);
+  });
+
+  describe("over a public entry, with what another brain shared", () => {
+    const people = {
+      admin: { userId: "usr_admin", permissionLevel: "admin" },
+      editor: { userId: "usr_editor", permissionLevel: "trusted" },
+    } as const;
+    const onTheSite = async (): Promise<string | undefined> =>
+      (
+        await brain.service.getEntity({
+          entityType: "post",
+          id: "first",
+          visibilityScope: "public",
+        })
+      )?.content;
+    const held: Array<[string, { fromBrains?: string[]; text?: string }]> = [
+      ["the edit says so", { fromBrains: ["third.example"] }],
+      [
+        "its own header says so",
+        {
+          text: losing.replace("---\n", "---\nfromBrains: third.example\n"),
+        },
+      ],
+    ];
+
+    it.each(held)(
+      "is not applied before an Admin is told (%s)",
+      async (_, edit) => {
+        await seed(brain, "post", "first", doc("First"));
+        const { conflictId: id } = await record({
+          origin: "studio",
+          actor: "usr_editor",
+          ...edit,
+        });
+
+        for (const person of Object.values(people))
+          expect(await brain.store.resolve(id, "apply", person)).toEqual({
+            resolved: false,
+            fromBrains: ["third.example"],
+          });
+        expect(
+          await rejection(
+            brain.store.resolve(id, "apply", people.editor, true),
+          ),
+        ).toContain("Only an Admin can do that");
+        const [item] = await brain.store.list();
+        expect(
+          await rejection(brain.store.apply(item?.itemId ?? "", people.admin)),
+        ).toContain("the site leaves it out");
+        expect(await onTheSite()).toContain("Body of First\n");
+
+        expect(
+          await brain.store.resolve(id, "apply", people.admin, true),
+        ).toEqual({ resolved: true });
+        expect(await onTheSite()).toBeUndefined();
+        expect(await brain.store.list()).toEqual([]);
+      },
+    );
+
+    it("says so in the Inbox, under an action that is no other's", async () => {
+      await seed(brain, "post", "first", doc("First"));
+      await record({ fromBrains: ["third.example"] });
+      const inbox = new ConflictInboxSource(brain.store);
+      const [item] = await inbox.list();
+      if (!item) throw new Error("No conflict listed");
+      const [apply] = item.actions;
+      if (!apply?.notice) throw new Error("Nothing is said of it");
+      expect(apply.confirm).toBe(true);
+      expect(apply.notice).toContain("third.example");
+      expect(apply.notice).toContain("the site leaves it out");
+
+      expect(await rejection(inbox.act(item.id, "apply", admin))).toContain(
+        "Nothing was saved",
+      );
+      expect(await onTheSite()).toBeDefined();
+      await inbox.act(item.id, apply.id, admin);
+      expect(await onTheSite()).toBeUndefined();
+    });
   });
 
   it("is restricted when its target or the losing text is", async () => {

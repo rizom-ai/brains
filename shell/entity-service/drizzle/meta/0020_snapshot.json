@@ -298,6 +298,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "quoted_brains": {
+          "name": "quoted_brains",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "metadata": {
           "name": "metadata",
           "type": "text",

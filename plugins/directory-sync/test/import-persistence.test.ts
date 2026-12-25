@@ -1,3 +1,4 @@
+import { withKeptHereConsent } from "@brains/entity-service/kept-here-consent";
 import { describe, it, expect, mock, spyOn, type Mock } from "bun:test";
 import {
   persistImportEntity,
@@ -104,6 +105,7 @@ function setup(existing: BaseEntity | null = null): {
 }
 
 describe("persistImportEntity authority", () => {
+  const note = { entityType: "note", id: "note-1" };
   it("persists an admitted metadata-only import without a second content-only skip", async () => {
     const existing = makeExistingEntity();
     const f = setup(existing);
@@ -116,13 +118,13 @@ describe("persistImportEntity authority", () => {
     await f.importFile();
     expect(f.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        options: {
+        options: withKeptHereConsent(note, {
           persistenceOrigin: "directory-sync",
           conditionalWrite: { expectedRevision: null },
           contentForm: "document",
           statesFromBrains: true,
           guardedFields: "all",
-        },
+        }),
       }),
     );
   });
@@ -131,14 +133,14 @@ describe("persistImportEntity authority", () => {
     await f.importFile();
     expect(f.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        options: {
+        options: withKeptHereConsent(note, {
           persistenceOrigin: "directory-sync",
           replaceInstance: true,
           conditionalWrite: { expectedRevision: "observed-revision" },
           contentForm: "document",
           statesFromBrains: true,
           guardedFields: "all",
-        },
+        }),
       }),
     );
   });

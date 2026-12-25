@@ -1671,6 +1671,30 @@ describe("Studio sharing with real auth and entity databases", () => {
         ).toBe(200);
         expect((await stored()).fromBrains).toEqual(writtenFrom);
       });
+
+      it("says so of a save over a newer version, before it is kept for later", async () => {
+        await clear("public");
+        const stale = {
+          writtenFrom: ["boreal.example"],
+          baseContentHash: "older",
+        };
+        expect((await save(admin, stale)).status).toBe(412);
+        expect((await save(alice, stale)).status).toBe(403);
+        // Told, the version is held as any that comes too late.
+        expect((await save(admin, { ...stale, keepHere: true })).status).toBe(
+          409,
+        );
+        expect((await stored()).fromBrains).toBeUndefined();
+      });
+
+      it("asks as well when the same save takes the entry off public", async () => {
+        await clear("public");
+        const asked = await save(admin, {
+          writtenFrom: ["boreal.example"],
+          frontmatter: { visibility: "shared" },
+        });
+        expect(asked.status).toBe(412);
+      });
     });
   });
   it("tells a Trusted editor that only an Admin can narrow an individually shared record", async () => {

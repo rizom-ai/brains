@@ -1,8 +1,12 @@
 import {
   CONFLICT_ENTITY_TYPE,
+  StaysHereRefusal,
   UNNAMED_BRAIN,
+  leavesTheSite,
+  onlyAdminKeepsHere,
   type RecordConflictRequest,
   type RecordConflictResponse,
+  type ResolveConflictResponse,
 } from "@brains/contracts";
 import {
   canWriteGroups,
@@ -20,6 +24,7 @@ import {
   type ServiceEntityWrites,
   type ServicePermissions,
 } from "@brains/sdk/internal/service-runtime";
+import { withKeptHereConsent } from "@brains/sdk/internal/kept-here-consent";
 import { computeContentHash } from "@brains/utils/hash";
 import { createTwoFilesPatch } from "diff";
 import { conflictId, conflictStamp } from "./conflict-id";
@@ -56,6 +61,8 @@ export interface ConflictItem extends ConflictFields {
   conflictId: string;
   /** When the conflict was recorded. */
   created: string;
+  /** The brains for whose words applying it takes a public entry off the site. */
+  keptHereFor: string[];
 }
 
 /** What can be done with a conflict: take the losing version, or leave it. */
@@ -206,7 +213,7 @@ export class ConflictStore {
         },
         options: {
           conditionalWrite: { expectedRevision: null },
-          carriesNoReadContent: true,
+          carriesNoReadContent: true as const,
         },
       });
       await this.deps.writes.deleteEntity({
@@ -228,12 +235,32 @@ export class ConflictStore {
         limit: LIST_LIMIT,
       },
     });
-    return conflicts.map((conflict) => ({
-      ...conflictFieldsSchema.parse(conflict.metadata),
-      itemId: itemIdOf(conflict.id),
-      conflictId: conflict.id,
-      created: conflict.created,
-    }));
+    return Promise.all(
+      conflicts.map(async (conflict) => {
+        const fields = conflictFieldsSchema.parse(conflict.metadata);
+        return {
+          ...fields,
+          itemId: itemIdOf(conflict.id),
+          conflictId: conflict.id,
+          created: conflict.created,
+          keptHereFor: await this.keptHereFor(conflict, fields),
+        };
+      }),
+    );
+  }
+
+  /** The brains whose words applying a conflict would keep a public entry here for. */
+  private async keptHereFor(
+    { fromBrains = [] }: BaseEntity,
+    { targetType, targetId }: ConflictFields,
+  ): Promise<string[]> {
+    if (fromBrains.length === 0) return [];
+    const target = await this.deps.reads.getEntity({
+      entityType: targetType,
+      id: targetId,
+      visibilityScope: SYSTEM_SCOPE,
+    });
+    return target && leavesTheSite(target, fromBrains) ? fromBrains : [];
   }
 
   /** A line diff from the target's current version to the losing text. */
@@ -260,12 +287,24 @@ export class ConflictStore {
    * and under the target's own rules, then remove the conflict. A target
    * that changes meanwhile keeps both: the write and the conflict's removal
    * only go through over the version read here.
+   *
+   * Where the losing text holds what another brain shared, a public target
+   * leaves the site: an Admin's to do, once `keepHere` says they were told.
    */
-  async apply(itemId: string, actor: InboxActor): Promise<void> {
+  async apply(
+    itemId: string,
+    actor: InboxActor,
+    keepHere = false,
+  ): Promise<void> {
     const { reads, writes, permissions } = this.deps;
     const conflict = await this.require(itemId);
     const target = await this.target(conflict.fields, actor);
     if (!target) throw new Error("The entry no longer exists");
+    const { fromBrains = [] } = conflict.entity;
+    const leaves = leavesTheSite(target, fromBrains);
+    if (leaves && actor.permissionLevel !== "admin")
+      throw new Error(onlyAdminKeepsHere(fromBrains));
+    if (leaves && !keepHere) throw StaysHereRefusal.of(target, fromBrains);
 
     const text = decodeLosingText(conflict.entity.content);
     const parsed = reads.deserializeEntity(text, target.entityType);
@@ -283,10 +322,7 @@ export class ConflictStore {
       visibility: parsed.visibility ?? target.visibility,
       // Nor one that names no groups about those.
       ...(groups && { groups }),
-      fromBrains: [
-        ...(target.fromBrains ?? []),
-        ...(conflict.entity.fromBrains ?? []),
-      ],
+      fromBrains: [...(target.fromBrains ?? []), ...fromBrains],
     };
 
     // Every action the write needs: publishing is not permission to edit.
@@ -308,14 +344,17 @@ export class ConflictStore {
     if (!canWriteGroups(actor.permissionLevel, target.groups, groups))
       throw new Error("Only an Admin changes the groups an entry is kept for");
 
+    const options = {
+      expectedContentHash: target.contentHash,
+      eventContext: { interfaceType: "inbox" },
+      // The losing text is a whole file, as the sync that lost it held it.
+      contentForm: "document" as const,
+      // It was written before: whoever applies it adds nothing they read.
+      carriesNoReadContent: true as const,
+    };
     const result = await writes.updateEntity({
       entity,
-      options: {
-        expectedContentHash: target.contentHash,
-        eventContext: { interfaceType: "inbox" },
-        // The losing text is a whole file, as the sync that lost it held it.
-        contentForm: "document",
-      },
+      options: leaves ? withKeptHereConsent(target, options) : options,
     });
     if (result.skipReason === "content-conflict") {
       throw new Error(
@@ -340,13 +379,16 @@ export class ConflictStore {
   /**
    * Apply or dismiss a conflict by its id, as the person whose edit it holds
    * or as an admin: the way an editor settles a save of their own that lost,
-   * without the Inbox. An apply is still held to the target's own rules.
+   * without the Inbox. An apply is still held to the target's own rules. One
+   * that takes a public entry off the site is not made until `keepHere` says
+   * the person was told: it answers with the brains to tell them of.
    */
   async resolve(
     conflictId: string,
     action: ConflictAction,
     actor: InboxActor & { userId: string },
-  ): Promise<void> {
+    keepHere = false,
+  ): Promise<ResolveConflictResponse> {
     const itemId = itemIdOf(conflictId);
     const { fields } = await this.require(itemId);
     if (actor.permissionLevel !== "admin" && fields.actor !== actor.userId) {
@@ -354,14 +396,19 @@ export class ConflictStore {
         "Only the person whose edit this is, or an admin, can resolve it",
       );
     }
-    return action === "apply"
-      ? this.apply(itemId, actor)
-      : this.dismiss(itemId);
+    if (action === "keep-current") {
+      await this.dismiss(itemId);
+      return { resolved: true };
+    }
+    if (fields.keptHereFor.length > 0 && !keepHere)
+      return { resolved: false, fromBrains: fields.keptHereFor };
+    await this.apply(itemId, actor, keepHere);
+    return { resolved: true };
   }
 
   private async require(
     itemId: string,
-  ): Promise<{ entity: BaseEntity; fields: ConflictFields }> {
+  ): Promise<{ entity: BaseEntity; fields: ConflictItem }> {
     const item = (await this.list()).find(
       (candidate) => candidate.itemId === itemId,
     );

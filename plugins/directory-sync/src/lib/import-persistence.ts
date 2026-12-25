@@ -5,6 +5,7 @@ import {
   type ContentVisibility,
   type StagedAsset,
 } from "@brains/sdk/internal/service-runtime";
+import { withKeptHereConsent } from "@brains/sdk/internal/kept-here-consent";
 import {
   type BaseEntity,
   EntityWriteConflictError,
@@ -369,7 +370,9 @@ export async function persistImportEntity(
     const upsertResult = await deps.entityService.upsertEntity({
       entity,
       ...(stagedAsset && { stagedAsset }),
-      options,
+      // Whoever writes the file decides who reads the entry: brains it names
+      // take a public one off the site, as leaving them out lets it go again.
+      options: withKeptHereConsent(entity, options),
     });
     result.imported++;
     result.jobIds.push(upsertResult.jobId);

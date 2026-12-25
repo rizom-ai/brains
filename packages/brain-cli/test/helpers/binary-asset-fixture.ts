@@ -100,6 +100,7 @@ export async function mainEraFixture(
     // (0019), record groups (0018), the portfolio index move (0017) and sharing
     // key (0016).
     await client.execute("ALTER TABLE entities DROP COLUMN from_brains");
+    await client.execute("ALTER TABLE entities DROP COLUMN quoted_brains");
     await client.execute("DROP INDEX entities_generation_stub_idx");
     await client.execute("ALTER TABLE entities DROP COLUMN generation_stub");
     await client.execute("ALTER TABLE entities DROP COLUMN groups");

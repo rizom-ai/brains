@@ -1,4 +1,5 @@
 import { isEntityValidationError } from "@brains/sdk/internal/entity-runtime";
+import { staysHereRefusalIn } from "@brains/contracts";
 import { isRecord } from "@brains/utils/is-record";
 import { z } from "@brains/utils/zod";
 import { readMetadata } from "@brains/utils/zod-introspect";
@@ -61,8 +62,11 @@ const validationSchema = z.object({
   ),
 });
 
-/** Schema failures and cross-entity persist failures share the field-error UI. */
+/** Schema failures and cross-entity persist failures share the field-error UI.
+ * A write refused to keep a public entry on the site says why in its words. */
 export function editorValidationResponse(error: unknown): Response | undefined {
+  const refusal = staysHereRefusalIn(error);
+  if (refusal) return jsonResponse({ error: refusal.publicMessage }, 409);
   if (!isEntityValidationError(error)) return undefined;
   const parsed = validationSchema.safeParse(
     isRecord(error) && Object.hasOwn(error, "originalError")

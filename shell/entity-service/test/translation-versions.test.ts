@@ -5,6 +5,7 @@ import { createClient } from "@libsql/client";
 import { MOCK_DIMENSIONS } from "./helpers/mock-services";
 import { postAdapter, postSchema } from "./helpers/test-schemas";
 import { BaseEntityAdapter } from "../src/adapters/base-entity-adapter";
+import { withKeptHereConsent } from "../src/kept-here-consent";
 import { baseEntitySchema, type BaseEntity } from "../src/types";
 import {
   setupEntityService,
@@ -122,7 +123,7 @@ describe("an entry's language versions", () => {
       if (!page) throw new Error("Missing page");
       await ctx.entityService.updateEntity({
         entity: { ...page, fromBrains },
-        options: { statesFromBrains: true },
+        options: withKeptHereConsent(page, { statesFromBrains: true }),
       });
     };
     const versions = (): Promise<Array<string[] | undefined>> =>

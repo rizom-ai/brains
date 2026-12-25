@@ -574,10 +574,12 @@ export class StudioApi {
   async resolveConflict(
     conflictId: string,
     action: "apply" | "keep-current",
+    keepHere = false,
   ): Promise<void> {
     await this.sendJson<{ resolved: boolean }>(this.path("conflicts"), {
       conflictId,
       action,
+      ...(keepHere && { keepHere }),
     });
   }
 

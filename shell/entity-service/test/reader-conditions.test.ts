@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { SHARED_COPY_ENTITY_TYPE } from "@brains/contracts";
+import { withKeptHereConsent } from "../src/kept-here-consent";
 import { readAsPeerBrain } from "../src/reader-conditions";
 import {
   notePeerContent,
@@ -10,6 +11,7 @@ import {
 import { createTestEntity, createTestEntityAdapter } from "../src/test/index";
 import {
   baseEntitySchema,
+  type BaseEntity,
   type EntityService,
   type EntityWriteSnapshot,
 } from "../src/types";
@@ -330,6 +332,61 @@ describe("a read made for another brain", () => {
       expect(await brainsOf("after")).toEqual([]);
     });
 
+    it("leaves what quotes it the brains its own text came from", async () => {
+      const state = async (fromBrains: string[]): Promise<void> => {
+        const tea = await note("tea");
+        if (!tea) throw new Error("Missing note");
+        await ctx.entityService.updateEntity({
+          entity: { ...tea, fromBrains },
+          options: { statesFromBrains: true },
+        });
+      };
+      const remark = async (): Promise<BaseEntity> => {
+        const found = await ctx.entityService.getEntity({
+          entityType: "remark",
+          id: "remark",
+          visibilityScope: "restricted",
+        });
+        if (!found) throw new Error("No remark");
+        return found;
+      };
+      await state([COPIED_FROM]);
+      // Its own text is that brain's too, not the entry's alone.
+      await ctx.entityService.createEntity({
+        entity: createTestEntity("remark", {
+          id: "remark",
+          visibility: "shared",
+          metadata: { onType: "note", onId: "tea" },
+          fromBrains: [COPIED_FROM],
+        }),
+      });
+      await state([]);
+      expect((await remark()).fromBrains).toEqual([COPIED_FROM]);
+
+      // Nor does an entry's brain become its own by being handed back.
+      await state(["fourth.example"]);
+      await ctx.entityService.updateEntity({
+        entity: { ...(await remark()), content: "Changed" },
+      });
+      expect((await remark()).fromBrains).toEqual([
+        "fourth.example",
+        COPIED_FROM,
+      ]);
+      // One answered from that brain's words is.
+      await trackPeerContent(
+        async () =>
+          ctx.entityService.updateEntity({
+            entity: { ...(await remark()), content: "Changed" },
+          }),
+        ["fourth.example"],
+      );
+      await state([]);
+      expect((await remark()).fromBrains).toEqual([
+        "fourth.example",
+        COPIED_FROM,
+      ]);
+    });
+
     it("never marks a copy, which is that brain's own entry", async () => {
       await trackPeerContent(
         () =>
@@ -424,6 +481,7 @@ describe("a read made for another brain", () => {
         },
         targetRevision: own.revision,
         entity: { ...own.entity, content: "Both" },
+        options: withKeptHereConsent({ entityType: "note", id: "own" }, {}),
       });
       expect((await note("own"))?.fromBrains).toEqual([COPIED_FROM]);
     });

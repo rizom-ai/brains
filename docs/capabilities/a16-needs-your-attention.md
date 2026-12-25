@@ -10,5 +10,5 @@ packages:
 bundles: [core]
 docs: [docs/studio]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1190
+checkedAt: 0.2.0-alpha.1230 # Kept entries (2026-12-25): the Inbox says when applying a lost edit takes a public entry off the site, and a drive save that would is refused in words. The rest is unchanged.
 ---

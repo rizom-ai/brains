@@ -260,17 +260,28 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
     code such a write says so with `carriesNoReadContent`, and any write that
     does not say it is marked.
   - A comment and a conflict hold an entry's own words, so each is marked
-    while its entry is. A language version follows its entry as well.
+    while its entry is. Allow sharing on the entry frees them of the brains
+    they had from the entry alone: one that itself holds words of a brain
+    stays marked with it. A language version follows its entry as well.
   - Putting an answer into an entry from Studio's Ask panel marks the entry
     when it is saved: with the connected brain that answered, or with the
-    brains this brain's own answer was made from.
+    brains this brain's own answer was made from. Deleting the answer from
+    the draft does not undo that, since words of it can remain: discard the
+    draft and make the change in the saved version instead.
   - **Only a read that hands over content counts.** Getting an entry, a search
     result that quotes it, an earlier version from its git history and its
-    text given to a model all count. A list row counts when its fields hold
-    words written in the entry, such as an excerpt, a summary or a
-    description. A row with a title, a status, dates and addresses alone does
-    not, nor does an entry a search looked at and did not return, listing
-    contacts, reading a peer's card or listing what a peer shares.
+    text given to a model all count. A list row counts when one of these
+    fields holds text, since they hold the entry's own prose:
+    `description`, `excerpt`, `subtitle`, `summary`; an image's `alt`; a
+    comment's `quote`, `before` and `after`; a project's `goal`, `nextStep`
+    and `value`; a skill's `examples`; a copy's `sourceHeader`; and in the
+    brain's own page, profile and style guide `tagline`, `intro`,
+    `currentFocus`, `contactNote`, `mapCaption`, `refusal`, `cta`,
+    `sections`, `messaging`, `voice` and `visual`. Every other field, such as
+    a title, an author, tags, a series, a status, dates and addresses, does
+    not count, however many words it has. Neither does an entry a search
+    looked at and did not return, listing contacts, reading a peer's card or
+    listing what a peer shares.
   - An answer that read such content counts for the conversation while it is
     among the messages the model is given, the last 50. An answer that only
     had one of those before it does not pass it on, so the effect ends 50
@@ -278,9 +289,13 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
   - **A public entry never leaves the site unannounced.** When a write would
     keep a public entry here, the approval names the brains and says what
     happens, and the person applies it or cancels. A direct tool call is
-    refused with the same words until it says `keepHere: true`. A tool that
-    has no approval of its own is refused. A site build warns about each
-    section text it leaves out.
+    refused with the same words until it says `keepHere: true`. Studio asks
+    an Admin before it saves, before it keeps a save that came too late as a
+    conflict, and before it applies one; the Inbox says it on the conflict. A
+    save from a drive, a tool that has no approval of its own and a job are
+    refused, and nothing is written: a job's result says why. A FAQ kept here
+    is not merged into a public FAQ that asks the same; both stay, and the
+    Inbox says why. A site build warns about each section text it leaves out.
   - What the brain says of itself (`anchor-profile`, `brain-character`,
     `site-info`) is told to anyone, so a write to it from such a turn is
     refused. Make the change in Studio, or in a conversation that did not use

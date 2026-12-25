@@ -9,12 +9,19 @@ import {
   createSilentLogger,
   waitUntil,
 } from "@brains/test-utils";
+import { JobResult, StaysHereRefusal } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { JobQueueService } from "../src/job-queue-service";
 import { JobQueueWorker } from "../src/job-queue-worker";
 import { createTestJobQueueDatabase } from "./helpers/test-job-queue-db";
 
-const jobSchema = z.object({ reads: z.string().optional() });
+const jobSchema = z.object({
+  reads: z.string().optional(),
+  refused: z.enum(["thrown", "raised again", "returned"]).optional(),
+});
+const refusal = StaysHereRefusal.of({ entityType: "note", id: "page" }, [
+  "third.example",
+]);
 
 let cleanup: () => Promise<void>;
 let service: JobQueueService;
@@ -29,10 +36,15 @@ beforeEach(async () => {
   written = [];
   service.registerHandler("test:write", {
     validateAndParse: (data) => jobSchema.parse(data),
-    process: async (data): Promise<void> => {
-      const { reads } = jobSchema.parse(data);
+    process: async (data): Promise<unknown> => {
+      const { reads, refused } = jobSchema.parse(data);
+      if (refused === "thrown") throw refusal;
+      if (refused === "raised again")
+        throw new Error("Write failed", { cause: refusal });
+      if (refused === "returned") return JobResult.failure(refusal);
       if (reads) notePeerContent([reads]);
       written.push(peerContentRead());
+      return undefined;
     },
   });
   worker = JobQueueWorker.createFresh(
@@ -83,3 +95,24 @@ it("keeps what every job reads of other brains, for that job alone", async () =>
     ["fourth.example", "third.example"],
   ]);
 });
+
+it.each(["thrown", "raised again", "returned"] as const)(
+  "says why a refused write was not made, and does not try it again (%s)",
+  async (refused) => {
+    const id = await enqueue({ refused });
+    await worker.start();
+    await waitUntil(
+      async () => (await service.getStatus(id))?.status === "failed",
+      "the job was answered",
+    );
+
+    expect(await service.getStatus(id)).toMatchObject({
+      retryCount: 0,
+      lastError: refusal.publicMessage,
+      lastErrorPublic: {
+        code: "invalid_input",
+        message: refusal.publicMessage,
+      },
+    });
+  },
+);
