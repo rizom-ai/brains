@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
 import { studioKeys } from "./queries";
 import { RecordSharing } from "./record-sharing";
@@ -21,13 +21,11 @@ export function WorkspaceRecordShare({
 }): ReactElement | null {
   const api = useStudioApi();
   const [shared, setShared] = useState<{ hash: string; additional: boolean }>();
+  const queryClient = useQueryClient();
+  // Everything the workspace shows: an action in it binds to this version.
+  const scope = studioKeys.workspaceScope(workspaceId);
   const { data: entity } = useQuery({
-    queryKey: [
-      ...studioKeys.workspaceScope(workspaceId),
-      "record",
-      record.entityType,
-      record.id,
-    ],
+    queryKey: [...scope, "record", record.entityType, record.id],
     queryFn: () => api.fetchEntity(record.entityType, record.id),
   });
   if (!entity?.canShare) return null;
@@ -50,6 +48,9 @@ export function WorkspaceRecordShare({
         dirty={false}
         onChange={(next) =>
           setShared({ hash: entity.contentHash, additional: next })
+        }
+        onWritten={() =>
+          void queryClient.invalidateQueries({ queryKey: scope })
         }
       />
     </>

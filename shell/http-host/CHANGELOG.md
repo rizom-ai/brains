@@ -1,5 +1,23 @@
 # @brains/http-host
 
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- Updated dependencies [[`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63)]:
+  - @brains/contracts@0.2.0-alpha.1205
+  - @brains/plugins@0.2.0-alpha.1205
+  - @brains/utils@0.2.0-alpha.1205
+
+## 0.2.0-alpha.1204
+
+### Patch Changes
+
+- Updated dependencies [[`4763cdd`](https://github.com/rizom-ai/brains/commit/4763cddbaa69c5ae18eb07bd7d806c020c7d5e64)]:
+  - @brains/plugins@0.2.0-alpha.1204
+  - @brains/contracts@0.2.0-alpha.1204
+  - @brains/utils@0.2.0-alpha.1204
+
 ## 0.2.0-alpha.1203
 
 ### Patch Changes

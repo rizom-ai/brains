@@ -641,6 +641,9 @@ export function StudioEditorPane(
                     entity={mode.entity}
                     dirty={hasUnsavedChanges}
                     onChange={sharing.setAdditional}
+                    onWritten={() =>
+                      props.openEntity(mode.entity.id, mode.entity.entityType)
+                    }
                   />
                 )}
                 {props.ask && canAsk && (

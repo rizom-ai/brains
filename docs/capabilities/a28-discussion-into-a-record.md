@@ -13,5 +13,5 @@ maturity:
     tag: Shipped
   - part: decisions, insights
     tag: Pilot
-checkedAt: 0.2.0-alpha.1196 # Project pickup writes the grouping with the record.  Memory excerpt review: excerpts and list items keep the text between two horizontal rules; this capability's surface is unchanged. A notice about one kind of record no longer repeats the kind on each line. Comment proposals review: with captureComments on, what a channel says about a passage of a linked entry is suggested as a comment for a person to accept (A60); what this capability offers is unchanged.
+checkedAt: 0.2.0-alpha.1203 # What a group's room records names the group in its file; undoing a pickup is unchanged. Project pickup writes the grouping with the record.  Memory excerpt review: excerpts and list items keep the text between two horizontal rules; this capability's surface is unchanged. A notice about one kind of record no longer repeats the kind on each line. Comment proposals review: with captureComments on, what a channel says about a passage of a linked entry is suggested as a comment for a person to accept (A60); what this capability offers is unchanged.
 ---
