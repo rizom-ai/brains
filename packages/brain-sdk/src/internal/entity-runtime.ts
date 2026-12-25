@@ -77,6 +77,7 @@ export {
 export {
   baseEntitySchema,
   canWriteVisibility,
+  extractGroupsFromMarkdown,
   isVisibleWithinScope,
   decodeEntityIdPath,
   encodeEntityIdPath,
@@ -127,5 +128,12 @@ export {
   entityTitle,
   generateFrontmatter,
 } from "@brains/entity-service";
+// The people groups a record is kept for, and who may change them.
+export {
+  canWriteGroups,
+  entityGroupsSchema,
+  groupsAtVisibility,
+  sameGroups,
+} from "@brains/contracts";
 // Whether a write hands in a body or the whole document.
 export type { EntityContentForm } from "@brains/contracts";

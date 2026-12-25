@@ -7,6 +7,10 @@ import {
 import { extname } from "path";
 import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import {
+  entityGroupsSchema,
+  sameGroups,
+} from "@brains/sdk/internal/entity-runtime";
+import {
   assetRefSchema,
   type ServiceEntityMirrorClient,
 } from "@brains/sdk/internal/service-runtime";
@@ -18,6 +22,7 @@ import {
   type FileOperations,
 } from "./file-operations";
 import {
+  assertNotPublicForGroups,
   persistImportEntity,
   type ImportPersistenceDeps,
 } from "./import-persistence";
@@ -87,12 +92,20 @@ export async function importDocumentFile(
     return;
   }
 
-  const { visibility: declared, ...sidecar } =
-    await deps.fileOperations.readDocumentSidecar(file.fullPath, filePath);
+  const {
+    visibility: declared,
+    groups: declaredGroups,
+    ...sidecar
+  } = await deps.fileOperations.readDocumentSidecar(file.fullPath, filePath);
   // Policy belongs to the record, never to its editable metadata. Validate
   // before staging any bytes, including on a rebuild with no existing row.
   const visibility = contentVisibilitySchema.optional().parse(declared);
+  const groups = entityGroupsSchema.optional().parse(declaredGroups);
   const existing = snapshot?.entity;
+  assertNotPublicForGroups(
+    groups,
+    visibility ?? existing?.visibility ?? "public",
+  );
   const storedDigest =
     existing === undefined ? undefined : storedBytesDigest(existing.content);
   const sameBytes = storedDigest !== undefined && storedDigest === digest;
@@ -100,6 +113,7 @@ export async function importDocumentFile(
     sameBytes &&
     existing &&
     (visibility === undefined || visibility === existing.visibility) &&
+    (groups === undefined || sameGroups(groups, existing.groups)) &&
     sameMetadata(existing.metadata, sidecar)
   ) {
     recordSkippedImport(result);
@@ -136,6 +150,7 @@ export async function importDocumentFile(
       content,
       metadata,
       ...(visibility && { visibility }),
+      ...(groups && { groups }),
     },
     filePath,
     result,

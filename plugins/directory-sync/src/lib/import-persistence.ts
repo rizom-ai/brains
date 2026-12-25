@@ -8,11 +8,14 @@ import {
 import {
   type BaseEntity,
   EntityWriteConflictError,
+  extractGroupsFromMarkdown,
+  sameGroups,
 } from "@brains/sdk/internal/entity-runtime";
 import type { Logger } from "@brains/utils/logger";
 import { getErrorMessage } from "@brains/utils/error";
 import { computeContentHash } from "@brains/utils/hash";
 import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
+import { z } from "@brains/utils/zod";
 import { createHash } from "node:crypto";
 import {
   base64ImageReader,
@@ -91,6 +94,46 @@ function resolveImportVisibility(
   return { visibility: stored ?? "public" };
 }
 
+/**
+ * A public record belongs to no group, and a file that names one is invalid
+ * as an unknown visibility is: read as public, it would open to everyone
+ * what was meant for a few.
+ */
+export function assertNotPublicForGroups(
+  groups: readonly string[] | undefined,
+  visibility: ContentVisibility,
+): void {
+  if (visibility !== "public" || !groups?.length) return;
+  throw new z.ZodError([
+    {
+      code: "custom",
+      path: ["groups"],
+      message:
+        "A public record is not kept for groups. Set visibility to restricted, or remove the groups.",
+      input: groups,
+    },
+  ]);
+}
+
+/**
+ * The people groups a file keeps its record for: what the file says, or the
+ * stored ones when it says nothing, so an edit elsewhere never takes a
+ * record from its group.
+ */
+function resolveImportGroups(
+  rawEntity: RawEntity,
+  parsedEntity: Partial<BaseEntity>,
+  existing: BaseEntity | null,
+  visibility: ContentVisibility,
+): { groups: string[]; retained: boolean } {
+  const declared =
+    parsedEntity.groups ?? extractGroupsFromMarkdown(rawEntity.content);
+  assertNotPublicForGroups(declared, visibility);
+  if (declared) return { groups: declared, retained: false };
+  const stored = visibility === "public" ? [] : (existing?.groups ?? []);
+  return { groups: stored, retained: stored.length > 0 };
+}
+
 function frontmatterRecord(markdown: string): Record<string, unknown> {
   const { data } = readMarkdownFrontmatter(markdown);
   return isRecord(data) ? data : {};
@@ -98,13 +141,13 @@ function frontmatterRecord(markdown: string): Record<string, unknown> {
 
 /**
  * Whether the stored form drops a frontmatter field the file holds, at the
- * top level or one level inside an object. Visibility is policy: a public
- * file may declare it, while its stored form omits it.
+ * top level or one level inside an object. Visibility and groups are policy:
+ * a file may declare the ordinary case, while its stored form omits it.
  */
 function dropsFrontmatterFields(file: string, stored: string): boolean {
   const kept = frontmatterRecord(stored);
   return Object.entries(frontmatterRecord(file)).some(([key, value]) => {
-    if (key === "visibility") return false;
+    if (key === "visibility" || key === "groups") return false;
     if (!Object.hasOwn(kept, key)) return true;
     const keptValue = kept[key];
     return (
@@ -162,6 +205,12 @@ export async function persistImportEntity(
         },
       );
     }
+    const { groups, retained: retainedGroups } = resolveImportGroups(
+      rawEntity,
+      parsedEntity,
+      existing,
+      visibility,
+    );
     const inline: BaseEntity = {
       ...parsedEntity,
       id: parsedEntity.id ?? rawEntity.id,
@@ -171,6 +220,7 @@ export async function persistImportEntity(
       // store keeps the frontmatter the type does not write only from it.
       content: rawEntity.content,
       visibility,
+      groups,
       metadata: { ...adapterMetadata, ...sidecarMetadata },
       created: existing?.created ?? rawEntity.created.toISOString(),
       updated: rawEntity.updated.toISOString(),
@@ -204,9 +254,11 @@ export async function persistImportEntity(
     // The brain keeps none of a field its stored form drops, such as one the
     // type has retired. Such a file is written back in its stored form, so it
     // stops showing what the brain no longer holds.
-    // A retained tier is written back too, so the file stops understating it.
+    // A retained tier or group is written back too, so the file stops
+    // understating it.
     const writeBack =
       retainedFrom !== undefined ||
+      retainedGroups ||
       dropsFrontmatterFields(rawEntity.content, stored);
 
     if (
@@ -233,6 +285,7 @@ export async function persistImportEntity(
           computeContentHash(deps.entityService.serializeEntity(existing)) ===
             entity.contentHash)) &&
       existing.visibility === entity.visibility &&
+      sameGroups(existing.groups, entity.groups) &&
       Bun.deepEquals(existing.metadata, entity.metadata)
     ) {
       // The two agree: that is their base, whatever was recorded before.

@@ -66,6 +66,13 @@ type EntitiesTable = SQLiteTableWithColumns<{
       "public" | "shared" | "restricted",
       ["public", "shared", "restricted"]
     >;
+    groups: SqliteJsonColumn<
+      "entities",
+      "groups",
+      string[],
+      false,
+      { $type: string[] }
+    >;
     metadata: EntityJsonColumn<
       "metadata",
       Record<string, unknown>,
@@ -106,6 +113,9 @@ export const entities: EntitiesTable = sqliteTable(
     })
       .notNull()
       .default("public"),
+
+    // Names of the people groups a record is kept for. NULL when none.
+    groups: text("groups", { mode: "json" }).$type<string[]>(),
 
     // Metadata from frontmatter (includes title, tags, and entity-specific fields)
     metadata: text("metadata", { mode: "json" })
