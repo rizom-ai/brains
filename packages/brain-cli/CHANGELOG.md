@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- [#2002](https://github.com/rizom-ai/brains/pull/2002) [`c5d2f03`](https://github.com/rizom-ai/brains/commit/c5d2f03a86472e46aa705b6022783c81b665ddb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Matrix apps no longer show a password field for a brain's homeserver. It never worked: people sign in through their brain and have no Matrix password. The brain also stops answering `/_tuwunel/local_user_count`, which told anyone how many accounts the homeserver has, and the homeserver's other operator pages. The sign-in pages people's apps use still work.
+
 ## 0.2.0-alpha.1227
 
 ### Patch Changes
